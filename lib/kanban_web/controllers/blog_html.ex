@@ -23,6 +23,32 @@ defmodule KanbanWeb.BlogHTML do
   end
 
   @doc """
+  The rendered body of `post`, safe to output, with the label markers of its
+  YouTube and video snippets (see `KanbanWeb.Blog.Shortcodes`) filled with
+  text translated into the current locale. The post HTML was rendered at
+  compile time from committed markdown with raw HTML escaped, every link and
+  image checked, so it is rendered raw; each label is HTML-escaped.
+  """
+  @spec post_body(Blog.post()) :: Phoenix.HTML.safe()
+  def post_body(post) do
+    ~r/<stride-t:([a-z-]+)>/
+    |> Regex.replace(post.html, fn _marker, key -> key |> label() |> escape() end)
+    |> Phoenix.HTML.raw()
+  end
+
+  @doc """
+  The translated text for a label marker key.
+  """
+  @spec label(String.t()) :: String.t()
+  def label("locale"), do: Gettext.get_locale(KanbanWeb.Gettext)
+  def label("play-video"), do: gettext("Play video")
+  def label("youtube-note"), do: gettext("Loads from YouTube when you press play")
+  def label("youtube-title"), do: gettext("YouTube video player")
+  def label("video-fallback"), do: gettext("Download the video")
+
+  defp escape(text), do: text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+
+  @doc """
   The schema.org `BlogPosting` a post page renders as JSON-LD: the headline,
   the description, the ISO 8601 publication date, the author's name and the
   post's canonical URL. Every value comes from the compile-time post catalog,

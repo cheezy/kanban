@@ -218,6 +218,19 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
       refute CspNonce.policy("n") =~ "frame-src"
     end
 
+    test "policy with frame_src adds the directive and policy without it is unchanged (W2953)" do
+      default = CspNonce.policy("n")
+      widened = CspNonce.policy("n", frame_src: ["https://www.youtube-nocookie.com"])
+
+      assert directives(widened)["frame-src"] == ["'self'", "https://www.youtube-nocookie.com"]
+
+      assert String.replace(widened, "frame-src 'self' https://www.youtube-nocookie.com; ", "") ==
+               default
+
+      assert CspNonce.policy("n", []) == default
+      refute default =~ "frame-src"
+    end
+
     test "lists a source once when it is given twice or matches a default" do
       widened =
         directives(

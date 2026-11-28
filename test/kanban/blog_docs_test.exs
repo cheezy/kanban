@@ -41,4 +41,32 @@ defmodule Kanban.BlogDocsTest do
     assert fields |> Map.keys() |> Enum.map(&Atom.to_string/1) |> Enum.sort() ==
              FrontMatter.keys()
   end
+
+  defp section(heading) do
+    [body] =
+      Regex.run(~r/^## #{heading}\n(.*?)(?=^## )/ms, File.read!(@doc_path),
+        capture: :all_but_first
+      )
+
+    body
+  end
+
+  test "the guide documents both shortcodes and the YouTube CSP exception (W2953)" do
+    videos = section("Videos, code fences and links to other posts")
+
+    assert videos =~ "{{< youtube "
+    assert videos =~ ~s({{< video "/img/)
+    assert videos =~ "priv/static/videos/blog/"
+    assert videos =~ "`/blog/<slug>`"
+
+    assert section("The YouTube CSP exception") =~
+             "frame-src 'self' https://www.youtube-nocookie.com"
+  end
+
+  test "Not supported yet no longer lists YouTube or videos (W2953)" do
+    [_covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
+
+    assert missing =~ "- a feed;"
+    refute missing =~ ~r/youtube|embeds|video/i
+  end
 end

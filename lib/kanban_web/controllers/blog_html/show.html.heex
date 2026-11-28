@@ -51,8 +51,9 @@
         <%!-- Safe to render raw: KanbanWeb.Blog.Renderer renders committed
               markdown at compile time with raw HTML escaped (render: [escape: true]),
               every link checked to be http(s)/mailto and every image checked to be
-              a local /images/blog/ file with alt text. --%>
-        {Phoenix.HTML.raw(@post.html)}
+              a local /images/blog/ file with alt text. post_body/1 fills its
+              shortcode labels with escaped, translated text (W2953). --%>
+        {post_body(@post)}
       </div>
 
       <footer

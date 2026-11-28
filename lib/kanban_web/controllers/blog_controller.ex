@@ -9,11 +9,19 @@ defmodule KanbanWeb.BlogController do
   compile-time catalog in `KanbanWeb.Blog`, so nothing is read from disk or
   the database per request, and a slug is only ever looked up with
   `KanbanWeb.Blog.fetch/1`.
+
+  A post page is the one page whose Content Security Policy has a
+  `frame-src` (W2953): it allows `https://www.youtube-nocookie.com`, so a
+  click-to-load YouTube placeholder can become the player's iframe. The
+  index, the 404 and every other page keep the default policy.
   """
   use KanbanWeb, :controller
 
   alias Kanban.FeatureFlags
   alias KanbanWeb.Blog
+  alias KanbanWeb.Plugs.CspNonce
+
+  @youtube_origin "https://www.youtube-nocookie.com"
 
   plug :require_blog_flag
   plug :put_root_layout, [html: {KanbanWeb.Layouts, :marketing}] when action in [:index, :show]
@@ -34,7 +42,9 @@ defmodule KanbanWeb.BlogController do
       {:ok, post} ->
         {:ok, author} = Blog.author(post.author)
 
-        render(conn, :show,
+        conn
+        |> CspNonce.put_policy(frame_src: [@youtube_origin])
+        |> render(:show,
           post: post,
           author: author,
           page_title: post.title,

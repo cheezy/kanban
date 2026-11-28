@@ -53,7 +53,19 @@ defmodule KanbanWeb.Blog.RendererTest do
       assert html =~ ~s(href="https://example.com/auto")
     end
 
-    test "rewrites a site-relative link to another Hugo post to that post on cheezyworld.ca" do
+    test "rewrites /post/name and /post/name/ to /blog/name, turning underscores into hyphens" do
+      html =
+        Renderer.render!("[a](/post/how-much) [b](/post/how-much/) [c](/post/a_b_c/)\n", @path)
+
+      assert html =~ ~s(href="/blog/how-much">a<)
+      assert html =~ ~s(href="/blog/how-much">b<)
+      assert html =~ ~s(href="/blog/a-b-c">c<)
+      refute html =~ "cheezyworld.ca"
+    end
+
+    test "keeps a link to a post on the temporary unmigrated list on cheezyworld.ca" do
+      assert "adopting-ai-driven-development" in Renderer.unmigrated_posts()
+
       html = Renderer.render!("[previous post](/post/adopting-ai-driven-development/)\n", @path)
 
       assert html =~ ~s(href="https://cheezyworld.ca/post/adopting-ai-driven-development/")
@@ -135,6 +147,145 @@ defmodule KanbanWeb.Blog.RendererTest do
       html = Renderer.render!("![Cost for one developer](/img/one-developer-cost.png)\n", @path)
 
       assert html =~ ~s(src="/images/blog/one-developer-cost.png")
+    end
+  end
+
+  describe "render!/3 youtube shortcode" do
+    test "renders a local placeholder carrying the id and no youtube URL in an src attribute" do
+      html = Renderer.render!("Intro.\n\n{{< youtube abc_DEF-123 >}}\n\nAfter.\n", @path)
+
+      assert html =~ ~s(<div class="stride-blog-youtube" data-blog-youtube="abc_DEF-123")
+
+      assert html =~
+               ~s(<button type="button" class="stride-blog-youtube-play" data-blog-youtube-play)
+
+      assert html =~ "<stride-t:play-video>"
+      assert html =~ "<stride-t:youtube-note>"
+      refute html =~ ~r/src="[^"]*youtube/i
+      refute html =~ "<iframe"
+      refute html =~ "<img"
+      refute html =~ "{{"
+      assert html =~ "<p>Intro.</p>"
+      assert html =~ "<p>After.</p>"
+    end
+
+    test "keeps underscores that markdown would read as emphasis" do
+      html = Renderer.render!("{{< youtube _abcdefghi_ >}}\n", @path)
+
+      assert html =~ ~s(data-blog-youtube="_abcdefghi_")
+    end
+
+    test "renders two placeholders, each with its own id" do
+      html = Renderer.render!("{{< youtube aaaaaaaaaaa >}}\n\n{{<youtube bbbbbbbbbbb>}}\n", @path)
+
+      assert html =~ ~s(data-blog-youtube="aaaaaaaaaaa")
+      assert html =~ ~s(data-blog-youtube="bbbbbbbbbbb")
+    end
+
+    test "an invalid youtube id raises naming the file and line" do
+      raises("Intro.\n\n{{< youtube short >}}\n", "#{@path}:3: youtube id \"short\" is not")
+      raises(~s({{< youtube "abc" onload="x" >}}\n), "is not an 11-character YouTube id")
+      raises("{{< youtube abcdefghijkl >}}\n", "is not an 11-character YouTube id")
+    end
+
+    test "adds the line offset to the line it names" do
+      raises("{{< youtube short >}}\n", "#{@path}:8:", line_offset: 7)
+    end
+
+    test "raises on a youtube shortcode that is not alone on its own line" do
+      raises("Watch {{< youtube abc_DEF-123 >}} now.\n", "#{@path}:1: unsupported Hugo shortcode")
+      raises("- {{< youtube abc_DEF-123 >}}\n", "#{@path}:1: unsupported Hugo shortcode")
+      raises("> {{< youtube abc_DEF-123 >}}\n", "unsupported Hugo shortcode")
+    end
+
+    test "a youtube shortcode inside a fenced code block or inline code stays code" do
+      html =
+        Renderer.render!(
+          "```markdown\n{{< youtube abc_DEF-123 >}}\n```\n\nUse `{{< x >}}`.\n",
+          @path
+        )
+
+      assert html =~ "{{&lt; youtube abc_DEF-123 &gt;}}"
+      assert html =~ "<code>{{&lt; x &gt;}}</code>"
+      refute html =~ "data-blog-youtube"
+    end
+
+    test "raises on a post containing the reserved placeholder text" do
+      raises("STRIDE-BLOG-EMBED-0\n", "contains the reserved text")
+    end
+  end
+
+  describe "render!/3 video shortcode" do
+    @describetag :tmp_dir
+
+    setup %{tmp_dir: tmp_dir} do
+      tmp_dir |> Path.join("x.mp4") |> File.write!("mp4")
+      %{opts: [video_root: tmp_dir]}
+    end
+
+    test "renders a video tag from /videos/blog/ with a fallback link", %{opts: opts} do
+      html = Renderer.render!(~s({{< video "/img/x.mp4" >}}\n), @path, opts)
+
+      assert html =~
+               ~s(<video class="stride-blog-video" controls preload="metadata" src="/videos/blog/x.mp4">)
+
+      assert html =~
+               ~s(<a href="/videos/blog/x.mp4" lang="<stride-t:locale>"><stride-t:video-fallback></a>)
+
+      refute html =~ "{{"
+    end
+
+    test "a missing file raises naming the file and line", %{opts: opts} do
+      raises(~s(Intro.\n\n{{< video "/img/missing.mp4" >}}\n), "#{@path}:3: video", opts)
+
+      raises(
+        ~s({{< video "/img/missing.mp4" >}}\n),
+        "is missing from priv/static/videos/blog/",
+        opts
+      )
+    end
+
+    test "raises on a path outside the video directory or not an mp4", %{opts: opts} do
+      raises(~s({{< video "/img/../x.mp4" >}}\n), "is not a double-quoted local", opts)
+
+      raises(
+        ~s({{< video "https://example.com/x.mp4" >}}\n),
+        "is not a double-quoted local",
+        opts
+      )
+
+      raises(~s({{< video "/img/x.webm" >}}\n), "is not a double-quoted local", opts)
+      raises(~s({{< video /img/x.mp4 >}}\n), "is not a double-quoted local", opts)
+    end
+
+    test "checks videos against priv/static/videos/blog by default" do
+      raises(~s({{< video "/img/x.mp4" >}}\n), "is missing from priv/static/videos/blog/")
+    end
+  end
+
+  describe "render!/3 code fences and other shortcodes" do
+    test "a fence with {linenos=inline hl_lines=[8]} renders as a plain language code block" do
+      html = Renderer.render!("```elixir {linenos=inline hl_lines=[8]}\nx = 1\n```\n", @path)
+
+      assert html =~ ~s(<pre><code class="language-elixir">x = 1)
+      refute html =~ "linenos"
+      refute html =~ "hl_lines"
+    end
+
+    test "a fence with only attributes renders as a code block with no language" do
+      html = Renderer.render!("```{linenos=true}\nx = 1\n```\n", @path)
+
+      assert html =~ "<pre><code>x = 1"
+      refute html =~ "linenos"
+    end
+
+    test "an unknown shortcode raises naming the file and line" do
+      raises("Intro.\n\n{{% note %}}\n", "#{@path}:3: unsupported Hugo shortcode")
+      raises(~s(Intro.\n\nSee {{< ref "other" >}}.\n), "#{@path}:3: unsupported Hugo shortcode")
+      raises("{{<x>}}\n", "#{@path}:1: unsupported Hugo shortcode")
+      raises("## Title {{< x >}}\n", "#{@path}:1: unsupported Hugo shortcode")
+      raises("| A |\n|---|\n| {{% x %}} |\n", "#{@path}:3: unsupported Hugo shortcode")
+      raises("Line one\nline two {{% x %}}\n", "#{@path}:2: unsupported Hugo shortcode")
     end
   end
 end

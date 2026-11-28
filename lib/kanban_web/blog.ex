@@ -4,9 +4,10 @@ defmodule KanbanWeb.Blog do
 
   Every markdown file in that directory is read when this module compiles
   (see `KanbanWeb.Blog.Loader`), so a malformed post, an unknown author, an
-  unsafe link or a missing image fails the build rather than reaching a page.
+  unsafe link, a missing image or video, a link to a post that does not
+  exist or an unsupported Hugo shortcode fails the build rather than reaching a page.
   Each file is an `@external_resource`, and `__mix_recompile__?/0` notices a
-  post or image being added or removed, so the catalog never goes stale.
+  post, image or video being added or removed, so the catalog never goes stale.
 
   `fetch/1` looks a slug up in a compile-time map and never turns its input
   into a file path. The blog is an experiment behind the `:blog` feature flag.
@@ -19,17 +20,19 @@ defmodule KanbanWeb.Blog do
 
   @posts_dir Path.expand("../../priv/blog/posts", __DIR__)
   @images_dir Path.expand("../../priv/static/images/blog", __DIR__)
+  @videos_dir Path.expand("../../priv/static/videos/blog", __DIR__)
 
   for file <- Loader.post_files(@posts_dir) do
     @external_resource file
   end
 
-  @listing_hash Loader.listing_hash(@posts_dir, @images_dir)
+  @listing_hash Loader.listing_hash(@posts_dir, @images_dir, @videos_dir)
   @posts Loader.load_posts(@posts_dir)
   @by_slug Map.new(@posts, &{&1.slug, &1})
 
   @doc false
-  def __mix_recompile__?, do: Loader.listing_hash(@posts_dir, @images_dir) != @listing_hash
+  def __mix_recompile__?,
+    do: Loader.listing_hash(@posts_dir, @images_dir, @videos_dir) != @listing_hash
 
   @doc """
   Every published post, newest first. Drafts are left out.

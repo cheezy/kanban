@@ -42,6 +42,7 @@ import {install as installReleaseModalFocus} from "./release_modal_focus"
 import {install as installAnalytics, signupHook as analyticsSignupHook} from "./analytics"
 import {install as installGoogleAdsConsent} from "./google_ads_consent"
 import {install as installGoogleAds, signupHook as googleAdsSignupHook} from "./google_ads"
+import {install as installBlogVideo} from "./blog_video"
 
 const MyHooks = {
   // Sends the Umami signup event once after a registration (W2897).
@@ -114,6 +115,10 @@ installGoogleAdsConsent(window, document)
 // the visitor accepted. After the consent module, whose choice it reads.
 // Does nothing on a page without the tag container.
 installGoogleAds(window, document)
+
+// Click-to-load YouTube players on blog posts (W2953): nothing loads from
+// YouTube until the reader presses play. Does nothing on other pages.
+installBlogVideo(window, document)
 
 // Return keyboard focus after a card's Move to Ready arrow leaves with its card.
 installFocusAfterMove(window, document)

@@ -210,11 +210,80 @@ defmodule KanbanWeb.BlogTest do
       refute Map.has_key?(post, :draft)
     end
 
-    test "listing_hash/2 changes when a post is added", %{tmp_dir: dir} do
-      before = Loader.listing_hash(dir, @images_dir)
+    test "listing_hash/3 changes when a post is added", %{tmp_dir: dir} do
+      videos = Path.join(dir, "videos")
+      before = Loader.listing_hash(dir, @images_dir, videos)
       write_post(dir, "a.md", front_matter("a", "2026-01-01T00:00:00Z"))
 
-      refute Loader.listing_hash(dir, @images_dir) == before
+      refute Loader.listing_hash(dir, @images_dir, videos) == before
+    end
+
+    test "listing_hash/3 changes when a video is added", %{tmp_dir: dir} do
+      videos = Path.join(dir, "videos")
+      File.mkdir_p!(videos)
+      before = Loader.listing_hash(dir, @images_dir, videos)
+      videos |> Path.join("x.mp4") |> File.write!("mp4")
+
+      refute Loader.listing_hash(dir, @images_dir, videos) == before
+    end
+
+    test "a link to a slug no loaded post has raises naming the file", %{tmp_dir: dir} do
+      write_post(
+        dir,
+        "a.md",
+        front_matter("a", "2026-01-01T00:00:00Z"),
+        "[b](/post/no_such_post/)\n"
+      )
+
+      error = assert_raise ArgumentError, fn -> Loader.load_posts(dir) end
+      assert error.message =~ "a.md: links to /blog/no-such-post but no post has that slug"
+    end
+
+    test "a link to another post, published or draft, rewrites to /blog/<slug>", %{tmp_dir: dir} do
+      write_post(
+        dir,
+        "a.md",
+        front_matter("a", "2026-01-01T00:00:00Z"),
+        "[b](/post/b_post/) [c](/post/c)\n"
+      )
+
+      write_post(dir, "b.md", front_matter("b-post", "2026-02-01T00:00:00Z"))
+      write_post(dir, "c.md", front_matter("c", "2026-03-01T00:00:00Z", ["draft: true"]))
+
+      assert [_b, a] = Loader.load_posts(dir)
+      assert a.html =~ ~s(href="/blog/b-post")
+      assert a.html =~ ~s(href="/blog/c")
+    end
+
+    test "raises once a post on the temporary unmigrated list is loaded", %{tmp_dir: dir} do
+      [slug | _] = KanbanWeb.Blog.Renderer.unmigrated_posts()
+      write_post(dir, "a.md", front_matter(slug, "2026-01-01T00:00:00Z"))
+
+      error = assert_raise ArgumentError, fn -> Loader.load_posts(dir) end
+      assert error.message =~ ~s(the post "#{slug}" is migrated now)
+    end
+
+    test "errors name the line in the file, counting the front matter", %{tmp_dir: dir} do
+      write_post(
+        dir,
+        "a.md",
+        front_matter("a", "2026-01-01T00:00:00Z"),
+        "Intro.\n\n{{% note %}}\n"
+      )
+
+      # Front matter: the --- line, five fields, ---, then a blank line.
+      error = assert_raise ArgumentError, fn -> Loader.load_posts(dir) end
+      assert error.message =~ ~r/a\.md:11: unsupported Hugo shortcode/
+    end
+  end
+
+  describe "every surface" do
+    test "no post description or title carries a shortcode, a placeholder or a label marker" do
+      for post <- Blog.posts(), text <- [post.description, post.title] do
+        refute text =~ "{{"
+        refute text =~ "data-blog-youtube"
+        refute text =~ "stride-t:"
+      end
     end
   end
 end

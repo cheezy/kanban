@@ -17179,3 +17179,23 @@ msgstr "Passo %{step} de %{total}"
 #, elixir-autogen, elixir-format
 msgid "Watch the demo again from the beginning."
 msgstr "Veja a demo de novo desde o início."
+
+#: lib/kanban_web/controllers/blog_html.ex
+#, elixir-autogen, elixir-format
+msgid "Download the video"
+msgstr "Baixar o vídeo"
+
+#: lib/kanban_web/controllers/blog_html.ex
+#, elixir-autogen, elixir-format
+msgid "Loads from YouTube when you press play"
+msgstr "Carrega do YouTube quando você reproduz"
+
+#: lib/kanban_web/controllers/blog_html.ex
+#, elixir-autogen, elixir-format
+msgid "Play video"
+msgstr "Reproduzir vídeo"
+
+#: lib/kanban_web/controllers/blog_html.ex
+#, elixir-autogen, elixir-format
+msgid "YouTube video player"
+msgstr "Player de vídeo do YouTube"

@@ -122,6 +122,13 @@ defmodule KanbanWeb.Plugs.CspNonce do
   # because once stated it no longer falls back to default-src. script-src stays
   # nonce-based: no option can add 'unsafe-inline' or 'unsafe-eval'. A later
   # put_policy/2 call replaces the whole header, so it drops earlier widening.
+  #
+  # W2953: a blog post page (KanbanWeb.BlogController.show/2) passes
+  # `frame_src: ["https://www.youtube-nocookie.com"]` from code, so a
+  # click-to-load YouTube placeholder can become the player's iframe. The
+  # iframe exists only after the reader presses play; until then the page
+  # requests nothing from YouTube. The blog index and every other page have
+  # no frame-src.
   @doc """
   The policy for `nonce`. With no options the policy is the one every page
   gets. The options append sources after the directive's defaults:

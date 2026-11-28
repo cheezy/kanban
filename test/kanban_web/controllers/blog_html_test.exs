@@ -41,4 +41,58 @@ defmodule KanbanWeb.BlogHTMLTest do
 
     assert data |> SeoComponents.encode_json_ld() |> Jason.decode!() == data
   end
+
+  describe "post_body/1" do
+    defp body(html), do: %{html: html} |> BlogHTML.post_body() |> Phoenix.HTML.safe_to_string()
+
+    defp youtube_post do
+      KanbanWeb.Blog.Renderer.render!("{{< youtube abc_DEF-123 >}}\n", "post.md")
+    end
+
+    test "fills the placeholder labels in English and leaves no marker" do
+      html = body(youtube_post())
+
+      assert html =~ ~s(<span class="stride-blog-youtube-label">Play video</span>)
+      assert html =~ "Loads from YouTube when you press play"
+      assert html =~ ~s(data-blog-youtube-title="YouTube video player")
+      assert html =~ ~s(lang="en")
+      refute html =~ "stride-t:"
+    end
+
+    for {locale, play, note} <- [
+          {"ja", "動画を再生", "再生するとYouTubeから読み込まれます"},
+          {"zh", "播放视频", "播放时将从 YouTube 加载"}
+        ] do
+      test "fills the placeholder labels in #{locale}" do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, unquote(locale), fn -> body(youtube_post()) end)
+
+        assert html =~ unquote(play)
+        assert html =~ unquote(note)
+        assert html =~ ~s(lang="#{unquote(locale)}")
+        refute html =~ "stride-t:"
+      end
+    end
+
+    test "every label key a snippet can carry has a translated label" do
+      for locale <- ~w(de en es fr ja pt zh), key <- KanbanWeb.Blog.Shortcodes.label_keys() do
+        label = Gettext.with_locale(KanbanWeb.Gettext, locale, fn -> BlogHTML.label(key) end)
+        assert is_binary(label) and label != ""
+      end
+
+      Gettext.with_locale(KanbanWeb.Gettext, "fr", fn ->
+        assert BlogHTML.label("video-fallback") == "Télécharger la vidéo"
+      end)
+    end
+
+    test "escapes a label and leaves the rest of the body untouched" do
+      assert body("<p>a &amp; b</p>") == "<p>a &amp; b</p>"
+    end
+
+    test "fills every published post with no marker left" do
+      for post <- Blog.posts() do
+        refute post |> BlogHTML.post_body() |> Phoenix.HTML.safe_to_string() =~ "stride-t:"
+      end
+    end
+  end
 end

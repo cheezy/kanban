@@ -227,6 +227,30 @@ defmodule KanbanWeb.BlogControllerTest do
       end
     end
 
+    test "the post page response carries frame-src https://www.youtube-nocookie.com and /blog and /docs responses do not",
+         %{conn: conn} do
+      for slug <- @slugs do
+        [policy] = conn |> get("/blog/" <> slug) |> get_resp_header("content-security-policy")
+        assert policy =~ "frame-src 'self' https://www.youtube-nocookie.com; "
+      end
+
+      for path <- ["/blog", "/docs", "/", "/blog/no-such-post"] do
+        [policy] = conn |> get(path) |> get_resp_header("content-security-policy")
+        refute policy =~ "frame-src"
+        refute policy =~ "youtube"
+      end
+
+      index = get(conn, "/blog")
+      [policy] = get_resp_header(index, "content-security-policy")
+      assert policy == KanbanWeb.Plugs.CspNonce.policy(index.assigns.csp_nonce)
+    end
+
+    test "no post page renders a label marker", %{conn: conn} do
+      for slug <- @slugs do
+        refute conn |> get("/blog/" <> slug) |> html_response(200) =~ "stride-t:"
+      end
+    end
+
     test "turning the flag off answers 404 on the next request", %{conn: conn} do
       assert conn |> get(~p"/blog/how-much") |> html_response(200)
 

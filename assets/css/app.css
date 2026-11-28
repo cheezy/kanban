@@ -2137,6 +2137,72 @@
 }
 .stride-blog-byline { border-top: 1px solid var(--line); }
 
+/* W2953: the click-to-load YouTube placeholder and self-hosted videos in a
+   post body. The placeholder is local (no YouTube thumbnail) and keeps the
+   player's 16:9 shape, so the page does not jump when the iframe loads. */
+.stride-blog-youtube,
+.stride-blog-video {
+  display: block;
+  width: 100%;
+  margin: 1.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.stride-blog-youtube {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+.stride-blog-video { height: auto; }
+.stride-blog-youtube iframe,
+.stride-blog-youtube-play {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.stride-blog-youtube-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 150ms ease;
+}
+.stride-blog-youtube-play:hover { background: var(--surface); }
+.stride-blog-youtube-play:focus-visible {
+  outline: 2px solid var(--stride-orange);
+  outline-offset: -4px;
+}
+.stride-blog-youtube-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  padding-left: 0.2rem;
+  border-radius: 9999px;
+  color: var(--stride-orange-ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: transform 150ms ease;
+}
+.stride-blog-youtube-glyph {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.stride-blog-youtube-play:hover .stride-blog-youtube-icon { transform: scale(1.06); }
+.stride-blog-youtube-label { font-weight: 600; }
+.stride-blog-youtube-note {
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
 /* The /docs index cards and the guide's "On this page" links. */
 .stride-docs-card {
   background: var(--surface);

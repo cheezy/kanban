@@ -117,6 +117,70 @@ the site itself, so a post never loads third-party content and the Content
 Security Policy, which does not allow images from other hosts, never needs
 widening.
 
+## Videos, code fences and links to other posts
+
+Posts copied from Hugo can keep four Hugo constructs, which the renderer
+(`KanbanWeb.Blog.Renderer` and `KanbanWeb.Blog.Shortcodes`) turns into this
+site's own markup.
+
+**YouTube videos.** Put the Hugo shortcode alone on its own line, outside any
+list or quote:
+
+```markdown
+{{< youtube dQw4w9WgXcQ >}}
+```
+
+It renders a local placeholder: a **Play video** button with a note that the
+video loads from YouTube. Nothing is requested from YouTube, not even a
+thumbnail, until the reader presses it; then `assets/js/blog_video.js`
+replaces the button with an iframe from `https://www.youtube-nocookie.com`.
+The id must be 11 characters of letters, digits, `_` or `-`, and the browser
+checks it again with the same pattern before building the iframe.
+
+**Self-hosted videos.** Put the video in `priv/static/videos/blog/` and use
+the `video` shortcode, alone on its own line, with a double-quoted `/img/`
+path:
+
+```markdown
+{{< video "/img/demo.mp4" >}}
+```
+
+It renders `<video controls preload="metadata">` from `/videos/blog/demo.mp4`,
+with a download link for browsers that cannot play it. Only
+`[A-Za-z0-9_-]+.mp4` file names are accepted. Convert a raw `<video>` block
+in a Hugo post to this shortcode: raw HTML is escaped.
+
+**Code fence attributes.** Hugo attributes after a fence's language, such as
+`{linenos=inline hl_lines=[8]}`, are dropped, so the block renders as plain
+code of its language.
+
+**Links to other posts.** A link to `/post/<name>` or `/post/<name>/` becomes
+`/blog/<slug>`, where the slug is `<name>` with underscores turned into
+hyphens. The build fails if no post, drafts included, has that slug. Until
+the migration is finished, a post that is not copied yet is listed in
+`@unmigrated_posts` in `KanbanWeb.Blog.Renderer`, and links to it still go to
+cheezyworld.ca; the build fails once a listed post is loaded, so the list
+cannot go stale.
+
+Labels in the placeholder and the video fallback are translated per request,
+because posts are rendered at compile time with no locale: the rendered HTML
+carries markers that `KanbanWeb.BlogHTML.post_body/1` fills.
+
+## The YouTube CSP exception
+
+A blog post page is the only page whose Content Security Policy has a
+`frame-src` directive: `KanbanWeb.BlogController.show/2` passes
+`frame_src: ["https://www.youtube-nocookie.com"]` to
+`KanbanWeb.Plugs.CspNonce.put_policy/2`, giving
+`frame-src 'self' https://www.youtube-nocookie.com`. The source comes from
+code, never from a post or a request. The blog index and every other page
+keep the default policy, which has no `frame-src`.
+
+`img-src` is not widened: the placeholder uses no YouTube thumbnail. Because
+the iframe exists only after the reader presses play, YouTube does not see the
+reader's IP address or browser until they choose to watch, in keeping with the
+decision to self-host fonts.
+
 ## What fails the build
 
 Every problem raises `ArgumentError` when the app compiles, so a bad post
@@ -135,8 +199,14 @@ names the slug and every file that uses it. The build fails when a post:
 - names an author who is not in `KanbanWeb.Blog.Authors`;
 - shares its slug with another post, draft or not;
 - links to anything but an `http`, `https` or `mailto` URL. The one
-  exception is `/post/<slug>/`, which becomes a link to that post on
-  cheezyworld.ca;
+  exception is `/post/<name>/`, which becomes `/blog/<slug>`;
+- links to `/post/<name>/` when no post has the matching slug;
+- has a `youtube` shortcode whose id is not 11 characters of letters,
+  digits, `_` or `-`;
+- has a `video` shortcode whose path is not a double-quoted
+  `/img/<file>.mp4`, or whose file is missing from `priv/static/videos/blog/`;
+- uses any other `{{< ... >}}` or `{{% ... %}}` shortcode, or a supported one
+  that is not alone on its own line. This message names the file and line;
 - has an image that is not a local `/img/` image, whose file is missing from
   `priv/static/images/blog/`, or that has no alt text.
 
@@ -187,10 +257,10 @@ ending the experiment.
 
 ## Not supported yet
 
-The experiment covers markdown posts, authors, tags shown as labels, and local
-images. It does not have:
+The experiment covers markdown posts, authors, tags shown as labels, local
+images, YouTube and self-hosted videos. It does not have:
 
-- videos, embeds such as YouTube, or any other raw HTML;
+- raw HTML, which is escaped and shows as text;
 - a page per tag;
 - a feed;
 - search;
