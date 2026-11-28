@@ -73,6 +73,15 @@ defmodule KanbanWeb.Router do
     plug KanbanWeb.Plugs.PutAnalytics
   end
 
+  # Widens the CSP for the Google Ads tag (W2945) when
+  # KanbanWeb.GoogleAds.enabled?/1. Only the landing pages pipe through it:
+  # /, /pricing, /resources (the index only), /users/register and
+  # /users/confirmation-pending, each in a nested scope. Never added to
+  # :browser or to a whole scope, so no other page can load Google code.
+  pipeline :put_google_ads do
+    plug KanbanWeb.Plugs.PutGoogleAds
+  end
+
   # Pins the response format to json for every /api route (D351). It must be
   # its own pipeline, piped through BEFORE :api / :api_public, rather than a
   # plug inside them: when `plug :accepts, ["json"]` rejects an unsupported
@@ -192,11 +201,17 @@ defmodule KanbanWeb.Router do
   scope "/", KanbanWeb do
     pipe_through [:browser_headers, :browser, :put_analytics]
 
-    get "/", PageController, :home
+    # The two Google Ads landing pages in this scope (W2945).
+    scope "/" do
+      pipe_through :put_google_ads
+
+      get "/", PageController, :home
+      get "/pricing", PageController, :pricing
+    end
+
     get "/about", PageController, :about
     get "/acceptable-use", PageController, :acceptable_use
     get "/HitMe", PageController, :hit_me
-    get "/pricing", PageController, :pricing
     get "/privacy", PageController, :privacy
     get "/product", PageController, :product
     get "/security", PageController, :security
@@ -794,7 +809,13 @@ defmodule KanbanWeb.Router do
       # Log-in and register stay indexable: people search for them. They and
       # confirmation-pending opt in to analytics (W2897) module by module,
       # because this session also holds the token pages.
-      live "/users/register", UserLive.Registration, :new
+      # Sign-up is a Google Ads landing page (W2945); log-in is not.
+      scope "/" do
+        pipe_through :put_google_ads
+
+        live "/users/register", UserLive.Registration, :new
+      end
+
       live "/users/log-in", UserLive.Login, :new
 
       # Token and account pages are noindex (W2890): a token URL in a search
@@ -810,7 +831,14 @@ defmodule KanbanWeb.Router do
         live "/users/confirm/:token", UserLive.Confirmation, :new
         live "/users/forgot-password", UserLive.ForgotPassword, :new
         live "/users/reset-password/:token", UserLive.ResetPassword, :edit
-        live "/users/confirmation-pending", UserLive.ConfirmationPending, :new
+
+        # The sign-up conversion fires here (W2945).
+        scope "/" do
+          pipe_through :put_google_ads
+
+          live "/users/confirmation-pending", UserLive.ConfirmationPending, :new
+        end
+
         # Works with or without a signed-in user: an invitee may not have an
         # account yet (W2219).
         live "/invitations/:token", WorkspaceLive.InvitationAccept, :show
@@ -844,7 +872,14 @@ defmodule KanbanWeb.Router do
         {KanbanWeb.AnalyticsOnMount, :track}
       ],
       root_layout: {KanbanWeb.Layouts, :app_chrome} do
-      live "/resources", ResourcesLive.Index, :index
+      # The resources index is a Google Ads landing page (W2945); the article
+      # pages are not.
+      scope "/" do
+        pipe_through :put_google_ads
+
+        live "/resources", ResourcesLive.Index, :index
+      end
+
       live "/resources/:id", ResourcesLive.Show, :show
     end
 

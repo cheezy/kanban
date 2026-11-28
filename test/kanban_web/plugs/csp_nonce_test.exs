@@ -4,6 +4,7 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
   import Plug.Conn
   import Plug.Test
 
+  alias KanbanWeb.GoogleAds
   alias KanbanWeb.Plugs.CspNonce
 
   describe "generate_nonce/0" do
@@ -171,6 +172,86 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
     end
   end
 
+  describe "policy/2 origin options (W2945)" do
+    @google GoogleAds.csp_sources()
+    @hits [
+      "https://www.google.com",
+      "https://googleads.g.doubleclick.net",
+      "https://www.googleadservices.com",
+      "https://www.googletagmanager.com"
+    ]
+
+    test "with no options is byte-for-byte the default policy" do
+      assert CspNonce.policy("n") ==
+               "default-src 'self'; script-src 'self' 'nonce-n'; " <>
+                 "img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; " <>
+                 "font-src 'self'; base-uri 'self'; form-action 'self'; " <>
+                 "object-src 'none'; frame-ancestors 'self'"
+    end
+
+    test "the Google sources add exactly those origins and keep 'self' and the nonce" do
+      default = directives(CspNonce.policy("n"))
+      policy = CspNonce.policy("n", @google)
+      widened = directives(policy)
+
+      assert widened["script-src"] == [
+               "'self'",
+               "'nonce-n'",
+               "https://www.googletagmanager.com"
+             ]
+
+      assert widened["connect-src"] == ["'self'" | @hits]
+      assert widened["img-src"] == ["'self'", "data:", "blob:" | @hits]
+      refute Map.has_key?(widened, "frame-src")
+
+      assert Map.drop(widened, ["script-src", "connect-src", "img-src"]) ==
+               Map.drop(default, ["script-src", "connect-src", "img-src"])
+
+      refute policy =~ "*"
+      refute widened["script-src"] |> Enum.any?(&(&1 in ["'unsafe-inline'", "'unsafe-eval'"]))
+    end
+
+    test "frame_src: emits frame-src with 'self' only when given" do
+      widened = directives(CspNonce.policy("n", frame_src: ["https://td.doubleclick.net"]))
+
+      assert widened["frame-src"] == ["'self'", "https://td.doubleclick.net"]
+      refute CspNonce.policy("n") =~ "frame-src"
+    end
+
+    test "lists a source once when it is given twice or matches a default" do
+      widened =
+        directives(
+          CspNonce.policy("n",
+            connect_src: ["https://a.example.test", "https://a.example.test"],
+            img_src: ["https://a.example.test"]
+          )
+        )
+
+      assert widened["connect-src"] == ["'self'", "https://a.example.test"]
+      assert widened["img-src"] == ["'self'", "data:", "blob:", "https://a.example.test"]
+    end
+
+    for bad <- [
+          "*",
+          "https://*.google.com",
+          "http://www.google.com",
+          "https://www.google.com/path",
+          "https://www.google.com; script-src *",
+          "https://www.google.com 'unsafe-inline'",
+          "'unsafe-inline'",
+          "https://localhost",
+          :not_a_string
+        ] do
+      test "rejects #{inspect(bad)} as an origin" do
+        for key <- [:script_src, :connect_src, :img_src, :frame_src] do
+          assert_raise ArgumentError, ~r/takes exact https origins/, fn ->
+            CspNonce.policy("n", [{key, [unquote(bad)]}])
+          end
+        end
+      end
+    end
+  end
+
   describe "put_policy/2" do
     test "rewrites the header with the nonce already assigned" do
       conn = conn(:get, "/") |> CspNonce.call([])
@@ -182,6 +263,19 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
 
       assert get_resp_header(conn, "content-security-policy") ==
                [CspNonce.policy(nonce, form_action: ["com.stridelikeaboss.app:"])]
+    end
+
+    test "with the Google sources keeps the assigned nonce" do
+      conn = conn(:get, "/") |> CspNonce.call([])
+      nonce = conn.assigns.csp_nonce
+
+      [policy] =
+        conn
+        |> CspNonce.put_policy(GoogleAds.csp_sources())
+        |> get_resp_header("content-security-policy")
+
+      assert policy == CspNonce.policy(nonce, GoogleAds.csp_sources())
+      assert directives(policy)["script-src"] |> Enum.take(2) == ["'self'", "'nonce-#{nonce}'"]
     end
   end
 

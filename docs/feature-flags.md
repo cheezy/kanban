@@ -20,7 +20,7 @@ flags:
 |---|---|
 | `:mobile_app_preview` | The web screens that matter only once the Stride app ships: the push settings on `/users/notifications`, the Devices section of `/users/settings`, and the **Notification privacy** card on `/org/security`. [The mobile app preview](#the-mobile-app-preview) has the exact rules |
 | `:blog` | The blog experiment at `/blog`, file-based posts copied from cheezyworld.ca (`KanbanWeb.Blog`), for the users it is on for |
-| `:google_ads_conversion` | The Google Ads tag and its sign-up conversion (`KanbanWeb.GoogleAds`), only when `GOOGLE_ADS_TAG_ID` and `GOOGLE_ADS_SIGNUP_CONVERSION_LABEL` are both set. Nothing renders the tag yet |
+| `:google_ads_conversion` | The Google Ads tag and its sign-up conversion (`KanbanWeb.GoogleAds`), only when `GOOGLE_ADS_TAG_ID` and `GOOGLE_ADS_SIGNUP_CONVERSION_LABEL` are both set. Nothing renders the tag yet; the flag already widens the CSP on the five landing pages (`KanbanWeb.Plugs.PutGoogleAds`) |
 
 To add a flag:
 

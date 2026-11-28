@@ -109,31 +109,85 @@ defmodule KanbanWeb.Plugs.CspNonce do
   # wildcard. connect-src keeps 'self', which default-src already gave it, so
   # the LiveView socket and long-poll fallback are unaffected. Without the
   # configuration the policy is unchanged.
+  #
+  # W2945: `script_src:`, `connect_src:`, `img_src:` and `frame_src:` append
+  # exact https origins to those directives, so KanbanWeb.Plugs.PutGoogleAds can
+  # allow the Google tag on the four landing pages only, never site-wide. Every
+  # source comes from code (KanbanWeb.GoogleAds.csp_sources/0), never from a
+  # request, and each must be an exact https origin: a wildcard, a scheme other
+  # than https or a value carrying a separator raises ArgumentError rather than
+  # loosening the policy. Each directive lists every source once. connect-src
+  # is emitted when Umami or a `connect_src:` source needs it, with 'self'
+  # first; frame-src is emitted only when `frame_src:` is given, with 'self',
+  # because once stated it no longer falls back to default-src. script-src stays
+  # nonce-based: no option can add 'unsafe-inline' or 'unsafe-eval'. A later
+  # put_policy/2 call replaces the whole header, so it drops earlier widening.
   @doc """
-  The policy for `nonce`. `opts[:form_action]` is a list of extra
-  `form-action` sources, appended after `'self'`; with no options the policy
-  is the one every page gets.
+  The policy for `nonce`. With no options the policy is the one every page
+  gets. The options append sources after the directive's defaults:
+
+    * `:form_action` - extra `form-action` sources, after `'self'`
+    * `:script_src` - extra `script-src` origins, after `'self'`, the nonce and
+      any Umami script origin
+    * `:connect_src` - extra `connect-src` origins, after `'self'` and any
+      Umami origin
+    * `:img_src` - extra `img-src` origins, after `'self' data: blob:`
+    * `:frame_src` - `frame-src` origins, after `'self'`; without it the
+      policy has no `frame-src` directive
+
+  The four origin options take exact `https://` origins from code and raise
+  `ArgumentError` on anything else.
   """
   @spec policy(String.t(), keyword()) :: String.t()
   def policy(nonce, opts \\ []) do
     form_action = Enum.join(["'self'" | Keyword.get(opts, :form_action, [])], " ")
-    {script_extra, connect} = analytics_sources(KanbanWeb.Analytics.config())
+    {script, connect, img, frame} = origin_directives(nonce, opts)
 
     """
     default-src 'self'; \
-    script-src 'self' 'nonce-#{nonce}'#{script_extra}; \
-    #{connect}img-src 'self' data: blob:; \
+    script-src #{script}; \
+    #{connect}img-src #{img}; \
     style-src 'self' 'unsafe-inline'; \
     font-src 'self'; \
     base-uri 'self'; \
     form-action #{form_action}; \
     object-src 'none'; \
-    frame-ancestors 'self'\
+    #{frame}frame-ancestors 'self'\
     """
   end
 
-  defp analytics_sources(nil), do: {"", ""}
+  defp analytics_sources(nil), do: {[], []}
 
   defp analytics_sources(%{script_origin: script, connect_origin: connect}),
-    do: {" " <> script, "connect-src 'self' #{connect}; "}
+    do: {[script], [connect]}
+
+  # The script-src and img-src source lists, and the optional connect-src and
+  # frame-src directives, with Umami's origins and the W2945 options merged in.
+  defp origin_directives(nonce, opts) do
+    {umami_script, umami_connect} = analytics_sources(KanbanWeb.Analytics.config())
+
+    {sources(["'self'", "'nonce-#{nonce}'" | umami_script], origins!(opts, :script_src)),
+     optional_directive("connect-src", umami_connect ++ origins!(opts, :connect_src)),
+     sources(["'self'", "data:", "blob:"], origins!(opts, :img_src)),
+     optional_directive("frame-src", origins!(opts, :frame_src))}
+  end
+
+  defp sources(defaults, extra), do: (defaults ++ extra) |> Enum.uniq() |> Enum.join(" ")
+
+  defp optional_directive(_name, []), do: ""
+  defp optional_directive(name, extra), do: "#{name} #{sources(["'self'"], extra)}; "
+
+  # An exact https origin: a scheme, a dotted host of letters, digits and
+  # hyphens, and nothing after it. No wildcard, path, port, space or `;`.
+  @origin ~r/\Ahttps:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+\z/
+
+  defp origins!(opts, key) do
+    opts
+    |> Keyword.get(key, [])
+    |> Enum.map(fn origin ->
+      if is_binary(origin) and Regex.match?(@origin, origin),
+        do: origin,
+        else: raise(ArgumentError, "#{key} takes exact https origins, got: #{inspect(origin)}")
+    end)
+  end
 end

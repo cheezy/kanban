@@ -10,6 +10,11 @@ defmodule KanbanWeb.GoogleAds do
   `:google_ads_conversion` feature flag is on for their scope, so the feature
   ships dark. The tag id is a Google Ads tag id (`AW-` and digits) loaded by
   gtag.js, never a Google Tag Manager container id (`GTM-`).
+
+  `csp_sources/0` lists the exact origins the tag needs (W2945), which
+  `KanbanWeb.Plugs.PutGoogleAds` adds to the Content Security Policy on the
+  four landing pages only: `/`, `/pricing`, `/resources` and the sign-up pages
+  `/users/register` and `/users/confirmation-pending`.
   """
 
   alias Kanban.Accounts.Scope
@@ -59,4 +64,26 @@ defmodule KanbanWeb.GoogleAds do
   @spec enabled?(Scope.t() | nil) :: boolean()
   def enabled?(scope),
     do: config() != nil and FeatureFlags.enabled?(scope, :google_ads_conversion)
+
+  # The origins gtag.js loads from and sends hits to (W2945). Exact https
+  # origins, never a wildcard. Regional Google domains (google.ca and the like)
+  # are left out: a pixel the CSP blocks on one shows up as a console
+  # violation in the staging check and is added here by name. frame-src is
+  # left out too: gtag sends conversion hits as fetch, beacon or image
+  # requests, and only the td.doubleclick.net iframe would need it.
+  @script_origins ["https://www.googletagmanager.com"]
+  @hit_origins [
+    "https://www.google.com",
+    "https://googleads.g.doubleclick.net",
+    "https://www.googleadservices.com",
+    "https://www.googletagmanager.com"
+  ]
+
+  @doc """
+  The Content Security Policy sources the Google tag needs, as options for
+  `KanbanWeb.Plugs.CspNonce.put_policy/2`.
+  """
+  @spec csp_sources() :: keyword([String.t()])
+  def csp_sources,
+    do: [script_src: @script_origins, connect_src: @hit_origins, img_src: @hit_origins]
 end

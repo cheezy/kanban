@@ -120,6 +120,36 @@ the one every page had before. The widening applies to every browser page,
 because the policy is set before the router knows whether the page opted in;
 pages that do not load the tracker simply never use it.
 
+### The Google Ads widening
+
+The Google Ads tag (`KanbanWeb.GoogleAds`, W2945) is handled differently: its
+origins are never added site-wide. `KanbanWeb.Plugs.PutGoogleAds`, through the
+router's `:put_google_ads` pipeline, calls `CspNonce.put_policy/2` with
+`KanbanWeb.GoogleAds.csp_sources/0` on five routes only: `/`, `/pricing`,
+`/resources` (the index, not `/resources/:id`), `/users/register` and
+`/users/confirmation-pending`. It does so only when
+`KanbanWeb.GoogleAds.enabled?/1` is true for the visitor. Every other page keeps
+the default policy, and with Google Ads disabled no route's policy changes.
+
+On those pages `script-src` adds `https://www.googletagmanager.com`, and
+`connect-src` and `img-src` add `https://www.google.com`,
+`https://googleads.g.doubleclick.net`, `https://www.googleadservices.com` and
+`https://www.googletagmanager.com`. When Umami is also configured, `connect-src`
+lists `'self'`, the Umami origin and the Google origins once each. `script-src`
+stays nonce-based. `put_policy/2` raises on a wildcard or anything that is not
+an exact `https://` origin. No `frame-src` is added, because gtag sends
+conversion hits as fetch, beacon or image requests. Regional Google domains
+such as `google.ca` are not listed. If the staging check shows a CSP violation
+for either one, add the exact origin to `csp_sources/0` rather than a wildcard.
+
+LiveView sends the header only with the first HTTP response, so live
+navigation keeps the first page's policy. From `/resources` to
+`/resources/:id` the widened policy stays. From `/users/log-in` to
+`/users/register` the default one stays. The tag must not send hits after a
+live navigation away from a landing page. To check the routes, run
+`curl -I` against each page with the flag on and fake configuration, and look
+for the Google origins in `content-security-policy`.
+
 ## The events
 
 Page views are sent by the tracker itself. The events are:
