@@ -9,7 +9,7 @@ struct ReviewChecksSection: View {
     let content: ReviewContent
 
     var body: some View {
-        ReviewSection(title: .reviewChecks, identifier: "review-checks") {
+        CardSection(title: .reviewChecks, identifier: "review-checks") {
             if let pitfalls = content.pitfalls {
                 ReviewResultRow(label: .verdictSectionPitfalls) {
                     VerdictPill(verdict: pitfalls, text: content.pitfallsText(in: locale))

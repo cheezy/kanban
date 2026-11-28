@@ -5,7 +5,8 @@ extension AppRouter {
     /// The app's one client, or the fixtures in a debug build that signs in
     /// through the stub, which has no server to ask and keeps nothing in the
     /// cache, with a review too large for a phone when asked
-    /// (`StubLargeReview`).
+    /// (`StubLargeReview`) and a task to open once signed in
+    /// (`StubOpenTask`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -15,10 +16,15 @@ extension AppRouter {
     ) -> AppRouter {
         #if DEBUG
         if StubSignIn(arguments: arguments) != nil {
-            return AppRouter(
-                api: FixtureAPI(replacing: StubLargeReview.replacements(arguments: arguments)).client,
+            let task = StubOpenTask(arguments: arguments)
+            let replacements = StubLargeReview.replacements(arguments: arguments)
+                .merging(task?.replacements ?? [:]) { _, replacement in replacement }
+            let router = AppRouter(
+                api: FixtureAPI(replacing: replacements, statuses: task?.statuses ?? [:]).client,
                 approvals: StubApprovalSigning(arguments: arguments)
             )
+            router.launchRoute = task.map { (.task($0.target), .boards) }
+            return router
         }
         #endif
 
@@ -39,3 +45,15 @@ extension AppRouter {
         return DeviceApprovalSigning(store: store, services: services)
     }
 }
+
+#if DEBUG
+extension AppRouter {
+    /// Shows the launch route once, the first time the shell appears.
+    func showLaunchRoute() {
+        guard let launch = launchRoute else { return }
+
+        launchRoute = nil
+        show(launch.route, on: launch.tab)
+    }
+}
+#endif

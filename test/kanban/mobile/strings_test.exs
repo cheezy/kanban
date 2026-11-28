@@ -20,7 +20,9 @@ defmodule Kanban.Mobile.StringsTest do
   # The shared views' readings and kinds (W2789), the Now tab (W2790) and the
   # Now screen (W2793) and its card actions (W2794) are the app's own words, as
   # is Face ID's reason in the app's Info.plist (W2798), approving a review
-  # (W2799) and requesting changes (W2800).
+  # (W2799) and requesting changes (W2800). So are the read-only task's title,
+  # loading line, empty lines, older-comments button and gone and archived
+  # notices (W2802); its five headings and "No comments yet" read as the web's.
   @app_only ~w(
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
     sign_in_locked_message sign_in_locked_title sign_in_network_error sign_in_note
@@ -62,6 +64,8 @@ defmodule Kanban.Mobile.StringsTest do
     diff_language_elixir diff_language_heex diff_language_erlang diff_language_plain
     diff_note_testing diff_note_patterns diff_note_pitfalls diff_note_security
     diff_note_reviewer diff_note
+    task_title task_loading task_no_description task_no_criteria task_no_key_files
+    task_no_security task_older_comments task_gone task_archived
   )
 
   @plural_forms %{
@@ -169,7 +173,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 168
+      assert length(pot_keys(:string)) == 183
       assert length(pot_keys(:plural)) == 29
 
       for {locale, strings} <- built do
@@ -203,7 +207,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 26, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 32, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

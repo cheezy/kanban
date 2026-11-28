@@ -110,6 +110,37 @@ struct FixtureAPITests {
         #expect(review.task.id == fixture.task.id)
     }
 
+    @Test("the archived task is archived and has older comments on the web")
+    func archivedTask() async throws {
+        let api = FixtureAPI(replacing: try FixtureAPI.archivedTask).client
+        let task = try await api.getMyTask(path: .init(id: 4812)).ok.body.json.data
+        let fixture = try await FixtureAPI().client.getMyTask(path: .init(id: 4812)).ok.body.json.data
+
+        #expect(task.archivedAt == Date(timeIntervalSince1970: 1_795_334_400))
+        #expect(task.hasMoreComments)
+        #expect(fixture.archivedAt == nil)
+        #expect(fixture.hasMoreComments == false)
+        #expect(task.id == fixture.id)
+        #expect(task.comments.count == fixture.comments.count)
+    }
+
+    @Test("the bare task has a long description and nothing else")
+    func bareTask() async throws {
+        let api = FixtureAPI(replacing: try FixtureAPI.bareTask).client
+        let task = try await api.getMyTask(path: .init(id: 4812)).ok.body.json.data
+
+        #expect(task.description == FixtureAPI.bareDescription)
+        #expect(FixtureAPI.bareDescription.components(separatedBy: "\n\n").count == 3)
+        #expect(FixtureAPI.bareDescription.count > 500)
+        #expect(task.acceptanceCriteria == nil)
+        #expect(task.keyFiles.map(\.filePath) == ["lib/kanban_web/live/org_live/members.ex"])
+        #expect(task.keyFiles.first?.note == nil)
+        #expect(task.securityConsiderations.isEmpty)
+        #expect(task.comments.isEmpty)
+        #expect(task.hasMoreComments == false)
+        #expect(task.archivedAt == nil)
+    }
+
     @Test("throws for an operation with no fixture")
     func missingFixture() {
         #expect(throws: (any Error).self) { try FixtureAPI.fixture(named: "noSuchOperation") }

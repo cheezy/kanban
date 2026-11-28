@@ -54,11 +54,33 @@ defmodule KanbanWeb.AppLinksControllerTest do
   # characters including `/`, and `?` is exactly one. Written here from
   # Apple's rules rather than taken from the controller, so the served list
   # is checked against an independent reading of it.
-  defp opens_app?(components, path) do
-    case Enum.find(components, &(&1 |> Map.fetch!("/") |> glob() |> Regex.match?(path))) do
+  # A link given with a query string matches a component only when the
+  # component's "?" items are all in the query, as Apple matches them.
+  defp opens_app?(components, link) do
+    uri = URI.parse(link)
+    query = URI.decode_query(uri.query || "")
+
+    case Enum.find(components, &matches?(&1, uri.path, query)) do
       nil -> false
       component -> component["exclude"] != true
     end
+  end
+
+  defp matches?(component, path, query) do
+    path_matches?(component, path) and query_matches?(component, query)
+  end
+
+  defp path_matches?(component, path) do
+    component
+    |> Map.fetch!("/")
+    |> glob()
+    |> Regex.match?(path)
+  end
+
+  defp query_matches?(component, query) do
+    component
+    |> Map.get("?", %{})
+    |> Enum.all?(fn {key, value} -> query[key] == value end)
   end
 
   defp glob(pattern) do
@@ -136,6 +158,19 @@ defmodule KanbanWeb.AppLinksControllerTest do
             /users/settings /api/me
           ) do
         refute opens_app?(components, path), "expected #{path} to stay in the browser"
+      end
+    end
+
+    test "a page the app opens on the web, marked web=1, stays in the browser" do
+      configure(full_config())
+      components = served_components()
+
+      for link <- ~w(/review?task=9&web=1 /boards/7/tasks/9/edit?web=1) do
+        refute opens_app?(components, link), "expected #{link} to stay in the browser"
+      end
+
+      for link <- ~w(/review?task=9 /review?web=0 /boards/7/tasks/9/edit?web=) do
+        assert opens_app?(components, link), "expected #{link} to open the app"
       end
     end
 

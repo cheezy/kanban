@@ -5,7 +5,7 @@ struct ReviewFilesSection: View {
     let content: ReviewContent
 
     var body: some View {
-        ReviewSection(title: .reviewFiles(count: content.files.count), identifier: "review-files") {
+        CardSection(title: .reviewFiles(count: content.files.count), identifier: "review-files") {
             if content.hasFlaggedFiles {
                 Text(.reviewFlaggedFirst)
                     .textStyle(.footnote)

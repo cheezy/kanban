@@ -57,3 +57,10 @@ extension CacheKey where Value == Components.Schemas.ReviewFileDiff {
         )
     }
 }
+
+extension CacheKey where Value == Components.Schemas.MeTaskDetail {
+    /// One read-only task, from `GET /api/me/tasks/{id}`.
+    public static func task(taskID: Int) -> Self {
+        Self(kind: .task, itemID: String(taskID))
+    }
+}

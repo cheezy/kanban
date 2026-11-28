@@ -20,7 +20,7 @@ struct ReviewSections: View {
             ForEach(content.sections, id: \.self) { section in
                 switch section {
                 case .summary:
-                    ReviewSection(title: .reviewSummary, identifier: "review-summary") {
+                    CardSection(title: .reviewSummary, identifier: "review-summary") {
                         Text(verbatim: content.summary ?? "")
                             .textStyle(.body)
                             .foregroundStyle(ColorToken.ink2.color)

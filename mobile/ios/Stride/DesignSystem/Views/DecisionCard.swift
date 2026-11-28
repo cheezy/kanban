@@ -32,12 +32,7 @@ struct DecisionCard<Actions: View>: View {
                 }
             }
 
-            HStack(spacing: 8) {
-                DecisionIdentifier(identifier: content.identifier)
-                if let priority = content.priority {
-                    PriorityDot(priority: priority)
-                }
-            }
+            IdentifierWithPriority(identifier: content.identifier, priority: content.priority)
 
             Text(verbatim: content.title)
                 .textStyle(.callout)

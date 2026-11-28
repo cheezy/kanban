@@ -1,7 +1,10 @@
 import Foundation
 
-/// Pages of the Stride web app that the app opens in the browser. None is one
-/// the app's associated domains claim, so each opens outside the app.
+/// Pages of the Stride web app that the app opens in the browser. The Review
+/// and task pages are paths the app's associated domains also claim
+/// (`KanbanWeb.AppLinksController.components/0`), so their links carry
+/// `web=1`, which that list keeps in the browser: without it, opening one
+/// would come straight back into the app.
 public enum StrideWeb {
     public static let signUp = StrideClient.serverURL.appending(path: "users/register")
     public static let pricing = StrideClient.serverURL.appending(path: "pricing")
@@ -11,8 +14,24 @@ public enum StrideWeb {
     public static func review(taskID: Int) -> URL {
         StrideClient.serverURL
             .appending(path: "review")
-            .appending(queryItems: [URLQueryItem(name: "task", value: String(taskID))])
+            .appending(queryItems: [URLQueryItem(name: "task", value: String(taskID)), onTheWeb])
     }
+
+    /// The task `taskID` on its board's page on the web, for a task the app
+    /// cannot show.
+    public static func task(boardID: Int, taskID: Int) -> URL {
+        StrideClient.serverURL
+            .appending(path: "boards")
+            .appending(path: String(boardID))
+            .appending(path: "tasks")
+            .appending(path: String(taskID))
+            .appending(path: "edit")
+            .appending(queryItems: [onTheWeb])
+    }
+
+    /// Marks a link the app opens on the web, which the associated domains
+    /// leave to the browser.
+    private static let onTheWeb = URLQueryItem(name: "web", value: "1")
 
     /// Whether `url` is an https page on the Stride server, with no user,
     /// password or port, so that an address from the server's answer cannot

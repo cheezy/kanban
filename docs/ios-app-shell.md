@@ -101,7 +101,7 @@ size from the response's `size` ("14 files and 652 changed lines", or the lines
 alone when `files_unknown` is true, `ReviewChangeSize`) and where it can be
 approved, and the bottom bar's **Approve on tablet or web** replaces Approve.
 That button opens the web's Review page with the task selected,
-`StrideWeb.review(taskID:)` (`/review?task=ID` on the Stride host, only when
+`StrideWeb.review(taskID:)` (`/review?task=ID&web=1` on the Stride host, only when
 `StrideWeb.isStridePage` passes it), in the system browser; it sends nothing and
 needs no key, and turns off once the review is decided here. **Request changes**
 stays available. When the server refuses an approval with
@@ -171,6 +171,32 @@ it, finds the same path in the new list and asks again, and a path the new list
 lacks, a second 409 or a 404 shows that the file is gone. The diff text is shown
 as plain text, never run or linked.
 
+## The read-only task
+
+`AppRoute.task(TaskTarget)` shows `TaskDetailView`, which reads
+`GET /api/me/tasks/:id` through `TaskDetailModel`: the identifier, priority,
+column and title, then the description, the acceptance criteria, the key files,
+the security considerations and the comments, each section with its own empty
+line when the task has none, as a task captured on the phone does. The server's
+text is shown as plain text, never as Markdown or links. A target opened from a
+mention sets `opensAtComments`, and the screen opens scrolled to the comments
+once; a refresh does not scroll again. When the server holds more comments than
+it sent, **Older comments are on the web** opens the task's page,
+`StrideWeb.task(boardID:taskID:)`. An archived task shows its spec under a
+notice that it was archived.
+
+Both web pages are paths the app's associated domains claim, so `StrideWeb`
+adds `web=1` to their links and the site association leaves a link with it to
+the browser ([universal-links.md](universal-links.md)); without it, the link
+would come straight back into the app.
+
+The model keeps each task in the cache under `.task(taskID:)`, the last 20
+opened, and shows the cached copy with the offline banner while offline; it
+asks again when the connection comes back. A 404 means the task is no longer
+on the person's boards: the screen says so, offers the task's page on the web
+and drops the cached copy, so it never reopens offline. No screen links to a
+task yet: Boards, Goal status and push routing open it in their own tasks.
+
 ## The corner buttons and the badge
 
 **New task** and the person's avatar, which opens **Settings**, sit in the top
@@ -209,7 +235,7 @@ shell then reads the fixtures in `mobile/shared/fixtures/`, so Now shows a badge
 of 4, Review lists three reviews, one of them too large to approve on a phone,
 and the avatar reads "Alex Example". `ReviewQueueModelTests` covers the queue's
 order, sizes, states, cache and live updates, and `ReviewModelTests` the review
-screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. `ReviewUITests`
+screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. `ReviewUITests`
 opens a review from the queue, audits it in light and dark and opens its flagged
 file. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,

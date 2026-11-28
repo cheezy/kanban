@@ -12,14 +12,26 @@ struct StrideWebTests {
         #expect(StrideWeb.isStridePage(StrideWeb.pricing))
     }
 
-    @Test("the web review selects the task on the Stride server")
+    @Test("the web review selects the task on the Stride server, marked to stay on the web")
     func review() throws {
         let url = StrideWeb.review(taskID: 4812)
         let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
 
         #expect(StrideWeb.isStridePage(url))
         #expect(components.path == "/review")
-        #expect(components.queryItems == [URLQueryItem(name: "task", value: "4812")])
+        #expect(components.queryItems == [
+            URLQueryItem(name: "task", value: "4812"),
+            URLQueryItem(name: "web", value: "1"),
+        ])
+    }
+
+    @Test("the web task opens the task on its board on the Stride server, marked to stay on the web")
+    func task() {
+        let url = StrideWeb.task(boardID: 12, taskID: 4812)
+
+        #expect(StrideWeb.isStridePage(url))
+        #expect(url.path() == "/boards/12/tasks/4812/edit")
+        #expect(url.query() == "web=1")
     }
 
     @Test(

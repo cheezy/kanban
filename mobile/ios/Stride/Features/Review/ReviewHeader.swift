@@ -10,10 +10,7 @@ struct ReviewHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             FlowLayout(spacing: 8) {
-                DecisionIdentifier(identifier: content.identifier)
-                if let priority = content.priority {
-                    PriorityDot(priority: priority)
-                }
+                IdentifierWithPriority(identifier: content.identifier, priority: content.priority)
                 StatusPill(.decisionKindReview, tone: .review)
                 if let holdsUp = content.holdsUpLabel(in: locale) {
                     StatusPill(holdsUp, tone: .blocked)

@@ -131,6 +131,11 @@ struct AppShell: View {
             .id(taskID)
         case .reviewFile(let target):
             DiffView(model: router.diffModel(for: target))
+        case .task(let target):
+            // Keyed by the target, so another task at the same depth gets a
+            // new model.
+            TaskDetailView(model: router.taskModel(for: target))
+                .id(target)
         default:
             TabRoot(tab: tab, isPushed: true)
         }

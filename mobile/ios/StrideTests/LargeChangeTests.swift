@@ -199,6 +199,6 @@ struct LargeChangeTests {
 
         #expect(StrideWeb.isStridePage(url))
         #expect(url.path() == "/review")
-        #expect(url.query() == "task=4812")
+        #expect(url.query() == "task=4812&web=1")
     }
 }

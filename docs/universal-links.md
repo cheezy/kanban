@@ -43,6 +43,12 @@ catch, and no entry is a bare `*`. The controller test reads the served list
 and checks it against every GET route in the router, so a new route that
 one of the patterns would catch fails that test until the list excludes it.
 
+A page the app itself opens on the web, such as a review too large to approve
+on a phone or a task the app can no longer show, would otherwise come straight
+back into the app. The app adds `web=1` to those links (`StrideWeb` in the iOS
+app), and the list starts with `exclude` entries for `/review` and the task
+page that match that query item, so such a link stays in the browser.
+
 The Android file has no paths. An Android app declares the paths it handles in
 the intent filters of its own manifest. This file only says which signed app
 may handle this host's links.

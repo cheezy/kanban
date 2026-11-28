@@ -1,0 +1,116 @@
+import XCTest
+
+/// The read-only task, which a stub sign-in opens on the Boards tab
+/// (`-StrideStubOpenTask`), since no screen links to a task yet.
+final class TaskUITests: XCTestCase {
+    /// An archived task shows its spec, the notice and the older-comments
+    /// button, audited in both appearances. Each appearance gets a fresh
+    /// launch, so the audit never reads a screen still changing colour.
+    @MainActor
+    func testShowsTheSpecOfAnArchivedTask() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            let app = openTask("archived")
+
+            XCTAssertEqual(app.staticTexts["task-name"].label, "Add the member table")
+            XCTAssertEqual(app.staticTexts["task-column"].label, "Ready")
+            XCTAssertTrue(app.descendants(matching: .any)["task-archived"].firstMatch.exists, "no archived notice")
+            XCTAssertEqual(
+                app.staticTexts["task-description-text"].label,
+                "List the organization's members with their roles."
+            )
+            XCTAssertEqual(app.staticTexts.matching(identifier: "task-criteria-line").count, 2)
+            XCTAssertTrue(app.descendants(matching: .any)["task-key-file"].firstMatch.exists, "no key file")
+            let security = app.staticTexts.matching(identifier: "task-security-line")
+            XCTAssertEqual(security.count, 1)
+            XCTAssertEqual(security.firstMatch.label, "Only organization admins see email addresses")
+            XCTAssertTrue(app.descendants(matching: .any)["task-comment"].firstMatch.exists, "no comment")
+            XCTAssertTrue(app.buttons["task-older-comments"].firstMatch.exists, "no older-comments button")
+            try app.auditAccessibility(ignoringKnownIssues)
+        }
+    }
+
+    /// A task with little but a long description shows all of it, says each
+    /// empty section is empty, and reads its key file with no note; the audit
+    /// passes in both appearances.
+    @MainActor
+    func testABareTaskShowsItsEmptyLines() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            let app = openTask("bare")
+
+            let description = app.staticTexts["task-description-text"]
+            XCTAssertTrue(description.label.hasPrefix("Admins asked for one place"), "the description lost its start")
+            XCTAssertTrue(description.label.hasSuffix("who did the work."), "the description was cut short")
+            XCTAssertGreaterThan(description.label.count, 500)
+            // Laid out in full, over many lines, not cut to one.
+            XCTAssertGreaterThan(description.frame.height, 120)
+            for empty in ["task-criteria-empty", "task-security-empty", "task-comments-empty"] {
+                XCTAssertTrue(app.staticTexts[empty].exists, "no \(empty) line")
+            }
+            XCTAssertFalse(app.staticTexts["task-key-files-empty"].exists, "the key file is missing")
+            let file = app.descendants(matching: .any)["task-key-file"].firstMatch
+            XCTAssertTrue(file.exists, "no key file")
+            XCTAssertEqual(file.label, "members.ex in lib/kanban_web/live/org_live")
+            XCTAssertFalse(app.buttons["task-older-comments"].exists, "an older-comments button with no older comments")
+            try app.auditAccessibility(ignoringKnownIssues)
+        }
+    }
+
+    /// A task that is gone says so and offers the web, which opens in Safari,
+    /// and nothing of it shows.
+    @MainActor
+    func testAGoneTaskOffersTheWeb() throws {
+        let app = launchSignedIn(arguments: ["-StrideStubOpenTask", "gone"])
+
+        let gone = app.descendants(matching: .any)["task-gone"].firstMatch
+        XCTAssertTrue(gone.waitForExistence(timeout: 30), "no gone state")
+        XCTAssertEqual(gone.label, "This task is no longer on your boards.")
+        let web = app.buttons["task-open-on-web"].firstMatch
+        XCTAssertTrue(web.exists, "no Open on the web button")
+        XCTAssertTrue(web.isEnabled, "Open on the web is disabled")
+        XCTAssertTrue(web.isHittable, "Open on the web cannot be tapped")
+        XCTAssertFalse(app.staticTexts["task-name"].exists, "the gone task still shows its title")
+        try app.auditAccessibility(ignoringKnownIssues)
+
+        web.tap()
+
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        addTeardownBlock { @MainActor in safari.terminate() }
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the task did not open on the web")
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the app stayed in front")
+    }
+
+    /// Opened from a mention at the largest text in German, the screen shows
+    /// the comments, and the accessibility audit, with its Dynamic Type and
+    /// clipped-text checks, passes.
+    @MainActor
+    func testOpensAtTheCommentsAtTheLargestTextInGerman() throws {
+        let app = openTask("comments", locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+
+        let comment = app.descendants(matching: .any)["task-comment"].firstMatch
+        XCTAssertTrue(comment.waitForExistence(timeout: 10), "no comment")
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(screen.intersects(comment.frame), "the screen did not open at the comments")
+        try app.auditAccessibility(ignoringKnownIssues)
+    }
+
+    /// The short mono identifier, the iPad's sidebar rows and the content
+    /// under the bars, as the other screens' tests ignore them.
+    @MainActor
+    private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        issue.isUnderBarsContrast || issue.isOnCardMonoText || issue.isOnSidebarRow
+    }
+
+    @MainActor
+    private func openTask(_ state: String, locale: String = "en", textSize: String? = nil) -> XCUIApplication {
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: ["-StrideStubOpenTask", state])
+        let name = app.staticTexts["task-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 30), "the task did not open")
+        return app
+    }
+}

@@ -10,12 +10,14 @@ enum CacheKind: String, Sendable, CaseIterable {
     case review
     /// A review's file with its highlighted diff, kept as long as its review is.
     case reviewFile = "review-file"
+    /// The read-only tasks opened, the last `Cache.openedLimit` of them.
+    case task
 
     /// How many entries of the kind are kept, or nil when the kind has one entry
     /// or goes with its parent.
     var limit: Int? {
         switch self {
-        case .review: Cache.openedLimit
+        case .review, .task: Cache.openedLimit
         case .decisions, .reviewQueue, .reviewFile: nil
         }
     }
@@ -23,7 +25,7 @@ enum CacheKind: String, Sendable, CaseIterable {
     var store: CacheStore {
         switch self {
         case .decisions: .afterFirstUnlock
-        case .reviewQueue, .review, .reviewFile: .whileUnlocked
+        case .reviewQueue, .review, .reviewFile, .task: .whileUnlocked
         }
     }
 }

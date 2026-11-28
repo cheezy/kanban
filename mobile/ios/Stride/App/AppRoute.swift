@@ -1,7 +1,8 @@
 /// A screen pushed onto a tab's stack, by the identifier the server gives it.
 /// A deep link or a notification names one, and the tab's stack shows it.
 enum AppRoute: Hashable, Sendable {
-    case task(String)
+    /// A read-only task, on its board, scrolled to its comments when asked.
+    case task(TaskTarget)
     /// A task's review, by the task's numeric id, which the review API takes.
     case review(Int)
     /// One changed file of a task's review, with the review's file list so

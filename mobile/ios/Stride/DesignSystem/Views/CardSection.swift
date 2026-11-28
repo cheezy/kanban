@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A titled section on a card.
-struct ReviewSection<Accessory: View, Content: View>: View {
+/// A titled section on a card, as the review screen and the read-only task
+/// show their parts.
+struct CardSection<Accessory: View, Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let title: LocalizedStringResource
@@ -47,6 +48,6 @@ struct ReviewSection<Accessory: View, Content: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             // The UI tests' iOS 26 audit filter finds a heading by this.
-            .accessibilityIdentifier("review-section-heading")
+            .accessibilityIdentifier("card-section-heading")
     }
 }

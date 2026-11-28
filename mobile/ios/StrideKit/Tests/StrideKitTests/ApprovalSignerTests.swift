@@ -30,7 +30,7 @@ struct ApprovalSignerTests {
 
         let outcome = try await signer(unlocker).sign(reason: Self.reason) { .example() }
 
-        let signed = try #require(signed(outcome))
+        let signed = try #require(signedApproval(outcome))
         #expect(signed.taskID == 8597)
         #expect(signed.nonce == Components.Schemas.ApprovalChallenge.exampleNonce)
         #expect(signed.reviewRequestedAt == "2026-11-18T09:30:00Z")
@@ -44,7 +44,7 @@ struct ApprovalSignerTests {
 
         let outcome = try await signer(FakeUnlocker()).sign(reason: Self.reason) { .example() }
 
-        let signature = try #require(signed(outcome)).signature
+        let signature = try #require(signedApproval(outcome)).signature
         let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
         #expect(signature.unicodeScalars.allSatisfy(allowed.contains))
         let bytes = try #require(Data(base64URLEncoded: signature))
@@ -92,7 +92,7 @@ struct ApprovalSignerTests {
         #expect(await events.names == ["register", "challenge"])
         #expect(await unlocker.uses.map(\.publicKey) == [new.publicKey])
         #expect(try await store.approvalKey() == new)
-        let result = try #require(signed(outcome))
+        let result = try #require(signedApproval(outcome))
         #expect(try verifies(result, Self.expected, new))
         #expect(try verifies(result, Self.expected, old) == false)
     }
@@ -112,7 +112,7 @@ struct ApprovalSignerTests {
         }
 
         #expect(await registrar.keys.isEmpty)
-        let result = try #require(signed(outcome))
+        let result = try #require(signedApproval(outcome))
         #expect(try verifies(result, Self.expected, key))
     }
 
@@ -130,7 +130,7 @@ struct ApprovalSignerTests {
         let new = try #require(await registrar.keys.first)
         #expect(await events.names == ["register", "challenge"])
         #expect(await unlocker.uses.map(\.publicKey) == [new.publicKey])
-        let result = try #require(signed(outcome))
+        let result = try #require(signedApproval(outcome))
         #expect(try verifies(result, Self.expected, new))
     }
 
@@ -148,7 +148,7 @@ struct ApprovalSignerTests {
 
         let new = try #require(await registrar.keys.first)
         #expect(await events.names == ["challenge", "register", "challenge"])
-        let result = try #require(signed(outcome))
+        let result = try #require(signedApproval(outcome))
         #expect(try verifies(result, Self.expected, new))
     }
 
@@ -272,7 +272,7 @@ struct ApprovalSignerTests {
     func redacted() async throws {
         _ = try await signedIn()
         let outcome = try await signer(FakeUnlocker()).sign(reason: Self.reason) { .example() }
-        let signed = try #require(signed(outcome))
+        let signed = try #require(signedApproval(outcome))
         var dumped = ""
         dump(signed, to: &dumped)
 
@@ -297,7 +297,7 @@ struct ApprovalSignerTests {
         ApprovalSigner(store: store, registrar: registrar ?? FakeRegistrar(store: store), unlocker: unlocker)
     }
 
-    private func signed(_ outcome: ApprovalSigner.Outcome) -> SignedApproval? {
+    private func signedApproval(_ outcome: ApprovalSigner.Outcome) -> SignedApproval? {
         guard case .signed(let signed) = outcome else { return nil }
         return signed
     }

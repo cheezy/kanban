@@ -192,7 +192,10 @@ before the first review:
   model.
 - To add a string: add `dpgettext_noop("mobile", key, text)` (or
   `dpngettext_noop` for a count) to `Kanban.Mobile.Strings.Msgids.msgids/0` in
-  `lib/kanban/mobile/strings/msgids.ex`, run `MIX_ENV=test mix gettext.extract --merge`,
+  `lib/kanban/mobile/strings/msgids.ex` (the review, diff and approval
+  strings are in `Kanban.Mobile.Strings.ReviewMsgids`, split out in W2802 to
+  keep `msgids.ex` under 400 lines; split again by screen when a file nears
+  that), run `MIX_ENV=test mix gettext.extract --merge`,
   translate it in all seven `priv/gettext/<locale>/LC_MESSAGES/mobile.po` files
   with no fuzzy flag, run `MIX_ENV=test mix mobile.strings`, and commit all of it.
 - `gettext.extract --merge` fuzzy-matches a new msgid to an unrelated old
@@ -238,6 +241,15 @@ before the first review:
   the live files with the Artifact tool (`action: "list"`, `scope: "files"`)
   before deciding one is missing. `project/Diff.dc.html` is published, though
   an older note here said it was not (W2797).
+- To add an artboard: write `project/<Name>.dc.html` (copy a sibling's
+  `<helmet>` fonts, its top bar and its `data-props` tweaks), add a `boards`
+  entry with x, y, w 390, h 844 and a radius (48 iOS, 36 Android) plus its
+  path in `order` in `canvas.json`, and an orange sticky note "... as built
+  (Wnnnn)" beside it. The Android row's files are wrappers of a few lines
+  (`<dc-import name="Board" platform="android" ...>`), so an Android board is
+  a copy of one with the name changed. Publish with the artifact's `url`,
+  `root` set to the folder that holds `project/`, `file_path` set to
+  `canvas.json` and the new files in `files` (W2802: `Task` and `AndroidTask`).
 - **Keep the design artifact current.** The artifact must always show the app
   as built plus what is still planned. When a task builds a screen or component
   differently from its artboard (layout, placement, a control, a state the
@@ -245,6 +257,10 @@ before the first review:
   to the same URL, reading the live version first; leave unbuilt parts as
   designed. Name the changed artboards in the completion notes (user request,
   W2790).
+- `FlowLayout` aligns its items by their tops, so a small item beside a
+  taller one (the priority dot beside the identifier) sits high. Wrap the pair
+  in an `HStack` inside the flow so the dot centres on the identifier, as the
+  task and review headers do (W2802).
 - Map a CSS token to Swift through the generated catalog: `--ink-2` is
   `Color(.ink2)`, `--st-done-soft` is `Color(.stDoneSoft)`, and a CSS type
   style is `.textStyle(.body)`. Radii come from `DesignTokens.swift`.
@@ -396,6 +412,16 @@ before the first review:
 
 ## Simulators
 
+- Look at the app with the simulators installed in Xcode, through
+  `xcrun simctl`, not the Claude app's simulator tool; the user asked for this
+  on 2026-11-28. Set the state with launch arguments (`simctl launch <UDID>
+  com.stridelikeaboss.app -StrideStubSignIn allow -StrideStubOpenTask bare`,
+  `-AppleLanguages "(de)"`, `-UIPreferredContentSizeCategoryName
+  UICTContentSizeCategoryAccessibilityXXXL`) and `simctl ui <UDID> appearance
+  dark`, then `simctl io <UDID> screenshot <file>` and read the image. simctl
+  cannot tap, so a step that needs a tap is a UI test or a stub argument.
+  `-StrideStubSignIn allow` still waits for a tap on Sign in, so a simctl
+  look stops there until a stub signs in on launch (W2802).
 - Each device the Claude app's simulator tool uses for the first time shows the
   user a consent prompt, which blocks them when they are away. Use only these
   approved devices for screenshots and taps, and reuse them for test runs:
@@ -414,14 +440,28 @@ before the first review:
 - Boot a simulator with `xcrun simctl bootstatus <UDID> -b` before a run. A run
   that hangs with "Invalid connectionUUID" is a CoreSimulator boot hang, not a
   prompt.
-- Shut down any simulator you booted for a scratch run, so the user does not
-  find a stray one.
+- Keep the test simulators booted between suites (the user asked on
+  2026-11-28): booting costs about half a minute per device per run, and
+  `simctl bootstatus <UDID> -b` returns at once on a booted one. Run tests on
+  one device at a time even with several booted. Leave them booted after a
+  task too, and keep `simctl shutdown` out of every script, break-it and
+  diagnostic scripts included: W2802's break-it script shut the iPad down
+  after `fast.sh` had stopped doing so. Shut one down only when the Mac is
+  short of memory.
 - A task's verification step may name an iPhone 16; use the approved iPhone 17
   and iPad (A16) instead and say so in the completion notes.
 - Test and look at every changed screen on the iPad as well as the iPhone:
   upright and on its side, light and dark, the largest text size, German, and a
   narrow split view where the screen allows. German at the largest size can fit
   an iPad without scrolling, so check scrolling on a phone.
+- At the largest text in German, Sign in sits below the fold on an iPhone;
+  scroll a little before tapping Anmelden. The first tap after a fresh launch
+  can land before the screen takes touches, so check it took (W2802).
+- To open a screen no other screen links to yet in a UI test, add a debug-only
+  stub argument (`-StrideStubOpenTask top|comments|archived|bare|gone`) that sets
+  `AppRouter.launchRoute`, which the router pushes once the shell first shows.
+  Never push it in `atLaunch`: `follow(.signIn)` clears every path, so a route
+  pushed at launch is gone before the user signs in (W2802).
 
 ## Gestures
 
@@ -557,6 +597,15 @@ before the first review:
   notes that CI's Xcode was not run locally. Run the iOS 26.4 simulators when
   a change touches UI tests or accessibility, and the iOS 17.5 and 18.6
   iPhones when it adds an `#available` branch or an API newer than iOS 17.
+- Xcode 26.6 (CI) and Xcode 27.2 (here) disagree on name lookup inside the
+  `#require` and `#expect` macros: a local that shares its name with a
+  function the expression calls resolves to the local, which Xcode 26.6
+  refuses and Xcode 27.2 accepts, so CI failed to build `ApprovalSignerTests`
+  twice though every local run passed. Never name a test's local after a
+  function or helper the same test calls (W2802).
+- In a `@MainActor` test suite a `static let` is main-actor isolated, so a
+  `@Sendable` closure such as `FixtureAPI(answering:status:)` cannot read it;
+  mark the constant `nonisolated` (W2802).
 - Xcode 27.2's `xcodebuild -downloadPlatform iOS -buildVersion 17.5` answers
   "not available for download", but Settings › Components lists iOS 17 and 18
   runtimes and installs them. The newest iPhone an iOS 17.5 runtime takes is
@@ -599,6 +648,11 @@ before the first review:
   the Approved toast's shadow reported low contrast) while the iPhone 17
   passed. Run a task's UI tests on the 18 Pro too, and when one fails there,
   run main's copy on it before blaming the change (W2801).
+- The iPad 26.4's contrast audit judges a lone `Text("•")` list bullet from a
+  tight crop and fails it in `ink-3` and in `ink-2` alike, though it is hidden
+  from VoiceOver inside a combined element and the 27.2 runs pass it. Draw a
+  decorative marker as a shape: `TaskTextList` lays a `@ScaledMetric` `Circle`
+  over a hidden "•", which keeps the first line's baseline (W2802).
 - iOS 26 and 27 report a contrast failure on plain text when a
   `performAccessibilityAudit` call also resizes text, because the screen is
   still scrolling; `app.auditAccessibility()` runs the contrast check alone
@@ -621,7 +675,7 @@ before the first review:
   uncovered a diff line judged from its lone line number "1" on both iPads
   (`isOnDiffLineOnIPad`), and on iOS 26 the file screen's "Back to verdicts"
   and a review section's heading just above the tab bar at the largest
-  text (`diff-bottom-bar` and `review-section-heading` in
+  text (`diff-bottom-bar` and `card-section-heading` in
   `isOnReviewContrastMisjudgedOnIOS26`). Export the attachments of a run
   you keep: `mix ios.test` reuses its derived data, and a later run removes
   the earlier result bundle. iOS 26 reports some SwiftUI `Link`s as buttons, so a UI test finds a
@@ -924,6 +978,20 @@ before the first review:
   (`www.stridelikeaboss.com`), or `StrideWeb.isStridePage` refuses them and the
   card has no Open on web button; `listMyReviews.json` still names
   `stride.example` (W2794).
+- The web pages the app opens in the browser, `StrideWeb.review(taskID:)` and
+  `StrideWeb.task(boardID:taskID:)` (`/boards/:id/tasks/:id/edit`), are paths
+  the app's associated domains also claim (`KanbanWeb.AppLinksController.components/0`).
+  `openURL` on a path the app claims hands the link back to the app, not
+  Safari, so both carry `web=1` (`StrideWeb.onTheWeb`) and the AASA
+  components start with `exclude` entries for those two paths with
+  `"?": {"web": "1"}`. Keep a new web page the app opens out of the app the
+  same way, with a test in `app_links_controller_test.exs`. The Simulator
+  cannot prove it, since universal links need the deployed site; check it on
+  a device once the server is deployed (W2802).
+- A read-only task (`AppRoute.task(TaskTarget)`) carries the board id with the
+  task id, because the web fallback needs both, and `opensAtComments` for a
+  mention. A 404 from `GET /api/me/tasks/:id` forgets its cached copy, so it
+  never reopens offline (W2802).
 - A `hook_failed` card's `task_id` is its goal's id, so View attempt asks
   `getMyGoalAfterGoal` with it. The answer has no output field at all (W2794).
 - To test an action's failure, give `FixtureAPI` a `statuses` entry with a
@@ -1178,3 +1246,12 @@ before the first review:
 - Render server text as plain `Text` (no Markdown, no links): use
   `Text(verbatim:)` or a `String` value, never a `LocalizedStringKey` built from
   server text.
+- The reviewer counts even a one-line decision in a view as business logic:
+  `canOpenOnWeb: model.webTaskURL != nil` and a scroll guard on
+  `model.state == .task` in `.task(id:)` both failed W2802's pitfall. Give the
+  model the Bool or the target (`canOpenOnWeb`, `pendingScroll`) and test it;
+  the view only reads it.
+- Each edge case the task names needs a test that shows it on the screen, not
+  only in the model: W2802's "Long descriptions" and the empty lines each
+  needed a stub state (`bare`) and a UI test, and a model test alone was
+  marked failed. Plan the stub states with the screen, not after review.

@@ -77,6 +77,31 @@ struct CacheTests {
         }
     }
 
+    @Test("only the last 20 read-only tasks opened are kept")
+    func taskLimit() async throws {
+        let cache = makeCache()
+        let task = try await taskDetail()
+
+        for taskID in 1...Cache.openedLimit {
+            advanceClock(by: 1)
+            try await cache.store(task, for: .task(taskID: taskID), since: cache.epoch)
+        }
+        // Opening the first again makes the second the oldest.
+        advanceClock(by: 1)
+        try await cache.store(task, for: .task(taskID: 1), since: cache.epoch)
+        advanceClock(by: 1)
+        try await cache.store(task, for: .task(taskID: 21), since: cache.epoch)
+
+        #expect(try await cache.cached(.task(taskID: 2)) == nil)
+        for taskID in [1] + Array(3...21) {
+            #expect(try await cache.cached(.task(taskID: taskID)) != nil, "task \(taskID)")
+        }
+        // The tasks do not crowd out the reviews: each kind keeps its own 20.
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+        #expect(try await cache.cached(.task(taskID: 3)) != nil)
+    }
+
     @Test("the review just opened is kept even when the clock goes back")
     func clockBack() async throws {
         let cache = makeCache()
@@ -383,6 +408,10 @@ struct CacheTests {
 
     private func reviewDetail() async throws -> Components.Schemas.ReviewDetail {
         try await api.getMyReview(path: .init(taskId: 1)).ok.body.json.data
+    }
+
+    private func taskDetail() async throws -> Components.Schemas.MeTaskDetail {
+        try await api.getMyTask(path: .init(id: 1)).ok.body.json.data
     }
 
     private func reviewFile() async throws -> Components.Schemas.ReviewFileDiff {

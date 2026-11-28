@@ -89,6 +89,51 @@ public struct FixtureAPI: ClientTransport {
         }
     }
 
+    /// `getMyTask` for a task archived since it was opened, with older
+    /// comments than the ones the server sent, which are on the web.
+    public static var archivedTask: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyTask.id) { data in
+                data["archived_at"] = "2026-11-22T08:00:00Z"
+                data["has_more_comments"] = true
+            }
+        }
+    }
+
+    /// `getMyTask` for a task with little but a long description, as one
+    /// captured on a phone is before anyone fills it in: three paragraphs, no
+    /// criteria, one key file with no note, no security notes and no comments.
+    public static var bareTask: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyTask.id) { data in
+                data["created_via"] = "mobile"
+                data["description"] = bareDescription
+                data["acceptance_criteria"] = NSNull()
+                data["key_files"] = [
+                    ["file_path": "lib/kanban_web/live/org_live/members.ex", "note": NSNull(), "position": 0]
+                        as [String: Any],
+                ]
+                data["security_considerations"] = [String]()
+                data["comments"] = [[String: Any]]()
+                data["has_more_comments"] = false
+            }
+        }
+    }
+
+    /// `bareTask`'s description: three paragraphs, long enough to run past a
+    /// phone's screen.
+    public static let bareDescription = [
+        "Admins asked for one place to see who is in the organization. List every member with their role, "
+            + "the date they joined and whether they have signed in this month, so an admin can spot an "
+            + "account nobody uses any more.",
+        "Sort the table by name, and let an admin sort by role or by the date they joined. Keep the table "
+            + "readable on a phone: the role and the date go under the name when the screen is narrow, and "
+            + "nothing scrolls sideways.",
+        "Leave invitations out for now; they get their own list in a later task. A member who has left "
+            + "keeps their row until an admin removes them, marked as gone, so their tasks still show who "
+            + "did the work.",
+    ].joined(separator: "\n\n")
+
     /// The eleven files `largeReview` adds to the fixture's three, from index
     /// `start`: 464 changed lines, so with the fixture's 188 the change has
     /// 652.

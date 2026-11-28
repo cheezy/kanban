@@ -8,7 +8,7 @@ struct ReviewVerdictsSection: View {
     let content: ReviewContent
 
     var body: some View {
-        ReviewSection(title: .reviewVerdicts, identifier: "review-verdicts") {
+        CardSection(title: .reviewVerdicts, identifier: "review-verdicts") {
             Text(.reviewPassed(passed: String(content.passed), count: content.tiles.count))
                 .textStyle(.footnote)
                 .foregroundStyle(ColorToken.ink2.color)

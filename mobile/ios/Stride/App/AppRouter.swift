@@ -39,6 +39,13 @@ final class AppRouter {
     /// Bumped by every sign-out, so an answer that set out before one is dropped.
     @ObservationIgnored private var session = 0
 
+    #if DEBUG
+    /// A screen a debug build shows the first time the shell appears
+    /// (`StubOpenTask`): one pushed at launch would be cleared when the Sign
+    /// in screen shows.
+    @ObservationIgnored var launchRoute: (route: AppRoute, tab: AppTab)?
+    #endif
+
     init(
         api: (any StrideAPI)?,
         live: LiveChannel? = nil,
@@ -76,6 +83,11 @@ final class AppRouter {
         if let next { path.append(.review(next)) }
         paths[tab] = path
         Task { await reviews.load() }
+    }
+
+    /// The model for one read-only task's screen, on the same API and cache.
+    func taskModel(for target: TaskTarget) -> TaskDetailModel {
+        TaskDetailModel(target: target, api: api, cache: cache, connectivity: connectivity)
     }
 
     /// The model for one review file's screen, on the same API and cache.
@@ -142,7 +154,12 @@ final class AppRouter {
     /// Keeps the shell only while the shell is the screen. Any other screen
     /// clears everything the person saw, so a sign-out leaves nothing behind.
     func follow(_ screen: RootScreen) {
-        guard screen != .shell else { return }
+        guard screen != .shell else {
+            #if DEBUG
+            showLaunchRoute()
+            #endif
+            return
+        }
 
         session += 1
         selectedTab = .now

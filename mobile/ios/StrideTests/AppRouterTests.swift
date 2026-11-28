@@ -35,8 +35,8 @@ struct AppRouterTests {
     @Test("selecting a tab resets its stack")
     func selectingResetsStack() {
         let router = AppRouter(api: nil)
-        router.push(.task("W1"), on: .now)
-        router.push(.task("W2"), on: .now)
+        router.push(.task(TaskTarget(taskID: 1, boardID: 7)), on: .now)
+        router.push(.task(TaskTarget(taskID: 2, boardID: 7)), on: .now)
 
         router.select(.now)
 
@@ -70,12 +70,12 @@ struct AppRouterTests {
     @Test("a deep link opens its tab from the first screen")
     func showOpensTab() {
         let router = AppRouter(api: nil)
-        router.push(.task("W1"), on: .review)
+        router.push(.task(TaskTarget(taskID: 1, boardID: 7)), on: .review)
 
-        router.show(.task("W9"), on: .review)
+        router.show(.task(TaskTarget(taskID: 9, boardID: 7)), on: .review)
 
         #expect(router.selectedTab == .review)
-        #expect(router.paths[.review] == [.task("W9")])
+        #expect(router.paths[.review] == [.task(TaskTarget(taskID: 9, boardID: 7))])
     }
 
     @Test("the Now badge shows the decisions count")
@@ -115,6 +115,50 @@ struct AppRouterTests {
         await none.refresh()
         #expect(none.badge(for: .now) == 0)
         #expect(none.person == nil)
+    }
+
+    @Test("a stub task opens on Boards once signed in, and only once")
+    func stubTaskOpensAfterSignIn() {
+        let arguments = ["Stride", "-StrideStubSignIn", "allow", "-StrideStubOpenTask", "comments"]
+        let router = AppRouter.atLaunch(arguments: arguments, api: nil)
+
+        // The Sign in screen clears the shell, and the task waits through it.
+        router.follow(.signIn)
+        #expect(router.paths[.boards].isEmpty)
+        router.follow(.shell)
+
+        let target = TaskTarget(taskID: 4812, boardID: 55, opensAtComments: true)
+        #expect(router.selectedTab == .boards)
+        #expect(router.paths[.boards] == [.task(target)])
+
+        // Back on the shell later, the task is not pushed again.
+        router.select(.now)
+        router.follow(.shell)
+        #expect(router.selectedTab == .now)
+        #expect(router.paths[.boards] == [.task(target)])
+    }
+
+    @Test("each stub task answers from its own fixtures", arguments: StubTaskExpectation.all)
+    func stubTaskStates(_ expected: StubTaskExpectation) async throws {
+        let stub = try #require(StubOpenTask(arguments: ["Stride", "-StrideStubOpenTask", expected.argument]))
+        let model = TaskDetailModel(
+            target: stub.target,
+            api: FixtureAPI(replacing: stub.replacements, statuses: stub.statuses).client
+        )
+        await model.load()
+
+        #expect(stub.target.opensAtComments == false)
+        #expect(model.state == expected.state)
+        #expect(model.content?.isArchived == expected.isArchived)
+        #expect(model.content?.hasMoreComments == expected.hasMoreComments)
+        #expect(model.content?.criteria.isEmpty == expected.criteriaEmpty)
+    }
+
+    @Test("a stub task needs a known state after its argument")
+    func stubTaskNeedsState() {
+        #expect(StubOpenTask(arguments: ["Stride", "-StrideStubOpenTask"]) == nil)
+        #expect(StubOpenTask(arguments: ["Stride", "-StrideStubOpenTask", "other"]) == nil)
+        #expect(StubOpenTask(arguments: ["Stride"]) == nil)
     }
 
     @Test("coming back connects the live updates again")
@@ -193,7 +237,7 @@ struct AppRouterTests {
         let router = AppRouter(api: FixtureAPI().client)
         await router.refresh()
         router.select(tab)
-        router.push(.task("W1"), on: tab)
+        router.push(.task(TaskTarget(taskID: 1, boardID: 7)), on: tab)
         router.showSettings()
 
         router.follow(.signIn)
@@ -288,9 +332,9 @@ struct AppRouterTests {
         #expect(paths.isEmpty)
         #expect(AppTab.allCases.allSatisfy { paths[$0].isEmpty })
 
-        paths[.agents] = [.task("W1")]
+        paths[.agents] = [.task(TaskTarget(taskID: 1, boardID: 7))]
         #expect(paths.isEmpty == false)
-        #expect(paths[.agents] == [.task("W1")])
+        #expect(paths[.agents] == [.task(TaskTarget(taskID: 1, boardID: 7))])
 
         paths[.agents] = []
         #expect(paths.isEmpty)
@@ -320,4 +364,23 @@ struct AppRouterTests {
         }
         #expect(await condition(), "timed out", sourceLocation: sourceLocation)
     }
+}
+
+/// What a `-StrideStubOpenTask` state shows once loaded; nil where the
+/// screen shows no task.
+struct StubTaskExpectation: Sendable, CustomTestStringConvertible {
+    let argument: String
+    let state: TaskScreenState
+    let isArchived: Bool?
+    let hasMoreComments: Bool?
+    let criteriaEmpty: Bool?
+
+    var testDescription: String { argument }
+
+    static let all = [
+        StubTaskExpectation(argument: "top", state: .task, isArchived: false, hasMoreComments: false, criteriaEmpty: false),
+        StubTaskExpectation(argument: "archived", state: .task, isArchived: true, hasMoreComments: true, criteriaEmpty: false),
+        StubTaskExpectation(argument: "bare", state: .task, isArchived: false, hasMoreComments: false, criteriaEmpty: true),
+        StubTaskExpectation(argument: "gone", state: .gone, isArchived: nil, hasMoreComments: nil, criteriaEmpty: nil),
+    ]
 }

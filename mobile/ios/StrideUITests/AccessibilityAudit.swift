@@ -317,7 +317,7 @@ extension XCUIAccessibilityAuditIssue {
         guard #available(iOS 26, *) else { return false }
         guard #unavailable(iOS 27) else { return false }
         guard auditType == .contrast, let element, element.exists else { return false }
-        if element.identifier == "review-section-heading" { return true }
+        if element.identifier == "card-section-heading" { return true }
 
         let frame = element.frame
         return ["review-bottom-bar", "diff-bottom-bar", "review-details", "review-flagged-first"].contains { id in

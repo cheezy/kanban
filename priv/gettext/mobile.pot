@@ -711,13 +711,13 @@ msgctxt "now_task_moved"
 msgid "This task has moved since. Now shows where it stands."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_queue_empty"
 msgid "No reviews are waiting for you."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_queue_files"
 msgid "%{count} file"
@@ -725,85 +725,85 @@ msgid_plural "%{count} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_queue_large"
 msgid "Large change"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_queue_loading"
 msgid "Loading the review queue"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_queue_too_large_phone"
 msgid "Too large to approve on a phone"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_all_passed"
 msgid "All passed"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_already_decided"
 msgid "Already decided"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve"
 msgid "Approve"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve_elsewhere"
 msgid "Approve on tablet or web"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_checks"
 msgid "Tests and checks"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_decided_approved"
 msgid "%{name} approved this."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_decided_changes"
 msgid "%{name} requested changes."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_decided_other"
 msgid "%{name} decided this review."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_decided_someone"
 msgid "Someone else decided this review."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_exploratory"
 msgid "Exploratory testing"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_files"
 msgid "Files · %{count}"
@@ -811,7 +811,7 @@ msgid_plural "Files · %{count}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_findings"
 msgid "%{count} finding"
@@ -819,37 +819,37 @@ msgid_plural "%{count} findings"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_flagged"
 msgid "flagged"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_flagged_first"
 msgid "Flagged first"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_large_hint"
 msgid "Approve it on a tablet or on the web. You can still request changes here."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_loading"
 msgid "Loading the review"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_no_findings"
 msgid "No findings"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_not_met"
 msgid "%{count} not met"
@@ -857,7 +857,7 @@ msgid_plural "%{count} not met"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_passed"
 msgid "%{passed} of %{count} passed"
@@ -865,73 +865,73 @@ msgid_plural "%{passed} of %{count} passed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_project_checks"
 msgid "Project checks"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_reload"
 msgid "Reload"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_request_changes"
 msgid "Request changes"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_resubmitted"
 msgid "Resubmitted"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_resubmitted_hint"
 msgid "The agent sent a new version. Reload to review it."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_security"
 msgid "Security review"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_see_notes_on_web"
 msgid "See notes on the web"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_summary"
 msgid "What the agent says it did"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_unavailable"
 msgid "This review is no longer waiting for you."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_verdicts"
 msgid "Reviewer verdicts"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_criteria_count"
 msgid "%{met}/%{count}"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_criteria_met"
 msgid "%{met} of %{count} criterion met"
@@ -939,7 +939,7 @@ msgid_plural "%{met} of %{count} criteria met"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_findings_critical"
 msgid "%{count} critical"
@@ -947,7 +947,7 @@ msgid_plural "%{count} critical"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_findings_important"
 msgid "%{count} important"
@@ -955,7 +955,7 @@ msgid_plural "%{count} important"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_findings_minor"
 msgid "%{count} minor"
@@ -963,37 +963,37 @@ msgid_plural "%{count} minor"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_holds_up"
 msgid "holds up %{identifiers}"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_verdict_failed"
 msgid "Failed"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_verdict_not_assessed"
 msgid "Not assessed"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_verdict_passed"
 msgid "Passed"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_file_in"
 msgid "%{name} in %{folder}"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_lines_added"
 msgid "%{count} line added"
@@ -1001,7 +1001,7 @@ msgid_plural "%{count} lines added"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_lines_removed"
 msgid "%{count} line removed"
@@ -1009,121 +1009,121 @@ msgid_plural "%{count} lines removed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_back_to_verdicts"
 msgid "Back to verdicts"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_capped"
 msgid "Only the first 500 lines of this diff are shown."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_empty"
 msgid "No diff to show. It may be a binary file."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_file_gone"
 msgid "This file is no longer in the review."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_footer"
 msgid "Highlighted on the server. Long lines wrap. Notes on a single line come later; for now, put them in Request changes."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_language_elixir"
 msgid "Elixir"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_language_erlang"
 msgid "Erlang"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_language_heex"
 msgid "HEEx"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_language_plain"
 msgid "Plain text"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_loading"
 msgid "Loading the file"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_next_file"
 msgid "Next file"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_note"
 msgid "%{reviewer}: %{note}"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_note_patterns"
 msgid "Patterns reviewer"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_note_pitfalls"
 msgid "Pitfalls reviewer"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_note_reviewer"
 msgid "Reviewer"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_note_security"
 msgid "Security reviewer"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_note_testing"
 msgid "Testing reviewer"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_position"
 msgid "%{position} of %{count}"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_previous_file"
 msgid "Previous file"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "diff_region"
 msgid "Diff of %{name}"
@@ -1141,103 +1141,103 @@ msgctxt "info_plist_face_id_usage"
 msgid "Stride uses Face ID to confirm your approvals."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve_expired"
 msgid "The approval took too long to reach Stride. Approve again."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve_reason"
 msgid "Approve %{identifier}"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve_refused"
 msgid "Stride did not accept this device's approval. Sign out and sign in again to approve."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approved"
 msgid "Approved."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approved_can_start"
 msgid "Approved. %{identifiers} can start."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_next"
 msgid "Next"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_add_finding"
 msgid "Add the %{section} finding"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_dictate"
 msgid "Dictate with the keyboard's microphone"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_field"
 msgid "What needs to change"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_footnote"
 msgid "%{agent} gets this note. The task stays in Review until the changes are picked up."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_footnote_no_agent"
 msgid "The agent gets this note. The task stays in Review until the changes are picked up."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_refused"
 msgid "Stride did not accept this note. Remove any unusual characters and send it again."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_sent"
 msgid "Changes requested. %{identifier} is waiting for %{agent} to pick up the changes."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_sent_no_agent"
 msgid "Changes requested. %{identifier} is waiting for the agent to pick up the changes."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_too_long"
 msgid "A note can be up to 10,000 characters."
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_approve_elsewhere_hint"
 msgid "Opens this review on the web"
 msgstr ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_large_lines"
 msgid "%{count} changed line"
@@ -1245,8 +1245,98 @@ msgid_plural "%{count} changed lines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "review_large_size"
 msgid "%{files} and %{lines}"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_archived"
+msgid "This task was archived."
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_comments"
+msgid "Comments"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_criteria"
+msgid "Acceptance criteria"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_description"
+msgid "Description"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_gone"
+msgid "This task is no longer on your boards."
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_key_files"
+msgid "Key files"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_loading"
+msgid "Loading the task"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_no_comments"
+msgid "No comments yet"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_no_criteria"
+msgid "No acceptance criteria yet"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_no_description"
+msgid "No description"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_no_key_files"
+msgid "No key files yet"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_no_security"
+msgid "No security considerations"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_older_comments"
+msgid "Older comments are on the web"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_security"
+msgid "Security considerations"
+msgstr ""
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "task_title"
+msgid "Task"
 msgstr ""
