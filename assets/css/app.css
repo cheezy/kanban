@@ -2514,3 +2514,205 @@
   ) {
   border-color: var(--line-input);
 }
+
+/* Google Ads consent prompt (W2946, KanbanWeb.GoogleAdsConsent), and the pill
+   that reopens it. Rendered inside .stride-marketing so the tokens resolve in
+   both themes. Accept and Decline share .stride-consent-btn so neither is more
+   prominent.
+
+   On phones both sit in the page flow, between the nav and the page, so they
+   never cover the hero CTA: a phone browser shows only 550-640px of page and
+   the home hero CTA ends about 510px down, so no card pinned to the bottom
+   could clear it. From 640px wide they are pinned to the bottom-left corner. */
+.stride-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+}
+
+.stride-consent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stride-consent-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.stride-consent-heading:focus {
+  outline: none;
+}
+
+.stride-consent-heading:focus-visible {
+  outline: 2px solid var(--line-input);
+  outline-offset: 2px;
+}
+
+.stride-consent-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.stride-consent-close:hover {
+  color: var(--ink);
+}
+
+.stride-consent-copy {
+  margin: 0;
+  overflow-y: auto;
+  color: var(--ink-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.stride-consent-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.stride-consent-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stride-consent-btn {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.stride-consent-pill {
+  display: block;
+  margin: 8px 12px;
+  max-width: calc(100vw - 24px);
+  min-height: 32px;
+  padding: 6px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-input);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+  font-size: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.stride-consent-pill:hover {
+  border-color: var(--ink-2);
+}
+
+.stride-consent[hidden],
+.stride-consent-pill[hidden],
+.stride-consent-close[hidden] {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .stride-consent,
+  .stride-consent-pill {
+    position: fixed;
+    inset-inline-start: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 40;
+    margin: 0;
+  }
+
+  .stride-consent {
+    width: 26rem;
+    max-height: 16rem;
+  }
+
+  /* While the pinned pill or prompt shows, reserve room under the page so the
+     last content (a closing CTA, the footer) can always scroll clear of it.
+     The prompt rule comes last so it wins if both show. */
+  body:has(.stride-consent-pill:not([hidden])):not(:has(#app-shell)) {
+    padding-bottom: calc(3rem + 24px + env(safe-area-inset-bottom));
+  }
+
+  body:has(.stride-consent:not([hidden])):not(:has(#app-shell)) {
+    padding-bottom: calc(16rem + 24px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Pages in the app shell (/resources): #app-shell fills the viewport and
+   scrolls its own <main>, so the prompt is pinned at every width there and the
+   room is reserved inside that <main> rather than under the body. */
+.stride-consent-pinned .stride-consent,
+.stride-consent-pinned .stride-consent-pill {
+  position: fixed;
+  inset-inline-start: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 40;
+  margin: 0;
+}
+
+.stride-consent-pinned .stride-consent {
+  inset-inline-end: 12px;
+  max-height: min(50vh, 20rem);
+}
+
+.stride-consent-pinned .stride-consent-copy {
+  min-height: 0;
+}
+
+body:has(.stride-consent-pinned .stride-consent-pill:not([hidden])) #app-shell main {
+  padding-bottom: calc(3rem + 24px + env(safe-area-inset-bottom));
+}
+
+body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
+  padding-bottom: calc(min(50vh, 20rem) + 24px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .stride-consent-pinned .stride-consent {
+    inset-inline-end: auto;
+    max-height: 16rem;
+  }
+
+  body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
+    padding-bottom: calc(16rem + 24px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The choices control on /privacy (KanbanWeb.GoogleAdsConsent.choices_control/1). */
+.stride-consent-control {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 26rem;
+  margin-top: 12px;
+}
+
+.stride-consent-current {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.stride-consent-current strong {
+  color: var(--ink);
+}

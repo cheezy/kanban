@@ -70,6 +70,12 @@
     >
     </div>
 
+    <%!-- Pinned at every width: #app-shell fills the viewport and scrolls its own
+         <main>, so an in-flow prompt before it would overflow the page. --%>
+    <div :if={render_prompt?(assigns)} class="stride-marketing stride-consent-pinned">
+      <.consent_prompt google_ads={render_prompt?(assigns)} />
+    </div>
+
     {@inner_content}
   </body>
 </html>

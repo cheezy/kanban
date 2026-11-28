@@ -222,6 +222,70 @@ should contain a query string or an email address. Then check the
 `content-security-policy` header of `/pricing` with and without the `UMAMI_`
 variables, and confirm a signed-in board page loads no tracker.
 
+## Google Ads consent
+
+> **Changing the wording.** The prompt and the `/privacy` section use the
+> approved consent wording (version `2026-11-28`). When any of it changes,
+> change `@consent_version` in `KanbanWeb.GoogleAdsConsent` as well, so every
+> visitor is asked again under the new wording.
+
+`KanbanWeb.GoogleAdsConsent.consent_prompt/1` renders in the root, marketing
+and app-chrome layouts only while the `:google_ads_conversion` flag is on and
+Google Ads is configured: on the five landing pages, where
+`KanbanWeb.Plugs.PutGoogleAds` set the `:google_ads` assign, and, through
+`render_prompt?/1`, on the other pages of their live_sessions (described
+below), where it stays hidden until a live navigation reaches a landing page.
+It renders hidden, and `assets/js/google_ads_consent.js` shows it when the visitor has no
+valid stored choice. It is a non-modal region, never a dialog. On phones it
+sits in the page flow between the nav and the page, so it never covers the
+hero call to action; from 640px wide it is pinned to the bottom-left corner,
+and the page reserves room under its content while it is open. On pages in
+the app shell (`/resources`), which fills the viewport and scrolls its own
+`<main>`, an in-flow prompt would overflow the page, so the app-chrome layout
+wraps it in `.stride-consent-pinned`: it is pinned at every width, spanning
+the width on phones, and the room is reserved inside `#app-shell main`. It does not
+trap focus or block the page, Accept and Decline have
+the same styling, and nothing is pre-selected. After a choice it closes and an
+"Ad measurement choices" pill reopens it. `/privacy` shows the same choice,
+and lets the visitor change it, in its `#privacy-ad-measurement` section,
+rendered only while Google Ads is enabled.
+
+The choice is stored in `localStorage` under `stride:google-ads-consent` as
+`{"choice": "granted" | "denied", "version": "<consent version>", "at":
+"<ISO 8601 timestamp>"}`, and nothing that identifies the visitor. No stored
+choice, a choice for another version, a malformed value, or storage that
+throws all read as no choice. A choice made in another tab applies at once
+through the `storage` event. When storage refuses the write, the choice still
+applies to the current page view.
+
+The choice maps to Google Consent Mode v2 signals:
+
+| Choice | `ad_storage` | `ad_user_data` | `ad_personalization` | `analytics_storage` |
+| --- | --- | --- | --- | --- |
+| No choice | denied | denied | denied | denied |
+| Accept | granted | granted | denied | denied |
+| Decline | denied | denied | denied | denied |
+
+`ad_personalization` and `analytics_storage` are always denied: the tag is for
+conversion measurement only, never remarketing or Google Analytics. Nothing
+here loads a Google script or pushes to `dataLayer`. The tag reads
+`window.strideGoogleAdsConsent.signals()`, or listens for the
+`stride:google-ads-consent` window event whose `detail` carries `choice` and
+`signals`, and loads only when the choice is granted.
+
+Because the prompt lives in the root layout, which a LiveView live navigation
+keeps, it hides itself when a live navigation leaves the landing pages and
+shows again when one returns.
+
+The root layout is rendered only by the first full page load, so the other
+pages of a live_session that holds a landing page render the prompt too:
+`/resources/:id` (with `/resources`), and `/users/log-in` and the token pages
+(with `/users/register`). They pipe through `:put_google_ads_prompt`
+(`KanbanWeb.Plugs.PutGoogleAdsPrompt`), which assigns `:google_ads_prompt`
+but neither widens the CSP nor assigns `:google_ads`. There the prompt stays
+hidden until a live navigation reaches a landing page, so a visitor who
+arrives on an article and then opens `/resources` is still asked.
+
 ## Follow-ups
 
 - Serve the tracker and its collection endpoint through our own domain, so

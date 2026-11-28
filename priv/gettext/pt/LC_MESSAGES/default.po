@@ -16988,3 +16988,88 @@ msgstr "Acompanhamento de conversões do Google Ads"
 #, elixir-autogen, elixir-format
 msgid "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set."
 msgstr "Carrega a tag do Google Ads, após o consentimento, nas páginas inicial, de preços, de recursos e de cadastro, e informa os cadastros como conversões. Requer que GOOGLE_ADS_TAG_ID e GOOGLE_ADS_SIGNUP_CONVERSION_LABEL estejam definidas."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Accept"
+msgstr "Aceitar"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Ad measurement"
+msgstr "Medição de anúncios"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Ad measurement choices"
+msgstr "Opções de medição de anúncios"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Allowed"
+msgstr "Permitida"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Close ad measurement choices"
+msgstr "Fechar as opções de medição de anúncios"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Decline"
+msgstr "Recusar"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Declined"
+msgstr "Recusada"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Google Ads measurement"
+msgstr "Medição do Google Ads"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "How we use it"
+msgstr "Como a usamos"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "May we use a Google Ads cookie to measure whether our ads lead to sign-ups? It is set only if you accept, it is never used for personalized ads or remarketing, and you can change your choice at any time."
+msgstr "Podemos usar um cookie do Google Ads para medir se os nossos anúncios levam a cadastros? Ele só é definido se você aceitar, nunca é usado para anúncios personalizados ou remarketing, e você pode mudar sua escolha a qualquer momento."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "No choice yet"
+msgstr "Nenhuma escolha ainda"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "On our home, pricing, resources, sign-up and sign-up confirmation pages we ask whether we may use a Google Ads cookie to measure whether our ads lead to sign-ups."
+msgstr "Nas nossas páginas inicial, de preços, de recursos, de cadastro e de confirmação de cadastro, perguntamos se podemos usar um cookie do Google Ads para medir se os nossos anúncios levam a cadastros."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: Google Ads measurement is allowed."
+msgstr "Salvo: a medição do Google Ads está permitida."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: Google Ads measurement is declined."
+msgstr "Salvo: a medição do Google Ads está recusada."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "The cookie is set only if you accept. We never use it for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
+msgstr "O cookie só é definido se você aceitar. Nunca o usamos para anúncios personalizados ou remarketing e nunca enviamos ao Google seu endereço de e-mail, os detalhes da sua conta ou quaisquer dados de quadros ou tarefas."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Your choice is stored in this browser only, with the date you made it, and you can change it here at any time."
+msgstr "Sua escolha é armazenada apenas neste navegador, com a data em que você a fez, e você pode mudá-la aqui a qualquer momento."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Your choice on this browser:"
+msgstr "Sua escolha neste navegador:"

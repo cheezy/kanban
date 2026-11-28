@@ -74,6 +74,7 @@
         current_scope={@current_scope}
         current_locale={Gettext.get_locale(KanbanWeb.Gettext)}
       />
+      <.consent_prompt google_ads={render_prompt?(assigns)} />
     </div>
 
     {@inner_content}

@@ -19,7 +19,8 @@ defmodule KanbanWeb.JsHooksTest do
     "assets/js/focus_after_move.test.mjs",
     "assets/js/copy_to_clipboard.test.mjs",
     "assets/js/release_modal_focus.test.mjs",
-    "assets/js/analytics.test.mjs"
+    "assets/js/analytics.test.mjs",
+    "assets/js/google_ads_consent.test.mjs"
   ]
 
   if is_nil(@node), do: @moduletag(skip: "node is not installed")

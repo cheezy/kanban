@@ -82,6 +82,13 @@ defmodule KanbanWeb.Router do
     plug KanbanWeb.Plugs.PutGoogleAds
   end
 
+  # Renders the hidden Google Ads consent prompt (W2946), without widening
+  # the CSP, on the other pages of a live_session that holds a landing page,
+  # so a live navigation from one of them to a landing page still finds it.
+  pipeline :put_google_ads_prompt do
+    plug KanbanWeb.Plugs.PutGoogleAdsPrompt
+  end
+
   # Pins the response format to json for every /api route (D351). It must be
   # its own pipeline, piped through BEFORE :api / :api_public, rather than a
   # plug inside them: when `plug :accepts, ["json"]` rejects an unsupported
@@ -816,7 +823,11 @@ defmodule KanbanWeb.Router do
         live "/users/register", UserLive.Registration, :new
       end
 
-      live "/users/log-in", UserLive.Login, :new
+      scope "/" do
+        pipe_through :put_google_ads_prompt
+
+        live "/users/log-in", UserLive.Login, :new
+      end
 
       # Token and account pages are noindex (W2890): a token URL in a search
       # result leaks the token. Each LiveView declares
@@ -827,10 +838,17 @@ defmodule KanbanWeb.Router do
       scope "/" do
         pipe_through :put_noindex
 
-        live "/users/two-factor", UserLive.TwoFactor, :new
-        live "/users/confirm/:token", UserLive.Confirmation, :new
-        live "/users/forgot-password", UserLive.ForgotPassword, :new
-        live "/users/reset-password/:token", UserLive.ResetPassword, :edit
+        scope "/" do
+          pipe_through :put_google_ads_prompt
+
+          live "/users/two-factor", UserLive.TwoFactor, :new
+          live "/users/confirm/:token", UserLive.Confirmation, :new
+          live "/users/forgot-password", UserLive.ForgotPassword, :new
+          live "/users/reset-password/:token", UserLive.ResetPassword, :edit
+          # Works with or without a signed-in user: an invitee may not have an
+          # account yet (W2219).
+          live "/invitations/:token", WorkspaceLive.InvitationAccept, :show
+        end
 
         # The sign-up conversion fires here (W2945).
         scope "/" do
@@ -838,10 +856,6 @@ defmodule KanbanWeb.Router do
 
           live "/users/confirmation-pending", UserLive.ConfirmationPending, :new
         end
-
-        # Works with or without a signed-in user: an invitee may not have an
-        # account yet (W2219).
-        live "/invitations/:token", WorkspaceLive.InvitationAccept, :show
       end
     end
 
@@ -880,7 +894,11 @@ defmodule KanbanWeb.Router do
         live "/resources", ResourcesLive.Index, :index
       end
 
-      live "/resources/:id", ResourcesLive.Show, :show
+      scope "/" do
+        pipe_through :put_google_ads_prompt
+
+        live "/resources/:id", ResourcesLive.Show, :show
+      end
     end
 
     post "/users/register", UserSessionController, :register

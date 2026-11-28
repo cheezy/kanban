@@ -100,6 +100,26 @@
           </ul>
         </section>
 
+        <section :if={@google_ads_enabled} id="privacy-ad-measurement" class="mb-10">
+          <h2 class="text-2xl font-semibold text-base-content mb-4">
+            {gettext("Google Ads measurement")}
+          </h2>
+          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+            {KanbanWeb.Sentences.join([
+              gettext(
+                "On our home, pricing, resources, sign-up and sign-up confirmation pages we ask whether we may use a Google Ads cookie to measure whether our ads lead to sign-ups."
+              ),
+              gettext(
+                "The cookie is set only if you accept. We never use it for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
+              ),
+              gettext(
+                "Your choice is stored in this browser only, with the date you made it, and you can change it here at any time."
+              )
+            ])}
+          </p>
+          <KanbanWeb.GoogleAdsConsent.choices_control />
+        </section>
+
         <section class="mb-10">
           <h2 class="text-2xl font-semibold text-base-content mb-4">
             {gettext("How we use your information")}

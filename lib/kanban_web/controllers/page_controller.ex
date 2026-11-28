@@ -3,6 +3,7 @@ defmodule KanbanWeb.PageController do
 
   alias Kanban.Accounts
   alias Kanban.Accounts.User
+  alias KanbanWeb.GoogleAds
 
   # Public marketing surfaces — render under the marketing layout (which
   # provides the marketing nav + footer chrome) instead of the default
@@ -55,7 +56,8 @@ defmodule KanbanWeb.PageController do
   end
 
   def privacy(conn, _params) do
-    render(conn, :privacy, seo(:privacy))
+    google_ads_enabled = GoogleAds.enabled?(conn.assigns[:current_scope])
+    render(conn, :privacy, [google_ads_enabled: google_ads_enabled] ++ seo(:privacy))
   end
 
   def product(conn, _params) do

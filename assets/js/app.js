@@ -40,6 +40,7 @@ import {install as installFocusAfterMove} from "./focus_after_move"
 import {install as installCopyToClipboard} from "./copy_to_clipboard"
 import {install as installReleaseModalFocus} from "./release_modal_focus"
 import {install as installAnalytics, signupHook as analyticsSignupHook} from "./analytics"
+import {install as installGoogleAdsConsent} from "./google_ads_consent"
 
 const MyHooks = {
   // Sends the Umami signup event once after a registration (W2897).
@@ -101,6 +102,10 @@ installCopyToClipboard(window, document, (el, visible) =>
 // Umami analytics (W2897): the install-command copy event and the tracker's
 // data-before-send hook. Each does nothing when the tracker did not load.
 installAnalytics(window, document)
+
+// Google Ads consent (W2946): the prompt on the landing pages and the choices
+// control on /privacy. Does nothing on a page that renders neither.
+installGoogleAdsConsent(window, document)
 
 // Return keyboard focus after a card's Move to Ready arrow leaves with its card.
 installFocusAfterMove(window, document)

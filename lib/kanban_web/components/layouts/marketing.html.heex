@@ -75,6 +75,7 @@
         current_scope={@current_scope}
         current_locale={Gettext.get_locale(KanbanWeb.Gettext)}
       />
+      <.consent_prompt google_ads={assigns[:google_ads] == true} />
       {@inner_content}
       <.marketing_footer current_scope={@current_scope} />
     </div>
