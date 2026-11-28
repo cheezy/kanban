@@ -1,7 +1,7 @@
 defmodule KanbanWeb.GoogleAds do
   @moduledoc """
-  Google Ads conversion tracking (W2944): the configuration and the gate the
-  Google Ads tag reads. Nothing renders the tag yet.
+  Google Ads conversion tracking (W2944): the configuration, the gate, and
+  the two hidden elements the Google Ads tag reads (W2947).
 
   Google Ads is configured by `config :kanban, :google_ads` with `tag_id` and
   `signup_conversion_label`, which `config/runtime.exs` sets from
@@ -15,7 +15,16 @@ defmodule KanbanWeb.GoogleAds do
   `KanbanWeb.Plugs.PutGoogleAds` adds to the Content Security Policy on the
   four landing pages only: `/`, `/pricing`, `/resources` and the sign-up pages
   `/users/register` and `/users/confirmation-pending`.
+
+  `tag_container/1` renders, on those pages only, the hidden element
+  `assets/js/google_ads.js` loads gtag.js from once the visitor accepted the
+  consent prompt (`KanbanWeb.GoogleAdsConsent`). `signup_conversion/1` renders
+  the hidden element whose `GoogleAdsSignup` hook sends the sign-up
+  conversion. Neither renders a script: the tag id and conversion label reach
+  the browser only as validated data attributes. `docs/analytics.md` ("The
+  Google Ads tag") has the flow.
   """
+  use Phoenix.Component
 
   alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
@@ -86,4 +95,62 @@ defmodule KanbanWeb.GoogleAds do
   @spec csp_sources() :: keyword([String.t()])
   def csp_sources,
     do: [script_src: @script_origins, connect_src: @hit_origins, img_src: @hit_origins]
+
+  @doc """
+  The hidden `#google-ads-tag` element `assets/js/google_ads.js` loads the
+  tag from: the tag id and the request's CSP nonce, which the script element
+  it inserts carries. Layouts pass `enabled` only on the landing pages, where
+  `KanbanWeb.Plugs.PutGoogleAds` set `:google_ads` and widened the Content
+  Security Policy. Renders nothing when Google Ads is not configured.
+  """
+  attr :enabled, :boolean, default: false, doc: "whether the page is a Google Ads landing page"
+  attr :nonce, :string, default: nil, doc: "the request CSP nonce"
+
+  def tag_container(assigns) do
+    assigns = assign(assigns, :config, if(assigns.enabled, do: config()))
+
+    ~H"""
+    <div
+      :if={@config}
+      id="google-ads-tag"
+      data-google-ads-tag={@config.tag_id}
+      nonce={@nonce}
+      hidden
+    >
+    </div>
+    """
+  end
+
+  @doc """
+  The hidden element whose `GoogleAdsSignup` hook sends the sign-up
+  conversion, `send_to` the tag id and conversion label.
+  `KanbanWeb.UserLive.ConfirmationPending` renders it only on the request
+  right after a successful registration; it renders nothing unless Google Ads
+  is on for `scope`. It carries no data about the person.
+  """
+  attr :scope, :any, default: nil, doc: "the current scope"
+
+  def signup_conversion(assigns) do
+    assigns = assign(assigns, :send_to, send_to(assigns.scope))
+
+    ~H"""
+    <div
+      :if={@send_to}
+      id="google-ads-signup-conversion"
+      phx-hook="GoogleAdsSignup"
+      data-google-ads-send-to={@send_to}
+      hidden
+    >
+    </div>
+    """
+  end
+
+  defp send_to(scope) do
+    with true <- enabled?(scope),
+         %{tag_id: tag_id, signup_conversion_label: label} <- config() do
+      "#{tag_id}/#{label}"
+    else
+      _ -> nil
+    end
+  end
 end

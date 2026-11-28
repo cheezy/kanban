@@ -41,10 +41,13 @@ import {install as installCopyToClipboard} from "./copy_to_clipboard"
 import {install as installReleaseModalFocus} from "./release_modal_focus"
 import {install as installAnalytics, signupHook as analyticsSignupHook} from "./analytics"
 import {install as installGoogleAdsConsent} from "./google_ads_consent"
+import {install as installGoogleAds, signupHook as googleAdsSignupHook} from "./google_ads"
 
 const MyHooks = {
   // Sends the Umami signup event once after a registration (W2897).
   AnalyticsSignup: analyticsSignupHook(window),
+  // Sends the Google Ads sign-up conversion once, only after consent (W2947).
+  GoogleAdsSignup: googleAdsSignupHook(window),
   AutoDismissFlash,
   Sortable: SortableHook,
   ColumnSortable: ColumnSortableHook,
@@ -106,6 +109,11 @@ installAnalytics(window, document)
 // Google Ads consent (W2946): the prompt on the landing pages and the choices
 // control on /privacy. Does nothing on a page that renders neither.
 installGoogleAdsConsent(window, document)
+
+// The Google Ads tag (W2947): loads gtag.js on the landing pages only after
+// the visitor accepted. After the consent module, whose choice it reads.
+// Does nothing on a page without the tag container.
+installGoogleAds(window, document)
 
 // Return keyboard focus after a card's Move to Ready arrow leaves with its card.
 installFocusAfterMove(window, document)

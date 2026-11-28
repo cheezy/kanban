@@ -6,6 +6,7 @@ defmodule KanbanWeb.Layouts do
   use KanbanWeb, :html
 
   import KanbanWeb.Analytics, only: [tracker: 1]
+  import KanbanWeb.GoogleAds, only: [tag_container: 1]
   import KanbanWeb.GoogleAdsConsent, only: [consent_prompt: 1, render_prompt?: 1]
   import KanbanWeb.MarketingComponents
   import KanbanWeb.MarketingClosing

@@ -21,6 +21,7 @@ defmodule KanbanWeb.UserLive.ConfirmationPending do
     ~H"""
     <.auth_frame flash={@flash}>
       <KanbanWeb.Analytics.signup_event :if={@signup_event} />
+      <KanbanWeb.GoogleAds.signup_conversion :if={@signup_event} scope={@current_scope} />
       <:footer_switch>
         <.link navigate={~p"/"} style="color: var(--ink); font-weight: 500; text-decoration: none;">
           <span aria-hidden="true">←</span> {gettext("Return to Stride")}

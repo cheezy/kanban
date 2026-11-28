@@ -2,7 +2,8 @@ defmodule KanbanWeb.GoogleAdsTest do
   @moduledoc """
   Google Ads conversion (W2944): `config/0` re-validates the application
   environment and `enabled?/1` needs both the config and the
-  `:google_ads_conversion` flag.
+  `:google_ads_conversion` flag. `tag_container/1` and `signup_conversion/1`
+  (W2947) render their hidden elements only from validated settings.
 
   Google Ads is configured with fake values through the application
   environment, so the module is not async; every test restores the
@@ -11,6 +12,7 @@ defmodule KanbanWeb.GoogleAdsTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
@@ -136,6 +138,77 @@ defmodule KanbanWeb.GoogleAdsTest do
 
       configure(Keyword.put(@config, :tag_id, "GTM-ABC1234"))
       refute GoogleAds.enabled?(user_scope_fixture())
+    end
+  end
+
+  describe "tag_container/1" do
+    test "renders the hidden container with the tag id and nonce when enabled and configured" do
+      configure()
+
+      doc =
+        render_component(&GoogleAds.tag_container/1, enabled: true, nonce: "abc123")
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("div#google-ads-tag")
+
+      assert LazyHTML.attribute(doc, "data-google-ads-tag") == ["AW-123456789"]
+      assert LazyHTML.attribute(doc, "nonce") == ["abc123"]
+      assert LazyHTML.attribute(doc, "hidden") == [""]
+    end
+
+    test "renders nothing on a non-landing page, without config or with malformed config" do
+      configure()
+      assert render_component(&GoogleAds.tag_container/1, enabled: false) == ""
+      assert render_component(&GoogleAds.tag_container/1, %{}) == ""
+
+      Application.delete_env(:kanban, :google_ads)
+      assert render_component(&GoogleAds.tag_container/1, enabled: true) == ""
+
+      configure(Keyword.put(@config, :tag_id, ~s(AW-1"><script>)))
+      assert render_component(&GoogleAds.tag_container/1, enabled: true) == ""
+    end
+
+    test "never renders a script" do
+      configure()
+      html = render_component(&GoogleAds.tag_container/1, enabled: true, nonce: "n")
+
+      refute html =~ "<script"
+      refute html =~ "googletagmanager"
+    end
+  end
+
+  describe "signup_conversion/1" do
+    test "renders the GoogleAdsSignup hook element with send_to when Google Ads is on" do
+      configure()
+      :ok = FeatureFlags.enable_for_everyone(@flag)
+
+      el =
+        render_component(&GoogleAds.signup_conversion/1, scope: nil)
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#google-ads-signup-conversion")
+
+      assert LazyHTML.attribute(el, "phx-hook") == ["GoogleAdsSignup"]
+      assert LazyHTML.attribute(el, "data-google-ads-send-to") == ["AW-123456789/AbC-12_xyz"]
+      assert LazyHTML.attribute(el, "hidden") == [""]
+    end
+
+    test "renders nothing when the flag is off for the scope or Google Ads is not configured" do
+      configure()
+      assert render_component(&GoogleAds.signup_conversion/1, scope: user_scope_fixture()) == ""
+
+      :ok = FeatureFlags.enable_for_everyone(@flag)
+      Application.delete_env(:kanban, :google_ads)
+      assert render_component(&GoogleAds.signup_conversion/1, scope: nil) == ""
+    end
+
+    test "follows a user gate" do
+      configure()
+      user = user_fixture()
+      :ok = FeatureFlags.enable_for_user(@flag, user)
+
+      assert render_component(&GoogleAds.signup_conversion/1, scope: Scope.for_user(user)) =~
+               "google-ads-signup-conversion"
+
+      assert render_component(&GoogleAds.signup_conversion/1, scope: nil) == ""
     end
   end
 end

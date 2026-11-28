@@ -161,6 +161,10 @@ Page views are sent by the tracker itself. The events are:
 | `get-started-clicked` | `location`: `nav`, `hero`, `closing`, `pricing`, `product`, `workflows` or `demo` | A sign-up call to action is clicked | The tracker, from `data-umami-event` |
 | `github-clicked` | `location`: `footer`, `docs-source`, `integration-listing`, `integration-docs`, `integration-install-note`, `security`, `workflows`, `workflows-runtime`, `compare-corrections`, `changelog` or `issue` | A GitHub link is clicked | The tracker, from `data-umami-event` |
 
+The Google Ads sign-up conversion is not a Umami event: it goes to Google,
+from the `GoogleAdsSignup` hook on the same page, and only after the visitor
+accepted ad measurement. "The Google Ads tag" below describes it.
+
 Every property is a fixed string or a runtime slug that must match
 `^[a-z0-9-]{1,40}$`. No event carries an email address, a token, a user or
 account id, or a board name or any task text.
@@ -267,9 +271,10 @@ The choice maps to Google Consent Mode v2 signals:
 | Decline | denied | denied | denied | denied |
 
 `ad_personalization` and `analytics_storage` are always denied: the tag is for
-conversion measurement only, never remarketing or Google Analytics. Nothing
-here loads a Google script or pushes to `dataLayer`. The tag reads
-`window.strideGoogleAdsConsent.signals()`, or listens for the
+conversion measurement only, never remarketing or Google Analytics. The
+consent module itself loads no Google script and pushes nothing to
+`dataLayer`. The tag (`assets/js/google_ads.js`, below) reads
+`window.strideGoogleAdsConsent.choice()`, or listens for the
 `stride:google-ads-consent` window event whose `detail` carries `choice` and
 `signals`, and loads only when the choice is granted.
 
@@ -285,6 +290,53 @@ pages of a live_session that holds a landing page render the prompt too:
 but neither widens the CSP nor assigns `:google_ads`. There the prompt stays
 hidden until a live navigation reaches a landing page, so a visitor who
 arrives on an article and then opens `/resources` is still asked.
+
+## The Google Ads tag
+
+`KanbanWeb.GoogleAds.tag_container/1` renders a hidden `#google-ads-tag`
+element, carrying the tag id in `data-google-ads-tag` and the request's CSP
+nonce, in the root, marketing and app-chrome layouts, only where
+`KanbanWeb.Plugs.PutGoogleAds` set `:google_ads`: `/`, `/pricing`,
+`/resources`, `/users/register` and `/users/confirmation-pending`. No page
+renders a Google script. `assets/js/google_ads.js`, bundled in `app.js` and
+installed after the consent module, does nothing without the container. With
+it, it:
+
+1. defines `window.dataLayer` and `window.gtag`, and sets the Consent Mode v2
+   default to denied for all four signals;
+2. once the visitor's choice is granted (`window.strideGoogleAdsConsent.choice()`
+   at load, or a later `stride:google-ads-consent` event), and only while the
+   path is a landing page, updates consent from the choice, calls
+   `gtag("config", <tag id>, ...)` and inserts
+   `https://www.googletagmanager.com/gtag/js?id=<tag id>` with the nonce, once
+   per full page load;
+3. on a later Decline, updates consent to denied. It cannot unload gtag.js.
+
+`page_location` and `page_referrer` are sent with the query string and
+fragment removed (the confirmation-pending URL carries the new account's
+email): set with `gtag("set", ...)` for every hit, passed to config with
+`url_passthrough: false` and `allow_ad_personalization_signals: false`, and
+passed again on the conversion event. Stripping `page_location` also drops a
+`gclid` from it. Google's conversion linker is expected to read the click id
+from the address bar instead, but that is confirmed only by the staging check
+with Tag Assistant (the task's manual verification step), not by a test.
+Nothing listens to LiveView page changes, so a live navigation from
+`/resources` to `/resources/:id` sends Google no further page hit and never
+configures the tag again. The CSP only
+changes on a full page load, which is why the container renders only on a
+page whose own response widened it.
+
+The conversion reuses the one-shot `:analytics_signup` flash (see "How the
+signup event fires once"). `KanbanWeb.UserLive.ConfirmationPending` renders
+`KanbanWeb.GoogleAds.signup_conversion/1` beside the Umami signup element:
+a hidden `#google-ads-signup-conversion` element with
+`phx-hook="GoogleAdsSignup"` and `data-google-ads-send-to="<tag id>/<label>"`,
+only while Google Ads is on for the visitor. The hook sends
+`gtag("event", "conversion", {send_to})` once per page load, only when the
+choice is granted and the tag loaded; a visitor who accepts on that page
+after it mounted sends it then. No email, user id or board data is sent, and
+enhanced conversions are off. `test/kanban_web/google_ads_routes_test.exs`
+pins the five pages and fails if any other page renders Google markup.
 
 ## Follow-ups
 
