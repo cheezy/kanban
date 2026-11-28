@@ -37,8 +37,10 @@ per tab:
 - `show(_:on:)` opens a tab on one screen, as a deep link will.
 
 A Now card's **Open backlog** button opens the Boards tab on
-`.board(id, column: .backlog)`, a board scrolled to one column. `BoardColumn`
-names the columns a route can open; it holds only Backlog so far.
+`.board(id, column: .backlog)`, a board on one column. `AppRouter.show(_:on:)`
+hands that route to `BoardsModel.select(boardID:column:)` rather than pushing
+it, so the tab shows the board itself, and then asks for the column's cards.
+`BoardColumn` names the five columns, Backlog, Ready, Doing, Review and Done.
 
 The Now tab shows the decisions waiting on the person, and the Review tab
 shows the review queue: `ReviewQueueView`, which renders `AppRouter.reviews`, a
@@ -49,8 +51,45 @@ verdicts and its file count. A large change is labelled **Large change**, or
 this device. The queue is cached under `.reviewQueue`, so it reads offline with
 the offline banner, and it is fetched again on each `me:inbox` update, so a
 review decided elsewhere leaves it. The shell observes both models while it is
-shown, `refresh()` loads both, and `follow(_:)` forgets both. The Boards and
-Agents screens are still to be built, so those tabs show only their titles.
+shown, `refresh()` loads both, and `follow(_:)` forgets both. The Agents
+screen is still to be built, so that tab shows only its title.
+
+## The Boards tab
+
+`BoardsView` renders `AppRouter.boards`, a `BoardsModel`. It reads
+`GET /api/me/boards`, every board the server lists for the person: the phone
+has no current workspace, so it shows only and all of those. `BoardGroup`
+groups them for the picker as the design's section 5.1 says: each workspace of
+the person's Organization by name, then **Personal**, then **Shared with you**,
+which never names the Organization a shared board came from. A board the
+server sends with no workspace, or in a group the app does not know, joins the
+shared group. The first board in that order shows first.
+
+The header is a `Menu`: the board's initials, its name, a **Read-only** pill
+when the person may only read it, and a line such as "1 agent idle · Ready is
+empty". Under it the column chips, a `CountSegmentBar` shared with the Now
+filter, show each column's count; Done shows none and says it is read-only.
+Five chips fill a phone's width, so the Boards bar stacks each count under
+its label from the `.xLarge` text size (`stacksFrom`), where the Now filter's
+three chips stack only at the accessibility sizes. VoiceOver reads the header
+as the board's name with its status and, for a read-only board, Read-only.
+The chosen column is read with `GET /api/me/boards/:id/columns/:name`, a page
+of up to 100 cards with **Show more** for the next. A card shows its
+identifier, priority, first label, title and how many criteria, key files and
+security notes it has, and opens the read-only task. Selecting cards, the
+"Review them before Done" switch and moving them to Ready belong to a later
+task.
+
+The list and each column's first page are cached, under `.boards` and
+`.boardColumn(boardID:column:)`, and read offline with the offline banner. A
+board that leaves the list while it shows, or a column that answers 404 after
+the person's access is removed, shows a notice that the board is no longer
+shared with them; its cached columns are forgotten and the next board shows.
+A column with no cards says "Nothing in Backlog." with the column's name. A
+debug build started with `-StrideStubBoards empty` or `gone` shows those two
+states (`StubBoards`), which `BoardsUITests` audits in both appearances.
+The shell observes the model while it is shown, `refresh()` loads it, and
+`follow(_:)` forgets it.
 
 ## The review screen
 
@@ -194,8 +233,8 @@ The model keeps each task in the cache under `.task(taskID:)`, the last 20
 opened, and shows the cached copy with the offline banner while offline; it
 asks again when the connection comes back. A 404 means the task is no longer
 on the person's boards: the screen says so, offers the task's page on the web
-and drops the cached copy, so it never reopens offline. No screen links to a
-task yet: Boards, Goal status and push routing open it in their own tasks.
+and drops the cached copy, so it never reopens offline. A Boards card opens
+it; Goal status and push routing will open it in their own tasks.
 
 ## The corner buttons and the badge
 
@@ -235,7 +274,7 @@ shell then reads the fixtures in `mobile/shared/fixtures/`, so Now shows a badge
 of 4, Review lists three reviews, one of them too large to approve on a phone,
 and the avatar reads "Alex Example". `ReviewQueueModelTests` covers the queue's
 order, sizes, states, cache and live updates, and `ReviewModelTests` the review
-screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. `ReviewUITests`
+screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `ReviewUITests`
 opens a review from the queue, audits it in light and dark and opens its flagged
 file. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,

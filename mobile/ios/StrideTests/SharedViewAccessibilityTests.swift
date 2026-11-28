@@ -132,6 +132,10 @@ struct SharedViewAccessibilityTests {
         pairs += [(.stDone, .surface), (.stDoing, .surface)]
         // The selected sidebar row on an iPad.
         pairs += [(.strideOrangeInk, .strideOrangeSoft)]
+        // The Boards header's initials badge and each card's label chip
+        // (W2803).
+        pairs += [(.stDone, .stDoneSoft)]
+        pairs += LabelColor.allCases.map { ($0.ink, $0.soft) }
         // The Now screen's notices after a card's action.
         pairs += [(.ink, .stDoneSoft), (.ink, .stBlockedSoft)]
         // The reply and attempt sheets' problems, on the screen's background.

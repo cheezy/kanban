@@ -40,6 +40,35 @@ defmodule Kanban.IosHookScriptsTest do
       assert output =~ "STUB_SUITE_RAN"
     end
 
+    test "counts the stride-ios topic skills as part of the iOS app", %{repo: repo} do
+      write!(repo, "mobile/ios/View.swift")
+
+      for skill <- ~w(stride-ios-testing stride-ios-versions stride-ios-design stride-ios-data) do
+        write!(repo, ".claude/skills/#{skill}/SKILL.md")
+      end
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      refute output =~ "STUB_SUITE_RAN"
+    end
+
+    test "adds the format check and credo on a screen's msgid file", %{repo: repo} do
+      write!(repo, "lib/kanban/mobile/strings/board_msgids.ex")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      refute output =~ "STUB_SUITE_RAN"
+
+      assert output =~
+               "mix[test] format --check-formatted lib/kanban/mobile/strings/board_msgids.ex\n"
+
+      assert output =~ "mix[test] credo --strict lib/kanban/mobile/strings/board_msgids.ex\n"
+
+      write!(repo, "lib/kanban/mobile/strings/catalog.ex")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      assert output =~ "lib/kanban/mobile/strings/catalog.ex is outside mobile/"
+      assert output =~ "STUB_SUITE_RAN"
+    end
+
     test "fails when one of those tests fails", %{repo: repo} do
       write!(repo, "mobile/ios/View.swift")
 

@@ -64,3 +64,16 @@ extension CacheKey where Value == Components.Schemas.MeTaskDetail {
         Self(kind: .task, itemID: String(taskID))
     }
 }
+
+extension CacheKey where Value == [Components.Schemas.MeBoard] {
+    /// Every board the person can see, from `GET /api/me/boards`.
+    public static var boards: Self { Self(kind: .boards, itemID: "me") }
+}
+
+extension CacheKey where Value == Components.Schemas.MeColumnPage {
+    /// The first page of one board's column, from
+    /// `GET /api/me/boards/{id}/columns/{name}`, keyed by the name asked for.
+    public static func boardColumn(boardID: Int, column: String) -> Self {
+        Self(kind: .boardColumn, itemID: "\(boardID)/\(column)")
+    }
+}

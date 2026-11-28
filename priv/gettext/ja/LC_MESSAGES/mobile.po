@@ -1311,3 +1311,153 @@ msgstr "セキュリティ考慮事項"
 msgctxt "task_title"
 msgid "Task"
 msgstr "タスク"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_board_gone"
+msgid "That board is no longer shared with you."
+msgstr "このボードはもう共有されていません。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_card_criteria"
+msgid "%{count} criterion"
+msgid_plural "%{count} criteria"
+msgstr[0] "%{count} 件の条件"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_card_files"
+msgid "%{count} key file"
+msgid_plural "%{count} key files"
+msgstr[0] "%{count} 件の主要ファイル"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_card_security"
+msgid "%{count} security note"
+msgid_plural "%{count} security notes"
+msgstr[0] "%{count} 件のセキュリティメモ"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_choose"
+msgid "Choose a board"
+msgstr "ボードを選択"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_backlog"
+msgid "Backlog"
+msgstr "バックログ"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_doing"
+msgid "Doing"
+msgstr "進行中"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_done"
+msgid "Done"
+msgstr "完了"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_empty"
+msgid "Nothing in %{column}."
+msgstr "%{column} には何もありません。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_loading"
+msgid "Loading cards"
+msgstr "カードを読み込んでいます"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_ready"
+msgid "Ready"
+msgstr "準備完了"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_review"
+msgid "Review"
+msgstr "レビュー"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_done_read_only"
+msgid "Done is read-only."
+msgstr "完了は閲覧のみです。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_empty"
+msgid "No boards yet. Boards shared with you on the web show here."
+msgstr "ボードがまだありません。Web で共有されたボードがここに表示されます。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_group_personal"
+msgid "Personal"
+msgstr "個人"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_group_shared"
+msgid "Shared with you"
+msgstr "共有されたボード"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_idle_agents"
+msgid "%{count} agent idle"
+msgid_plural "%{count} agents idle"
+msgstr[0] "%{count} 体のエージェントが待機中"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_loading"
+msgid "Loading boards"
+msgstr "ボードを読み込んでいます"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_no_security"
+msgid "No security notes"
+msgstr "セキュリティメモなし"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_read_only"
+msgid "Read-only"
+msgstr "閲覧のみ"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_ready_count"
+msgid "%{count} task in Ready"
+msgid_plural "%{count} tasks in Ready"
+msgstr[0] "準備完了に %{count} 件のタスク"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_show_more"
+msgid "Show more"
+msgstr "さらに表示"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_status"
+msgid "%{idle} · %{ready}"
+msgstr "%{idle}・%{ready}"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_ready_empty"
+msgid "Ready is empty"
+
+msgstr "準備完了は空です"

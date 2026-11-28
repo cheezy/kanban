@@ -77,12 +77,14 @@ public actor Cache {
 
     // MARK: Storing
 
-    /// Keeps the response with the time now, replacing any older one, and drops
+    /// Keeps the response with the time now, or with `fetchedAt` for a value
+    /// fetched earlier and changed here, replacing any older one, and drops
     /// the least recently fetched entries past the kind's limit.
     @discardableResult
     public func store<Value>(
         _ value: Value,
         for key: CacheKey<Value>,
+        fetchedAt: Date? = nil,
         since epoch: Epoch
     ) throws(CacheError) -> Date {
         guard epoch == self.epoch else { throw .superseded }
@@ -96,7 +98,7 @@ public actor Cache {
             try dropOtherGenerations(under: parentKey, keeping: generation, in: context)
         }
 
-        let fetchedAt = now()
+        let fetchedAt = fetchedAt ?? now()
         if let entry = try entry(key.key, in: context) {
             entry.payload = payload
             entry.fetchedAt = fetchedAt

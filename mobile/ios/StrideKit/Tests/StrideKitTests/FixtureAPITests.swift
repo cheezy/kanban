@@ -124,6 +124,58 @@ struct FixtureAPITests {
         #expect(task.comments.count == fixture.comments.count)
     }
 
+    @Test("the boards across workspaces decode, with one shared board and a captured card")
+    func boardsAcrossWorkspaces() async throws {
+        let api = FixtureAPI(replacing: try FixtureAPI.boardsAcrossWorkspaces).client
+        let boards = try await api.listMyBoards().ok.body.json.data
+        let page = try await api.getMyBoardColumn(path: .init(id: 13, name: "Backlog"), query: .init(page: 1))
+            .ok.body.json.data
+
+        #expect(boards.map(\.id) == [12, 13, 14, 20, 31])
+        #expect(boards.map { $0.workspace?.name } == ["Engineering", "Engineering", "Go to market", "Personal", nil])
+        #expect(boards.last?.group.value1 == .shared)
+        #expect(boards.last?.access.value1 == .readOnly)
+        #expect(page.tasks.map(\.identifier) == ["D431", "W2714", "W2715", "W2716", "W2720"])
+        #expect(page.total == 5)
+        #expect(page.nextPage == nil)
+        let captured = try #require(page.tasks.last)
+        #expect(captured.label == nil)
+        #expect(captured.criteriaCount == 0)
+        #expect(captured.keyFilesCount == 0)
+        #expect(captured.securityConsiderationsCount == 0)
+    }
+
+    @Test("the empty board column has no tasks and no next page")
+    func emptyBoardColumn() async throws {
+        let api = FixtureAPI(replacing: try FixtureAPI.emptyBoardColumn).client
+        let page = try await api.getMyBoardColumn(path: .init(id: 13, name: "Backlog"), query: .init(page: 1))
+            .ok.body.json.data
+
+        #expect(page.tasks.isEmpty)
+        #expect(page.total == 0)
+        #expect(page.nextPage == nil)
+    }
+
+    @Test("a path answer answers one board's column and leaves another's")
+    func pathAnswer() async throws {
+        let notFound = Data(#"{"error": "Not Found"}"#.utf8)
+        let api = FixtureAPI(
+            replacing: try FixtureAPI.boardsAcrossWorkspaces,
+            answeringPath: { id, path in
+                id == Operations.GetMyBoardColumn.id && path.contains("/boards/13/") ? (404, notFound) : nil
+            }
+        ).client
+
+        let gone = try await api.getMyBoardColumn(path: .init(id: 13, name: "Backlog"), query: .init(page: 1))
+        let shown = try await api.getMyBoardColumn(path: .init(id: 12, name: "Backlog"), query: .init(page: 1))
+
+        guard case .notFound = gone else {
+            Issue.record("board 13 did not answer 404: \(gone)")
+            return
+        }
+        #expect(try shown.ok.body.json.data.total == 5)
+    }
+
     @Test("the bare task has a long description and nothing else")
     func bareTask() async throws {
         let api = FixtureAPI(replacing: try FixtureAPI.bareTask).client

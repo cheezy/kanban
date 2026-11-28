@@ -8,10 +8,11 @@ Both need a Mac with Xcode and XcodeGen.
 |---|---|
 | `mix ios.test` | Runs the `Stride` scheme's tests on a simulator and shows each result as it arrives |
 | `mix ios.deploy` | Builds the app, installs it and starts it on a simulator or a connected device |
+| `mix ios.lessons` | Checks the Swift a branch adds against the lessons in the `stride-ios` skills, in seconds |
 
-Each one first generates `Stride.xcodeproj` from `mobile/ios/project.yml`, so a
-change to `project.yml` is always picked up. `mix help ios.test` and
-`mix help ios.deploy` list every option.
+The first two generate `Stride.xcodeproj` from `mobile/ios/project.yml` first,
+so a change to `project.yml` is always picked up. `mix help ios.test`,
+`mix help ios.deploy` and `mix help ios.lessons` list every option.
 
 Mix compiles the Phoenix app before it runs a task. While a development server is
 running, put `MIX_ENV=test` in front so that the compile does not touch the
@@ -31,15 +32,52 @@ With no names it runs the whole scheme. A name is what
 `xcodebuild -only-testing:` takes: a test target, a suite in it, or a test in
 that. You can give several.
 
-It prints each target as its build starts, every test's result, and every error
-and compiler warning. When a run fails it repeats the failures at the end, so
-they are the last thing on the screen. It fails when:
+Before it builds anything it checks the lessons, as `mix ios.lessons` does
+(below), and stops when an added line breaks one. Then it prints each target as
+its build starts, every test's result, and every error and compiler warning.
+When a run fails it repeats the failures at the end, so they are the last thing
+on the screen. It fails when:
 
+- An added Swift line breaks a lesson.
 - `xcodegen` or `xcodebuild` fails.
 - No Swift Testing test ran, so a scheme that lost its tests does not pass. When
   you named tests, an XCTest counts too.
 
 `--verbose` prints every line of `xcodebuild` output instead.
+
+## Checking the lessons
+
+```bash
+mix ios.lessons
+```
+
+Earlier tasks wrote what went wrong into the `stride-ios` skills. Many of those
+lessons are a line of Swift that should not be written, such as
+`joined(separator: ", ")` in a reading, `.lineLimit(1)` on text the Dynamic Type
+audit grows, a hard-coded colour or font, a `print` in the app, or `#expect(!x)`
+in a test. `mix ios.lessons` checks for each one. It reads the Swift lines that
+differ from `main` under `mobile/ios`, and every line of an untracked Swift file,
+so code that was there before is left alone. It takes about a second, where the
+review or the test run that first found each lesson took minutes or hours.
+
+Each line it fails names the file and line, the lesson's id, what to write
+instead and where the lesson is written. A line that must break a lesson says
+why in a comment, on the line itself or on the line above it:
+
+```swift
+// lesson-ok: the Now filter's layout; the bar stacks its counts instead
+.lineLimit(1)
+```
+
+`--base origin/main` compares with another branch. `--all` checks every line of
+every Swift file, which shows where older code still breaks a lesson. Without
+git, or when git fails, it says the lessons were not checked and passes.
+
+The lessons are the rules in `Mix.Ios.Lessons`
+([`lib/mix/ios/lessons.ex`](../lib/mix/ios/lessons.ex)). When a task adds a
+lesson to a skill that a pattern can catch, add a rule there in the same task,
+with a line that breaks it and a line that keeps it in
+`test/mix/tasks/ios/lessons_test.exs`.
 
 ## Starting the app
 
@@ -115,6 +153,8 @@ stopped with it. It does not go on running in the background.
   VM.
 - `Mix.Ios.Simulator` ([`lib/mix/ios/simulator.ex`](../lib/mix/ios/simulator.ex))
   picks the simulator from what `xcrun simctl` lists.
+- `Mix.Ios.Lessons` ([`lib/mix/ios/lessons.ex`](../lib/mix/ios/lessons.ex))
+  holds the lessons, reads the added lines from `git diff -U0` and checks them.
 - `Mix.Ios.Output` ([`lib/mix/ios/output.ex`](../lib/mix/ios/output.ex)) decides
   which lines to show, counts the tests and keeps the failures. Change
   `classify/1` when a new Xcode words its output differently, and add the line to

@@ -98,6 +98,29 @@ defmodule Mix.Tasks.Ios.TestTest do
     refute called?(dir, "xcodebuild")
   end
 
+  test "checks the iOS lessons first and builds nothing when a line breaks one", %{tmp_dir: dir} do
+    path = Path.join(dir, "mobile/ios/Stride/A.swift")
+    path |> Path.dirname() |> File.mkdir_p!()
+    File.write!(path, "print(token)\n")
+
+    opts =
+      stub_tools!(dir, %{"git" => ~s([ "$1" != ls-files ] || echo mobile/ios/Stride/A.swift)})
+
+    assert_raise Mix.Error, ~r/1 line\(s\) break an iOS lesson/, fn ->
+      @task.test(@simulator, opts)
+    end
+
+    assert called?(dir, ~r/^git ls-files/)
+    refute called?(dir, ~r/^xcode/)
+  end
+
+  test "says the lessons were not checked when there is no git", %{tmp_dir: dir} do
+    assert @task.test(@simulator, passing(dir)) == :ok
+
+    assert_received {:mix_shell, :info,
+                     ["The iOS lessons were not checked: git is not installed"]}
+  end
+
   test "refuses an unknown option before it runs anything", %{tmp_dir: dir} do
     opts = stub_tools!(dir)
     assert_raise OptionParser.ParseError, fn -> @task.test(["--nope"], opts) end

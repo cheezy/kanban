@@ -1340,3 +1340,158 @@ msgstr "Considerações de Segurança"
 msgctxt "task_title"
 msgid "Task"
 msgstr "Tarefa"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_board_gone"
+msgid "That board is no longer shared with you."
+msgstr "Esse quadro não está mais compartilhado com você."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_card_criteria"
+msgid "%{count} criterion"
+msgid_plural "%{count} criteria"
+msgstr[0] "%{count} critério"
+msgstr[1] "%{count} critérios"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_card_files"
+msgid "%{count} key file"
+msgid_plural "%{count} key files"
+msgstr[0] "%{count} arquivo-chave"
+msgstr[1] "%{count} arquivos-chave"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_card_security"
+msgid "%{count} security note"
+msgid_plural "%{count} security notes"
+msgstr[0] "%{count} nota de segurança"
+msgstr[1] "%{count} notas de segurança"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_choose"
+msgid "Choose a board"
+msgstr "Escolher um quadro"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_backlog"
+msgid "Backlog"
+msgstr "Pendências"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_doing"
+msgid "Doing"
+msgstr "Em andamento"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_done"
+msgid "Done"
+msgstr "Concluído"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_empty"
+msgid "Nothing in %{column}."
+msgstr "Nada em %{column}."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_loading"
+msgid "Loading cards"
+msgstr "Carregando cartões"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_ready"
+msgid "Ready"
+msgstr "Pronto"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_column_review"
+msgid "Review"
+msgstr "Revisão"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_done_read_only"
+msgid "Done is read-only."
+msgstr "Concluído é somente leitura."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_empty"
+msgid "No boards yet. Boards shared with you on the web show here."
+msgstr "Ainda não há quadros. Os quadros compartilhados com você na web aparecem aqui."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_group_personal"
+msgid "Personal"
+msgstr "Pessoal"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_group_shared"
+msgid "Shared with you"
+msgstr "Compartilhados com você"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_idle_agents"
+msgid "%{count} agent idle"
+msgid_plural "%{count} agents idle"
+msgstr[0] "%{count} agente ocioso"
+msgstr[1] "%{count} agentes ociosos"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_loading"
+msgid "Loading boards"
+msgstr "Carregando quadros"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_no_security"
+msgid "No security notes"
+msgstr "Sem notas de segurança"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_read_only"
+msgid "Read-only"
+msgstr "Somente leitura"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_ready_count"
+msgid "%{count} task in Ready"
+msgid_plural "%{count} tasks in Ready"
+msgstr[0] "%{count} tarefa em Pronto"
+msgstr[1] "%{count} tarefas em Pronto"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_show_more"
+msgid "Show more"
+msgstr "Mostrar mais"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_status"
+msgid "%{idle} · %{ready}"
+msgstr "%{idle} · %{ready}"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_ready_empty"
+msgid "Ready is empty"
+
+msgstr "Pronto está vazio"

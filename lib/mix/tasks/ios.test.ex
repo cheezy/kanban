@@ -5,11 +5,13 @@ defmodule Mix.Tasks.Ios.Test do
   Generates the Xcode project and runs the iOS app's tests on a simulator,
   showing each test as it ends.
 
-  It prints what is being built, every test's result, and any error or compiler
-  warning. The complete `xcodebuild` output is in `mobile/ios/build/ios.test.log`.
-  The task fails when `xcodebuild` fails, and also when no Swift Testing test
-  ran, so a scheme that lost its tests does not pass. It needs a Mac with Xcode
-  and XcodeGen.
+  It first checks the Swift the branch adds against the lessons in the
+  `stride-ios` skills, as `mix ios.lessons` does, and stops before building when
+  a line breaks one. Then it prints what is being built, every test's result,
+  and any error or compiler warning. The complete `xcodebuild` output is in
+  `mobile/ios/build/ios.test.log`. The task fails when `xcodebuild` fails, and
+  also when no Swift Testing test ran, so a scheme that lost its tests does not
+  pass. It needs a Mac with Xcode and XcodeGen.
 
   ## Usage
 
@@ -33,6 +35,7 @@ defmodule Mix.Tasks.Ios.Test do
   use Mix.Task
 
   alias Mix.Ios
+  alias Mix.Ios.Lessons
   alias Mix.Ios.Output
   alias Mix.Ios.Simulator
 
@@ -51,6 +54,7 @@ defmodule Mix.Tasks.Ios.Test do
     {own, extra} = Ios.split_args(args)
     {flags, only} = OptionParser.parse!(own, strict: @switches)
 
+    Lessons.check!(opts)
     Ios.generate_project!(opts)
 
     flags

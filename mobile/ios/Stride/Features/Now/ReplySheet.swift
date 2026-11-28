@@ -4,7 +4,6 @@ import SwiftUI
 /// it once. Offline it waits, and says it needs a connection.
 struct ReplySheet: View {
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var isEditing: Bool
     @ScaledMetric(relativeTo: .body) private var editorHeight = 160
 
     @Bindable var reply: ReplyModel
@@ -41,7 +40,6 @@ struct ReplySheet: View {
                         RoundedRectangle(cornerRadius: DesignTokens.Radius.lg)
                             .strokeBorder(Color(.lineInput), lineWidth: 1)
                     }
-                    .focused($isEditing)
                     .accessibilityLabel(Text(.nowReplyField))
                     .accessibilityIdentifier("reply-text")
 
@@ -64,7 +62,8 @@ struct ReplySheet: View {
         .background(ColorToken.bg.color)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(reply.isSending)
-        .onAppear { isEditing = true }
+        // The field waits for a tap: focused on opening, the keyboard would come
+        // up uninvited (mobile/ios/CLAUDE.md, W2803).
     }
 
     private var task: some View {

@@ -27,6 +27,9 @@ final class AppRouter {
     /// The Review tab's queue of pending reviews.
     let reviews: ReviewQueueModel
 
+    /// The Boards tab: every board the person can see, one column at a time.
+    let boards: BoardsModel
+
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
     @ObservationIgnored private let connectivity: Connectivity
@@ -61,6 +64,7 @@ final class AppRouter {
         now = NowModel(api: api, cache: cache, live: live, connectivity: connectivity)
         nowActions = NowActions(api: api, now: now)
         reviews = ReviewQueueModel(api: api, cache: cache, live: live, connectivity: connectivity)
+        boards = BoardsModel(api: api, cache: cache, connectivity: connectivity)
     }
 
     /// The model for one review's screen, which reads the same API and cache
@@ -113,10 +117,21 @@ final class AppRouter {
         paths[tab].append(route)
     }
 
-    /// Opens `route` on `tab` from its first screen, as a deep link does.
+    /// Opens `route` on `tab` from its first screen, as a deep link does. A
+    /// board opens on the Boards tab's own first screen, which shows one
+    /// board at a time, rather than on a screen pushed after it. A board id
+    /// that is not a number names no board, so the tab stays as it was.
     func show(_ route: AppRoute, on tab: AppTab) {
         selectedTab = tab
-        paths[tab] = [route]
+        if tab == .boards, case .board(let id, let column) = route {
+            paths[tab] = []
+            guard let boardID = Int(id), boards.select(boardID: boardID, column: column ?? .backlog) else { return }
+
+            let boards = boards
+            Task { await boards.loadColumn() }
+        } else {
+            paths[tab] = [route]
+        }
     }
 
     /// The count a tab's badge shows, where zero hides it. Only Now has one.
@@ -169,13 +184,14 @@ final class AppRouter {
         now.forget()
         nowActions.forget()
         reviews.forget()
+        boards.forget()
         // The live channels drop the last person's state too.
         let live = live
         Task { await live?.forget() }
     }
 
-    /// Asks the server for the person's name, how much waits on them and the
-    /// reviews in their queue, and
+    /// Asks the server for the person's name, how much waits on them, the
+    /// reviews in their queue and their boards, and
     /// connects the live updates again so each channel sends its full state. A
     /// failed answer leaves what the shell already shows.
     func refresh() async {
@@ -185,8 +201,10 @@ final class AppRouter {
         let asked = session
         async let me = Self.person(using: api)
         async let queue: Void = reviews.load()
+        async let boardList: Void = boards.load()
         await now.load()
         await queue
+        await boardList
         let person = await me
         guard asked == session else { return }
 

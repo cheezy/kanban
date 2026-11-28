@@ -2,6 +2,21 @@
   "generator": "mix mobile.strings",
   "locale": "zh",
   "plurals": {
+    "boards_card_criteria": {
+      "other": "{count} 条标准"
+    },
+    "boards_card_files": {
+      "other": "{count} 个关键文件"
+    },
+    "boards_card_security": {
+      "other": "{count} 条安全说明"
+    },
+    "boards_idle_agents": {
+      "other": "{count} 个智能体空闲"
+    },
+    "boards_ready_count": {
+      "other": "就绪中有 {count} 个任务"
+    },
     "decision_holds_up": {
       "other": "阻塞 {count} 项"
     },
@@ -94,6 +109,25 @@
   "strings": {
     "agent_dormant": "休眠",
     "agent_stuck": "卡住",
+    "boards_board_gone": "该看板已不再与你共享。",
+    "boards_choose": "选择看板",
+    "boards_column_backlog": "待办事项",
+    "boards_column_doing": "进行中",
+    "boards_column_done": "完成",
+    "boards_column_empty": "{column} 中没有任务。",
+    "boards_column_loading": "正在加载卡片",
+    "boards_column_ready": "就绪",
+    "boards_column_review": "审查",
+    "boards_done_read_only": "完成列为只读。",
+    "boards_empty": "暂无看板。在网页上与你共享的看板会显示在这里。",
+    "boards_group_personal": "个人",
+    "boards_group_shared": "与你共享",
+    "boards_loading": "正在加载看板",
+    "boards_no_security": "无安全说明",
+    "boards_read_only": "只读",
+    "boards_ready_empty": "就绪为空",
+    "boards_show_more": "显示更多",
+    "boards_status": "{idle} · {ready}",
     "decision_kind_claim_expired": "认领已过期",
     "decision_kind_hook_failed": "目标钩子失败",
     "decision_kind_ready_empty": "就绪列为空",

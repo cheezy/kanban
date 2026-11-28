@@ -1,0 +1,264 @@
+---
+name: stride-ios-testing
+description: Use with stride-ios when running, writing or debugging the Stride iOS app's tests: the approved simulators and their UDIDs, UI test gestures, the Drawing snapshot tests, test side effects on the simulators, and the break-it checks in a scratch copy.
+---
+
+# Stride iOS: testing
+
+Part of the `stride-ios` skill, split out by topic. Load `stride-ios` first:
+it says how a task goes here and names the other topic skills. Add a lesson
+from this topic here, as one or two plain sentences with the task id, in the
+same task that teaches it.
+
+## Simulators
+
+- Look at the app with the simulators installed in Xcode, through
+  `xcrun simctl`, not the Claude app's simulator tool; the user asked for this
+  on 2026-11-28. Set the state with launch arguments (`simctl launch <UDID>
+  com.stridelikeaboss.app -StrideStubSignIn allow -StrideStubOpenTask bare`,
+  `-AppleLanguages "(de)"`, `-UIPreferredContentSizeCategoryName
+  UICTContentSizeCategoryAccessibilityXXXL`) and `simctl ui <UDID> appearance
+  dark`, then `simctl io <UDID> screenshot <file>` and read the image. simctl
+  cannot tap, so a step that needs a tap is a UI test or a stub argument.
+  `-StrideStubSignIn allow` still waits for a tap on Sign in, so a simctl
+  look stops there until a stub signs in on launch (W2802).
+- Each device the Claude app's simulator tool uses for the first time shows the
+  user a consent prompt, which blocks them when they are away. Use only these
+  approved devices for screenshots and taps, and reuse them for test runs:
+  - iPhone 17, iOS 27.2: `87188572-876A-4E60-8006-88D450B95063` (the user's
+    live panel; leave it in English at the normal text size when done)
+  - iPad (A16), iOS 27.2: `D3ADE155-857E-4F58-9421-084941FD2180`
+  - iPhone 18 Pro, iOS 27.2: `6181ED90-41ED-4B18-B15F-2BDCE941B603`
+  - iPhone Duo, iOS 27.2: `36216F0B-E373-43FB-AD2D-7B865897C011`
+  - iPhone 17, iOS 26.4 (CI repro): `65FEB951-BC19-4DB3-B21F-694E01C50091`
+  - iPad (A16), iOS 26.4: `DAA6D668-0204-4934-BA97-63084A1DD624`
+  - iPhone 15, iOS 17.5 (the app's minimum; for test runs, and the simulator tool
+    asks the user once before its first screenshot): `BCAC81DE-3D1B-4AF3-AE84-0A4EFE02192B`
+  - iPhone 16, iOS 18.6 (the same): `D3A49076-FA01-4039-B8AB-7C67EA1B077C`
+- Plain `xcodebuild` needs no consent, so `mix ios.test` runs on any simulator;
+  only the simulator tool needs an approved one. Never work around the prompt.
+- Boot a simulator with `xcrun simctl bootstatus <UDID> -b` before a run. A run
+  that hangs with "Invalid connectionUUID" is a CoreSimulator boot hang, not a
+  prompt.
+- Keep the test simulators booted between suites (the user asked on
+  2026-11-28): booting costs about half a minute per device per run, and
+  `simctl bootstatus <UDID> -b` returns at once on a booted one. Run tests on
+  one device at a time even with several booted. Leave them booted after a
+  task too, and keep `simctl shutdown` out of every script, break-it and
+  diagnostic scripts included: W2802's break-it script shut the iPad down
+  after `fast.sh` had stopped doing so. Shut one down only when the Mac is
+  short of memory.
+- A task's verification step may name an iPhone 16; use the approved iPhone 17
+  and iPad (A16) instead and say so in the completion notes.
+- Test and look at every changed screen on the iPad as well as the iPhone:
+  upright and on its side, light and dark, the largest text size, German, and a
+  narrow split view where the screen allows. German at the largest size can fit
+  an iPad without scrolling, so check scrolling on a phone.
+- At the largest text in German, Sign in sits below the fold on an iPhone;
+  scroll a little before tapping Anmelden. The first tap after a fresh launch
+  can land before the screen takes touches, so check it took (W2802).
+- To open a screen no other screen links to yet in a UI test, add a debug-only
+  stub argument (`-StrideStubOpenTask top|comments|archived|bare|gone`) that sets
+  `AppRouter.launchRoute`, which the router pushes once the shell first shows.
+  Never push it in `atLaunch`: `follow(.signIn)` clears every path, so a route
+  pushed at launch is gone before the user signs in (W2802).
+
+## Gestures
+
+- A SwiftUI `DragGesture` inside a `ScrollView`, even as `.simultaneousGesture`,
+  stops a fast vertical flick that starts on it from scrolling on iOS 18 and
+  later, while a slow drag still scrolls, so slow manual checks and XCUI's
+  `.fast` drag both miss it. Page sideways with a `UIGestureRecognizerRepresentable`
+  `UIPanGestureRecognizer` instead, whose delegate's `gestureRecognizerShouldBegin`
+  passes only a mostly sideways velocity, as `DiffPagingSwipe` does; it needs
+  no other delegate method (W2797).
+- Never return true from `shouldRecognizeSimultaneouslyWith` for every
+  recognizer: iOS 26 and 27's swipe back from anywhere on a pushed screen then
+  takes the right swipe too and leaves the screen. A `UISwipeGestureRecognizer`
+  representable never paged under XCUI's `swipeLeft()` at all. Break-check each
+  delegate method you add: W2797's two extra ones turned out to do nothing.
+- To test a flick, drag with `press(forDuration: 0, thenDragTo:, withVelocity:
+  XCUIGestureVelocity(5000), thenHoldForDuration: 0)` and check how far a
+  header moved: the broken gesture moved it 0 points, the fix about 2,000
+  (`DiffUITests.testAFastFlickOnTheCodeScrolls`, W2797).
+- SwiftUI makes a representable's recognizer lazily, on the first touch and
+  again after the content changes. To see what one does, `NSLog` from it in a
+  scratch copy and read `xcrun simctl spawn <UDID> log show --last 2m --style
+  compact --predicate 'process == "Stride" AND eventMessage CONTAINS "TAG"'`;
+  the xcodebuild log holds the test runner's output, not the app's (W2797).
+- A SwiftUI `Menu`'s rows drop the `accessibilityIdentifier` given to their
+  buttons, though a `Section` heading shows as static text. Find a row by its
+  label, excluding the menu's own button when the two share a name, as
+  `BoardsUITests.pickerRow` does; the 0-of-5 count was the only sign (W2803).
+
+## Snapshot tests
+
+- There is no snapshot library and no stored reference image. "Snapshot test"
+  here means `Drawing` (`StrideTests/Support/Drawing.swift`): it hosts a view in
+  a `UIWindow` at a given appearance, text size and size, draws it to a bitmap,
+  and the test asserts on the pixels (`corner`, `darkest`, `lightest`,
+  `drawnRows`, `drawnWidth`). Do not add a snapshot package for a task that says
+  "snapshot"; extend `Drawing`.
+- `drawnRows` and `drawnWidth` compare against the top-left pixel, so they only
+  measure a view that does not paint the whole window. `firstDrawnRow` and
+  `lastDrawnRow` find a view's top and bottom; before W2797's flip (below)
+  `lastDrawnRow` found its top, which is why it once seemed to land near the
+  bottom of a 1600-high window for any view.
+- A `CGContext` bitmap has its origin at the bottom left, so `Drawing` flips it
+  before `drawHierarchy`; until W2797 it did not, and row 0 was the bottom of
+  the window. The window keeps its safe area, so a view starts under the
+  status bar's inset, which differs between models: give a part that a test
+  samples at fixed points `.ignoresSafeArea()`, as `SnapshotTests.reviewPart`
+  does. `inkBands` counts none when its point matches the corner, so a point
+  that misses the shape fails instead of counting the whole column.
+- `inkBands(x:y:)` counts the bands of ink inside a filled shape, such as a
+  verdict tile, from a point on its fill: one band when the mark and the name
+  sit side by side, two when they stack. Use it to test a layout that must
+  stack at the accessibility sizes; the accessibility audit does not report
+  a word broken mid-line (W2796).
+- `darkest(in:)` reads one band of rows, such as a button's line, to tell
+  enabled ink from disabled; a view's top line starts at `firstDrawnRow`
+  (`replyCancelWaitsWhileSending`, W2797).
+- `Drawing` takes no locale; wrap the view in
+  `.environment(\.locale, Locale(identifier: "de"))`, as the previews do.
+- CI runs the drawing suites `SnapshotTests` and `SharedViewSnapshotTests`
+  (W2789) on both iPhone and iPad: `ios.yml` skips them in its unit step and
+  runs them alone in its Snapshot step. A new drawing suite under another name
+  runs on the iPhone only unless `ios.yml` gets matching skip and only-testing
+  lines, so put drawing tests in one of those suites or update the workflow and
+  the "Keep the names CI uses" bullet of `mobile/ios/CLAUDE.md`.
+- A view smaller than the window is centred in it, and a view taller than the
+  window is cut off. To draw a component, pad it, give it a width, top-align it
+  with `.frame(maxHeight: .infinity, alignment: .top)` and pass a tall
+  `height:` (`SharedViewSnapshotTests` uses 2700; `drawHierarchy` draws nothing past about 8192 pixels, 2730 points at 3x);
+  `lastDrawnRow` tells whether it reached the bottom. A card's shadow reaches
+  5 points past its edge, so allow for it in a `drawnWidth` check. German's
+  short time is "0:00", not "00:00": match times loosely.
+- The drawing tests cannot see an ellipsis. To look at views, a temporary
+  test (deleted before the task commit) can draw them with
+  `UIGraphicsImageRenderer` into a PNG in the session scratchpad, which the
+  simulator writes to directly; W2789 found a truncated agent name that way. A
+  `Text` beside an image in an `HStack` truncates at the largest sizes unless it
+  has `.fixedSize(horizontal: false, vertical: true)`.
+- To prove text wraps rather than truncating, draw it at two widths and expect
+  more drawn rows in the narrow one.
+- `FixtureAPI(isOffline:)` takes a `@Sendable` closure read on every request,
+  so a test can take the device offline part way through, with an
+  `OSAllocatedUnfairLock<Bool>` as the switch; `unreachable:` fails chosen
+  operations from the start (W2790).
+- A UI test audits dark mode by setting `XCUIDevice.shared.appearance = .dark`
+  and putting the old value back in `addTeardownBlock`, since the simulator
+  keeps it after the test (W2790).
+- The test bundle carries `mobile/shared/strings` and `mobile/shared/tokens`
+  but not the fixtures; `FixtureAPI` reads `mobile/shared/fixtures` through
+  `#filePath` and exists only in debug builds.
+- To edit a fixture for one test, `StrideTests/Support/DecisionFixtures.swift`
+  reads it through `FixtureAPI.fixture(named:)` (internal, so `@testable import
+  StrideKit`), changes the JSON object and decodes it through the client, so the
+  test reads exactly what the app would (W2793).
+- To hold an answer while something else lands, block `FixtureAPI(isOffline:)`'s
+  closure on a `DispatchSemaphore` and signal it once the other event has shown;
+  the closure runs off the main actor, so the test's main-actor waits still run
+  (`NowModelTests.liveDuringReloadKept`, W2793).
+- `FixtureAPI(answering:)` picks a body at send time from the operation id;
+  nil falls through to `replacing:` and then the fixture. Use it when one test
+  needs different answers from the same operation, such as a queue before and
+  after a review is decided elsewhere (`ReviewQueueModelTests`, W2795).
+- `FixtureAPI(status:)` picks a status per call from the operation id and is
+  read before `statuses:`, so a test can answer 409 once and the fixture
+  after it (`DiffModelTests.filesChanged`, W2797). It runs after `hold:`, so
+  a race test that holds one request and fails the next must fail once
+  through a one-shot flag, not by counting requests: the held request is
+  let through after the count has moved on (`olderListAfterFailure`, W2803).
+- To test a screen state the fixtures never reach, add a debug stub argument
+  read in `AppRouter.atLaunch`, as `-StrideStubBoards empty|gone` does for the
+  empty column and a board whose access goes (`StubBoards`, W2803). At launch
+  the shell's refresh and the tab's own `.task` load race, so a stub that fails
+  only the first request loses it to the newer answer: fail every request for
+  the thing that went, by path, with `FixtureAPI(answeringPath:)`, which returns
+  the status and body; a 404 needs the API's `{"error": ...}` body, or the
+  client fails to decode it and the app reads a failure, not a 404.
+- The fixtures hold one file diff, `lib/example/greeting.ex`, and answer it
+  for every index, so a diff test reads the position from the target and the
+  content from the fixture (W2797).
+- `DecisionFixtures.reviewsData(editingItems:)` edits `listMyReviews`, whose
+  `data` is a bare array, as `data(editingItems:)` edits `listMyDecisions`'
+  `data.items` (W2795).
+- A new lazy list of cards joins `lazyLists` in `AccessibilityAudit.swift`, and
+  its rows reuse the `card-identifier` and `card-age` identifiers, so the
+  existing audit filters (`isUnderBarsContrast`, `isOnLazyCard`,
+  `isOnCardMonoText`) cover it with no new filter (the Review queue, W2795).
+
+- To prove a repeated state was not delivered, count deliveries in the type
+  under test (`LiveChannel.deliveries(of:)`) rather than waiting a while and
+  checking nothing arrived, which only passes slowly (W2797).
+
+## Test side effects
+
+- A `FixtureAPI` status override (`statuses:` or `status:`) serves the
+  operation's replaced body under that status, and a 200 body under a 404
+  fails to decode, so the model sees a failure rather than the 404. Answer a
+  404 with an error body through `answering:` (`{"error": "Not Found"}`), as
+  `BoardsModelTests` and `TaskDetailModelTests` do (W2803).
+- `AuthStoreKeychainTests` removes the app's install marker, which signs the
+  simulator's app out.
+- `UpdateRequiredUITests` taps the App Store link; a simulator has no App Store,
+  so Safari stays open with "address is invalid". Close it and relaunch the app
+  if the user's panel shows it.
+- `LargeChangeUITests` opens the web review in Safari. It waits for
+  `XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")` to run in the
+  foreground and terminates it in a teardown block, so no Safari is left over
+  the app (W2801).
+
+## Break-it checks
+
+- Run deliberate breaks in a scratch copy of `mobile/` in the session scratchpad,
+  with its own `xcodegen` and `xcodebuild test` and its own simulator, so the
+  real tree stays readable for reviewers. Restore Elixir breaks byte for byte.
+- A scratch copy keeps its derived data, and an incremental build never removes
+  a deleted `.lproj`: after a break that renames a locale, `LocalizationTests`
+  fails on every later break. Clean that copy's build or ignore that test there.
+- Write the break-it list before the review, one break per test, and run them in
+  one script (W2789's `bi89.py` pattern: a fresh copy per break, `-only-testing`
+  on the changed suites, a baseline run first and a restored run last). In W2789
+  it found a test whose sample never reached the clamp it claimed to check, and a
+  parameterized test that only round-tripped its own raw values.
+- Have the break script print the `: error:` lines when its baseline fails: in
+  W2789 an `#expect(widths.reduce(0, +) + 3 * 4 == 312)` on `[CGFloat]` did not
+  compile, and the last 4000 characters of the log hid why. Give such a sum a
+  typed `let` first.
+- A broken `AsyncStream` that never ends makes a run take minutes; use a time
+  limit trait on such tests.
+- To run one Swift Testing test, `-only-testing:` (and `mix ios.test`) needs
+  the function name with its parentheses, `StrideTests/ApproveFlowTests/requestBodies()`
+  (quoted in bash). Without them xcodebuild runs "0 tests in 1 suite" and
+  reports TEST SUCCEEDED, so a break looks missed; treat a 0-test run as a
+  broken filter, never as a pass. XCTest names take no parentheses, and their
+  failures print as `File.swift:69: error: -[...]` with no column, so grep for
+  `Test Case .* failed` too (W2799).
+- Script the breaks: one entry per test with the file, the exact text, its
+  replacement and the test's name copied from its `@Test("...")`, checked to
+  occur once before any build. Record every test that failed, not only a match:
+  in W2797 two breaks read as missed because the expected name was a guess,
+  while the right tests had failed. Run each break with `-only-testing:` on its
+  own suite, so a build costs seconds, and end with a run of every touched suite
+  restored (W2797).
+- Read a failed test's name from the log as the whole quoted string after
+  `Test "`; cutting it at a word such as " with" also cuts "without" and turns a
+  caught break into a false miss (W2792). Pick breaks that fail fast, such as
+  yielding the wrong event, over ones that make a test wait for its time limit. A test stopped by its time limit logs `recorded an
+  issue ... Time limit was exceeded` and may never print a `failed` line before
+  the run ends, so a break-it parser must count that line as caught (W2791).
+- Every test a task adds or changes needs its own break-it record, including a
+  test changed by a review fix and a new pair in `SharedViewAccessibilityTests`;
+  W2801's round-2 review sent back seven tests that had none. A status ink is
+  tighter on its soft fill than on `surface` in both themes, so a token break
+  that fails a new ink-on-surface pair also fails the ink-on-soft pair: say so
+  in the record rather than claim the new pair alone caught it (W2801).
+- A model with several guards on one answer (a session, a request counter,
+  the board and column shown) needs a race test per guard, each one where the
+  others still pass: W2803's older-answer test raced two columns, so the
+  column guard caught it and removing the request counter survived; so did
+  removing forget's session bump, since forget also moves the counters and
+  only an in-flight Show more depends on the session. A same-column race and
+  a Show more held across a sign-out now cover them.

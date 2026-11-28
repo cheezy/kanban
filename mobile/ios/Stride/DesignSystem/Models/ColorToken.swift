@@ -41,6 +41,16 @@ enum ColorToken: String, CaseIterable, Sendable {
     case labelGraySoft = "label-gray-soft"
     case labelOrange = "label-orange"
     case labelTeal = "label-teal"
+    case labelOrangeSoft = "label-orange-soft"
+    case labelRed = "label-red"
+    case labelRedSoft = "label-red-soft"
+    case labelPurple = "label-purple"
+    case labelPurpleSoft = "label-purple-soft"
+    case labelYellow = "label-yellow"
+    case labelYellowSoft = "label-yellow-soft"
+    case labelTealSoft = "label-teal-soft"
+    case labelPink = "label-pink"
+    case labelPinkSoft = "label-pink-soft"
 
     /// The colour Xcode generates for the token's asset.
     var resource: ColorResource {
@@ -82,6 +92,16 @@ enum ColorToken: String, CaseIterable, Sendable {
         case .labelGraySoft: .labelGraySoft
         case .labelOrange: .labelOrange
         case .labelTeal: .labelTeal
+        case .labelOrangeSoft: .labelOrangeSoft
+        case .labelRed: .labelRed
+        case .labelRedSoft: .labelRedSoft
+        case .labelPurple: .labelPurple
+        case .labelPurpleSoft: .labelPurpleSoft
+        case .labelYellow: .labelYellow
+        case .labelYellowSoft: .labelYellowSoft
+        case .labelTealSoft: .labelTealSoft
+        case .labelPink: .labelPink
+        case .labelPinkSoft: .labelPinkSoft
         }
     }
 

@@ -20,6 +20,7 @@ public struct FixtureAPI: ClientTransport {
     private let onRequest: @Sendable (_ operationID: String, _ headers: HTTPFields, _ body: Data?) -> Void
     private let answer: @Sendable (_ operationID: String) -> Data?
     private let pickStatus: @Sendable (_ operationID: String) -> Int?
+    private let pathAnswer: @Sendable (_ operationID: String, _ path: String) -> (status: Int, body: Data)?
     private let hold: @Sendable (_ operationID: String) async -> Void
 
     /// Replaces the bodies of some operations, keyed by `Operations.<Name>.id`,
@@ -33,7 +34,10 @@ public struct FixtureAPI: ClientTransport {
     /// picks a body when the operation is sent, before `replacements`, so a
     /// test can change an answer between two calls; nil falls through.
     /// `status` picks a status the same way, before `statuses`, so a test can
-    /// answer 409 once and then succeed. `onRequest` hears each request's
+    /// answer 409 once and then succeed. `answeringPath` comes before both
+    /// with a whole answer, its status and body, picked from the operation and
+    /// the request's path, so one board's requests can answer 404 while
+    /// another's succeed. `onRequest` hears each request's
     /// header fields and body as it sets out, before an offline or
     /// unreachable operation fails, so a test can tell what a request lost on
     /// the way carried, such as its `Idempotency-Key`. `hold` runs next and
@@ -47,6 +51,7 @@ public struct FixtureAPI: ClientTransport {
         onSend: @escaping @Sendable (_ operationID: String, _ body: Data?) -> Void = { _, _ in },
         answering answer: @escaping @Sendable (_ operationID: String) -> Data? = { _ in nil },
         status: @escaping @Sendable (_ operationID: String) -> Int? = { _ in nil },
+        answeringPath pathAnswer: @escaping @Sendable (_ operationID: String, _ path: String) -> (status: Int, body: Data)? = { _, _ in nil },
         onRequest: @escaping @Sendable (_ operationID: String, _ headers: HTTPFields, _ body: Data?) -> Void = { _, _, _ in },
         hold: @escaping @Sendable (_ operationID: String) async -> Void = { _ in }
     ) {
@@ -57,6 +62,7 @@ public struct FixtureAPI: ClientTransport {
         self.onSend = onSend
         self.answer = answer
         self.pickStatus = status
+        self.pathAnswer = pathAnswer
         self.onRequest = onRequest
         self.hold = hold
     }
@@ -118,6 +124,97 @@ public struct FixtureAPI: ClientTransport {
                 data["has_more_comments"] = false
             }
         }
+    }
+
+    /// `listMyBoards` and `getMyBoardColumn` for a person who sees boards in
+    /// two workspaces of their Organization, their personal workspace and one
+    /// board shared from elsewhere, with a Backlog of five cards: one of each
+    /// priority, one captured on a phone with no label and nothing filled in,
+    /// and a label of each colour family the design shows.
+    public static var boardsAcrossWorkspaces: [String: Data] {
+        get throws {
+            let boards: [[String: Any]] = [
+                board(12, "Stride Development", "owner", workspace: (3, "Engineering"), [5, 0, 1, 1, 40], idle: 1),
+                board(13, "Mobile", "modify", workspace: (3, "Engineering"), [2, 3, 0, 0, 7], idle: 0),
+                board(14, "Sales", "owner", workspace: (4, "Go to market"), [0, 1, 2, 0, 12], idle: 2),
+                board(20, "My board", "owner", group: "personal", workspace: (9, "Personal"), [1, 0, 0, 0, 3], idle: 0),
+                board(31, "Partner launch", "read_only", group: "shared", workspace: nil, [4, 0, 0, 0, 0], idle: 0),
+            ]
+            let list = try JSONSerialization.data(withJSONObject: ["data": boards])
+            let column = try editing(Operations.GetMyBoardColumn.id) { data in
+                data["tasks"] = boardCards
+                data["total"] = boardCards.count
+            }
+            return column.merging([Operations.ListMyBoards.id: list]) { _, list in list }
+        }
+    }
+
+    /// `getMyBoardColumn` for a column with no tasks.
+    public static var emptyBoardColumn: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyBoardColumn.id) { data in
+                data["tasks"] = [[String: Any]]()
+                data["total"] = 0
+                data["next_page"] = NSNull()
+            }
+        }
+    }
+
+    private static func board(
+        _ id: Int,
+        _ name: String,
+        _ access: String,
+        group: String = "workspace",
+        workspace: (id: Int, name: String)?,
+        _ counts: [Int],
+        idle: Int
+    ) -> [String: Any] {
+        let names = ["backlog", "ready", "doing", "review", "done"]
+        return [
+            "id": id,
+            "name": name,
+            "access": access,
+            "group": group,
+            "workspace": workspace.map { ["id": $0.id, "name": $0.name, "slug": $0.name.lowercased()] as [String: Any] }
+                ?? NSNull(),
+            "counts": Dictionary(uniqueKeysWithValues: zip(names, counts)),
+            "idle_agents": idle,
+        ]
+    }
+
+    private static var boardCards: [[String: Any]] {
+        [
+            card(4901, "D431", "Invite link still works after the seat is removed", "defect", "critical", ("security", "red"), [3, 2, 2]),
+            card(4902, "W2714", "Show annual price on the plan picker", "work", "high", ("billing", "orange"), [4, 3, 0]),
+            card(4903, "W2715", "Email the owner when a seat invite expires", "work", "medium", ("orgs", "purple"), [5, 4, 1]),
+            card(4904, "W2716", "Document seat limits in the org admin guide", "work", "low", ("docs", "blue"), [2, 1, 0]),
+            card(4905, "W2720", "Let members leave an organization themselves", "work", "medium", nil, [0, 0, 0]),
+        ]
+    }
+
+    private static func card(
+        _ id: Int,
+        _ identifier: String,
+        _ title: String,
+        _ type: String,
+        _ priority: String,
+        _ label: (name: String, color: String)?,
+        _ counts: [Int]
+    ) -> [String: Any] {
+        [
+            "id": id,
+            "identifier": identifier,
+            "title": title,
+            "type": type,
+            "priority": priority,
+            "status": "open",
+            "needs_review": false,
+            "position": id - 4901,
+            "label": label.map { ["id": id, "name": $0.name, "color": $0.color] as [String: Any] } ?? NSNull(),
+            "criteria_count": counts[0],
+            "key_files_count": counts[1],
+            "security_considerations_count": counts[2],
+        ]
     }
 
     /// `bareTask`'s description: three paragraphs, long enough to run past a
@@ -185,6 +282,10 @@ public struct FixtureAPI: ClientTransport {
 
         onSend(operationID, sent)
 
+        if let answer = pathAnswer(operationID, request.path ?? "") {
+            let headers: HTTPFields = [.contentType: "application/json"]
+            return (HTTPResponse(status: .init(code: answer.status), headerFields: headers), HTTPBody(answer.body))
+        }
         if let code = pickStatus(operationID) ?? statuses[operationID] {
             let status = HTTPResponse.Status(code: code)
             guard let data = answer(operationID) ?? replacements[operationID] else {

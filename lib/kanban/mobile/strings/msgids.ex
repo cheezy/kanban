@@ -4,7 +4,8 @@ defmodule Kanban.Mobile.Strings.Msgids do
   `Kanban.Mobile.Strings.msgids/0`. It is its own module so that the strings,
   which grow with each app screen, stay apart from the parsing and checking in
   `Kanban.Mobile.Strings`. The Review tab's strings are in
-  `Kanban.Mobile.Strings.ReviewMsgids`. Add a string here or there, in the list
+  `Kanban.Mobile.Strings.ReviewMsgids` and the Boards tab's in
+  `Kanban.Mobile.Strings.BoardMsgids`. Add a string here or there, in the list
   for its screen, then run `MIX_ENV=test mix gettext.extract --merge` and
   translate it in every locale.
   """
@@ -38,7 +39,8 @@ defmodule Kanban.Mobile.Strings.Msgids do
       now_count_msgids(),
       now_action_msgids(),
       Kanban.Mobile.Strings.ReviewMsgids.msgids(),
-      task_msgids()
+      task_msgids(),
+      Kanban.Mobile.Strings.BoardMsgids.msgids()
     ])
   end
 

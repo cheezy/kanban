@@ -54,6 +54,19 @@ struct CacheTests {
         #expect(cached.fetchedAt == later)
     }
 
+    @Test("a value changed after its fetch keeps the time it was fetched")
+    func keepsGivenFetchTime() async throws {
+        let cache = makeCache()
+        let decisions = try await decisionList()
+        let fetched = clock.withLock { $0 }
+        _ = advanceClock(by: 60)
+
+        let stored = try await cache.store(decisions, for: .decisions, fetchedAt: fetched, since: cache.epoch)
+
+        #expect(stored == fetched)
+        #expect(try await cache.cached(.decisions)?.fetchedAt == fetched)
+    }
+
     // MARK: The limits
 
     @Test("keeps only the last 20 opened reviews")

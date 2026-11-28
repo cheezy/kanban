@@ -2,6 +2,26 @@
   "generator": "mix mobile.strings",
   "locale": "es",
   "plurals": {
+    "boards_card_criteria": {
+      "one": "{count} criterio",
+      "other": "{count} criterios"
+    },
+    "boards_card_files": {
+      "one": "{count} archivo clave",
+      "other": "{count} archivos clave"
+    },
+    "boards_card_security": {
+      "one": "{count} nota de seguridad",
+      "other": "{count} notas de seguridad"
+    },
+    "boards_idle_agents": {
+      "one": "{count} agente inactivo",
+      "other": "{count} agentes inactivos"
+    },
+    "boards_ready_count": {
+      "one": "{count} tarea en Listo",
+      "other": "{count} tareas en Listo"
+    },
     "decision_holds_up": {
       "one": "frena {count}",
       "other": "frena {count}"
@@ -123,6 +143,25 @@
   "strings": {
     "agent_dormant": "Inactivo",
     "agent_stuck": "Atascado",
+    "boards_board_gone": "Ese tablero ya no está compartido contigo.",
+    "boards_choose": "Elegir un tablero",
+    "boards_column_backlog": "Pendientes",
+    "boards_column_doing": "En curso",
+    "boards_column_done": "Hecho",
+    "boards_column_empty": "Nada en {column}.",
+    "boards_column_loading": "Cargando tarjetas",
+    "boards_column_ready": "Listo",
+    "boards_column_review": "Revisión",
+    "boards_done_read_only": "Hecho es de solo lectura.",
+    "boards_empty": "Aún no hay tableros. Los tableros compartidos contigo en la web aparecen aquí.",
+    "boards_group_personal": "Personal",
+    "boards_group_shared": "Compartidos contigo",
+    "boards_loading": "Cargando tableros",
+    "boards_no_security": "Sin notas de seguridad",
+    "boards_read_only": "Solo lectura",
+    "boards_ready_empty": "Listo está vacío",
+    "boards_show_more": "Mostrar más",
+    "boards_status": "{idle} · {ready}",
     "decision_kind_claim_expired": "Reserva caducada",
     "decision_kind_hook_failed": "Falló el hook del objetivo",
     "decision_kind_ready_empty": "Listo está vacío",

@@ -283,8 +283,10 @@ What differs from the Stride set:
 | `before_review`, `after_review` | None |
 | `after_goal` | Ignores a modified `.stride.md`. The `mix do` legs, the dirty-tree check, the suite check and the push are the same. It runs no iOS tests; CI runs them after the push |
 
-[`mix ios.test`](ios-mix-tasks.md#running-the-tests) generates the project from
-`mobile/ios/project.yml` and runs the whole `Stride` scheme on an iPhone 17
+[`mix ios.test`](ios-mix-tasks.md#running-the-tests) first checks the Swift the
+task adds against the [iOS lessons](ios-mix-tasks.md#checking-the-lessons), in
+about a second, and fails before it builds when a line breaks one. Then it
+generates the project from `mobile/ios/project.yml` and runs the whole `Stride` scheme on an iPhone 17
 simulator. Set `IOS_SIMULATOR` to use another one. It fails when `xcodebuild`
 fails and also when no Swift Testing test ran. It needs a Mac with Xcode and
 XcodeGen.
@@ -292,13 +294,15 @@ XcodeGen.
 [`test/ios_elixir_checks.sh`](../test/ios_elixir_checks.sh) looks at everything
 the task branch changed since it left `main`:
 
-- When only `mobile/`, `.github/workflows/ios.yml` and the `stride-ios` skill
-  (`.claude/skills/stride-ios/`) changed, it runs the ExUnit tests that read
+- When only `mobile/`, `.github/workflows/ios.yml` and the `stride-ios` skills
+  (`.claude/skills/stride-ios/` and its topic skills,
+  `.claude/skills/stride-ios-*/`) changed, it runs the ExUnit tests that read
   those files, such as the fixture and contract checks. Every iOS task adds its
-  lessons to that skill and nothing in the Phoenix app reads it, so it no longer
-  costs each task the whole suite. Any other skill still does.
-- The app's strings count as part of the iOS app: the msgid list
-  `lib/kanban/mobile/strings/msgids.ex`, `priv/gettext/mobile.pot`, each
+  lessons to those skills and nothing in the Phoenix app reads them, so they no
+  longer cost each task the whole suite. Any other skill still does.
+- The app's strings count as part of the iOS app: the msgid lists
+  `lib/kanban/mobile/strings/msgids.ex` and each screen's
+  `lib/kanban/mobile/strings/*_msgids.ex`, `priv/gettext/mobile.pot`, each
   locale's `mobile.po` and `test/kanban/mobile/strings_test.exs`. Nothing in
   the web app reads the `mobile` domain. When any of them changed, it runs the
   same tests, then `format --check-formatted` and `credo --strict` on the

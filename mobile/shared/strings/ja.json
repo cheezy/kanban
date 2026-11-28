@@ -2,6 +2,21 @@
   "generator": "mix mobile.strings",
   "locale": "ja",
   "plurals": {
+    "boards_card_criteria": {
+      "other": "{count} 件の条件"
+    },
+    "boards_card_files": {
+      "other": "{count} 件の主要ファイル"
+    },
+    "boards_card_security": {
+      "other": "{count} 件のセキュリティメモ"
+    },
+    "boards_idle_agents": {
+      "other": "{count} 体のエージェントが待機中"
+    },
+    "boards_ready_count": {
+      "other": "準備完了に {count} 件のタスク"
+    },
     "decision_holds_up": {
       "other": "{count} 件を足止め"
     },
@@ -94,6 +109,25 @@
   "strings": {
     "agent_dormant": "休止中",
     "agent_stuck": "停滞中",
+    "boards_board_gone": "このボードはもう共有されていません。",
+    "boards_choose": "ボードを選択",
+    "boards_column_backlog": "バックログ",
+    "boards_column_doing": "進行中",
+    "boards_column_done": "完了",
+    "boards_column_empty": "{column} には何もありません。",
+    "boards_column_loading": "カードを読み込んでいます",
+    "boards_column_ready": "準備完了",
+    "boards_column_review": "レビュー",
+    "boards_done_read_only": "完了は閲覧のみです。",
+    "boards_empty": "ボードがまだありません。Web で共有されたボードがここに表示されます。",
+    "boards_group_personal": "個人",
+    "boards_group_shared": "共有されたボード",
+    "boards_loading": "ボードを読み込んでいます",
+    "boards_no_security": "セキュリティメモなし",
+    "boards_read_only": "閲覧のみ",
+    "boards_ready_empty": "準備完了は空です",
+    "boards_show_more": "さらに表示",
+    "boards_status": "{idle}・{ready}",
     "decision_kind_claim_expired": "担当の期限切れ",
     "decision_kind_hook_failed": "ゴールのフックが失敗",
     "decision_kind_ready_empty": "準備完了が空です",

@@ -2,6 +2,26 @@
   "generator": "mix mobile.strings",
   "locale": "de",
   "plurals": {
+    "boards_card_criteria": {
+      "one": "{count} Kriterium",
+      "other": "{count} Kriterien"
+    },
+    "boards_card_files": {
+      "one": "{count} Schlüsseldatei",
+      "other": "{count} Schlüsseldateien"
+    },
+    "boards_card_security": {
+      "one": "{count} Sicherheitshinweis",
+      "other": "{count} Sicherheitshinweise"
+    },
+    "boards_idle_agents": {
+      "one": "{count} Agent wartet",
+      "other": "{count} Agenten warten"
+    },
+    "boards_ready_count": {
+      "one": "{count} Aufgabe in Bereit",
+      "other": "{count} Aufgaben in Bereit"
+    },
     "decision_holds_up": {
       "one": "hält {count} auf",
       "other": "hält {count} auf"
@@ -123,6 +143,25 @@
   "strings": {
     "agent_dormant": "Inaktiv",
     "agent_stuck": "Festgefahren",
+    "boards_board_gone": "Dieses Board wird nicht mehr mit Ihnen geteilt.",
+    "boards_choose": "Board auswählen",
+    "boards_column_backlog": "Backlog",
+    "boards_column_doing": "In Arbeit",
+    "boards_column_done": "Fertig",
+    "boards_column_empty": "Nichts in {column}.",
+    "boards_column_loading": "Karten werden geladen",
+    "boards_column_ready": "Bereit",
+    "boards_column_review": "Überprüfung",
+    "boards_done_read_only": "Fertig ist schreibgeschützt.",
+    "boards_empty": "Noch keine Boards. Boards, die im Web mit Ihnen geteilt werden, erscheinen hier.",
+    "boards_group_personal": "Persönlich",
+    "boards_group_shared": "Mit Ihnen geteilt",
+    "boards_loading": "Boards werden geladen",
+    "boards_no_security": "Keine Sicherheitshinweise",
+    "boards_read_only": "Nur lesen",
+    "boards_ready_empty": "Bereit ist leer",
+    "boards_show_more": "Mehr anzeigen",
+    "boards_status": "{idle} · {ready}",
     "decision_kind_claim_expired": "Übernahme abgelaufen",
     "decision_kind_hook_failed": "Ziel-Hook fehlgeschlagen",
     "decision_kind_ready_empty": "Bereit ist leer",

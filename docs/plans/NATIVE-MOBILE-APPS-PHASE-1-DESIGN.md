@@ -1042,7 +1042,7 @@ Free users don't get a read-only app in Phase 1. They can sign in and see the lo
   - the review queue;
   - the last 20 reviews opened, with their highlighted diffs;
   - the last 20 read-only tasks opened;
-  - the boards' column counts and Backlog cards;
+  - the board list with each board's column counts, and the first page of the last 20 board columns read;
   - the agents list;
   - the targets and goals lists, and the last 20 targets and goals opened;
   - the device's settings.

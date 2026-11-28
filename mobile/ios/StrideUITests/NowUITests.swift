@@ -19,7 +19,7 @@ final class NowUITests: XCTestCase {
         XCTAssertTrue(released.waitForNonExistence(timeout: 5), "the Reviews filter still shows a problem card")
         // On an iPad the sidebar shows too, with the Now count.
         try app.auditAccessibility {
-            $0.isUnderBarsContrast || $0.isOnNowFilterCount || $0.isOnCardMonoText || $0.isOnSidebarRow
+            $0.isUnderBarsContrast || $0.isOnSegmentCount || $0.isOnCardMonoText || $0.isOnSidebarRow
         }
 
         let open = app.buttons["Open review"].firstMatch
@@ -67,10 +67,13 @@ final class NowUITests: XCTestCase {
 
         let field = app.textViews["reply-text"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no reply field")
+        // The sheet is audited before its field is tapped. With the keyboard
+        // up, the iOS 26.4 iPad's audit fails the empty slots of the
+        // keyboard's suggestion bar, which is system UI (W2800, W2803).
+        try app.auditAccessibility { issue in issue.isBehindFormSheet }
         field.tap()
         field.typeText("Keep the old column for now.")
         XCTAssertTrue(send.isEnabled, "a reply cannot be sent")
-        try app.auditAccessibility { issue in issue.isBehindFormSheet }
 
         send.tap()
         XCTAssertTrue(heading.waitForNonExistence(timeout: 10), "the reply sheet stayed open")

@@ -3,10 +3,11 @@
 # runs it before each task commit.
 #
 # A task that changed only mobile/, .github/workflows/ios.yml and the
-# stride-ios skill runs the ExUnit tests that read those files. Nothing in the
-# Phoenix app reads the skill, which every iOS task adds its lessons to. A
-# task that also changed the app's strings (the msgid list, the mobile gettext
-# files and the strings test) runs
+# stride-ios skills (the core and its stride-ios-* topic skills) runs the
+# ExUnit tests that read those files. Nothing in the Phoenix app reads the
+# skills, which every iOS task adds its lessons to. A task that also changed
+# the app's strings (the msgid lists, msgids.ex and one *_msgids.ex per
+# screen, the mobile gettext files and the strings test) runs
 # the same tests, plus the format check and credo on the Elixir files among
 # them: nothing in the web app reads the mobile domain. Any other change, or a
 # change set that cannot be read, runs the whole partitioned suite, the format
@@ -47,9 +48,9 @@ ios_only() {
 
   while IFS= read -r path; do
     case "$path" in
-      '' | mobile/* | .github/workflows/ios.yml | .claude/skills/stride-ios/*) ;;
+      '' | mobile/* | .github/workflows/ios.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/*) ;;
       priv/gettext/mobile.pot | priv/gettext/*/LC_MESSAGES/mobile.po) ;;
-      lib/kanban/mobile/strings/msgids.ex | test/kanban/mobile/strings_test.exs)
+      lib/kanban/mobile/strings/msgids.ex | lib/kanban/mobile/strings/*_msgids.ex | test/kanban/mobile/strings_test.exs)
         if [ -f "$path" ]; then string_sources+=("$path"); fi
         ;;
       *)

@@ -12,20 +12,25 @@ enum CacheKind: String, Sendable, CaseIterable {
     case reviewFile = "review-file"
     /// The read-only tasks opened, the last `Cache.openedLimit` of them.
     case task
+    /// The Boards tab's board list, with each board's column counts.
+    case boards
+    /// The first page of each board column read, the last
+    /// `Cache.openedLimit` of them.
+    case boardColumn = "board-column"
 
     /// How many entries of the kind are kept, or nil when the kind has one entry
     /// or goes with its parent.
     var limit: Int? {
         switch self {
-        case .review, .task: Cache.openedLimit
-        case .decisions, .reviewQueue, .reviewFile: nil
+        case .review, .task, .boardColumn: Cache.openedLimit
+        case .decisions, .reviewQueue, .reviewFile, .boards: nil
         }
     }
 
     var store: CacheStore {
         switch self {
         case .decisions: .afterFirstUnlock
-        case .reviewQueue, .review, .reviewFile, .task: .whileUnlocked
+        case .reviewQueue, .review, .reviewFile, .task, .boards, .boardColumn: .whileUnlocked
         }
     }
 }

@@ -46,20 +46,25 @@ extension XCUIApplication {
     }
 
     /// One line naming an issue's element: its identifier, type, frame and
-    /// label. The label is the app's own text or fixture text, never a token.
+    /// label, and the tab bar's frame, to tell text near the bar from text
+    /// under it (W2803). The label is the app's own text or fixture text,
+    /// never a token.
     @MainActor
     private static func describe(_ issue: XCUIAccessibilityAuditIssue) -> String {
         guard let element = issue.element, element.exists else {
             return "AUDIT-ISSUE: \(issue.compactDescription) | no element"
         }
         let identifier = element.identifier.isEmpty ? "-" : element.identifier
+        let tabBar = XCUIApplication().tabBars.firstMatch
+        let bar = tabBar.exists ? "\(tabBar.frame)" : "none"
         return "AUDIT-ISSUE: \(issue.compactDescription) | id=\(identifier) | type=\(element.elementType.rawValue) "
-            + "| frame=\(element.frame) | label=\(element.label)"
+            + "| frame=\(element.frame) | label=\(element.label) | tabBar=\(bar)"
     }
 }
 
 extension XCUIAccessibilityAuditIssue {
-    /// A contrast issue on an element scrolled under the tab bar, under the
+    /// A contrast issue on an element scrolled under the tab bar (or, on
+    /// iOS 26, within `tabBarEdgeReach` above it), under the
     /// navigation bar, under a pinned bottom bar or past the top edge, where iOS fades the content on
     /// purpose: the element reaches under either bar or above the screen, or
     /// it is a Now card that cannot be hit because the bars cover it. The same
@@ -72,7 +77,7 @@ extension XCUIAccessibilityAuditIssue {
         let app = XCUIApplication()
         let frame = element.frame
         let tabBar = app.tabBars.firstMatch
-        if frame.minY < 0 || (tabBar.exists && frame.maxY > tabBar.frame.minY) { return true }
+        if frame.minY < 0 || (tabBar.exists && frame.maxY > tabBar.frame.minY - Self.tabBarEdgeReach) { return true }
         // A review's files heading half under the review's pinned buttons
         // failed in dark (W2797). The bar's own buttons are still audited:
         // they are told apart by being inside the bar, not by their place,
@@ -151,22 +156,38 @@ extension XCUIAccessibilityAuditIssue {
     private static let shadowedBars: Set<String> = ["review-approved-toast", "review-changes-toast"]
     private static let toastShadowReach: CGFloat = 12
 
-    /// The lazy lists of cards: the Now cards and the Review queue's rows.
-    private static let lazyLists = ["now-cards", "review-rows"]
+    /// How far above the tab bar the iOS 26 audit misjudges text: it failed a
+    /// Boards card's black-on-white title 28 points above the glass tab bar on
+    /// the iOS 26.4 iPhone 17, on every run, while every iOS 27.2 device passed
+    /// it and `SharedViewAccessibilityTests` holds ink on surface to 4.5:1
+    /// (W2803). iOS 27 and the releases before 26 audit text right down to
+    /// the bar.
+    private static var tabBarEdgeReach: CGFloat {
+        guard #available(iOS 26, *) else { return 0 }
+        guard #unavailable(iOS 27) else { return 0 }
+        return 44
+    }
 
-    /// A contrast issue on a Now filter's count. The count is `ink-3` on
-    /// `surface-sunken`, which reaches 5:1, but on an iPad the audit judges the thin
-    /// 11-point mono digit from a 7-by-16-point crop and fails it even in
-    /// `ink-2`, about 9:1. Only a number inside a `now-filter` segment is
-    /// ignored, so the segment's label is still audited.
+    /// The lazy lists of cards: the Now cards, the Review queue's rows and
+    /// the Boards column's cards.
+    private static let lazyLists = ["now-cards", "review-rows", "board-cards"]
+
+    /// A contrast issue on a segment's count, in the Now filter or the
+    /// Boards column chips, which share `CountSegmentBar`. The count is
+    /// `ink-3` on `surface-sunken`, which reaches 5:1, but on an iPad the
+    /// audit judges the thin 11-point mono digit from a 7-by-16-point crop
+    /// and fails it even in `ink-2`, about 9:1. Only a number inside a
+    /// `now-filter` or `board-column` segment is ignored, so the segment's
+    /// label is still audited.
     @MainActor
-    var isOnNowFilterCount: Bool {
+    var isOnSegmentCount: Bool {
         guard auditType == .contrast, let element, element.exists else { return false }
         let label = element.label
         guard !label.isEmpty, label.allSatisfy(\.isNumber) else { return false }
 
         let frame = element.frame
-        return XCUIApplication().buttons.matching(identifier: "now-filter").allElementsBoundByIndex
+        let segments = NSPredicate(format: "identifier IN %@", ["now-filter", "board-column"])
+        return XCUIApplication().buttons.matching(segments).allElementsBoundByIndex
             .contains { $0.frame.contains(frame) }
     }
 
@@ -341,6 +362,40 @@ extension XCUIAccessibilityAuditIssue {
         guard auditType == .textClipped, let element, element.exists else { return false }
 
         return element.identifier == "now-filter-label"
+    }
+
+    /// A contrast issue on an iPad on the Boards header's initials badge or
+    /// a card's label chip. The badge is 12-point bold mono `st-done` on
+    /// `st-done-soft` (6:1 in light, 9:1 in dark) and a chip is its colour's
+    /// ink on its soft fill (at least 6.1:1 in both themes), which
+    /// `SharedViewAccessibilityTests` holds to 4.5:1. The iOS 26.4 iPad's
+    /// audit still failed the badge's "MO" from its 14-by-16-point crop and,
+    /// in German at the largest text, the "billing" chip, while the iOS 27.2
+    /// iPad and both iPhones passed them, as it misjudges the filter counts
+    /// (W2803). Only on an iPad and only these two; the header's name and
+    /// status and the card's other text are still audited.
+    @MainActor
+    var isOnBoardsSmallTextOnIPad: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
+        guard auditType == .contrast, let element, element.exists else { return false }
+
+        return ["board-initials", "board-card-label"].contains(element.identifier)
+    }
+
+    /// A clipped-text issue on a Boards column chip's label, which is in the
+    /// same medium-weight Geist as the Now filter's. At the largest text in
+    /// German the iOS 27.2 iPad's audit failed "Überprüfung" as text that
+    /// "may be clipped at larger Dynamic Type sizes", though the whole word
+    /// showed at its full width. It still failed it with the label free to
+    /// wrap, with the count stacked under it, with more vertical padding and
+    /// at the regular weight (W2803). Only that issue and only that label;
+    /// its count, its Dynamic Type check and the rest of the screen are
+    /// still audited.
+    @MainActor
+    var isBoardColumnLabelClipped: Bool {
+        guard auditType == .textClipped, let element, element.exists else { return false }
+
+        return element.identifier == "board-column-label"
     }
 
     /// A description issue on the file screen's title, which is the file's

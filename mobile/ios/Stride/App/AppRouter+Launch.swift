@@ -4,9 +4,10 @@ import StrideKit
 extension AppRouter {
     /// The app's one client, or the fixtures in a debug build that signs in
     /// through the stub, which has no server to ask and keeps nothing in the
-    /// cache, with a review too large for a phone when asked
-    /// (`StubLargeReview`) and a task to open once signed in
-    /// (`StubOpenTask`).
+    /// cache, with boards across two workspaces, Personal and a shared one
+    /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone when asked
+    /// (`StubLargeReview`), a task to open once signed in (`StubOpenTask`)
+    /// and an empty column or a board that goes (`StubBoards`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -17,10 +18,19 @@ extension AppRouter {
         #if DEBUG
         if StubSignIn(arguments: arguments) != nil {
             let task = StubOpenTask(arguments: arguments)
-            let replacements = StubLargeReview.replacements(arguments: arguments)
+            let stubBoards = StubBoards(arguments: arguments)
+            let boards = (try? FixtureAPI.boardsAcrossWorkspaces) ?? [:]
+            let replacements = boards
+                .merging(StubLargeReview.replacements(arguments: arguments)) { _, replacement in replacement }
                 .merging(task?.replacements ?? [:]) { _, replacement in replacement }
+                .merging(stubBoards?.replacements ?? [:]) { _, replacement in replacement }
+            let fixtures = FixtureAPI(
+                replacing: replacements,
+                statuses: task?.statuses ?? [:],
+                answeringPath: StubBoards.pathAnswer(arguments: arguments)
+            )
             let router = AppRouter(
-                api: FixtureAPI(replacing: replacements, statuses: task?.statuses ?? [:]).client,
+                api: fixtures.client,
                 approvals: StubApprovalSigning(arguments: arguments)
             )
             router.launchRoute = task.map { (.task($0.target), .boards) }

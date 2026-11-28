@@ -2,6 +2,26 @@
   "generator": "mix mobile.strings",
   "locale": "fr",
   "plurals": {
+    "boards_card_criteria": {
+      "one": "{count} critère",
+      "other": "{count} critères"
+    },
+    "boards_card_files": {
+      "one": "{count} fichier clé",
+      "other": "{count} fichiers clés"
+    },
+    "boards_card_security": {
+      "one": "{count} note de sécurité",
+      "other": "{count} notes de sécurité"
+    },
+    "boards_idle_agents": {
+      "one": "{count} agent inactif",
+      "other": "{count} agents inactifs"
+    },
+    "boards_ready_count": {
+      "one": "{count} tâche dans Prêt",
+      "other": "{count} tâches dans Prêt"
+    },
     "decision_holds_up": {
       "one": "bloque {count}",
       "other": "bloque {count}"
@@ -123,6 +143,25 @@
   "strings": {
     "agent_dormant": "Inactif",
     "agent_stuck": "Bloqué",
+    "boards_board_gone": "Ce tableau n’est plus partagé avec vous.",
+    "boards_choose": "Choisir un tableau",
+    "boards_column_backlog": "Backlog",
+    "boards_column_doing": "En cours",
+    "boards_column_done": "Terminé",
+    "boards_column_empty": "Rien dans {column}.",
+    "boards_column_loading": "Chargement des cartes",
+    "boards_column_ready": "Prêt",
+    "boards_column_review": "Révision",
+    "boards_done_read_only": "Terminé est en lecture seule.",
+    "boards_empty": "Aucun tableau pour le moment. Les tableaux partagés avec vous sur le web s’affichent ici.",
+    "boards_group_personal": "Personnel",
+    "boards_group_shared": "Partagés avec vous",
+    "boards_loading": "Chargement des tableaux",
+    "boards_no_security": "Aucune note de sécurité",
+    "boards_read_only": "Lecture seule",
+    "boards_ready_empty": "Prêt est vide",
+    "boards_show_more": "Afficher plus",
+    "boards_status": "{idle} · {ready}",
     "decision_kind_claim_expired": "Prise en charge expirée",
     "decision_kind_hook_failed": "Échec du hook de l’objectif",
     "decision_kind_ready_empty": "Prêt est vide",

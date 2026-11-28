@@ -2,6 +2,26 @@
   "generator": "mix mobile.strings",
   "locale": "pt",
   "plurals": {
+    "boards_card_criteria": {
+      "one": "{count} critério",
+      "other": "{count} critérios"
+    },
+    "boards_card_files": {
+      "one": "{count} arquivo-chave",
+      "other": "{count} arquivos-chave"
+    },
+    "boards_card_security": {
+      "one": "{count} nota de segurança",
+      "other": "{count} notas de segurança"
+    },
+    "boards_idle_agents": {
+      "one": "{count} agente ocioso",
+      "other": "{count} agentes ociosos"
+    },
+    "boards_ready_count": {
+      "one": "{count} tarefa em Pronto",
+      "other": "{count} tarefas em Pronto"
+    },
     "decision_holds_up": {
       "one": "segura {count}",
       "other": "segura {count}"
@@ -123,6 +143,25 @@
   "strings": {
     "agent_dormant": "Inativo",
     "agent_stuck": "Bloqueado",
+    "boards_board_gone": "Esse quadro não está mais compartilhado com você.",
+    "boards_choose": "Escolher um quadro",
+    "boards_column_backlog": "Pendências",
+    "boards_column_doing": "Em andamento",
+    "boards_column_done": "Concluído",
+    "boards_column_empty": "Nada em {column}.",
+    "boards_column_loading": "Carregando cartões",
+    "boards_column_ready": "Pronto",
+    "boards_column_review": "Revisão",
+    "boards_done_read_only": "Concluído é somente leitura.",
+    "boards_empty": "Ainda não há quadros. Os quadros compartilhados com você na web aparecem aqui.",
+    "boards_group_personal": "Pessoal",
+    "boards_group_shared": "Compartilhados com você",
+    "boards_loading": "Carregando quadros",
+    "boards_no_security": "Sem notas de segurança",
+    "boards_read_only": "Somente leitura",
+    "boards_ready_empty": "Pronto está vazio",
+    "boards_show_more": "Mostrar mais",
+    "boards_status": "{idle} · {ready}",
     "decision_kind_claim_expired": "Reserva expirada",
     "decision_kind_hook_failed": "Hook da meta falhou",
     "decision_kind_ready_empty": "Pronto está vazio",

@@ -161,7 +161,10 @@ struct NowCardTests {
 
         #expect(router.open(.show(.board("12", column: .backlog), on: .boards)) == nil)
         #expect(router.selectedTab == .boards)
-        #expect(router.paths[.boards] == [.board("12", column: .backlog)])
+        // A board opens on the Boards tab's own first screen.
+        #expect(router.paths[.boards].isEmpty)
+        #expect(router.boards.selectedBoardID == 12)
+        #expect(router.boards.column == .backlog)
 
         #expect(router.open(.web(web)) == web)
         #expect(router.paths[.now] == [.review(4812)])

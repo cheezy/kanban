@@ -2,6 +2,26 @@
   "generator": "mix mobile.strings",
   "locale": "en",
   "plurals": {
+    "boards_card_criteria": {
+      "one": "{count} criterion",
+      "other": "{count} criteria"
+    },
+    "boards_card_files": {
+      "one": "{count} key file",
+      "other": "{count} key files"
+    },
+    "boards_card_security": {
+      "one": "{count} security note",
+      "other": "{count} security notes"
+    },
+    "boards_idle_agents": {
+      "one": "{count} agent idle",
+      "other": "{count} agents idle"
+    },
+    "boards_ready_count": {
+      "one": "{count} task in Ready",
+      "other": "{count} tasks in Ready"
+    },
     "decision_holds_up": {
       "one": "holds up {count}",
       "other": "holds up {count}"
@@ -123,6 +143,25 @@
   "strings": {
     "agent_dormant": "Dormant",
     "agent_stuck": "Stuck",
+    "boards_board_gone": "That board is no longer shared with you.",
+    "boards_choose": "Choose a board",
+    "boards_column_backlog": "Backlog",
+    "boards_column_doing": "Doing",
+    "boards_column_done": "Done",
+    "boards_column_empty": "Nothing in {column}.",
+    "boards_column_loading": "Loading cards",
+    "boards_column_ready": "Ready",
+    "boards_column_review": "Review",
+    "boards_done_read_only": "Done is read-only.",
+    "boards_empty": "No boards yet. Boards shared with you on the web show here.",
+    "boards_group_personal": "Personal",
+    "boards_group_shared": "Shared with you",
+    "boards_loading": "Loading boards",
+    "boards_no_security": "No security notes",
+    "boards_read_only": "Read-only",
+    "boards_ready_empty": "Ready is empty",
+    "boards_show_more": "Show more",
+    "boards_status": "{idle} · {ready}",
     "decision_kind_claim_expired": "Claim expired",
     "decision_kind_hook_failed": "Goal hook failed",
     "decision_kind_ready_empty": "Ready is empty",

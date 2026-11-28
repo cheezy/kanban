@@ -67,7 +67,9 @@ final class ShellUITests: XCTestCase {
             // A clipped German row fails here, on every tab's screen. The
             // lazy Now cards are audited too: at the largest size the audit
             // has no larger text to push them off the screen with.
-            try app.auditAccessibility { $0.isNowFilterLabelClippedBeforeIOS26 || self.ignoringSidebarContrast($0) }
+            try app.auditAccessibility {
+                $0.isNowFilterLabelClippedBeforeIOS26 || $0.isBoardColumnLabelClipped || self.ignoringSidebarContrast($0)
+            }
         }
     }
 
@@ -90,11 +92,13 @@ final class ShellUITests: XCTestCase {
 
     /// The audit misreads the contrast of an iPad's sidebar rows
     /// (`isOnSidebarRow`) and of its short mono text, the filter counts and
-    /// the cards' identifiers and ages, and scrolls the Now cards under the
-    /// tab bar. Only those issues are ignored.
+    /// the cards' identifiers and ages, and the Boards initials and label
+    /// chips, and scrolls the Now cards under the tab bar. Only those issues
+    /// are ignored.
     @MainActor
     private func ignoringSidebarContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnNowFilterCount || issue.isOnCardMonoText || issue.isOnSidebarRow
+        issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnCardMonoText || issue.isOnSidebarRow
+            || issue.isOnBoardsSmallTextOnIPad
     }
 
     @MainActor

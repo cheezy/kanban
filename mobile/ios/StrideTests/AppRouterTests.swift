@@ -67,6 +67,19 @@ struct AppRouterTests {
         #expect(router.paths[.now].isEmpty)
     }
 
+    @Test("a board id that is not a number leaves the Boards tab on its first screen")
+    func showIgnoresBadBoardID() {
+        let router = AppRouter(api: nil)
+        router.push(.task(TaskTarget(taskID: 1, boardID: 7)), on: .boards)
+
+        router.show(.board("not-a-board", column: .ready), on: .boards)
+
+        #expect(router.selectedTab == .boards)
+        #expect(router.paths[.boards].isEmpty)
+        #expect(router.boards.selectedBoardID == nil)
+        #expect(router.boards.column == .backlog)
+    }
+
     @Test("a deep link opens its tab from the first screen")
     func showOpensTab() {
         let router = AppRouter(api: nil)

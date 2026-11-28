@@ -7,6 +7,41 @@ import Foundation
 /// The strings that take arguments, each argument named after its
 /// placeholder. Xcode's own symbols for them name no argument, so call these.
 extension LocalizedStringResource {
+    /// "{count} criteria"
+    static func boardsCardCriteria(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_card_criteria", defaultValue: "\(count, specifier: "%lld") criteria", table: "Localizable", bundle: .main)
+    }
+
+    /// "{count} key files"
+    static func boardsCardFiles(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_card_files", defaultValue: "\(count, specifier: "%lld") key files", table: "Localizable", bundle: .main)
+    }
+
+    /// "{count} security notes"
+    static func boardsCardSecurity(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_card_security", defaultValue: "\(count, specifier: "%lld") security notes", table: "Localizable", bundle: .main)
+    }
+
+    /// "Nothing in {column}."
+    static func boardsColumnEmpty(column: String) -> LocalizedStringResource {
+        LocalizedStringResource("boards_column_empty", defaultValue: "Nothing in \(column).", table: "Localizable", bundle: .main)
+    }
+
+    /// "{count} agents idle"
+    static func boardsIdleAgents(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_idle_agents", defaultValue: "\(count, specifier: "%lld") agents idle", table: "Localizable", bundle: .main)
+    }
+
+    /// "{count} tasks in Ready"
+    static func boardsReadyCount(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_ready_count", defaultValue: "\(count, specifier: "%lld") tasks in Ready", table: "Localizable", bundle: .main)
+    }
+
+    /// "{idle} · {ready}"
+    static func boardsStatus(idle: String, ready: String) -> LocalizedStringResource {
+        LocalizedStringResource("boards_status", defaultValue: "\(idle) · \(ready)", table: "Localizable", bundle: .main)
+    }
+
     /// "holds up {count}"
     static func decisionHoldsUp(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("decision_holds_up", defaultValue: "holds up \(count, specifier: "%lld")", table: "Localizable", bundle: .main)
