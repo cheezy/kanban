@@ -17066,11 +17066,6 @@ msgstr "¿Podemos usar una cookie de Google Ads para medir si nuestros anuncios 
 msgid "No choice yet"
 msgstr "Aún no hay elección"
 
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "On our home, pricing, resources, sign-up and sign-up confirmation pages we ask whether we may use a Google Ads cookie to measure whether our ads lead to sign-ups."
-msgstr "En nuestras páginas de inicio, precios, recursos, registro y confirmación de registro te preguntamos si podemos usar una cookie de Google Ads para medir si nuestros anuncios generan registros."
-
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
 msgid "Saved: Google Ads measurement is allowed."
@@ -17081,17 +17076,137 @@ msgstr "Guardado: la medición de Google Ads está permitida."
 msgid "Saved: Google Ads measurement is declined."
 msgstr "Guardado: la medición de Google Ads está rechazada."
 
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "The cookie is set only if you accept. We never use it for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
-msgstr "La cookie solo se instala si aceptas. Nunca la usamos para anuncios personalizados ni remarketing, y nunca enviamos a Google tu dirección de correo electrónico, los datos de tu cuenta ni datos de tableros o tareas."
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "Your choice is stored in this browser only, with the date you made it, and you can change it here at any time."
-msgstr "Tu elección se guarda solo en este navegador, junto con la fecha en que la hiciste, y puedes cambiarla aquí en cualquier momento."
-
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
 msgid "Your choice on this browser:"
 msgstr "Tu elección en este navegador:"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Google receives the data described in Google Ads measurement above."
+msgstr " — si aceptas la medición de anuncios en nuestras páginas de inicio, precios, recursos o registro, Google recibe los datos descritos arriba en «Medición de Google Ads»."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Google"
+msgstr "Google"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Google LLC receives this data and handles it under its own policies:"
+msgstr "Google LLC recibe estos datos y los trata conforme a sus propias políticas:"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Google Privacy Policy"
+msgstr "Política de privacidad de Google"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Google may also read or set its own cookies on its own domains."
+msgstr "Google también puede leer o instalar sus propias cookies en sus propios dominios."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Google receives the page address without its query string or fragment, the referring page address without them, the ad click identifier, and what your browser sends with any request: your IP address and browser details."
+msgstr "Google recibe la dirección de la página sin su cadena de consulta ni su fragmento, la dirección de la página de referencia también sin ellos, el identificador del clic en el anuncio y lo que tu navegador envía con cualquier solicitud: tu dirección IP y los datos de tu navegador."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "How Google uses information from sites that use its services"
+msgstr "Cómo usa Google la información de los sitios que utilizan sus servicios"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads also sets advertising cookies, and we store your choice and its date in this browser."
+msgstr "Si aceptas la medición de anuncios en nuestras páginas de inicio, precios, recursos o registro, Google Ads también instala cookies publicitarias, y guardamos tu elección y su fecha en este navegador."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept, those pages load Google's tag, and Google Ads sets cookies in your browser (such as _gcl_au, and _gcl_aw when you arrived by clicking one of our ads) that last up to 90 days."
+msgstr "Si aceptas, esas páginas cargan la etiqueta de Google, y Google Ads instala cookies en tu navegador (como _gcl_au y, si llegaste haciendo clic en uno de nuestros anuncios, _gcl_aw) que duran hasta 90 días."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "It never receives your email address, account details or workspace content."
+msgstr "Nunca recibe tu dirección de correo electrónico, los datos de tu cuenta ni el contenido de tu espacio de trabajo."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing is loaded from Google, and no Google cookie is set, until you accept."
+msgstr "No se carga nada de Google ni se instala ninguna cookie de Google hasta que aceptes."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "November 28, 2026"
+msgstr "28 de noviembre de 2026"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "On our home, pricing, resources, sign-up and sign-up confirmation pages we ask whether we may use Google Ads to measure whether our ads lead to sign-ups."
+msgstr "En nuestras páginas de inicio, precios, recursos, registro y confirmación de registro te preguntamos si podemos usar Google Ads para medir si nuestros anuncios generan registros."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Our analytics use no cookies."
+msgstr "Nuestra analítica no usa cookies."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "See Google Ads measurement above."
+msgstr "Consulta «Medición de Google Ads» arriba."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "The tag never runs on any other page, including your boards and account pages."
+msgstr "La etiqueta nunca se ejecuta en ninguna otra página, incluidos tus tableros y las páginas de tu cuenta."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "To remove cookies Google already set, clear them in your browser."
+msgstr "Para eliminar las cookies que Google ya instaló, bórralas en tu navegador."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We advertise Stride through Google Ads, but we show no ads in Stride."
+msgstr "Anunciamos Stride a través de Google Ads, pero no mostramos anuncios en Stride."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We do not sell your data."
+msgstr "No vendemos tus datos."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We do not use your workspace content to train AI models."
+msgstr "No usamos el contenido de tu espacio de trabajo para entrenar modelos de IA."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We measure our ads only as described in Google Ads measurement above."
+msgstr "Medimos nuestros anuncios solo como se describe arriba en «Medición de Google Ads»."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We never use this for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
+msgstr "Nunca usamos esto para anuncios personalizados ni remarketing, y nunca enviamos a Google tu dirección de correo electrónico, los datos de tu cuenta ni ningún dato de tableros o tareas."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We use a small number of cookies and browser-local storage entries that are strictly necessary to operate the service: a session cookie to keep you signed in, a CSRF token to protect form submissions, and a preference entry that remembers your light/dark theme choice."
+msgstr "Usamos un pequeño número de cookies y entradas de almacenamiento local del navegador estrictamente necesarias para operar el servicio: una cookie de sesión para mantenerte autenticado, un token CSRF para proteger los envíos de formularios y una entrada de preferencia que recuerda tu elección de tema claro/oscuro."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "When you finish signing up, the tag tells Google that a sign-up happened."
+msgstr "Cuando terminas de registrarte, la etiqueta le indica a Google que se produjo un registro."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "You can change it here at any time; declining stops the tag from using or setting its cookies."
+msgstr "Puedes cambiarla aquí en cualquier momento; si la rechazas, la etiqueta deja de usar o instalar sus cookies."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Your choice is stored in this browser only, with the date you made it."
+msgstr "Tu elección se guarda solo en este navegador, junto con la fecha en que la tomaste."

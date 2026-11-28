@@ -5,7 +5,13 @@
         {gettext("Privacy Policy")}
       </h1>
       <p class="text-sm text-base-content opacity-80 mb-10">
-        {gettext("Last updated: %{date}", date: gettext("November 22, 2026"))}
+        {gettext("Last updated: %{date}",
+          date:
+            if(@google_ads_enabled,
+              do: gettext("November 28, 2026"),
+              else: gettext("November 22, 2026")
+            )
+        )}
       </p>
 
       <div class="prose prose-lg max-w-none">
@@ -107,14 +113,65 @@
           <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
             {KanbanWeb.Sentences.join([
               gettext(
-                "On our home, pricing, resources, sign-up and sign-up confirmation pages we ask whether we may use a Google Ads cookie to measure whether our ads lead to sign-ups."
+                "On our home, pricing, resources, sign-up and sign-up confirmation pages we ask whether we may use Google Ads to measure whether our ads lead to sign-ups."
               ),
               gettext(
-                "The cookie is set only if you accept. We never use it for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
-              ),
-              gettext(
-                "Your choice is stored in this browser only, with the date you made it, and you can change it here at any time."
+                "Nothing is loaded from Google, and no Google cookie is set, until you accept."
               )
+            ])}
+          </p>
+          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+            {KanbanWeb.Sentences.join([
+              gettext(
+                "If you accept, those pages load Google's tag, and Google Ads sets cookies in your browser (such as _gcl_au, and _gcl_aw when you arrived by clicking one of our ads) that last up to 90 days."
+              ),
+              gettext(
+                "When you finish signing up, the tag tells Google that a sign-up happened."
+              ),
+              gettext(
+                "Google receives the page address without its query string or fragment, the referring page address without them, the ad click identifier, and what your browser sends with any request: your IP address and browser details."
+              ),
+              gettext("Google may also read or set its own cookies on its own domains.")
+            ])}
+          </p>
+          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+            {KanbanWeb.Sentences.join([
+              gettext(
+                "We never use this for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
+              ),
+              gettext(
+                "The tag never runs on any other page, including your boards and account pages."
+              )
+            ])}
+          </p>
+          <p class="leading-relaxed mb-2" style="color: var(--ink-2);">
+            {gettext("Google LLC receives this data and handles it under its own policies:")}
+          </p>
+          <ul class="list-disc list-inside space-y-2 mb-4 ml-4" style="color: var(--ink-2);">
+            <li>
+              <a
+                id="privacy-google-privacy-policy"
+                href="https://policies.google.com/privacy"
+                rel="noopener noreferrer"
+                class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
+              >{gettext("Google Privacy Policy")}</a>
+            </li>
+            <li>
+              <a
+                id="privacy-google-partner-sites"
+                href="https://policies.google.com/technologies/partner-sites"
+                rel="noopener noreferrer"
+                class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
+              >{gettext("How Google uses information from sites that use its services")}</a>
+            </li>
+          </ul>
+          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+            {KanbanWeb.Sentences.join([
+              gettext("Your choice is stored in this browser only, with the date you made it."),
+              gettext(
+                "You can change it here at any time; declining stops the tag from using or setting its cookies."
+              ),
+              gettext("To remove cookies Google already set, clear them in your browser.")
             ])}
           </p>
           <KanbanWeb.GoogleAdsConsent.choices_control />
@@ -140,10 +197,25 @@
               )}
             </li>
           </ul>
-          <p class="text-base-content opacity-70 leading-relaxed">
+          <p :if={!@google_ads_enabled} class="text-base-content opacity-70 leading-relaxed">
             {gettext(
               "We do not sell your data. We do not use your workspace content to train AI models. We do not run advertising on Stride."
             )}
+          </p>
+          <p
+            :if={@google_ads_enabled}
+            id="privacy-advertising"
+            class="leading-relaxed"
+            style="color: var(--ink-2);"
+          >
+            {KanbanWeb.Sentences.join([
+              gettext("We do not sell your data."),
+              gettext("We do not use your workspace content to train AI models."),
+              gettext("We advertise Stride through Google Ads, but we show no ads in Stride.")
+            ])}{KanbanWeb.Sentences.separator()}<a
+              href="#privacy-ad-measurement"
+              class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
+            >{gettext("We measure our ads only as described in Google Ads measurement above.")}</a>
           </p>
         </section>
 
@@ -172,6 +244,17 @@
               {gettext(
                 " — content you put in a board is visible to the people you invite to that board."
               )}
+            </li>
+            <li :if={@google_ads_enabled} id="privacy-sharing-google">
+              <strong>{gettext("Google")}</strong>
+              {KanbanWeb.Sentences.join([
+                gettext(
+                  " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Google receives the data described in Google Ads measurement above."
+                ),
+                gettext(
+                  "It never receives your email address, account details or workspace content."
+                )
+              ])}
             </li>
             <li id="privacy-organization-administrators">
               <strong>{gettext("Organization administrators")}</strong>
@@ -234,10 +317,29 @@
           <h2 class="text-2xl font-semibold text-base-content mb-4">
             {gettext("Cookies and local storage")}
           </h2>
-          <p class="text-base-content opacity-70 leading-relaxed">
+          <p :if={!@google_ads_enabled} class="text-base-content opacity-70 leading-relaxed">
             {gettext(
               "We use a small number of cookies and browser-local storage entries that are strictly necessary to operate the service: a session cookie to keep you signed in, a CSRF token to protect form submissions, and a preference entry that remembers your light/dark theme choice. We do not use third-party advertising or analytics cookies."
             )}
+          </p>
+          <p
+            :if={@google_ads_enabled}
+            id="privacy-cookies"
+            class="leading-relaxed"
+            style="color: var(--ink-2);"
+          >
+            {KanbanWeb.Sentences.join([
+              gettext(
+                "We use a small number of cookies and browser-local storage entries that are strictly necessary to operate the service: a session cookie to keep you signed in, a CSRF token to protect form submissions, and a preference entry that remembers your light/dark theme choice."
+              ),
+              gettext("Our analytics use no cookies."),
+              gettext(
+                "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads also sets advertising cookies, and we store your choice and its date in this browser."
+              )
+            ])}{KanbanWeb.Sentences.separator()}<a
+              href="#privacy-ad-measurement"
+              class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
+            >{gettext("See Google Ads measurement above.")}</a>
           </p>
         </section>
 

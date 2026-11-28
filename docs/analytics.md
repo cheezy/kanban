@@ -254,6 +254,18 @@ the same styling, and nothing is pre-selected. After a choice it closes and an
 and lets the visitor change it, in its `#privacy-ad-measurement` section,
 rendered only while Google Ads is enabled.
 
+While Google Ads is enabled, `/privacy` also gives the full disclosure
+(W2948): that section names Google LLC as the recipient, lists the pages, the
+Google cookies and their 90-day lifetime, what Google receives, and how to
+withdraw, and links Google's policies. The "How we use your information",
+"Data sharing" and "Cookies and local storage" sections switch to wording that
+mentions Google Ads, and the last-updated date moves to November 28, 2026.
+With the flag off, the page keeps its Umami-only wording and date.
+`test/kanban_web/controllers/page_controller_test.exs` ("GET /privacy and
+Google Ads") pins both states in English and the Google Ads wording in every
+locale, and checks that `README.md`, this file and `/security` do not deny
+the Google Ads cookies.
+
 The choice is stored in `localStorage` under `stride:google-ads-consent` as
 `{"choice": "granted" | "denied", "version": "<consent version>", "at":
 "<ISO 8601 timestamp>"}`, and nothing that identifies the visitor. No stored

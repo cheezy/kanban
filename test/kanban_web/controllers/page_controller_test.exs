@@ -2122,4 +2122,161 @@ defmodule KanbanWeb.PageControllerTest do
       refute document |> LazyHTML.query("head") |> LazyHTML.to_html() =~ "utm_source"
     end
   end
+
+  # The privacy page describes Google Ads conversion measurement only while it
+  # can run (W2948): Google Ads configured and the :google_ads_conversion flag
+  # on. Otherwise the page keeps its Umami-only wording and date.
+  describe "GET /privacy and Google Ads" do
+    @google_ads_config [tag_id: "AW-123456789", signup_conversion_label: "AbC-12_xyz"]
+    @no_advertising "We do not run advertising on Stride."
+    @no_ad_cookies "We do not use third-party advertising or analytics cookies."
+    @google_ads_dates %{
+      "en" => "November 28, 2026",
+      "de" => "28. November 2026",
+      "es" => "28 de noviembre de 2026",
+      "fr" => "28 novembre 2026",
+      "ja" => "2026年11月28日",
+      "pt" => "28 de novembro de 2026",
+      "zh" => "2026年11月28日"
+    }
+
+    setup do
+      saved = Application.fetch_env(:kanban, :google_ads)
+
+      on_exit(fn ->
+        case saved do
+          {:ok, value} -> Application.put_env(:kanban, :google_ads, value)
+          :error -> Application.delete_env(:kanban, :google_ads)
+        end
+      end)
+
+      Application.put_env(:kanban, :google_ads, @google_ads_config)
+      :ok
+    end
+
+    defp privacy_document(conn, locale \\ "en") do
+      conn
+      |> Plug.Test.init_test_session(%{"locale" => locale})
+      |> get(~p"/privacy")
+      |> html_response(200)
+      |> LazyHTML.from_document()
+    end
+
+    defp squished(node), do: node |> LazyHTML.text() |> String.replace(~r/\s+/u, " ")
+
+    test "with the flag off the privacy page keeps the current Umami-only wording",
+         %{conn: conn} do
+      :ok = Kanban.FeatureFlags.disable_for_everyone(:google_ads_conversion)
+      document = privacy_document(conn)
+      text = document |> LazyHTML.query("main") |> squished()
+
+      assert text =~ @no_advertising
+      assert text =~ @no_ad_cookies
+      assert text =~ "Last updated: November 22, 2026"
+      refute text =~ "Google"
+      refute text =~ "_gcl"
+
+      for id <-
+            ~w(privacy-ad-measurement privacy-advertising privacy-sharing-google privacy-cookies) do
+        assert document |> LazyHTML.query("##{id}") |> Enum.count() == 0, id
+      end
+    end
+
+    test "with the flag on the privacy page shows the Google Ads section, names Google, and links the change-choice control",
+         %{conn: conn} do
+      :ok = Kanban.FeatureFlags.enable_for_everyone(:google_ads_conversion)
+      document = privacy_document(conn)
+      section = LazyHTML.query(document, "section#privacy-ad-measurement")
+      text = squished(section)
+
+      assert text =~ "home, pricing, resources, sign-up and sign-up confirmation pages"
+      assert text =~ "until you accept"
+      assert text =~ "_gcl_au"
+      assert text =~ "up to 90 days"
+      assert text =~ "without its query string or fragment"
+      assert text =~ "Google LLC receives this data"
+      assert text =~ "clear them in your browser"
+
+      assert section
+             |> LazyHTML.query("#privacy-google-privacy-policy")
+             |> LazyHTML.attribute("href") ==
+               ["https://policies.google.com/privacy"]
+
+      assert section
+             |> LazyHTML.query("#privacy-google-partner-sites")
+             |> LazyHTML.attribute("href") ==
+               ["https://policies.google.com/technologies/partner-sites"]
+
+      assert section |> LazyHTML.query("#google-ads-consent-control") |> Enum.count() == 1
+
+      sharing = document |> LazyHTML.query("li#privacy-sharing-google") |> squished()
+      assert sharing =~ ~r/^\s*Google — if you accept ad measurement/u
+      assert sharing =~ "never receives your email address"
+
+      for id <- ~w(privacy-advertising privacy-cookies) do
+        assert document
+               |> LazyHTML.query("##{id} a[href='#privacy-ad-measurement']")
+               |> Enum.count() == 1,
+               id
+      end
+
+      # The tag id and conversion label never appear on the page.
+      refute document |> LazyHTML.query("main") |> LazyHTML.to_html() =~ "AW-123456789"
+      refute document |> LazyHTML.query("main") |> LazyHTML.to_html() =~ "AbC-12_xyz"
+    end
+
+    test "with the flag on the privacy page no longer says no advertising cookies are used",
+         %{conn: conn} do
+      :ok = Kanban.FeatureFlags.enable_for_everyone(:google_ads_conversion)
+      text = conn |> privacy_document() |> LazyHTML.query("main") |> squished()
+
+      refute text =~ @no_advertising
+      refute text =~ @no_ad_cookies
+      assert text =~ "We advertise Stride through Google Ads, but we show no ads in Stride."
+      assert text =~ "Our analytics use no cookies."
+      assert text =~ "Google Ads also sets advertising cookies"
+      assert text =~ "Last updated: November 28, 2026"
+    end
+
+    test "no other surface still claims Stride uses no advertising cookies", %{conn: conn} do
+      :ok = Kanban.FeatureFlags.enable_for_everyone(:google_ads_conversion)
+      security = conn |> get(~p"/security") |> html_response(200)
+
+      for {name, text} <- [
+            {"README.md", File.read!("README.md")},
+            {"docs/analytics.md", File.read!("docs/analytics.md")},
+            {"/security", security}
+          ] do
+        refute text =~ ~r/no (third-party )?advertising (or analytics )?cookies/i, name
+        refute text =~ ~r/do not use third-party advertising/i, name
+        refute text =~ ~r/do not run advertising/i, name
+      end
+    end
+
+    for {locale, date} <- @google_ads_dates do
+      test "with the flag on the Google Ads wording is translated under #{locale}", %{conn: conn} do
+        :ok = Kanban.FeatureFlags.enable_for_everyone(:google_ads_conversion)
+        document = privacy_document(conn, unquote(locale))
+        text = document |> LazyHTML.query("main") |> squished()
+
+        assert text =~ unquote(date)
+        assert document |> LazyHTML.query("#privacy-ad-measurement ul a") |> Enum.count() == 2
+        assert text =~ "_gcl_au"
+
+        if unquote(locale) != "en" do
+          for english <- [
+                "Nothing is loaded from Google",
+                "Google LLC receives this data",
+                "We advertise Stride through Google Ads",
+                "Our analytics use no cookies",
+                "See Google Ads measurement above",
+                "if you accept ad measurement",
+                "November 28, 2026"
+              ] do
+            refute text =~ english, "#{unquote(locale)} shows #{inspect(english)}"
+          end
+        end
+      end
+    end
+  end
 end
