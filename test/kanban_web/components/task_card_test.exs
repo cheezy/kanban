@@ -761,4 +761,46 @@ defmodule KanbanWeb.TaskCardTest do
       assert html =~ "cursor: grab;"
     end
   end
+
+  describe "task_card/1 — review pill in Review" do
+    @pill ~s(data-tip="Requires a human review before moving to Done")
+
+    defp render_card(task, column, pill_in_review) do
+      assigns = %{task: task, column: column, pill: pill_in_review}
+
+      rendered_to_string(~H"""
+      <TaskCard.task_card task={@task} column={@column} review_pill_in_review={@pill} />
+      """)
+    end
+
+    test "by default a Review card shows no review pill, as on a real board" do
+      refute render_card(task(%{needs_review: true}), :review, false) =~ @pill
+    end
+
+    test "with review_pill_in_review, a Review card that needs a review keeps its pill" do
+      html = render_card(task(%{needs_review: true, files_changed_count: 2}), :review, true)
+
+      assert html =~ @pill
+      assert html =~ "2 files"
+    end
+
+    test "the pill shows on its own when the Review card has no other footer item" do
+      assert render_card(task(%{needs_review: true}), :review, true) =~ @pill
+    end
+
+    test "a Review card that needs no review shows no pill, even with the option on" do
+      refute render_card(task(%{needs_review: false}), :review, true) =~ @pill
+      refute render_card(task(), :review, true) =~ @pill
+    end
+
+    test "a Done card never shows the pill" do
+      refute render_card(task(%{needs_review: true}), :done, true) =~ @pill
+    end
+
+    test "Backlog, Ready and Doing cards show the pill with or without the option" do
+      for column <- [:backlog, :ready, :doing], pill <- [true, false] do
+        assert render_card(task(%{needs_review: true}), column, pill) =~ @pill
+      end
+    end
+  end
 end

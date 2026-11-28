@@ -16432,21 +16432,6 @@ msgstr "%{agent} ha enviado %{card} a Revisión"
 msgid "A replay of AI agents working a sample board: they claim tasks, run their hooks and move cards to Done. Nothing here is saved."
 msgstr "Una reproducción de agentes de IA trabajando en un tablero de ejemplo: toman tareas, ejecutan sus hooks y mueven tarjetas a Hecho. Aquí no se guarda nada."
 
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Add a dark mode toggle to settings"
-msgstr "Añadir un interruptor de modo oscuro en los ajustes"
-
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Cache the board summary query"
-msgstr "Almacenar en caché la consulta del resumen del tablero"
-
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Fix the time zone on the weekly report"
-msgstr "Corregir la zona horaria del informe semanal"
-
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "Live demo board"
@@ -16456,16 +16441,6 @@ msgstr "Tablero de demostración en directo"
 #, elixir-autogen, elixir-format
 msgid "See agents work a board"
 msgstr "Mira a los agentes trabajar en un tablero"
-
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Set up the project README"
-msgstr "Preparar el README del proyecto"
-
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Translate the onboarding emails"
-msgstr "Traducir los correos de bienvenida"
 
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
@@ -16481,21 +16456,6 @@ msgstr "Mira cómo agentes de IA toman tareas, ejecutan sus hooks y mueven tarje
 #, elixir-autogen, elixir-format
 msgid "Watch a replay of agents claiming tasks, running their hooks and moving cards to Done. No account needed."
 msgstr "Mira una reproducción de agentes que toman tareas, ejecutan sus hooks y mueven tarjetas a Hecho. No necesitas cuenta."
-
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Write tests for the export endpoint"
-msgstr "Escribir pruebas para el endpoint de exportación"
-
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Fix the broken link in the release checklist"
-msgstr "Corregir el enlace roto de la lista de comprobación de la versión"
-
-#: lib/kanban_web/demo_board.ex
-#, elixir-autogen, elixir-format
-msgid "Get the app ready for launch"
-msgstr "Preparar la aplicación para el lanzamiento"
 
 #: lib/kanban_web/demo_board.ex
 #, elixir-autogen, elixir-format
@@ -17210,3 +17170,113 @@ msgstr "Puedes cambiarla aquí en cualquier momento; si la rechazas, la etiqueta
 #, elixir-autogen, elixir-format
 msgid "Your choice is stored in this browser only, with the date you made it."
 msgstr "Tu elección se guarda solo en este navegador, junto con la fecha en que la tomaste."
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "Add a Slack webhook setting to each board"
+msgstr "Añadir un ajuste de webhook de Slack a cada tablero"
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "Document the Slack alerts for board owners"
+msgstr "Documentar los avisos de Slack para los propietarios de tableros"
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "Let members mute Slack alerts for a board"
+msgstr "Permitir que los miembros silencien los avisos de Slack de un tablero"
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "Post to Slack when a task reaches Review"
+msgstr "Publicar en Slack cuando una tarea llega a Revisión"
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "Post to Slack when an agent claims a task"
+msgstr "Publicar en Slack cuando un agente reclama una tarea"
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "Retry Slack posts that fail to send"
+msgstr "Reintentar las publicaciones de Slack que no se envían"
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "Send board updates to Slack"
+msgstr "Enviar las novedades del tablero a Slack"
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "The team reviews the Tasks in the Backlog column for accuracy and completeness. They also decide which tasks need a Human Review."
+msgstr "El equipo revisa las Tareas de la columna Pendientes para comprobar que son correctas y completas. También decide qué tareas necesitan una revisión humana."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tasks that need review wait in the Review column until a Human decides to accept or request changes."
+msgstr "Las tareas que necesitan revisión esperan en la columna Revisión hasta que una persona decide aceptarlas o solicitar cambios."
+
+#: lib/kanban_web/demo_board.ex
+#, elixir-autogen, elixir-format
+msgid "%{agent} accepted %{card}"
+msgstr "%{agent} aceptó %{card}"
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "Start Again"
+msgstr "Empezar de nuevo"
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "The Product Owner uses the %{plugin} plugin to brainstorm the idea and upload the Goals and Tasks to the Backlog column."
+msgstr "El Propietario del Producto usa el plugin %{plugin} para dar forma a la idea y subir los Objetivos y las Tareas a la columna Pendientes."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "After that the %{plugin} plugin works to mitigate any security considerations that were identified."
+msgstr "Después, el plugin %{plugin} trabaja para mitigar los aspectos de seguridad que se identificaron."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "After those commands finish the %{plugin} plugin mitigates any risks that were identified."
+msgstr "Cuando terminan esos comandos, el plugin %{plugin} mitiga los riesgos que se identificaron."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "Agents cannot work on Tasks in the Backlog column."
+msgstr "Los agentes no pueden trabajar en tareas de la columna Pendientes."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "Before an Agent begins making changes it runs some Developer defined commands to ensure they have the latest code and that everything is in a good state to begin the work."
+msgstr "Antes de empezar a hacer cambios, un agente ejecuta algunos comandos definidos por los desarrolladores para asegurarse de que tiene el código más reciente y de que todo está en buen estado para comenzar el trabajo."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "When a Goal is finished another set of Developer defined commands are executed to do any final review necessary."
+msgstr "Cuando se termina un Objetivo, se ejecuta otro conjunto de comandos definidos por los desarrolladores para hacer cualquier revisión final necesaria."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "When an Agent is finished with implementation it runs some Developer defined commands to execute the tests, check code quality, and verify other quality characteristics."
+msgstr "Cuando un agente termina la implementación, ejecuta algunos comandos definidos por los desarrolladores para correr las pruebas, revisar la calidad del código y verificar otras características de calidad."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "When the Tasks are ready they are moved to the Ready column. This makes them available to Agents so they can begin working."
+msgstr "Cuando las Tareas están listas, pasan a la columna Listo. Así quedan disponibles para que los agentes empiecen a trabajar."
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "Goal complete"
+msgstr "Objetivo completado"
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "Step %{step} of %{total}"
+msgstr "Paso %{step} de %{total}"
+
+#: lib/kanban_web/live/demo_board_live.ex
+#, elixir-autogen, elixir-format
+msgid "Watch the demo again from the beginning."
+msgstr "Vuelve a ver la demo desde el principio."

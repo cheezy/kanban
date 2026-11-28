@@ -6,16 +6,23 @@ defmodule KanbanWeb.DemoBoard do
   Everything here is static: there is no database, no real board and no
   real user. The board is a map of column atoms to card identifiers, and
   the script is an ordered list of moves, each made by a named agent and
-  reporting the result of the hook that move runs. `advance/1` applies the
-  next move and, after the last one, starts the replay again from
-  `initial_board/0`.
+  reporting the result of the hook that move runs.
 
-  One card is a goal. Five of the cards, four work tasks and a defect, are
-  its children, two of them already done when the replay starts. The goal
-  is placed by the rule a real board uses: it sits in the leftmost column
-  that holds one of its children, and in Done once they all are, so it
-  changes column in the same move as the child that drives it. `goals/1`
-  gives the goals strip its progress.
+  The story starts on an empty board (`initial_board/0`) under the intro
+  message. When the intro goes, `upload/1` puts the work the product owner
+  brainstormed with the Stride Ideation plugin into Backlog
+  (`uploaded_board/0`): the goal G20 and its six tasks. `advance/1` then
+  The team then marks the tasks that need a human review
+  (`mark_for_review/1`) and moves the work to Ready (`promote/1`).
+  `advance/1` then applies the moves: two agents claim the tasks, the two
+  with no review go from Doing to Done, the two that need one pause in
+  Review until the product owner accepts them, and the last two follow.
+  After the last move every card is in Done and the board holds.
+
+  The goal is placed by the rule a real board uses: it sits in the leftmost
+  column that holds one of its children, and in Done once they all are, so
+  it changes column in the same move as the child that drives it.
+  `goals/1` gives the goals strip its progress.
 
   The data holds no display text, only atoms and identifiers. Card titles,
   column names and event sentences are translated at render time by the
@@ -29,31 +36,33 @@ defmodule KanbanWeb.DemoBoard do
 
   @columns [:backlog, :ready, :doing, :review, :done]
 
+  # The actors who make moves. Each agent works for a developer, named
+  # beside it in the activity feed; Alex, the product owner, accepts the
+  # reviewed tasks. The developer names are made up, never real accounts.
   @agents %{
-    claude: %{kind: :agent, name: "Claude", palette: "agent-claude"},
-    cursor: %{kind: :agent, name: "Cursor", palette: "agent-cursor"},
-    codex: %{kind: :agent, name: "Codex", palette: "agent-codex"}
+    claude: %{kind: :agent, name: "Claude", palette: "agent-claude", developer: "Priya"},
+    codex: %{kind: :agent, name: "Codex", palette: "agent-codex", developer: "Marco"},
+    alex: %{kind: :human, name: "Alex", palette: "human-blue"}
   }
 
-  # The person who wrote the Backlog card. A made-up first name, never a
+  # The product owner who wrote the cards. A made-up first name, never a
   # real account.
   @author %{kind: :human, name: "Alex", palette: "human-blue"}
 
   @cards %{
-    "W100" => %{priority: :medium, key_files: 2, acceptance: 3, files_changed: 3},
-    "W101" => %{priority: :high, key_files: 3, acceptance: 4, files_changed: 4},
-    "W102" => %{priority: :medium, key_files: 2, acceptance: 3, files_changed: 2},
-    "W103" => %{priority: :low, key_files: 1, acceptance: 2, files_changed: 1},
-    "W104" => %{priority: :critical, key_files: 2, acceptance: 3, files_changed: 2},
-    "W105" => %{priority: :low, key_files: 1, acceptance: 2, files_changed: 1},
-    "D106" => %{type: :defect, priority: :medium, key_files: 1, acceptance: 2, files_changed: 2}
+    "W21" => %{type: :work, priority: :high, key_files: 3, acceptance: 4, files_changed: 4},
+    "W22" => %{type: :work, priority: :medium, key_files: 2, acceptance: 3, files_changed: 3},
+    "W23" => %{type: :work, priority: :medium, key_files: 2, acceptance: 3, files_changed: 2},
+    "W24" => %{type: :work, priority: :low, key_files: 2, acceptance: 3, files_changed: 3},
+    "W25" => %{type: :work, priority: :medium, key_files: 1, acceptance: 3, files_changed: 2},
+    "W26" => %{type: :work, priority: :low, key_files: 1, acceptance: 2, files_changed: 1}
   }
 
   # The goal cards, each with its children. A goal is a card on the board
   # like any other, but no move names it: `apply_step/2` places it after
   # every move.
   @goals %{
-    "G10" => %{priority: :high, children: ["W100", "D106", "W101", "W102", "W104"]}
+    "G20" => %{priority: :high, children: ["W21", "W22", "W23", "W24", "W25", "W26"]}
   }
 
   # The violet goal palette `KanbanWeb.GoalCard` and `KanbanWeb.GoalsStrip`
@@ -61,24 +70,83 @@ defmodule KanbanWeb.DemoBoard do
   @goal_color "var(--stride-violet)"
   @goal_ink "var(--stride-violet-ink)"
 
+  # The board under the intro message, before the product owner's upload.
   @initial_board %{
-    columns: %{
-      backlog: ["W105"],
-      ready: ["G10", "W101", "W103"],
-      doing: ["W104", "W102"],
-      review: [],
-      done: ["W100", "D106"]
-    },
-    agents: %{"W104" => :cursor, "W102" => :codex, "W100" => :claude, "D106" => :codex}
+    columns: %{backlog: [], ready: [], doing: [], review: [], done: []},
+    agents: %{},
+    needs_review: []
   }
 
-  # Each move: which agent acts on which card, what kind of move it is, the
-  # column the card ends in, and the hook the move runs with its result.
-  # The goal G10 follows its children: to Doing on the first move, to Review
-  # on the fifth and to Done on the ninth.
+  # The board once the intro goes: the goal and its six tasks in Backlog.
+  @uploaded_board %{
+    columns: %{
+      backlog: ["G20", "W21", "W22", "W23", "W24", "W25", "W26"],
+      ready: [],
+      doing: [],
+      review: [],
+      done: []
+    },
+    agents: %{},
+    needs_review: []
+  }
+
+  # The tasks the team marks as needing a human review once it has looked
+  # the Backlog over: the third and the fifth.
+  @needs_review ["W23", "W25"]
+
+  # Each move: who acts on which card, what kind of move it is, the column
+  # the card ends in, and the hook the move runs with its result. A move may
+  # also name story messages (`DemoBoardLive.message_text/1`) to show one
+  # after another as it lands, and `hold: true` keeps the card in Review for
+  # the review pause before the next move; the replay waits while either is
+  # running.
+  #
+  # Two agents, Claude and Codex, take the tasks in order, W21 to W26, in
+  # turn. The first claim brings up a message about the before_doing hook,
+  # and the second claim three messages about the checks that run before
+  # W21, the first task to finish, moves to Done. W21, W22, W24 and W26 need
+  # no human review, so they go from Doing straight to Done. W23 and W25 need
+  # one, so they pause in Review (the first brings up the review message)
+  # until Alex accepts them. The goal ends in Done with its last task, which
+  # brings up a message about the after_goal commands.
   @script [
     %{
-      card: "W101",
+      card: "W21",
+      agent: :claude,
+      event: :claim,
+      to: :doing,
+      hook: "before_doing",
+      result: :passed,
+      messages: [:before_doing]
+    },
+    %{
+      card: "W22",
+      agent: :codex,
+      event: :claim,
+      to: :doing,
+      hook: "before_doing",
+      result: :passed,
+      # Shown before W21, the first task to finish, moves to Done.
+      messages: [:after_doing, :exploratory_testing, :security_review]
+    },
+    %{
+      card: "W21",
+      agent: :claude,
+      event: :finish,
+      to: :done,
+      hook: "after_doing",
+      result: :passed
+    },
+    %{
+      card: "W22",
+      agent: :codex,
+      event: :finish,
+      to: :done,
+      hook: "after_doing",
+      result: :passed
+    },
+    %{
+      card: "W23",
       agent: :claude,
       event: :claim,
       to: :doing,
@@ -86,76 +154,81 @@ defmodule KanbanWeb.DemoBoard do
       result: :passed
     },
     %{
-      card: "W104",
-      agent: :cursor,
-      event: :submit,
-      to: :review,
-      hook: "after_doing",
-      result: :passed
-    },
-    %{
-      card: "W102",
+      card: "W24",
       agent: :codex,
-      event: :submit,
-      to: :review,
-      hook: "after_doing",
-      result: :passed
-    },
-    %{
-      card: "W101",
-      agent: :claude,
-      event: :hook_failed,
-      to: :doing,
-      hook: "after_doing",
-      result: :failed
-    },
-    %{
-      card: "W101",
-      agent: :claude,
-      event: :submit,
-      to: :review,
-      hook: "after_doing",
-      result: :passed
-    },
-    %{
-      card: "W104",
-      agent: :cursor,
-      event: :finish,
-      to: :done,
-      hook: "after_review",
-      result: :passed
-    },
-    %{
-      card: "W103",
-      agent: :cursor,
       event: :claim,
       to: :doing,
       hook: "before_doing",
       result: :passed
     },
     %{
-      card: "W102",
-      agent: :codex,
-      event: :finish,
-      to: :done,
-      hook: "after_review",
-      result: :passed
-    },
-    %{
-      card: "W101",
+      card: "W23",
       agent: :claude,
-      event: :finish,
-      to: :done,
-      hook: "after_review",
-      result: :passed
-    },
-    %{
-      card: "W103",
-      agent: :cursor,
       event: :submit,
       to: :review,
       hook: "after_doing",
+      result: :passed,
+      messages: [:review_waits],
+      hold: true
+    },
+    %{
+      card: "W24",
+      agent: :codex,
+      event: :finish,
+      to: :done,
+      hook: "after_doing",
       result: :passed
+    },
+    %{
+      card: "W23",
+      agent: :alex,
+      event: :accept,
+      to: :done,
+      hook: "after_review",
+      result: :passed
+    },
+    %{
+      card: "W25",
+      agent: :claude,
+      event: :claim,
+      to: :doing,
+      hook: "before_doing",
+      result: :passed
+    },
+    %{
+      card: "W26",
+      agent: :codex,
+      event: :claim,
+      to: :doing,
+      hook: "before_doing",
+      result: :passed
+    },
+    %{
+      card: "W25",
+      agent: :claude,
+      event: :submit,
+      to: :review,
+      hook: "after_doing",
+      result: :passed,
+      hold: true
+    },
+    %{
+      card: "W25",
+      agent: :alex,
+      event: :accept,
+      to: :done,
+      hook: "after_review",
+      result: :passed
+    },
+    %{
+      card: "W26",
+      agent: :codex,
+      event: :finish,
+      to: :done,
+      hook: "after_doing",
+      result: :passed,
+      # The goal is finished with its last task.
+      messages: [:after_goal]
     }
   ]
 
@@ -166,7 +239,11 @@ defmodule KanbanWeb.DemoBoard do
   @type column :: :backlog | :ready | :doing | :review | :done
 
   @typedoc "The board: card identifiers per column, and which agent holds each card."
-  @type board :: %{columns: %{column() => [String.t()]}, agents: %{String.t() => atom()}}
+  @type board :: %{
+          columns: %{column() => [String.t()]},
+          agents: %{String.t() => atom()},
+          needs_review: [String.t()]
+        }
 
   @typedoc "The replay: the index of the next move, the board, and the moves applied so far."
   @type replay :: %{index: non_neg_integer(), board: board(), events: [map()]}
@@ -175,24 +252,59 @@ defmodule KanbanWeb.DemoBoard do
   @spec columns() :: [column()]
   def columns, do: @columns
 
-  @doc "The ordered list of moves the replay makes before it starts again."
+  @doc "The ordered list of moves the replay makes."
   @spec script() :: [map()]
   def script, do: @script
 
-  @doc "The board as it stands before the first move."
+  @doc "Whether the replay has made every move of the script."
+  @spec finished?(replay()) :: boolean()
+  def finished?(%{index: index}), do: index >= length(@script)
+
+  @doc "The empty board under the intro message, before the upload."
   @spec initial_board() :: board()
   def initial_board, do: @initial_board
 
-  @doc "The replay before its first move."
+  @doc "The board once the product owner's goal and tasks are in Backlog."
+  @spec uploaded_board() :: board()
+  def uploaded_board, do: @uploaded_board
+
+  @doc "The replay before the upload: an empty board and an empty feed."
   @spec new() :: replay()
   def new, do: %{index: 0, board: initial_board(), events: []}
 
   @doc """
-  Applies the next move of the script. After the last move the replay starts
-  again: the board returns to `initial_board/0` and the feed is emptied.
+  The replay just after the product owner's upload, ready for its first
+  move: the goal and its tasks in Backlog, and an empty feed.
+  """
+  @spec upload(replay()) :: replay()
+  def upload(_replay), do: %{index: 0, board: uploaded_board(), events: []}
+
+  @doc """
+  The replay after the team's Backlog review: the tasks it decided need a
+  human review (the third and fifth) carry the review pill.
+  """
+  @spec mark_for_review(replay()) :: replay()
+  def mark_for_review(%{board: board} = replay),
+    do: %{replay | board: %{board | needs_review: @needs_review}}
+
+  @doc """
+  The replay once the team moves the reviewed work to Ready, where agents can
+  claim it: every card in Backlog, the goal first, moves to Ready in the same
+  order. The review pills stay.
+  """
+  @spec promote(replay()) :: replay()
+  def promote(%{board: board} = replay),
+    do: %{replay | board: %{board | columns: promoted(board.columns)}}
+
+  defp promoted(%{backlog: backlog, ready: ready} = columns),
+    do: %{columns | backlog: [], ready: backlog ++ ready}
+
+  @doc """
+  Applies the next move of the script. After the last move the replay holds
+  the board as it is: it does not start again.
   """
   @spec advance(replay()) :: replay()
-  def advance(%{index: index}) when index >= length(@script), do: new()
+  def advance(%{index: index} = replay) when index >= length(@script), do: replay
 
   def advance(%{index: index, board: board, events: events}) do
     step = Enum.at(@script, index)
@@ -205,17 +317,27 @@ defmodule KanbanWeb.DemoBoard do
   end
 
   @doc """
-  Moves the step's card to the head of the step's column and records the
-  step's agent against it. A step whose column is the one the card is
-  already in (a failing hook) leaves the card where it is.
+  Moves the step's card to the step's column and records the step's agent
+  against it. A step whose column is the one the card is already in (a
+  failing hook) leaves the card where it is.
 
-  Then it places every goal in the column `goal_column/2` picks, at the head
-  of that column when the goal moves.
+  Then it places every goal in the column `goal_column/2` picks. Every column
+  keeps its cards in board order (`card_order/0`): the goal first, then the
+  tasks W21 to W26, however they arrived.
   """
   @spec apply_step(board(), map()) :: board()
-  def apply_step(%{columns: columns, agents: agents}, %{card: card, agent: agent, to: to}) do
+  def apply_step(%{columns: columns, agents: agents} = board, %{card: card, agent: agent, to: to}) do
     columns = columns |> move_card(card, to) |> place_goals()
-    %{columns: columns, agents: Map.put(agents, card, agent)}
+    %{board | columns: columns, agents: record_agent(agents, card, agent)}
+  end
+
+  # A card keeps the agent that did its work: a person accepting it in
+  # Review does not become its completer.
+  defp record_agent(agents, card, actor) do
+    case agent(actor) do
+      %{kind: :agent} -> Map.put(agents, card, actor)
+      _person -> agents
+    end
   end
 
   defp place_goals(columns) do
@@ -230,9 +352,15 @@ defmodule KanbanWeb.DemoBoard do
     else
       columns
       |> Map.new(fn {column, cards} -> {column, List.delete(cards, card)} end)
-      |> Map.update!(to, &[card | &1])
+      |> Map.update!(to, &Enum.sort_by([card | &1], fn id -> card_position(id) end))
     end
   end
+
+  @doc "The order cards keep within a column: the goal, then W21 to W26."
+  @spec card_order() :: [String.t()]
+  def card_order, do: @uploaded_board.columns.backlog
+
+  defp card_position(card), do: Enum.find_index(card_order(), &(&1 == card))
 
   @doc """
   The column a goal belongs in, given where its children are: the leftmost
@@ -264,12 +392,13 @@ defmodule KanbanWeb.DemoBoard do
 
   @doc """
   The goals for the strip above the columns, as the maps
-  `KanbanWeb.GoalsStrip.goals_strip/1` renders. Each is marked promoted, so
-  the strip shows no "unpromoted" badge.
+  `KanbanWeb.GoalsStrip.goals_strip/1` renders. Only goals on the board are
+  listed, so the strip is empty before the upload. Each is marked promoted,
+  so the strip shows no "unpromoted" badge.
   """
   @spec goals(board()) :: [map()]
-  def goals(board) do
-    for goal <- @goals |> Map.keys() |> Enum.sort() do
+  def goals(%{columns: columns} = board) do
+    for goal <- @goals |> Map.keys() |> Enum.sort(), column_of(columns, goal) do
       %{
         identifier: goal,
         name: card_title(goal),
@@ -320,12 +449,12 @@ defmodule KanbanWeb.DemoBoard do
     }
   end
 
-  defp card(_board, identifier, column, agent) do
+  defp card(board, identifier, column, agent) do
     data = Map.fetch!(@cards, identifier)
 
     %{
       identifier: identifier,
-      type: Map.get(data, :type, :work),
+      type: data.type,
       priority: data.priority,
       title: card_title(identifier),
       author: @author,
@@ -334,7 +463,8 @@ defmodule KanbanWeb.DemoBoard do
       key_files_count: data.key_files,
       acceptance_count: data.acceptance,
       files_changed_count: if(column in [:review, :done], do: data.files_changed),
-      goal: goal_chip(goal_of(identifier))
+      goal: goal_chip(goal_of(identifier)),
+      needs_review: identifier in board.needs_review
     }
   end
 
@@ -369,25 +499,37 @@ defmodule KanbanWeb.DemoBoard do
 
   @doc "The translated title of a sample card."
   @spec card_title(String.t()) :: String.t()
-  def card_title("W100"), do: gettext("Set up the project README")
-  def card_title("W101"), do: gettext("Add a dark mode toggle to settings")
-  def card_title("W102"), do: gettext("Write tests for the export endpoint")
-  def card_title("W103"), do: gettext("Fix the time zone on the weekly report")
-  def card_title("W104"), do: gettext("Cache the board summary query")
-  def card_title("W105"), do: gettext("Translate the onboarding emails")
-  def card_title("D106"), do: gettext("Fix the broken link in the release checklist")
-  def card_title("G10"), do: gettext("Get the app ready for launch")
+  def card_title("G20"), do: gettext("Send board updates to Slack")
+  def card_title("W21"), do: gettext("Add a Slack webhook setting to each board")
+  def card_title("W22"), do: gettext("Post to Slack when an agent claims a task")
+  def card_title("W23"), do: gettext("Post to Slack when a task reaches Review")
+  def card_title("W24"), do: gettext("Let members mute Slack alerts for a board")
+  def card_title("W25"), do: gettext("Retry Slack posts that fail to send")
+  def card_title("W26"), do: gettext("Document the Slack alerts for board owners")
 
   @doc "The translated sentence the activity feed shows for a move."
   @spec describe(map()) :: String.t()
   def describe(%{event: event, card: card, agent: agent}) do
-    bindings = [agent: agent(agent).name, card: card]
+    bindings = [agent: actor_label(agent), card: card]
 
     case event do
       :claim -> claimed(bindings)
       :submit -> submitted(bindings)
       :finish -> finished(bindings)
+      :accept -> accepted(bindings)
       :hook_failed -> hook_failed(bindings)
+    end
+  end
+
+  @doc """
+  How the activity feed names who made a move: "developer / agent" for an
+  agent, and the person's name for a person.
+  """
+  @spec actor_label(atom()) :: String.t()
+  def actor_label(key) do
+    case agent(key) do
+      %{kind: :agent, developer: developer, name: name} -> "#{developer} / #{name}"
+      %{name: name} -> name
     end
   end
 
@@ -395,6 +537,7 @@ defmodule KanbanWeb.DemoBoard do
   defp claimed(bindings), do: gettext("%{agent} claimed %{card}", bindings)
   defp submitted(bindings), do: gettext("%{agent} sent %{card} to Review", bindings)
   defp finished(bindings), do: gettext("%{agent} moved %{card} to Done", bindings)
+  defp accepted(bindings), do: gettext("%{agent} accepted %{card}", bindings)
 
   defp hook_failed(bindings),
     do: gettext("%{agent} hit a failing hook on %{card} and is fixing it", bindings)

@@ -50,6 +50,9 @@ defmodule KanbanWeb.TaskCard do
     * `read_only` — when true, the card shows a plain cursor rather than a
       grab cursor, for a card that can never be dragged. A goal card passes
       it on to `KanbanWeb.GoalCard`. Default false.
+    * `review_pill_in_review` — when true, a task that needs a human review
+      keeps its "review" pill in the Review column too (the `/demo` board).
+      Default false.
   """
   attr :task, :map, required: true
   attr :column, :atom, default: :backlog
@@ -57,6 +60,7 @@ defmodule KanbanWeb.TaskCard do
   attr :board_id, :any, default: nil
   attr :show_move_to_ready, :boolean, default: false
   attr :read_only, :boolean, default: false
+  attr :review_pill_in_review, :boolean, default: false
 
   def task_card(assigns) do
     if assigns.task.type == :goal do
@@ -103,7 +107,7 @@ defmodule KanbanWeb.TaskCard do
         {@task.description}
       </p>
       <.goal_chip :if={@goal} goal={@goal} board_id={@board_id} />
-      <.review_footer :if={@column == :review} task={@task} />
+      <.review_footer :if={@column == :review} task={@task} pill={@review_pill_in_review} />
       <.done_footer :if={@column == :done} task={@task} />
       <.backlog_meta
         :if={(@column in [:backlog, :ready, :doing] and not @dense) or @show_move_to_ready}
@@ -205,6 +209,7 @@ defmodule KanbanWeb.TaskCard do
   end
 
   attr :task, :map, required: true
+  attr :pill, :boolean, default: false
 
   defp review_footer(assigns) do
     skipped? = Map.get(assigns.task, :reviewer_skipped?, false)
@@ -218,10 +223,11 @@ defmodule KanbanWeb.TaskCard do
       |> assign(:issues, Map.get(assigns.task, :issues_found))
       |> assign(:files, Map.get(assigns.task, :files_changed_count))
       |> assign(:changes_requested?, changes_requested?)
+      |> assign(:pill?, assigns.pill and Map.get(assigns.task, :needs_review, false))
 
     ~H"""
     <div
-      :if={(@changes_requested? or (@skipped? or @criteria)) || @issues || @files}
+      :if={(@changes_requested? or (@skipped? or @criteria)) || @issues || @files || @pill?}
       style={[
         "display: flex; align-items: center; gap: 8px; flex-wrap: wrap;",
         "font-size: 10.5px; color: var(--ink-3);"
@@ -284,6 +290,7 @@ defmodule KanbanWeb.TaskCard do
         <.icon name="hero-document" class="w-2.5 h-2.5" />
         {ngettext("%{count} file", "%{count} files", @files, count: @files)}
       </span>
+      <.review_pill :if={@pill?} />
     </div>
     """
   end
@@ -390,24 +397,29 @@ defmodule KanbanWeb.TaskCard do
       >
         <.icon name="hero-check" class="w-2.5 h-2.5" />{@acceptance}
       </span>
-      <span
-        :if={@needs_review}
-        class="tooltip"
-        style={[
-          "margin-left: auto; padding: 0 5px; border-radius: 3px;",
-          "background: var(--st-review-soft); color: var(--st-review);",
-          "font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;"
-        ]}
-        data-tip={gettext("Requires a human review before moving to Done")}
-      >
-        {gettext("review")}
-      </span>
+      <.review_pill :if={@needs_review} />
       <.move_to_ready_button
         :if={@show_move_to_ready}
         task_id={Map.get(@task, :id)}
         push_right={not @needs_review}
       />
     </div>
+    """
+  end
+
+  defp review_pill(assigns) do
+    ~H"""
+    <span
+      class="tooltip"
+      style={[
+        "margin-left: auto; padding: 0 5px; border-radius: 3px;",
+        "background: var(--st-review-soft); color: var(--st-review);",
+        "font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;"
+      ]}
+      data-tip={gettext("Requires a human review before moving to Done")}
+    >
+      {gettext("review")}
+    </span>
     """
   end
 

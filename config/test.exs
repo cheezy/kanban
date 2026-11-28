@@ -11,6 +11,9 @@ config :kanban, :board_index_refresh_ms, 0
 # The /demo replay (KanbanWeb.DemoBoardLive) arms no timer in tests; they send
 # its ticks themselves, so a replay never advances on its own mid-assertion.
 config :kanban, :demo_board_tick_ms, 0
+config :kanban, :demo_board_message_ms, 0
+config :kanban, :demo_board_pause_ms, 0
+config :kanban, :demo_board_review_ms, 0
 
 # Enable the Phoenix.Ecto.SQL.Sandbox plug in the endpoint so LiveView
 # processes spawned by tests share the test owner's sandbox connection

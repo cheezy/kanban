@@ -2716,3 +2716,182 @@ body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
 .stride-consent-current strong {
   color: var(--ink);
 }
+
+/* ---------------------------------------------------------------------------
+   /demo story messages (KanbanWeb.DemoBoardLive). Theme tokens only, so both
+   themes read; every animation stops under prefers-reduced-motion.
+   ------------------------------------------------------------------------- */
+@keyframes demo-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes demo-message-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.stride-screen .demo-message-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 680px;
+  padding: 22px 26px 24px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  animation: demo-message-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* The bar along the top runs down over the message's time on screen. */
+.stride-screen .demo-message-timer {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--stride-orange), var(--stride-violet));
+  transform-origin: left center;
+  animation: demo-message-timer var(--demo-message-ms, 10000ms) linear both;
+}
+
+.stride-screen .demo-message-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--stride-orange-soft);
+  color: var(--stride-orange-ink);
+}
+
+.stride-screen .demo-message-step {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--stride-violet-ink);
+}
+
+.stride-screen .demo-message-text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+.stride-screen .demo-message-text strong {
+  font-weight: 700;
+  color: var(--stride-orange-ink);
+}
+
+/* Start Again: a gradient-bordered card that lifts on hover. */
+.stride-screen .demo-restart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-width: min(100%, 360px);
+  padding: 28px 36px 30px;
+  border-radius: 20px;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, var(--stride-orange), var(--stride-violet)) border-box;
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+  animation: demo-message-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.stride-screen .demo-restart:hover {
+  transform: translateY(-2px);
+}
+
+.stride-screen .demo-restart:focus-visible {
+  outline: 2px solid var(--stride-violet);
+  outline-offset: 4px;
+}
+
+.stride-screen .demo-restart-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--st-done-soft);
+  color: var(--st-done);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stride-screen .demo-restart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--stride-orange), var(--stride-violet));
+  color: var(--surface);
+  box-shadow: var(--shadow-md);
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.stride-screen .demo-restart:hover .demo-restart-icon {
+  transform: rotate(-180deg);
+}
+
+.stride-screen .demo-restart-title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.stride-screen .demo-restart-sub {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stride-screen .demo-message-card,
+  .stride-screen .demo-restart {
+    animation: none;
+  }
+
+  .stride-screen .demo-message-timer {
+    animation: none;
+    transform: scaleX(1);
+  }
+
+  .stride-screen .demo-restart,
+  .stride-screen .demo-restart-icon {
+    transition: none;
+  }
+
+  .stride-screen .demo-restart:hover,
+  .stride-screen .demo-restart:hover .demo-restart-icon {
+    transform: none;
+  }
+}
