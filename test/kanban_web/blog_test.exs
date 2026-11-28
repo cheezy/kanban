@@ -23,27 +23,69 @@ defmodule KanbanWeb.BlogTest do
     ] ++ extra
   end
 
+  # The catalog grows as posts are copied over, so these tests check what must
+  # hold for every post, plus a pinned count and a small pinned sample, rather
+  # than an exact list. docs/blog.md says what to change when adding a post.
+  @post_count 18
+
+  @sample [
+    {"tw-retreat-response", "The future of software engineering: My Thoughts - Part 1",
+     ~U[2026-03-18 17:47:00Z]},
+    {"how-much", "How Much Should I Spend?", ~U[2026-02-05 12:39:01Z]},
+    {"ai-kanban-part16", "Building a LiveView app using AI - Part 16", ~U[2025-12-17 13:23:02Z]},
+    {"ai-kanban-part1", "Building a LiveView app using AI - Part 1", ~U[2025-09-28 13:52:02Z]}
+  ]
+
   describe "posts/0" do
-    test "lists the two copied posts, newest first, with DateTime dates" do
-      assert [first, second] = Blog.posts()
+    test "every post has a 150 to 160 character description, a known author, a DateTime date and a unique slug" do
+      posts = Blog.posts()
 
-      assert first.slug == "tw-retreat-response"
-      assert first.title == "The future of software engineering: My Thoughts - Part 1"
-      assert first.date == ~U[2026-03-18 17:47:00Z]
-      assert first.tags == ["AI", "Continuous Delivery"]
-      assert first.author == "cheezy"
-
-      assert second.slug == "how-much"
-      assert second.title == "How Much Should I Spend?"
-      assert second.date == ~U[2026-02-05 12:39:01Z]
-      assert second.tags == ["AI", "Agile", "Continuous Delivery"]
-      assert second.author == "cheezy"
-
-      for post <- Blog.posts() do
+      for post <- posts do
         assert %DateTime{} = post.date
-        assert String.length(post.description) in 150..160
+        assert String.length(post.description) in 150..160, post.slug
+        assert {:ok, _author} = Blog.author(post.author)
+        assert post.slug =~ ~r/\A[a-z0-9]+(-[a-z0-9]+)*\z/
         assert post.html =~ "<p>"
         refute Map.has_key?(post, :draft)
+      end
+
+      slugs = Enum.map(posts, & &1.slug)
+      assert Enum.uniq(slugs) == slugs
+      assert length(posts) == @post_count
+    end
+
+    test "posts are newest first and the pinned sample's titles and dates match" do
+      posts = Blog.posts()
+      dates = Enum.map(posts, & &1.date)
+
+      assert Enum.sort(dates, {:desc, DateTime}) == dates
+      assert hd(posts).slug == "tw-retreat-response"
+      assert List.last(posts).slug == "ai-kanban-part1"
+
+      for {slug, title, date} <- @sample do
+        assert {:ok, post} = Blog.fetch(slug)
+        assert post.title == title
+        assert post.date == date
+        assert post.author == "cheezy"
+      end
+
+      assert {:ok, %{tags: ["AI", "Elixir", "Phoenix", "LiveView"]}} =
+               Blog.fetch("ai-kanban-part1")
+    end
+
+    test "every /images/blog/ src in every post exists on disk" do
+      srcs =
+        for post <- Blog.posts(),
+            [file] <-
+              Regex.scan(~r/src="\/images\/blog\/([^"]+)"/, post.html, capture: :all_but_first),
+            do: file
+
+      # how-much's two images plus the twenty in the AI Kanban series, so the
+      # check cannot pass by finding nothing.
+      assert length(srcs) >= 22
+
+      for file <- srcs do
+        assert @images_dir |> Path.join(file) |> File.regular?(), file
       end
     end
 
@@ -61,8 +103,9 @@ defmodule KanbanWeb.BlogTest do
     end
 
     # Besides the post's own links, the only hrefs are the "#id" anchors the
-    # renderer adds to each heading, and each must point at a heading id.
-    test "contains only http(s) and mailto links and no raw HTML" do
+    # renderer adds to each heading, each pointing at a heading id, and links
+    # to other posts, each naming a post that exists.
+    test "contains only http(s), mailto and existing-post links and no raw HTML" do
       for post <- Blog.posts() do
         ids =
           for [id] <- Regex.scan(~r/<h\d id="([^"]*)"/, post.html, capture: :all_but_first),
@@ -71,6 +114,7 @@ defmodule KanbanWeb.BlogTest do
         for [href] <- Regex.scan(~r/href="([^"]*)"/, post.html, capture: :all_but_first) do
           case href do
             "#" <> id -> assert id in ids
+            "/blog/" <> slug -> assert {:ok, _post} = Blog.fetch(slug)
             _ -> assert href =~ ~r/\A(https?|mailto):/
           end
         end
@@ -81,9 +125,10 @@ defmodule KanbanWeb.BlogTest do
   end
 
   describe "fetch/1" do
-    test "returns both copied posts by slug" do
-      assert {:ok, %{slug: "tw-retreat-response"}} = Blog.fetch("tw-retreat-response")
-      assert {:ok, %{slug: "how-much"}} = Blog.fetch("how-much")
+    test "returns every post by its slug" do
+      for post <- Blog.posts() do
+        assert Blog.fetch(post.slug) == {:ok, post}
+      end
     end
 
     test "returns :error for an unknown slug and for a path" do
@@ -95,13 +140,15 @@ defmodule KanbanWeb.BlogTest do
 
   describe "posts_by_tag/1" do
     test "compares tags case-insensitively" do
-      assert "ai" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) == [
-               "tw-retreat-response",
-               "how-much"
-             ]
+      # Every post so far is tagged AI.
+      assert Blog.posts_by_tag("ai") == Blog.posts()
 
       assert "AGILE" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) == ["how-much"]
-      assert Blog.posts_by_tag("Elixir") == []
+
+      assert "elixir" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) ==
+               for(n <- 16..1//-1, do: "ai-kanban-part#{n}")
+
+      assert Blog.posts_by_tag("Ruby") == []
     end
   end
 

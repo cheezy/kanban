@@ -63,6 +63,31 @@ defmodule Kanban.BlogDocsTest do
              "frame-src 'self' https://www.youtube-nocookie.com"
   end
 
+  # Each value the blog tests still pin, and the file that pins it.
+  @pinned [
+    {"@post_count", "test/kanban_web/blog_test.exs"},
+    {"@sample", "test/kanban_web/blog_test.exs"},
+    {"Authors.all()", "test/kanban_web/blog_test.exs"},
+    {"@sample_slugs", "test/kanban_web/controllers/blog_controller_test.exs"}
+  ]
+
+  test "Updating the tests names every value the blog tests still pin (W2954)" do
+    updating = section("Updating the tests")
+
+    for {name, file} <- @pinned do
+      assert updating =~ "`#{name}`", "docs/blog.md does not mention #{name}"
+      assert updating =~ "`#{file}`", "docs/blog.md does not name #{file}"
+      assert File.read!(file) =~ name, "#{file} no longer has #{name}"
+    end
+
+    # The tests no longer pin an exact list of posts or a @slugs attribute.
+    refute updating =~ "exact list of posts"
+    refute updating =~ "`@slugs`"
+
+    refute "test/kanban_web/controllers/blog_controller_test.exs" |> File.read!() =~
+             ~r/@slugs\b/
+  end
+
   test "Not supported yet no longer lists YouTube or videos (W2953)" do
     [_covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
 

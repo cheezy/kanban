@@ -12,8 +12,11 @@ defmodule KanbanWeb.BlogControllerTest do
   alias Kanban.FeatureFlags
   alias KanbanWeb.Blog
 
-  @slugs ~w(tw-retreat-response how-much)
-  @paths ["/blog" | Enum.map(@slugs, &("/blog/" <> &1))]
+  # A pinned sample in index order (newest, how-much, then the AI Kanban
+  # series' newest and oldest parts) for the per-path checks; the tests that
+  # must cover every post loop over Blog.posts() instead.
+  @sample_slugs ~w(tw-retreat-response how-much ai-kanban-part16 ai-kanban-part1)
+  @paths ["/blog" | Enum.map(@sample_slugs, &("/blog/" <> &1))]
   @noindex ["noindex, nofollow"]
 
   defp document(html), do: LazyHTML.from_document(html)
@@ -47,11 +50,11 @@ defmodule KanbanWeb.BlogControllerTest do
   end
 
   describe "with :blog off" do
-    test "both pages answer 404 to a signed-out visitor", %{conn: conn} do
+    test "the index and the sample posts answer 404 to a signed-out visitor", %{conn: conn} do
       for path <- @paths, do: assert_not_found(conn, path)
     end
 
-    test "both pages answer 404 to a signed-in visitor", %{conn: conn} do
+    test "the index and the sample posts answer 404 to a signed-in visitor", %{conn: conn} do
       conn = log_in_user(conn, user_fixture())
 
       for path <- @paths, do: assert_not_found(conn, path)
@@ -63,7 +66,7 @@ defmodule KanbanWeb.BlogControllerTest do
   end
 
   describe "with :blog on for one user" do
-    test "that user sees both pages and other visitors get 404", %{conn: conn} do
+    test "that user sees the index and the sample posts and other visitors get 404", %{conn: conn} do
       previewer = user_fixture()
       other = user_fixture()
       :ok = FeatureFlags.enable_for_user(:blog, previewer)
@@ -89,13 +92,17 @@ defmodule KanbanWeb.BlogControllerTest do
       :ok
     end
 
-    test "/blog lists both posts newest first with title, date, author, avatar, tags and description",
+    test "/blog lists every post newest first with title, date, author, avatar, tags and description",
          %{conn: conn} do
       html = conn |> get(~p"/blog") |> html_response(200)
+      slugs = Enum.map(Blog.posts(), & &1.slug)
 
       assert count(html, ".stride-marketing main[data-blog-index]") == 1
-      assert attributes(html, "[data-blog-link]", "data-blog-link") == @slugs
-      assert attributes(html, "[data-blog-link]", "href") == Enum.map(@slugs, &("/blog/" <> &1))
+      assert attributes(html, "[data-blog-link]", "data-blog-link") == slugs
+      assert attributes(html, "[data-blog-link]", "href") == Enum.map(slugs, &("/blog/" <> &1))
+
+      sample = Enum.filter(slugs, &(&1 in @sample_slugs))
+      assert sample == @sample_slugs
 
       for post <- Blog.posts() do
         card = html |> document() |> LazyHTML.query(~s([data-blog-link="#{post.slug}"]))
@@ -116,12 +123,11 @@ defmodule KanbanWeb.BlogControllerTest do
       end
     end
 
-    test "each post shows its title, byline with avatar and bio, date, tags, body and a back link",
+    test "every post page answers 200 with its title, byline with avatar and bio, date, tags, body and a back link",
          %{conn: conn} do
-      for slug <- @slugs do
-        {:ok, post} = Blog.fetch(slug)
+      for post <- Blog.posts() do
         {:ok, author} = Blog.author(post.author)
-        html = conn |> get(~p"/blog/#{slug}") |> html_response(200)
+        html = conn |> get(~p"/blog/#{post.slug}") |> html_response(200)
 
         assert count(html, ".stride-marketing main[data-blog-post]") == 1
         assert text(html, "article h1") =~ post.title
@@ -156,12 +162,33 @@ defmodule KanbanWeb.BlogControllerTest do
       end
     end
 
+    test "ai-kanban-part1 links to /blog/ai-kanban-part2 and the target answers 200",
+         %{conn: conn} do
+      # The series links forward only: part N ends with a link to part N + 1.
+      for n <- 1..15 do
+        html = conn |> get("/blog/ai-kanban-part#{n}") |> html_response(200)
+        next = "/blog/ai-kanban-part#{n + 1}"
+
+        assert next in attributes(html, "[data-blog-body] a", "href")
+        assert build_conn() |> get(next) |> response(200)
+      end
+    end
+
+    test "the series' YouTube videos show the click-to-load placeholder", %{conn: conn} do
+      html = conn |> get(~p"/blog/ai-kanban-part4") |> html_response(200)
+
+      assert count(html, "[data-blog-body] [data-blog-youtube] button[data-blog-youtube-play]") ==
+               3
+
+      assert none?(html, "iframe")
+    end
+
     test "an unknown slug answers 404", %{conn: conn} do
       assert_not_found(conn, "/blog/unknown")
       assert_not_found(conn, "/blog/..%2Fposts")
     end
 
-    test "both pages send noindex and neither is in the sitemap", %{conn: conn} do
+    test "the index and the sample posts send noindex and none is in the sitemap", %{conn: conn} do
       for path <- @paths do
         conn = get(conn, path)
         html = html_response(conn, 200)
@@ -229,7 +256,7 @@ defmodule KanbanWeb.BlogControllerTest do
 
     test "the post page response carries frame-src https://www.youtube-nocookie.com and /blog and /docs responses do not",
          %{conn: conn} do
-      for slug <- @slugs do
+      for slug <- @sample_slugs do
         [policy] = conn |> get("/blog/" <> slug) |> get_resp_header("content-security-policy")
         assert policy =~ "frame-src 'self' https://www.youtube-nocookie.com; "
       end
@@ -246,8 +273,8 @@ defmodule KanbanWeb.BlogControllerTest do
     end
 
     test "no post page renders a label marker", %{conn: conn} do
-      for slug <- @slugs do
-        refute conn |> get("/blog/" <> slug) |> html_response(200) =~ "stride-t:"
+      for post <- Blog.posts() do
+        refute conn |> get("/blog/" <> post.slug) |> html_response(200) =~ "stride-t:"
       end
     end
 

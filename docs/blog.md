@@ -214,17 +214,31 @@ Raw HTML in a post is not an error: it is escaped and shows as text.
 
 ## Updating the tests
 
-The blog's tests pin the posts and authors that exist today, so adding a post
-or an author fails `mix precommit` until you update them:
+The blog's tests check what must hold for every post rather than an exact
+list, so most of a new post is covered without editing a test.
+`test/kanban_web/blog_test.exs` checks that every post has a description of
+150 to 160 characters, a known author, a `DateTime` date and a unique slug;
+that posts are newest first; that every `/blog/` link names a post that exists;
+and that every image a post shows exists in `priv/static/images/blog/`. The
+controller test loads every post page and checks every card on `/blog`.
 
-- `test/kanban_web/blog_test.exs` asserts the exact list of posts, newest
-  first, with each post's slug, title, date, tags and author; that every
-  description is 150 to 160 characters long; and that the author ids are
-  exactly `["cheezy"]`.
-- `test/kanban_web/controllers/blog_controller_test.exs` lists every slug, in
-  index order, in `@slugs`.
+Some things are still pinned, so adding a post or an author fails
+`mix precommit` until you update them in the same change:
 
-Add the new post or author to those assertions in the same change.
+- `@post_count` in `test/kanban_web/blog_test.exs` is the number of published
+  posts. Add one for each post you add.
+- The pinned sample in `@sample`, in the same file, names the newest post and
+  the oldest. If the new post is newer than `tw-retreat-response` or older
+  than `ai-kanban-part1`, update the `hd` and `List.last` assertions in the
+  newest-first test, and add the post to `@sample` if it should be pinned.
+- The `posts_by_tag/1` test pins the posts tagged `Agile` and `Elixir`, and
+  expects every post to be tagged `AI`. Update it if the new post changes
+  those lists.
+- `@sample_slugs` in `test/kanban_web/controllers/blog_controller_test.exs`
+  must stay in index order, so a new post that lands between its entries, or
+  a new newest post, means updating it.
+- A new author means updating the `Authors.all()` ids assertion in
+  `test/kanban_web/blog_test.exs`, which pins them to exactly `["cheezy"]`.
 
 ## Previewing a post
 
@@ -265,7 +279,8 @@ images, YouTube and self-hosted videos. It does not have:
 - a feed;
 - search;
 - redirects from the posts' addresses on cheezyworld.ca;
-- the rest of the cheezyworld.ca posts. Only two are copied so far.
+- the rest of the cheezyworld.ca posts. So far the 16-part AI Kanban series
+  and two other posts are copied.
 
 ## See also
 
