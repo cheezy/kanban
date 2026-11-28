@@ -51,7 +51,6 @@ msgstr " · Gestion des Tâches"
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html.ex
@@ -2250,7 +2249,6 @@ msgid "Back to Dashboard"
 msgstr "Retour au tableau de bord"
 
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
@@ -2498,7 +2496,6 @@ msgstr "Analyse de la file d'attente et du temps d'attente"
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3185,7 +3182,6 @@ msgstr "Diff, tests, acceptation, télémétrie des hooks — un seul volet. App
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3248,11 +3244,6 @@ msgstr "Comment ça marche"
 msgid "Most tools bolt AI on as a sidebar. Stride was built around the protocol agents need: atomic claims, capability matching, structured task context, and client-side hooks they fully control."
 msgstr "La plupart des outils greffent l'IA en barre latérale. Stride a été conçu autour du protocole dont les agents ont besoin : réclamations atomiques, correspondance des capacités, contexte de tâche structuré et hooks côté client qu'ils contrôlent entièrement."
 
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Persist field_visibility on board edit"
-msgstr "Persister field_visibility lors de l'édition d'un tableau"
-
 #: lib/kanban_web/components/marketing_components.ex
 #: lib/kanban_web/controllers/page_controller.ex
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
@@ -3275,7 +3266,6 @@ msgstr "Produit"
 
 #: lib/kanban_web/components/goal_progress_header.ex
 #: lib/kanban_web/components/goal_sidebar.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3325,16 +3315,6 @@ msgstr "Commencez"
 #, elixir-autogen, elixir-format
 msgid "Stop writing every line."
 msgstr "Arrêtez d'écrire chaque ligne."
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Stream task_moved via PubSub"
-msgstr "Diffuser task_moved via PubSub"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Stride core"
-msgstr "Stride"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -5312,11 +5292,6 @@ msgstr "Vous avez déjà un compte ?"
 msgid "At least 12 characters"
 msgstr "Au moins 12 caractères"
 
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Audit log for column reordering"
-msgstr "Journal d'audit pour la réorganisation des colonnes"
-
 #: lib/kanban_web/live/user_live/forgot_password.ex
 #: lib/kanban_web/live/user_live/reset_password.ex
 #: lib/kanban_web/live/user_live/two_factor.ex
@@ -5525,61 +5500,6 @@ msgstr "fait tourner les jetons API. Renouvelez depuis"
 #, elixir-autogen, elixir-format
 msgid "— including the agent-action attribution clause."
 msgstr "— y compris la clause d'attribution des actions de l'agent."
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Add after_goal to hook-metadata serializer"
-msgstr "Ajouter after_goal au sérialiseur de métadonnées de hooks"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Audit untranslated strings in shared chrome"
-msgstr "Auditer les chaînes non traduites dans le chrome partagé"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Replace blue link styling in marketing templates"
-msgstr "Remplacer le style bleu des liens dans les templates marketing"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Reuse existing large task when splitting fails"
-msgstr "Réutiliser la tâche large existante quand la division échoue"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Rewrite UserLive.Settings per board-settings design"
-msgstr "Réécrire UserLive.Settings selon le design board-settings"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "0 issues"
-msgstr "0 problème"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "4 files"
-msgstr "4 fichiers"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "5 criteria"
-msgstr "5 critères"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "6 files"
-msgstr "6 fichiers"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "actual: medium"
-msgstr "réel : moyen"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "cycle 1h 24m"
-msgstr "cycle 1h 24m"
 
 #: lib/kanban_web/controllers/page_html/changelog.html.heex
 #, elixir-autogen, elixir-format
@@ -16387,6 +16307,7 @@ msgstr "%{agent} a envoyé %{card} en Révision"
 msgid "A replay of AI agents working a sample board: they claim tasks, run their hooks and move cards to Done. Nothing here is saved."
 msgstr "Une rediffusion d'agents IA travaillant sur un tableau d'exemple : ils prennent des tâches, exécutent leurs hooks et déplacent les cartes vers Terminé. Rien n'est enregistré ici."
 
+#: lib/kanban_web/components/marketing_demo_band.ex
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "Live demo board"

@@ -506,115 +506,21 @@ defmodule KanbanWeb.MarketingComponentsTest do
       refute html =~ "Learn about creating a board"
     end
 
-    test "hero embeds the mini-board" do
+    test "hero embeds the demo card in place of the old mini board" do
       assigns = %{current_scope: nil}
 
-      html =
+      doc =
         rendered_to_string(~H"""
         <MarketingComponents.marketing_hero current_scope={@current_scope} />
         """)
+        |> LazyHTML.from_fragment()
 
-      # The mini-board contains task idents
-      assert html =~ "W198"
-      assert html =~ "Stride core"
-    end
-  end
+      assert doc |> LazyHTML.query("section .demo-band[data-demo-band]") |> Enum.count() == 1
+      assert doc |> LazyHTML.query(~s(a[data-demo-link][href="/demo"])) |> Enum.count() == 1
 
-  describe "marketing_mini_board/1" do
-    test "renders all 4 column headers with their counts" do
-      assigns = %{}
-
-      html =
-        rendered_to_string(~H"""
-        <KanbanWeb.MarketingMiniBoard.marketing_mini_board />
-        """)
-
-      assert html =~ "Ready"
-      assert html =~ "Doing"
-      assert html =~ "Review"
-      assert html =~ "Done"
-
-      # Counts (whitespace-tolerant — HEEx pretty-prints inside span tags)
-      assert html =~ ~r/>\s*8\s*</
-      assert html =~ ~r/>\s*3\s*</
-      assert html =~ ~r/>\s*5\s*</
-      assert html =~ ~r/>\s*142\s*</
-    end
-
-    test "renders the titlebar with STR badge and Stride core (no agents-online chip)" do
-      assigns = %{}
-
-      html =
-        rendered_to_string(~H"""
-        <KanbanWeb.MarketingMiniBoard.marketing_mini_board />
-        """)
-
-      assert html =~ "STR"
-      assert html =~ "Stride core"
-      assert html =~ "var(--stride-orange)"
-      refute html =~ "agents online"
-    end
-
-    test "renders every fixture task ident across all 4 columns" do
-      assigns = %{}
-
-      html =
-        rendered_to_string(~H"""
-        <KanbanWeb.MarketingMiniBoard.marketing_mini_board />
-        """)
-
-      for ident <- ~w(W198 W199 W193 W194 W189 W185) do
-        assert html =~ ident, "expected mini-board to render ident #{ident}"
-      end
-    end
-
-    test "renders real card metrics on per-column footers (no hook strings, no diff stats)" do
-      assigns = %{}
-
-      html =
-        rendered_to_string(~H"""
-        <KanbanWeb.MarketingMiniBoard.marketing_mini_board />
-        """)
-
-      # Real TaskCard footers — Review shows criteria/issues/files, Done
-      # shows cycle/files/actual, backlog/ready/doing show key_files/deps/
-      # acceptance via hero-document, hero-link, hero-check icons.
-      assert html =~ "5 criteria"
-      assert html =~ "0 issues"
-      assert html =~ "cycle 1h 24m"
-      assert html =~ "actual: medium"
-      assert html =~ "hero-clock"
-      assert html =~ "hero-check-badge"
-
-      # Red open-dependency chip + green 0-issues chip still rely on the
-      # status tokens, so the color-token coverage from the previous test
-      # is preserved.
-      assert html =~ "var(--st-done)"
-      assert html =~ "var(--st-blocked)"
-
-      # Hook-execution state and raw diff stats must NEVER appear — the
-      # real TaskCard does not surface them and the mini-board mocks must
-      # not regress to fabricating them.
-      refute html =~ "before_doing"
-      refute html =~ "+142"
-      refute html =~ "47/47"
-    end
-
-    test "renders agent avatars as 4px-radius squares and human avatars as circles" do
-      assigns = %{}
-
-      html =
-        rendered_to_string(~H"""
-        <KanbanWeb.MarketingMiniBoard.marketing_mini_board />
-        """)
-
-      # At least one agent avatar with the square radius
-      assert html =~ "border-radius: 4px"
-      # At least one human avatar with the circle radius
-      assert html =~ "border-radius: 50%"
-      # Claude / Jamie K initials appear somewhere (whitespace-tolerant)
-      assert html =~ ~r/>\s*C\s*</
-      assert html =~ ~r/>\s*JK\s*</
+      html = LazyHTML.to_html(doc)
+      refute html =~ "W198"
+      refute html =~ "Stride core"
     end
   end
 

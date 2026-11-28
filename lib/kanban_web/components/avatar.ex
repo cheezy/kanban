@@ -10,12 +10,10 @@ defmodule KanbanWeb.Avatar do
     * `avatar_stack/1` — a horizontally overlapping row of avatars with
       an optional `+N` overflow chip.
 
-  Originally lived as private helpers inside `KanbanWeb.MarketingMiniBoard`;
-  extracted so the Boards index can reuse the same identity surface.
-
-  Palette and initials algorithm are preserved verbatim from the source
-  module so the existing marketing-mini-board HTML stays byte-identical
-  when called with `size={14}` — the prior hardcoded value.
+  Originally lived as private helpers inside the home page's static mini
+  board, since removed; extracted so the Boards index can reuse the same
+  identity surface. Its `size={14}` default is that board's old hardcoded
+  size.
   """
   use KanbanWeb, :html
 

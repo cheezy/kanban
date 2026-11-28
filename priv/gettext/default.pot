@@ -51,7 +51,6 @@ msgstr ""
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html.ex
@@ -2250,7 +2249,6 @@ msgid "Back to Dashboard"
 msgstr ""
 
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
@@ -2498,7 +2496,6 @@ msgstr ""
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3185,7 +3182,6 @@ msgstr ""
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3248,11 +3244,6 @@ msgstr ""
 msgid "Most tools bolt AI on as a sidebar. Stride was built around the protocol agents need: atomic claims, capability matching, structured task context, and client-side hooks they fully control."
 msgstr ""
 
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Persist field_visibility on board edit"
-msgstr ""
-
 #: lib/kanban_web/components/marketing_components.ex
 #: lib/kanban_web/controllers/page_controller.ex
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
@@ -3275,7 +3266,6 @@ msgstr ""
 
 #: lib/kanban_web/components/goal_progress_header.ex
 #: lib/kanban_web/components/goal_sidebar.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3324,16 +3314,6 @@ msgstr ""
 #: lib/kanban_web/components/marketing_closing.ex
 #, elixir-autogen, elixir-format
 msgid "Stop writing every line."
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Stream task_moved via PubSub"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Stride core"
 msgstr ""
 
 #: lib/kanban_web/components/marketing_components.ex
@@ -5312,11 +5292,6 @@ msgstr ""
 msgid "At least 12 characters"
 msgstr ""
 
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Audit log for column reordering"
-msgstr ""
-
 #: lib/kanban_web/live/user_live/forgot_password.ex
 #: lib/kanban_web/live/user_live/reset_password.ex
 #: lib/kanban_web/live/user_live/two_factor.ex
@@ -5524,61 +5499,6 @@ msgstr ""
 #: lib/kanban_web/live/user_live/registration.ex
 #, elixir-autogen, elixir-format
 msgid "— including the agent-action attribution clause."
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Add after_goal to hook-metadata serializer"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Audit untranslated strings in shared chrome"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Replace blue link styling in marketing templates"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Reuse existing large task when splitting fails"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Rewrite UserLive.Settings per board-settings design"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "0 issues"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "4 files"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "5 criteria"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "6 files"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "actual: medium"
-msgstr ""
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "cycle 1h 24m"
 msgstr ""
 
 #: lib/kanban_web/controllers/page_html/changelog.html.heex
@@ -16348,6 +16268,7 @@ msgstr ""
 msgid "A replay of AI agents working a sample board: they claim tasks, run their hooks and move cards to Done. Nothing here is saved."
 msgstr ""
 
+#: lib/kanban_web/components/marketing_demo_band.ex
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "Live demo board"

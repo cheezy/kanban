@@ -1,52 +1,65 @@
 defmodule KanbanWeb.MarketingDemoBand do
   @moduledoc """
-  The home page band that links to the public `/demo` replay
-  (`KanbanWeb.DemoBoardLive`), so a visitor can watch agents work a board
-  before signing up. Lives in its own module so
+  The demo card in the home page hero (`KanbanWeb.MarketingComponents.marketing_hero/1`),
+  which links to the public `/demo` replay (`KanbanWeb.DemoBoardLive`), so a
+  visitor can watch agents work a board before signing up. It took the place
+  of the hero's static mini board. Lives in its own module so
   `KanbanWeb.MarketingComponents` does not grow past the module-size
   guideline.
 
-  Not in the landing design: the design has no demo. It takes the horizontal
-  padding and bottom border of the belief band, with less vertical padding
-  so the band reads as a short aside, and the outlined secondary button of
-  the hero.
+  The card, the badge and the small animated board are styled by the
+  `.demo-band*` rules in `assets/css/app.css`, from theme tokens only, so
+  both themes read and the animation stops under `prefers-reduced-motion`.
 
   Render inside the `.stride-marketing` CSS scope so the design tokens
-  (`--ink`, `--ink-2`, `--line`, `--line-strong`) resolve.
+  (`--ink`, `--ink-2`, `--line`, `--surface`, the `--st-*` status colours and
+  the `--stride-*` brand colours) resolve.
   """
   use KanbanWeb, :html
 
-  @doc "Renders the demo band: a heading, one sentence and a link to `/demo`."
-  def marketing_demo_band(assigns) do
+  @doc """
+  Renders the demo card: a badge, a heading, one sentence and a link to
+  `/demo`, beside a small animated board in which one card travels from
+  Ready to Done.
+  """
+  def marketing_demo_card(assigns) do
     ~H"""
-    <section
-      class="px-5 py-8 md:px-16 md:py-10 flex flex-col md:flex-row md:items-center gap-4 md:gap-10"
-      style="border-bottom: 1px solid var(--line);"
-      data-demo-band
-    >
-      <div class="flex flex-col gap-1.5 flex-1 min-w-0">
-        <h2
-          class="font-semibold"
-          style="margin: 0; font-size: 20px; letter-spacing: -0.02em; line-height: 1.2;"
-        >
-          {gettext("See agents work a board")}
-        </h2>
-        <p style="margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); text-wrap: pretty;">
+    <div class="demo-band" data-demo-band>
+      <div class="flex flex-col gap-3 min-w-0">
+        <span class="demo-band-badge">
+          <span class="demo-band-live" aria-hidden="true"></span>
+          {gettext("Live demo board")}
+        </span>
+        <h2 class="demo-band-heading">{gettext("See agents work a board")}</h2>
+        <p class="demo-band-lead">
           {gettext(
             "Watch a replay of agents claiming tasks, running their hooks and moving cards to Done. No account needed."
           )}
         </p>
+        <.link navigate={~p"/demo"} class="demo-band-button" data-demo-link>
+          <span class="demo-band-play" aria-hidden="true">
+            <.icon name="hero-play-solid" class="w-3.5 h-3.5" />
+          </span>
+          {gettext("Watch a simulated demo")}
+        </.link>
       </div>
-      <.link
-        navigate={~p"/demo"}
-        class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-medium hover:opacity-90 transition-opacity self-start md:self-auto"
-        style="background: transparent; color: var(--ink); border: 1px solid var(--line-strong);"
-        data-demo-link
-      >
-        <.icon name="hero-play" class="w-3 h-3" />
-        {gettext("Watch a simulated demo")}
-      </.link>
-    </section>
+
+      <%!-- Decorative: a small board in which one card, held by an agent,
+              travels Ready, Doing, Review, Done. No text, so nothing to
+              translate; hidden from assistive tech. --%>
+      <div class="demo-band-board" aria-hidden="true" data-demo-band-board>
+        <div :for={status <- ~w(ready doing review done)} class="demo-band-column">
+          <span class={"demo-band-column-head demo-band-#{status}"}></span>
+          <span class={"demo-band-card demo-band-#{status}"}></span>
+          <span :if={status in ~w(ready done)} class={"demo-band-card demo-band-#{status}"}></span>
+        </div>
+        <span class="demo-band-mover">
+          <span class="demo-band-mover-line"></span>
+          <span class="demo-band-mover-line short"></span>
+          <span class="demo-band-agent"></span>
+        </span>
+      </div>
+    </div>
     """
   end
 end

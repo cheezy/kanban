@@ -51,7 +51,6 @@ msgstr " · 任务管理"
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html.ex
@@ -2248,7 +2247,6 @@ msgid "Back to Dashboard"
 msgstr "返回仪表盘"
 
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
@@ -2496,7 +2494,6 @@ msgstr "队列和等待时间分析"
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3182,7 +3179,6 @@ msgstr "Diff、测试、验收、hook 遥测——同一面板。一键批准。
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
 #: lib/kanban_web/components/goal_progress_header.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3245,11 +3241,6 @@ msgstr "工作原理"
 msgid "Most tools bolt AI on as a sidebar. Stride was built around the protocol agents need: atomic claims, capability matching, structured task context, and client-side hooks they fully control."
 msgstr "大多数工具只是把 AI 当作侧边栏附加上去。Stride 则围绕 agent 真正需要的协议构建：原子化认领、能力匹配、结构化任务上下文，以及由 agent 完全掌控的客户端 hooks。"
 
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Persist field_visibility on board edit"
-msgstr "在看板编辑时持久化 field_visibility"
-
 #: lib/kanban_web/components/marketing_components.ex
 #: lib/kanban_web/controllers/page_controller.ex
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
@@ -3272,7 +3263,6 @@ msgstr "产品"
 
 #: lib/kanban_web/components/goal_progress_header.ex
 #: lib/kanban_web/components/goal_sidebar.ex
-#: lib/kanban_web/components/marketing_mini_board.ex
 #: lib/kanban_web/components/metrics_cumulative_flow.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/page_html/hit_me.html.heex
@@ -3322,16 +3312,6 @@ msgstr "开始"
 #, elixir-autogen, elixir-format
 msgid "Stop writing every line."
 msgstr "别再亲手敲每一行代码。"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Stream task_moved via PubSub"
-msgstr "通过 PubSub 推送 task_moved"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Stride core"
-msgstr "Stride core"
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
@@ -5300,11 +5280,6 @@ msgstr "已经有账户?"
 msgid "At least 12 characters"
 msgstr "至少 12 个字符"
 
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Audit log for column reordering"
-msgstr "用于列重新排序的审计日志"
-
 #: lib/kanban_web/live/user_live/forgot_password.ex
 #: lib/kanban_web/live/user_live/reset_password.ex
 #: lib/kanban_web/live/user_live/two_factor.ex
@@ -5513,61 +5488,6 @@ msgstr "轮换 API 令牌。请从此处轮换"
 #, elixir-autogen, elixir-format
 msgid "— including the agent-action attribution clause."
 msgstr "— 包括代理行为归属条款。"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Add after_goal to hook-metadata serializer"
-msgstr "将 after_goal 添加到 hook 元数据序列化器"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Audit untranslated strings in shared chrome"
-msgstr "审计共享导航中未翻译的字符串"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Replace blue link styling in marketing templates"
-msgstr "替换营销模板中的蓝色链接样式"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Reuse existing large task when splitting fails"
-msgstr "拆分失败时复用现有的大任务"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "Rewrite UserLive.Settings per board-settings design"
-msgstr "按 board-settings 设计重写 UserLive.Settings"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "0 issues"
-msgstr "0 个问题"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "4 files"
-msgstr "4 个文件"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "5 criteria"
-msgstr "5 条标准"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "6 files"
-msgstr "6 个文件"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "actual: medium"
-msgstr "实际:中"
-
-#: lib/kanban_web/components/marketing_mini_board.ex
-#, elixir-autogen, elixir-format
-msgid "cycle 1h 24m"
-msgstr "周期 1小时24分"
 
 #: lib/kanban_web/controllers/page_html/changelog.html.heex
 #, elixir-autogen, elixir-format
@@ -16344,6 +16264,7 @@ msgstr "%{agent} 将 %{card} 提交审查"
 msgid "A replay of AI agents working a sample board: they claim tasks, run their hooks and move cards to Done. Nothing here is saved."
 msgstr "AI 代理在示例看板上工作的回放：它们认领任务、运行钩子并将卡片移到完成。这里不会保存任何内容。"
 
+#: lib/kanban_web/components/marketing_demo_band.ex
 #: lib/kanban_web/live/demo_board_live.ex
 #, elixir-autogen, elixir-format
 msgid "Live demo board"

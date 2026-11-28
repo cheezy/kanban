@@ -13,7 +13,7 @@ defmodule KanbanWeb.MarketingComponents do
   """
   use KanbanWeb, :html
 
-  import KanbanWeb.MarketingMiniBoard
+  import KanbanWeb.MarketingDemoBand
 
   alias KanbanWeb.NavComponents
 
@@ -356,8 +356,9 @@ defmodule KanbanWeb.MarketingComponents do
 
   @doc """
   Renders the landing-page hero — release pill, two-tone headline, sub-copy,
-  primary + secondary CTAs, microcopy, and the realistic `marketing_mini_board`
-  showing live-looking task cards.
+  primary + secondary CTAs, microcopy, and the demo card
+  (`KanbanWeb.MarketingDemoBand.marketing_demo_card/1`), whose animated mini
+  board and button lead to the `/demo` replay.
 
   Mirrors the hero section of `Landing_Editorial` in
   `design_handoff_stride/design_source/screens/landing.jsx` (lines ~149-199).
@@ -483,13 +484,8 @@ defmodule KanbanWeb.MarketingComponents do
         </span>
       </div>
 
-      <div
-        class="mt-10 md:mt-16 overflow-x-auto md:overflow-x-visible pb-3 md:pb-0 [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent_100%)] md:[mask-image:none]"
-        style="max-width: 1200px;"
-      >
-        <div class="min-w-[640px] md:min-w-0">
-          <.marketing_mini_board />
-        </div>
+      <div class="mt-10 md:mt-16" style="max-width: 1200px;">
+        <.marketing_demo_card />
       </div>
     </section>
     """

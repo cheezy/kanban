@@ -2895,3 +2895,226 @@ body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
     transform: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Home page demo band (KanbanWeb.MarketingDemoBand). Theme tokens only; the
+   travelling card stops under prefers-reduced-motion.
+   ------------------------------------------------------------------------- */
+.stride-marketing .demo-band {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: 28px;
+  padding: 26px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--stride-violet-soft), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, var(--stride-orange-soft), transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 768px) {
+  .stride-marketing .demo-band {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 40px;
+    padding: 34px 40px;
+  }
+}
+
+.stride-marketing .demo-band-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stride-marketing .demo-band-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--st-done);
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--st-done) 60%, transparent);
+  animation: demo-band-live 1.8s ease-out infinite;
+}
+
+.stride-marketing .demo-band-heading {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 1.85rem);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.stride-marketing .demo-band-lead {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.stride-marketing .demo-band-button {
+  align-self: flex-start;
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.stride-marketing .demo-band-button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.stride-marketing .demo-band-button:focus-visible {
+  outline: 2px solid var(--stride-violet);
+  outline-offset: 3px;
+}
+
+.stride-marketing .demo-band-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--stride-orange), var(--stride-violet));
+  color: var(--surface);
+}
+
+/* The little board. Four equal columns; the mover is placed over the first
+   and slides one column (its own width plus the gap) at a time. */
+.stride-marketing .demo-band-board {
+  --demo-band-gap: 8px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--demo-band-gap);
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-sm);
+  min-height: 176px;
+}
+
+.stride-marketing .demo-band-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 9px;
+  background: var(--surface-sunken);
+}
+
+.stride-marketing .demo-band-column-head {
+  height: 6px;
+  width: 55%;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+
+.stride-marketing .demo-band-card {
+  height: 30px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+}
+
+.stride-marketing .demo-band-column-head.demo-band-ready { background: var(--st-ready); }
+.stride-marketing .demo-band-column-head.demo-band-doing { background: var(--st-doing); }
+.stride-marketing .demo-band-column-head.demo-band-review { background: var(--st-review); }
+.stride-marketing .demo-band-column-head.demo-band-done { background: var(--st-done); }
+.stride-marketing .demo-band-card.demo-band-ready { border-left-color: var(--st-ready); }
+.stride-marketing .demo-band-card.demo-band-doing { border-left-color: var(--st-doing); }
+.stride-marketing .demo-band-card.demo-band-review { border-left-color: var(--st-review); }
+.stride-marketing .demo-band-card.demo-band-done { border-left-color: var(--st-done); }
+
+.stride-marketing .demo-band-mover {
+  position: absolute;
+  /* Over the first card of the Ready column: the board's 12px padding plus
+     the column's 6px side and 8px + head + gap top. Its width is a
+     column's less the column's 12px of side padding, so one step of
+     (its width + 12px + the gap) lands it on the next column's card. */
+  top: 36px;
+  left: 18px;
+  width: calc((100% - 24px - 3 * var(--demo-band-gap)) / 4 - 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 8px 22px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1.5px solid var(--stride-violet);
+  box-shadow: var(--shadow-md);
+  animation: demo-band-travel 9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.stride-marketing .demo-band-mover-line {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.stride-marketing .demo-band-mover-line.short {
+  width: 60%;
+}
+
+.stride-marketing .demo-band-agent {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--stride-orange), var(--stride-violet));
+}
+
+@keyframes demo-band-travel {
+  0%, 16% { transform: translateX(0); }
+  25%, 41% { transform: translateX(calc(100% + 12px + var(--demo-band-gap))); }
+  50%, 66% { transform: translateX(calc(2 * (100% + 12px + var(--demo-band-gap)))); }
+  75%, 94% { transform: translateX(calc(3 * (100% + 12px + var(--demo-band-gap)))); opacity: 1; }
+  100% { transform: translateX(calc(3 * (100% + 12px + var(--demo-band-gap)))); opacity: 0; }
+}
+
+@keyframes demo-band-live {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--st-done) 60%, transparent); }
+  70% { box-shadow: 0 0 0 7px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stride-marketing .demo-band-mover,
+  .stride-marketing .demo-band-live {
+    animation: none;
+  }
+
+  .stride-marketing .demo-band-button {
+    transition: none;
+  }
+
+  .stride-marketing .demo-band-button:hover {
+    transform: none;
+  }
+}

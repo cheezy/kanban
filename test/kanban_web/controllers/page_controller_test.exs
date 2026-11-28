@@ -17,9 +17,20 @@ defmodule KanbanWeb.PageControllerTest do
     # bearing brand line is the first one.
     assert body =~ "Tasks are conversations."
     assert body =~ "speak both ways."
-    # MiniBoard renders the canonical fixture idents from the new design.
-    assert body =~ "W198"
-    assert body =~ "W193"
+    # The hero shows the demo card, which replaced the static mini board.
+    assert body =~ "data-demo-band"
+    refute body =~ "W198"
+  end
+
+  test "GET / shows the demo card once, inside the hero", %{conn: conn} do
+    page = conn |> get(~p"/") |> html_response(200) |> LazyHTML.from_document()
+
+    assert page |> LazyHTML.query("[data-demo-band]") |> Enum.count() == 1
+
+    assert page |> LazyHTML.query("main > section:first-of-type [data-demo-band]") |> Enum.count() ==
+             1
+
+    assert page |> LazyHTML.query("[data-demo-link]") |> Enum.count() == 1
   end
 
   test "GET / renders the Blog link in the footer only", %{conn: conn} do
