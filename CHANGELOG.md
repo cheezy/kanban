@@ -5,6 +5,12 @@ All notable changes to the Kanban Board application will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Google Ads sign-up conversions, with consent.** Stride can now tell Google Ads when a visitor who came from an ad signs up, so campaigns can be measured by sign-ups. It runs only on the home, pricing, resources and sign-up pages, and only after the visitor accepts a new ad measurement prompt. The prompt offers Accept and Decline with equal weight, and the choice can be changed later from its pill or from `/privacy`. Nothing loads from Google before a visitor accepts, and nothing loads at all on any other page or inside the app. Google receives page addresses without their query string or fragment, and never an email address, account details or board data. The tag is never used for personalized ads or remarketing. A sign-up sends one conversion, and a reload sends none. The Content Security Policy is widened for Google's exact origins on those five routes only. `/privacy` names Google, its cookies and how to withdraw. Everything stays off until `GOOGLE_ADS_TAG_ID` and `GOOGLE_ADS_SIGNUP_CONVERSION_LABEL` are set and the `google_ads_conversion` flag is on, and turning the flag off rolls it back without a deploy. Umami analytics is unchanged. See `docs/google-ads.md`.
+
 ## [3.3.0] - 2026-11-25
 
 ### Added

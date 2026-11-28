@@ -228,6 +228,10 @@ variables, and confirm a signed-in board page loads no tracker.
 
 ## Google Ads consent
 
+> The operator guide for Google Ads, with its rollout and rollback steps, is
+> [Google Ads Conversion Tracking](google-ads.md). This section and the next
+> go deeper into the consent module and the tag.
+
 > **Changing the wording.** The prompt and the `/privacy` section use the
 > approved consent wording (version `2026-11-28`). When any of it changes,
 > change `@consent_version` in `KanbanWeb.GoogleAdsConsent` as well, so every
@@ -348,7 +352,9 @@ only while Google Ads is on for the visitor. The hook sends
 choice is granted and the tag loaded; a visitor who accepts on that page
 after it mounted sends it then. No email, user id or board data is sent, and
 enhanced conversions are off. `test/kanban_web/google_ads_routes_test.exs`
-pins the five pages and fails if any other page renders Google markup.
+pins the five pages. It fails if any other page it checks renders the tag
+container or a conversion: every sitemap page, an article, the signed-out
+and token pages and two signed-in pages.
 
 ## Follow-ups
 

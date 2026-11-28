@@ -136,8 +136,10 @@ defmodule KanbanWeb.GoogleAdsRoutesTest do
       %{conn: conn} = register_and_log_in_user(%{conn: conn})
 
       for path <- @signed_in_pages do
-        assert conn |> page(path) |> count("#google-ads-tag") == 0,
-               "#{path} renders the Google tag container"
+        html = page(conn, path)
+
+        assert count(html, "#google-ads-tag") == 0, "#{path} renders the Google tag container"
+        refute html =~ "data-google-ads-send-to", "#{path} renders a conversion"
       end
     end
 

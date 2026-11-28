@@ -2238,6 +2238,24 @@ defmodule KanbanWeb.PageControllerTest do
       assert text =~ "Last updated: November 28, 2026"
     end
 
+    test "docs/analytics.md still describes Umami as it runs" do
+      doc = File.read!("docs/analytics.md")
+
+      for fact <- [
+            "## Configuration",
+            "## Which pages load the tracker",
+            "`UMAMI_SCRIPT_URL`",
+            "`UMAMI_WEBSITE_ID`",
+            "`UMAMI_HOST_URL`",
+            "cookie-free",
+            "| `signup` | none |",
+            "data-umami-event",
+            "[Google Ads Conversion Tracking](google-ads.md)"
+          ] do
+        assert doc =~ fact, "docs/analytics.md lost #{inspect(fact)}"
+      end
+    end
+
     test "no other surface still claims Stride uses no advertising cookies", %{conn: conn} do
       :ok = Kanban.FeatureFlags.enable_for_everyone(:google_ads_conversion)
       security = conn |> get(~p"/security") |> html_response(200)
