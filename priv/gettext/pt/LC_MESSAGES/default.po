@@ -16978,3 +16978,13 @@ msgstr "As publicações são escritas em inglês."
 #, elixir-autogen, elixir-format
 msgid "Written by"
 msgstr "Escrito por"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Google Ads conversion tracking"
+msgstr "Acompanhamento de conversões do Google Ads"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set."
+msgstr "Carrega a tag do Google Ads, após o consentimento, nas páginas inicial, de preços, de recursos e de cadastro, e informa os cadastros como conversões. Requer que GOOGLE_ADS_TAG_ID e GOOGLE_ADS_SIGNUP_CONVERSION_LABEL estejam definidas."

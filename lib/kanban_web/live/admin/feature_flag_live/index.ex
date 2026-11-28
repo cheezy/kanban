@@ -237,6 +237,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
 
   defp flag_label(:mobile_app_preview), do: gettext("Mobile app preview")
   defp flag_label(:blog), do: gettext("Blog (experiment)")
+  defp flag_label(:google_ads_conversion), do: gettext("Google Ads conversion tracking")
 
   defp flag_description(:mobile_app_preview),
     do:
@@ -248,6 +249,12 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
     do:
       gettext(
         "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca, to the users it is on for."
+      )
+
+  defp flag_description(:google_ads_conversion),
+    do:
+      gettext(
+        "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set."
       )
 
   defp state_label(%{everyone?: true}), do: gettext("On for everyone")

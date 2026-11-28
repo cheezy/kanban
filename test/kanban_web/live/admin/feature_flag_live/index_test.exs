@@ -21,6 +21,8 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Turn unreleased features on for chosen users or for everyone. A change applies the next time a page loads; no restart is needed.",
     "Mobile app preview",
     "Blog (experiment)",
+    "Google Ads conversion tracking",
+    "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set.",
     "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca, to the users it is on for.",
     "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes.",
     "Off",
@@ -119,6 +121,26 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
              )
 
       assert has_element?(view, "#flag-blog-state", "Off")
+    end
+
+    test "lists the Google Ads conversion flag, off, with its label and description", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, @path)
+
+      assert has_element?(
+               view,
+               "#flag-google_ads_conversion h2",
+               "Google Ads conversion tracking"
+             )
+
+      assert has_element?(
+               view,
+               "#flag-google_ads_conversion p",
+               "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages"
+             )
+
+      assert has_element?(view, "#flag-google_ads_conversion-state", "Off")
     end
 
     test "a flag with no gates shows the translated empty state", %{conn: conn} do
@@ -558,6 +580,19 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
       end
 
       assert agents =~ "`docs/feature-flags.md`"
+    end
+
+    test "docs/feature-flags.md lists every registered flag, with the right count" do
+      doc = File.cwd!() |> Path.join("docs/feature-flags.md") |> File.read!()
+      flags = FeatureFlags.flags()
+
+      rows = Regex.scan(~r/^\| `:([a-z0-9_]+)` \|/m, doc, capture: :all_but_first)
+      documented = rows |> List.flatten() |> Enum.sort()
+      registered = flags |> Enum.map(&Atom.to_string/1) |> Enum.sort()
+      assert documented == registered
+
+      count = Enum.at(~w(zero one two three four five six seven eight nine ten), length(flags))
+      assert doc =~ ~r/Today it holds #{count}\s+flags:/
     end
   end
 

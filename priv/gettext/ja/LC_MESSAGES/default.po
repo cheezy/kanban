@@ -16908,3 +16908,13 @@ msgstr "記事は英語で書かれています。"
 #, elixir-autogen, elixir-format
 msgid "Written by"
 msgstr "執筆者"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Google Ads conversion tracking"
+msgstr "Google 広告のコンバージョン測定"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set."
+msgstr "同意を得た後、ホーム、料金、リソース、登録の各ページで Google 広告タグを読み込み、登録をコンバージョンとして報告します。GOOGLE_ADS_TAG_ID と GOOGLE_ADS_SIGNUP_CONVERSION_LABEL の設定が必要です。"

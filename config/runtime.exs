@@ -297,6 +297,67 @@ end
 # End of the Umami block (test/kanban_web/analytics_runtime_config_test.exs
 # cuts out and runs everything from its first comment line to this one)
 
+# Google Ads conversion (W2944): KanbanWeb.GoogleAds reads these, and the
+# tag is on only when both variables are set AND the :google_ads_conversion
+# feature flag is on. Nothing renders the tag yet. Both values are public
+# (they are printed in the HTML of the pages that load the tag):
+#
+#   GOOGLE_ADS_TAG_ID                   the Google Ads tag id, AW- and 6 to
+#                                       12 digits (not a GTM- container id)
+#   GOOGLE_ADS_SIGNUP_CONVERSION_LABEL  the sign-up conversion's label,
+#                                       1 to 64 of A-Z, a-z, 0-9, _ and -
+#
+# This runs in every environment. With neither set Google Ads is off. Each
+# value is trimmed, and a blank one counts as unset. A value that does not
+# have its shape, or only one of the two, stops the boot. Errors name the
+# variable and never print its value.
+google_ads_value = fn name ->
+  case System.get_env(name) do
+    nil -> nil
+    value -> if String.trim(value) == "", do: nil, else: String.trim(value)
+  end
+end
+
+google_ads_settings = [
+  tag_id: google_ads_value.("GOOGLE_ADS_TAG_ID"),
+  signup_conversion_label: google_ads_value.("GOOGLE_ADS_SIGNUP_CONVERSION_LABEL")
+]
+
+google_ads_names = %{
+  tag_id: "GOOGLE_ADS_TAG_ID",
+  signup_conversion_label: "GOOGLE_ADS_SIGNUP_CONVERSION_LABEL"
+}
+
+case Enum.filter(google_ads_settings, fn {_key, value} -> is_nil(value) end) do
+  [_, _] ->
+    :ok
+
+  [] ->
+    # Both values are spliced into HTML and a gtag call, so no quote, angle
+    # bracket or script text may pass.
+    unless Regex.match?(~r/\AAW-[0-9]{6,12}\z/, google_ads_settings[:tag_id]) do
+      raise "GOOGLE_ADS_TAG_ID must be AW- followed by 6 to 12 digits. " <>
+              "Its value is not shown here."
+    end
+
+    unless Regex.match?(
+             ~r/\A[A-Za-z0-9_-]{1,64}\z/,
+             google_ads_settings[:signup_conversion_label]
+           ) do
+      raise "GOOGLE_ADS_SIGNUP_CONVERSION_LABEL must be 1 to 64 of A-Z, a-z, 0-9, _ and -. " <>
+              "Its value is not shown here."
+    end
+
+    config :kanban, :google_ads, google_ads_settings
+
+  missing ->
+    names = Enum.map_join(missing, ", ", fn {key, _value} -> google_ads_names[key] end)
+    raise "#{names} not set; set both GOOGLE_ADS_ variables or none."
+end
+
+# End of the Google Ads block (test/kanban_web/google_ads_runtime_config_test.exs
+# cuts out and runs everything from its first comment line to this one)
+
 # Where workspace export archives are written (W2222). Set only when
 # EXPORT_DIR is, so config/test.exs keeps its own directory. Without it,
 # Kanban.Workspaces.Export.export_dir/0 uses the system temp directory.
