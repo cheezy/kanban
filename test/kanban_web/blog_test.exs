@@ -199,6 +199,59 @@ defmodule KanbanWeb.BlogTest do
     end
   end
 
+  describe "paginate/3" do
+    test "returns the right entries, page and total_pages for first, middle and last pages" do
+      list = Enum.to_list(1..12)
+
+      assert Blog.paginate(list, 1) == %{
+               entries: [1, 2, 3, 4, 5],
+               page: 1,
+               total_pages: 3,
+               total_entries: 12
+             }
+
+      assert Blog.paginate(list, 2).entries == [6, 7, 8, 9, 10]
+      assert %{entries: [11, 12], page: 3, total_pages: 3} = Blog.paginate(list, 3)
+    end
+
+    test "of an empty list has one page with no entries" do
+      assert Blog.paginate([], 1) ==
+               %{entries: [], page: 1, total_pages: 1, total_entries: 0}
+    end
+
+    test "an exact multiple has no trailing empty page and a page past the end is empty" do
+      list = Enum.to_list(1..10)
+
+      assert Blog.paginate(list, 2) ==
+               %{entries: [6, 7, 8, 9, 10], page: 2, total_pages: 2, total_entries: 10}
+
+      assert %{entries: [], page: 3, total_pages: 2} = Blog.paginate(list, 3)
+    end
+
+    test "takes a per_page and pages any list, such as a tag's posts" do
+      assert %{entries: [3, 4], total_pages: 3} = Blog.paginate([1, 2, 3, 4, 5], 2, 2)
+
+      posts = Blog.posts_by_tag("AI")
+      first = Blog.paginate(posts, 1)
+      assert first.entries == Enum.take(posts, 5)
+      assert first.total_entries == length(posts)
+    end
+
+    test "every post appears once across the pages of the index, in order" do
+      posts = Blog.posts()
+      %{total_pages: total} = Blog.paginate(posts, 1)
+
+      assert Enum.flat_map(1..total, &Blog.paginate(posts, &1).entries) == posts
+      assert total == div(length(posts) + 4, 5)
+    end
+
+    test "rejects a page or per_page that is not a positive integer" do
+      for {page, per_page} <- [{0, 5}, {-1, 5}, {1, 0}, {"2", 5}] do
+        assert_raise FunctionClauseError, fn -> Blog.paginate([1], page, per_page) end
+      end
+    end
+  end
+
   describe "author/1" do
     test "resolves cheezy with public profile details only" do
       assert {:ok, author} = Blog.author("cheezy")

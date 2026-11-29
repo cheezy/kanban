@@ -58,5 +58,48 @@
         </.link>
       </li>
     </ul>
+
+    <nav
+      class="mt-10 grid grid-cols-2 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]"
+      aria-label={gettext("Blog pages")}
+      data-blog-pagination
+    >
+      <p
+        class="col-span-2 order-first text-center text-sm sm:col-span-1 sm:order-none sm:col-start-2"
+        style="color: var(--ink-2);"
+        data-blog-page-indicator
+      >
+        {gettext("Page %{page} of %{total}",
+          page: @pagination.page,
+          total: @pagination.total_pages
+        )}
+      </p>
+      <div class="sm:col-start-1 sm:row-start-1">
+        <.link
+          :if={@pagination.page > 1}
+          href={index_page_path(@pagination.page - 1)}
+          rel="prev"
+          class="stride-docs-card inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+          style="color: var(--ink);"
+          data-blog-newer
+        >
+          <span aria-hidden="true">←</span>
+          {gettext("Newer posts")}
+        </.link>
+      </div>
+      <div class="text-right sm:col-start-3 sm:row-start-1">
+        <.link
+          :if={@pagination.page < @pagination.total_pages}
+          href={index_page_path(@pagination.page + 1)}
+          rel="next"
+          class="stride-docs-card inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+          style="color: var(--ink);"
+          data-blog-older
+        >
+          {gettext("Older posts")}
+          <span aria-hidden="true">→</span>
+        </.link>
+      </div>
+    </nav>
   </div>
 </main>

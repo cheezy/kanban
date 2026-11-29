@@ -92,19 +92,28 @@ defmodule KanbanWeb.BlogControllerTest do
       :ok
     end
 
-    test "/blog lists every post newest first with title, date, author, avatar, tags and description",
+    test "the index pages list every post once, newest first, with title, date, author, avatar, tags and description",
          %{conn: conn} do
-      html = conn |> get(~p"/blog") |> html_response(200)
-      slugs = Enum.map(Blog.posts(), & &1.slug)
+      posts = Blog.posts()
+      total = div(length(posts) + 4, 5)
+      pages = for n <- 1..total, do: conn |> get("/blog?page=#{n}") |> html_response(200)
+      slugs = Enum.map(posts, & &1.slug)
 
-      assert count(html, ".stride-marketing main[data-blog-index]") == 1
-      assert attributes(html, "[data-blog-link]", "data-blog-link") == slugs
-      assert attributes(html, "[data-blog-link]", "href") == Enum.map(slugs, &("/blog/" <> &1))
+      for page <- pages do
+        assert count(page, ".stride-marketing main[data-blog-index]") == 1
+        assert count(page, "[data-blog-link]") in 1..5
+      end
+
+      assert Enum.flat_map(pages, &attributes(&1, "[data-blog-link]", "data-blog-link")) == slugs
+
+      assert Enum.flat_map(pages, &attributes(&1, "[data-blog-link]", "href")) ==
+               Enum.map(slugs, &("/blog/" <> &1))
 
       sample = Enum.filter(slugs, &(&1 in @sample_slugs))
       assert sample == @sample_slugs
 
-      for post <- Blog.posts() do
+      for post <- posts do
+        html = Enum.find(pages, &(&1 =~ ~s(data-blog-link="#{post.slug}")))
         card = html |> document() |> LazyHTML.query(~s([data-blog-link="#{post.slug}"]))
         card_html = LazyHTML.to_html(card)
         author = KanbanWeb.BlogHTML.post_author(post)
@@ -299,6 +308,134 @@ defmodule KanbanWeb.BlogControllerTest do
       :ok = FeatureFlags.disable_for_everyone(:blog)
 
       assert_not_found(build_conn(), "/blog/how-much")
+    end
+  end
+
+  describe "index pagination" do
+    setup do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+      %{total: div(length(Blog.posts()) + 4, 5)}
+    end
+
+    defp slugs(html), do: attributes(html, "[data-blog-link]", "data-blog-link")
+
+    test "/blog and /blog?page=1 list the same five newest posts", %{conn: conn} do
+      newest = Blog.posts() |> Enum.take(5) |> Enum.map(& &1.slug)
+      plain = conn |> get(~p"/blog") |> html_response(200)
+      first = conn |> get(~p"/blog?page=1") |> html_response(200)
+
+      assert slugs(plain) == newest
+      assert slugs(first) == newest
+
+      second = conn |> get(~p"/blog?page=2") |> html_response(200)
+      assert slugs(second) == Blog.posts() |> Enum.slice(5, 5) |> Enum.map(& &1.slug)
+    end
+
+    test "page 1 has an Older link and no Newer link", %{conn: conn, total: total} do
+      html = conn |> get(~p"/blog") |> html_response(200)
+
+      assert none?(html, "[data-blog-newer]")
+      assert attributes(html, "[data-blog-older]", "href") == ["/blog?page=2"]
+      assert attributes(html, "[data-blog-older]", "rel") == ["next"]
+      assert text(html, "[data-blog-page-indicator]") =~ "Page 1 of #{total}"
+      assert html =~ ~r/<title[^>]*>\s*Stride blog\s/
+      refute text(html, "title") =~ "Page"
+    end
+
+    test "a middle page links both ways and names its page in the title", %{
+      conn: conn,
+      total: total
+    } do
+      html = conn |> get(~p"/blog?page=2") |> html_response(200)
+
+      assert attributes(html, "[data-blog-newer]", "href") == ["/blog"]
+      assert attributes(html, "[data-blog-newer]", "rel") == ["prev"]
+      assert attributes(html, "[data-blog-older]", "href") == ["/blog?page=3"]
+      assert text(html, "[data-blog-page-indicator]") =~ "Page 2 of #{total}"
+      assert html =~ ~r/<title[^>]*>\s*Stride blog · Page 2/
+
+      third = conn |> get(~p"/blog?page=3") |> html_response(200)
+      assert attributes(third, "[data-blog-newer]", "href") == ["/blog?page=2"]
+    end
+
+    test "the last page lists the remainder and has no Older link", %{conn: conn, total: total} do
+      html = conn |> get("/blog?page=#{total}") |> html_response(200)
+      remainder = Blog.posts() |> Enum.drop((total - 1) * 5) |> Enum.map(& &1.slug)
+
+      assert slugs(html) == remainder
+      assert none?(html, "[data-blog-older]")
+      assert attributes(html, "[data-blog-newer]", "href") == ["/blog?page=#{total - 1}"]
+      assert text(html, "[data-blog-page-indicator]") =~ "Page #{total} of #{total}"
+    end
+
+    test "invalid and out-of-range pages answer 404", %{conn: conn, total: total} do
+      for page <- [
+            "0",
+            "-1",
+            "abc",
+            "2x",
+            "",
+            "%202",
+            "1.5",
+            "#{total + 1}",
+            "99999999999999999999"
+          ] do
+        assert_not_found(conn, "/blog?page=" <> page)
+      end
+
+      assert_not_found(conn, "/blog?page[]=2")
+      assert_not_found(conn, "/blog?page[a]=2")
+    end
+
+    test "POST /blog?page=2 is not routed", %{conn: conn} do
+      assert conn |> post("/blog?page=2") |> html_response(404)
+    end
+
+    test "the flag turned off between pages answers 404 on the next page", %{conn: conn} do
+      assert conn |> get(~p"/blog?page=1") |> html_response(200)
+
+      :ok = FeatureFlags.disable_for_everyone(:blog)
+
+      assert_not_found(build_conn(), "/blog?page=2")
+    end
+
+    test "every page sends noindex", %{conn: conn, total: total} do
+      for n <- 1..total do
+        conn = get(conn, "/blog?page=#{n}")
+        assert get_resp_header(conn, "x-robots-tag") == @noindex
+      end
+    end
+
+    # The page and total keep their places in each language's word order.
+    for {locale, indicator} <- [{"ja", "9 ページ中 2 ページ目"}, {"zh", "第 2 页，共 9 页"}] do
+      test "the #{locale} indicator puts the page and total in #{locale} word order",
+           %{conn: conn, total: total} do
+        html =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get(~p"/blog?page=2")
+          |> html_response(200)
+
+        expected = String.replace(unquote(indicator), "9", Integer.to_string(total))
+        assert html |> text("[data-blog-page-indicator]") |> String.trim() == expected
+      end
+    end
+
+    for locale <- ~w(de es fr ja pt zh) do
+      test "the #{locale} page controls and title are translated", %{conn: conn} do
+        html =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get(~p"/blog?page=2")
+          |> html_response(200)
+
+        refute text(html, "[data-blog-page-indicator]") =~ "Page 2 of"
+        refute text(html, "[data-blog-newer]") =~ "Newer posts"
+        refute text(html, "[data-blog-older]") =~ "Older posts"
+        refute attributes(html, "[data-blog-pagination]", "aria-label") == ["Blog pages"]
+        refute html =~ "Stride blog · Page 2"
+        assert text(html, "[data-blog-page-indicator]") =~ "2"
+      end
     end
   end
 end

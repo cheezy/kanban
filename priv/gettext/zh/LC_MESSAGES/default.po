@@ -17132,3 +17132,28 @@ msgstr "播放视频"
 #, elixir-autogen, elixir-format
 msgid "YouTube video player"
 msgstr "YouTube 视频播放器"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Blog pages"
+msgstr "博客分页"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Newer posts"
+msgstr "较新的文章"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Older posts"
+msgstr "较早的文章"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Page %{page} of %{total}"
+msgstr "第 %{page} 页，共 %{total} 页"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Page %{page}"
+msgstr "Stride 博客 · 第 %{page} 页"

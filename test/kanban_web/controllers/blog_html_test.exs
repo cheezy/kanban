@@ -42,6 +42,19 @@ defmodule KanbanWeb.BlogHTMLTest do
     assert data |> SeoComponents.encode_json_ld() |> Jason.decode!() == data
   end
 
+  describe "index_page_path/2" do
+    test "page 1 is plain /blog and later pages carry ?page=N" do
+      assert BlogHTML.index_page_path(1) == "/blog"
+      assert BlogHTML.index_page_path(2) == "/blog?page=2"
+      assert BlogHTML.index_page_path(9) == "/blog?page=9"
+    end
+
+    test "carries further query parameters, encoded" do
+      assert BlogHTML.index_page_path(1, tag: "AI & ML") == "/blog?tag=AI+%26+ML"
+      assert BlogHTML.index_page_path(3, q: "elixir") == "/blog?q=elixir&page=3"
+    end
+  end
+
   describe "post_body/1" do
     defp body(html), do: %{html: html} |> BlogHTML.post_body() |> Phoenix.HTML.safe_to_string()
 

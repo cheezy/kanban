@@ -88,6 +88,17 @@ defmodule Kanban.BlogDocsTest do
              ~r/@slugs\b/
   end
 
+  test "Where posts live says the index pages five posts at a time (W2956)" do
+    where = section("Where posts live")
+
+    assert where =~ "five posts per page"
+    assert where =~ "`/blog?page=2`"
+    assert where =~ "answers 404"
+    assert where =~ "`KanbanWeb.Blog.paginate/3`"
+    assert {:module, KanbanWeb.Blog} = Code.ensure_loaded(KanbanWeb.Blog)
+    assert function_exported?(KanbanWeb.Blog, :paginate, 3)
+  end
+
   test "Not supported yet no longer lists YouTube or videos (W2953)" do
     [_covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
 

@@ -17176,3 +17176,28 @@ msgstr "Lire la vidéo"
 #, elixir-autogen, elixir-format
 msgid "YouTube video player"
 msgstr "Lecteur vidéo YouTube"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Blog pages"
+msgstr "Pages du blog"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Newer posts"
+msgstr "Articles plus récents"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Older posts"
+msgstr "Articles plus anciens"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Page %{page} of %{total}"
+msgstr "Page %{page} sur %{total}"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Page %{page}"
+msgstr "Blog Stride · Page %{page}"

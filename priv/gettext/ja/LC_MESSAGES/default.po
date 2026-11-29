@@ -17129,3 +17129,28 @@ msgstr "動画を再生"
 #, elixir-autogen, elixir-format
 msgid "YouTube video player"
 msgstr "YouTube動画プレーヤー"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Blog pages"
+msgstr "ブログのページ"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Newer posts"
+msgstr "新しい記事"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Older posts"
+msgstr "古い記事"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Page %{page} of %{total}"
+msgstr "%{total} ページ中 %{page} ページ目"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Page %{page}"
+msgstr "Stride ブログ · %{page} ページ目"

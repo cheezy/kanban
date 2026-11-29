@@ -19,7 +19,12 @@ Each post is one markdown file directly in
   build, drafts included, so publishing a draft can never take over another
   post's URL.
 - The index at `/blog` lists every post that is not a draft, newest `date`
-  first.
+  first, five posts per page. `/blog` is page 1 and `/blog?page=2` the next
+  five; Newer and Older links and a "Page N of M" line sit below the cards. A
+  `page` that is not a positive whole number, or is past the last page,
+  answers 404 rather than redirecting. The paging is
+  `KanbanWeb.Blog.paginate/3`, a pure function over any list, so a filtered
+  list can be paged the same way.
 
 [`KanbanWeb.Blog`](../lib/kanban_web/blog.ex) reads the directory when the app
 compiles, through `KanbanWeb.Blog.Loader`. Nothing is read from disk per
@@ -218,7 +223,8 @@ list, so most of a new post is covered without editing a test.
 150 to 160 characters, a known author, a `DateTime` date and a unique slug;
 that posts are newest first; that every `/blog/` link names a post that exists;
 and that every image a post shows exists in `priv/static/images/blog/`. The
-controller test loads every post page and checks every card on `/blog`.
+controller test loads every post page and checks every card across the
+index's pages, which it counts from the number of posts.
 
 Some things are still pinned, so adding a post or an author fails
 `mix precommit` until you update them in the same change:

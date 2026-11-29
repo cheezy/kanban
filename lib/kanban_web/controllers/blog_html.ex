@@ -23,6 +23,18 @@ defmodule KanbanWeb.BlogHTML do
   end
 
   @doc """
+  The path of index page `page`: plain `/blog` for the first page and
+  `/blog?page=N` after it. `params` are further query parameters to carry
+  along as a keyword list (a tag or a search, say); the page is added to them,
+  and `~p` encodes every value.
+  """
+  @spec index_page_path(pos_integer(), keyword()) :: String.t()
+  def index_page_path(page, params \\ [])
+  def index_page_path(1, []), do: ~p"/blog"
+  def index_page_path(1, params), do: ~p"/blog?#{params}"
+  def index_page_path(page, params), do: ~p"/blog?#{params ++ [page: page]}"
+
+  @doc """
   The rendered body of `post`, safe to output, with the label markers of its
   YouTube and video snippets (see `KanbanWeb.Blog.Shortcodes`) filled with
   text translated into the current locale. The post HTML was rendered at

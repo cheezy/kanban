@@ -56,6 +56,37 @@ defmodule KanbanWeb.Blog do
     Enum.filter(@posts, fn post -> Enum.any?(post.tags, &(String.downcase(&1) == wanted)) end)
   end
 
+  @typedoc "One page of a list, as returned by `paginate/3`."
+  @type page(entry) :: %{
+          entries: [entry],
+          page: pos_integer(),
+          total_pages: pos_integer(),
+          total_entries: non_neg_integer()
+        }
+
+  @doc """
+  Page `page` of `entries`, `per_page` at a time (five by default, as on
+  cheezyworld.ca). Pages count from 1, and an empty list still has one page,
+  with no entries, so `total_pages` is never 0.
+
+  A page past the last one returns no entries; the caller decides whether that
+  is an error by comparing `page` with `total_pages`. It is a pure function over
+  any list, so a filtered list (a tag, a search) pages the same way.
+  """
+  @spec paginate([entry], pos_integer(), pos_integer()) :: page(entry) when entry: var
+  def paginate(entries, page, per_page \\ 5)
+      when is_list(entries) and is_integer(page) and page > 0 and is_integer(per_page) and
+             per_page > 0 do
+    total_entries = length(entries)
+
+    %{
+      entries: Enum.slice(entries, (page - 1) * per_page, per_page),
+      page: page,
+      total_pages: max(1, div(total_entries + per_page - 1, per_page)),
+      total_entries: total_entries
+    }
+  end
+
   @doc """
   Looks an author up by id (see `KanbanWeb.Blog.Authors`).
   """
