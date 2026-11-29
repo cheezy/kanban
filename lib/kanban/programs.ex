@@ -224,6 +224,26 @@ defmodule Kanban.Programs do
   end
 
   @doc """
+  Removes `target` from `program`, but only while it is a member of that
+  program.
+
+  Behaves like `unassign_target/2`, except that a target in another program,
+  or in none, is `{:error, :not_found}` and nothing changes, so a form for one
+  program can never take a target out of a different one.
+  """
+  @spec unassign_target(Scope.t() | nil, Program.t(), DeliveryTarget.t()) ::
+          {:ok, DeliveryTarget.t()} | {:error, :not_found}
+  def unassign_target(scope, %Program{id: program_id}, %DeliveryTarget{id: target_id}) do
+    case fetch_removable_target(scope, target_id) do
+      {:ok, %DeliveryTarget{program_id: ^program_id} = target} when not is_nil(program_id) ->
+        clear_target(scope, target)
+
+      _not_a_member ->
+        {:error, :not_found}
+    end
+  end
+
+  @doc """
   Lists the member targets of `program` that are visible to `scope`, archived
   ones included, ordered by `target_date` then `id`.
   """
@@ -241,6 +261,20 @@ defmodule Kanban.Programs do
   def list_assignable_targets(scope, %Program{id: program_id}) do
     case get_owned_program(scope, program_id) do
       {:ok, _program} -> Queries.list_unassigned_targets(scope)
+      {:error, :not_found} -> []
+    end
+  end
+
+  @doc """
+  Lists the active targets the scoped user can see that are already in
+  another program, each with its `:program` preloaded, so a form can show
+  them as unavailable and name the program that holds them. Returns `[]` when
+  the scoped user does not own `program`.
+  """
+  @spec list_unavailable_targets(Scope.t() | nil, Program.t()) :: [DeliveryTarget.t()]
+  def list_unavailable_targets(scope, %Program{id: program_id}) do
+    case get_owned_program(scope, program_id) do
+      {:ok, _program} -> Queries.list_targets_in_other_programs(scope, program_id)
       {:error, :not_found} -> []
     end
   end

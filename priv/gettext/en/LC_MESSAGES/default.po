@@ -166,6 +166,7 @@ msgstr ""
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
 #: lib/kanban_web/live/org_live/sso.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -185,6 +186,7 @@ msgid "Are you sure you want to delete this board?"
 msgstr ""
 
 #: lib/kanban_web/live/board_live/form.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/target_live/show.html.heex
@@ -214,6 +216,7 @@ msgstr ""
 #: lib/kanban_web/live/board_live/webhook_form.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/review_live.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
@@ -227,6 +230,7 @@ msgstr ""
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
@@ -257,6 +261,7 @@ msgstr ""
 #: lib/kanban_web/live/column_live/form_component.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/user_live/settings.ex
 #, elixir-autogen, elixir-format
@@ -659,6 +664,7 @@ msgstr ""
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/sso.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/task_live/form/embed_sections.ex
 #: lib/kanban_web/live/task_live/form/guidance_sections.ex
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
@@ -7101,6 +7107,7 @@ msgstr ""
 msgid "Save Target"
 msgstr ""
 
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "Target Date"
@@ -9546,6 +9553,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: lib/kanban_web/components/bulk_action_bar.ex
+#: lib/kanban_web/live/program_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "Add"
 msgstr ""
@@ -17298,6 +17306,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: lib/kanban_web/live/board_live/index.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "New Program"
 msgstr ""
@@ -17310,4 +17319,99 @@ msgstr ""
 #: lib/kanban_web/components/programs_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Programs"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Available Targets"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not add target"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not remove target"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Create Program"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Edit Program"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "In %{program}"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Member Targets"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "No targets are available to add."
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "No targets are in this program yet."
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Only the program owner can edit this program"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Program created successfully"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Program updated successfully"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Save Program"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Save the program before adding targets"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets currently counting toward this program."
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets you can add to this program."
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "These targets are already in another program."
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Unavailable Targets"
+msgstr ""
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Use this form to manage programs and their targets."
 msgstr ""

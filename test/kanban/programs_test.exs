@@ -351,6 +351,41 @@ defmodule Kanban.ProgramsTest do
     end
   end
 
+  describe "unassign_target/3" do
+    test "the owner removes a member of the given program", %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+      target = put_member(visible_target(user, ctx.column), program)
+
+      assert {:ok, %DeliveryTarget{program_id: nil}} =
+               Programs.unassign_target(scope, program, target)
+
+      assert is_nil(Repo.get!(DeliveryTarget, target.id).program_id)
+    end
+
+    test "a target in another program the owner also owns is left alone",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+      other_program = program_fixture(user)
+      target = put_member(visible_target(user, ctx.column), other_program)
+
+      assert {:error, :not_found} = Programs.unassign_target(scope, program, target)
+      assert Repo.get!(DeliveryTarget, target.id).program_id == other_program.id
+    end
+
+    test "a target in no program, or a non-owner, is refused",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      program = program_fixture(user)
+      free = visible_target(user, ctx.column)
+      member = put_member(visible_target(user, ctx.column), program)
+      {:ok, _} = Boards.add_user_to_board(ctx.board, other_user, :modify, user)
+
+      assert {:error, :not_found} = Programs.unassign_target(scope, program, free)
+      assert {:error, :not_found} = Programs.unassign_target(ctx.other_scope, program, member)
+      assert {:error, :not_found} = Programs.unassign_target(nil, program, member)
+      assert Repo.get!(DeliveryTarget, member.id).program_id == program.id
+    end
+  end
+
   describe "list_member_targets/2 and list_assignable_targets/2" do
     test "list_member_targets returns only the members visible to the scope",
          %{scope: scope, user: user} = ctx do
@@ -384,6 +419,45 @@ defmodule Kanban.ProgramsTest do
 
       assert Programs.list_assignable_targets(ctx.other_scope, program) == []
       assert Programs.list_assignable_targets(nil, program) == []
+    end
+  end
+
+  describe "list_unavailable_targets/2" do
+    test "lists visible, active targets in other programs with their program loaded",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      program = program_fixture(user)
+      other_program = program_fixture(other_user, %{name: "Other Program"})
+
+      later =
+        put_member(
+          visible_target(other_user, ctx.column, %{target_date: ~D[2027-05-01]}),
+          other_program
+        )
+
+      sooner =
+        put_member(
+          visible_target(user, ctx.column, %{target_date: ~D[2027-01-01]}),
+          other_program
+        )
+
+      put_member(visible_target(user, ctx.column), program)
+      _free = visible_target(user, ctx.column)
+      archive!(put_member(visible_target(user, ctx.column), other_program))
+      put_member(visible_target(other_user, ctx.other_column), other_program)
+
+      unavailable = Programs.list_unavailable_targets(scope, program)
+
+      assert ids(unavailable) == [sooner.id, later.id]
+      assert Enum.all?(unavailable, &(&1.program.name == "Other Program"))
+    end
+
+    test "returns [] when the scoped user does not own the program",
+         %{user: user, other_user: other_user} = ctx do
+      program = program_fixture(user)
+      put_member(visible_target(user, ctx.column), program_fixture(other_user))
+
+      assert Programs.list_unavailable_targets(ctx.other_scope, program) == []
+      assert Programs.list_unavailable_targets(nil, program) == []
     end
   end
 

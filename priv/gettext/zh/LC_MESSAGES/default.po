@@ -166,6 +166,7 @@ msgstr "密码"
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
 #: lib/kanban_web/live/org_live/sso.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -185,6 +186,7 @@ msgid "Are you sure you want to delete this board?"
 msgstr "您确定要删除此看板吗？"
 
 #: lib/kanban_web/live/board_live/form.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/target_live/show.html.heex
@@ -214,6 +216,7 @@ msgstr "看板更新成功"
 #: lib/kanban_web/live/board_live/webhook_form.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/review_live.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
@@ -227,6 +230,7 @@ msgstr "取消"
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
@@ -257,6 +261,7 @@ msgstr "通过为看板创建列来开始。"
 #: lib/kanban_web/live/column_live/form_component.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/user_live/settings.ex
 #, elixir-autogen, elixir-format
@@ -659,6 +664,7 @@ msgstr "只读"
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/sso.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/task_live/form/embed_sections.ex
 #: lib/kanban_web/live/task_live/form/guidance_sections.ex
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
@@ -7138,6 +7144,7 @@ msgstr "只有所有者可以编辑此交付目标"
 msgid "Save Target"
 msgstr "保存交付目标"
 
+#: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "Target Date"
@@ -9569,6 +9576,7 @@ msgid_plural "%{count} selected"
 msgstr[0] "已选择 %{count} 项"
 
 #: lib/kanban_web/components/bulk_action_bar.ex
+#: lib/kanban_web/live/program_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "Add"
 msgstr "添加"
@@ -17290,6 +17298,7 @@ msgid_plural "%{count} targets"
 msgstr[0] "%{count} 个交付目标"
 
 #: lib/kanban_web/live/board_live/index.html.heex
+#: lib/kanban_web/live/program_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "New Program"
 msgstr "新建项目集"
@@ -17303,3 +17312,98 @@ msgstr "项目集"
 #, elixir-autogen, elixir-format
 msgid "Programs"
 msgstr "项目集"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Available Targets"
+msgstr "可添加的目标"
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not add target"
+msgstr "无法添加目标"
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not remove target"
+msgstr "无法移除目标"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Create Program"
+msgstr "创建项目集"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Edit Program"
+msgstr "编辑项目集"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "In %{program}"
+msgstr "属于 %{program}"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Member Targets"
+msgstr "所含目标"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "No targets are available to add."
+msgstr "没有可添加的目标。"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "No targets are in this program yet."
+msgstr "此项目集还没有目标。"
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Only the program owner can edit this program"
+msgstr "只有项目集所有者可以编辑此项目集"
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Program created successfully"
+msgstr "项目集已创建"
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Program updated successfully"
+msgstr "项目集已更新"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Save Program"
+msgstr "保存项目集"
+
+#: lib/kanban_web/live/program_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Save the program before adding targets"
+msgstr "请先保存项目集再添加目标"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets currently counting toward this program."
+msgstr "当前计入此项目集的目标。"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets you can add to this program."
+msgstr "可以添加到此项目集的目标。"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "These targets are already in another program."
+msgstr "这些目标已属于其他项目集。"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Unavailable Targets"
+msgstr "不可添加的目标"
+
+#: lib/kanban_web/live/program_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Use this form to manage programs and their targets."
+msgstr "使用此表单管理项目集及其目标。"

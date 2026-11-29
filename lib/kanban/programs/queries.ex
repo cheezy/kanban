@@ -98,6 +98,23 @@ defmodule Kanban.Programs.Queries do
   end
 
   @doc """
+  Lists the active targets visible to `scope` that are in a program other
+  than `program_id`, each with its `:program` preloaded, ordered by
+  `target_date` then `id`. These are the targets a program form shows as
+  unavailable, naming the program that holds them.
+  """
+  @spec list_targets_in_other_programs(Scope.t() | nil, integer()) :: [DeliveryTarget.t()]
+  def list_targets_in_other_programs(scope, program_id) do
+    DeliveryTarget
+    |> where([dt], not is_nil(dt.program_id) and dt.program_id != ^program_id)
+    |> where([dt], is_nil(dt.archived_at))
+    |> where([dt], dt.id in subquery(Targets.Queries.member_target_ids_query(scope)))
+    |> order_by([dt], asc: dt.target_date, asc: dt.id)
+    |> preload(:program)
+    |> Repo.all()
+  end
+
+  @doc """
   Points target `target_id` at program `program_id`, but only while the
   target is in no program or already in that one. Returns the updated target,
   or `nil` when the target is in another program (or is gone).

@@ -1,0 +1,131 @@
+<Layouts.app flash={@flash} current_scope={@current_scope}>
+  <div class="px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mb-6">
+      <.link
+        navigate={~p"/boards"}
+        class="text-[var(--ink-2)] hover:text-[var(--stride-orange)] flex items-center gap-2"
+      >
+        <.icon name="hero-arrow-left" class="w-4 h-4" />
+        {gettext("Back to boards")}
+      </.link>
+    </div>
+
+    <.header>
+      {if @live_action == :new, do: gettext("New Program"), else: gettext("Edit Program")}
+      <:subtitle>
+        {gettext("Use this form to manage programs and their targets.")}
+      </:subtitle>
+    </.header>
+
+    <div class="mt-8 max-w-4xl">
+      <.form
+        :let={f}
+        for={@form}
+        id="program-form"
+        class="max-w-2xl"
+        phx-change="validate"
+        phx-submit="save"
+      >
+        <.input field={f[:name]} type="text" label={gettext("Name")} />
+        <.input field={f[:target_date]} type="date" label={gettext("Target Date")} />
+        <.input field={f[:description]} type="textarea" label={gettext("Description")} />
+
+        <div class="mt-6 flex items-center gap-4">
+          <.button phx-disable-with={gettext("Saving...")}>
+            {if @live_action == :new, do: gettext("Create Program"), else: gettext("Save Program")}
+          </.button>
+          <.link
+            navigate={~p"/boards"}
+            class="text-sm text-[var(--ink-2)] hover:text-base-content"
+          >
+            {gettext("Cancel")}
+          </.link>
+        </div>
+      </.form>
+
+      <%= if @live_action == :edit do %>
+        <div class="mt-12 border-t border-base-300 pt-8">
+          <h2 class="text-lg font-semibold text-base-content mb-2">
+            {gettext("Member Targets")}
+          </h2>
+          <p class="text-sm text-[var(--ink-2)] mb-4">
+            {gettext("Targets currently counting toward this program.")}
+          </p>
+
+          <%= if @member_targets == [] do %>
+            <p class="text-sm text-[var(--ink-2)] mb-6" data-member-targets-empty>
+              {gettext("No targets are in this program yet.")}
+            </p>
+          <% else %>
+            <div
+              data-member-targets
+              class="mb-6"
+              style={[
+                "background: var(--surface); border: 1px solid var(--line);",
+                "border-radius: 8px; overflow: hidden;"
+              ]}
+            >
+              <ProgramTargetManageRow.program_target_manage_row
+                :for={target <- @member_targets}
+                target={target}
+                event="unassign_target"
+                label={gettext("Remove")}
+              />
+            </div>
+          <% end %>
+
+          <h2 class="text-lg font-semibold text-base-content mb-2">
+            {gettext("Available Targets")}
+          </h2>
+          <p class="text-sm text-[var(--ink-2)] mb-4">
+            {gettext("Targets you can add to this program.")}
+          </p>
+
+          <%= if @assignable_targets == [] do %>
+            <p class="text-sm text-[var(--ink-2)] mb-6" data-assignable-targets-empty>
+              {gettext("No targets are available to add.")}
+            </p>
+          <% else %>
+            <div
+              data-assignable-targets
+              class="mb-6"
+              style={[
+                "background: var(--surface); border: 1px solid var(--line);",
+                "border-radius: 8px; overflow: hidden;"
+              ]}
+            >
+              <ProgramTargetManageRow.program_target_manage_row
+                :for={target <- @assignable_targets}
+                target={target}
+                event="assign_target"
+                label={gettext("Add")}
+              />
+            </div>
+          <% end %>
+
+          <%= if @unavailable_targets != [] do %>
+            <h2 class="text-lg font-semibold text-base-content mb-2">
+              {gettext("Unavailable Targets")}
+            </h2>
+            <p class="text-sm text-[var(--ink-2)] mb-4">
+              {gettext("These targets are already in another program.")}
+            </p>
+            <div
+              data-unavailable-targets
+              style={[
+                "background: var(--surface); border: 1px solid var(--line);",
+                "border-radius: 8px; overflow: hidden;"
+              ]}
+            >
+              <ProgramTargetManageRow.program_target_manage_row
+                :for={target <- @unavailable_targets}
+                target={target}
+                note={gettext("In %{program}", program: target.program.name)}
+              />
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</Layouts.app>

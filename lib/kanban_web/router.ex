@@ -691,6 +691,11 @@ defmodule KanbanWeb.Router do
       live "/targets/archived", TargetLive.Archived, :index
       live "/targets/:id", TargetLive.Show, :show
 
+      live "/programs/new", ProgramLive.Form, :new
+      live "/programs/:id/edit", ProgramLive.Form, :edit
+      # When /programs/archived and /programs/:id are added, archived must
+      # precede :id or "archived" is captured as an id
+
       live "/agents", AgentsLive, :index
       live "/review", ReviewLive, :index
       live "/my-work", MyWorkLive, :index
