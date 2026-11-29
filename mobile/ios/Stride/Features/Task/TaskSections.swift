@@ -1,17 +1,22 @@
 import SwiftUI
 
-/// The read-only task, in order: the header, the archived notice when it was
-/// archived, the description, the acceptance criteria, the key files, the
+/// The read-only task, in order: the header, the notice that its review was
+/// already decided when a review push opened it, the archived notice when it
+/// was archived, the description, the acceptance criteria, the key files, the
 /// security considerations and the comments. The server's text is shown as
 /// plain text.
 struct TaskSections: View {
     let content: TaskDetailContent
+    var saysDecided = false
     let canOpenOnWeb: Bool
     let openOnWeb: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TaskHeader(content: content)
+            if saysDecided {
+                TaskDecidedNotice()
+            }
             if content.isArchived {
                 TaskArchivedNotice()
             }

@@ -22,6 +22,9 @@ final class NowModel {
     /// The last request failed, so what shows may be out of date.
     private(set) var lastLoadFailed = false
     private(set) var hasAnswer = false
+    /// The card a push or a widget tap opened Now on, until the screen has
+    /// scrolled to it.
+    private(set) var focusedCardID: NowCard.ID?
 
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
@@ -57,6 +60,23 @@ final class NowModel {
 
     func count(for filter: NowFilter) -> Int {
         cards.count(where: { filter.includes($0.kind) })
+    }
+
+    /// The focused card once the list shows it, which the screen scrolls to.
+    var scrollTarget: NowCard.ID? {
+        focusedCardID.flatMap { id in visibleCards.contains { $0.id == id } ? id : nil }
+    }
+
+    /// Opens the list on the card `cardID`, or at its top for nil. The filter
+    /// goes back to All, so no filter hides the card.
+    func focus(on cardID: NowCard.ID?) {
+        focusedCardID = cardID
+        if cardID != nil { filter = .all }
+    }
+
+    /// The screen has scrolled to the focused card.
+    func focusShown() {
+        focusedCardID = nil
     }
 
     /// Offline, or the server could not be reached, so actions wait.
@@ -112,6 +132,7 @@ final class NowModel {
         cards = []
         summary = NowSummary()
         filter = .all
+        focusedCardID = nil
         fetchedAt = nil
         lastLoadFailed = false
         hasAnswer = false

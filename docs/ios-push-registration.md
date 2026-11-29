@@ -105,8 +105,17 @@ section 9.4). The work is synchronous, so it ends well inside the extension's
 time limit; if iOS calls `serviceExtensionTimeWillExpire` first, the push is
 delivered as the server sent it. `PendingDelivery` holds the handler and calls
 it exactly once, whichever comes first. A silent push carries no
-`mutable-content`, so the extension never sees it. Routing the Open action to
-a screen is the next step, through the same route table as a tap.
+`mutable-content`, so the extension never sees it.
+
+## Opening a push
+
+`StrideAppDelegate` is the notification centre's delegate from launch. A tap
+on the banner and its Open action turn the push's structured keys into a
+`Route` (`Route(push:)`), and a dismissal opens nothing. The route goes
+through the same table, and the same check against the server, as a widget
+tap and a universal link, so a review that was decided since the push opens
+the read-only task saying so. [The app shell](ios-app-shell.md#taps-and-links)
+has the table.
 
 ## Seeing and testing it
 

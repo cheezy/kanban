@@ -50,7 +50,8 @@ defmodule Mix.Ios.Lessons do
   StrideKit's tests, and `:ui_test` is `StrideUITests/`.
   """
   @spec rules() :: [rule()]
-  def rules, do: text_rules() ++ design_rules() ++ swift_rules() ++ test_rules()
+  def rules,
+    do: text_rules() ++ design_rules() ++ swift_rules() ++ test_rules() ++ version_rules()
 
   defp text_rules do
     [
@@ -170,7 +171,7 @@ defmodule Mix.Ios.Lessons do
         "unchecked-sendable",
         ~r/@unchecked\s+Sendable/,
         [:app, :kit, :unit_test],
-        "Use an actor, a value type or a `Mutex`; `@unchecked Sendable` hides a race",
+        "Use an actor, a value type or an `OSAllocatedUnfairLock`; `@unchecked Sendable` hides a race",
         "swift-concurrency-pro"
       ),
       rule(
@@ -241,6 +242,27 @@ defmodule Mix.Ios.Lessons do
         "Pass a closure, not a key path, to a predicate inside `#expect`: " <>
           "`#expect(groups.allSatisfy(\\.showsEmpty))` fails to build with \"call can throw\"",
         "stride-ios, Skill review (W2809)"
+      )
+    ]
+  end
+
+  defp version_rules do
+    [
+      rule(
+        "mutex-before-ios-18",
+        ~r/\bMutex[<(]|^\s*import Synchronization\b/,
+        [:app, :kit, :unit_test, :ui_test],
+        "`Mutex` needs iOS 18 and the app targets iOS 17; " <>
+          "use `OSAllocatedUnfairLock`, or `HeardRequests` in a test",
+        "stride-ios, Skill review (W2813)"
+      ),
+      rule(
+        "wait-for-running-background",
+        ~r/\.wait\(for:\s*\.runningBackground\b/,
+        [:ui_test],
+        "The app can go on to `runningBackgroundSuspended` before the wait sees it; " <>
+          "use `app.waitToLeaveTheForeground()`",
+        "stride-ios-versions, CI's iOS 26.5 (W2813)"
       )
     ]
   end

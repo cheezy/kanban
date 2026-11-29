@@ -13,7 +13,7 @@ final class UpdateRequiredUITests: XCTestCase {
         try app.auditAccessibility()
 
         link.tap()
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 30), "The link opens outside the app")
+        XCTAssertTrue(app.waitToLeaveTheForeground(timeout: 30), "The link opens outside the app")
     }
 
     @MainActor

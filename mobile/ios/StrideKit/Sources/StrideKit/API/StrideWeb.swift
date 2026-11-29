@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pages of the Stride web app that the app opens in the browser. The Review,
-/// task and target pages are paths the app's associated domains also claim
+/// task, board, goal and target pages are paths the app's associated domains also claim
 /// (`KanbanWeb.AppLinksController.components/0`), so their links carry
 /// `web=1`, which that list keeps in the browser: without it, opening one
 /// would come straight back into the app.
@@ -36,6 +36,36 @@ public enum StrideWeb {
             .appending(path: "targets")
             .appending(path: String(id))
             .appending(queryItems: [onTheWeb])
+    }
+
+    /// The board `id`'s page on the web, for a board the app cannot show,
+    /// such as one outside the person's plan.
+    public static func board(id: Int) -> URL {
+        StrideClient.serverURL
+            .appending(path: "boards")
+            .appending(path: String(id))
+            .appending(queryItems: [onTheWeb])
+    }
+
+    /// The goal `goalID`'s page on its board on the web, for a goal the app
+    /// cannot show.
+    public static func goal(boardID: Int, goalID: Int) -> URL {
+        StrideClient.serverURL
+            .appending(path: "boards")
+            .appending(path: String(boardID))
+            .appending(path: "goals")
+            .appending(path: String(goalID))
+            .appending(queryItems: [onTheWeb])
+    }
+
+    /// `url` marked as a link the app opens on the web, for a Stride page
+    /// the app has no screen for, so a path the associated domains claim
+    /// cannot bring it straight back. Any other address is left as it is.
+    public static func onWeb(_ url: URL) -> URL {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard isStridePage(url), items.contains(onTheWeb) == false else { return url }
+
+        return url.appending(queryItems: [onTheWeb])
     }
 
     /// Marks a link the app opens on the web, which the associated domains

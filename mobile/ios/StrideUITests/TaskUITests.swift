@@ -1,7 +1,7 @@
 import XCTest
 
-/// The read-only task, which a stub sign-in opens on the Boards tab
-/// (`-StrideStubOpenTask`), since no screen links to a task yet.
+/// The read-only task, which a stub sign-in opens on the Boards tab in each
+/// of its states (`-StrideStubOpenTask`).
 final class TaskUITests: XCTestCase {
     /// An archived task shows its spec, the notice and the older-comments
     /// button, audited in both appearances. Each appearance gets a fresh
@@ -28,6 +28,24 @@ final class TaskUITests: XCTestCase {
             XCTAssertEqual(security.firstMatch.label, "Only organization admins see email addresses")
             XCTAssertTrue(app.descendants(matching: .any)["task-comment"].firstMatch.exists, "no comment")
             XCTAssertTrue(app.buttons["task-older-comments"].firstMatch.exists, "no older-comments button")
+            try app.auditAccessibility(ignoringKnownIssues)
+        }
+    }
+
+    /// A review push whose review was decided opens the task saying so above
+    /// its spec, audited in both appearances.
+    @MainActor
+    func testADecidedReviewsTaskSaysSo() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            let app = openTask("decided")
+
+            let notice = app.descendants(matching: .any)["task-decided"].firstMatch
+            XCTAssertTrue(notice.exists, "no decided notice")
+            XCTAssertEqual(notice.label, "Already decided")
+            XCTAssertFalse(app.descendants(matching: .any)["task-archived"].firstMatch.exists, "an archived notice")
             try app.auditAccessibility(ignoringKnownIssues)
         }
     }
@@ -82,7 +100,7 @@ final class TaskUITests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         addTeardownBlock { @MainActor in safari.terminate() }
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the task did not open on the web")
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the app stayed in front")
+        XCTAssertTrue(app.waitToLeaveTheForeground(), "the app stayed in front")
     }
 
     /// Opened from a mention at the largest text in German, the screen shows

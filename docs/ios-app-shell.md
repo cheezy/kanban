@@ -34,7 +34,8 @@ per tab:
 - Switching tabs keeps each tab's stack.
 - Selecting the tab already selected takes it back to its first screen.
 - `push(_:on:)` adds a screen to a tab without leaving the selected one.
-- `show(_:on:)` opens a tab on one screen, as a deep link will.
+- `show(_:on:)` opens a tab on one screen, as a push, a widget tap or a link
+  does (see [Taps and links](#taps-and-links)).
 
 A Now card's **Open backlog** button opens the Boards tab on
 `.board(id, column: .backlog)`, a board on one column. `AppRouter.show(_:on:)`
@@ -414,8 +415,70 @@ The model keeps each task in the cache under `.task(taskID:)`, the last 20
 opened, and shows the cached copy with the offline banner while offline; it
 asks again when the connection comes back. A 404 means the task is no longer
 on the person's boards: the screen says so, offers the task's page on the web
-and drops the cached copy, so it never reopens offline. A Boards card opens
-it; Goal status and push routing will open it in their own tasks.
+and drops the cached copy, so it never reopens offline. A Boards card, a Goal
+screen's task row, a push and a link open it. A target opened from a review
+push whose review was already decided sets `alreadyDecided`, and the screen
+says so above the spec (`TaskDecidedNotice`, "Already decided").
+
+## Taps and links
+
+A tap on a push or on its Open action, a widget tap and a universal link all
+open the app through one route table (design section 6.20). Each becomes a
+`Route`:
+
+- `Route(push:)` reads the string keys the server sends beside `aps`
+  (`kind`, `task_id`, `board_id`, `target_id`). A review request opens the
+  review, a released or expired claim and a failed goal hook open Now on
+  their card, a reviewed task the read-only task, a mention the task at its
+  comments, a finished goal the Goal screen, a target's change the Target
+  screen and a quiet-hours summary Now. An unknown kind, or one whose ids are
+  missing or not plain positive digits, opens Now at its top.
+- `Route(url:)` takes a widget tap, on the `stride-widget` scheme
+  (`WidgetLink`, which no other app can claim because the app does not
+  register it with iOS), and a universal link on one of the six paths in
+  [universal-links.md](universal-links.md). A task link opens its review, or
+  the task at its comments when it links to a comment (`#comment-`). Any other
+  Stride page, a path with a trailing slash or an empty segment, and a link
+  the app itself opened on the web (`web=1`) open in the browser. Another
+  site's address and any other scheme open nothing, so the app never sends
+  the browser to a page it was handed from elsewhere.
+
+`RouteResolver` then asks the server whether the route still applies before
+anything opens, and picks a `RouteDestination`:
+
+| Route | Asks | When it no longer applies |
+|---|---|---|
+| A Now card | `GET /api/me/decisions` | The task, or the goal for a failed goal hook |
+| A review | `GET /api/me/reviews/:id` | 404 from a push: the task saying it was already decided. 404 from a link: the task, as below. 403 from a link, a board whose plan does not include the app: the task's page on the web |
+| A task, from a link | `GET /api/me/tasks/:id` | Archived, gone (404) or on a board whose plan does not include the app (403): the task's page on the web |
+| A goal, from a link | `GET /api/me/goals/:id` | Gone (404) or on a board outside the plan (403): the goal's page on the web |
+| A target | `GET /api/me/targets/:id` | 404, for anyone but its owner: the Goals list after a push, Targets after a link |
+| A board | `GET /api/me/boards` | Not on the person's boards: the board's page on the web |
+
+A task from a push and a goal from a push are not asked about: their screens
+say themselves when the task or goal is gone. When a check cannot reach the
+server, the route opens its screen unchecked, which shows its own offline or
+error state. A route never approves, moves or sends anything.
+
+`AppRouter.open(_:)` runs the check and opens the destination: a review on the
+Review tab, a task or a board on Boards, a goal or a target on Agents, each
+from its tab's first screen, and Now scrolled to the card, with the filter set
+to show every kind (`NowModel.focus(on:)`, which asks for the list again when
+the card is not in it yet). It closes Settings and the notifications prompt,
+and keeps a New task draft open over the new screen. A web destination comes
+back to `RootView`, which opens it in the browser with `web=1`
+(`StrideWeb.onWeb`) so the link does not come straight back into the app. A
+check that is still on its way when the device signs out, or when a newer
+route arrives and cancels it, opens nothing.
+
+Pushes arrive through `StrideAppDelegate`, the notification centre's delegate
+from launch, which turns the banner tap and the Open action into a route and
+ignores a dismissal. Links arrive through `RootView`'s `onOpenURL`, which
+hands each to `RouteInbox.receive(url:)`: a Stride page the app has no screen
+for comes straight back, marked `web=1`, for the browser, signed in or not,
+and another site or scheme names nothing. Both hand the route to `RouteInbox`,
+which keeps the latest one until the shell is on screen, so a tap that opened the app before its sign-in finished still lands
+once the person is signed in.
 
 ## The corner buttons and the badge
 
@@ -493,12 +556,12 @@ shell then reads the fixtures in `mobile/shared/fixtures/`, so Now shows a badge
 of 4, Review lists three reviews, one of them too large to approve on a phone,
 and the avatar reads "Alex Example". `ReviewQueueModelTests` covers the queue's
 order, sizes, states, cache and live updates, and `ReviewModelTests` the review
-screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. Add `-StrideStubTarget` followed by `open`, `notOwner`, `noGoals` or `slipOnly` to open the fixtures' target on Agents once signed in (`StubTarget`): answered 404 for `notOwner`, with no goals (`FixtureAPI.targetWithNoGoals`), or at risk from its estimate alone (`FixtureAPI.targetSlippedOnly`). `TargetModelTests` covers the header, the risk box and its reasons in every locale, the progress, the goal rows, the empty line, the 404 and the owner-only rule, the cache, offline and the races, and `TargetUITests` audits the target in light and dark, opens a goal, shows the slip-only, no-goals and not-owner states, and reads German at the largest text. Add `-StrideStubGoal` followed by `open`, `empty`, `gone` or `rug` to open the fixtures' goal on Agents once signed in (`StubGoal`): with a task in every column (`FixtureAPI.goalWithEveryColumn`), with none (`FixtureAPI.goalWithNoTasks`), answered 404, or shown first and answered 404 after it, as when the goal is archived while its screen is open. `GoalModelTests` covers the header, the groups in the web's order, the empty and archived lines, each task's route, the 404 and the goal archived while open, the cache, offline and the races, and `GoalUITests` audits the goal in light and dark, checks the groups' order, opens a review and a read-only task, shows the empty and gone states and the goal going on a refresh, and reads German at the largest text. `GoalsModelTests` covers the Goals list's filters and counts, the rows in the server's order across workspaces, each row's route, Show more, the empty, offline and cached states, a failed refresh, the reconnect and the races, and `GoalsUITests` audits the list in light and dark, checks the No target and Done filters, opens a goal, shows the empty state (`-StrideStubGoals empty`) and reads German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `PromoteTests` covers what a promote sends, when the bar shows and Move and the checks can be tapped, the 100-card limit, offline, a read-only board, each refusal's notice, the selection kept or pruned across pages and on a refresh, and a stale answer, and `PromoteUITests` moves two tasks to Ready, audited in light and dark, picks every card, checks that a read-only board has no checks, and checks the bar at the end of the cards in German at the largest text. `ReviewUITests`
+screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `decided`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `decided` says its review was already decided, and `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. Add `-StrideStubTarget` followed by `open`, `notOwner`, `noGoals` or `slipOnly` to open the fixtures' target on Agents once signed in (`StubTarget`): answered 404 for `notOwner`, with no goals (`FixtureAPI.targetWithNoGoals`), or at risk from its estimate alone (`FixtureAPI.targetSlippedOnly`). `TargetModelTests` covers the header, the risk box and its reasons in every locale, the progress, the goal rows, the empty line, the 404 and the owner-only rule, the cache, offline and the races, and `TargetUITests` audits the target in light and dark, opens a goal, shows the slip-only, no-goals and not-owner states, and reads German at the largest text. Add `-StrideStubGoal` followed by `open`, `empty`, `gone` or `rug` to open the fixtures' goal on Agents once signed in (`StubGoal`): with a task in every column (`FixtureAPI.goalWithEveryColumn`), with none (`FixtureAPI.goalWithNoTasks`), answered 404, or shown first and answered 404 after it, as when the goal is archived while its screen is open. `GoalModelTests` covers the header, the groups in the web's order, the empty and archived lines, each task's route, the 404 and the goal archived while open, the cache, offline and the races, and `GoalUITests` audits the goal in light and dark, checks the groups' order, opens a review and a read-only task, shows the empty and gone states and the goal going on a refresh, and reads German at the largest text. `GoalsModelTests` covers the Goals list's filters and counts, the rows in the server's order across workspaces, each row's route, Show more, the empty, offline and cached states, a failed refresh, the reconnect and the races, and `GoalsUITests` audits the list in light and dark, checks the No target and Done filters, opens a goal, shows the empty state (`-StrideStubGoals empty`) and reads German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `PromoteTests` covers what a promote sends, when the bar shows and Move and the checks can be tapped, the 100-card limit, offline, a read-only board, each refusal's notice, the selection kept or pruned across pages and on a refresh, and a stale answer, and `PromoteUITests` moves two tasks to Ready, audited in light and dark, picks every card, checks that a read-only board has no checks, and checks the bar at the end of the cards in German at the largest text. `ReviewUITests`
 opens a review from the queue, audits it in light and dark and opens its flagged
 file. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,
 audits it in light and dark and in German at the largest text, and pages with
-Next file and a swipe. `AppRouterTests` covers the screen
+Next file and a swipe. Add `-StrideStubOpenURL` followed by an address to hand it to the app at launch, as iOS hands over a universal link (`StubOpenURL`). `RouteResolverTests` covers each push event, each web path, the paths that stay in the browser, a decided review, a cleared card, the non-owner's target, archived, gone and unreachable tasks and goals, a board outside the person's boards and the offline fallbacks; `RouteOpeningTests` covers where the router opens each destination, Now's focus, the sheets, a sign-out during the check, the inbox and the notification delegate; and `RouteUITests` opens a review and a mention's comments from a link. `AppRouterTests` covers the screen
 choice, the stacks and the badge, and `ShellUITests` opens every tab in light
 and dark, the two sheets and the German tab names at the largest text size,
 auditing each for accessibility, and hides the iPad's sidebar and brings it

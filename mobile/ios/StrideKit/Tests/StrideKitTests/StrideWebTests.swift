@@ -43,6 +43,41 @@ struct StrideWebTests {
         #expect(url.query() == "web=1")
     }
 
+    @Test("the web board opens the board's page on the Stride server, marked to stay on the web")
+    func board() {
+        let url = StrideWeb.board(id: 12)
+
+        #expect(StrideWeb.isStridePage(url))
+        #expect(url.path() == "/boards/12")
+        #expect(url.query() == "web=1")
+    }
+
+    @Test("the web goal opens the goal's page on its board on the Stride server, marked to stay on the web")
+    func goal() {
+        let url = StrideWeb.goal(boardID: 12, goalID: 61)
+
+        #expect(StrideWeb.isStridePage(url))
+        #expect(url.path() == "/boards/12/goals/61")
+        #expect(url.query() == "web=1")
+    }
+
+    @Test("a Stride page the app has no screen for is marked to stay on the web, once")
+    func onWeb() throws {
+        let page = try #require(URL(string: "https://www.stridelikeaboss.com/boards/12/settings?tab=hooks"))
+        let marked = StrideWeb.onWeb(page)
+
+        #expect(marked.path() == "/boards/12/settings")
+        #expect(marked.query() == "tab=hooks&web=1")
+        #expect(StrideWeb.onWeb(marked) == marked)
+    }
+
+    @Test("another site's address is left as it is")
+    func onWebLeavesOtherSites() throws {
+        let other = try #require(URL(string: "https://stride.example/boards/12"))
+
+        #expect(StrideWeb.onWeb(other) == other)
+    }
+
     @Test(
         "any other address is not",
         arguments: [

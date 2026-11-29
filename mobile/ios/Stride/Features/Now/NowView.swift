@@ -13,6 +13,29 @@ struct NowView: View {
     let showsCornerButtons: Bool
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list
+                .onChange(of: model.scrollTarget, initial: true) { _, cardID in
+                    guard let cardID else { return }
+
+                    proxy.scrollTo(cardID, anchor: .top)
+                    model.focusShown()
+                }
+        }
+        .background(ColorToken.bg.color)
+        .refreshable { await model.load() }
+        .sheet(item: $actions.sheet) { sheet in
+            switch sheet {
+            case .reply(let reply):
+                ReplySheet(reply: reply) { await actions.send(reply) }
+            case .attempt(let attempt):
+                HookAttemptView(attempt: attempt)
+            }
+        }
+        .toolbar(showsDetailBar ? .automatic : .hidden, for: .navigationBar)
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if showsCornerButtons {
@@ -48,17 +71,6 @@ struct NowView: View {
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(ColorToken.bg.color)
-        .refreshable { await model.load() }
-        .sheet(item: $actions.sheet) { sheet in
-            switch sheet {
-            case .reply(let reply):
-                ReplySheet(reply: reply) { await actions.send(reply) }
-            case .attempt(let attempt):
-                HookAttemptView(attempt: attempt)
-            }
-        }
-        .toolbar(showsDetailBar ? .automatic : .hidden, for: .navigationBar)
     }
 
     @ViewBuilder

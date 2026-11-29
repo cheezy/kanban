@@ -55,7 +55,12 @@ struct TaskDetailView: View {
             TaskGoneView(canOpenOnWeb: model.canOpenOnWeb, openOnWeb: openOnWeb)
         case .task:
             if let content = model.content {
-                TaskSections(content: content, canOpenOnWeb: model.canOpenOnWeb, openOnWeb: openOnWeb)
+                TaskSections(
+                    content: content,
+                    saysDecided: model.target.alreadyDecided,
+                    canOpenOnWeb: model.canOpenOnWeb,
+                    openOnWeb: openOnWeb
+                )
             }
         }
     }

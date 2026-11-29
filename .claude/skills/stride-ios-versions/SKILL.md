@@ -32,8 +32,11 @@ same task that teaches it.
   - `XCUIApplication.wait(for: .runningBackground)` after the app opened
     Safari timed out on the iPhone 17 and the iPad with Safari already in
     front: the app went on to `runningBackgroundSuspended` before the wait saw
-    `runningBackground`. Wait for `state != .runningForeground` with an
-    `XCTNSPredicateExpectation`, as `LargeChangeUITests` does.
+    `runningBackground`. Wait with `app.waitToLeaveTheForeground()` in
+    `StrideUITests/StubSignIn.swift`, which waits for `state !=
+    .runningForeground`. `TaskUITests` and `UpdateRequiredUITests` kept the
+    old wait until the iOS 27.2 iPad failed it too (W2813); `mix ios.lessons`
+    now catches it.
   - On the iPad, a tap on the sidebar toggle right after the sidebar hid went
     to the toggle that was going away, and the sidebar stayed hidden. Wait
     until the toggle `isHittable` before the second tap (`ShellUITests`).

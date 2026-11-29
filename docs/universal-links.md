@@ -44,11 +44,14 @@ and checks it against every GET route in the router, so a new route that
 one of the patterns would catch fails that test until the list excludes it.
 
 A page the app itself opens on the web, such as a review too large to approve
-on a phone, a task the app can no longer show or a target its owner edits on
-the web, would otherwise come straight back into the app. The app adds `web=1`
+on a phone, a task, goal or board the app can no longer show or a target
+its owner edits on the web, would otherwise come straight back into the app. The app adds `web=1`
 to those links (`StrideWeb` in the iOS app), and the list starts with
-`exclude` entries for `/review`, the task page and the target page that match
-that query item, so such a link stays in the browser.
+`exclude` entries for `/review`, `/agents`, any page on a board (a `*` spans
+slashes, so one entry covers the task and goal pages) and the target page that
+match that query item, so such a link stays in the browser. Every path the app
+claims needs one: without it a `web=1` link to that path would go back and
+forth between the app and iOS.
 
 The Android file has no paths. An Android app declares the paths it handles in
 the intent filters of its own manifest. This file only says which signed app

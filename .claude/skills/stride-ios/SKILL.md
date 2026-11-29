@@ -98,6 +98,8 @@ before the first review:
 - To run some tests only, name them after the options:
   `MIX_ENV=test mix ios.test --simulator <UDID> StrideUITests/ShellUITests`.
   The task has no `--only` option (W2790).
+- Ruby on this Mac fails with "Bad CPU type", so script a file edit with
+  `python3 -I`, not `ruby -e` (W2813).
 - Pass a full UDID, never a name: a name can pick a simulator the user has not
   approved (see Simulators in `stride-ios-testing`).
 - Each task runs `xcodegen generate` first. After a hand `xcodegen` or
@@ -289,6 +291,13 @@ before the first review:
       share, rather than a second `Duration.UnitsFormatStyle` (W2809). It
       rounds its one unit, so 90 minutes reads "2h", not "1h": pick a test's
       times away from the half (70 minutes for "1h").
+    - Two overloads of one name whose argument enums share a case name make
+      every call with that case ambiguous: `open(_: RouteDestination)` beside
+      `open(_: NowDestination)` failed `NowCardTests` with "ambiguous use of
+      'web'". Give the new one a label (`open(destination:)`) (W2813).
+    - `Mutex` needs iOS 18 and the app targets iOS 17: use
+      `OSAllocatedUnfairLock`, or `HeardRequests` to record requests in a
+      test. `mix ios.lessons` checks it (W2813).
     - Never nest `#require` inside another `#require`: the build fails with
       "recursive expansion of macro" (inside `#expect` it compiles). Bind the
       inner value first (W2797).
@@ -316,7 +325,10 @@ before the first review:
   `canOpenOnWeb: model.webTaskURL != nil` and a scroll guard on
   `model.state == .task` in `.task(id:)` both failed W2802's pitfall. Give the
   model the Bool or the target (`canOpenOnWeb`, `pendingScroll`) and test it;
-  the view only reads it.
+  the view only reads it. A system callback in a view (`onOpenURL`) only hands
+  its value to a model and acts on the answer: W2813's `RootView` switched on
+  `Route(url:)` and was the review's critical finding, now
+  `RouteInbox.receive(url:)`, which returns the page to open.
 - Each edge case the task names needs a test that shows it on the screen, not
   only in the model: W2802's "Long descriptions" and the empty lines each
   needed a stub state (`bare`) and a UI test, and a model test alone was

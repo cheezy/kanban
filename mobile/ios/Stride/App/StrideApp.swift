@@ -36,13 +36,30 @@ struct StrideApp: App {
         return PushRegistration(api: api, environment: environment, memory: DefaultsPushTokenMemory())
     }()
 
+    /// The routes of the notifications, widget taps and links the person
+    /// opens, which the shell opens once it shows.
+    static let routes = RouteInbox()
+
     @UIApplicationDelegateAdaptor(StrideAppDelegate.self) private var delegate
     @State private var signIn = SignInModel.atLaunch()
     @State private var router = AppRouter.atLaunch()
 
+    init() {
+        #if DEBUG
+        if
+            StubSignIn(arguments: ProcessInfo.processInfo.arguments) != nil,
+            let url = StubOpenURL.url(arguments: ProcessInfo.processInfo.arguments)
+        {
+            // Before the window there is no browser to open a page in, so a
+            // page the app cannot show opens nothing here.
+            _ = Self.routes.receive(url: url)
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            RootView(update: Self.update, signIn: signIn, router: router)
+            RootView(update: Self.update, signIn: signIn, router: router, routes: Self.routes)
                 .task {
                     // After a failure every read stays nil, and the next launch or
                     // sign-in tries again.

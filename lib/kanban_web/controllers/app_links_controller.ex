@@ -76,15 +76,18 @@ defmodule KanbanWeb.AppLinksController do
   @doc """
   The ordered `components` of the Apple file: each entry is a path pattern,
   and an entry with `exclude: true` keeps the links it matches in the browser.
-  The first three keep a link the app itself opens on the web, which carries
-  `web=1`, in the browser, so it never comes back into the app: a review, a
-  task and a target.
+  The first four keep a link the app itself opens on the web, which carries
+  `web=1`, in the browser, so it never comes back into the app: a review, the
+  agents page, any page on a board (a `*` spans slashes, so its tasks and goals
+  too) and a target. Every path the app claims below needs one, or a `web=1`
+  link to it would go back and forth between the app and iOS.
   """
   @spec components() :: [map()]
   def components do
     [
       %{"/" => "/review", "?" => %{"web" => "1"}, "exclude" => true},
-      %{"/" => "/boards/?*/tasks/?*/edit", "?" => %{"web" => "1"}, "exclude" => true},
+      %{"/" => "/agents", "?" => %{"web" => "1"}, "exclude" => true},
+      %{"/" => "/boards/?*", "?" => %{"web" => "1"}, "exclude" => true},
       %{"/" => "/targets/?*", "?" => %{"web" => "1"}, "exclude" => true},
       %{"/" => "/review"},
       %{"/" => "/agents"},

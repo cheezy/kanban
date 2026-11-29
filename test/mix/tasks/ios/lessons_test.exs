@@ -67,7 +67,11 @@ defmodule Mix.Tasks.Ios.LessonsTest do
     {"await-try", @app, ~S|let page = await try api.page()|},
     {"expect-key-path-predicate", @unit, ~S|#expect(content.groups.allSatisfy(\.showsEmpty))|},
     {"expect-key-path-predicate", @kit_unit,
-     ~S|let row = try #require(rows.first(where: \.isOpen))|}
+     ~S|let row = try #require(rows.first(where: \.isOpen))|},
+    {"mutex-before-ios-18", @unit, ~S|let sent = Mutex<[String]>([])|},
+    {"mutex-before-ios-18", @kit, ~S|import Synchronization|},
+    {"wait-for-running-background", @ui,
+     ~S|XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))|}
   ]
 
   for {{id, path, line}, index} <- Enum.with_index(@broken) do
@@ -105,7 +109,10 @@ defmodule Mix.Tasks.Ios.LessonsTest do
     {@unit, ~S|let first = try #require(model.cards.first)|},
     {@unit, ~S|try await model.load()|},
     {@unit, ~S|#expect(content.groups.allSatisfy { $0.showsEmpty })|},
-    {@unit, ~S|let open = rows.filter(\.isOpen)|}
+    {@unit, ~S|let open = rows.filter(\.isOpen)|},
+    {@unit, ~S|let asked = OSAllocatedUnfairLock(initialState: false)|},
+    {@app, ~S|let lock = MutexBox(value: 0)|},
+    {@ui, ~S|XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30))|}
   ]
 
   for {{path, line}, index} <- Enum.with_index(@kept) do

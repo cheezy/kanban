@@ -197,10 +197,16 @@ same task that teaches it.
   `StrideWeb.task(boardID:taskID:)` (`/boards/:id/tasks/:id/edit`), are paths
   the app's associated domains also claim (`KanbanWeb.AppLinksController.components/0`).
   `openURL` on a path the app claims hands the link back to the app, not
-  Safari, so both carry `web=1` (`StrideWeb.onTheWeb`) and the AASA
-  components start with `exclude` entries for those two paths with
-  `"?": {"web": "1"}`. Keep a new web page the app opens out of the app the
-  same way, with a test in `app_links_controller_test.exs`. The Simulator
+  Safari, so both carry `web=1` (`StrideWeb.onWeb`) and the AASA
+  components start with `exclude` entries with `"?": {"web": "1"}` for
+  `/review`, `/agents`, `/boards/?*` and `/targets/?*`: every claimed path
+  needs one, or a `web=1` link to it (which `onWeb` leaves as it is) goes
+  back and forth between the app and iOS; W2813's review found `/agents`
+  missing. A `*` spans slashes, so the board entry also covers its task and
+  goal pages; W2813 dropped separate task and goal entries after a break-it
+  showed them redundant. Keep a new
+  web page the app opens out of the app the same way, with a test in
+  `app_links_controller_test.exs`. The Simulator
   cannot prove it, since universal links need the deployed site; check it on
   a device once the server is deployed (W2802).
 - A read-only task (`AppRoute.task(TaskTarget)`) carries the board id with the
@@ -431,3 +437,14 @@ same task that teaches it.
 - A JSON `true` bridges to an `NSNumber` that `as? Int` reads as 1; refuse a
   Boolean with `CFGetTypeID(n) != CFBooleanGetTypeID()` before taking a count
   from a push (`NotificationPayload`, W2812).
+
+- A tapped push, a widget tap and a link become a `Route` and open only after
+  `RouteResolver` asks the server whether they still apply. Ask with the
+  endpoint whose 404 means "not for this person" (`getMyReview` for a pending
+  review, `getMyTarget` for an owned target): a review push whose review was
+  decided opens the read-only task with `alreadyDecided`, while a link to it
+  opens the task as any task link does, and a check that cannot reach the
+  server opens the screen unchecked. `AppRouter.open(_:)` compares the session
+  after the check's `await`, so a check that outlives a sign-out opens nothing;
+  `RouteOpeningTests.routeAfterSignOut` holds the check with a semaphore in
+  `isOffline` (W2813).

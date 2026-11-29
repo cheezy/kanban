@@ -131,9 +131,19 @@ final class AppRouter {
     /// Opens the Goals side of the Agents tab from its first screen, for a
     /// target the server will not show the person, or a goal that is gone.
     func showGoals() {
+        show(.goals)
+    }
+
+    /// Opens the Targets side of the Agents tab from its first screen, for a
+    /// link to a target the person does not own.
+    func showTargets() {
+        show(.targets)
+    }
+
+    private func show(_ side: AgentsSide) {
         selectedTab = .agents
         paths[.agents] = []
-        agents.side = .goals
+        agents.side = side
     }
 
     /// The model for one review file's screen, on the same API and cache.
@@ -208,6 +218,49 @@ final class AppRouter {
         case .web(let url):
             return url
         }
+    }
+
+    // MARK: Routes
+
+    /// Opens what a push, a widget tap or a link asked for, once the server
+    /// has said whether it still applies, and returns the address of a web
+    /// page for the caller to open. Nothing opens when a sign-out came
+    /// first or the caller was cancelled.
+    func open(_ route: Route) async -> URL? {
+        let asked = session
+        let destination = await RouteResolver(api: api).destination(for: route)
+        guard asked == session, !Task.isCancelled else { return nil }
+
+        return open(destination: destination)
+    }
+
+    /// Opens `destination` from its tab's first screen. A corner button's
+    /// sheet closes so the screen shows, except New task, which keeps the
+    /// person's draft.
+    func open(destination: RouteDestination) -> URL? {
+        if sheet != .newTask { sheet = nil }
+        switch destination {
+        case .now(let cardID):
+            selectedTab = .now
+            paths[.now] = []
+            now.focus(on: cardID)
+            // The list may not hold the card yet when the push came while
+            // the app was away.
+            if let cardID, !now.cards.contains(where: { $0.id == cardID }) {
+                let now = now
+                Task { await now.load() }
+            }
+        case .screen(let route, let tab):
+            show(route, on: tab)
+        case .tab(let tab):
+            selectedTab = tab
+            paths[tab] = []
+        case .agents(let side):
+            show(side)
+        case .web(let url):
+            return StrideWeb.onWeb(url)
+        }
+        return nil
     }
 
     func showNewTask() {

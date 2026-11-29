@@ -165,12 +165,13 @@ defmodule KanbanWeb.AppLinksControllerTest do
       configure(full_config())
       components = served_components()
 
-      for link <- ~w(/review?task=9&web=1 /boards/7/tasks/9/edit?web=1 /targets/3?web=1) do
+      for link <-
+            ~w(/review?task=9&web=1 /agents?web=1 /boards/7/tasks/9/edit?web=1 /boards/7/goals/9?web=1 /boards/7?web=1 /targets/3?web=1) do
         refute opens_app?(components, link), "expected #{link} to stay in the browser"
       end
 
       for link <-
-            ~w(/review?task=9 /review?web=0 /boards/7/tasks/9/edit?web= /targets/3 /targets/3?web=0) do
+            ~w(/review?task=9 /review?web=0 /agents?web=0 /boards/7/tasks/9/edit?web= /boards/7/goals/9?web=0 /boards/7 /targets/3 /targets/3?web=0) do
         assert opens_app?(components, link), "expected #{link} to open the app"
       end
     end
