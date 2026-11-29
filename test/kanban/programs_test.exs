@@ -403,6 +403,30 @@ defmodule Kanban.ProgramsTest do
       assert ids(Programs.list_member_targets(scope, program)) == [sooner.id, later.id]
     end
 
+    test "list_removable_member_targets lists every member for the owner, seen or not",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+
+      later =
+        put_member(visible_target(user, ctx.column, %{target_date: ~D[2027-05-01]}), program)
+
+      sooner =
+        put_member(visible_target(user, ctx.column, %{target_date: ~D[2027-01-01]}), program)
+
+      hidden =
+        ctx.other_user
+        |> visible_target(ctx.other_column, %{target_date: ~D[2027-03-01]})
+        |> put_member(program)
+
+      _outside = visible_target(user, ctx.column)
+
+      assert scope |> Programs.list_removable_member_targets(program) |> ids() ==
+               [sooner.id, hidden.id, later.id]
+
+      assert Programs.list_removable_member_targets(ctx.other_scope, program) == []
+      assert Programs.list_removable_member_targets(nil, program) == []
+    end
+
     test "list_assignable_targets lists visible, active targets in no program",
          %{scope: scope, user: user, other_user: other_user} = ctx do
       program = program_fixture(user)
@@ -480,8 +504,10 @@ defmodule Kanban.ProgramsTest do
       assert {:error, :not_found} = Programs.archive_program(scope, -1)
       assert is_nil(Repo.reload!(program).archived_at)
 
-      assert {:ok, %Program{archived_at: %DateTime{}}} =
+      assert {:ok, %Program{archived_at: %DateTime{}, last_notified_status: "complete"}} =
                Programs.archive_program(scope, program.id)
+
+      assert %DateTime{microsecond: {0, 0}} = Repo.reload!(program).status_changed_at
 
       assert ids(Programs.list_archived_programs(scope)) == [program.id]
     end

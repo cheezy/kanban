@@ -158,7 +158,7 @@ defmodule KanbanWeb.ProgramLive.Form do
     scope = socket.assigns.current_scope
 
     socket
-    |> assign(:member_targets, Programs.list_member_targets(scope, program))
+    |> assign(:member_targets, Programs.list_removable_member_targets(scope, program))
     |> assign(:assignable_targets, Programs.list_assignable_targets(scope, program))
     |> assign(:unavailable_targets, Programs.list_unavailable_targets(scope, program))
   end

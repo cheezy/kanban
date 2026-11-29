@@ -175,6 +175,26 @@ defmodule KanbanWeb.ProgramLive.FormTest do
       assert member_ids(user, program) == []
     end
 
+    test "a member the owner can no longer see is still listed and can be removed",
+         %{conn: conn, program: program} do
+      stranger = user_fixture()
+      stranger_column = stranger |> board_fixture() |> column_fixture()
+
+      stranded =
+        put_member(visible_target(stranger, stranger_column, %{name: "Stranded"}), program)
+
+      {:ok, form_live, html} = live(conn, ~p"/programs/#{program}/edit")
+      assert html =~ "Stranded"
+      assert has_element?(form_live, "[data-member-targets] #{row(stranded.id)}")
+
+      form_live
+      |> element("[data-member-targets] #{row(stranded.id)} button", "Remove")
+      |> render_click()
+
+      refute has_element?(form_live, "[data-member-targets]")
+      assert is_nil(Repo.get!(DeliveryTarget, stranded.id).program_id)
+    end
+
     test "a target in another program is shown unavailable and cannot be added",
          %{conn: conn, user: user, column: column, program: program} do
       other_program = program_fixture(user_fixture(), %{name: "Someone Else's"})

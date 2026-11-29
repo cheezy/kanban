@@ -40,6 +40,27 @@ defmodule Kanban.Programs.StatusWatermarkTest do
     end
   end
 
+  describe "list_active_programs_owned_by/2" do
+    test "lists the owner's active programs outside the given ids, by id" do
+      owner = user_fixture()
+      listed = program_fixture(owner)
+      first = program_fixture(owner)
+      second = program_fixture(owner)
+      program_fixture(user_fixture())
+
+      {:ok, _} =
+        owner
+        |> program_fixture()
+        |> Program.archive_changeset(%{archived_at: DateTime.utc_now()})
+        |> Repo.update()
+
+      ids = owner |> Programs.list_active_programs_owned_by([listed.id]) |> Enum.map(& &1.id)
+
+      assert ids == [first.id, second.id]
+      assert Programs.list_active_programs_owned_by(owner, [listed.id, first.id, second.id]) == []
+    end
+  end
+
   describe "record_observed_status/3" do
     setup do
       %{program: program_fixture(user_fixture())}

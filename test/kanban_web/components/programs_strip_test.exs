@@ -14,7 +14,7 @@ defmodule KanbanWeb.ProgramsStripTest do
   defp entry(overrides \\ %{}) do
     Map.merge(
       %{
-        program: %{id: 7, name: "Platform 2027", target_date: ~D[2026-12-31]},
+        program: %{id: 7, name: "Platform 2027", target_date: ~D[2026-12-31], owner_id: 1},
         status: :on_track,
         completed: 12,
         total: 20,
@@ -26,11 +26,11 @@ defmodule KanbanWeb.ProgramsStripTest do
     )
   end
 
-  defp render_programs(programs) do
-    assigns = %{programs: programs}
+  defp render_programs(programs, viewer_id \\ 1) do
+    assigns = %{programs: programs, viewer_id: viewer_id}
 
     rendered_to_string(~H"""
-    <ProgramsStrip.programs_strip programs={@programs} />
+    <ProgramsStrip.programs_strip programs={@programs} viewer_id={@viewer_id} />
     """)
   end
 
@@ -118,6 +118,32 @@ defmodule KanbanWeb.ProgramsStripTest do
 
     test "never de-emphasizes text with opacity" do
       refute render_programs([entry()]) =~ "opacity"
+    end
+  end
+
+  describe "programs_strip/1 — owner-only link" do
+    test "the owner's card links to the program page" do
+      html = render_programs([entry()], 1)
+
+      assert html =~ ~s(href="/programs/7")
+      refute html =~ "data-program-card-readonly"
+    end
+
+    test "a card for a program someone else owns is plain text with the same values" do
+      html = render_programs([entry()], 2)
+
+      assert html =~ "data-program-card-readonly"
+      refute html =~ ~s(href="/programs/7")
+      assert html =~ "Platform 2027"
+      assert html =~ ~r/12\/20 \(60%\)/
+      assert html =~ "border-left: 5px solid var(--st-ready);"
+    end
+
+    test "with no viewer no card links" do
+      html = render_programs([entry()], nil)
+
+      assert html =~ "data-program-card-readonly"
+      refute html =~ "href="
     end
   end
 

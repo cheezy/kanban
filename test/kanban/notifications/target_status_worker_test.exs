@@ -321,6 +321,40 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
       assert program_watermark(program) == nil
     end
 
+    test "archiving records complete, so a slip after unarchiving notifies again", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+      sweep(@at_risk_now)
+      assert [_at_risk] = program_rows()
+
+      set_program_goals_status(program, :completed)
+      scope = Scope.for_user(ctx.owner)
+      assert {:ok, _} = Programs.archive_program(scope, program.id)
+      assert program_watermark(program) == "complete"
+
+      set_program_goals_status(program, :open)
+      assert {:ok, _} = Programs.unarchive_program(scope, program.id)
+      sweep(DateTime.add(@at_risk_now, 3600))
+
+      assert [_, %Notification{metadata: %{"status" => "at_risk"}}] = program_rows()
+    end
+
+    test "an emptied program is recorded on_track, so a slip after refilling notifies", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+      [target] = DeliveryTarget |> where(program_id: ^program.id) |> Repo.all()
+      sweep(@missed_now)
+      assert [_missed] = program_rows()
+
+      DeliveryTarget |> where(id: ^target.id) |> Repo.update_all(set: [program_id: nil])
+      sweep(DateTime.add(@missed_now, 3600))
+      assert program_watermark(program) == "on_track"
+      assert [_missed] = program_rows()
+
+      put_in_program(target, program)
+      sweep(DateTime.add(@missed_now, 7200))
+
+      assert [_, %Notification{metadata: %{"status" => "missed"}}] = program_rows()
+    end
+
     test "only the program owner is notified, never member target owners", ctx do
       colleague = user_fixture()
       {:ok, _} = Boards.add_user_to_board(ctx.board, colleague, :modify, ctx.owner)
@@ -347,9 +381,11 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
 
       program = program_with_open_goal(ctx.owner, colleague_doing)
 
+      # The owner sees no goal, so the program reads :on_track (no goals yet),
+      # never the :missed the hidden goal would give it.
       assert :ok = sweep(@missed_now)
       assert program_rows() == []
-      assert program_watermark(program) == nil
+      assert program_watermark(program) == "on_track"
     end
 
     test "goals on boards the owner cannot access never feed the status", ctx do
@@ -359,9 +395,11 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
 
       program = program_with_open_goal(ctx.owner, stranger_doing)
 
+      # The owner sees no goal, so the program reads :on_track (no goals yet),
+      # never the :missed the hidden goal would give it.
       assert :ok = sweep(@missed_now)
       assert program_rows() == []
-      assert program_watermark(program) == nil
+      assert program_watermark(program) == "on_track"
     end
 
     test "a program whose owner turned notifications off is recorded but not delivered",
@@ -397,6 +435,14 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
 
   defp put_in_program(target, program) do
     DeliveryTarget |> where(id: ^target.id) |> Repo.update_all(set: [program_id: program.id])
+  end
+
+  defp set_program_goals_status(program, status) do
+    target_ids = DeliveryTarget |> where(program_id: ^program.id) |> select([t], t.id)
+
+    Kanban.Tasks.Task
+    |> where([t], t.target_id in subquery(target_ids))
+    |> Repo.update_all(set: [status: status])
   end
 
   defp set_program_date(program, date) do

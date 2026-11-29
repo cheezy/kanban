@@ -21,7 +21,12 @@ defmodule Kanban.Notifications.TargetStatusWorker do
   `Kanban.Programs.list_programs_with_status/2` under their own scope,
   compared with the program's own watermark (`Kanban.Programs.StatusWatermark`)
   and notified with `:program_status_changed`. Only the program's owner is
-  told, never the owners of its member targets.
+  told, never the owners of its member targets. An active program the owner
+  owns but that the list leaves out, because none of its member targets has a
+  goal the owner can see, has no goals to measure, so it is observed as
+  `:on_track`, the status `Kanban.Targets.Status.derive/4` gives a program
+  with no goals. That records silently, so its watermark never stays frozen
+  at an old alert and a slip after its targets come back notifies again.
 
   The watermark is recorded before notifying, with a compare-and-set, so two
   overlapping sweeps notify about a change once. A notification that fails
@@ -79,6 +84,7 @@ defmodule Kanban.Notifications.TargetStatusWorker do
       |> list_with_status(kind, now)
       |> Enum.map(&{Map.fetch!(&1, kind), &1.status})
       |> Enum.filter(fn {record, _status} -> record.owner_id == owner.id end)
+      |> with_unlisted(kind, owner)
       |> Enum.count(&(observe(kind, &1, now) == :notified))
     else
       0
@@ -91,6 +97,22 @@ defmodule Kanban.Notifications.TargetStatusWorker do
 
       0
   end
+
+  # The owner's active programs the scoped list left out, observed as having
+  # no goals (:on_track). Targets need no counterpart: a target with no
+  # visible goal is not swept, and its watermark is the targets' concern.
+  defp with_unlisted(observed, :program, owner) do
+    listed_ids = Enum.map(observed, fn {program, _status} -> program.id end)
+
+    unlisted =
+      owner
+      |> Programs.list_active_programs_owned_by(listed_ids)
+      |> Enum.map(&{&1, :on_track})
+
+    observed ++ unlisted
+  end
+
+  defp with_unlisted(observed, :target, _owner), do: observed
 
   defp list_with_status(scope, :target, now), do: Targets.list_targets_with_status(scope, now)
   defp list_with_status(scope, :program, now), do: Programs.list_programs_with_status(scope, now)

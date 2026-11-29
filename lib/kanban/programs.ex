@@ -254,6 +254,21 @@ defmodule Kanban.Programs do
   end
 
   @doc """
+  Lists every member target of `program` for its owner, ordered by
+  `target_date` then `id`, including members the owner can no longer see
+  (their goals were moved, deleted or are on a board the owner left), so the
+  edit form can always offer to remove them. Returns `[]` when the scoped user
+  does not own the program.
+  """
+  @spec list_removable_member_targets(Scope.t() | nil, Program.t()) :: [DeliveryTarget.t()]
+  def list_removable_member_targets(scope, %Program{id: program_id}) do
+    case get_owned_program(scope, program_id) do
+      {:ok, program} -> Queries.list_all_member_targets(program)
+      {:error, :not_found} -> []
+    end
+  end
+
+  @doc """
   Lists the targets the scoped user could add to `program`: active targets
   they can see that are in no program, whoever owns them. Returns `[]` when
   the scoped user does not own the program.
@@ -365,8 +380,15 @@ defmodule Kanban.Programs do
 
     case Progress.derive_program_status(scope, program, members, DateTime.to_date(now)) do
       :complete ->
+        # The watermark records :complete too, as a sweep would, so a program
+        # archived between sweeps never keeps an old alert that would swallow
+        # the next slip after it is unarchived.
         program
         |> Program.archive_changeset(%{archived_at: now})
+        |> Program.status_changeset(%{
+          last_notified_status: "complete",
+          status_changed_at: DateTime.truncate(now, :second)
+        })
         |> Repo.update()
 
       _status ->
@@ -397,6 +419,12 @@ defmodule Kanban.Programs do
   `Kanban.Programs.StatusWatermark.list_active_program_owners/0`.
   """
   defdelegate list_active_program_owners(), to: StatusWatermark
+
+  @doc """
+  An owner's active programs outside `except_ids`, for the status sweeper
+  only. See `Kanban.Programs.StatusWatermark.list_active_programs_owned_by/2`.
+  """
+  defdelegate list_active_programs_owned_by(owner, except_ids), to: StatusWatermark
 
   @doc """
   Records the status the status sweeper observed for a program. See

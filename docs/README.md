@@ -32,6 +32,7 @@ read Organizations and Workspaces, the first entry under Organization admins.
 - [Task Form Field Visibility](TASK-FORM-FIELD-VISIBILITY.md) — Which fields the task form shows and how a board owner turns optional fields on or off.
 - [Webhooks and Slack](webhooks.md) — Send a board's task events to your own systems or a Slack or Discord channel, and verify webhook signatures.
 - [Two-Factor Authentication](TWO-FACTOR-AUTHENTICATION.md) — Add a second sign-in factor to your account.
+- [Programs](programs.md) — Group delivery targets into a program with one date, a pooled status and estimate, and where programs show on the web, in email and in the API.
 - [The Stride Mobile Apps](mobile-apps.md) — Coming soon: what the iPhone, iPad and Android apps will do, signing in, notifications and quiet hours, reviewing on a phone, the status screens, devices and the Organization plan.
 
 ## AI agent integrators

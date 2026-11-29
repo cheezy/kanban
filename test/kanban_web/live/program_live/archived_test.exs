@@ -96,16 +96,30 @@ defmodule KanbanWeb.ProgramLive.ArchivedTest do
       assert is_nil(Repo.get!(Program, program.id).archived_at)
     end
 
-    test "a non-owner who can see the program gets the not-found flash and keeps the row",
+    test "a non-owner who can see the program gets a plain row with no link and no Unarchive",
+         %{conn: conn, column: column} do
+      other = user_fixture()
+      program = archived_program(other, column, %{name: "Colleague Program"})
+
+      {:ok, live, html} = live(conn, ~p"/programs/archived")
+
+      row = ~s([data-program-id="#{program.id}"])
+      assert html =~ "Colleague Program"
+      assert has_element?(live, "#{row} [data-archived-program-summary]")
+      refute has_element?(live, "#{row} [data-archived-program-link]")
+      refute has_element?(live, "#{row} [data-unarchive-program]")
+      refute html =~ ~s(href="/programs/#{program.id}")
+    end
+
+    test "a non-owner who sends unarchive anyway gets the not-found flash and keeps the row",
          %{conn: conn, column: column} do
       other = user_fixture()
       program = archived_program(other, column, %{name: "Colleague Program"})
 
       {:ok, live, _html} = live(conn, ~p"/programs/archived")
 
-      assert live
-             |> element(~s([data-program-id="#{program.id}"] [data-unarchive-program]))
-             |> render_click() =~ "Program not found"
+      assert render_hook(live, "unarchive", %{"id" => to_string(program.id)}) =~
+               "Program not found"
 
       assert has_element?(live, ~s([data-program-id="#{program.id}"]))
       assert %DateTime{} = Repo.get!(Program, program.id).archived_at

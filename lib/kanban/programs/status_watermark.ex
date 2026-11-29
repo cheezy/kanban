@@ -11,7 +11,8 @@ defmodule Kanban.Programs.StatusWatermark do
   only the sweeper reads `last_notified_status`.
 
   Exposed through the `Kanban.Programs` facade via `defdelegate` for
-  `list_active_program_owners/0` and `record_observed_status/3`.
+  `list_active_program_owners/0`, `list_active_programs_owned_by/2` and
+  `record_observed_status/3`.
   """
 
   import Ecto.Query, warn: false
@@ -35,6 +36,21 @@ defmodule Kanban.Programs.StatusWatermark do
     User
     |> where([u], u.id in subquery(owner_ids))
     |> order_by([u], asc: u.id)
+    |> Repo.all()
+  end
+
+  @doc """
+  Returns the active programs `owner` owns whose ids are not in
+  `except_ids`, ordered by id. The sweeper passes the ids its scoped list
+  already covered, so what is left is every owned program with no member goal
+  the owner can see. Reads without a scope, so it is for the sweeper only.
+  """
+  @spec list_active_programs_owned_by(User.t(), [integer()]) :: [Program.t()]
+  def list_active_programs_owned_by(%User{id: owner_id}, except_ids) when is_list(except_ids) do
+    Program
+    |> where([p], p.owner_id == ^owner_id and is_nil(p.archived_at))
+    |> where([p], p.id not in ^except_ids)
+    |> order_by([p], asc: p.id)
     |> Repo.all()
   end
 

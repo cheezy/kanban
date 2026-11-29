@@ -29,6 +29,7 @@ defmodule Kanban.Accounts.AccountDeletion do
 
     1. revokes the open invitations the user sent, archives the delivery
        targets they own (nobody else could ever edit or archive them),
+       deletes the programs they own (which frees their member targets),
        returns their claimed tasks to Ready (`Kanban.Tasks.ClaimRelease`), so
        no task stays locked in Doing until its claim expires, and disables
        the webhook endpoints they created on boards that outlive them
@@ -71,6 +72,7 @@ defmodule Kanban.Accounts.AccountDeletion do
   alias Kanban.Organizations.MembershipWrites
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
+  alias Kanban.Programs.Program
   alias Kanban.RateLimit
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
@@ -281,6 +283,7 @@ defmodule Kanban.Accounts.AccountDeletion do
   defp settle_work_in_flight(user) do
     revoke_sent_invitations(user)
     archive_owned_targets(user)
+    delete_owned_programs(user)
     ClaimRelease.release(user.id, :all)
     Webhooks.pause_creator_endpoints(user.id, :all)
     :ok
@@ -424,6 +427,15 @@ defmodule Kanban.Accounts.AccountDeletion do
   defp archive_owned_targets(%User{id: user_id}) do
     from(t in DeliveryTarget, where: t.owner_id == ^user_id and is_nil(t.archived_at))
     |> Repo.update_all(set: [archived_at: DateTime.utc_now()])
+  end
+
+  # Before the user row goes: its foreign key would nilify owner_id, leaving a
+  # program nobody could edit, archive or empty, holding other people's
+  # targets so no other program could take them. Deleting it nilifies each
+  # member target's program_id, which frees them.
+  defp delete_owned_programs(%User{id: user_id}) do
+    from(p in Program, where: p.owner_id == ^user_id)
+    |> Repo.delete_all()
   end
 
   # RETURNING, so a session token issued while the password was being checked

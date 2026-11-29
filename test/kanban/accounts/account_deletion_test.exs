@@ -6,6 +6,7 @@ defmodule Kanban.Accounts.AccountDeletionTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.ProgramsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
@@ -23,6 +24,7 @@ defmodule Kanban.Accounts.AccountDeletionTest do
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns.Column
   alias Kanban.Organizations.OrganizationMember
+  alias Kanban.Programs.Program
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
@@ -584,6 +586,29 @@ defmodule Kanban.Accounts.AccountDeletionTest do
 
       assert %DeliveryTarget{archived_at: nil} = Repo.get!(DeliveryTarget, theirs.id)
       assert Repo.get!(DeliveryTarget, old.id).archived_at == archived_at
+    end
+
+    test "deletes the programs they own, freeing other people's member targets" do
+      user = user_fixture()
+      other = user_fixture()
+      date = Date.add(Date.utc_today(), 30)
+
+      mine = program_fixture(user, %{name: "Mine"})
+      theirs = program_fixture(other, %{name: "Theirs"})
+
+      {:ok, member} =
+        other |> Scope.for_user() |> Targets.create_target(%{name: "Member", target_date: date})
+
+      member |> Ecto.Changeset.change(program_id: mine.id) |> Repo.update!()
+
+      assert {:ok, _} = delete(user)
+
+      refute Repo.get(Program, mine.id)
+      assert %Program{owner_id: owner_id} = Repo.get!(Program, theirs.id)
+      assert owner_id == other.id
+
+      assert %DeliveryTarget{program_id: nil, archived_at: nil} =
+               Repo.get!(DeliveryTarget, member.id)
     end
 
     test "returns the tasks they claimed on other people's boards to Ready" do

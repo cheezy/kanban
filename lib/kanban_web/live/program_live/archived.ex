@@ -15,10 +15,13 @@ defmodule KanbanWeb.ProgramLive.Archived do
   call is the authorization. The same branch covers a race with a concurrent
   delete, and a malformed id arriving over the socket.
 
-  A row links to the detail page at `/programs/:id`, which opens for the owner
-  only (`Kanban.Programs.get_owned_program/2`). On success the list is re-read
-  from the context, which drops the now-active program from the render. All
-  Ecto access lives in `Kanban.Programs`; this LiveView issues no queries.
+  Only the owner's rows link to the detail page at `/programs/:id` and carry
+  the Unarchive button, because both open for the owner only
+  (`Kanban.Programs.get_owned_program/2`); anyone else sees the row as plain
+  text, so the list never offers an action that answers "Program not found".
+  On success the list is re-read from the context, which drops the now-active
+  program from the render. All Ecto access lives in `Kanban.Programs`; this
+  LiveView issues no queries.
   """
   use KanbanWeb, :live_view
 
@@ -65,4 +68,33 @@ defmodule KanbanWeb.ProgramLive.Archived do
   end
 
   defp format_date(%Date{} = date), do: KanbanWeb.LocalTime.format(date, :short_date)
+
+  # Whether the signed-in person owns `program`, which decides whether its row
+  # links to the owner-only detail page and offers Unarchive. Display only:
+  # Programs.unarchive_program/2 re-checks ownership on the event.
+  defp owned?(%{owner_id: owner_id}, %{user: %{id: owner_id}}) when not is_nil(owner_id),
+    do: true
+
+  defp owned?(_program, _scope), do: false
+
+  attr :href, :any, required: true, doc: "the detail path, or false for a row without a link"
+  attr :style, :list, required: true
+  slot :inner_block, required: true
+
+  # The row's name, date and age: a link for the owner, plain text otherwise.
+  defp row_summary(%{href: href} = assigns) when is_binary(href) do
+    ~H"""
+    <.link navigate={@href} data-archived-program-link style={@style}>
+      {render_slot(@inner_block)}
+    </.link>
+    """
+  end
+
+  defp row_summary(assigns) do
+    ~H"""
+    <div data-archived-program-summary style={@style}>
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
 end

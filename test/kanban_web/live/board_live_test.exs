@@ -354,6 +354,23 @@ defmodule KanbanWeb.BoardLiveTest do
       assert html =~ "border-left: 5px solid var(--st-"
     end
 
+    test "a colleague's program the user can see is listed without a link to its owner-only page",
+         %{conn: conn, user: user} do
+      colleague = user_fixture()
+      column = user |> board_fixture() |> column_fixture()
+      goal = task_fixture(column, %{type: :goal})
+      target = delivery_target_fixture(colleague)
+      goal |> Ecto.Changeset.change(target_id: target.id) |> Kanban.Repo.update!()
+      program = program_fixture(colleague, %{name: "Colleague Program"})
+      target |> Ecto.Changeset.change(program_id: program.id) |> Kanban.Repo.update!()
+
+      {:ok, _index_live, html} = live(conn, ~p"/boards")
+
+      assert html =~ "Colleague Program"
+      assert html =~ "data-program-card-readonly"
+      refute html =~ ~s(href="/programs/#{program.id}")
+    end
+
     test "another user's programs are not shown in the strip", %{conn: conn, user: user} do
       _board = board_fixture(user)
       visible_program(user_fixture(), %{name: "Hidden Program"})

@@ -79,10 +79,12 @@ With no program to list, `programs` is an empty array:
 
 ### Which programs
 
-The same programs as the web lists in the Programs strip on the boards page:
-every active program with at least one member target the person can see,
-soonest target date first, then by id. Ownership doesn't limit the list.
-Archived programs are left out; they stay on the web.
+The programs the web lists in the Programs strip on the boards page: every
+active program with at least one member target the person can see, soonest
+target date first, then by id. Ownership doesn't limit the list. Archived
+programs are left out; they stay on the web. A program with no member target
+that has a goal on a board the plan unlocks is left out too, though the
+strip still shows it ([Plans](#plans)).
 
 ### A program row
 

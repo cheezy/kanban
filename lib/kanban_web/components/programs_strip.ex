@@ -23,6 +23,11 @@ defmodule KanbanWeb.ProgramsStrip do
   drift apart. Only Stride custom properties are used, no text is
   de-emphasized with opacity, and all text flows through gettext.
 
+  Only the viewer's own programs link to `/programs/:id`, because the program
+  page opens for its owner only. A program someone else owns, listed because
+  the viewer can see one of its targets, renders the same card as plain text,
+  so the strip never links to a page that answers "Program not found".
+
   An empty list renders nothing at all, like `KanbanWeb.GoalsStrip`. The
   strip carries no "New Program" affordance; that lives in the boards index
   header beside "New Target".
@@ -54,8 +59,11 @@ defmodule KanbanWeb.ProgramsStrip do
 
     * `programs` — list of `t:Kanban.Programs.program_status_summary/0` maps.
       Required. An empty list renders nothing.
+    * `viewer_id` — the signed-in person's user id. A card links to its
+      program page only when the program's `owner_id` equals it.
   """
   attr :programs, :list, required: true
+  attr :viewer_id, :integer, default: nil
 
   def programs_strip(%{programs: []} = assigns) do
     ~H""
@@ -93,7 +101,7 @@ defmodule KanbanWeb.ProgramsStrip do
         class="w-full sm:w-auto sm:flex-1"
         style="display: flex; gap: 8px; flex-wrap: wrap; min-width: 0;"
       >
-        <.program_card :for={entry <- @programs} entry={entry} />
+        <.program_card :for={entry <- @programs} entry={entry} viewer_id={@viewer_id} />
       </div>
     </div>
     """
@@ -102,25 +110,13 @@ defmodule KanbanWeb.ProgramsStrip do
   # --- Sub-renderers -------------------------------------------------------
 
   attr :entry, :map, required: true
+  attr :viewer_id, :integer, default: nil
 
   defp program_card(assigns) do
-    {token, label} = status_badge(assigns.entry.status)
-
-    assigns =
-      assigns
-      |> assign(:token, token)
-      |> assign(:label, label)
-      |> assign(:estimated_date, Map.get(assigns.entry, :estimated_completion_date))
-      |> then(
-        &assign(&1, :slipped?, Status.slipped?(&1.estimated_date, &1.entry.program.target_date))
-      )
+    assigns = assign_card_values(assigns)
 
     ~H"""
-    <.link
-      navigate={~p"/programs/#{@entry.program.id}"}
-      style={card_style(@token)}
-      data-program-card
-    >
+    <.card_frame href={@href} style={card_style(@token)}>
       <%!-- Same cluster layout as a Target card: each cluster begins with its
       divider and the row is shifted left inside a clipping box, so a wrapped
       line never starts or ends with a divider. --%>
@@ -193,9 +189,52 @@ defmodule KanbanWeb.ProgramsStrip do
           </span>
         </span>
       </span>
+    </.card_frame>
+    """
+  end
+
+  attr :href, :string, default: nil
+  attr :style, :list, required: true
+  slot :inner_block, required: true
+
+  # The card's outer element: a link to the program page for its owner, the
+  # same box as plain text for anyone else.
+  defp card_frame(%{href: nil} = assigns) do
+    ~H"""
+    <div style={@style} data-program-card data-program-card-readonly>
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
+  defp card_frame(assigns) do
+    ~H"""
+    <.link navigate={@href} style={@style} data-program-card>
+      {render_slot(@inner_block)}
     </.link>
     """
   end
+
+  # The badge, estimate, slip flag and owner-only link one card renders.
+  defp assign_card_values(%{entry: entry, viewer_id: viewer_id} = assigns) do
+    {token, label} = status_badge(entry.status)
+    estimated_date = Map.get(entry, :estimated_completion_date)
+
+    assign(assigns,
+      token: token,
+      label: label,
+      estimated_date: estimated_date,
+      href: owner_href(entry.program, viewer_id),
+      slipped?: Status.slipped?(estimated_date, entry.program.target_date)
+    )
+  end
+
+  # The program page path when `viewer_id` owns the program, else nil.
+  defp owner_href(%{id: id} = program, viewer_id) when is_integer(viewer_id) do
+    if Map.get(program, :owner_id) == viewer_id, do: ~p"/programs/#{id}"
+  end
+
+  defp owner_href(_program, _viewer_id), do: nil
 
   # --- Style helpers -------------------------------------------------------
 

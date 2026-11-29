@@ -153,7 +153,7 @@
 
   <div class="px-[22px] py-6">
     <div :if={@programs != []} class="mb-6">
-      <ProgramsStrip.programs_strip programs={@programs} />
+      <ProgramsStrip.programs_strip programs={@programs} viewer_id={@current_scope.user.id} />
     </div>
 
     <div :if={@targets != []} class="mb-6">

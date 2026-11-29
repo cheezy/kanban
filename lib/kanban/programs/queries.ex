@@ -87,6 +87,18 @@ defmodule Kanban.Programs.Queries do
   end
 
   @doc """
+  Lists every member target of `program`, visible or not, ordered by
+  `target_date` then `id`. Unscoped: callers check ownership first.
+  """
+  @spec list_all_member_targets(Program.t()) :: [DeliveryTarget.t()]
+  def list_all_member_targets(%Program{id: program_id}) do
+    DeliveryTarget
+    |> where([dt], dt.program_id == ^program_id)
+    |> order_by([dt], asc: dt.target_date, asc: dt.id)
+    |> Repo.all()
+  end
+
+  @doc """
   Lists the active targets visible to `scope` that are in no program, ordered
   by `target_date` then `id`. Who owns a target does not matter.
   """
