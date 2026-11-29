@@ -115,11 +115,9 @@ defmodule KanbanWeb.ProgramsStrip do
         &assign(&1, :slipped?, Status.slipped?(&1.estimated_date, &1.entry.program.target_date))
       )
 
-    # Plain string path: W2938/W2939 add the /programs routes; ~p would warn
-    # (and fail --warnings-as-errors) until they land.
     ~H"""
     <.link
-      navigate={"/programs/#{@entry.program.id}"}
+      navigate={~p"/programs/#{@entry.program.id}"}
       style={card_style(@token)}
       data-program-card
     >

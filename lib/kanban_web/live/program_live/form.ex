@@ -144,9 +144,7 @@ defmodule KanbanWeb.ProgramLive.Form do
     end
   end
 
-  # The program detail page lands in a later task, so this is a plain path
-  # rather than ~p, which would warn about a route that does not exist yet.
-  defp program_path(%Program{id: id}), do: "/programs/#{id}"
+  defp program_path(%Program{} = program), do: ~p"/programs/#{program}"
 
   defp apply_edit_action(socket, program) do
     socket

@@ -53,7 +53,8 @@ defmodule KanbanWeb.DarkModeRegressionTest do
     "/review",
     "/metrics",
     "/resources",
-    "/users/settings"
+    "/users/settings",
+    "/programs/archived"
   ]
 
   # Forbidden class patterns. These mirror `Mix.Tasks.DarkMode.Scan`'s
@@ -133,6 +134,44 @@ defmodule KanbanWeb.DarkModeRegressionTest do
     end
   end
 
+  # Param-bearing Program pages (W2939), rendered populated so the hero,
+  # the member-target rows and the archived rows all reach the scan.
+  describe "program pages" do
+    setup :register_and_log_in_user
+
+    setup %{user: user} do
+      column =
+        user |> Kanban.BoardsFixtures.board_fixture() |> Kanban.ColumnsFixtures.column_fixture()
+
+      %{active: program_with_member(user, column), archived: program_with_member(user, column)}
+    end
+
+    test "/programs/:id renders no theme-blind classes or literals", %{
+      conn: conn,
+      active: program
+    } do
+      route = "/programs/#{program.id}"
+      body = conn |> get(route) |> response(200)
+
+      assert body =~ "data-program-target-row"
+      assert_no_violations(route, body)
+    end
+
+    test "/programs/archived with rows renders no theme-blind classes or literals", %{
+      conn: conn,
+      archived: program
+    } do
+      program
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now())
+      |> Kanban.Repo.update!()
+
+      body = conn |> get("/programs/archived") |> response(200)
+
+      assert body =~ "data-archived-program-row"
+      assert_no_violations("/programs/archived", body)
+    end
+  end
+
   describe "scanner self-check" do
     test "the violation patterns flag a synthetic offender" do
       synthetic = ~s|<div class="bg-white"><span style="color: #fff;">x</span></div>|
@@ -187,4 +226,17 @@ defmodule KanbanWeb.DarkModeRegressionTest do
   end
 
   defp snippet_of([full | _]), do: full
+
+  defp program_with_member(owner, column) do
+    program = Kanban.ProgramsFixtures.program_fixture(owner)
+    target = Kanban.TargetsFixtures.delivery_target_fixture(owner)
+
+    column
+    |> Kanban.TasksFixtures.task_fixture(%{type: :goal})
+    |> Ecto.Changeset.change(target_id: target.id)
+    |> Kanban.Repo.update!()
+
+    target |> Ecto.Changeset.change(program_id: program.id) |> Kanban.Repo.update!()
+    program
+  end
 end

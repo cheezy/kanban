@@ -83,6 +83,12 @@ defmodule KanbanWeb.BoardLive.IndexTest do
       assert has_element?(live, "a[data-archived-targets-link][href='/targets/archived']")
     end
 
+    test "the header links to the archived programs page", %{conn: conn} do
+      {:ok, live, _html} = live(conn, ~p"/boards")
+
+      assert has_element?(live, "a[data-archived-programs-link][href='/programs/archived']")
+    end
+
     test "the archived link stays visible when every target is archived",
          %{conn: conn, user: user} do
       board = board_fixture(user)

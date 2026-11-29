@@ -186,7 +186,9 @@ msgid "Are you sure you want to delete this board?"
 msgstr "このボードを削除してもよろしいですか？"
 
 #: lib/kanban_web/live/board_live/form.html.heex
+#: lib/kanban_web/live/program_live/archived.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/target_live/show.html.heex
@@ -4388,6 +4390,7 @@ msgid "Goal progress by status"
 msgstr "状態別のゴール進捗"
 
 #: lib/kanban_web/components/goal_progress_header.ex
+#: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "%{done} of %{total} complete"
@@ -7065,6 +7068,7 @@ msgid "On-track"
 msgstr "順調"
 
 #: lib/kanban_web/components/targets_strip.ex
+#: lib/kanban_web/live/program_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Targets"
 msgstr "ターゲット"
@@ -7694,6 +7698,7 @@ msgstr "目標日:"
 msgid "Target unarchived successfully"
 msgstr "ターゲットのアーカイブを解除しました"
 
+#: lib/kanban_web/live/program_live/archived.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #, elixir-autogen, elixir-format
 msgid "Unarchive"
@@ -7704,6 +7709,9 @@ msgstr "アーカイブを解除"
 msgid "Unarchive this target? It will appear on your boards again."
 msgstr "このターゲットのアーカイブを解除しますか？再びボードに表示されます。"
 
+#: lib/kanban_web/components/program_target_row.ex
+#: lib/kanban_web/live/program_live/archived.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #: lib/kanban_web/live/target_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -7715,6 +7723,8 @@ msgstr "アーカイブ済み %{age}"
 msgid "Back to archived targets"
 msgstr "アーカイブ済みターゲットに戻る"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
@@ -7728,8 +7738,11 @@ msgstr "予定 %{date}"
 msgid "Estimated completion"
 msgstr "完了予定"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/targets_strip.ex
+#: lib/kanban_web/live/program_live/archived.html.heex
 #, elixir-autogen, elixir-format
 msgid "Due. %{date}"
 msgstr "期限 %{date}"
@@ -8223,6 +8236,8 @@ msgstr "予定テスト名"
 msgid "unit / manual"
 msgstr "unit / manual"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/targets_strip.ex
@@ -8240,6 +8255,8 @@ msgstr "完了予定日 — 目標日を過ぎています"
 msgid "Finishing at the current pace would land %{estimate}, after the %{target_date} target. Reduce remaining work or move the target date."
 msgstr "現在のペースでは完了は %{estimate} となり、目標日 %{target_date} を過ぎます。残作業を減らすか、目標日を変更してください。"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
@@ -17288,6 +17305,7 @@ msgstr "メッセージを一時停止"
 msgid "Play message"
 msgstr "メッセージを再開"
 
+#: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/programs_strip.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} target"
@@ -17300,6 +17318,7 @@ msgstr[0] "%{count} 件のターゲット"
 msgid "New Program"
 msgstr "新しいプログラム"
 
+#: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/programs_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Program"
@@ -17331,6 +17350,7 @@ msgid "Create Program"
 msgstr "プログラムを作成"
 
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Edit Program"
 msgstr "プログラムを編集"
@@ -17351,6 +17371,7 @@ msgid "No targets are available to add."
 msgstr "追加できるターゲットはありません。"
 
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "No targets are in this program yet."
 msgstr "このプログラムにはまだターゲットがありません。"
@@ -17404,3 +17425,71 @@ msgstr "追加できないターゲット"
 #, elixir-autogen, elixir-format
 msgid "Use this form to manage programs and their targets."
 msgstr "このフォームでプログラムとそのターゲットを管理します。"
+
+#: lib/kanban_web/live/program_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Archive program"
+msgstr "プログラムをアーカイブ"
+
+#: lib/kanban_web/live/program_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Archive this program? It will no longer appear on your boards."
+msgstr "このプログラムをアーカイブしますか？ボードに表示されなくなります。"
+
+#: lib/kanban_web/live/board_live/index.html.heex
+#: lib/kanban_web/live/program_live/archived.ex
+#: lib/kanban_web/live/program_live/archived.html.heex
+#, elixir-autogen, elixir-format
+msgid "Archived programs"
+msgstr "アーカイブ済みプログラム"
+
+#: lib/kanban_web/live/program_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to archived programs"
+msgstr "アーカイブ済みプログラムに戻る"
+
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to archive program"
+msgstr "プログラムをアーカイブできませんでした"
+
+#: lib/kanban_web/live/program_live/archived.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to unarchive program"
+msgstr "プログラムのアーカイブを解除できませんでした"
+
+#: lib/kanban_web/live/program_live/archived.html.heex
+#, elixir-autogen, elixir-format
+msgid "No archived programs."
+msgstr "アーカイブ済みのプログラムはありません。"
+
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only a complete program can be archived"
+msgstr "完了したプログラムのみアーカイブできます"
+
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Program archived successfully"
+msgstr "プログラムをアーカイブしました"
+
+#: lib/kanban_web/live/program_live/archived.ex
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Program not found"
+msgstr "プログラムが見つかりません"
+
+#: lib/kanban_web/components/program_progress_header.ex
+#, elixir-autogen, elixir-format
+msgid "Program progress"
+msgstr "プログラムの進捗"
+
+#: lib/kanban_web/live/program_live/archived.ex
+#, elixir-autogen, elixir-format
+msgid "Program unarchived successfully"
+msgstr "プログラムのアーカイブを解除しました"
+
+#: lib/kanban_web/live/program_live/archived.html.heex
+#, elixir-autogen, elixir-format
+msgid "Unarchive this program? It will appear on your boards again."
+msgstr "このプログラムのアーカイブを解除しますか？再びボードに表示されます。"

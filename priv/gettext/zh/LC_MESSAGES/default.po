@@ -186,7 +186,9 @@ msgid "Are you sure you want to delete this board?"
 msgstr "您确定要删除此看板吗？"
 
 #: lib/kanban_web/live/board_live/form.html.heex
+#: lib/kanban_web/live/program_live/archived.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/target_live/show.html.heex
@@ -4388,6 +4390,7 @@ msgid "Goal progress by status"
 msgstr "按状态显示的目标进度"
 
 #: lib/kanban_web/components/goal_progress_header.ex
+#: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "%{done} of %{total} complete"
@@ -7068,6 +7071,7 @@ msgid "On-track"
 msgstr "正常"
 
 #: lib/kanban_web/components/targets_strip.ex
+#: lib/kanban_web/live/program_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Targets"
 msgstr "交付目标"
@@ -7697,6 +7701,7 @@ msgstr "目标日期："
 msgid "Target unarchived successfully"
 msgstr "已成功取消归档交付目标"
 
+#: lib/kanban_web/live/program_live/archived.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #, elixir-autogen, elixir-format
 msgid "Unarchive"
@@ -7707,6 +7712,9 @@ msgstr "取消归档"
 msgid "Unarchive this target? It will appear on your boards again."
 msgstr "取消归档此交付目标？它将重新显示在您的看板上。"
 
+#: lib/kanban_web/components/program_target_row.ex
+#: lib/kanban_web/live/program_live/archived.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #: lib/kanban_web/live/target_live/archived.html.heex
 #: lib/kanban_web/live/target_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -7718,6 +7726,8 @@ msgstr "已归档 %{age}"
 msgid "Back to archived targets"
 msgstr "返回已归档的交付目标"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
@@ -7731,8 +7741,11 @@ msgstr "预计 %{date}"
 msgid "Estimated completion"
 msgstr "预计完成"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/targets_strip.ex
+#: lib/kanban_web/live/program_live/archived.html.heex
 #, elixir-autogen, elixir-format
 msgid "Due. %{date}"
 msgstr "截止 %{date}"
@@ -8226,6 +8239,8 @@ msgstr "计划的测试名称"
 msgid "unit / manual"
 msgstr "unit / manual"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/targets_strip.ex
@@ -8243,6 +8258,8 @@ msgstr "预计完成 — 晚于目标日期"
 msgid "Finishing at the current pace would land %{estimate}, after the %{target_date} target. Reduce remaining work or move the target date."
 msgstr "按当前进度，预计将在 %{estimate} 完成，晚于目标日期 %{target_date}。请减少剩余工作或调整目标日期。"
 
+#: lib/kanban_web/components/program_progress_header.ex
+#: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
@@ -17291,6 +17308,7 @@ msgstr "暂停消息"
 msgid "Play message"
 msgstr "继续消息"
 
+#: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/programs_strip.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} target"
@@ -17303,6 +17321,7 @@ msgstr[0] "%{count} 个交付目标"
 msgid "New Program"
 msgstr "新建项目集"
 
+#: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/programs_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Program"
@@ -17334,6 +17353,7 @@ msgid "Create Program"
 msgstr "创建项目集"
 
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Edit Program"
 msgstr "编辑项目集"
@@ -17354,6 +17374,7 @@ msgid "No targets are available to add."
 msgstr "没有可添加的目标。"
 
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/program_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "No targets are in this program yet."
 msgstr "此项目集还没有目标。"
@@ -17407,3 +17428,71 @@ msgstr "不可添加的目标"
 #, elixir-autogen, elixir-format
 msgid "Use this form to manage programs and their targets."
 msgstr "使用此表单管理项目集及其目标。"
+
+#: lib/kanban_web/live/program_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Archive program"
+msgstr "归档项目集"
+
+#: lib/kanban_web/live/program_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Archive this program? It will no longer appear on your boards."
+msgstr "归档此项目集？它将不再显示在您的看板上。"
+
+#: lib/kanban_web/live/board_live/index.html.heex
+#: lib/kanban_web/live/program_live/archived.ex
+#: lib/kanban_web/live/program_live/archived.html.heex
+#, elixir-autogen, elixir-format
+msgid "Archived programs"
+msgstr "已归档的项目集"
+
+#: lib/kanban_web/live/program_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to archived programs"
+msgstr "返回已归档的项目集"
+
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to archive program"
+msgstr "项目集归档失败"
+
+#: lib/kanban_web/live/program_live/archived.ex
+#, elixir-autogen, elixir-format
+msgid "Failed to unarchive program"
+msgstr "项目集取消归档失败"
+
+#: lib/kanban_web/live/program_live/archived.html.heex
+#, elixir-autogen, elixir-format
+msgid "No archived programs."
+msgstr "没有已归档的项目集。"
+
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only a complete program can be archived"
+msgstr "只有已完成的项目集才能归档"
+
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Program archived successfully"
+msgstr "项目集归档成功"
+
+#: lib/kanban_web/live/program_live/archived.ex
+#: lib/kanban_web/live/program_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Program not found"
+msgstr "未找到项目集"
+
+#: lib/kanban_web/components/program_progress_header.ex
+#, elixir-autogen, elixir-format
+msgid "Program progress"
+msgstr "项目集进度"
+
+#: lib/kanban_web/live/program_live/archived.ex
+#, elixir-autogen, elixir-format
+msgid "Program unarchived successfully"
+msgstr "项目集取消归档成功"
+
+#: lib/kanban_web/live/program_live/archived.html.heex
+#, elixir-autogen, elixir-format
+msgid "Unarchive this program? It will appear on your boards again."
+msgstr "取消归档此项目集？它将重新显示在您的看板上。"
