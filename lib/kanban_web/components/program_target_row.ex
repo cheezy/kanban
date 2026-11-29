@@ -50,7 +50,10 @@ defmodule KanbanWeb.ProgramTargetRow do
         "text-decoration: none; cursor: pointer;"
       ]}
     >
-      <span style="min-width: 0; display: inline-flex; align-items: center; gap: 8px;">
+      <span
+        data-target-col="name"
+        style="min-width: 0; display: inline-flex; align-items: center; gap: 8px;"
+      >
         <span style={[
           "min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--ink);",
           "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
@@ -72,11 +75,17 @@ defmodule KanbanWeb.ProgramTargetRow do
         </span>
       </span>
 
-      <span style="font-size: 10.5px; color: var(--ink-3); font-family: var(--font-mono); white-space: nowrap;">
+      <span
+        data-target-col="due"
+        style="font-size: 10.5px; color: var(--ink-3); font-family: var(--font-mono); white-space: nowrap;"
+      >
         {gettext("Due. %{date}", date: format_date(@target.target_date))}
       </span>
 
-      <span style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+      <span
+        data-target-col="estimate"
+        style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;"
+      >
         <span
           :if={@estimate}
           style={estimated_date_style(@slipped?)}
@@ -96,9 +105,12 @@ defmodule KanbanWeb.ProgramTargetRow do
         </span>
       </span>
 
-      <span style={badge_style(@token)} data-target-status={@status}>{@label}</span>
+      <span data-target-col="status" style={badge_style(@token)} data-target-status={@status}>{@label}</span>
 
-      <span style="display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end;">
+      <span
+        data-target-col="progress"
+        style="display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end;"
+      >
         <span class="ident" style="font-size: 11px; color: var(--ink-3); white-space: nowrap;">
           {@done}/{@total} ({@pct}%)
         </span>
@@ -107,7 +119,10 @@ defmodule KanbanWeb.ProgramTargetRow do
         </span>
       </span>
 
-      <span style="color: var(--ink-4); display: inline-flex; justify-content: flex-end;">
+      <span
+        data-target-col="chevron"
+        style="color: var(--ink-4); display: inline-flex; justify-content: flex-end;"
+      >
         <.icon name="hero-chevron-right" class="w-3 h-3" />
       </span>
     </.link>

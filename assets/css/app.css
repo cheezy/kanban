@@ -2518,6 +2518,58 @@ a.stride-blog-tag-link[aria-current="page"] {
 }
 
 /* ============================================================
+   Target rows on /programs/:id (KanbanWeb.ProgramTargetRow) and goal
+   rows on /targets/:id (KanbanWeb.TargetGoalRow). Their desktop grids
+   (… auto auto auto 150px 18px and 22px 56px 1fr 220px 120px 18px)
+   need ~430px and ~530px, wider than a 375px phone, and an ancestor's
+   overflow: hidden clips the progress and chevron cells. Below the sm
+   breakpoint (640px) each row becomes a wrapping flex row: the name
+   (with the identifier and priority dot on goal rows) and the chevron
+   share line 1, and the dates, status, progress and owner wrap onto
+   the lines below, with progress or owner pushed to the right edge.
+   ============================================================ */
+@media (max-width: 639px) {
+  .stride-screen [data-program-target-row],
+  .stride-screen [data-target-goal-row] {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px !important;
+    row-gap: 6px !important;
+  }
+  .stride-screen [data-program-target-row] [data-target-col="name"] {
+    flex: 1 1 calc(100% - 32px);
+  }
+  .stride-screen [data-program-target-row] [data-target-col="chevron"],
+  .stride-screen [data-target-goal-row] [data-goal-col="chevron"] {
+    order: 1;
+    flex: 0 0 18px;
+  }
+  .stride-screen [data-program-target-row] [data-target-col="due"],
+  .stride-screen [data-program-target-row] [data-target-col="estimate"],
+  .stride-screen [data-program-target-row] [data-target-col="status"],
+  .stride-screen [data-program-target-row] [data-target-col="progress"],
+  .stride-screen [data-target-goal-row] [data-goal-col="progress"],
+  .stride-screen [data-target-goal-row] [data-goal-col="owner"] {
+    order: 2;
+  }
+  .stride-screen [data-program-target-row] [data-target-col="progress"],
+  .stride-screen [data-target-goal-row] [data-goal-col="owner"] {
+    margin-left: auto;
+  }
+  .stride-screen [data-target-goal-row] [data-goal-col="identifier"] {
+    flex: 0 0 56px;
+  }
+  .stride-screen [data-target-goal-row] [data-goal-col="title"] {
+    flex: 1 1 calc(100% - 110px);
+  }
+  .stride-screen [data-target-goal-row] [data-goal-col="owner"] {
+    flex: 0 1 auto;
+    max-width: 50%;
+  }
+}
+
+/* ============================================================
    Comment @mention autocomplete listbox
    (KanbanWeb.TaskLive.Components.MentionField +
    assets/js/hooks/mention_autocomplete.js). Absolutely positioned

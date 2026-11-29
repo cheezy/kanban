@@ -57,10 +57,13 @@ defmodule KanbanWeb.TargetGoalRow do
         {@identifier}
       </span>
 
-      <span style={[
-        "min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--ink);",
-        "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
-      ]}>
+      <span
+        data-goal-col="title"
+        style={[
+          "min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--ink);",
+          "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+        ]}
+      >
         {@title}
       </span>
 
@@ -77,7 +80,10 @@ defmodule KanbanWeb.TargetGoalRow do
 
       <.owner_cell owner={@owner} />
 
-      <span style="color: var(--ink-4); display: inline-flex; justify-content: flex-end;">
+      <span
+        data-goal-col="chevron"
+        style="color: var(--ink-4); display: inline-flex; justify-content: flex-end;"
+      >
         <.icon name="hero-chevron-right" class="w-3 h-3" />
       </span>
     </.link>

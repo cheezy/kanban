@@ -62,6 +62,14 @@ defmodule KanbanWeb.TargetGoalRowTest do
       assert html =~ ~s(data-goal-col="owner")
     end
 
+    test "tags the title and chevron cells the phone-width layout reorders" do
+      html = render_row(entry())
+
+      for col <- ~w(identifier title progress owner chevron) do
+        assert html =~ ~s(data-goal-col="#{col}")
+      end
+    end
+
     test "truncates the title with an ellipsis" do
       html =
         render_row(

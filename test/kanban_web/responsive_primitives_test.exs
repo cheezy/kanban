@@ -14,6 +14,8 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
     * `.goal-detail-layout` / `.goal-detail-aside` — goal detail sidebar stacks
       below 1024px (W1392).
     * `[data-goal-child-row]` — goal child-row grid collapses below 640px (W1392).
+    * `[data-program-target-row]` / `[data-target-goal-row]` — Program target
+      rows and Target goal rows wrap onto two lines below 640px.
     * `[data-changelog]` — changelog markdown body breaks long inline code and
       scrolls wide tables (W1386).
     * `[data-auth-frame]` / `[data-settings-panel]` — auth + settings form
@@ -42,6 +44,8 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
     ".goal-detail-layout",
     ".goal-detail-aside",
     "[data-goal-child-row]",
+    "[data-program-target-row]",
+    "[data-target-goal-row]",
     "[data-changelog]",
     "[data-auth-frame]",
     "[data-settings-panel]",

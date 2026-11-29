@@ -48,7 +48,7 @@ only ever apply inside the desktop layout. Keep them ordered — compression
 | 640px | `sm:` | min-width | Tailwind | Marketing nav/hero/features padding step-up, brand name reveal, hero typography |
 | 768px | `md:` | min-width | Tailwind | The primary app pivot — sidebar static vs drawer, snap-scroll off, master-detail side-by-side, grids widen |
 | 1024px | `lg:` | min-width | Tailwind | Marketing 2-column layouts, final padding tier, hero illustration reveal |
-| `max-width: 639px` | — | max-width | custom `@media` | Review stats strip dividers and the goal child-row four-column grid (below `sm`) |
+| `max-width: 639px` | — | max-width | custom `@media` | Review stats strip dividers, the goal child-row four-column grid, and the wrapping Program target rows and Target goal rows (below `sm`) |
 | `max-width: 767px` | — | max-width | custom `@media` | Global body font bump (`14.5px`) on narrow mobile; 44px touch targets for auth and settings controls (`[data-auth-frame]`, `[data-settings-panel]`) |
 | `max-width: 768px` | — | max-width | custom `@media` | `.stride-screen` board header/tabs density |
 | `max-width: 1023px` | — | max-width | custom `@media` | `.stride-screen` task-detail and goal-detail layout stacking (below `lg`) |
@@ -209,6 +209,7 @@ tests. Outcome per group:
 | W1395 | Agents + review queue (`/agents`, `/review`) | Fixed: the review stats strip collapses to 2 columns and the review header wraps. Master-detail, diff panel, review actions, dark mode already compliant |
 | W1396 | Archive, resources, issue, admin messages (`/boards/:id/archive`, `/resources`, `/resources/:id`, `/issue`, `/admin/messages`) | Fixed: the archive table scrolls within its card (was clipping) and the archive header wraps. Resources/admin already compliant. (Issue-form `<.input>`/`<.button>` conversion tracked separately) |
 | W1397 | Final cross-page regression sweep | This log + the `responsive_primitives_test.exs` guard |
+| G562 | Program detail and Target detail (`/programs/:id`, `/targets/:id`) | Fixed: the Program target rows (`[data-program-target-row]`) and Target goal rows (`[data-target-goal-row]`) clipped their progress and chevron at 375px; below `sm` they wrap onto two lines, name and chevron first |
 
 ### Verification performed (W1397)
 

@@ -77,6 +77,11 @@ defmodule KanbanWeb.ProgramLive.ShowTest do
       assert html =~ "Platform Relaunch"
       assert html =~ "data-program-percentage"
       assert count_occurrences(html, "data-program-target-row") == 2
+
+      for col <- ~w(name due estimate status progress chevron) do
+        assert count_occurrences(html, ~s(data-target-col="#{col}")) == 2
+      end
+
       assert html =~ "Done Target"
       assert html =~ "Open Target"
       assert html =~ ~s(href="/targets/#{done.id}")
