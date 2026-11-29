@@ -17,7 +17,8 @@ defmodule Kanban.Targets.Queries do
   `tasks.target_id`. `member_target_ids_query/1` is the one place that
   relationship is expressed, and `list_targets/1`, `list_archived_targets/1`,
   and `get_target/2` all filter through it, so target visibility is defined
-  exactly once.
+  exactly once. It is public so `Kanban.Programs.Queries` can build program
+  visibility on it.
 
   A `nil` scope (or `%Scope{user: nil}`) means "no board filter", matching the
   convention in `Kanban.Reviews` and `Kanban.Archives`.
@@ -269,12 +270,20 @@ defmodule Kanban.Targets.Queries do
     |> Repo.one()
   end
 
-  # Distinct target_ids reachable from the caller's accessible goal-type tasks.
+  @doc """
+  Builds the query of target ids visible to `scope`: the `target_id` of every
+  goal-type task on a board the caller can access. A `nil` or userless scope
+  applies no board filter, but a target still needs a goal-type member.
+
+  This is the one definition of target visibility. `Kanban.Programs.Queries`
+  builds program visibility on it rather than restating the rule.
+  """
   # Task-rooted so BoardScope can walk t -> column -> board_users; it adds the
   # column join itself, so no named binding is required from the caller. Used
   # as a subquery (`dt.id in subquery(...)`), which cannot fan out — the outer
-  # DeliveryTarget query needs no `distinct`.
-  defp member_target_ids_query(scope) do
+  # query needs no `distinct`.
+  @spec member_target_ids_query(Scope.t() | nil) :: Ecto.Query.t()
+  def member_target_ids_query(scope) do
     Task
     |> where([t], t.type == :goal and not is_nil(t.target_id))
     |> BoardScope.apply_board_scope_with_column_join(scope)

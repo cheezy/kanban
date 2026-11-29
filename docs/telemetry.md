@@ -577,11 +577,13 @@ declared in three catalog modules:
 `Kanban.Telemetry.Catalog.NotificationEvents`
 (`lib/kanban/telemetry/catalog/notification_events.ex`) for notifications,
 email delivery, the weekly digest and service announcements, `Kanban.Telemetry.Catalog.TargetEvents`
-(`lib/kanban/telemetry/catalog/target_events.ex`) for delivery targets, and
+(`lib/kanban/telemetry/catalog/target_events.ex`) for delivery targets and
+programs, and
 `Kanban.Telemetry.Catalog.MessageEvents`
 (`lib/kanban/telemetry/catalog/message_events.ex`) for admin broadcast
 messages. They are emitted by `Kanban.Notifications.NotificationTelemetry`,
-`Kanban.Targets.TargetTelemetry` and `Kanban.Messages.MessageTelemetry`, each
+`Kanban.Targets.TargetTelemetry`, `Kanban.Programs.ProgramTelemetry` and
+`Kanban.Messages.MessageTelemetry`, each
 only after its change has been saved, or after the mailer has answered, so a
 refused or invalid change emits nothing. Every event measures `count: 1`,
 except `all_read` and the two `fanout_completed` events, whose `count` is the
@@ -609,12 +611,16 @@ added, and may be 0.
 | `[:kanban, :target, :goal_assigned]` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | `Kanban.Targets.assign_goal/3` |
 | `[:kanban, :target, :goal_unassigned]` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | `Kanban.Targets.unassign_goal/2` |
 | `[:kanban, :target, :status_changed]` | `target_id`, `from_status`, `to_status` | `Kanban.Targets.record_observed_status/3` |
+| `[:kanban, :program, :created]` | `program_id`, `actor_user_id` | `Kanban.Programs.create_program/2` |
+| `[:kanban, :program, :updated]` | `program_id`, `actor_user_id`, `fields` | `Kanban.Programs.update_program/3` |
+| `[:kanban, :program, :target_assigned]` | `program_id`, `target_id`, `actor_user_id` | `Kanban.Programs.assign_target/3` |
+| `[:kanban, :program, :target_unassigned]` | `program_id`, `target_id`, `actor_user_id` | `Kanban.Programs.unassign_target/2` |
 | `[:kanban, :message, :created]` | `message_id`, `sender_user_id` | `Kanban.Messages.create_message/2` |
 | `[:kanban, :message, :deleted]` | `message_id`, `sender_user_id` | `Kanban.Messages.delete_message/1` |
 | `[:kanban, :message, :dismissed]` | `message_id`, `user_id` | `Kanban.Messages.dismiss_message/2` |
 
 - **Ids, event types and counts only.** No event carries an email address, a
-  notification's title or body, a message's title or body, a target's name or
+  notification's title or body, a message's title or body, a target's or program's name or
   description, or a raw mailer error. `mail` is the saved email flag of a
   preference, a boolean.
 - **Email delivery has three outcomes.** `email_sent` fires once the mailer
@@ -648,6 +654,12 @@ added, and may be 0.
   `goal_assigned` and `goal_unassigned` carry a `board_id`, the goal's.
   Creating, editing and archiving are owner-only, so `actor_user_id` is the
   owner.
+- **Programs have no board either.** A program is visible through its member
+  targets, so no program event carries a `board_id`. Creating, editing and
+  changing membership are owner-only, so `actor_user_id` is the program's
+  owner. `target_assigned` needs a target that was not already in the
+  program, and `target_unassigned` a target that was in one; a refused
+  assign (the target is in another program) emits nothing.
 - **`created` follows `notify/3`'s own transaction.** `notify/3` is meant to
   be called after the change that triggers it has committed; a caller that
   runs it inside an outer transaction that later rolls back will already have
@@ -1307,8 +1319,8 @@ raise.
    user administration event is an entry in
    `Kanban.Telemetry.Catalog.UserEvents`, a new notification, email delivery,
    digest or service announcement event is an entry in
-   `Kanban.Telemetry.Catalog.NotificationEvents`, a new delivery target event
-   is an entry in `Kanban.Telemetry.Catalog.TargetEvents`, a new broadcast
+   `Kanban.Telemetry.Catalog.NotificationEvents`, a new delivery target or
+   program event is an entry in `Kanban.Telemetry.Catalog.TargetEvents`, a new broadcast
    message event is an entry in `Kanban.Telemetry.Catalog.MessageEvents`, a
    new goal, dependency or after_goal event is an entry in
    `Kanban.Telemetry.Catalog.GoalEvents`, a new Organization event is an
@@ -1859,6 +1871,15 @@ the sections above explain which code emits each family and when.
 |---|---|---|---|---|
 | `[:kanban, :plan, :feature_refused]` | event | `count` | `feature`, `surface` | A plan check refused a paid feature because plans are enforced and the board or user is on the free plan. feature is one of Kanban.Plans.features/0 and surface names the entry point, never a board or user. |
 | `[:kanban, :plan, :locked_feature_clicked]` | event | `count` | `feature` | A signed-in user followed a locked feature's Available to organizations prompt. feature is one of Kanban.Plans.features/0; the user is never sent, each user counts at most once per feature a week, and cross-site requests and visits while plan enforcement is off are not counted. |
+
+### Domain `program`
+
+| Event | Kind | Measurements | Metadata | Description |
+|---|---|---|---|---|
+| `[:kanban, :program, :created]` | event | `count` | `program_id`, `actor_user_id` | A user created a program. actor_user_id is its owner. |
+| `[:kanban, :program, :updated]` | event | `count` | `program_id`, `actor_user_id`, `fields` | A program's owner changed it. fields lists the changed field names, never their values; saving no change emits nothing. |
+| `[:kanban, :program, :target_assigned]` | event | `count` | `program_id`, `target_id`, `actor_user_id` | A program's owner added a target to it. Assigning a target to the program it is already in emits nothing. |
+| `[:kanban, :program, :target_unassigned]` | event | `count` | `program_id`, `target_id`, `actor_user_id` | A program's owner removed a target from it. program_id is the program it left; a target in no program emits nothing. |
 
 ### Domain `pubsub`
 

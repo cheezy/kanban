@@ -88,8 +88,8 @@ defmodule Kanban.Telemetry.Catalog do
   lifecycle and web review screen events are in `ApiEvents`,
   `TaskLifecycleEvents` and `ReviewPanelEvents`; they are never renamed and
   take no new events. Board, membership and column, task
-  activity, account and user administration, notification, delivery target,
-  broadcast message, goal, dependency or after_goal, Organization, paid
+  activity, account and user administration, notification, delivery target
+  and program, broadcast message, goal, dependency or after_goal, Organization, paid
   plan, attachment, audit log streaming, mobile app, decisions, push and app
   status screen events go in `BoardEvents`, `TaskEvents`, `UserEvents`,
   `NotificationEvents`, `TargetEvents`, `MessageEvents`, `GoalEvents`,

@@ -1,16 +1,18 @@
 defmodule Kanban.Telemetry.Catalog.TargetEvents do
   @moduledoc """
-  The delivery target events in `Kanban.Telemetry.Catalog`.
+  The delivery target and program events in `Kanban.Telemetry.Catalog`.
 
-  They are emitted by `Kanban.Targets.TargetTelemetry` once the change they
-  report has been saved, so a refused, invalid or no-op change emits nothing.
+  They are emitted by `Kanban.Targets.TargetTelemetry` and
+  `Kanban.Programs.ProgramTelemetry` once the change they report has been
+  saved, so a refused, invalid or no-op change emits nothing.
   `status_changed` fires only when the stored status watermark actually
   changes, never on every hourly sweep.
 
   A delivery target spans boards and has no `board_id` of its own, so only
-  the goal assignment events carry one: the goal's board. Metadata carries
-  ids, field names and status atoms only. A target's name and description
-  are never sent, because telemetry handlers may forward events to tools
+  the goal assignment events carry one: the goal's board. A program has no
+  board either, and its events carry none. Metadata carries ids, field names
+  and status atoms only. A target's or program's name and description are
+  never sent, because telemetry handlers may forward events to tools
   outside the app. `Kanban.Telemetry.Catalog` appends these entries to its
   own list; nothing else should call this module.
   """
@@ -96,11 +98,58 @@ defmodule Kanban.Telemetry.Catalog.TargetEvents do
       legacy: false,
       metrics: [counter: :count],
       persist: false
+    },
+    %{
+      name: [:kanban, :program, :created],
+      kind: :event,
+      domain: :program,
+      measurements: [:count],
+      metadata: [:program_id, :actor_user_id],
+      description: "A user created a program. actor_user_id is its owner.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false
+    },
+    %{
+      name: [:kanban, :program, :updated],
+      kind: :event,
+      domain: :program,
+      measurements: [:count],
+      metadata: [:program_id, :actor_user_id, :fields],
+      description:
+        "A program's owner changed it. fields lists the changed field names, never their values; saving no change emits nothing.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false
+    },
+    %{
+      name: [:kanban, :program, :target_assigned],
+      kind: :event,
+      domain: :program,
+      measurements: [:count],
+      metadata: [:program_id, :target_id, :actor_user_id],
+      description:
+        "A program's owner added a target to it. Assigning a target to the program it is already in emits nothing.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false
+    },
+    %{
+      name: [:kanban, :program, :target_unassigned],
+      kind: :event,
+      domain: :program,
+      measurements: [:count],
+      metadata: [:program_id, :target_id, :actor_user_id],
+      description:
+        "A program's owner removed a target from it. program_id is the program it left; a target in no program emits nothing.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false
     }
   ]
 
   @doc """
-  Returns the delivery target entries, in declaration order.
+  Returns the delivery target and program entries, in declaration order.
   """
   @spec events() :: [Kanban.Telemetry.Catalog.entry()]
   def events, do: @events

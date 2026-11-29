@@ -1,0 +1,625 @@
+defmodule Kanban.ProgramsTest do
+  @moduledoc """
+  Tests for `Kanban.Programs`: board-scoped reads through member targets,
+  owner-only writes, and target membership. A target is made visible by
+  assigning it a goal on a board the caller can access, so the scoping
+  assertions build a second user and board the first user cannot see.
+  """
+  use Kanban.DataCase
+
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.ProgramsFixtures
+  import Kanban.TargetsFixtures
+  import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.Boards
+  alias Kanban.Programs
+  alias Kanban.Programs.Program
+  alias Kanban.Targets
+  alias Kanban.Targets.DeliveryTarget
+
+  setup do
+    user = user_fixture()
+    board = board_fixture(user)
+    column = column_fixture(board)
+
+    other_user = user_fixture()
+    other_board = board_fixture(other_user)
+    other_column = column_fixture(other_board)
+
+    %{
+      user: user,
+      board: board,
+      column: column,
+      scope: Scope.for_user(user),
+      other_user: other_user,
+      other_board: other_board,
+      other_column: other_column,
+      other_scope: Scope.for_user(other_user)
+    }
+  end
+
+  # A target owned by `owner` with one goal on `column`, so it is visible to
+  # anyone who can access that column's board.
+  defp visible_target(owner, column, attrs \\ %{}) do
+    target = delivery_target_fixture(owner, attrs)
+
+    column
+    |> task_fixture(%{type: :goal})
+    |> Ecto.Changeset.change(target_id: target.id)
+    |> Repo.update!()
+
+    target
+  end
+
+  defp put_member(target, program) do
+    target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+  end
+
+  defp archive!(%DeliveryTarget{} = target) do
+    target
+    |> DeliveryTarget.archive_changeset(%{archived_at: DateTime.utc_now()})
+    |> Repo.update!()
+  end
+
+  defp archive!(%Program{} = program) do
+    program |> Program.archive_changeset(%{archived_at: DateTime.utc_now()}) |> Repo.update!()
+  end
+
+  defp ids(records), do: Enum.map(records, & &1.id)
+
+  describe "create_program/2" do
+    test "create_program sets the owner from the scope", %{scope: scope, user: user} = ctx do
+      attrs = %{name: "Launch", target_date: ~D[2027-03-01], owner_id: ctx.other_user.id}
+
+      assert {:ok, %Program{} = program} = Programs.create_program(scope, attrs)
+      assert program.owner_id == user.id
+      assert program.name == "Launch"
+
+      target = visible_target(user, ctx.column)
+      assert {:ok, _} = Programs.assign_target(scope, program, target)
+      assert ids(Programs.list_programs(scope)) == [program.id]
+    end
+
+    test "refuses a scope with no user" do
+      attrs = %{name: "Launch", target_date: ~D[2027-03-01]}
+      assert {:error, :not_authorized} = Programs.create_program(nil, attrs)
+      assert {:error, :not_authorized} = Programs.create_program(%Scope{user: nil}, attrs)
+    end
+
+    test "returns the changeset for invalid attrs", %{scope: scope} do
+      assert {:error, %Ecto.Changeset{} = changeset} = Programs.create_program(scope, %{})
+      assert %{name: ["can't be blank"], target_date: ["can't be blank"]} = errors_on(changeset)
+    end
+  end
+
+  describe "list_programs/1 and list_archived_programs/1" do
+    test "list_programs returns a program only when a member target is visible to the scope",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      seen = program_fixture(user, %{target_date: ~D[2027-02-01]})
+      put_member(visible_target(user, ctx.column), seen)
+
+      # Owned by the caller, but every member target lives on a board they
+      # cannot access: program ownership does not grant visibility.
+      hidden = program_fixture(user)
+      put_member(visible_target(other_user, ctx.other_column), hidden)
+
+      earlier = program_fixture(other_user, %{target_date: ~D[2027-01-01]})
+      put_member(visible_target(other_user, ctx.column), earlier)
+
+      assert ids(Programs.list_programs(scope)) == [earlier.id, seen.id]
+      assert ids(Programs.list_programs(ctx.other_scope)) == [hidden.id]
+    end
+
+    test "a program drops out when the member loses access to every board of a target",
+         %{user: user, other_user: other_user} = ctx do
+      program = program_fixture(user)
+      put_member(visible_target(user, ctx.column), program)
+      {:ok, _} = Boards.add_user_to_board(ctx.board, other_user, :read_only, user)
+
+      assert ids(Programs.list_programs(ctx.other_scope)) == [program.id]
+
+      {:ok, _} = Boards.remove_user_from_board(ctx.board, other_user, user)
+
+      assert Programs.list_programs(ctx.other_scope) == []
+      assert {:error, :not_found} = Programs.get_program(ctx.other_scope, program.id)
+    end
+
+    test "an archived member target stays a member and still counts",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+      target = program |> then(&put_member(visible_target(user, ctx.column), &1)) |> archive!()
+
+      assert ids(Programs.list_programs(scope)) == [program.id]
+      assert ids(Programs.list_member_targets(scope, program)) == [target.id]
+    end
+
+    test "a nil scope applies no board filter but still needs a member target",
+         %{user: user, other_user: other_user} = ctx do
+      mine = program_fixture(user)
+      put_member(visible_target(user, ctx.column), mine)
+      theirs = program_fixture(other_user)
+      put_member(visible_target(other_user, ctx.other_column), theirs)
+      _empty = program_fixture(user)
+
+      assert nil |> Programs.list_programs() |> ids() |> Enum.sort() ==
+               Enum.sort([mine.id, theirs.id])
+
+      assert {:ok, _} = Programs.get_program(nil, theirs.id)
+    end
+
+    test "list_archived_programs lists visible archived programs, newest first",
+         %{scope: scope, user: user} = ctx do
+      active = program_fixture(user)
+      put_member(visible_target(user, ctx.column), active)
+
+      older = program_fixture(user)
+      put_member(visible_target(user, ctx.column), older)
+      older = archive!(older)
+
+      newer = program_fixture(user)
+      put_member(visible_target(user, ctx.column), newer)
+      newer = archive!(newer)
+
+      hidden = program_fixture(user)
+      put_member(visible_target(ctx.other_user, ctx.other_column), hidden)
+      archive!(hidden)
+
+      assert ids(Programs.list_archived_programs(scope)) == [newer.id, older.id]
+      assert ids(Programs.list_programs(scope)) == [active.id]
+      assert {:ok, %Program{id: id}} = Programs.get_program(scope, older.id)
+      assert id == older.id
+    end
+  end
+
+  describe "get_program/2 and get_owned_program/2" do
+    test "an empty program is returned by get_owned_program but not by list_programs",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+
+      assert {:ok, %Program{id: id}} = Programs.get_owned_program(scope, program.id)
+      assert id == program.id
+      assert Programs.list_programs(scope) == []
+      assert {:error, :not_found} = Programs.get_program(scope, program.id)
+
+      assert {:error, :not_found} = Programs.get_owned_program(ctx.other_scope, program.id)
+      assert {:error, :not_found} = Programs.get_owned_program(nil, program.id)
+      assert {:error, :not_found} = Programs.get_owned_program(scope, -1)
+    end
+  end
+
+  describe "update_program/3 and change_program/3" do
+    test "update_program changes name, date and description only for the owner",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+      put_member(visible_target(user, ctx.column), program)
+      {:ok, _} = Boards.add_user_to_board(ctx.board, ctx.other_user, :modify, user)
+      attrs = %{name: "Renamed", target_date: ~D[2027-06-30], description: "Why"}
+
+      assert {:error, :not_found} = Programs.update_program(ctx.other_scope, program, attrs)
+      assert {:error, :not_found} = Programs.update_program(nil, program, attrs)
+      assert Repo.get!(Program, program.id).name == program.name
+
+      assert {:ok, updated} = Programs.update_program(scope, program, attrs)
+
+      assert {updated.name, updated.target_date, updated.description} ==
+               {"Renamed", ~D[2027-06-30], "Why"}
+
+      assert updated.owner_id == user.id
+    end
+
+    test "update_program returns the changeset for invalid attrs", %{scope: scope, user: user} do
+      program = program_fixture(user)
+
+      assert {:error, %Ecto.Changeset{} = changeset} =
+               Programs.update_program(scope, program, %{name: ""})
+
+      assert %{name: ["can't be blank"]} = errors_on(changeset)
+    end
+
+    test "change_program builds a changeset that never casts the owner",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+
+      assert %Ecto.Changeset{valid?: true} = Programs.change_program(scope, program)
+
+      changeset =
+        Programs.change_program(scope, program, %{name: "New", owner_id: ctx.other_user.id})
+
+      assert changeset.changes == %{name: "New"}
+    end
+  end
+
+  describe "assign_target/3" do
+    test "an owner adds a visible target, whoever owns it", %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+      target = visible_target(ctx.other_user, ctx.column)
+
+      assert {:ok, %DeliveryTarget{} = assigned} = Programs.assign_target(scope, program, target)
+      assert assigned.program_id == program.id
+      assert Repo.get!(DeliveryTarget, target.id).program_id == program.id
+    end
+
+    test "assign_target refuses a target already in another program",
+         %{scope: scope, user: user} = ctx do
+      first = program_fixture(user)
+      second = program_fixture(user)
+      target = visible_target(user, ctx.column)
+
+      assert {:ok, _} = Programs.assign_target(scope, first, target)
+      assert {:error, :already_in_program} = Programs.assign_target(scope, second, target)
+      assert Repo.get!(DeliveryTarget, target.id).program_id == first.id
+
+      # Assigning it to the program it is already in is a no-op success.
+      assert {:ok, %DeliveryTarget{program_id: program_id}} =
+               Programs.assign_target(scope, first, target)
+
+      assert program_id == first.id
+    end
+
+    test "assign_target refuses an archived target but keeps an archived member",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+      archived = archive!(visible_target(user, ctx.column))
+
+      assert {:error, :archived} = Programs.assign_target(scope, program, archived)
+      assert is_nil(Repo.get!(DeliveryTarget, archived.id).program_id)
+
+      member = program |> then(&put_member(visible_target(user, ctx.column), &1)) |> archive!()
+
+      assert {:ok, %DeliveryTarget{program_id: program_id}} =
+               Programs.assign_target(scope, program, member)
+
+      assert program_id == program.id
+    end
+
+    test "assign_target refuses when the caller does not own the program or cannot see the target",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      theirs = program_fixture(other_user)
+      mine = program_fixture(user)
+      visible = visible_target(user, ctx.column)
+      invisible = visible_target(other_user, ctx.other_column)
+      no_goal = delivery_target_fixture(user)
+
+      assert {:error, :not_found} = Programs.assign_target(scope, theirs, visible)
+      assert {:error, :not_found} = Programs.assign_target(scope, mine, invisible)
+      assert {:error, :not_found} = Programs.assign_target(scope, mine, no_goal)
+      assert {:error, :not_found} = Programs.assign_target(nil, mine, visible)
+
+      for target <- [visible, invisible, no_goal] do
+        assert is_nil(Repo.get!(DeliveryTarget, target.id).program_id)
+      end
+    end
+  end
+
+  describe "unassign_target/2" do
+    test "the owner removes a member target", %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+      target = put_member(visible_target(user, ctx.column), program)
+
+      assert {:ok, %DeliveryTarget{program_id: nil}} = Programs.unassign_target(scope, target)
+      assert is_nil(Repo.get!(DeliveryTarget, target.id).program_id)
+      assert {:error, :not_found} = Programs.get_program(scope, program.id)
+    end
+
+    test "a non-owner changes nothing, even one who can see the target",
+         %{user: user, other_user: other_user} = ctx do
+      program = program_fixture(user)
+      target = put_member(visible_target(user, ctx.column), program)
+      {:ok, _} = Boards.add_user_to_board(ctx.board, other_user, :modify, user)
+
+      assert {:error, :not_found} = Programs.unassign_target(ctx.other_scope, target)
+      assert {:error, :not_found} = Programs.unassign_target(nil, target)
+
+      # A member the non-owner cannot see is refused the same way.
+      hidden = put_member(visible_target(user, ctx.other_column), program)
+      assert {:error, :not_found} = Programs.unassign_target(ctx.other_scope, hidden)
+
+      assert Repo.get!(DeliveryTarget, target.id).program_id == program.id
+      assert Repo.get!(DeliveryTarget, hidden.id).program_id == program.id
+    end
+
+    test "the owner removes a member they can no longer see",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      program = program_fixture(user)
+      # Visible to the owner only through other_user's board.
+      {:ok, _} = Boards.add_user_to_board(ctx.other_board, user, :read_only, other_user)
+      target = put_member(visible_target(other_user, ctx.other_column), program)
+      {:ok, _} = Boards.remove_user_from_board(ctx.other_board, user, other_user)
+      assert {:error, :not_found} = Targets.get_target(scope, target.id)
+
+      assert {:ok, %DeliveryTarget{program_id: nil}} = Programs.unassign_target(scope, target)
+      assert is_nil(Repo.get!(DeliveryTarget, target.id).program_id)
+
+      # Once free, a target the owner cannot see is no longer theirs to touch.
+      assert {:error, :not_found} = Programs.unassign_target(scope, target)
+    end
+
+    test "a target in no program is returned unchanged", %{scope: scope, user: user} = ctx do
+      target = visible_target(user, ctx.column)
+
+      assert {:ok, %DeliveryTarget{program_id: nil}} = Programs.unassign_target(scope, target)
+    end
+  end
+
+  describe "list_member_targets/2 and list_assignable_targets/2" do
+    test "list_member_targets returns only the members visible to the scope",
+         %{scope: scope, user: user} = ctx do
+      program = program_fixture(user)
+
+      later =
+        put_member(visible_target(user, ctx.column, %{target_date: ~D[2027-05-01]}), program)
+
+      sooner =
+        put_member(visible_target(user, ctx.column, %{target_date: ~D[2027-01-01]}), program)
+
+      put_member(visible_target(ctx.other_user, ctx.other_column), program)
+      _outside = visible_target(user, ctx.column)
+
+      assert ids(Programs.list_member_targets(scope, program)) == [sooner.id, later.id]
+    end
+
+    test "list_assignable_targets lists visible, active targets in no program",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      program = program_fixture(user)
+      other_program = program_fixture(user)
+      free = visible_target(user, ctx.column)
+      foreign_owned = visible_target(other_user, ctx.column)
+      put_member(visible_target(user, ctx.column), other_program)
+      put_member(visible_target(user, ctx.column), program)
+      archive!(visible_target(user, ctx.column))
+      _invisible = visible_target(other_user, ctx.other_column)
+
+      assert scope |> Programs.list_assignable_targets(program) |> ids() |> Enum.sort() ==
+               Enum.sort([free.id, foreign_owned.id])
+
+      assert Programs.list_assignable_targets(ctx.other_scope, program) == []
+      assert Programs.list_assignable_targets(nil, program) == []
+    end
+  end
+
+  describe "telemetry" do
+    test "emits one event per saved change and none for a refusal or a no-op",
+         %{scope: scope, user: user} = ctx do
+      attach_telemetry([
+        [:kanban, :program, :created],
+        [:kanban, :program, :updated],
+        [:kanban, :program, :target_assigned],
+        [:kanban, :program, :target_unassigned]
+      ])
+
+      {:ok, program} = Programs.create_program(scope, %{name: "P", target_date: ~D[2027-01-01]})
+      program_id = program.id
+      user_id = user.id
+
+      assert_receive {:telemetry_event, [:kanban, :program, :created], %{count: 1},
+                      %{program_id: ^program_id, actor_user_id: ^user_id}}
+
+      {:ok, _} = Programs.update_program(scope, program, %{name: "Q"})
+
+      assert_receive {:telemetry_event, [:kanban, :program, :updated], %{count: 1},
+                      %{program_id: ^program_id, fields: [:name]}}
+
+      {:ok, _} = Programs.update_program(scope, program, %{})
+
+      target = visible_target(user, ctx.column)
+      target_id = target.id
+      {:ok, _} = Programs.assign_target(scope, program, target)
+
+      assert_receive {:telemetry_event, [:kanban, :program, :target_assigned], %{count: 1},
+                      %{program_id: ^program_id, target_id: ^target_id, actor_user_id: ^user_id}}
+
+      {:ok, _} = Programs.assign_target(scope, program, target)
+      other = program_fixture(user)
+      {:error, :already_in_program} = Programs.assign_target(scope, other, target)
+
+      {:ok, _} = Programs.unassign_target(scope, target)
+
+      assert_receive {:telemetry_event, [:kanban, :program, :target_unassigned], %{count: 1},
+                      %{program_id: ^program_id, target_id: ^target_id}}
+
+      {:ok, _} = Programs.unassign_target(scope, target)
+      {:error, :not_authorized} = Programs.create_program(nil, %{})
+
+      refute_receive {:telemetry_event, _, _, _}
+    end
+  end
+end
+
+defmodule Kanban.ProgramsAssignRaceTest do
+  @moduledoc """
+  Shows that two concurrent `Kanban.Programs.assign_target/3` calls for one
+  target leave it in exactly one program, using real, separate Postgres
+  sessions: a second session locks the target row and puts it in program A;
+  an assign to program B started meanwhile has already read the target as
+  free, waits on the row lock, then finds it taken and is refused.
+
+  The test sandbox never commits, so a second session cannot see sandboxed
+  rows. This module therefore checks out unsandboxed connections and commits
+  its fixtures for real, which is why it is not async. The fixtures are
+  inserted straight through `Repo`, and `on_exit` deletes them by this test's
+  unique names.
+  """
+  use ExUnit.Case, async: false
+
+  import Ecto.Query
+
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
+  alias Kanban.Boards.Board
+  alias Kanban.Boards.BoardUser
+  alias Kanban.Columns.Column
+  alias Kanban.Programs
+  alias Kanban.Programs.Program
+  alias Kanban.Repo
+  alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Tasks
+  alias Kanban.Workspaces.Workspace
+
+  setup do
+    :ok = Sandbox.checkout(Repo, sandbox: false)
+
+    uniq = System.unique_integer([:positive])
+    # Registered before the first insert, so a setup that fails part-way
+    # still deletes whatever it committed.
+    on_exit(fn -> delete_committed(uniq) end)
+    user = Repo.insert!(%User{email: "program-race-#{uniq}@example.com"})
+
+    workspace =
+      Repo.insert!(%Workspace{
+        name: "Program race #{uniq}",
+        slug: "program-race-#{uniq}",
+        personal: true
+      })
+
+    board = Repo.insert!(%Board{name: "Program race #{uniq}", workspace_id: workspace.id})
+    Repo.insert!(%BoardUser{board_id: board.id, user_id: user.id, access: :owner})
+    column = Repo.insert!(%Column{board_id: board.id, name: "Backlog", position: 0})
+
+    target =
+      Repo.insert!(%DeliveryTarget{
+        name: "Program race #{uniq}",
+        target_date: ~D[2027-01-01],
+        owner_id: user.id
+      })
+
+    Repo.insert!(%Tasks.Task{
+      title: "Program race goal",
+      column_id: column.id,
+      position: 0,
+      type: :goal,
+      target_id: target.id
+    })
+
+    [program_a, program_b] =
+      for suffix <- ["a", "b"] do
+        Repo.insert!(%Program{
+          name: "Program race #{uniq} #{suffix}",
+          target_date: ~D[2027-01-01],
+          owner_id: user.id
+        })
+      end
+
+    %{user: user, target: target, program_a: program_a, program_b: program_b}
+  end
+
+  test "two concurrent assign_target calls for one target leave it in exactly one program",
+       ctx do
+    holder = hold_and_assign(ctx.target.id, ctx.program_a.id)
+
+    assign = start_assign(ctx)
+    await_lock_waiters(1)
+
+    send(holder.pid, :proceed)
+    assert Task.await(holder) == :assigned
+
+    assert Task.await(assign) == {:error, :already_in_program}
+    assert Repo.get!(DeliveryTarget, ctx.target.id).program_id == ctx.program_a.id
+  end
+
+  # A second session that locks the target row FOR UPDATE, as a competing
+  # assign's UPDATE does, holds it until told to proceed, then puts the target
+  # in `program_id` and commits.
+  defp hold_and_assign(target_id, program_id) do
+    test_pid = self()
+    conn = second_session()
+
+    holder =
+      Task.async(fn ->
+        {:ok, result} =
+          Postgrex.transaction(conn, fn c ->
+            Postgrex.query!(c, "SET LOCAL lock_timeout = '5s'", [])
+
+            Postgrex.query!(c, "SELECT id FROM delivery_targets WHERE id = $1 FOR UPDATE", [
+              target_id
+            ])
+
+            send(test_pid, :holding)
+
+            receive do
+              :proceed ->
+                Postgrex.query!(c, "UPDATE delivery_targets SET program_id = $1 WHERE id = $2", [
+                  program_id,
+                  target_id
+                ])
+
+                :assigned
+            end
+          end)
+
+        result
+      end)
+
+    assert_receive :holding, 5_000
+    holder
+  end
+
+  defp start_assign(ctx) do
+    Task.async(fn ->
+      :ok = Sandbox.checkout(Repo, sandbox: false)
+
+      Repo.checkout(fn ->
+        Repo.query!("SET lock_timeout = '5s'")
+        result = Programs.assign_target(Scope.for_user(ctx.user), ctx.program_b, ctx.target)
+        Repo.query!("RESET lock_timeout")
+        result
+      end)
+    end)
+  end
+
+  defp await_lock_waiters(expected, attempts \\ 500)
+
+  defp await_lock_waiters(expected, 0),
+    do: flunk("expected #{expected} sessions waiting on a lock, saw #{lock_waiters()}")
+
+  defp await_lock_waiters(expected, attempts) do
+    if lock_waiters() == expected do
+      :ok
+    else
+      Process.sleep(10)
+      await_lock_waiters(expected, attempts - 1)
+    end
+  end
+
+  defp lock_waiters do
+    %{rows: [[count]]} =
+      Repo.query!(
+        "SELECT count(*) FROM pg_stat_activity " <>
+          "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+      )
+
+    count
+  end
+
+  # A raw connection outside the sandbox, so its row lock really contends
+  # with the assign's. Linked to the test process, so it closes with the test.
+  defp second_session do
+    config = Keyword.drop(Repo.config(), [:pool, :pool_size, :ownership_timeout])
+    {:ok, conn} = Postgrex.start_link(config)
+    conn
+  end
+
+  # on_exit runs in its own process, which needs its own connection. Every
+  # fixture is found by this test's unique name, so nothing it did not commit
+  # is touched.
+  defp delete_committed(uniq) do
+    :ok = Sandbox.checkout(Repo, sandbox: false)
+    name = "Program race #{uniq}"
+
+    board_ids = from(b in Board, where: b.name == ^name, select: b.id)
+    column_ids = from(c in Column, where: c.board_id in subquery(board_ids), select: c.id)
+    from(t in Tasks.Task, where: t.column_id in subquery(column_ids)) |> Repo.delete_all()
+    from(dt in DeliveryTarget, where: dt.name == ^name) |> Repo.delete_all()
+    from(p in Program, where: like(p.name, ^"#{name} %")) |> Repo.delete_all()
+    from(c in Column, where: c.board_id in subquery(board_ids)) |> Repo.delete_all()
+    from(b in BoardUser, where: b.board_id in subquery(board_ids)) |> Repo.delete_all()
+    from(b in Board, where: b.name == ^name) |> Repo.delete_all()
+    from(w in Workspace, where: w.slug == ^"program-race-#{uniq}") |> Repo.delete_all()
+    from(u in User, where: u.email == ^"program-race-#{uniq}@example.com") |> Repo.delete_all()
+  end
+end

@@ -8,9 +8,10 @@ defmodule Kanban.Targets.DeliveryTarget do
 
   A target may belong to at most one `Kanban.Programs.Program` via the
   nullable `program_id`, which nullifies when the program is deleted.
-  `changeset/2` never casts `program_id`; membership is to be set only by a
-  Programs context (not yet written) that must check the caller owns both
-  the target and the program.
+  `changeset/2` never casts `program_id`; membership is written only by
+  `Kanban.Programs.assign_target/3` and `Kanban.Programs.unassign_target/2`,
+  which require the caller to own the program and to be able to see the
+  target.
 
   `archived_at` is the archive flag: `nil` means active, a timestamp means
   archived. A target's delivery status is always derived at read time by
@@ -51,10 +52,10 @@ defmodule Kanban.Targets.DeliveryTarget do
     # params. Casting it would let a caller forge a target's owner via
     # target[owner_id]. This mirrors the D94 sender_id pattern in
     # Kanban.Messages.Message. :program_id is not cast either, so a form
-    # cannot move a target into someone else's program; membership is for a
-    # Programs context (not yet written) that must check the caller owns both.
-    # The foreign_key_constraints below still guard
-    # DB-level integrity.
+    # cannot move a target into someone else's program; membership is written
+    # only by Kanban.Programs.assign_target/3 and unassign_target/2, which
+    # check the caller owns the program and can see the target. The
+    # foreign_key_constraints below still guard DB-level integrity.
     delivery_target
     |> cast(attrs, [:name, :target_date, :description])
     |> ChangesetText.validate_storable([:name, :description])
