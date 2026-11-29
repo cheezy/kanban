@@ -149,7 +149,6 @@ defmodule KanbanWeb.CoreComponentsTest do
       assert encoded =~ "#my-modal-container"
       assert encoded =~ ~s("time":300)
       assert encoded =~ "duration-300"
-      assert encoded =~ "overflow-hidden"
       assert encoded =~ "focus_first"
       assert encoded =~ "#my-modal-content"
     end
@@ -162,8 +161,24 @@ defmodule KanbanWeb.CoreComponentsTest do
       assert encoded =~ "#my-modal-container"
       assert encoded =~ ~s("time":200)
       assert encoded =~ "duration-200"
-      assert encoded =~ "overflow-hidden"
       assert encoded =~ "pop_focus"
+    end
+
+    # D482: the scroll lock is an attribute on the modal itself, never a class
+    # on <body>, so a closing modal cannot unlock the page under a modal that
+    # has just opened.
+    test "show_modal locks scrolling with an attribute on the modal, not on body" do
+      ops = CoreComponents.show_modal("my-modal").ops
+
+      assert ["set_attr", %{to: "#my-modal", attr: ["data-scroll-lock", ""]}] in ops
+      refute Enum.any?(ops, fn [_kind, args] -> args[:to] == "body" end)
+    end
+
+    test "hide_modal releases only its own modal's scroll lock" do
+      ops = CoreComponents.hide_modal("my-modal").ops
+
+      assert ["remove_attr", %{to: "#my-modal", attr: "data-scroll-lock"}] in ops
+      refute Enum.any?(ops, fn [_kind, args] -> args[:to] == "body" end)
     end
 
     test "hide_modal releases focus inside the modal before hiding anything" do

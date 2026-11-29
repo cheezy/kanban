@@ -15,6 +15,7 @@ defmodule KanbanWeb.BoardLive.Show do
   alias KanbanWeb.BoardLive.ColumnActions
   alias KanbanWeb.BoardLive.FilterActions
   alias KanbanWeb.BoardLive.Integrations
+  alias KanbanWeb.BoardLive.ModalOpenings
   alias KanbanWeb.BoardLive.Params
   alias KanbanWeb.BoardLive.TaskActions
   alias KanbanWeb.BoardLive.TaskCardData
@@ -51,6 +52,7 @@ defmodule KanbanWeb.BoardLive.Show do
      )
      |> BulkSelection.init()
      |> Integrations.track_openings()
+     |> ModalOpenings.track()
      |> stream(:undismissed_messages, undismissed_messages)}
   end
 

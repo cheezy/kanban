@@ -411,6 +411,7 @@
   <KanbanWeb.DelayedModal.delayed_modal
     :if={@live_action in [:new_column, :edit_column]}
     id="column-modal"
+    opening={@modal_opening}
     label={
       if @live_action == :new_column, do: gettext("New column"), else: gettext("Edit column")
     }
@@ -434,6 +435,7 @@
   <KanbanWeb.DelayedModal.delayed_modal
     :if={@live_action in [:new_task, :new_goal, :edit_task]}
     id="task-modal"
+    opening={@modal_opening}
     label={
       cond do
         @live_action == :new_goal -> gettext("New goal")
@@ -480,6 +482,7 @@
   <KanbanWeb.DelayedModal.delayed_modal
     :if={@live_action == :board_settings}
     id="board-settings-modal"
+    opening={@modal_opening}
     label={gettext("Board settings")}
     show
     on_cancel={JS.patch(FilterActions.board_path(@board, @board_filters))}
@@ -510,6 +513,7 @@
   <KanbanWeb.DelayedModal.delayed_modal
     :if={@live_action == :manage_members}
     id="board-members-modal"
+    opening={@modal_opening}
     label={gettext("Manage members")}
     show
     on_cancel={JS.patch(FilterActions.board_path(@board, @board_filters))}
@@ -536,6 +540,7 @@
   <KanbanWeb.DelayedModal.delayed_modal
     :if={@live_action == :integrations and @is_owner}
     id="board-integrations-modal"
+    opening={@modal_opening}
     label={gettext("Integrations")}
     show
     on_cancel={JS.patch(FilterActions.board_path(@board, @board_filters))}

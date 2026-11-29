@@ -14,6 +14,11 @@ defmodule KanbanWeb.DelayedModal do
   attr :show, :boolean, default: false
   attr :on_cancel, JS, default: %JS{}
 
+  attr :opening, :any,
+    default: nil,
+    doc:
+      "A value that changes each time the modal is opened, such as the board's `:modal_opening`. It is added to the modal's DOM ids so a reopened modal is a new node rather than the one still closing (D482)."
+
   attr :max_width, :string,
     default: "max-w-3xl",
     doc: "Tailwind max-w-* class controlling the modal's maximum width."
@@ -30,6 +35,8 @@ defmodule KanbanWeb.DelayedModal do
   slot :inner_block, required: true
 
   def delayed_modal(assigns) do
+    assigns = assign(assigns, :id, dom_id(assigns.id, assigns.opening))
+
     ~H"""
     <div
       id={@id}
@@ -99,6 +106,17 @@ defmodule KanbanWeb.DelayedModal do
     </div>
     """
   end
+
+  @doc """
+  The modal root's DOM id: `id` alone, or `id` and `opening` joined by `-`.
+
+  A reopened modal needs ids the closing one does not have. Otherwise, when
+  LiveView applies the closing patch and the reopening patch back to back,
+  morphdom reuses the node whose `phx-remove` removal is pending, and that
+  removal then deletes the reopened modal (D482).
+  """
+  def dom_id(id, nil), do: id
+  def dom_id(id, opening), do: "#{id}-#{opening}"
 
   # Maps a `max-w-*` class to its `md:`-prefixed variant as literal strings so
   # Tailwind v4's `source(none)` static scanner picks them up. Add a new clause

@@ -3281,3 +3281,11 @@ body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
     transform: none;
   }
 }
+
+/* Modal scroll lock (D482). CoreComponents.show_modal/2 sets data-scroll-lock
+   on the modal it opens and hide_modal/2 removes it from that modal. The lock
+   belongs to each modal, so a modal still closing cannot unlock the page under
+   one that has just opened, and it ends when the last modal leaves the DOM. */
+body:has([data-scroll-lock]) {
+  overflow: hidden;
+}

@@ -13,6 +13,89 @@ defmodule KanbanWeb.DelayedModalTest do
 
   alias KanbanWeb.DelayedModal
 
+  describe "delayed_modal/1 — opening (D482)" do
+    defp root(html) do
+      [root] =
+        html |> LazyHTML.from_fragment() |> LazyHTML.query("[phx-remove]") |> Enum.to_list()
+
+      root
+    end
+
+    test "dom_id/2 keeps the id without an opening and suffixes it with one" do
+      assert DelayedModal.dom_id("board-settings-modal", nil) == "board-settings-modal"
+      assert DelayedModal.dom_id("board-settings-modal", 42) == "board-settings-modal-42"
+    end
+
+    test "an opening is added to every id the modal and its JS commands use" do
+      html =
+        render_component(&DelayedModal.delayed_modal/1,
+          id: "board-settings-modal",
+          label: "Board settings",
+          show: true,
+          opening: 7,
+          inner_block: simple_inner("Body")
+        )
+
+      for suffix <- ["", "-bg", "-container", "-content"] do
+        assert html =~ ~s(id="board-settings-modal-7#{suffix}")
+      end
+
+      assert html =~ "#board-settings-modal-7-bg"
+      refute html =~ ~s(id="board-settings-modal")
+      refute html =~ ~s("#board-settings-modal")
+    end
+
+    test "each opening gives the modal root a different id" do
+      ids =
+        for opening <- [1, 2] do
+          render_component(&DelayedModal.delayed_modal/1,
+            id: "column-modal",
+            label: "Edit column",
+            show: true,
+            opening: opening,
+            inner_block: simple_inner("Body")
+          )
+          |> root()
+          |> LazyHTML.attribute("id")
+        end
+
+      assert ids == [["column-modal-1"], ["column-modal-2"]]
+    end
+
+    test "keeps its cancel wiring, role and label with an opening" do
+      html =
+        render_component(&DelayedModal.delayed_modal/1,
+          id: "board-integrations-modal",
+          label: "Integrations",
+          show: true,
+          opening: 3,
+          inner_block: simple_inner("Body")
+        )
+
+      root = root(html)
+      assert [cancel] = LazyHTML.attribute(root, "data-cancel")
+      assert cancel =~ "phx-remove"
+      assert [remove] = LazyHTML.attribute(root, "phx-remove")
+      assert remove =~ "#board-integrations-modal-3"
+
+      [dialog] =
+        html |> LazyHTML.from_fragment() |> LazyHTML.query(~s([role="dialog"])) |> Enum.to_list()
+
+      assert LazyHTML.attribute(dialog, "aria-label") == ["Integrations"]
+      assert LazyHTML.attribute(dialog, "aria-modal") == ["true"]
+
+      [close] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query(~s(button[aria-label="close"]))
+        |> Enum.to_list()
+
+      assert [click] = LazyHTML.attribute(close, "phx-click")
+      assert click =~ "#board-integrations-modal-3"
+      assert click =~ "data-cancel"
+    end
+  end
+
   describe "delayed_modal/1 — base render" do
     test "renders with default max_width when not mobile_fullscreen" do
       html =
@@ -107,8 +190,15 @@ defmodule KanbanWeb.DelayedModalTest do
       assert html =~ "duration-200"
       assert html =~ "focus_first"
       assert html =~ "pop_focus"
-      assert html =~ "overflow-hidden"
       assert html =~ "stride:release-focus"
+
+      # D482: the scroll lock is set on this modal's own root when it opens.
+      [mounted] = html |> root() |> LazyHTML.attribute("phx-mounted")
+      ops = Jason.decode!(mounted)
+
+      assert ["set_attr", %{"to" => "#delegated-modal", "attr" => ["data-scroll-lock", ""]}] in ops
+
+      refute Enum.any?(ops, fn [_kind, args] -> args["to"] == "body" end)
     end
 
     test "renders with a custom non-default max_width that md_max_width passes through" do

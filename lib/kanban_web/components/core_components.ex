@@ -678,6 +678,12 @@ defmodule KanbanWeb.CoreComponents do
   Builds the JS commands that reveal a modal rendered by `modal/1` or
   `KanbanWeb.DelayedModal.delayed_modal/1` (backdrop fade-in, container
   transition, body scroll lock, and first-element focus).
+
+  The scroll lock is a `data-scroll-lock` attribute on the modal itself, which
+  `body:has([data-scroll-lock])` in `assets/css/app.css` turns into
+  `overflow: hidden`. It belongs to that modal, so a closing modal's
+  `hide_modal/2` cannot unlock the page under a modal that has just opened,
+  and no lock outlives the modal's removal (D482).
   """
   def show_modal(js \\ %JS{}, id) when is_binary(id) do
     js
@@ -687,7 +693,7 @@ defmodule KanbanWeb.CoreComponents do
       transition: {"transition-all ease-out duration-300", "opacity-0", "opacity-100"}
     )
     |> show("##{id}-container")
-    |> JS.add_class("overflow-hidden", to: "body")
+    |> JS.set_attribute({"data-scroll-lock", ""}, to: "##{id}")
     |> JS.focus_first(to: "##{id}-content")
   end
 
@@ -710,7 +716,7 @@ defmodule KanbanWeb.CoreComponents do
     )
     |> hide("##{id}-container")
     |> JS.hide(to: "##{id}", transition: {"block", "block", "hidden"})
-    |> JS.remove_class("overflow-hidden", to: "body")
+    |> JS.remove_attribute("data-scroll-lock", to: "##{id}")
     |> JS.pop_focus()
   end
 
