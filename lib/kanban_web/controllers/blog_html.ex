@@ -1,7 +1,7 @@
 defmodule KanbanWeb.BlogHTML do
   @moduledoc """
-  Templates for `KanbanWeb.BlogController` (W2951). See the `blog_html`
-  directory.
+  Templates for `KanbanWeb.BlogController` (W2951): the index, a post and an
+  author's page (W2960). See the `blog_html` directory.
   """
   use KanbanWeb, :html
 
@@ -20,6 +20,46 @@ defmodule KanbanWeb.BlogHTML do
   def post_author(post) do
     {:ok, author} = Blog.author(post.author)
     author
+  end
+
+  @doc """
+  The path of `author`'s page, `/blog/authors/ID` (W2960).
+  """
+  @spec author_path(KanbanWeb.Blog.Authors.author()) :: String.t()
+  def author_path(%{id: id}), do: ~p"/blog/authors/#{id}"
+
+  @doc """
+  The path of page `page` of `author`'s posts: the plain author path for the
+  first page and `?page=N` after it.
+  """
+  @spec author_page_path(KanbanWeb.Blog.Authors.author(), pos_integer()) :: String.t()
+  def author_page_path(author, 1), do: author_path(author)
+  def author_page_path(%{id: id}, page), do: ~p"/blog/authors/#{id}?#{[page: page]}"
+
+  @doc """
+  The rendered `about` text of `author`, safe to output. It was rendered at
+  compile time from committed markdown by `KanbanWeb.Blog.Renderer`, with raw
+  HTML escaped and every link and image checked, so it is rendered raw.
+  """
+  @spec author_about(KanbanWeb.Blog.Authors.author()) :: Phoenix.HTML.safe()
+  def author_about(%{about_html: html}) when is_binary(html), do: Phoenix.HTML.raw(html)
+
+  @doc """
+  The schema.org `Person` an author's page renders as JSON-LD: the name, the
+  bio, the photo's absolute URL, the profile links as `sameAs` and the page's
+  canonical URL. Every value comes from the compile-time author list.
+  """
+  @spec author_structured_data(KanbanWeb.Blog.Authors.author()) :: map()
+  def author_structured_data(author) do
+    %{
+      "@context" => "https://schema.org",
+      "@type" => "Person",
+      "name" => author.name,
+      "description" => author.bio,
+      "image" => SeoComponents.canonical_url(author.avatar),
+      "sameAs" => Enum.map(author.links, & &1.url),
+      "url" => author |> author_path() |> SeoComponents.canonical_url()
+    }
   end
 
   @doc """

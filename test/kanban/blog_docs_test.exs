@@ -139,4 +139,22 @@ defmodule Kanban.BlogDocsTest do
     assert covered =~ "an RSS feed"
     refute missing =~ ~r/feed/i
   end
+
+  test "Adding an author documents the about field, the author page and the https rule (W2960)" do
+    authors = section("Adding an author")
+
+    assert authors =~ "`about`"
+    assert authors =~ "`/blog/authors/<id>`"
+    assert authors =~ "`https://`"
+    assert authors =~ "`javascript:`"
+    assert authors =~ "`priv/static/images/blog/authors/`"
+    assert authors =~ "`rel=\"me noopener\"`"
+    assert authors =~ "noindex"
+    assert authors =~ "Never add an email address"
+
+    assert {:module, KanbanWeb.Blog.Authors.Check} =
+             Code.ensure_loaded(KanbanWeb.Blog.Authors.Check)
+
+    assert authors =~ "`KanbanWeb.Blog.Authors.Check`"
+  end
 end

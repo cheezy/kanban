@@ -32,7 +32,15 @@
             height="36"
             class="stride-blog-avatar h-9 w-9"
           />
-          <span style="color: var(--ink-2);" data-blog-author>{@author.name}</span>
+          <.link
+            href={author_path(@author)}
+            class="underline-offset-4 hover:underline"
+            style="color: var(--ink-2);"
+            data-blog-author
+            data-blog-author-link={@author.id}
+          >
+            {@author.name}
+          </.link>
           <span aria-hidden="true">·</span>
           <.local_time value={@post.date} style={:date} />
         </div>
@@ -82,7 +90,16 @@
           <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--ink-3);">
             {gettext("Written by")}
           </p>
-          <p class="font-semibold mt-1" style="color: var(--ink);" lang="en">{@author.name}</p>
+          <p class="font-semibold mt-1" lang="en">
+            <.link
+              href={author_path(@author)}
+              class="underline-offset-4 hover:underline"
+              style="color: var(--ink);"
+              data-blog-author-link={@author.id}
+            >
+              {@author.name}
+            </.link>
+          </p>
           <p class="text-sm mt-1 leading-relaxed" style="color: var(--ink-2);" lang="en">
             {@author.bio}
           </p>

@@ -14316,7 +14316,7 @@ msgstr "Splunk 指出了它拒绝的第一个事件，因此该事件之前的�
 msgid "Stride keeps trying, and delivery carries on once the destination is fixed."
 msgstr "Stride 会继续尝试，目标修复后投递即会继续。"
 
-#: lib/kanban_web/controllers/blog_html/index.html.heex
+#: lib/kanban_web/controllers/blog_html/post_card.html.heex
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination_view.ex
@@ -15925,6 +15925,7 @@ msgstr "API 参考"
 msgid "All documentation"
 msgstr "全部文档"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #: lib/kanban_web/controllers/docs_html/show.html.heex
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
@@ -16765,6 +16766,7 @@ msgstr "向已为其开启的用户在 /blog 显示博客，这是一个使用�
 msgid "About the author"
 msgstr "关于作者"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "All posts"
@@ -17135,21 +17137,25 @@ msgstr "播放视频"
 msgid "YouTube video player"
 msgstr "YouTube 视频播放器"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Blog pages"
 msgstr "博客分页"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Newer posts"
 msgstr "较新的文章"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Older posts"
 msgstr "较早的文章"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Page %{page} of %{total}"
@@ -17221,3 +17227,43 @@ msgstr "搜索：%{query} · %{title}"
 #, elixir-autogen, elixir-format
 msgid "Subscribe with RSS"
 msgstr "通过 RSS 订阅"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{name} on %{site} (opens in a new tab)"
+msgstr "%{name} 的 %{site}（在新标签页中打开）"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} · Stride blog"
+msgstr "%{name} · Stride 博客"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} · Stride blog · Page %{page}"
+msgstr "%{name} · Stride 博客 · 第 %{page} 页"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "About %{name}"
+msgstr "关于 %{name}"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "No posts yet."
+msgstr "还没有文章。"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "Photo of %{name}"
+msgstr "%{name} 的照片"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "Posts by %{name}"
+msgstr "%{name} 的文章"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "Profiles"
+msgstr "个人主页"

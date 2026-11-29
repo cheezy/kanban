@@ -118,18 +118,39 @@ describes.
 
 ## Adding an author
 
-Every post names an author, and the author must be listed in `@authors` in
+Every post names an author, and the author must be listed in `@entries` in
 [`KanbanWeb.Blog.Authors`](../lib/kanban_web/blog/authors.ex). To add one,
 append a map with these keys:
 
 - `id`: the value posts put in `author`, lower case, such as `"cheezy"`;
-- `name`: the name shown on the index, under the post and in the author card;
-- `bio`: one line shown in the card at the end of each post;
+- `name`: the name shown on the index, under the post, in the author card and
+  on the author's page;
+- `bio`: one line shown in the card at the end of each post, under the name on
+  the author's page and as that page's meta description;
 - `avatar`: `"/images/blog/authors/<id>.jpg"`, with the image committed as
   `priv/static/images/blog/authors/<id>.jpg`;
-- `links`: a list of `%{label: "...", url: "..."}` maps for public profiles.
+- `links`: a list of `%{label: "...", url: "..."}` maps for public profiles,
+  such as LinkedIn and GitHub;
+- `about` (optional): a longer markdown text for the author's page. It is
+  rendered when the app compiles by the same renderer as the posts, so raw
+  HTML is escaped and every link and image is checked the same way. It stays
+  in English, like the posts.
 
 Only public profile details belong there. Never add an email address.
+
+Each author has a page at `/blog/authors/<id>`, linked from their name on
+every index card and post byline. It shows the photo, name, bio, the about
+text, the profile links (opening in a new tab, with `rel="me noopener"`) and
+the author's posts newest first, five per page like the index. An unknown id
+answers 404, and the page follows the `:blog` flag and sends noindex like the
+other blog pages. It is not in the sitemap. Its JSON-LD is a schema.org
+`Person` with the name, photo, profile links as `sameAs` and the page's URL.
+
+`KanbanWeb.Blog.Authors.Check` checks every entry when the app compiles. The
+build fails when an author has a link that is not an absolute `https://` URL
+(so no `http:` or `javascript:` link), a blank link label, or an avatar that
+is not a file under `/images/blog/authors/` or is missing from
+`priv/static/images/blog/authors/`.
 
 ## Adding images
 
@@ -229,7 +250,9 @@ names the slug and every file that uses it. The build fails when a post:
   hyphens;
 - has a `date` that `DateTime.from_iso8601/1` cannot read, including one
   with no offset;
-- names an author who is not in `KanbanWeb.Blog.Authors`;
+- names an author who is not in `KanbanWeb.Blog.Authors`, or that module has
+  an author with a non-`https` link or a missing avatar (see
+  [Adding an author](#adding-an-author));
 - shares its slug with another post, draft or not;
 - links to anything but an `http`, `https` or `mailto` URL. The one
   exception is `/post/<name>/`, which becomes `/blog/<slug>`;
@@ -275,7 +298,10 @@ Some things are still pinned, so adding a post or an author fails
   must stay in index order, so a new post that lands between its entries, or
   a new newest post, means updating it.
 - A new author means updating the `Authors.all()` ids assertion in
-  `test/kanban_web/blog_test.exs`, which pins them to exactly `["cheezy"]`.
+  `test/kanban_web/blog_test.exs`, which pins them to exactly `["cheezy"]`,
+  and the author-page tests in
+  `test/kanban_web/controllers/blog_controller_test.exs`, which expect every
+  index card to link to `/blog/authors/cheezy`.
 
 ## Previewing a post
 
@@ -298,9 +324,9 @@ blog to every visitor.
 
 ## Why the pages are hidden from search
 
-Both blog pages send noindex, through the `:put_noindex` pipeline in their own
-router scope, and neither is in `KanbanWeb.SeoXML.public_paths/0`, so the
-sitemap does not list them. The posts are copies of posts published on
+Every blog page, the author pages included, sends noindex through the
+`:put_noindex` pipeline in its own router scope, and none is in
+`KanbanWeb.SeoXML.public_paths/0`, so the sitemap does not list them. The posts are copies of posts published on
 cheezyworld.ca, and a second indexed copy would be duplicate content while the
 experiment runs. [Search and Social Tags](seo.md) covers noindex and the
 sitemap, and [the blog drafts README](blog/README.md) lists the steps for
@@ -329,7 +355,7 @@ the index shows a translated link to it under the heading.
 
 ## Not supported yet
 
-The experiment covers markdown posts, authors, tags that filter the index,
+The experiment covers markdown posts, authors and their pages, tags that filter the index,
 search, an RSS feed, local images, YouTube and self-hosted videos. Tag
 filtering is by query string on the index (`/blog?tag=AI`), not a separate
 page per tag, and there is one feed for all posts, not one per tag.

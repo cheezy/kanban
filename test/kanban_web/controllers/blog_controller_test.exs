@@ -16,7 +16,7 @@ defmodule KanbanWeb.BlogControllerTest do
   # series' newest and oldest parts) for the per-path checks; the tests that
   # must cover every post loop over Blog.posts() instead.
   @sample_slugs ~w(tw-retreat-response how-much ai-kanban-part16 ai-kanban-part1)
-  @paths ["/blog" | Enum.map(@sample_slugs, &("/blog/" <> &1))]
+  @paths ["/blog", "/blog/authors/cheezy" | Enum.map(@sample_slugs, &("/blog/" <> &1))]
   @noindex ["noindex, nofollow"]
 
   defp document(html), do: LazyHTML.from_document(html)
@@ -45,7 +45,7 @@ defmodule KanbanWeb.BlogControllerTest do
     # The normal 404 page, not the marketing layout or a blog page.
     assert html =~ "Page not found" or html =~ "404"
     assert none?(html, ".stride-marketing")
-    assert none?(html, "[data-blog-index], [data-blog-post]")
+    assert none?(html, "[data-blog-index], [data-blog-post], [data-blog-author-page]")
     html
   end
 
@@ -140,7 +140,7 @@ defmodule KanbanWeb.BlogControllerTest do
 
         assert count(html, ".stride-marketing main[data-blog-post]") == 1
         assert text(html, "article h1") =~ post.title
-        assert text(html, "[data-blog-author]") == author.name
+        assert html |> text("[data-blog-author]") |> String.trim() == author.name
         assert text(html, "article footer") =~ author.bio
         assert attributes(html, "article footer img", "src") == [author.avatar]
         assert attributes(html, "article footer img", "alt") == [author.name]
@@ -862,6 +862,142 @@ defmodule KanbanWeb.BlogControllerTest do
 
       for post <- Blog.posts() do
         assert conn |> get("/blog/" <> post.slug) |> html_response(200)
+      end
+    end
+  end
+
+  describe "the author page (W2960)" do
+    setup do
+      {:ok, author} = Blog.author("cheezy")
+      posts = Blog.posts_by_author("cheezy")
+      %{author: author, posts: posts, total: div(length(posts) + 4, 5)}
+    end
+
+    defp author_slugs(html), do: attributes(html, "[data-blog-link]", "data-blog-link")
+
+    defp author_page(conn, path) do
+      :ok = FeatureFlags.enable_for_user(:blog, user = user_fixture())
+      conn |> log_in_user(user) |> get(path)
+    end
+
+    test "/blog/authors/cheezy shows photo, bio, about text, links and posts with the flag on",
+         %{conn: conn, author: author, posts: posts} do
+      conn = author_page(conn, "/blog/authors/cheezy")
+      html = html_response(conn, 200)
+
+      assert count(html, ".stride-marketing main[data-blog-author-page=cheezy]") == 1
+      assert attributes(html, "[data-blog-author-photo]", "src") == [author.avatar]
+      assert [alt] = attributes(html, "[data-blog-author-photo]", "alt")
+      assert alt =~ author.name
+      assert html |> text("h1[data-blog-author-name]") |> String.trim() == author.name
+      assert html |> text("[data-blog-author-bio]") |> String.trim() == author.bio
+
+      assert text(html, "[data-blog-author-about]") =~ "Cheezy is a nickname"
+      assert attributes(html, "[data-blog-author-about]", "lang") == ["en"]
+
+      assert attributes(html, "[data-blog-author-profile]", "href") ==
+               Enum.map(author.links, & &1.url)
+
+      assert attributes(html, "[data-blog-author-profile]", "rel") == [
+               "me noopener",
+               "me noopener"
+             ]
+
+      assert attributes(html, "[data-blog-author-profile]", "target") == ["_blank", "_blank"]
+
+      for label <- attributes(html, "[data-blog-author-profile]", "aria-label") do
+        assert label =~ author.name
+        assert label =~ "opens in a new tab"
+      end
+
+      assert author_slugs(html) == posts |> Enum.take(5) |> Enum.map(& &1.slug)
+
+      assert html =~ ~r/<title[^>]*>\s*#{Regex.escape(escaped(author.name))} · Stride blog/
+      assert attributes(html, ~s(head meta[name="description"]), "content") == [author.bio]
+      assert attributes(html, ~s(head meta[name="robots"]), "content") == @noindex
+      assert get_resp_header(conn, "x-robots-tag") == @noindex
+
+      [json] = html |> query(~s(script[type="application/ld+json"])) |> Enum.map(&LazyHTML.text/1)
+      assert %{"@type" => "Person", "name" => name} = Jason.decode!(json)
+      assert name == author.name
+    end
+
+    test "the author page paginates the author's posts", %{conn: conn, posts: posts, total: total} do
+      assert total > 2
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+
+      first = conn |> get("/blog/authors/cheezy") |> html_response(200)
+      assert none?(first, "[data-blog-newer]")
+      assert attributes(first, "[data-blog-older]", "href") == ["/blog/authors/cheezy?page=2"]
+      assert text(first, "[data-blog-page-indicator]") =~ "Page 1 of #{total}"
+
+      second = conn |> get("/blog/authors/cheezy?page=2") |> html_response(200)
+      assert author_slugs(second) == posts |> Enum.slice(5, 5) |> Enum.map(& &1.slug)
+      assert attributes(second, "[data-blog-newer]", "href") == ["/blog/authors/cheezy"]
+      assert attributes(second, "[data-blog-older]", "href") == ["/blog/authors/cheezy?page=3"]
+      assert text(second, "title") =~ "Page 2"
+
+      last = conn |> get("/blog/authors/cheezy?page=#{total}") |> html_response(200)
+      assert none?(last, "[data-blog-older]")
+      assert author_slugs(last) == posts |> Enum.slice((total - 1) * 5, 5) |> Enum.map(& &1.slug)
+
+      for page <- ["#{total + 1}", "0", "-1", "abc", "2x"] do
+        assert_not_found(conn, "/blog/authors/cheezy?page=#{page}")
+      end
+
+      assert_not_found(conn, "/blog/authors/cheezy?page[]=2")
+    end
+
+    test "an unknown id and the flag off both answer 404", %{conn: conn} do
+      assert_not_found(conn, "/blog/authors/cheezy")
+      assert_not_found(log_in_user(build_conn(), user_fixture()), "/blog/authors/cheezy")
+
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+
+      for path <- ["/blog/authors/nobody", "/blog/authors/Cheezy", "/blog/authors/..%2Fcheezy"] do
+        assert_not_found(conn, path)
+      end
+    end
+
+    test "the post byline and index card link to /blog/authors/cheezy", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+
+      index = conn |> get("/blog") |> html_response(200)
+      cards = attributes(index, "[data-blog-card] [data-blog-author-link]", "href")
+      assert length(cards) == count(index, "[data-blog-card]")
+      assert Enum.uniq(cards) == ["/blog/authors/cheezy"]
+
+      feed = conn |> get("/blog/feed.xml") |> response(200)
+
+      for post <- Blog.posts() do
+        author = KanbanWeb.BlogHTML.post_author(post)
+        html = conn |> get("/blog/" <> post.slug) |> html_response(200)
+
+        assert attributes(html, "article [data-blog-author-link]", "href") ==
+                 ["/blog/authors/#{author.id}", "/blog/authors/#{author.id}"]
+
+        for name <- html |> query("article [data-blog-author-link]") |> Enum.map(&LazyHTML.text/1) do
+          assert String.trim(name) == author.name
+        end
+
+        assert feed =~ "<dc:creator>#{escaped(author.name)}</dc:creator>"
+      end
+    end
+
+    for locale <- ~w(ja zh) do
+      test "the #{locale} chrome is translated while the about text stays English", %{conn: conn} do
+        :ok = FeatureFlags.enable_for_everyone(:blog)
+
+        html =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get("/blog/authors/cheezy")
+          |> html_response(200)
+
+        refute text(html, "#blog-author-posts") =~ "Posts by"
+        refute text(html, "[data-blog-older]") =~ "Older posts"
+        assert text(html, "[data-blog-author-about]") =~ "Cheezy is a nickname"
+        assert attributes(html, "[data-blog-author-about]", "lang") == ["en"]
       end
     end
   end

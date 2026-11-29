@@ -42,6 +42,58 @@ defmodule KanbanWeb.BlogHTMLTest do
     assert data |> SeoComponents.encode_json_ld() |> Jason.decode!() == data
   end
 
+  describe "author pages (W2960)" do
+    setup do
+      {:ok, author} = Blog.author("cheezy")
+      %{author: author}
+    end
+
+    test "the Person structured data has name, image, sameAs and url", %{author: author} do
+      data = BlogHTML.author_structured_data(author)
+
+      assert data == %{
+               "@context" => "https://schema.org",
+               "@type" => "Person",
+               "name" => author.name,
+               "description" => author.bio,
+               "image" => SeoComponents.canonical_url(author.avatar),
+               "sameAs" => Enum.map(author.links, & &1.url),
+               "url" => SeoComponents.canonical_url("/blog/authors/cheezy")
+             }
+
+      assert data["image"] =~ ~r{\Ahttps?://[^/]+/images/blog/authors/cheezy\.jpg\z}
+      assert data |> SeoComponents.encode_json_ld() |> Jason.decode!() == data
+    end
+
+    test "author_path/1 and author_page_path/2", %{author: author} do
+      assert BlogHTML.author_path(author) == "/blog/authors/cheezy"
+      assert BlogHTML.author_page_path(author, 1) == "/blog/authors/cheezy"
+      assert BlogHTML.author_page_path(author, 3) == "/blog/authors/cheezy?page=3"
+    end
+
+    test "author_about/1 renders the compiled about HTML", %{author: author} do
+      assert author |> BlogHTML.author_about() |> Phoenix.HTML.safe_to_string() ==
+               author.about_html
+    end
+
+    test "an author with no about text and no posts shows only the bio and an empty state",
+         %{author: author} do
+      author = %{author | id: "nobody", about: nil, about_html: nil}
+
+      html =
+        Phoenix.Template.render_to_string(BlogHTML, "author", "html",
+          author: author,
+          posts: [],
+          pagination: Blog.paginate([], 1)
+        )
+
+      assert html =~ "data-blog-author-bio"
+      assert html =~ "data-blog-author-no-posts"
+      refute html =~ "data-blog-author-about"
+      refute html =~ "data-blog-pagination"
+    end
+  end
+
   describe "index_page_path/2" do
     test "page 1 is plain /blog and later pages carry ?page=N" do
       assert BlogHTML.index_page_path(1) == "/blog"

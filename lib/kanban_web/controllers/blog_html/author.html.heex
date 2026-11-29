@@ -1,0 +1,144 @@
+<main class="min-h-screen" data-blog-author-page={@author.id}>
+  <.structured_data data={author_structured_data(@author)} nonce={assigns[:csp_nonce]} />
+  <div class="max-w-3xl mx-auto px-6 py-12">
+    <nav class="mb-8 text-sm" aria-label={gettext("Breadcrumb")}>
+      <.link
+        href={~p"/blog"}
+        class="inline-flex items-center gap-1 font-medium"
+        style="color: var(--stride-orange-ink); text-decoration: none;"
+        data-blog-back
+      >
+        <.icon name="hero-arrow-left" class="h-3.5 w-3.5" />
+        {gettext("All posts")}
+      </.link>
+    </nav>
+
+    <header class="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:text-left">
+      <img
+        src={@author.avatar}
+        alt={gettext("Photo of %{name}", name: @author.name)}
+        width="128"
+        height="128"
+        class="stride-blog-avatar h-32 w-32 shrink-0"
+        data-blog-author-photo
+      />
+      <div class="min-w-0">
+        <h1
+          class="text-3xl md:text-4xl font-bold text-base-content"
+          style="overflow-wrap: break-word; hyphens: auto;"
+          lang="en"
+          data-blog-author-name
+        >
+          {@author.name}
+        </h1>
+        <p
+          class="text-lg mt-3 leading-relaxed"
+          style="color: var(--ink-2);"
+          lang="en"
+          data-blog-author-bio
+        >
+          {@author.bio}
+        </p>
+        <ul
+          :if={@author.links != []}
+          class="flex flex-wrap justify-center gap-x-5 gap-y-1 mt-4 sm:justify-start"
+          role="list"
+          aria-label={gettext("Profiles")}
+        >
+          <li :for={link <- @author.links}>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="me noopener"
+              class="min-h-11 inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+              style="color: var(--ink-2);"
+              aria-label={
+                gettext("%{name} on %{site} (opens in a new tab)",
+                  name: @author.name,
+                  site: link.label
+                )
+              }
+              data-blog-author-profile={link.label}
+            >
+              {link.label}
+              <.icon name="hero-arrow-top-right-on-square" class="h-4 w-4" />
+            </a>
+          </li>
+        </ul>
+      </div>
+    </header>
+
+    <section
+      :if={@author.about_html}
+      class="stride-docs-prose stride-blog-prose mt-10"
+      lang="en"
+      aria-label={gettext("About %{name}", name: @author.name)}
+      data-blog-author-about
+    >
+      <%!-- Safe to render raw: KanbanWeb.Blog.Renderer renders the committed
+            about markdown at compile time with raw HTML escaped, every link
+            and image checked (W2960). --%>
+      {author_about(@author)}
+    </section>
+
+    <section class="mt-12" aria-labelledby="blog-author-posts">
+      <h2 id="blog-author-posts" class="text-2xl font-bold text-base-content mb-6">
+        {gettext("Posts by %{name}", name: @author.name)}
+      </h2>
+
+      <p :if={@posts == []} style="color: var(--ink-2);" data-blog-author-no-posts>
+        {gettext("No posts yet.")}
+      </p>
+
+      <ul :if={@posts != []} class="space-y-5" role="list">
+        <li :for={post <- @posts}>
+          <.post_card post={post} />
+        </li>
+      </ul>
+
+      <nav
+        :if={@pagination.total_pages > 1}
+        class="mt-10 grid grid-cols-2 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]"
+        aria-label={gettext("Blog pages")}
+        data-blog-pagination
+      >
+        <p
+          class="col-span-2 order-first text-center text-sm sm:col-span-1 sm:order-none sm:col-start-2"
+          style="color: var(--ink-2);"
+          data-blog-page-indicator
+        >
+          {gettext("Page %{page} of %{total}",
+            page: @pagination.page,
+            total: @pagination.total_pages
+          )}
+        </p>
+        <div class="sm:col-start-1 sm:row-start-1">
+          <.link
+            :if={@pagination.page > 1}
+            href={author_page_path(@author, @pagination.page - 1)}
+            rel="prev"
+            class="stride-docs-card inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+            style="color: var(--ink);"
+            data-blog-newer
+          >
+            <span aria-hidden="true">←</span>
+            {gettext("Newer posts")}
+          </.link>
+        </div>
+        <div class="text-right sm:col-start-3 sm:row-start-1">
+          <.link
+            :if={@pagination.page < @pagination.total_pages}
+            href={author_page_path(@author, @pagination.page + 1)}
+            rel="next"
+            class="stride-docs-card inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+            style="color: var(--ink);"
+            data-blog-older
+          >
+            {gettext("Older posts")}
+            <span aria-hidden="true">→</span>
+          </.link>
+        </div>
+      </nav>
+    </section>
+  </div>
+</main>

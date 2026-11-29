@@ -12,7 +12,12 @@ defmodule KanbanWeb.BlogController do
   same way. A blank or malformed query is the normal index, an over-long one
   is truncated, and a query nothing matches still answers 200.
 
-  Both answer 404 unless the `:blog` feature flag is on for the visitor's
+  `/blog/authors/:id` (W2960) is an author's page: their photo, bio, about
+  text and profile links, and their posts newest first, paged like the index.
+  An id is only ever looked up with `KanbanWeb.Blog.author/1`, and an unknown
+  one answers 404.
+
+  Every page answers 404 unless the `:blog` feature flag is on for the visitor's
   current scope, so the experiment cannot be found by guessing the URL; a
   signed-out visitor follows the everyone gate. Every post comes from the
   compile-time catalog in `KanbanWeb.Blog`, so nothing is read from disk or
@@ -41,7 +46,9 @@ defmodule KanbanWeb.BlogController do
   @youtube_origin "https://www.youtube-nocookie.com"
 
   plug :require_blog_flag
-  plug :put_root_layout, [html: {KanbanWeb.Layouts, :marketing}] when action in [:index, :show]
+
+  plug :put_root_layout,
+       [html: {KanbanWeb.Layouts, :marketing}] when action in [:index, :show, :author]
 
   def index(conn, params) do
     query = Blog.search_query(params["q"])
@@ -88,6 +95,28 @@ defmodule KanbanWeb.BlogController do
     end
   end
 
+  def author(conn, %{"id" => id} = params) do
+    with {:ok, author} <- Blog.author(id),
+         {:ok, pagination} <- author.id |> Blog.posts_by_author() |> page_of(params["page"]) do
+      render_author(conn, author, pagination)
+    else
+      :error -> not_found(conn)
+    end
+  end
+
+  defp render_author(conn, author, pagination) do
+    render(conn, :author,
+      author: author,
+      posts: pagination.entries,
+      pagination: pagination,
+      page_title: author_title(author, pagination.page),
+      meta_description: author.bio,
+      feed_path: ~p"/blog/feed.xml",
+      feed_type: "application/rss+xml",
+      feed_title: gettext("Stride blog")
+    )
+  end
+
   # The index's ?tag (W2957): absent or empty is no filter; otherwise it must
   # name a compiled tag, case-insensitively, so an unknown tag or a list such
   # as ?tag[]=AI is :error and the value is never used beyond the lookup.
@@ -97,10 +126,14 @@ defmodule KanbanWeb.BlogController do
 
   # The requested page of the index, of one tag's posts, or of a search's
   # results, or :error for an invalid page or one past the last.
-  defp index_page(param, tag, query) do
+  defp index_page(param, tag, query), do: tag |> index_posts(query) |> page_of(param)
+
+  # The page of `posts` that ?page names, or :error for an invalid page or
+  # one past the last.
+  defp page_of(posts, param) do
     with {:ok, number} <- parse_page(param),
          %{page: page, total_pages: total} = pagination when page <= total <-
-           tag |> index_posts(query) |> Blog.paginate(number) do
+           Blog.paginate(posts, number) do
       {:ok, pagination}
     else
       _invalid_or_past_the_end -> :error
@@ -156,6 +189,11 @@ defmodule KanbanWeb.BlogController do
 
   defp index_title(page, %{name: name}),
     do: gettext("Stride blog · Posts tagged %{tag} · Page %{page}", tag: name, page: page)
+
+  defp author_title(%{name: name}, 1), do: gettext("%{name} · Stride blog", name: name)
+
+  defp author_title(%{name: name}, page),
+    do: gettext("%{name} · Stride blog · Page %{page}", name: name, page: page)
 
   defp index_description(nil),
     do:

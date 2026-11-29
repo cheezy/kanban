@@ -2182,7 +2182,8 @@ a.stride-blog-tag-link[aria-current="page"] {
 .stride-blog-card:has(.stride-blog-card-link:focus-visible) {
   border-color: var(--stride-orange);
 }
-.stride-blog-card-tags {
+.stride-blog-card-tags,
+.stride-blog-card-author {
   position: relative;
   z-index: 1;
 }

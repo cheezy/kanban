@@ -260,14 +260,16 @@ defmodule KanbanWeb.Router do
   end
 
   # The blog experiment (W2951), behind the :blog feature flag: BlogController
-  # answers 404 unless the flag is on for the visitor. :put_noindex keeps both
-  # pages out of search results while hidden, and they are deliberately not in
+  # answers 404 unless the flag is on for the visitor. :put_noindex keeps the
+  # blog pages out of search results while hidden, and they are deliberately not in
   # KanbanWeb.SeoXML.public_paths/0. The slug is only looked up through
-  # KanbanWeb.Blog.fetch/1.
+  # KanbanWeb.Blog.fetch/1 and an author id through KanbanWeb.Blog.author/1.
+  # The author pages (W2960) are routed before /blog/:slug.
   scope "/", KanbanWeb do
     pipe_through [:browser_headers, :browser, :put_noindex, :put_analytics]
 
     get "/blog", BlogController, :index
+    get "/blog/authors/:id", BlogController, :author
     get "/blog/:slug", BlogController, :show
   end
 

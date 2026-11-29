@@ -137,57 +137,7 @@
 
     <ul :if={@posts != []} class="space-y-5" role="list">
       <li :for={post <- @posts}>
-        <% author = post_author(post) %>
-        <article
-          class="stride-docs-card stride-blog-card relative rounded-2xl p-6"
-          data-blog-card={post.slug}
-        >
-          <.link
-            href={~p"/blog/#{post.slug}"}
-            class="stride-blog-card-link block text-xl font-semibold"
-            style="color: var(--ink); overflow-wrap: anywhere;"
-            lang="en"
-            data-blog-link={post.slug}
-          >
-            {post.title}
-          </.link>
-          <span
-            class="flex flex-wrap items-center gap-x-3 gap-y-2 mt-3 text-sm"
-            style="color: var(--ink-3);"
-          >
-            <img
-              src={author.avatar}
-              alt=""
-              width="28"
-              height="28"
-              loading="lazy"
-              class="stride-blog-avatar h-7 w-7"
-            />
-            <span style="color: var(--ink-2);">{author.name}</span>
-            <span aria-hidden="true">·</span>
-            <.local_time value={post.date} style={:date} />
-          </span>
-          <span class="block text-sm mt-3 leading-relaxed" style="color: var(--ink-2);" lang="en">
-            {post.description}
-          </span>
-          <ul
-            :if={post.tags != []}
-            class="stride-blog-card-tags flex flex-wrap gap-2 mt-4"
-            role="list"
-            aria-label={gettext("Tags")}
-          >
-            <li :for={tag <- post.tags}>
-              <.link
-                href={tag_path(tag)}
-                class="stride-blog-tag stride-blog-tag-link"
-                lang="en"
-                data-blog-tag-link={tag}
-              >
-                {tag}
-              </.link>
-            </li>
-          </ul>
-        </article>
+        <.post_card post={post} />
       </li>
     </ul>
 

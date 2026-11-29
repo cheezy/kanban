@@ -14367,7 +14367,7 @@ msgstr "O Splunk indicou o primeiro evento que recusou, então os eventos anteri
 msgid "Stride keeps trying, and delivery carries on once the destination is fixed."
 msgstr "O Stride continua tentando, e a entrega prossegue assim que o destino for corrigido."
 
-#: lib/kanban_web/controllers/blog_html/index.html.heex
+#: lib/kanban_web/controllers/blog_html/post_card.html.heex
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination_view.ex
@@ -15991,6 +15991,7 @@ msgstr "Referência da API"
 msgid "All documentation"
 msgstr "Toda a documentação"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #: lib/kanban_web/controllers/docs_html/show.html.heex
 #: lib/kanban_web/controllers/integrations_html/show.html.heex
@@ -16832,6 +16833,7 @@ msgstr "Mostra o blog em /blog, um experimento com publicações copiadas de che
 msgid "About the author"
 msgstr "Sobre o autor"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "All posts"
@@ -17202,21 +17204,25 @@ msgstr "Reproduzir vídeo"
 msgid "YouTube video player"
 msgstr "Player de vídeo do YouTube"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Blog pages"
 msgstr "Páginas do blog"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Newer posts"
 msgstr "Posts mais recentes"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Older posts"
 msgstr "Posts mais antigos"
 
+#: lib/kanban_web/controllers/blog_html/author.html.heex
 #: lib/kanban_web/controllers/blog_html/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Page %{page} of %{total}"
@@ -17290,3 +17296,43 @@ msgstr "Pesquisa: %{query} · %{title}"
 #, elixir-autogen, elixir-format
 msgid "Subscribe with RSS"
 msgstr "Assinar via RSS"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{name} on %{site} (opens in a new tab)"
+msgstr "%{name} no %{site} (abre numa nova aba)"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} · Stride blog"
+msgstr "%{name} · Blog do Stride"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} · Stride blog · Page %{page}"
+msgstr "%{name} · Blog do Stride · Página %{page}"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "About %{name}"
+msgstr "Sobre %{name}"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "No posts yet."
+msgstr "Ainda não há artigos."
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "Photo of %{name}"
+msgstr "Foto de %{name}"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "Posts by %{name}"
+msgstr "Artigos de %{name}"
+
+#: lib/kanban_web/controllers/blog_html/author.html.heex
+#, elixir-autogen, elixir-format
+msgid "Profiles"
+msgstr "Perfis"

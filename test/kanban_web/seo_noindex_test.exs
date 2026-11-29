@@ -449,7 +449,7 @@ defmodule KanbanWeb.SeoNoindexTest do
     end
 
     test "the flag-gated blog is noindex, out of the sitemap, and docs/seo.md says so (W2951)" do
-      for path <- ["/blog", "/blog/a-post"] do
+      for path <- ["/blog", "/blog/a-post", "/blog/authors/cheezy"] do
         assert :put_noindex in pipe_through("GET", path), "#{path} does not pipe :put_noindex"
         refute path in @public_paths
         refute path in KanbanWeb.SeoXML.public_paths()

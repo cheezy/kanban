@@ -294,6 +294,20 @@ defmodule KanbanWeb.BlogTest do
     end
   end
 
+  describe "posts_by_author/1" do
+    test "returns the author's posts newest first" do
+      posts = Blog.posts_by_author("cheezy")
+
+      assert posts != []
+      assert posts == Enum.filter(Blog.posts(), &(&1.author == "cheezy"))
+      assert posts == Enum.sort_by(posts, & &1.date, {:desc, DateTime})
+    end
+
+    test "an unknown author has no posts" do
+      assert Blog.posts_by_author("nobody") == []
+    end
+  end
+
   describe "author/1" do
     test "resolves cheezy with public profile details only" do
       assert {:ok, author} = Blog.author("cheezy")

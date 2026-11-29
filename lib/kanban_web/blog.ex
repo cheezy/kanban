@@ -70,6 +70,13 @@ defmodule KanbanWeb.Blog do
     Enum.filter(@posts, &tagged?(&1, wanted))
   end
 
+  @doc """
+  The published posts written by the author with `id` (W2960), newest first.
+  An id no post names, or no author has, is `[]`.
+  """
+  @spec posts_by_author(String.t()) :: [post()]
+  def posts_by_author(id) when is_binary(id), do: Enum.filter(@posts, &(&1.author == id))
+
   defp tagged?(post, wanted), do: Enum.any?(post.tags, &(String.downcase(&1) == wanted))
 
   @doc """

@@ -125,8 +125,8 @@ scope adds the pipeline. `/users/log-in` and `/users/register` stay
 indexable, because people search for them.
 
 A public page that is still an experiment can be noindex too. The flag-gated
-blog at `/blog` and `/blog/:slug` sits in its own router scope with
-`:put_noindex`, and it is deliberately left out of `SeoXML.public_paths/0` and
+blog at `/blog`, `/blog/:slug` and the author pages at `/blog/authors/:id`
+sits in its own router scope with `:put_noindex`, and it is deliberately left out of `SeoXML.public_paths/0` and
 the noindex test's public list until the experiment ends.
 
 A LiveView can also assign `noindex: true` for one state, as
@@ -308,14 +308,16 @@ CSP nonce:
 <.structured_data data={pricing_structured_data()} nonce={assigns[:csp_nonce]} />
 ```
 
-Three templates render one today. Two are built in
+Four templates render one today. Two are built in
 [`page_html.ex`](../lib/kanban_web/controllers/page_html.ex). The home page
 has an `Organization` from `home_structured_data/0`. The pricing page has a
 `SoftwareApplication` with one `Offer` per fixed-price plan from
 `pricing_structured_data/1`. There is deliberately no rating or review. Each
 blog post page has a `BlogPosting` from `post_structured_data/2` in
 [`blog_html.ex`](../lib/kanban_web/controllers/blog_html.ex), built from the
-compile-time post catalog.
+compile-time post catalog, and each blog author page has a `Person` from
+`author_structured_data/1` in the same file, built from the compile-time
+author list.
 
 Build `data` in code, never from request params. `encode_json_ld/1` encodes it
 with `Jason.encode!(data, escape: :html_safe)`, so every `<` becomes `\u003C`
@@ -392,8 +394,9 @@ These run as part of `mix test`:
   covers the JSON-LD blocks and their escaping.
 - [`test/kanban_web/controllers/blog_controller_test.exs`](../test/kanban_web/controllers/blog_controller_test.exs)
   and [`test/kanban_web/controllers/blog_html_test.exs`](../test/kanban_web/controllers/blog_html_test.exs)
-  cover the flag-gated blog: the 404 gate, noindex on both pages, the
-  translated titles and descriptions, and the `BlogPosting` structured data.
+  cover the flag-gated blog: the 404 gate, noindex on every blog page, the
+  translated titles and descriptions, and the `BlogPosting` and `Person`
+  structured data.
   The W2951 case in `seo_noindex_test.exs` fails when the blog leaves
   `:put_noindex`, enters the sitemap, or the noindex paragraph above is
   reworded.
