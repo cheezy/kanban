@@ -143,10 +143,11 @@ are left out; they stay on the web.
 
 ### Owner only
 
-As on the web's `/targets/:id`, only the target's owner may read it. Anyone
-else gets `404`, never `403`, so the answer never reveals that the target
-exists. If ownership moves to someone else, the old owner's next read is a
-`404`.
+Only the target's owner may read it. Anyone else gets `404`, never `403`, so
+the answer never reveals that the target exists. This is stricter than the
+web's `/targets/:id`, which also opens, read only, for someone who can reach
+the board of every member goal. If ownership moves to someone else, the old
+owner's next read is a `404`.
 
 ### The target and its goals
 

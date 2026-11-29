@@ -309,6 +309,94 @@ defmodule KanbanWeb.TargetLive.ShowTest do
     end
   end
 
+  describe "mount/3 — read-only viewer" do
+    setup [:register_and_log_in_user]
+
+    # A colleague owns the target and two boards, one goal on each, and the
+    # first goal is complete; the logged-in viewer is added to the boards in
+    # `shared`. With `complete_second?` the target derives :complete.
+    defp colleague_target(viewer, shared, complete_second? \\ false) do
+      owner = user_fixture()
+      owner_scope = Scope.for_user(owner)
+      board_a = board_fixture(owner)
+      board_b = board_fixture(owner)
+
+      target = complete_target(owner_scope, owner, column_fixture(board_a))
+      assign_second_goal(owner_scope, board_b, target, complete_second?)
+
+      boards = %{a: board_a, b: board_b}
+
+      for key <- shared do
+        assert {:ok, _} = Kanban.Boards.add_user_to_board(boards[key], viewer, :read_only, owner)
+      end
+
+      %{target: target, owner: owner, board_b: board_b}
+    end
+
+    defp assign_second_goal(owner_scope, board, target, complete?) do
+      goal = board |> column_fixture() |> goal_fixture(%{title: "Second Goal"})
+      goal = if complete?, do: complete_task(goal), else: goal
+      assert {:ok, _} = Targets.assign_goal(owner_scope, goal, target)
+    end
+
+    test "a viewer with access to every board sees the target and its goal rows but no Edit link and no Archive button",
+         %{conn: conn, user: user} do
+      %{target: target} = colleague_target(user, [:a, :b], true)
+
+      {:ok, live, html} = live(conn, ~p"/targets/#{target}")
+
+      assert html =~ target.name
+      assert html =~ "Delivered Goal"
+      assert html =~ "Second Goal"
+      assert count_occurrences(html, "data-target-goal-row") == 2
+      refute has_element?(live, ~s|a[href="/targets/#{target.id}/edit"]|)
+      refute html =~ "Edit target"
+      refute has_element?(live, "[data-archive-target]")
+    end
+
+    test "a user missing one member board is redirected to /boards with 'Target not found'",
+         %{conn: conn, user: user} do
+      %{target: target} = colleague_target(user, [:a])
+
+      assert {:error, {:live_redirect, %{to: "/boards", flash: %{"error" => "Target not found"}}}} =
+               live(conn, ~p"/targets/#{target}")
+    end
+
+    test "a viewer removed from one member board is refused on the next mount",
+         %{conn: conn, user: user} do
+      %{target: target, owner: owner, board_b: board_b} = colleague_target(user, [:a, :b])
+      assert {:ok, _live, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert {:ok, _} = Kanban.Boards.remove_user_from_board(board_b, user, owner)
+
+      assert {:error, {:live_redirect, %{to: "/boards", flash: %{"error" => "Target not found"}}}} =
+               live(conn, ~p"/targets/#{target}")
+    end
+
+    test "a viewer pushing archive_target on a complete target is refused and the target stays active",
+         %{conn: conn, user: user} do
+      %{target: target} = colleague_target(user, [:a, :b], true)
+
+      {:ok, live, _html} = live(conn, ~p"/targets/#{target}")
+      render_click(live, "archive_target", %{})
+
+      flash = assert_redirect(live, ~p"/boards")
+      assert flash["error"] =~ "Target not found"
+      assert Repo.get!(DeliveryTarget, target.id).archived_at == nil
+    end
+
+    test "a viewer opens an archived target read-only", %{conn: conn, user: user} do
+      %{target: target} = colleague_target(user, [:a, :b], true)
+      archive!(target)
+
+      {:ok, live, html} = live(conn, ~p"/targets/#{target}")
+
+      assert html =~ "Archived"
+      refute html =~ "Edit target"
+      refute has_element?(live, "[data-archive-target]")
+    end
+  end
+
   describe "archive_target event" do
     setup [:register_and_log_in_user]
 
@@ -321,6 +409,7 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       {:ok, live, html} = live(conn, ~p"/targets/#{target}")
 
       assert has_element?(live, "[data-archive-target]")
+      assert has_element?(live, ~s|a[href="/targets/#{target.id}/edit"]|)
       assert html =~ "Archive target"
       # data-confirm gates the click browser-side. LiveViewTest cannot drive the
       # browser dialog, so the attribute's presence is the assertable proof —

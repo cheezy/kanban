@@ -9,12 +9,15 @@ defmodule Kanban.TargetsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
+  import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.Boards
+  alias Kanban.Boards.BoardUser
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
@@ -1338,6 +1341,145 @@ defmodule Kanban.TargetsTest do
     test "returns {:error, :not_found} for a nil scope", %{user: user} do
       target = delivery_target_fixture(user)
       assert {:error, :not_found} = Targets.get_owned_target(nil, target.id)
+    end
+  end
+
+  describe "get_viewable_target/2" do
+    # `other_user` owns the target and two boards, each holding one member goal.
+    # The viewer (`user`) is added to the boards named in `shared`.
+    defp viewable_setup(ctx, shared) do
+      target = delivery_target_fixture(ctx.other_user)
+      boards = Map.new([:a, :b], &{&1, member_goal_on_new_board(ctx, target)})
+      share_boards(ctx, boards, shared)
+      {board_b, goal_b} = boards.b
+
+      %{target: target, board_b: board_b, goal_b: goal_b}
+    end
+
+    # A new board owned by `other_user`, holding one goal assigned to `target`.
+    defp member_goal_on_new_board(%{other_user: owner, other_scope: owner_scope}, target) do
+      board = board_fixture(owner)
+      goal = board |> column_fixture() |> goal_fixture()
+      assert {:ok, _} = Targets.assign_goal(owner_scope, goal, target)
+      {board, goal}
+    end
+
+    defp share_boards(%{other_user: owner, user: viewer}, boards, shared) do
+      for key <- shared do
+        {board, _goal} = Map.fetch!(boards, key)
+        assert {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, owner)
+      end
+    end
+
+    test "returns the target for its owner, including with no member goals and when archived",
+         %{scope: scope, user: user} do
+      target = delivery_target_fixture(user)
+
+      assert {:ok, fetched} = Targets.get_viewable_target(scope, target.id)
+      assert fetched.id == target.id
+      assert fetched.owner.id == user.id
+
+      archived_at!(target, ~U[2026-01-01 00:00:00.000000Z])
+
+      assert {:ok, %DeliveryTarget{archived_at: %DateTime{}}} =
+               Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "returns the target for its owner even when its goals are on boards the owner lacks",
+         %{scope: scope, user: user, other_scope: other_scope, other_column: other_column} do
+      target = delivery_target_fixture(user)
+      goal = goal_fixture(other_column)
+      assert {:ok, _} = Targets.assign_goal(other_scope, goal, target)
+
+      assert {:ok, %DeliveryTarget{}} = Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "returns the target for a non-owner with access to every member goal's board",
+         %{scope: scope, other_user: owner} = ctx do
+      %{target: target} = viewable_setup(ctx, [:a, :b])
+
+      assert {:ok, fetched} = Targets.get_viewable_target(scope, target.id)
+      assert fetched.id == target.id
+      assert fetched.owner.id == owner.id
+    end
+
+    test "returns :not_found for a non-owner missing access to one of several member boards",
+         %{scope: scope} = ctx do
+      %{target: target} = viewable_setup(ctx, [:a])
+
+      assert {:error, :not_found} = Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "an archived member goal on an inaccessible board still counts",
+         %{scope: scope} = ctx do
+      %{target: target, goal_b: goal_b} = viewable_setup(ctx, [:a])
+      assert {:ok, _} = Kanban.Tasks.archive_task(goal_b)
+
+      assert {:error, :not_found} = Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "an archived target follows the same rule for a non-owner", %{scope: scope} = ctx do
+      %{target: target} = viewable_setup(ctx, [:a, :b])
+      archived_at!(target, ~U[2026-01-01 00:00:00.000000Z])
+
+      assert {:ok, %DeliveryTarget{}} = Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "returns :not_found for a non-owner when the target has no member goals",
+         %{scope: scope, other_user: other_user} do
+      target = delivery_target_fixture(other_user)
+
+      assert {:error, :not_found} = Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "returns :not_found for a nil scope and for a nonexistent id",
+         %{scope: scope, user: user} do
+      target = delivery_target_fixture(user)
+
+      assert {:error, :not_found} = Targets.get_viewable_target(nil, target.id)
+      assert {:error, :not_found} = Targets.get_viewable_target(%Scope{user: nil}, target.id)
+      assert {:error, :not_found} = Targets.get_viewable_target(scope, 999_999_999)
+    end
+
+    test "is refused once the viewer loses one member board", %{scope: scope} = ctx do
+      %{target: target, board_b: board_b} = viewable_setup(ctx, [:a, :b])
+      assert {:ok, _} = Targets.get_viewable_target(scope, target.id)
+
+      assert {:ok, _} = Boards.remove_user_from_board(board_b, ctx.user, ctx.other_user)
+
+      assert {:error, :not_found} = Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "is refused once a member goal moves to a board the viewer lacks",
+         %{scope: scope, other_column: other_column} = ctx do
+      %{target: target, goal_b: goal_b} = viewable_setup(ctx, [:a, :b])
+
+      goal_b |> Ecto.Changeset.change(column_id: other_column.id) |> Repo.update!()
+
+      assert {:error, :not_found} = Targets.get_viewable_target(scope, target.id)
+    end
+
+    test "honours derived org-admin access", %{user: plain} do
+      org = organization_fixture()
+      org_board = org |> org_workspace_fixture() |> place_board_in_workspace()
+
+      board_owner =
+        Repo.get_by!(BoardUser, board_id: org_board.id, access: :owner)
+        |> Repo.preload(:user)
+        |> Map.fetch!(:user)
+
+      goal = org_board |> column_fixture() |> goal_fixture()
+      target = delivery_target_fixture(board_owner)
+      assert {:ok, _} = board_owner |> Scope.for_user() |> Targets.assign_goal(goal, target)
+
+      admin = user_fixture()
+      organization_member_fixture(org, admin, :org_admin)
+
+      assert {:ok, %DeliveryTarget{}} =
+               admin |> Scope.for_user() |> Targets.get_viewable_target(target.id)
+
+      assert {:error, :not_found} =
+               plain |> Scope.for_user() |> Targets.get_viewable_target(target.id)
     end
   end
 

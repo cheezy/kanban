@@ -181,7 +181,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "The Target Page",
             content:
-              "Click a target in the strip to open its page. It shows the date and status, the estimated completion date, and a bar of the goals' tasks by **Backlog**, **Ready**, **Doing**, **Review** and **Done**. Under **Goals**, each goal shows its own progress, and clicking it opens the goal page.\n\nOnly the owner can open a target's page. Anyone else who clicks it sees **Target not found**, even though the target is in their strip.",
+              "Click a target in the strip to open its page. It shows the date and status, the estimated completion date, and a bar of the goals' tasks by **Backlog**, **Ready**, **Doing**, **Review** and **Done**. Under **Goals**, each goal shows its own progress, and clicking it opens the goal page.\n\nThe owner can always open a target's page. A colleague can open it too when they can reach every board its goals are on, and reads it only: they see no **Edit target** or **Archive target**. Anyone missing one of those boards sees **Target not found**, even though the target is in their strip.",
             image: "/images/resources/guides/planning-with-targets-step-5.png",
             image_width: 1194,
             image_height: 328

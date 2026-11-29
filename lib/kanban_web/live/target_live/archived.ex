@@ -18,6 +18,12 @@ defmodule KanbanWeb.TargetLive.Archived do
   context call is the authorization. The same branch covers a race with a
   concurrent delete.
 
+  A row links to the read-only drill-down at `/targets/:id`, which opens for
+  the owner or for a member who can access the board of every member goal
+  (`Kanban.Targets.get_viewable_target/2`). So a colleague who shares every
+  board of an archived target lands on its drill-down, while one missing a
+  board lands on the not-found flash. Unarchive stays owner-only either way.
+
   On success the list is re-read from the context and re-assigned, which drops
   the now-active target from the rendered list without a page reload. All Ecto
   access lives in `Kanban.Targets`; this LiveView issues no queries.

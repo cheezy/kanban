@@ -3023,14 +3023,19 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert targets =~ "Boards.get_user_access(board_id, user_id) in [:owner, :modify]"
       assert planning =~ "you need owner or modify access on its board"
 
-      assert show =~ "Targets.get_owned_target(scope, id)"
-      assert planning =~ "Only the owner can open a target's page."
+      assert show =~ "Targets.get_viewable_target(scope, id)"
+
+      assert File.read!("lib/kanban/targets/queries.ex") =~
+               "not exists(subquery(inaccessible_member))"
+
+      assert planning =~ "when they can reach every board its goals are on"
+      assert planning =~ "they see no **Edit target** or **Archive target**"
 
       assert File.read!("lib/kanban/targets/status.ex") =~ "@lag_threshold 0.15"
       assert planning =~ "by more than 15 points"
 
       assert File.read!("lib/kanban_web/live/target_live/show.html.heex") =~
-               ":if={@summary.status == :complete and not @archived?}"
+               ":if={@owner? and @summary.status == :complete and not @archived?}"
 
       assert planning =~ "Once a target is **Complete**, its owner sees **Archive target**"
 

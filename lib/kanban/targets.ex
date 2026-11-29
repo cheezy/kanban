@@ -13,11 +13,19 @@ defmodule Kanban.Targets do
   has no member goals at all — is never returned by `list_targets/1` or
   `get_target/2`.
 
+  Opening a target's drill-down uses a stricter, separate rule:
+  `get_viewable_target/2` returns a target to its owner, or to a user who can
+  access the board of *every* member goal, and refuses a `nil` or user-less
+  scope. Such a viewer reads the page only. Editing, archiving, unarchiving and
+  goal assignment stay owner-scoped (`update_target/3`, `archive_target/2`,
+  `unarchive_target/2`, and `get_owned_target/2` behind the edit page).
+
   Archiving is a second, independent axis: `archived_at` (`nil` = active) gates
   `list_targets/1` and its derivatives, while `list_archived_targets/1` reads
-  the archived set under the same board scoping. `get_target/2` and
-  `get_owned_target/2` deliberately still resolve an archived target by id, so
-  an archived target remains fetchable (and therefore unarchivable). Archiving
+  the archived set under the same board scoping. `get_target/2`,
+  `get_viewable_target/2` and `get_owned_target/2` deliberately still resolve
+  an archived target by id, so an archived target remains fetchable (and
+  therefore unarchivable). Archiving
   itself (`archive_target/2`, `unarchive_target/2`) is *owner*-scoped rather
   than board-scoped — the same split `update_target/3` already uses.
 
@@ -155,6 +163,31 @@ defmodule Kanban.Targets do
           nil -> {:error, :not_found}
           %DeliveryTarget{} = target -> {:ok, target}
         end
+    end
+  end
+
+  @doc """
+  Fetches a target the scoped user may *view*, by id, with `:owner` preloaded.
+
+  This backs the read-only drill-down at `/targets/:id`. The owner can always
+  view it, even with no member goals and when archived. Anyone else can view it
+  only when it has at least one goal-type member and every member goal
+  (archived goals included) is on a board they can access, through a
+  `Kanban.Boards.BoardUser` row or derived org-admin access. That is stricter
+  than `get_target/2`, which needs only one accessible member goal.
+
+  Returns `{:error, :not_found}` otherwise, and for a `nil` or user-less scope,
+  so a target on a board the caller lacks looks exactly like a missing one.
+  Viewing grants nothing else: every mutation stays owner-only.
+  """
+  @spec get_viewable_target(Scope.t() | nil, integer() | String.t()) ::
+          {:ok, DeliveryTarget.t()} | {:error, :not_found}
+  def get_viewable_target(scope, id) do
+    with %{id: user_id} <- scope_user(scope),
+         %DeliveryTarget{} = target <- Queries.viewable_target(user_id, id) do
+      {:ok, target}
+    else
+      _ -> {:error, :not_found}
     end
   end
 

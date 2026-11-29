@@ -28,6 +28,11 @@ defmodule Kanban.Targets.Queries do
   scoping models coexist on purpose; mixing them in one module invites a shared
   "fetch a target" helper that silently drops one of the two checks.
 
+  `viewable_target/2` is the one read that combines them, on purpose and in a
+  single query: the drill-down at `/targets/:id` opens for the owner, or for a
+  user who can reach the board of *every* member goal. It is a read only; every
+  mutation stays owner-scoped in `Kanban.Targets`.
+
   ## Ordering
 
   Every goal-listing function returns goals in ascending *numeric* identifier
@@ -51,6 +56,7 @@ defmodule Kanban.Targets.Queries do
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
+  alias Kanban.Workspaces.Policy
 
   @doc """
   Every *active* delivery target with at least one member goal on a board the
@@ -206,6 +212,48 @@ defmodule Kanban.Targets.Queries do
   # normalization Kanban.Metrics applies to its lead-time seconds.
   defp decimal_to_float(%Decimal{} = seconds), do: Decimal.to_float(seconds)
   defp decimal_to_float(seconds), do: seconds
+
+  @doc """
+  Fetches the delivery target `id` when `user_id` may view it, `:owner`
+  preloaded, or `nil` otherwise.
+
+  The user may view the target when they own it, or when it has at least one
+  goal-type member and *no* goal-type member sits on a board outside
+  `Kanban.Workspaces.Policy.accessible_board_ids/1` (board membership or derived
+  org-admin access). Every member goal counts, archived ones included, and an
+  archived target follows the same rule. This is stricter than `get_target/2`,
+  which needs only one accessible member goal, so it is not built on
+  `member_target_ids_query/1`. It takes a user id rather than a scope, so there
+  is no "nil means no filter" case.
+  """
+  @spec viewable_target(integer(), integer() | String.t()) :: DeliveryTarget.t() | nil
+  def viewable_target(user_id, id) when is_integer(user_id) do
+    any_member =
+      from(t in Task,
+        where: t.type == :goal and t.target_id == parent_as(:target).id,
+        select: 1
+      )
+
+    inaccessible_member =
+      from(t in Task,
+        join: c in assoc(t, :column),
+        left_join: a in subquery(Policy.accessible_board_ids(user_id)),
+        on: a.board_id == c.board_id,
+        where: t.type == :goal and t.target_id == parent_as(:target).id,
+        where: is_nil(a.board_id),
+        select: 1
+      )
+
+    from(dt in DeliveryTarget,
+      as: :target,
+      where: dt.id == ^id,
+      where:
+        dt.owner_id == ^user_id or
+          (exists(subquery(any_member)) and not exists(subquery(inaccessible_member))),
+      preload: :owner
+    )
+    |> Repo.one()
+  end
 
   @doc """
   Fetches a single task by id under the caller's board scope, `:column`

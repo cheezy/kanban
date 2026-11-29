@@ -8,12 +8,19 @@ defmodule KanbanWeb.TargetLive.Show do
   view (`KanbanWeb.GoalLive.Show`).
 
   Mounts inside the `:require_authenticated_user` live_session and loads the
-  target owner-scoped via `Kanban.Targets.get_owned_target/2` (so a freshly
-  created, still-memberless target is viewable by its owner and renders the
-  hero at 0% with an empty table), then loads its progress —
-  `%{summary, goals}` — via `Kanban.Targets.get_target_progress/2`, which
-  board-scopes every member-goal read. A target the caller does not own
-  redirects back to `/boards` with a flash.
+  target via `Kanban.Targets.get_viewable_target/2`: the owner can always open
+  it (so a freshly created, still-memberless target renders the hero at 0% with
+  an empty table), and anyone else can open it when they can access the board
+  of every member goal. It then loads its progress — `%{summary, goals}` — via
+  `Kanban.Targets.get_target_progress/2`, which board-scopes every member-goal
+  read. Any other caller, including one missing a single member board, is
+  redirected back to `/boards` with the same "Target not found" flash a
+  missing id gets, so the page never reveals that the target exists.
+
+  A non-owner reads the page only: `@owner?` (from `Kanban.Targets.owner?/2`)
+  hides the Edit link and the Archive button. Hiding them is a convenience;
+  `archive_target/2` and the edit page's `get_owned_target/2` refuse a
+  non-owner on their own.
 
   All Ecto access lives in the `Kanban.Targets` context; this LiveView only
   derives the aggregate flow (a pure sum across the per-goal flows) for the
@@ -26,17 +33,17 @@ defmodule KanbanWeb.TargetLive.Show do
   navigates back to `/boards`, since an archived target is filtered out of
   every active-target listing.
 
-  An archived target remains a valid destination here: `get_owned_target/2`
+  An archived target remains a valid destination here: `get_viewable_target/2`
   deliberately ignores `archived_at`, so one drill-down serves both states and
   `KanbanWeb.TargetLive.Archived` links each of its rows straight to this page.
   When the target being viewed is archived the header says so — an indicator
   pill carrying the same `TimeAgo` age the archived listing shows — suppresses
   the Archive button (re-archiving would only re-stamp `archived_at`), and
   points its back-link at `/targets/archived` rather than `/boards`, returning
-  the reader to the listing they arrived from. That listing is board-scoped
-  while this page stays owner-scoped, so a member can see — and click — a
-  colleague's archived row and land on the not-found flash; the asymmetry is
-  the same one the listing's Unarchive button already carries.
+  the reader to the listing they arrived from. That listing needs only one
+  accessible member goal, while this page needs all of them, so a member who
+  can reach every board of a colleague's archived target lands on this
+  drill-down, and one missing a board lands on the not-found flash.
   """
   use KanbanWeb, :live_view
 
@@ -52,7 +59,7 @@ defmodule KanbanWeb.TargetLive.Show do
     scope = socket.assigns.current_scope
     timezone = socket.assigns.timezone
 
-    case Targets.get_owned_target(scope, id) do
+    case Targets.get_viewable_target(scope, id) do
       {:ok, target} ->
         {:ok, assign_target_progress(socket, scope, target, timezone)}
 
@@ -61,10 +68,11 @@ defmodule KanbanWeb.TargetLive.Show do
     end
   end
 
-  # The button is gated on the derived :complete status, but that gate is a UI
-  # affordance only — Targets.archive_target/2 re-checks ownership AND
-  # completeness server-side, so a stale page (the target changed in another
-  # tab) is refused here rather than trusted.
+  # The button is gated on ownership and the derived :complete status, but that
+  # gate is a UI affordance only — Targets.archive_target/2 re-checks ownership
+  # AND completeness server-side, so a stale page (the target changed in another
+  # tab) or an event forged by a read-only viewer is refused here rather than
+  # trusted.
   @impl true
   def handle_event("archive_target", _params, socket) do
     case Targets.archive_target(socket.assigns.current_scope, socket.assigns.target.id) do
@@ -108,6 +116,7 @@ defmodule KanbanWeb.TargetLive.Show do
 
     socket
     |> assign(:target, target)
+    |> assign(:owner?, Targets.owner?(target, scope.user))
     |> assign(:archived?, not is_nil(target.archived_at))
     |> assign(:summary, progress.summary)
     |> assign(:goals, progress.goals)

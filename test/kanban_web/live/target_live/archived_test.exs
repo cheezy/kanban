@@ -531,15 +531,43 @@ defmodule KanbanWeb.TargetLive.ArchivedTest do
       assert has_element?(live, "[data-archived-target-row] > [data-unarchive-target]")
     end
 
-    test "a board-visible but not-owned row still links, and following it lands on not-found",
+    test "a not-owned row whose every board the viewer shares opens the read-only drill-down",
          %{conn: conn, user: user, scope: scope} do
       other_user = user_fixture()
       board = board_fixture(user)
       column = column_fixture(board)
-      # THE SAME ASYMMETRY the Unarchive button carries: the listing is
-      # board-scoped, the detail page is owner-scoped. The row links regardless
-      # and the server refuses on arrival — by design, not a bug to filter away.
+      # The viewer reaches the board of every member goal, so the drill-down
+      # (Targets.get_viewable_target/2) opens for them, read only.
       target = visible_archived_target(scope, other_user, column, %{name: "Not Mine"})
+
+      {:ok, live, _html} = live(conn, ~p"/targets/archived")
+
+      assert {:error, {:live_redirect, %{to: path}}} =
+               live
+               |> element("[data-target-id='#{target.id}'] [data-archived-target-link]")
+               |> render_click()
+
+      assert path == ~p"/targets/#{target}"
+
+      {:ok, show_live, html} = live(conn, path)
+      assert html =~ "Not Mine"
+      refute html =~ "Edit target"
+      refute has_element?(show_live, "[data-archive-target]")
+    end
+
+    test "a board-visible but not-owned row still links, and following it lands on not-found when a member board is out of reach",
+         %{conn: conn, user: user, scope: scope} do
+      other_user = user_fixture()
+      board = board_fixture(user)
+      column = column_fixture(board)
+      # THE SAME ASYMMETRY the Unarchive button carries: the listing needs one
+      # accessible member goal, the detail page needs all of them. The row links
+      # regardless and the server refuses on arrival — by design.
+      target = visible_archived_target(scope, other_user, column, %{name: "Not Mine"})
+
+      hidden_column = other_user |> board_fixture() |> column_fixture()
+      hidden_goal = goal_fixture(hidden_column, %{title: "Hidden Goal"})
+      assert {:ok, _} = other_user |> Scope.for_user() |> Targets.assign_goal(hidden_goal, target)
 
       {:ok, live, _html} = live(conn, ~p"/targets/archived")
 
@@ -556,8 +584,8 @@ defmodule KanbanWeb.TargetLive.ArchivedTest do
 
       assert path == ~p"/targets/#{target}"
 
-      # Arriving there is refused server-side by the owner-scoped loader, so the
-      # link is an affordance only — it never widens what the caller may read.
+      # Arriving there is refused server-side by the viewable-target loader, so
+      # the link is an affordance only — it never widens what the caller may read.
       assert {:error, {:live_redirect, %{to: refused_to, flash: flash}}} = live(conn, path)
       assert refused_to == ~p"/boards"
       assert flash["error"] =~ "Target not found"

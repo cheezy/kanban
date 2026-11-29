@@ -205,6 +205,24 @@ defmodule KanbanWeb.TargetLive.FormTest do
       assert flash["error"] =~ "Only the target owner can edit this target"
     end
 
+    test "a viewer opening /targets/:id/edit is still redirected", %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      goal = board |> column_fixture() |> goal_fixture(%{title: "Shared Goal"})
+      target = delivery_target_fixture(owner)
+      assert {:ok, _} = owner |> Scope.for_user() |> Targets.assign_goal(goal, target)
+      assert {:ok, _} = Kanban.Boards.add_user_to_board(board, user, :modify, owner)
+
+      # The viewer can open the read-only show page...
+      assert {:ok, _live, _html} = live(conn, ~p"/targets/#{target}")
+
+      # ...but the edit page, where goals are added and removed, stays owner-only.
+      assert {:error, {:live_redirect, %{to: "/boards", flash: flash}}} =
+               live(conn, ~p"/targets/#{target}/edit")
+
+      assert flash["error"] =~ "Only the target owner can edit this target"
+    end
+
     test "assigns an available goal, moving it to the assigned list", %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)

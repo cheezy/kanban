@@ -124,10 +124,11 @@ or the title.
 
 ### Why only a target's owner opens it
 
-On the web, a target's page opens only for the person who owns it, and the app
-will never show more than the web does. So you will see every target you can
-see in the Targets list, but only its owner can open it. For anyone else the
-target answers "not found", which does not even say that it exists
+In the app, a target opens only for the person who owns it. On the web, a
+colleague who can reach every board of a target's goals can also open its page,
+read only; the app does not offer that yet. So you will see every target you
+can see in the Targets list, but only its owner can open it here. For anyone
+else the target answers "not found", which does not even say that it exists
 ([owner only](api/me_targets.md#owner-only)).
 
 ## Devices and revoking
