@@ -80,6 +80,22 @@ struct SharedViewContentTests {
         #expect(Priority(rawValue: "critical")?.color == .priCritical)
     }
 
+    @Test("a goal card's pills read what waits on you, what is in progress, then a failed hook")
+    func goalPills() {
+        let english = Locale(identifier: "en")
+        let busy = GoalCardContent(
+            identifier: "G1", title: "t",
+            progress: ProgressCounts(total: 9, done: 4, review: 1, doing: 2),
+            waitingOnYou: 1, hookFailed: true
+        )
+        #expect(busy.pills == [.waitingOnYou(1), .inProgress(2), .hookFailed])
+        #expect(busy.pills.map { $0.label.resolved(in: english) } == ["1 waiting on you", "2 in progress", "Hook failed"])
+        #expect(busy.pills.map(\.tone) == [.review, .doing, .blocked])
+
+        let quiet = GoalCardContent(identifier: "G2", title: "t", progress: ProgressCounts(total: 5, done: 1))
+        #expect(quiet.pills.isEmpty)
+    }
+
     @Test("the offline banner says when the data was fetched, in the reader's time zone")
     func offlineMessage() {
         let content = OfflineBannerContent(fetchedAt: Date(timeIntervalSince1970: 0))

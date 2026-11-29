@@ -2,6 +2,10 @@
   "generator": "mix mobile.strings",
   "locale": "es",
   "plurals": {
+    "agents_busy_count": {
+      "one": "{busy} de {count} ocupado",
+      "other": "{busy} de {count} ocupados"
+    },
     "boards_card_criteria": {
       "one": "{count} criterio",
       "other": "{count} criterios"
@@ -157,8 +161,24 @@
   },
   "source": "priv/gettext/es/LC_MESSAGES/mobile.po",
   "strings": {
+    "agent_chip_doing": "En curso",
+    "agent_chip_idle": "Inactivo",
+    "agent_chip_review": "Revisión",
     "agent_dormant": "Inactivo",
+    "agent_last_active": "Última actividad {time}",
+    "agent_no_activity": "Sin actividad todavía",
+    "agent_on_task": "{identifier} · {title}",
     "agent_stuck": "Atascado",
+    "agent_waiting_review": "Esperando revisión",
+    "agents_empty": "Aún no hay agentes. Un agente aparece aquí cuando toma una tarea en uno de tus tableros.",
+    "agents_goals_later": "Todos los objetivos se abrirán aquí en la próxima versión de la app. Los objetivos en los que trabajan ahora tus agentes están en Agentes.",
+    "agents_live": "En directo",
+    "agents_loading": "Cargando agentes",
+    "agents_side_agents": "Agentes",
+    "agents_side_goals": "Objetivos",
+    "agents_side_targets": "Metas",
+    "agents_targets_later": "Las metas se abrirán aquí en la próxima versión de la app. Hasta entonces, consúltalas en la web.",
+    "agents_working_now": "Trabajando ahora",
     "boards_board_gone": "Ese tablero ya no está compartido contigo.",
     "boards_choose": "Elegir un tablero",
     "boards_column_backlog": "Pendientes",

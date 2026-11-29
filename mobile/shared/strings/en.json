@@ -2,6 +2,10 @@
   "generator": "mix mobile.strings",
   "locale": "en",
   "plurals": {
+    "agents_busy_count": {
+      "one": "{busy} of {count} busy",
+      "other": "{busy} of {count} busy"
+    },
     "boards_card_criteria": {
       "one": "{count} criterion",
       "other": "{count} criteria"
@@ -157,8 +161,24 @@
   },
   "source": "priv/gettext/en/LC_MESSAGES/mobile.po",
   "strings": {
+    "agent_chip_doing": "Doing",
+    "agent_chip_idle": "Idle",
+    "agent_chip_review": "Review",
     "agent_dormant": "Dormant",
+    "agent_last_active": "Last active {time}",
+    "agent_no_activity": "No activity yet",
+    "agent_on_task": "{identifier} · {title}",
     "agent_stuck": "Stuck",
+    "agent_waiting_review": "Waiting for review",
+    "agents_empty": "No agents yet. An agent shows here once it claims a task on one of your boards.",
+    "agents_goals_later": "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents.",
+    "agents_live": "Live",
+    "agents_loading": "Loading agents",
+    "agents_side_agents": "Agents",
+    "agents_side_goals": "Goals",
+    "agents_side_targets": "Targets",
+    "agents_targets_later": "Targets open here in the next version of the app. Until then, see them on the web.",
+    "agents_working_now": "Working now",
     "boards_board_gone": "That board is no longer shared with you.",
     "boards_choose": "Choose a board",
     "boards_column_backlog": "Backlog",

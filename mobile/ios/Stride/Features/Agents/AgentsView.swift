@@ -1,0 +1,183 @@
+import StrideKit
+import SwiftUI
+
+/// The Agents tab's first screen: the switch between Agents, Targets and
+/// Goals, and on the Agents side who is working now, each agent with its
+/// status pill, and the open goals they work on, which update live. A goal
+/// opens its Goal status screen.
+struct AgentsView: View {
+    @Environment(\.showsDetailBar) private var showsDetailBar
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let model: AgentsModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                AgentsHeader(isLive: model.isLive)
+                    .padding(.top, 8)
+
+                CountSegmentBar(
+                    items: AgentsSide.allCases,
+                    selection: model.side,
+                    select: { model.side = $0 },
+                    label: \.label,
+                    count: model.count(for:),
+                    identifier: "agents-side",
+                    labelIdentifier: "agents-side-label"
+                )
+
+                if let banner = model.offlineBanner {
+                    OfflineBanner(content: banner)
+                        .accessibilityIdentifier("agents-offline")
+                }
+
+                side
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+            // A readable column on an iPad's full width.
+            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(ColorToken.bg.color)
+        .refreshable { await model.load() }
+        .toolbar(showsDetailBar ? .automatic : .hidden, for: .navigationBar)
+    }
+
+    @ViewBuilder
+    private var side: some View {
+        switch model.side {
+        case .agents:
+            agents
+        case .targets:
+            AgentsLaterView(message: .agentsTargetsLater, identifier: "agents-targets")
+        case .goals:
+            AgentsLaterView(message: .agentsGoalsLater, identifier: "agents-goals")
+        }
+    }
+
+    @ViewBuilder
+    private var agents: some View {
+        switch model.state {
+        case .loading:
+            LoadingSkeleton(label: .agentsLoading, cardHeight: 72, identifier: "agents-loading")
+        case .nothingSaved:
+            NothingSavedView(message: .nowOfflineNothing, identifier: "agents-nothing-saved")
+        case .empty:
+            EmptyStateView(message: .agentsEmpty, identifier: "agents-empty")
+        case .roster:
+            if model.showsWorkingNow {
+                workingNow
+            }
+            if model.showsGoals {
+                goals
+            }
+        }
+    }
+
+    /// Each agent with its pill, counted back from the minute shown, which
+    /// moves on by itself.
+    private var workingNow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeading(.agentsWorkingNow, detail: model.busySummary)
+
+            TimelineView(.everyMinute) { context in
+                VStack(spacing: 0) {
+                    ForEach(Array(model.agents.enumerated()), id: \.element.id) { index, row in
+                        if index > 0 {
+                            Divider().overlay(ColorToken.line.color)
+                        }
+                        AgentRowView(row: row, now: context.date)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 2)
+                .cardChrome(.task)
+            }
+            // The UI tests find the list by this identifier.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("agents-rows")
+        }
+    }
+
+    private var goals: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeading(model.goalsHeading, detail: nil)
+
+            VStack(spacing: 12) {
+                ForEach(model.goals) { goal in
+                    NavigationLink(value: goal.route) {
+                        GoalCard(content: goal.card)
+                    }
+                    .buttonStyle(.plain)
+                    // One button that reads the card's parts in turn, as the
+                    // Review queue's rows do (W2797).
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("agents-goal")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("agents-goals-open")
+        }
+    }
+
+    /// A small upper-case heading in ink-3 with its count beside it, as the
+    /// design's `.ucase` and `.meta` are, or under it at the accessibility
+    /// sizes, so neither word breaks.
+    private func sectionHeading(_ title: LocalizedStringResource, detail: LocalizedStringResource?) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+
+        return layout {
+            Text(title)
+                .textStyle(.label)
+                .foregroundStyle(ColorToken.ink3.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if let detail {
+                Text(detail)
+                    .textStyle(.footnote)
+                    .foregroundStyle(ColorToken.ink3.color)
+                    .accessibilityIdentifier("agents-busy")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+#if DEBUG
+private struct AgentsPreview: View {
+    @State private var model: AgentsModel
+
+    init(replacing replacements: [String: Data] = [:]) {
+        _model = State(initialValue: AgentsModel(api: FixtureAPI(replacing: replacements).client))
+    }
+
+    var body: some View {
+        NavigationStack {
+            AgentsView(model: model)
+        }
+        .task { await model.load() }
+    }
+}
+
+#Preview("Light") {
+    AgentsPreview().preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    AgentsPreview().preferredColorScheme(.dark)
+}
+
+#Preview("German, largest text") {
+    AgentsPreview()
+        .environment(\.locale, Locale(identifier: "de"))
+        .dynamicTypeSize(.accessibility5)
+}
+
+#Preview("Empty") {
+    AgentsPreview(replacing: [Operations.ListMyAgents.id: Data(#"{"data": {"agents": [], "goals": []}}"#.utf8)])
+}
+#endif

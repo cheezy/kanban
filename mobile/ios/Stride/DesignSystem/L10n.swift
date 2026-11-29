@@ -7,6 +7,21 @@ import Foundation
 /// The strings that take arguments, each argument named after its
 /// placeholder. Xcode's own symbols for them name no argument, so call these.
 extension LocalizedStringResource {
+    /// "Last active {time}"
+    static func agentLastActive(time: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_last_active", defaultValue: "Last active \(time)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{identifier} · {title}"
+    static func agentOnTask(identifier: String, title: String) -> LocalizedStringResource {
+        LocalizedStringResource("agent_on_task", defaultValue: "\(identifier) · \(title)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{busy} of {count} busy"
+    static func agentsBusyCount(busy: String, count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("agents_busy_count", defaultValue: "\(busy) of \(count, specifier: "%lld") busy", table: "Localizable", bundle: .main)
+    }
+
     /// "{count} criteria"
     static func boardsCardCriteria(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("boards_card_criteria", defaultValue: "\(count, specifier: "%lld") criteria", table: "Localizable", bundle: .main)

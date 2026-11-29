@@ -2,6 +2,9 @@
   "generator": "mix mobile.strings",
   "locale": "ja",
   "plurals": {
+    "agents_busy_count": {
+      "other": "{count} 体中 {busy} 体が作業中"
+    },
     "boards_card_criteria": {
       "other": "{count} 件の条件"
     },
@@ -119,8 +122,24 @@
   },
   "source": "priv/gettext/ja/LC_MESSAGES/mobile.po",
   "strings": {
+    "agent_chip_doing": "進行中",
+    "agent_chip_idle": "待機中",
+    "agent_chip_review": "レビュー",
     "agent_dormant": "休止中",
+    "agent_last_active": "最終アクティブ: {time}",
+    "agent_no_activity": "まだアクティビティはありません",
+    "agent_on_task": "{identifier} · {title}",
     "agent_stuck": "停滞中",
+    "agent_waiting_review": "レビュー待ち",
+    "agents_empty": "まだエージェントはいません。あなたのボードでタスクを担当すると、ここに表示されます。",
+    "agents_goals_later": "すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。",
+    "agents_live": "ライブ",
+    "agents_loading": "エージェントを読み込み中",
+    "agents_side_agents": "エージェント",
+    "agents_side_goals": "ゴール",
+    "agents_side_targets": "ターゲット",
+    "agents_targets_later": "ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。",
+    "agents_working_now": "作業中",
     "boards_board_gone": "このボードはもう共有されていません。",
     "boards_choose": "ボードを選択",
     "boards_column_backlog": "バックログ",

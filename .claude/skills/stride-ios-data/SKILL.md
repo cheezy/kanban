@@ -125,8 +125,9 @@ same task that teaches it.
 - `ReviewContent` is declared `Hashable`, as the review's other value types
   are, so a value type added to it must be `Hashable` too, not just
   `Equatable`; the build fails on `ReviewContent` itself, not on the new type
-  (W2801). No route carries it: `AppRoute`'s cases carry a task identifier
-  (`task`, `goal`), a review's numeric task id (`review`), a
+  (W2801). No route carries it: `AppRoute`'s cases carry a `TaskTarget`
+  (`task`), a review's numeric task id (`review`), a goal's numeric id
+  (`goal`, since W2806, as `GET /api/me/agents` gives it), a
   `ReviewFileTarget` (`reviewFile`) or a board id and optional column
   (`board`).
 

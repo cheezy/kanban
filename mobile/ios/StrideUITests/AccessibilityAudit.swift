@@ -186,13 +186,13 @@ extension XCUIAccessibilityAuditIssue {
     /// the Boards column's cards.
     private static let lazyLists = ["now-cards", "review-rows", "board-cards"]
 
-    /// A contrast issue on a segment's count, in the Now filter or the
-    /// Boards column chips, which share `CountSegmentBar`. The count is
+    /// A contrast issue on a segment's count, in the Now filter, the
+    /// Boards column chips or the Agents switch, which share `CountSegmentBar`. The count is
     /// `ink-3` on `surface-sunken`, which reaches 5:1, but on an iPad the
     /// audit judges the thin 11-point mono digit from a 7-by-16-point crop
     /// and fails it even in `ink-2`, about 9:1. Only a number inside a
-    /// `now-filter` or `board-column` segment is ignored, so the segment's
-    /// label is still audited.
+    /// `now-filter`, `board-column` or `agents-side` segment is ignored, so
+    /// the segment's label is still audited.
     @MainActor
     var isOnSegmentCount: Bool {
         guard auditType == .contrast, let element, element.exists else { return false }
@@ -200,7 +200,7 @@ extension XCUIAccessibilityAuditIssue {
         guard !label.isEmpty, label.allSatisfy(\.isNumber) else { return false }
 
         let frame = element.frame
-        let segments = NSPredicate(format: "identifier IN %@", ["now-filter", "board-column"])
+        let segments = NSPredicate(format: "identifier IN %@", ["now-filter", "board-column", "agents-side"])
         return XCUIApplication().buttons.matching(segments).allElementsBoundByIndex
             .contains { $0.frame.contains(frame) }
     }

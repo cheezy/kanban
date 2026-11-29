@@ -21,9 +21,13 @@ the type it decodes to:
 | `.reviewQueue` | `GET /api/me/reviews`, in the server's order | one |
 | `.review(taskID:)` | `GET /api/me/reviews/{task_id}` | the last 20 opened (`Cache.openedLimit`) |
 | `.reviewFile(taskID:index:filesVersion:)` | `GET /api/me/reviews/{task_id}/files/{index}` | as long as its review is kept |
+| `.task(taskID:)` | `GET /api/me/tasks/{id}` | the last 20 opened (`Cache.openedLimit`) |
+| `.boards` | `GET /api/me/boards` | one |
+| `.boardColumn(boardID:column:)` | the first page of `GET /api/me/boards/{id}/columns/{name}` | the last 20 read (`Cache.openedLimit`) |
+| `.agents` | `GET /api/me/agents`, or the last state the `me:agents` channel sent | one |
 
-The other kinds section 11 lists, such as boards, agents,
-targets and goals, are added with the screens that show them. Add each to
+The other kinds section 11 lists, such as targets and every goal, are added
+with the screens that show them. Add each to
 `CacheKind` with its limit and its store, and a `CacheKey` for it.
 
 - **The limit.** Storing a review drops the least recently fetched reviews past

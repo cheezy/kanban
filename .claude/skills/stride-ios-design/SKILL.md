@@ -60,6 +60,12 @@ same task that teaches it.
   hit the missing `.unit` at build time: read this section before joining text.
   With two items a region's English (the app's `en_US`) reads "a and b" where
   a bare `en` reads "a, b", so a test checks each part, not the separator.
+- `mix mobile.strings` types only the `count` placeholder as an `Int`; every
+  other placeholder is a `String`, even one that holds a number, so
+  `.agentsBusyCount(busy:count:)` takes `busy: String`. Build that string in
+  the view model (`AgentsModel.busySummary`), not the view, and a file that
+  names `LocalizedStringResource` needs `import Foundation`: `import StrideKit`
+  does not bring it in (W2806).
 - Format a count with its locale too: `n.formatted(.number.sign(strategy: .always()).locale(locale))`
   for "+3", and U+2212 before `n.formatted(.number.locale(locale))` for "−2",
   never `"+\(n)"` (W2797).

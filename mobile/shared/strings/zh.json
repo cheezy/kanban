@@ -2,6 +2,9 @@
   "generator": "mix mobile.strings",
   "locale": "zh",
   "plurals": {
+    "agents_busy_count": {
+      "other": "{count} 个中有 {busy} 个在忙"
+    },
     "boards_card_criteria": {
       "other": "{count} 条标准"
     },
@@ -119,8 +122,24 @@
   },
   "source": "priv/gettext/zh/LC_MESSAGES/mobile.po",
   "strings": {
+    "agent_chip_doing": "进行中",
+    "agent_chip_idle": "空闲",
+    "agent_chip_review": "审查",
     "agent_dormant": "休眠",
+    "agent_last_active": "最近活动：{time}",
+    "agent_no_activity": "还没有活动",
+    "agent_on_task": "{identifier} · {title}",
     "agent_stuck": "卡住",
+    "agent_waiting_review": "等待审查",
+    "agents_empty": "还没有智能体。智能体在你的看板上认领任务后会显示在这里。",
+    "agents_goals_later": "所有目标将在下一版应用中在这里打开。智能体正在处理的目标在“智能体”下。",
+    "agents_live": "实时",
+    "agents_loading": "正在加载智能体",
+    "agents_side_agents": "智能体",
+    "agents_side_goals": "目标",
+    "agents_side_targets": "交付目标",
+    "agents_targets_later": "交付目标将在下一版应用中在这里打开。在此之前，请在网页上查看。",
+    "agents_working_now": "正在工作",
     "boards_board_gone": "该看板已不再与你共享。",
     "boards_choose": "选择看板",
     "boards_column_backlog": "待办事项",

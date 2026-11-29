@@ -32,6 +32,7 @@ struct AppShell: View {
                 group.addTask { await router.now.observe() }
                 group.addTask { await router.reviews.observe() }
                 group.addTask { await router.boards.observe() }
+                group.addTask { await router.agents.observe() }
             }
         }
     }
@@ -162,10 +163,8 @@ struct AppShell: View {
             ReviewQueueView(model: router.reviews)
         case .boards:
             BoardsView(model: router.boards)
-        default:
-            TabRoot(tab: tab) {
-                if showsCornerButtons { ShellCornerButtons(router: router) }
-            }
+        case .agents:
+            AgentsView(model: router.agents)
         }
     }
 

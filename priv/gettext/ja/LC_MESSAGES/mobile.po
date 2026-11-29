@@ -1679,5 +1679,107 @@ msgstr "種別"
 #, elixir-autogen, elixir-format
 msgctxt "capture_work"
 msgid "Work"
-
 msgstr "作業"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_chip_doing"
+msgid "Doing"
+msgstr "進行中"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_chip_idle"
+msgid "Idle"
+msgstr "待機中"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_chip_review"
+msgid "Review"
+msgstr "レビュー"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_last_active"
+msgid "Last active %{time}"
+msgstr "最終アクティブ: %{time}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_no_activity"
+msgid "No activity yet"
+msgstr "まだアクティビティはありません"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_on_task"
+msgid "%{identifier} · %{title}"
+msgstr "%{identifier} · %{title}"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agent_waiting_review"
+msgid "Waiting for review"
+msgstr "レビュー待ち"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_busy_count"
+msgid "%{busy} of %{count} busy"
+msgid_plural "%{busy} of %{count} busy"
+msgstr[0] "%{count} 体中 %{busy} 体が作業中"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_empty"
+msgid "No agents yet. An agent shows here once it claims a task on one of your boards."
+msgstr "まだエージェントはいません。あなたのボードでタスクを担当すると、ここに表示されます。"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_goals_later"
+msgid "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
+msgstr "すべてのゴールは次のバージョンのアプリでここに表示されます。エージェントが今取り組んでいるゴールは「エージェント」にあります。"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_live"
+msgid "Live"
+msgstr "ライブ"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_loading"
+msgid "Loading agents"
+msgstr "エージェントを読み込み中"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_side_agents"
+msgid "Agents"
+msgstr "エージェント"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_side_goals"
+msgid "Goals"
+msgstr "ゴール"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_side_targets"
+msgid "Targets"
+msgstr "ターゲット"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_targets_later"
+msgid "Targets open here in the next version of the app. Until then, see them on the web."
+msgstr "ターゲットは次のバージョンのアプリでここに表示されます。それまではウェブで確認してください。"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_working_now"
+msgid "Working now"
+msgstr "作業中"

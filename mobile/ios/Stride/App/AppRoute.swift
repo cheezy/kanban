@@ -8,7 +8,9 @@ enum AppRoute: Hashable, Sendable {
     /// One changed file of a task's review, with the review's file list so
     /// the file screen can page through the others.
     case reviewFile(ReviewFileTarget)
-    case goal(String)
+    /// A goal's status screen, by the goal's numeric id, which the goals API
+    /// takes.
+    case goal(Int)
     /// A board, opened on `column` when one is named.
     case board(String, column: BoardColumn? = nil)
 }

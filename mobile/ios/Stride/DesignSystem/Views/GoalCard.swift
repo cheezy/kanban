@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A goal: its identifier, title and progress, how many of its tasks wait on
-/// the reader and whether its hook failed.
+/// A goal: its identifier, title and progress, and its pills: how many of
+/// its tasks wait on the reader, how many are in progress and whether its
+/// hook failed.
 struct GoalCard: View {
     @Environment(\.locale) private var locale
 
@@ -28,13 +29,10 @@ struct GoalCard: View {
 
             ProgressBar(counts: content.progress)
 
-            if content.waitingOnYou > 0 || content.hookFailed {
+            if !content.pills.isEmpty {
                 FlowLayout(spacing: 6) {
-                    if content.waitingOnYou > 0 {
-                        StatusPill(.goalWaitingOnYou(count: content.waitingOnYou), tone: .review)
-                    }
-                    if content.hookFailed {
-                        StatusPill(.goalHookFailed, tone: .blocked)
+                    ForEach(content.pills, id: \.self) { pill in
+                        StatusPill(pill.label, tone: pill.tone)
                     }
                 }
             }

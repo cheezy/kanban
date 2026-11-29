@@ -52,7 +52,7 @@ this device. The queue is cached under `.reviewQueue`, so it reads offline with
 the offline banner, and it is fetched again on each `me:inbox` update, so a
 review decided elsewhere leaves it. The shell observes both models while it is
 shown, `refresh()` loads both, and `follow(_:)` forgets both. The Agents
-screen is still to be built, so that tab shows only its title.
+tab is described below.
 
 ## The Boards tab
 
@@ -114,6 +114,47 @@ debug build started with `-StrideStubBoards empty` or `gone` shows those two
 states (`StubBoards`), which `BoardsUITests` audits in both appearances.
 The shell observes the model while it is shown, `refresh()` loads it, and
 `follow(_:)` forgets it.
+
+## The Agents tab
+
+`AgentsView` renders `AppRouter.agents`, an `AgentsModel`. Under the title and
+its **Live** marker, which shows while the roster is the server's latest, a
+`CountSegmentBar` switches between **Agents**, **Targets** and **Goals**
+(`AgentsSide`); Goals counts the open goals. Targets and Goals say for now
+that they open in the next version of the app, and the switch starts on
+Agents again after a sign-out.
+
+The Agents side reads `GET /api/me/agents`, which answers only for the boards
+the person can see. **Working now** lists every agent with its avatar, its
+name, what it works on and when it was last active, with "1 of 2 busy"
+beside the heading, where busy means working or waiting on a review.
+`AgentChip` maps each agent to its pill from the roster's fields alone:
+**Stuck** when the server flags it stuck (a task in Doing or Review with no
+activity for 60 minutes), else **Doing** for `working`, **Review** for
+`waiting`, and for `idle`, or a status the app does not know, **Dormant**
+when the server flags it dormant and **Idle** otherwise. The row says the
+task an agent works on ("W2711 · Add the member table"), or "Waiting for
+review" when it waits with no task, and "Last active 22 minutes ago" from
+`last_active_at`, which moves on by itself each minute; a time ahead of the
+device's clock reads as now. The contract carries no time on a task, no idle
+reason and no waiting task, so the row shows none of them. Under the agents,
+the open goals they work on show as goal cards with their progress and
+status pills for how many tasks wait on the person, how many are in progress
+and **Hook failed** when a goal's after_goal hook failed. The contract has no
+after_goal message and no waiting task id, so a card has no detail line. A
+card pushes `.goal(id)`, the Goal status screen, which shows the pushed
+placeholder until it is built. Which sections show, and their headings, come
+from `AgentsModel` (`showsWorkingNow`, `showsGoals`, `goalsHeading`), and
+the pills from `GoalCardContent.pills`.
+
+The roster is cached under `.agents` and reads offline with the offline
+banner; with nothing cached offline, the tab says so. Each state the
+`me:agents` channel sends is the API's whole answer, so it replaces what
+shows and is cached too, and an agent that claims a task while the tab is
+open shows it at once. A fetch that set out before a live state arrived never
+replaces it, and an answer or a live state that set out before a sign-out is
+neither shown nor kept. The shell observes the model while it is shown,
+`refresh()` loads it, and `follow(_:)` forgets it.
 
 ## The review screen
 

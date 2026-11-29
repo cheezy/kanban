@@ -47,14 +47,14 @@ struct AppRouterTests {
     @Test("switching tabs keeps each tab's stack")
     func switchingKeepsStacks() {
         let router = AppRouter(api: nil)
-        router.push(.goal("G1"), on: .now)
+        router.push(.goal(4790), on: .now)
 
         router.select(.boards)
         #expect(router.selectedTab == .boards)
-        #expect(router.paths[.now] == [.goal("G1")])
+        #expect(router.paths[.now] == [.goal(4790)])
 
         router.select(.now)
-        #expect(router.paths[.now] == [.goal("G1")])
+        #expect(router.paths[.now] == [.goal(4790)])
     }
 
     @Test("a route pushed on a background tab waits there")

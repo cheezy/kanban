@@ -39,6 +39,20 @@ struct CacheTests {
         #expect(try await cache.cached(.reviewFile(taskID: 1, index: 0, filesVersion: "v1")) == nil)
     }
 
+    @Test("stores and reads the agents and their goals, kept only while unlocked")
+    func agents() async throws {
+        let cache = makeCache()
+        let agents = try await api.listMyAgents().ok.body.json.data
+
+        let fetchedAt = try await cache.store(agents, for: .agents, since: cache.epoch)
+
+        let cached = try #require(try await cache.cached(.agents))
+        #expect(cached.value == agents)
+        #expect(cached.fetchedAt == fetchedAt)
+        #expect(CacheKind.agents.limit == nil)
+        #expect(CacheKind.agents.store == .whileUnlocked)
+    }
+
     @Test("a newer response replaces the older one, with its own fetch time")
     func replaces() async throws {
         let cache = makeCache()

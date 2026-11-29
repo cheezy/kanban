@@ -70,6 +70,12 @@ extension CacheKey where Value == [Components.Schemas.MeBoard] {
     public static var boards: Self { Self(kind: .boards, itemID: "me") }
 }
 
+extension CacheKey where Value == Components.Schemas.MeAgents {
+    /// The person's agents and the open goals they work on, from
+    /// `GET /api/me/agents` or the `me:agents` channel.
+    public static var agents: Self { Self(kind: .agents, itemID: "me") }
+}
+
 extension CacheKey where Value == Components.Schemas.MeColumnPage {
     /// The first page of one board's column, from
     /// `GET /api/me/boards/{id}/columns/{name}`, keyed by the name asked for.

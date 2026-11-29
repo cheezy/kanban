@@ -30,6 +30,9 @@ final class AppRouter {
     /// The Boards tab: every board the person can see, one column at a time.
     let boards: BoardsModel
 
+    /// The Agents tab: the person's agents and the open goals they work on.
+    let agents: AgentsModel
+
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
     @ObservationIgnored private let connectivity: Connectivity
@@ -69,6 +72,7 @@ final class AppRouter {
         nowActions = NowActions(api: api, now: now)
         reviews = ReviewQueueModel(api: api, cache: cache, live: live, connectivity: connectivity)
         boards = BoardsModel(api: api, cache: cache, connectivity: connectivity)
+        agents = AgentsModel(api: api, cache: cache, live: live, connectivity: connectivity)
     }
 
     /// The model for one review's screen, which reads the same API and cache
@@ -201,6 +205,7 @@ final class AppRouter {
         nowActions.forget()
         reviews.forget()
         boards.forget()
+        agents.forget()
         lastCaptureBoard.forget()
         // The live channels drop the last person's state too.
         let live = live
@@ -208,7 +213,7 @@ final class AppRouter {
     }
 
     /// Asks the server for the person's name, how much waits on them, the
-    /// reviews in their queue and their boards, and
+    /// reviews in their queue, their boards and their agents, and
     /// connects the live updates again so each channel sends its full state. A
     /// failed answer leaves what the shell already shows.
     func refresh() async {
@@ -219,9 +224,11 @@ final class AppRouter {
         async let me = Self.person(using: api)
         async let queue: Void = reviews.load()
         async let boardList: Void = boards.load()
+        async let roster: Void = agents.load()
         await now.load()
         await queue
         await boardList
+        await roster
         let person = await me
         guard asked == session else { return }
 

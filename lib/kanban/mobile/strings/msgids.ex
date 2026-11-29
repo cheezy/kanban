@@ -42,7 +42,8 @@ defmodule Kanban.Mobile.Strings.Msgids do
       Kanban.Mobile.Strings.ReviewMsgids.msgids(),
       task_msgids(),
       Kanban.Mobile.Strings.BoardMsgids.msgids(),
-      Kanban.Mobile.Strings.CaptureMsgids.msgids()
+      Kanban.Mobile.Strings.CaptureMsgids.msgids(),
+      Kanban.Mobile.Strings.AgentsMsgids.msgids()
     ])
   end
 
