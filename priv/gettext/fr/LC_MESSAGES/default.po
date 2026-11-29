@@ -17262,3 +17262,8 @@ msgstr "Rechercher des articles"
 #, elixir-autogen, elixir-format
 msgid "Search: %{query} · %{title}"
 msgstr "Recherche : %{query} · %{title}"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Subscribe with RSS"
+msgstr "S'abonner par RSS"

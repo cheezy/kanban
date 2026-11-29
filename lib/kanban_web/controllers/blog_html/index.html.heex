@@ -15,6 +15,17 @@
       <p class="text-sm max-w-2xl mx-auto mt-3" style="color: var(--ink-3);">
         {gettext("The posts are written in English.")}
       </p>
+      <p class="text-sm max-w-2xl mx-auto mt-2">
+        <a
+          href={~p"/blog/feed.xml"}
+          class="min-h-11 inline-flex items-center gap-1.5 font-semibold underline underline-offset-4"
+          style="color: var(--ink-2);"
+          data-blog-rss
+        >
+          <.icon name="hero-rss" class="w-4 h-4" />
+          {gettext("Subscribe with RSS")}
+        </a>
+      </p>
     </div>
 
     <.form

@@ -29,11 +29,12 @@ The three root layouts (`root`, `app_chrome` and `marketing`, in
   locale={Gettext.get_locale(KanbanWeb.Gettext)}
   og_image={assigns[:og_image]}
   feed_path={assigns[:feed_path]}
+  feed_type={assigns[:feed_type]}
   feed_title={assigns[:feed_title]}
 />
 ```
 
-So a page controls its tags through six assigns, and never by writing a
+So a page controls its tags through seven assigns, and never by writing a
 `<meta>` tag itself:
 
 | Assign | What it sets | When it is absent |
@@ -42,7 +43,8 @@ So a page controls its tags through six assigns, and never by writing a
 | `:meta_description` | `description`, `og:description` and `twitter:description` | `SeoComponents.default_description/0` |
 | `:noindex` | `<meta name="robots" content="noindex, nofollow">`, only when exactly `true` | The page is indexable |
 | `:og_image` | `og:image` and `twitter:image` | The default image |
-| `:feed_path` | `<link rel="alternate" type="application/atom+xml">`, with an absolute `href` built like the canonical | No feed link |
+| `:feed_path` | `<link rel="alternate">` to the page's feed, with an absolute `href` built like the canonical | No feed link |
+| `:feed_type` | The `type` of that feed link; the blog passes `application/rss+xml` (W2959) | `application/atom+xml` |
 | `:feed_title` | The `title` of that feed link | The link has no title |
 
 Every page also gets `og:type`, `og:site_name`, `og:locale`, a

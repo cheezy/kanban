@@ -187,6 +187,14 @@ defmodule KanbanWeb.Router do
   # :well_known this fetches no session, sets no cookie and never redirects.
   # robots.txt is not in KanbanWeb.static_paths/0, so Plug.Static leaves it
   # to the router.
+  # The session and current scope for the blog feed (W2959), so its :blog flag
+  # check sees the same visitor as the blog pages, without :browser's accepts,
+  # CSRF and root-layout plugs, which a feed request has no use for.
+  pipeline :blog_feed do
+    plug :fetch_session
+    plug :fetch_current_scope_for_user
+  end
+
   pipeline :seo do
     plug :put_secure_browser_headers, %{
       "content-security-policy" => "default-src 'none'; frame-ancestors 'none'"
@@ -238,6 +246,17 @@ defmodule KanbanWeb.Router do
     # competitor is only looked up in the KanbanWeb.Comparisons list.
     get "/compare", CompareController, :index
     get "/compare/:competitor", CompareController, :show
+  end
+
+  # The blog's RSS feed (W2959), behind the same :blog flag as the pages. Not
+  # under :browser, whose accepts plug would refuse an Accept of
+  # application/rss+xml, but it fetches the session and the current scope so
+  # the flag is checked for the same visitor. Declared before /blog/:slug,
+  # which would otherwise take feed.xml as a slug.
+  scope "/", KanbanWeb do
+    pipe_through [:seo, :blog_feed, :put_noindex]
+
+    get "/blog/feed.xml", BlogController, :feed
   end
 
   # The blog experiment (W2951), behind the :blog feature flag: BlogController

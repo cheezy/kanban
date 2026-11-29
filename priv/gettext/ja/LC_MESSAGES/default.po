@@ -17213,3 +17213,8 @@ msgstr "記事を検索"
 #, elixir-autogen, elixir-format
 msgid "Search: %{query} · %{title}"
 msgstr "検索: %{query} · %{title}"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Subscribe with RSS"
+msgstr "RSS で購読する"

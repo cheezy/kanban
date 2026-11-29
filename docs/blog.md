@@ -306,14 +306,36 @@ experiment runs. [Search and Social Tags](seo.md) covers noindex and the
 sitemap, and [the blog drafts README](blog/README.md) lists the steps for
 ending the experiment.
 
+## The feed
+
+`/blog/feed.xml` is an RSS 2.0 feed of every published post, newest first,
+built by `KanbanWeb.BlogFeedXML` and served by `BlogController.feed/2` as
+`application/rss+xml`. Each item has the post's title, its absolute
+`/blog/<slug>` URL as `link` and as a permalink `guid`, an RFC 822 `pubDate`
+in UTC, the front-matter `description`, one `category` per tag and a
+`dc:creator` with the author's name. The post body is never in the feed, so
+a reader never receives the click-to-load video markup. Every value is
+XML-escaped and every URL is built from the endpoint URL, never from the
+request's Host header.
+
+The feed follows the `:blog` flag like the pages and answers 404 while the
+flag is off for the visitor. Its route is declared before `/blog/:slug`, in a
+scope of its own outside `:browser`, whose `accepts ["html"]` would refuse a
+feed reader's `Accept: application/rss+xml`; the scope still fetches the
+session and the current scope, so a signed-in previewer sees the feed when
+they see the pages. It sends noindex through `:put_noindex`. The index and
+every post page advertise it with a `rel="alternate"` link in the head, and
+the index shows a translated link to it under the heading.
+
 ## Not supported yet
 
 The experiment covers markdown posts, authors, tags that filter the index,
-search, local images, YouTube and self-hosted videos. Tag filtering is by query string
-on the index (`/blog?tag=AI`), not a separate page per tag. It does not have:
+search, an RSS feed, local images, YouTube and self-hosted videos. Tag
+filtering is by query string on the index (`/blog?tag=AI`), not a separate
+page per tag, and there is one feed for all posts, not one per tag.
+It does not have:
 
 - raw HTML, which is escaped and shows as text;
-- a feed;
 - redirects from the posts' addresses on cheezyworld.ca.
 
 ## See also

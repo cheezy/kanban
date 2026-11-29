@@ -17223,3 +17223,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Search: %{query} · %{title}"
 msgstr ""
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Subscribe with RSS"
+msgstr ""

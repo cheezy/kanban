@@ -10,6 +10,10 @@ lists them all:
 - Posts: https://cheezyworld.ca/tags/stride/
 - Feed: https://cheezyworld.ca/tags/stride/index.xml
 
+The cheezyworld.ca feeds still exist there. The `:blog` experiment has its own
+RSS feed at `/blog/feed.xml` (W2959), described in
+[the blog guide](../blog.md#the-feed).
+
 The marketing footer links to the tag page through
 `KanbanWeb.MarketingClosing.blog_url/0` while the `:blog` flag is off for the
 visitor; with the flag on, its Blog link goes to `/blog` instead. Change the

@@ -120,7 +120,23 @@ defmodule Kanban.BlogDocsTest do
   test "Not supported yet no longer lists YouTube or videos (W2953)" do
     [_covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
 
-    assert missing =~ "- a feed;"
+    assert missing =~ "- raw HTML"
     refute missing =~ ~r/youtube|embeds|video/i
+  end
+
+  test "The feed documents /blog/feed.xml, and Not supported yet no longer lists a feed (W2959)" do
+    feed = section("The feed")
+
+    assert feed =~ "`/blog/feed.xml`"
+    assert feed =~ "RSS 2.0"
+    assert feed =~ "`KanbanWeb.BlogFeedXML`"
+    assert feed =~ "`:blog` flag"
+    assert feed =~ "before `/blog/:slug`"
+    assert feed =~ "`:put_noindex`"
+    assert {:module, KanbanWeb.BlogFeedXML} = Code.ensure_loaded(KanbanWeb.BlogFeedXML)
+
+    [covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
+    assert covered =~ "an RSS feed"
+    refute missing =~ ~r/feed/i
   end
 end

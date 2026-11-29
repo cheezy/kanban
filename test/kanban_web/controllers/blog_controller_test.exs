@@ -773,4 +773,96 @@ defmodule KanbanWeb.BlogControllerTest do
       end
     end
   end
+
+  describe "the RSS feed (W2959)" do
+    test "answers a bare 404, not a feed, while the flag is off", %{conn: conn} do
+      conn = get(conn, "/blog/feed.xml")
+
+      assert response(conn, 404) == "Not Found"
+      assert response_content_type(conn, :text) =~ "text/plain"
+      assert get_resp_header(conn, "x-robots-tag") == []
+    end
+
+    test "answers 200 as application/rss+xml with every post, newest first, when the flag is on",
+         %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+      conn = get(conn, "/blog/feed.xml")
+
+      assert response(conn, 200)
+      assert response_content_type(conn, :xml) =~ "application/rss+xml"
+      assert get_resp_header(conn, "x-robots-tag") == @noindex
+
+      links =
+        Regex.scan(~r{<link>[^<]*/blog/([^<]+)</link>}, conn.resp_body, capture: :all_but_first)
+
+      assert List.flatten(links) == Enum.map(Blog.posts(), & &1.slug)
+    end
+
+    test "is served to a feed reader whose Accept names only RSS", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+
+      conn =
+        conn
+        |> put_req_header("accept", "application/rss+xml")
+        |> get("/blog/feed.xml")
+
+      assert response(conn, 200) =~ "<rss"
+    end
+
+    test "answers 200 to HEAD", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+
+      assert conn |> head("/blog/feed.xml") |> response(200)
+    end
+
+    test "follows the flag for a signed-in previewer like the pages", %{conn: conn} do
+      previewer = user_fixture()
+      :ok = FeatureFlags.enable_for_user(:blog, previewer)
+
+      assert build_conn() |> log_in_user(previewer) |> get("/blog/feed.xml") |> response(200)
+      assert conn |> get("/blog/feed.xml") |> response(404) == "Not Found"
+    end
+
+    test "answers 404 again once the flag is turned off", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+      assert conn |> get("/blog/feed.xml") |> response(200)
+
+      :ok = FeatureFlags.disable_for_everyone(:blog)
+      assert build_conn() |> get("/blog/feed.xml") |> response(404) == "Not Found"
+    end
+
+    test "is not swallowed by /blog/:slug" do
+      assert %{plug_opts: :feed} =
+               Phoenix.Router.route_info(KanbanWeb.Router, "GET", "/blog/feed.xml", "")
+    end
+
+    test "the index head has the rel=alternate feed link and the index a translated RSS link",
+         %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+      html = conn |> get("/blog") |> html_response(200)
+      feed_url = KanbanWeb.Endpoint.url() <> "/blog/feed.xml"
+
+      assert attributes(html, ~s(link[rel="alternate"][type="application/rss+xml"]), "href") ==
+               [feed_url]
+
+      assert none?(html, ~s(link[rel="alternate"][type="application/atom+xml"]))
+      assert attributes(html, "a[data-blog-rss]", "href") == ["/blog/feed.xml"]
+      assert text(html, "a[data-blog-rss]") =~ "Subscribe with RSS"
+    end
+
+    test "a post page advertises the feed too", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+      html = conn |> get("/blog/how-much") |> html_response(200)
+
+      assert count(html, ~s(link[rel="alternate"][type="application/rss+xml"])) == 1
+    end
+
+    test "every post page still answers 200 with the feed route in place", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+
+      for post <- Blog.posts() do
+        assert conn |> get("/blog/" <> post.slug) |> html_response(200)
+      end
+    end
+  end
 end

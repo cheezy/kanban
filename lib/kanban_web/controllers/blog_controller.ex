@@ -23,11 +23,19 @@ defmodule KanbanWeb.BlogController do
   `frame-src` (W2953): it allows `https://www.youtube-nocookie.com`, so a
   click-to-load YouTube placeholder can become the player's iframe. The
   index, the 404 and every other page keep the default policy.
+
+  `/blog/feed.xml` (W2959) is the RSS 2.0 feed of every published post, built
+  by `KanbanWeb.BlogFeedXML`, behind the same flag. It is routed outside the
+  `:browser` pipeline, whose `accepts ["html"]` would refuse a feed reader's
+  `Accept: application/rss+xml`, but it still fetches the session and the
+  current scope, so the flag is checked for the same visitor as the pages.
+  The index and post pages advertise it with a `rel="alternate"` link.
   """
   use KanbanWeb, :controller
 
   alias Kanban.FeatureFlags
   alias KanbanWeb.Blog
+  alias KanbanWeb.BlogFeedXML
   alias KanbanWeb.Plugs.CspNonce
 
   @youtube_origin "https://www.youtube-nocookie.com"
@@ -46,6 +54,18 @@ defmodule KanbanWeb.BlogController do
     end
   end
 
+  @doc """
+  The RSS 2.0 feed of every published post, newest first.
+  """
+  @spec feed(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  # The body is XML built by BlogFeedXML, which escapes every value.
+  # sobelow_skip ["XSS.SendResp"]
+  def feed(conn, _params) do
+    conn
+    |> put_resp_content_type("application/rss+xml")
+    |> send_resp(:ok, BlogFeedXML.rss(Blog.posts()))
+  end
+
   def show(conn, %{"slug" => slug}) do
     case Blog.fetch(slug) do
       {:ok, post} ->
@@ -57,7 +77,10 @@ defmodule KanbanWeb.BlogController do
           post: post,
           author: author,
           page_title: post.title,
-          meta_description: post.description
+          meta_description: post.description,
+          feed_path: ~p"/blog/feed.xml",
+          feed_type: "application/rss+xml",
+          feed_title: gettext("Stride blog")
         )
 
       :error ->
@@ -93,7 +116,10 @@ defmodule KanbanWeb.BlogController do
       query: query,
       search_form: Phoenix.Component.to_form(%{"q" => query}),
       page_title: index_title(pagination.page, tag, query),
-      meta_description: index_description(tag)
+      meta_description: index_description(tag),
+      feed_path: ~p"/blog/feed.xml",
+      feed_type: "application/rss+xml",
+      feed_title: gettext("Stride blog")
     )
   end
 
@@ -146,9 +172,20 @@ defmodule KanbanWeb.BlogController do
     if FeatureFlags.enabled?(conn.assigns[:current_scope], :blog) do
       conn
     else
-      conn |> not_found() |> halt()
+      conn |> flag_off_not_found(action_name(conn)) |> halt()
     end
   end
+
+  # The feed's pipeline is :seo, whose CSP blocks the ErrorHTML page's
+  # stylesheet and scripts, so the feed answers a bare 404 instead.
+  defp flag_off_not_found(conn, :feed) do
+    conn
+    |> delete_resp_header("x-robots-tag")
+    |> put_resp_content_type("text/plain")
+    |> send_resp(:not_found, "Not Found")
+  end
+
+  defp flag_off_not_found(conn, _action), do: not_found(conn)
 
   # ErrorHTML renders a whole document, so the marketing root layout is
   # switched off for it. The scope's :put_noindex header is dropped so the

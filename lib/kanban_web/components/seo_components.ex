@@ -62,8 +62,10 @@ defmodule KanbanWeb.SeoComponents do
   A blank `title` falls back to "Stride" and a blank `description` to
   `default_description/0`. The robots tag is emitted only when `noindex` is
   exactly `true`. Canonical and `og:url` are left out when `path` is `nil`.
-  A `rel="alternate"` Atom link is emitted only when `feed_path` is set, with
-  its `href` made absolute the same way as the canonical URL.
+  A `rel="alternate"` feed link is emitted only when `feed_path` is set, with
+  its `href` made absolute the same way as the canonical URL. Its type is
+  `feed_type`, or `application/atom+xml` when that is `nil`; the blog passes
+  `application/rss+xml` (W2959).
 
   A page's own `og_image` is made absolute (see `og_image_url/1`) and carries
   no width, height or alt, since those describe the default image only. A
@@ -89,7 +91,13 @@ defmodule KanbanWeb.SeoComponents do
 
   attr :feed_path, :string,
     default: nil,
-    doc: "the path of the page's Atom feed, usually assigns[:feed_path]; nil emits no feed link"
+    doc:
+      "the path of the page's Atom or RSS feed, usually assigns[:feed_path]; nil emits no feed link"
+
+  attr :feed_type, :string,
+    default: nil,
+    doc:
+      "the media type of the feed link, usually assigns[:feed_type]; nil is application/atom+xml"
 
   attr :feed_title, :string,
     default: nil,
@@ -103,7 +111,7 @@ defmodule KanbanWeb.SeoComponents do
       |> assign(:resolved_title, present(assigns.title) || gettext("Stride"))
       |> assign(:resolved_description, description)
       |> assign(:canonical_url, canonical_url(assigns.path))
-      |> assign(:feed_url, canonical_url(assigns.feed_path))
+      |> assign_feed()
       |> assign(:og_locale, og_locale(assigns.locale || Gettext.get_locale(KanbanWeb.Gettext)))
       |> assign_og_image()
       |> assign(:theme_light, @theme_color_light)
@@ -116,7 +124,7 @@ defmodule KanbanWeb.SeoComponents do
     <link
       :if={@feed_url}
       rel="alternate"
-      type="application/atom+xml"
+      type={@resolved_feed_type}
       title={@feed_title}
       href={@feed_url}
     />
@@ -138,6 +146,14 @@ defmodule KanbanWeb.SeoComponents do
     <meta name="theme-color" content={@theme_light} media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content={@theme_dark} media="(prefers-color-scheme: dark)" />
     """
+  end
+
+  # The feed link's absolute href and its type, Atom unless the page says
+  # otherwise (the blog's RSS feed, W2959).
+  defp assign_feed(assigns) do
+    assigns
+    |> assign(:feed_url, canonical_url(assigns.feed_path))
+    |> assign(:resolved_feed_type, assigns.feed_type || "application/atom+xml")
   end
 
   @doc """
