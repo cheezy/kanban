@@ -17039,12 +17039,12 @@ msgstr "送信に失敗した Slack 投稿を再試行する"
 msgid "Send board updates to Slack"
 msgstr "ボードの更新を Slack に送る"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The team reviews the Tasks in the Backlog column for accuracy and completeness. They also decide which tasks need a Human Review."
 msgstr "チームはバックログ列のタスクが正確で抜けがないかを確認します。また、どのタスクに人間のレビューが必要かを決めます。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tasks that need review wait in the Review column until a Human decides to accept or request changes."
 msgstr "レビューが必要なタスクは、人間が承認するか変更を依頼するまでレビュー列で待機します。"
@@ -17054,62 +17054,62 @@ msgstr "レビューが必要なタスクは、人間が承認するか変更を
 msgid "%{agent} accepted %{card}"
 msgstr "%{agent} が %{card} を承認しました"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Start Again"
 msgstr "最初から見る"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The Product Owner uses the %{plugin} plugin to brainstorm the idea and upload the Goals and Tasks to the Backlog column."
 msgstr "プロダクトオーナーは %{plugin} プラグインでアイデアを練り上げ、ゴールとタスクをバックログ列にアップロードします。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "After that the %{plugin} plugin works to mitigate any security considerations that were identified."
 msgstr "その後、%{plugin} プラグインが、特定されたセキュリティ上の考慮事項に対処します。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "After those commands finish the %{plugin} plugin mitigates any risks that were identified."
 msgstr "それらのコマンドが終わると、%{plugin} プラグインが特定されたリスクを軽減します。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Agents cannot work on Tasks in the Backlog column."
 msgstr "エージェントはバックログ列のタスクには着手できません。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Before an Agent begins making changes it runs some Developer defined commands to ensure they have the latest code and that everything is in a good state to begin the work."
 msgstr "エージェントは変更を始める前に、開発者が定義したコマンドを実行し、最新のコードがあること、そして作業を始められる良い状態であることを確認します。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When a Goal is finished another set of Developer defined commands are executed to do any final review necessary."
 msgstr "ゴールが完了すると、開発者が定義した別のコマンド群が実行され、必要な最終確認を行います。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When an Agent is finished with implementation it runs some Developer defined commands to execute the tests, check code quality, and verify other quality characteristics."
 msgstr "エージェントは実装を終えると、開発者が定義したコマンドを実行して、テストを走らせ、コード品質を確認し、その他の品質特性を検証します。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When the Tasks are ready they are moved to the Ready column. This makes them available to Agents so they can begin working."
 msgstr "タスクの準備が整うと、準備完了列に移されます。これでエージェントが取りかかれるようになります。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Goal complete"
 msgstr "ゴール達成"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Step %{step} of %{total}"
 msgstr "ステップ %{step} / %{total}"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Watch the demo again from the beginning."
 msgstr "デモを最初からもう一度見る。"
@@ -17264,3 +17264,13 @@ msgstr "%{name} の記事"
 #, elixir-autogen, elixir-format
 msgid "Profiles"
 msgstr "プロフィール"
+
+#: lib/kanban_web/live/demo_board_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Pause message"
+msgstr "メッセージを一時停止"
+
+#: lib/kanban_web/live/demo_board_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Play message"
+msgstr "メッセージを再開"

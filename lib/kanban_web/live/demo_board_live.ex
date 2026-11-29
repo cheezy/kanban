@@ -31,8 +31,18 @@ defmodule KanbanWeb.DemoBoardLive do
   link to `/demo`, so following it mounts a new view and the demo begins
   again from the intro.
 
-  The page is read-only: it renders no form, drag hook or click binding, and
-  every event and live patch that reaches it is ignored.
+  Each timed message card has a pause/play button
+  (`KanbanWeb.DemoBoardMessages.story_message/1`). Pausing reads what is
+  left of the message's timer and cancels it, and nils the message's token,
+  so the cancelled timer's message is stale if it is already on its way.
+  Playing arms a fresh token for the time that was left, and the story goes
+  on as if it had never paused. No move can happen behind a paused message:
+  the tick timer is never armed while a message shows.
+
+  The page is read-only: it renders no form or drag hook, and its only
+  click binding is that pause/play button, whose events change nothing but
+  this view's timer assigns. Every other event and every live patch that
+  reaches it is ignored.
 
   It is a page for visitors, so it renders in the marketing layout, with the
   marketing header and footer, and never in the app shell. It looks the same
@@ -43,6 +53,7 @@ defmodule KanbanWeb.DemoBoardLive do
   alias KanbanWeb.Avatar
   alias KanbanWeb.ColumnHeader
   alias KanbanWeb.DemoBoard
+  alias KanbanWeb.DemoBoardMessages
   alias KanbanWeb.GoalsStrip
   alias KanbanWeb.TaskCard
 
@@ -66,21 +77,6 @@ defmodule KanbanWeb.DemoBoardLive do
     %{message: nil, promote: true}
   ]
 
-  # The story messages in the order a visitor sees them, for the "Step N of
-  # M" label.
-  @message_order [
-    :ideation,
-    :team_review,
-    :backlog_locked,
-    :moved_to_ready,
-    :before_doing,
-    :after_doing,
-    :exploratory_testing,
-    :security_review,
-    :review_waits,
-    :after_goal
-  ]
-
   @impl true
   def mount(_params, session, socket) do
     Gettext.put_locale(KanbanWeb.Gettext, session["locale"] || "en")
@@ -96,6 +92,9 @@ defmodule KanbanWeb.DemoBoardLive do
         story_step: 0,
         story_token: nil,
         message_token: nil,
+        message_timer: nil,
+        paused: nil,
+        remaining_ms: nil,
         queued_messages: [],
         message: @story |> hd() |> Map.fetch!(:message)
       )
@@ -110,6 +109,14 @@ defmodule KanbanWeb.DemoBoardLive do
       "Watch AI agents claim tasks, run their hooks and move cards to Done on a sample Stride board. No sign-up needed."
     )
   end
+
+  @doc "The story messages in the order a visitor sees them."
+  @spec message_order() :: [atom()]
+  defdelegate message_order(), to: DemoBoardMessages
+
+  @doc "The translated text of a story message."
+  @spec message_text(atom()) :: String.t()
+  defdelegate message_text(message), to: DemoBoardMessages
 
   # A live_patch to /demo (only a crafted one: the page renders no patch
   # link) changes nothing, rather than crashing the view.
@@ -135,7 +142,7 @@ defmodule KanbanWeb.DemoBoardLive do
 
     socket =
       socket
-      |> assign(story_step: index, story_token: nil, message: step.message)
+      |> assign(story_step: index, story_token: nil, message_timer: nil, message: step.message)
       |> maybe_upload(step)
       |> maybe_mark_for_review(step)
       |> maybe_promote(step)
@@ -153,7 +160,10 @@ defmodule KanbanWeb.DemoBoardLive do
       when is_reference(token) do
     case socket.assigns.queued_messages do
       [] ->
-        {:noreply, socket |> assign(message: nil, message_token: nil) |> continue_replay()}
+        {:noreply,
+         socket
+         |> assign(message: nil, message_token: nil, message_timer: nil)
+         |> continue_replay()}
 
       queued ->
         {:noreply, show_move_messages(socket, queued)}
@@ -162,10 +172,85 @@ defmodule KanbanWeb.DemoBoardLive do
 
   def handle_info({:move_message, _stale}, socket), do: {:noreply, socket}
 
+  # The pause/play button on a timed message card. Its params are never
+  # read. Pausing an already paused message, playing one that is not paused,
+  # or either with no timed message showing falls through to the catch-all,
+  # so repeated or crafted events can never stack timers.
+  @impl true
+  def handle_event(
+        "pause_message",
+        _params,
+        %{assigns: %{paused: nil, message: message}} = socket
+      )
+      when message not in [nil, :start_again],
+      do: {:noreply, pause_message(socket)}
+
+  def handle_event("resume_message", _params, %{assigns: %{paused: kind}} = socket)
+      when kind in [:story, :move_message],
+      do: {:noreply, resume_message(socket, kind)}
+
   # The page is read-only. A crafted event (a move, a delete, a form submit)
   # is ignored here, so it can never reach a board context function.
-  @impl true
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  # Stops the showing message's timer and keeps what was left of it. The
+  # live token goes too, so the cancelled timer's message, if it fired
+  # before it could be cancelled, is recognised as stale. Pausing changes
+  # nothing when no message timer is live.
+  defp pause_message(socket) do
+    case live_message_timer(socket.assigns) do
+      nil ->
+        socket
+
+      {kind, token_key} ->
+        assign(socket, [
+          {token_key, nil},
+          message_timer: nil,
+          paused: kind,
+          remaining_ms: stop_timer(socket.assigns.message_timer)
+        ])
+    end
+  end
+
+  # The story's own message is timed by the story token; a message a move
+  # brought up, by the message token.
+  defp live_message_timer(%{story_token: token}) when is_reference(token),
+    do: {:story, :story_token}
+
+  defp live_message_timer(%{message_token: token}) when is_reference(token),
+    do: {:move_message, :message_token}
+
+  defp live_message_timer(_assigns), do: nil
+
+  # Reads the time left before cancelling, so it is never lost. nil when no
+  # timer was armed (a wait of 0, the test config).
+  defp stop_timer(nil), do: nil
+
+  defp stop_timer(timer) do
+    remaining = Process.read_timer(timer) || 0
+    Process.cancel_timer(timer)
+    remaining
+  end
+
+  # Arms a fresh token for the time that was left. A timer that had run out
+  # as it was paused gets 1 ms, not 0, so the story never stalls.
+  defp resume_message(socket, kind) do
+    token = make_ref()
+    timer = send_after(resume_ms(socket.assigns.remaining_ms), {kind, token})
+
+    assign(socket, [
+      {token_key(kind), token},
+      message_timer: timer,
+      paused: nil,
+      remaining_ms: nil
+    ])
+  end
+
+  defp resume_ms(nil), do: story_wait(:message)
+  defp resume_ms(remaining), do: max(remaining, 1)
+
+  defp token_key(:story), do: :story_token
+  defp token_key(:move_message), do: :message_token
 
   defp maybe_upload(socket, %{upload: true}),
     do:
@@ -193,8 +278,8 @@ defmodule KanbanWeb.DemoBoardLive do
   defp arm_story(socket) do
     token = make_ref()
     step = Enum.at(@story, socket.assigns.story_step)
-    send_after(story_wait(step.wait), {:story, token})
-    assign(socket, :story_token, token)
+    timer = send_after(story_wait(step.wait), {:story, token})
+    assign(socket, story_token: token, message_timer: timer, paused: nil, remaining_ms: nil)
   end
 
   defp story_wait(:message),
@@ -218,8 +303,16 @@ defmodule KanbanWeb.DemoBoardLive do
   # and queues the rest. The next move waits until the last one goes.
   defp show_move_messages(socket, [message | queued]) do
     token = make_ref()
-    send_after(story_wait(:message), {:move_message, token})
-    assign(socket, message: message, message_token: token, queued_messages: queued)
+    timer = send_after(story_wait(:message), {:move_message, token})
+
+    assign(socket,
+      message: message,
+      message_token: token,
+      message_timer: timer,
+      paused: nil,
+      remaining_ms: nil,
+      queued_messages: queued
+    )
   end
 
   # Arms the next move. After a move that holds a card in Review, the next
@@ -294,7 +387,12 @@ defmodule KanbanWeb.DemoBoardLive do
         </header>
 
         <div class="relative flex flex-col gap-5">
-          <.story_message :if={@message} message={@message} />
+          <DemoBoardMessages.story_message
+            :if={@message}
+            message={@message}
+            ms={story_wait(:message)}
+            paused={@paused != nil}
+          />
 
           <%!-- No board is passed, so each goal pill renders as plain text, not a link. --%>
           <div data-demo-goals>
@@ -345,200 +443,6 @@ defmodule KanbanWeb.DemoBoardLive do
     </main>
     """
   end
-
-  # The story message over the board. It fades out as LiveView removes it;
-  # the scrim and card use theme tokens, so it reads in light and dark. The
-  # id changes with the message, so each one is a new element.
-  #
-  # The card is anchored near the top of the board, never centred: the board
-  # can change height while a message fades (the upload fills Backlog as the
-  # first message goes), and a centred card would jump to the new middle and
-  # look like a second message.
-  attr :message, :atom, required: true
-
-  defp story_message(%{message: :start_again} = assigns) do
-    ~H"""
-    <div
-      id="demo-message-start_again"
-      role="status"
-      data-demo-message="start_again"
-      class="absolute inset-0 z-10 flex items-start justify-center px-4 pt-6 md:pt-10"
-      style="background: color-mix(in oklab, var(--bg) 72%, transparent); backdrop-filter: blur(3px);"
-    >
-      <%!-- A link back to /demo starts a new view, so the demo begins again
-            from the intro without any click binding on this read-only page. --%>
-      <.link navigate={~p"/demo"} data-demo-restart class="demo-restart">
-        <span class="demo-restart-badge">
-          <.icon name="hero-check-circle" class="w-4 h-4" />
-          {gettext("Goal complete")}
-        </span>
-        <span class="demo-restart-icon" aria-hidden="true">
-          <.icon name="hero-arrow-path" class="w-8 h-8" />
-        </span>
-        <span class="demo-restart-title">{message_text(:start_again)}</span>
-        <span class="demo-restart-sub">{gettext("Watch the demo again from the beginning.")}</span>
-      </.link>
-    </div>
-    """
-  end
-
-  defp story_message(assigns) do
-    assigns =
-      assigns
-      |> assign(:step, message_step(assigns.message))
-      |> assign(:total, length(@message_order))
-      |> assign(:ms, story_wait(:message))
-
-    ~H"""
-    <div
-      id={"demo-message-#{@message}"}
-      role="status"
-      data-demo-message={@message}
-      class="absolute inset-0 z-10 flex items-start justify-center px-4 pt-6 md:pt-10"
-      style="background: color-mix(in oklab, var(--bg) 72%, transparent); backdrop-filter: blur(3px);"
-      phx-remove={
-        JS.hide(
-          transition:
-            {"transition-opacity duration-500 ease-out motion-reduce:transition-none", "opacity-100",
-             "opacity-0"},
-          time: 500
-        )
-      }
-    >
-      <div class="demo-message-card" style={"--demo-message-ms: #{@ms}ms;"}>
-        <span class="demo-message-timer" aria-hidden="true"></span>
-        <span class="demo-message-icon" aria-hidden="true">
-          <.icon name={message_icon(@message)} class="w-6 h-6" />
-        </span>
-        <div class="min-w-0">
-          <p class="demo-message-step" data-demo-message-step>
-            {gettext("Step %{step} of %{total}", step: @step, total: @total)}
-          </p>
-          <p class="demo-message-text">{message_html(@message)}</p>
-        </div>
-      </div>
-    </div>
-    """
-  end
-
-  @doc "The story messages in the order a visitor sees them."
-  @spec message_order() :: [atom()]
-  def message_order, do: @message_order
-
-  defp message_step(message), do: Enum.find_index(@message_order, &(&1 == message)) + 1
-
-  defp message_icon(:ideation), do: "hero-sparkles"
-  defp message_icon(:team_review), do: "hero-user-group"
-  defp message_icon(:backlog_locked), do: "hero-lock-closed"
-  defp message_icon(:moved_to_ready), do: "hero-arrow-right-circle"
-  defp message_icon(:review_waits), do: "hero-clipboard-document-check"
-  defp message_icon(:before_doing), do: "hero-command-line"
-  defp message_icon(:after_goal), do: "hero-flag"
-  defp message_icon(:after_doing), do: "hero-check-badge"
-  defp message_icon(:exploratory_testing), do: "hero-magnifying-glass"
-  defp message_icon(:security_review), do: "hero-shield-check"
-
-  # The messages that name a plugin, and the plugin each names. The name is
-  # a product name, never translated, and renders bold.
-  @plugins %{
-    ideation: "Stride Ideation",
-    exploratory_testing: "Stride Exploratory Testing",
-    security_review: "Stride Security Review"
-  }
-
-  # Stands in for the plugin name while the translated sentence is split, so
-  # the name can render bold without putting markup in the translation.
-  @name_marker <<0xE000::utf8>>
-
-  # The sentences that name a plugin, with the name filled in by the caller.
-  defp plugin_text(:ideation, plugin) do
-    gettext(
-      "The Product Owner uses the %{plugin} plugin to brainstorm the idea and upload the Goals and Tasks to the Backlog column.",
-      plugin: plugin
-    )
-  end
-
-  defp plugin_text(:exploratory_testing, plugin) do
-    gettext(
-      "After those commands finish the %{plugin} plugin mitigates any risks that were identified.",
-      plugin: plugin
-    )
-  end
-
-  defp plugin_text(:security_review, plugin) do
-    gettext(
-      "After that the %{plugin} plugin works to mitigate any security considerations that were identified.",
-      plugin: plugin
-    )
-  end
-
-  # A message as safe HTML. A message that names a plugin shows the name in
-  # bold: the translated sentence is split where the name goes and every
-  # piece, the name included, is escaped before the <strong> is added, so no
-  # translation can inject markup. Every other message is its escaped text.
-  defp message_html(message) when is_map_key(@plugins, message) do
-    plugin = Map.fetch!(@plugins, message)
-    bold = ["<strong>", escape(plugin), "</strong>"]
-
-    pieces =
-      message
-      |> plugin_text(@name_marker)
-      |> String.split(@name_marker)
-      |> Enum.map(&escape/1)
-      |> Enum.intersperse(bold)
-
-    {:safe, pieces}
-  end
-
-  defp message_html(message), do: message |> message_text() |> Phoenix.HTML.html_escape()
-
-  defp escape(text), do: text |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-
-  @doc "The translated text of a story message."
-  @spec message_text(atom()) :: String.t()
-  def message_text(message) when is_map_key(@plugins, message),
-    do: plugin_text(message, Map.fetch!(@plugins, message))
-
-  def message_text(:start_again), do: gettext("Start Again")
-
-  def message_text(:after_doing),
-    do:
-      gettext(
-        "When an Agent is finished with implementation it runs some Developer defined commands to execute the tests, check code quality, and verify other quality characteristics."
-      )
-
-  def message_text(:after_goal),
-    do:
-      gettext(
-        "When a Goal is finished another set of Developer defined commands are executed to do any final review necessary."
-      )
-
-  def message_text(:before_doing),
-    do:
-      gettext(
-        "Before an Agent begins making changes it runs some Developer defined commands to ensure they have the latest code and that everything is in a good state to begin the work."
-      )
-
-  def message_text(:review_waits),
-    do:
-      gettext(
-        "Tasks that need review wait in the Review column until a Human decides to accept or request changes."
-      )
-
-  def message_text(:moved_to_ready),
-    do:
-      gettext(
-        "When the Tasks are ready they are moved to the Ready column. This makes them available to Agents so they can begin working."
-      )
-
-  def message_text(:backlog_locked),
-    do: gettext("Agents cannot work on Tasks in the Backlog column.")
-
-  def message_text(:team_review),
-    do:
-      gettext(
-        "The team reviews the Tasks in the Backlog column for accuracy and completeness. They also decide which tasks need a Human Review."
-      )
 
   attr :step, :map, required: true
 

@@ -17131,12 +17131,12 @@ msgstr "Reintentar las publicaciones de Slack que no se envían"
 msgid "Send board updates to Slack"
 msgstr "Enviar las novedades del tablero a Slack"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The team reviews the Tasks in the Backlog column for accuracy and completeness. They also decide which tasks need a Human Review."
 msgstr "El equipo revisa las Tareas de la columna Pendientes para comprobar que son correctas y completas. También decide qué tareas necesitan una revisión humana."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tasks that need review wait in the Review column until a Human decides to accept or request changes."
 msgstr "Las tareas que necesitan revisión esperan en la columna Revisión hasta que una persona decide aceptarlas o solicitar cambios."
@@ -17146,62 +17146,62 @@ msgstr "Las tareas que necesitan revisión esperan en la columna Revisión hasta
 msgid "%{agent} accepted %{card}"
 msgstr "%{agent} aceptó %{card}"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Start Again"
 msgstr "Empezar de nuevo"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The Product Owner uses the %{plugin} plugin to brainstorm the idea and upload the Goals and Tasks to the Backlog column."
 msgstr "El Propietario del Producto usa el plugin %{plugin} para dar forma a la idea y subir los Objetivos y las Tareas a la columna Pendientes."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "After that the %{plugin} plugin works to mitigate any security considerations that were identified."
 msgstr "Después, el plugin %{plugin} trabaja para mitigar los aspectos de seguridad que se identificaron."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "After those commands finish the %{plugin} plugin mitigates any risks that were identified."
 msgstr "Cuando terminan esos comandos, el plugin %{plugin} mitiga los riesgos que se identificaron."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Agents cannot work on Tasks in the Backlog column."
 msgstr "Los agentes no pueden trabajar en tareas de la columna Pendientes."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Before an Agent begins making changes it runs some Developer defined commands to ensure they have the latest code and that everything is in a good state to begin the work."
 msgstr "Antes de empezar a hacer cambios, un agente ejecuta algunos comandos definidos por los desarrolladores para asegurarse de que tiene el código más reciente y de que todo está en buen estado para comenzar el trabajo."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When a Goal is finished another set of Developer defined commands are executed to do any final review necessary."
 msgstr "Cuando se termina un Objetivo, se ejecuta otro conjunto de comandos definidos por los desarrolladores para hacer cualquier revisión final necesaria."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When an Agent is finished with implementation it runs some Developer defined commands to execute the tests, check code quality, and verify other quality characteristics."
 msgstr "Cuando un agente termina la implementación, ejecuta algunos comandos definidos por los desarrolladores para correr las pruebas, revisar la calidad del código y verificar otras características de calidad."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When the Tasks are ready they are moved to the Ready column. This makes them available to Agents so they can begin working."
 msgstr "Cuando las Tareas están listas, pasan a la columna Listo. Así quedan disponibles para que los agentes empiecen a trabajar."
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Goal complete"
 msgstr "Objetivo completado"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Step %{step} of %{total}"
 msgstr "Paso %{step} de %{total}"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Watch the demo again from the beginning."
 msgstr "Vuelve a ver la demo desde el principio."
@@ -17358,3 +17358,13 @@ msgstr "Artículos de %{name}"
 #, elixir-autogen, elixir-format
 msgid "Profiles"
 msgstr "Perfiles"
+
+#: lib/kanban_web/live/demo_board_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Pause message"
+msgstr "Pausar mensaje"
+
+#: lib/kanban_web/live/demo_board_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Play message"
+msgstr "Reanudar mensaje"

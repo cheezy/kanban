@@ -13,7 +13,8 @@ it, and the page never reads or writes the database.
 | Piece | Where | What it does |
 |---|---|---|
 | The data and the script | [`demo_board.ex`](../lib/kanban_web/demo_board.ex) (`KanbanWeb.DemoBoard`) | The sample cards and goal, the board before the first move, the ordered list of moves, where the goal goes and how far along it is, and the functions that translate card titles, column names and feed sentences |
-| The page | [`demo_board_live.ex`](../lib/kanban_web/live/demo_board_live.ex) (`KanbanWeb.DemoBoardLive`) | Holds one replay per visitor, advances it on a timer, and renders the goals strip, the columns and the activity feed |
+| The page | [`demo_board_live.ex`](../lib/kanban_web/live/demo_board_live.ex) (`KanbanWeb.DemoBoardLive`) | Holds one replay per visitor, advances it on a timer, pauses and plays the showing story message, and renders the goals strip, the columns and the activity feed |
+| The story messages | [`demo_board_messages.ex`](../lib/kanban_web/live/demo_board_messages.ex) (`KanbanWeb.DemoBoardMessages`) | The story messages' order and translated text, and the card that shows one of them, with its timer bar and pause/play button. It only renders; the page owns the timers |
 | The home page link | [`marketing_demo_band.ex`](../lib/kanban_web/components/marketing_demo_band.ex) (`KanbanWeb.MarketingDemoBand`) | The "See agents work a board" band on `/` |
 | The route | [`router.ex`](../lib/kanban_web/router.ex) | `live "/demo"` in the `:public` live session, whose root layout is the marketing layout, so it works signed in or out |
 
@@ -136,11 +137,22 @@ translation.
 
 The page is read-only by construction:
 
-- It renders no form, no drag hook and no click binding. The goal card is
-  marked promoted, so its promote button is not rendered, and the goals strip
-  has no board to link to.
-- Its only `handle_event/3` clause ignores every event, so a crafted event, a
-  move, a delete or a form submit, never reaches a board context function.
+- It renders no form and no drag hook. Its only click binding is the
+  pause/play button on a timed story message card. The goal card is marked
+  promoted, so its promote button is not rendered, and the goals strip has no
+  board to link to.
+- Its `handle_event/3` has two matched clauses and a catch-all. The
+  `pause_message` and `resume_message` clauses never read their params and
+  change only this view's timer assigns: pausing reads what is left of the
+  showing message's timer, cancels it and nils its token, so a message
+  already on its way from that timer is stale; playing arms a fresh token for
+  the time that was left, at least 1 ms so the story never stalls. Pausing a
+  paused message, playing one that is not paused, or either with no timed
+  message showing or on the Start Again card falls through to the catch-all,
+  so repeated events cannot stack timers. The catch-all ignores every other
+  event, so a crafted event, a move, a delete or a form submit, never reaches
+  a board context function. No move can happen behind a paused message,
+  because the tick timer is never armed while a message shows.
   Its `handle_params/3` ignores a live patch too, so a crafted patch to
   `/demo` leaves the replay as it is rather than crashing the view.
 - It never calls `Kanban.Repo` or a context module. The LiveView tests check

@@ -17042,12 +17042,12 @@ msgstr "重试发送失败的 Slack 消息"
 msgid "Send board updates to Slack"
 msgstr "将看板更新发送到 Slack"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The team reviews the Tasks in the Backlog column for accuracy and completeness. They also decide which tasks need a Human Review."
 msgstr "团队检查待办列中的任务是否准确、完整，并决定哪些任务需要人工审核。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Tasks that need review wait in the Review column until a Human decides to accept or request changes."
 msgstr "需要审核的任务会在审查列中等待，直到由人决定接受或请求更改。"
@@ -17057,62 +17057,62 @@ msgstr "需要审核的任务会在审查列中等待，直到由人决定接受
 msgid "%{agent} accepted %{card}"
 msgstr "%{agent} 接受了 %{card}"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Start Again"
 msgstr "重新开始"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "The Product Owner uses the %{plugin} plugin to brainstorm the idea and upload the Goals and Tasks to the Backlog column."
 msgstr "产品负责人使用 %{plugin} 插件构思想法，并将目标和任务上传到待办列。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "After that the %{plugin} plugin works to mitigate any security considerations that were identified."
 msgstr "之后，%{plugin} 插件会处理已识别的各项安全考量。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "After those commands finish the %{plugin} plugin mitigates any risks that were identified."
 msgstr "这些命令完成后，%{plugin} 插件会化解已识别的各项风险。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Agents cannot work on Tasks in the Backlog column."
 msgstr "代理无法处理待办列中的任务。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Before an Agent begins making changes it runs some Developer defined commands to ensure they have the latest code and that everything is in a good state to begin the work."
 msgstr "代理在开始修改之前，会先运行一些由开发者定义的命令，确保拿到最新的代码，并且一切都处于可以开始工作的良好状态。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When a Goal is finished another set of Developer defined commands are executed to do any final review necessary."
 msgstr "目标完成后，会再执行一组由开发者定义的命令，完成所需的最终检查。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When an Agent is finished with implementation it runs some Developer defined commands to execute the tests, check code quality, and verify other quality characteristics."
 msgstr "代理完成实现后，会运行一些由开发者定义的命令，用来执行测试、检查代码质量，并验证其他质量特性。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "When the Tasks are ready they are moved to the Ready column. This makes them available to Agents so they can begin working."
 msgstr "任务准备好后会被移到就绪列，这样代理就可以领取并开始工作。"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Goal complete"
 msgstr "目标已完成"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Step %{step} of %{total}"
 msgstr "第 %{step} 步，共 %{total} 步"
 
-#: lib/kanban_web/live/demo_board_live.ex
+#: lib/kanban_web/live/demo_board_messages.ex
 #, elixir-autogen, elixir-format
 msgid "Watch the demo again from the beginning."
 msgstr "从头再看一遍演示。"
@@ -17267,3 +17267,13 @@ msgstr "%{name} 的文章"
 #, elixir-autogen, elixir-format
 msgid "Profiles"
 msgstr "个人主页"
+
+#: lib/kanban_web/live/demo_board_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Pause message"
+msgstr "暂停消息"
+
+#: lib/kanban_web/live/demo_board_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Play message"
+msgstr "继续消息"

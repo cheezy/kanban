@@ -2871,7 +2871,8 @@ body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
   align-items: flex-start;
   gap: 16px;
   max-width: 680px;
-  padding: 22px 26px 24px;
+  /* The right padding keeps the text clear of the pause/play button. */
+  padding: 22px 60px 24px 26px;
   border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -2888,6 +2889,44 @@ body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
   background: linear-gradient(90deg, var(--stride-orange), var(--stride-violet));
   transform-origin: left center;
   animation: demo-message-timer var(--demo-message-ms, 10000ms) linear both;
+}
+
+/* A paused card freezes its bar where it is. The card and the bar keep
+   their elements, so playing continues the animation rather than
+   restarting it. */
+.stride-screen .demo-message-card[data-paused] .demo-message-timer {
+  animation-play-state: paused;
+}
+
+/* The pause/play button in the card's top-right corner. */
+.stride-screen .demo-message-pause {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-input);
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.stride-screen .demo-message-pause:hover,
+.stride-screen .demo-message-card[data-paused] .demo-message-pause {
+  background: var(--stride-orange-soft);
+  border-color: var(--stride-orange);
+  color: var(--stride-orange-ink);
+}
+
+.stride-screen .demo-message-pause:focus-visible {
+  outline: 2px solid var(--stride-violet);
+  outline-offset: 2px;
 }
 
 .stride-screen .demo-message-icon {
@@ -3009,7 +3048,8 @@ body:has(.stride-consent-pinned .stride-consent:not([hidden])) #app-shell main {
   }
 
   .stride-screen .demo-restart,
-  .stride-screen .demo-restart-icon {
+  .stride-screen .demo-restart-icon,
+  .stride-screen .demo-message-pause {
     transition: none;
   }
 

@@ -821,7 +821,14 @@ defmodule KanbanWeb.DemoBoardLiveTest do
       {:ok, view, _html} = live(conn, ~p"/demo")
       html = render(view)
 
-      for selector <- ~w([phx-click] form [phx-hook] [draggable] [phx-submit] [phx-change]) do
+      # The pause/play button on the message card is the only click binding.
+      assert has_element?(view, "[data-demo-board] [phx-click][data-demo-message-pause]")
+
+      for selector <-
+            [
+              "[phx-click]:not([data-demo-message-pause])"
+              | ~w(form [phx-hook] [draggable] [phx-submit] [phx-change])
+            ] do
         refute has_element?(view, "[data-demo-board] " <> selector)
       end
 
@@ -838,7 +845,11 @@ defmodule KanbanWeb.DemoBoardLiveTest do
     end
 
     test "the demo reaches no database or board context" do
-      for file <- ["lib/kanban_web/live/demo_board_live.ex", "lib/kanban_web/demo_board.ex"] do
+      for file <- [
+            "lib/kanban_web/live/demo_board_live.ex",
+            "lib/kanban_web/live/demo_board_messages.ex",
+            "lib/kanban_web/demo_board.ex"
+          ] do
         refute File.read!(file) =~ ~r/Kanban\.(Repo|Tasks|Boards|Columns|Accounts)\b|Ecto/
       end
     end
@@ -1088,9 +1099,10 @@ defmodule KanbanWeb.DemoBoardLiveTest do
     end
 
     test "the Ideation sentence is escaped before the bold name is added" do
-      source = File.read!("lib/kanban_web/live/demo_board_live.ex")
+      source = File.read!("lib/kanban_web/live/demo_board_messages.ex")
 
       refute source =~ "raw("
+      refute File.read!("lib/kanban_web/live/demo_board_live.ex") =~ "raw("
       assert source =~ "|> Enum.map(&escape/1)"
     end
 
@@ -1184,8 +1196,12 @@ defmodule KanbanWeb.DemoBoardLiveTest do
       finish_story(view)
       play_script(view)
 
-      source = File.read!("lib/kanban_web/live/demo_board_live.ex")
-      refute source =~ "md:items-center"
+      for file <- [
+            "lib/kanban_web/live/demo_board_live.ex",
+            "lib/kanban_web/live/demo_board_messages.ex"
+          ] do
+        refute File.read!(file) =~ "md:items-center"
+      end
 
       [overlay] =
         view
@@ -1361,6 +1377,365 @@ defmodule KanbanWeb.DemoBoardLiveTest do
 
         assert has_element?(view, ~s([data-demo-message="moved_to_ready"]))
         refute has_element?(view, "[data-demo-message]", @moved_to_ready)
+      end
+    end
+  end
+
+  describe "pausing a story message" do
+    @pause "[data-demo-message-pause]"
+
+    defp press_pause(view), do: view |> element(@pause) |> render_click()
+
+    # Makes moves until one brings up a message.
+    defp until_move_message(view) do
+      if is_reference(assigns(view).message_token),
+        do: render(view),
+        else: tick(view) && until_move_message(view)
+    end
+
+    defp paused_card?(view),
+      do: has_element?(view, "[data-demo-message] .demo-message-card[data-paused]")
+
+    test "pause shows a play button and resume shows a pause button again", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+
+      assert has_element?(view, ~s(#{@pause}[aria-label="Pause message"] .hero-pause))
+      refute paused_card?(view)
+
+      press_pause(view)
+
+      assert assigns(view).paused == :story
+      assert paused_card?(view)
+      assert has_element?(view, ~s(#{@pause}[aria-label="Play message"] .hero-play))
+      assert has_element?(view, ~s(#{@pause}[phx-click="resume_message"]))
+
+      press_pause(view)
+
+      assert assigns(view).paused == nil
+      refute paused_card?(view)
+      assert has_element?(view, ~s(#{@pause}[aria-label="Pause message"] .hero-pause))
+      assert has_element?(view, ~s(#{@pause}[phx-click="pause_message"]))
+    end
+
+    test "pausing and playing many times in a row leaves one live timer", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+
+      for _ <- 1..20, do: press_pause(view)
+
+      assert assigns(view).paused == nil
+      assert is_reference(assigns(view).story_token)
+
+      story_step(view)
+
+      assert assigns(view).story_step == 1
+      assert assigns(view).message == nil
+    end
+
+    test "while paused, no timer is live and the card keeps its timer bar", %{conn: conn} do
+      put_live_env(:demo_board_message_ms, 10_000)
+      {:ok, view, _html} = live(conn, ~p"/demo")
+
+      card =
+        ~s([data-demo-message="ideation"] .demo-message-card[style*="--demo-message-ms: 10000ms"])
+
+      press_pause(view)
+
+      assert assigns(view).message_timer == nil
+      assert assigns(view).story_token == nil
+      assert has_element?(view, card <> "[data-paused] .demo-message-timer")
+      assert has_element?(view, "#demo-message-ideation")
+    end
+
+    test "resume re-arms the timer with the remaining time, not the full 10 seconds",
+         %{conn: conn} do
+      put_live_env(:demo_board_message_ms, 10_000)
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      Process.sleep(60)
+
+      press_pause(view)
+      remaining = assigns(view).remaining_ms
+
+      assert remaining > 0 and remaining < 10_000
+
+      Process.sleep(60)
+      press_pause(view)
+      left = Process.read_timer(assigns(view).message_timer)
+
+      assert left > 0 and left <= remaining
+      assert assigns(view).remaining_ms == nil
+      assert is_reference(assigns(view).story_token)
+    end
+
+    test "a move message resumes with its remaining time too", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      finish_story(view)
+      put_live_env(:demo_board_message_ms, 10_000)
+      until_move_message(view)
+      Process.sleep(60)
+
+      press_pause(view)
+      remaining = assigns(view).remaining_ms
+
+      assert assigns(view).paused == :move_message
+      assert remaining > 0 and remaining < 10_000
+
+      press_pause(view)
+
+      assert Process.read_timer(assigns(view).message_timer) <= remaining
+      assert is_reference(assigns(view).message_token)
+    end
+
+    test "while paused, the stale {:story, token} from the cancelled timer does not advance the story",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      stale = assigns(view).story_token
+
+      press_pause(view)
+      send(view.pid, {:story, stale})
+      render(view)
+
+      assert assigns(view).story_step == 0
+      assert assigns(view).message == :ideation
+      assert assigns(view).board == DemoBoard.initial_board()
+
+      press_pause(view)
+      send(view.pid, {:story, stale})
+      render(view)
+
+      assert assigns(view).story_step == 0
+
+      story_step(view)
+
+      assert assigns(view).story_step == 1
+    end
+
+    test "while paused, the stale {:move_message, token} and a crafted tick move no card",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      finish_story(view)
+      until_move_message(view)
+      %{message: message, message_token: stale, board: board, index: index} = assigns(view)
+
+      press_pause(view)
+      send(view.pid, {:move_message, stale})
+      send(view.pid, {:tick, make_ref()})
+      render(view)
+
+      a = assigns(view)
+      assert a.message == message
+      assert a.board == board
+      assert a.index == index
+      assert a.tick_token == nil and a.tick_timer == nil
+
+      press_pause(view)
+      hide_move_message(view)
+
+      refute assigns(view).message == message and assigns(view).message_token == stale
+    end
+
+    test "a queued message after a paused one shows unpaused with a full timer", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      finish_story(view)
+
+      until_queued = fn until_queued ->
+        a = assigns(view)
+
+        cond do
+          is_reference(a.message_token) and a.queued_messages != [] -> :ok
+          is_reference(a.message_token) -> hide_move_message(view) && until_queued.(until_queued)
+          true -> tick(view) && until_queued.(until_queued)
+        end
+      end
+
+      until_queued.(until_queued)
+      [next | _] = assigns(view).queued_messages
+      put_live_env(:demo_board_message_ms, 10_000)
+
+      press_pause(view)
+      press_pause(view)
+      # The resumed timer is real now; end the message as it would.
+      hide_move_message(view)
+
+      a = assigns(view)
+      assert a.message == next
+      assert a.paused == nil and a.remaining_ms == nil
+      assert Process.read_timer(a.message_timer) > 9_000
+      refute paused_card?(view)
+      assert has_element?(view, ~s(#{@pause}[aria-label="Pause message"]))
+    end
+
+    test "pause and resume sent with no message showing are ignored", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      hide_intro(view)
+      before = assigns(view)
+
+      render_click(view, "pause_message", %{})
+      render_click(view, "resume_message", %{"remaining_ms" => 1})
+
+      a = assigns(view)
+      assert a.message == nil
+      assert a.paused == nil
+      assert a.story_token == before.story_token
+      assert Process.alive?(view.pid)
+    end
+
+    test "a pause in the last moments before the timer fires still lets the story go on",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      # A timer that has already fired: Process.read_timer/1 answers false for
+      # it, as it does when a pause lands just as the message's timer runs out.
+      fired = Process.send_after(self(), :fired, 1)
+      assert_receive :fired
+
+      :sys.replace_state(view.pid, fn state ->
+        put_in(state.socket.assigns.message_timer, fired)
+      end)
+
+      press_pause(view)
+
+      assert assigns(view).paused == :story
+      assert assigns(view).remaining_ms == 0
+
+      press_pause(view)
+      timer = assigns(view).message_timer
+
+      # Resuming arms a 1 ms timer rather than none, so the story never stalls.
+      assert is_reference(timer)
+      assert await(fn -> assigns(view).story_step == 1 end)
+      assert assigns(view).message == nil
+    end
+
+    test "a second pause and a play when not paused change nothing", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      token = assigns(view).story_token
+
+      render_click(view, "resume_message", %{})
+
+      assert assigns(view).story_token == token
+      assert assigns(view).paused == nil
+
+      render_click(view, "pause_message", %{})
+      paused = assigns(view)
+      render_click(view, "pause_message", %{"paused" => "false"})
+
+      assert assigns(view) == paused
+      assert assigns(view).paused == :story
+    end
+
+    test "pause and resume on the Start Again card are ignored", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      finish_story(view)
+      play_script(view)
+      html = render(view)
+
+      render_click(view, "pause_message", %{})
+
+      assert assigns(view).paused == nil
+
+      render_click(view, "resume_message", %{})
+
+      a = assigns(view)
+      assert Process.alive?(view.pid)
+      assert a.paused == nil
+      assert a.message == :start_again
+      assert a.story_token == nil and a.message_token == nil and a.message_timer == nil
+      assert render(view) == html
+    end
+
+    test "the Start Again card renders no pause button", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      finish_story(view)
+      play_script(view)
+
+      assert has_element?(view, ~s([data-demo-message="start_again"]))
+      refute has_element?(view, @pause)
+    end
+
+    test "every timed message card renders exactly one pause button", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+
+      check = fn check ->
+        a = assigns(view)
+
+        if a.message not in [nil, :start_again] do
+          buttons =
+            view |> render() |> LazyHTML.from_fragment() |> LazyHTML.query(@pause) |> Enum.count()
+
+          assert buttons == 1, "#{a.message} has #{buttons} pause buttons"
+        end
+
+        if a.message != :start_again, do: next_step(view, a) && check.(check)
+      end
+
+      check.(check)
+    end
+
+    test "play the whole script with a pause and resume on a story message and on a move message, and the story still ends on the Start Again card",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+      story_step(view)
+      story_step(view)
+      assert assigns(view).message == :team_review
+
+      press_pause(view)
+      story_step(view)
+      assert assigns(view).message == :team_review
+      press_pause(view)
+
+      finish_story(view)
+      until_move_message(view)
+      message = assigns(view).message
+
+      press_pause(view)
+      hide_move_message(view)
+      assert assigns(view).message == message
+      press_pause(view)
+
+      play_script(view)
+
+      assert has_element?(view, ~s([data-demo-message="start_again"]))
+      assert view |> assigns() |> DemoBoard.finished?()
+    end
+
+    test "a paused run still shows every message once, in order", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/demo")
+
+      run = fn run, seen ->
+        a = assigns(view)
+
+        if a.message in [nil, :start_again] do
+          :ok
+        else
+          press_pause(view)
+          press_pause(view)
+        end
+
+        a = assigns(view)
+        seen = record_message(seen, a.message)
+
+        if a.message == :start_again, do: seen, else: next_step(view, a) && run.(run, seen)
+      end
+
+      assert run.(run, []) == DemoBoardLive.message_order()
+    end
+
+    for locale <- @locales do
+      test "the pause and play labels are translated in #{locale}", %{conn: conn} do
+        locale = unquote(locale)
+        conn = Plug.Test.init_test_session(conn, %{"locale" => locale})
+        {:ok, view, _html} = live(conn, ~p"/demo")
+
+        {pause, play} =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            {KanbanWeb.DemoBoardMessages.pause_label(false),
+             KanbanWeb.DemoBoardMessages.pause_label(true)}
+          end)
+
+        if locale != "en", do: refute(pause == "Pause message" or play == "Play message")
+
+        assert has_element?(view, ~s(#{@pause}[aria-label="#{pause}"]))
+        press_pause(view)
+        assert has_element?(view, ~s(#{@pause}[aria-label="#{play}"]))
       end
     end
   end
