@@ -63,6 +63,8 @@ token has expired ([the version header](get_me.md#the-version-header)).
 | `GET /api/me/goals/:id` | [The Goals list and Goal screen](me_goals.md) | Yes |
 | `GET /api/me/targets` | [The Targets list and Target screen](me_targets.md) | Yes |
 | `GET /api/me/targets/:id` | [The Targets list and Target screen](me_targets.md) | Yes |
+| `GET /api/me/programs` | [The Programs list and Program screen](me_programs.md) | Yes |
+| `GET /api/me/programs/:id` | [The Programs list and Program screen](me_programs.md) | Yes |
 
 The live updates travel on the socket at `/api/socket`, joined with a token from
 `POST /api/me/socket_token`, on the `me:inbox` and `me:agents` channels

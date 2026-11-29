@@ -25,9 +25,11 @@ defmodule Kanban.Programs.Queries do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Programs.Program
+  alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Tasks.Task
 
   @doc """
   Lists the active programs visible to `scope`, ordered by `target_date`
@@ -144,6 +146,30 @@ defmodule Kanban.Programs.Queries do
     |> select([dt], dt)
     |> Repo.update_all(set: [program_id: nil, updated_at: DateTime.utc_now()])
     |> single_row()
+  end
+
+  @doc """
+  One `{program_id, target_id, board_id}` row per member goal of the programs
+  `program_ids` on a board `scope` can access, archived goals and archived
+  member targets included, as `list_member_targets/2` counts them. The app
+  API (`Kanban.Programs.AppPrograms`) reads the board ids to leave out work
+  on boards outside the plan. An empty list runs no query.
+  """
+  @spec list_member_goal_boards(Scope.t() | nil, [integer()]) ::
+          [{integer(), integer(), integer()}]
+  def list_member_goal_boards(_scope, []), do: []
+
+  def list_member_goal_boards(scope, program_ids) when is_list(program_ids) do
+    # BoardScope's joins are positional ([t, c]), so it is applied first and
+    # every later binding is named.
+    Task
+    |> where([t], t.type == :goal)
+    |> BoardScope.apply_board_scope_with_column_join(scope)
+    |> join(:inner, [t], dt in DeliveryTarget, as: :member, on: dt.id == t.target_id)
+    |> join(:inner, [t], col in assoc(t, :column), as: :goal_column)
+    |> where([member: dt], dt.program_id in ^program_ids)
+    |> select([member: dt, goal_column: col], {dt.program_id, dt.id, col.board_id})
+    |> Repo.all()
   end
 
   defp single_row({1, [%DeliveryTarget{} = target]}), do: target

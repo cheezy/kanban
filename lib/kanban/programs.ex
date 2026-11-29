@@ -299,6 +299,15 @@ defmodule Kanban.Programs do
   end
 
   @doc """
+  One `{program_id, target_id, board_id}` row per member goal of `program_ids`
+  on a board `scope` can access (`Kanban.Programs.Queries.list_member_goal_boards/2`).
+  """
+  @spec list_member_goal_boards(Scope.t() | nil, [integer()]) ::
+          [{integer(), integer(), integer()}]
+  def list_member_goal_boards(scope, program_ids),
+    do: Queries.list_member_goal_boards(scope, program_ids)
+
+  @doc """
   The pooled summary of one program plus a target summary per visible member
   target.
 

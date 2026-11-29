@@ -1,0 +1,28 @@
+{
+  "data": {
+    "programs": [
+      {
+        "id": 7,
+        "name": "Mobile 1.0",
+        "status": "at_risk",
+        "target_date": "2027-01-31",
+        "estimated_completion_date": "2027-02-06",
+        "target_count": 2,
+        "completed": 9,
+        "total": 31,
+        "owner": true
+      },
+      {
+        "id": 9,
+        "name": "Compliance year one",
+        "status": "on_track",
+        "target_date": "2027-06-30",
+        "estimated_completion_date": null,
+        "target_count": 1,
+        "completed": 6,
+        "total": 18,
+        "owner": false
+      }
+    ]
+  }
+}

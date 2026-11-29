@@ -38,6 +38,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   alias KanbanWeb.API.Me.MeJSON
   alias KanbanWeb.API.Me.NotificationSettingsController
   alias KanbanWeb.API.Me.NotificationSettingsJSON
+  alias KanbanWeb.API.Me.ProgramJSON
   alias KanbanWeb.API.Me.ReviewJSON
   alias KanbanWeb.API.Me.TargetJSON
   alias KanbanWeb.API.OpenApiSpec
@@ -2026,6 +2027,96 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {{"/api/me/targets", "403"}, {:error, {:plan_required, :mobile_app}}},
         {{"/api/me/targets/{id}", "403"}, {:error, {:plan_required, :mobile_app}}},
         {{"/api/me/targets/{id}", "404"}, {:error, :not_found}}
+      ]
+
+      for {{path, status} = where, error} <- examples do
+        assert error |> rendered.() |> Jason.decode!() == example.(path, status),
+               "#{inspect(where)} differs"
+      end
+    end
+  end
+
+  describe "schema parity with ProgramJSON (W2941)" do
+    setup do
+      program = %Kanban.Programs.Program{id: 7, name: "Mobile 1.0", target_date: ~D[2027-01-31]}
+      target = %Kanban.Targets.DeliveryTarget{id: 3, name: "Launch", target_date: ~D[2026-12-15]}
+
+      row = %{
+        program: program,
+        status: :at_risk,
+        estimated_completion_date: ~D[2027-02-06],
+        target_count: 1,
+        completed: 9,
+        total: 31,
+        owner: true
+      }
+
+      target_row = %{
+        target: target,
+        status: :on_track,
+        estimated_completion_date: nil,
+        goal_count: 2,
+        completed: 3,
+        total: 11,
+        owner: false
+      }
+
+      detail = %{program: row, targets: [target_row]}
+
+      %{index: ProgramJSON.index(%{programs: [row]}), show: ProgramJSON.show(%{detail: detail})}
+    end
+
+    test "the program schemas list exactly the keys ProgramJSON renders, and require them all",
+         %{spec: spec, index: index, show: show} do
+      [row] = index.data.programs
+      [target_row] = show.data.targets
+
+      pairs = [
+        {index, "MeProgramListResponse"},
+        {index.data, "MeProgramList"},
+        {row, "MeProgram"},
+        {show, "MeProgramDetailResponse"},
+        {show.data, "MeProgramDetail"},
+        {show.data.program, "MeProgram"},
+        {target_row, "MeTarget"}
+      ]
+
+      for {rendered, name} <- pairs do
+        assert rendered_keys(rendered) == schema_keys(spec, name), "#{name} keys differ"
+
+        assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
+                 schema_keys(spec, name),
+               "#{name} must require every key it lists"
+      end
+    end
+
+    test "the status enum is the values the app can receive", %{spec: spec} do
+      assert spec["components"]["schemas"]["MeProgram"]["properties"]["status"]["enum"] ==
+               ~w(on_track at_risk missed complete)
+    end
+
+    test "the refusal examples match what the person-API fallback renders", %{spec: spec} do
+      rendered = fn error ->
+        Phoenix.ConnTest.build_conn() |> FallbackController.call(error) |> Map.get(:resp_body)
+      end
+
+      example = fn path, status ->
+        get_in(spec, [
+          "paths",
+          path,
+          "get",
+          "responses",
+          status,
+          "content",
+          "application/json",
+          "example"
+        ])
+      end
+
+      examples = [
+        {{"/api/me/programs", "403"}, {:error, {:plan_required, :mobile_app}}},
+        {{"/api/me/programs/{id}", "403"}, {:error, {:plan_required, :mobile_app}}},
+        {{"/api/me/programs/{id}", "404"}, {:error, :not_found}}
       ]
 
       for {{path, status} = where, error} <- examples do

@@ -1,0 +1,39 @@
+{
+  "data": {
+    "program": {
+      "id": 7,
+      "name": "Mobile 1.0",
+      "status": "at_risk",
+      "target_date": "2027-01-31",
+      "estimated_completion_date": "2027-02-06",
+      "target_count": 2,
+      "completed": 9,
+      "total": 31,
+      "owner": true
+    },
+    "targets": [
+      {
+        "id": 3,
+        "name": "1.0 launch",
+        "status": "at_risk",
+        "target_date": "2026-12-15",
+        "estimated_completion_date": "2026-12-19",
+        "goal_count": 5,
+        "completed": 6,
+        "total": 20,
+        "owner": true
+      },
+      {
+        "id": 5,
+        "name": "1.0 store listing",
+        "status": "on_track",
+        "target_date": "2027-01-31",
+        "estimated_completion_date": null,
+        "goal_count": 2,
+        "completed": 3,
+        "total": 11,
+        "owner": false
+      }
+    ]
+  }
+}

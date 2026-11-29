@@ -71,6 +71,8 @@ enum FixtureOperations {
         Operations.ListMyGoals.id: { try await $0.listMyGoals().ok.body.json },
         Operations.GetMyGoal.id: { try await $0.getMyGoal(path: .init(id: 1)).ok.body.json },
         Operations.ListMyTargets.id: { try await $0.listMyTargets().ok.body.json },
-        Operations.GetMyTarget.id: { try await $0.getMyTarget(path: .init(id: 1)).ok.body.json }
+        Operations.GetMyTarget.id: { try await $0.getMyTarget(path: .init(id: 1)).ok.body.json },
+        Operations.ListMyPrograms.id: { try await $0.listMyPrograms().ok.body.json },
+        Operations.GetMyProgram.id: { try await $0.getMyProgram(path: .init(id: 1)).ok.body.json }
     ]
 }

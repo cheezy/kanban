@@ -34,10 +34,10 @@ defmodule KanbanWeb.API.BoardReadAccessTest do
   # GET /api/me/notification_settings, GET /api/me/boards and
   # GET /api/me/boards/:id/columns/:name, GET /api/me/tasks/:id,
   # GET /api/me/agents, GET /api/me/goals/:id/after_goal, GET /api/me/goals,
-  # GET /api/me/goals/:id, GET /api/me/targets and GET /api/me/targets/:id (a
-  # device token, never a board token, W2747, W2748, W2751, W2753, W2758,
-  # W2767, W2759, W2760, W2761, W2762 and W2763) read no board through a board
-  # token.
+  # GET /api/me/goals/:id, GET /api/me/targets, GET /api/me/targets/:id,
+  # GET /api/me/programs and GET /api/me/programs/:id (a device token, never a
+  # board token, W2747, W2748, W2751, W2753, W2758, W2767, W2759, W2760, W2761,
+  # W2762, W2763 and W2941) read no board through a board token.
   @not_board_reads [
     "/api/agent/onboarding",
     "/api/openapi.json",
@@ -57,7 +57,9 @@ defmodule KanbanWeb.API.BoardReadAccessTest do
     "/api/me/goals",
     "/api/me/goals/:id",
     "/api/me/targets",
-    "/api/me/targets/:id"
+    "/api/me/targets/:id",
+    "/api/me/programs",
+    "/api/me/programs/:id"
   ]
 
   setup do

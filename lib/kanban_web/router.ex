@@ -464,6 +464,12 @@ defmodule KanbanWeb.Router do
     # boards outside the plan, and a target is owner only, 404 to anyone else (W2763).
     get "/targets", TargetController, :index
     get "/targets/:id", TargetController, :show
+
+    # Plan-gated (design §10): check_user; the programs list leaves out member
+    # targets with no goal on a board inside the plan, and a program is owner
+    # only, 404 to anyone else (W2941).
+    get "/programs", ProgramController, :index
+    get "/programs/:id", ProgramController, :show
   end
 
   # API routes with token authentication
