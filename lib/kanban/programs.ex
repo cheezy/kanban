@@ -43,7 +43,17 @@ defmodule Kanban.Programs do
   member they can no longer see; otherwise a target whose goals moved or whose
   board access was lost would be stuck in the program for good.
 
-  Archiving a program needs its derived status, so it is not here yet.
+  ## Progress and archiving
+
+  `list_programs_with_status/2` and `get_program_progress/3` return each
+  program's progress, status and estimated completion date, pooled from the
+  goals of all its visible member targets by `Kanban.Programs.Progress`. `now`
+  is injected here, defaulting to `DateTime.utc_now/0`; a caller with a viewer
+  timezone passes `Kanban.Timezone.local_now/1`.
+
+  `archive_program/2` is owner-only and re-derives the status server-side,
+  archiving only a `:complete` program. `unarchive_program/2` is owner-only
+  and not gated on status.
   """
 
   import Ecto.Query, warn: false
@@ -51,6 +61,7 @@ defmodule Kanban.Programs do
   alias Kanban.Accounts.Scope
   alias Kanban.Programs.Program
   alias Kanban.Programs.ProgramTelemetry
+  alias Kanban.Programs.Progress
   alias Kanban.Programs.Queries
   alias Kanban.Repo
   alias Kanban.Targets
@@ -213,6 +224,107 @@ defmodule Kanban.Programs do
     case get_owned_program(scope, program_id) do
       {:ok, _program} -> Queries.list_unassigned_targets(scope)
       {:error, :not_found} -> []
+    end
+  end
+
+  @doc """
+  Lists the active programs visible to `scope`, each as a
+  `t:Kanban.Programs.Progress.program_summary/0`, in `list_programs/1` order.
+
+  Progress, status and estimate are pooled over every visible member target's
+  goals. The lead-time sample is fetched once for the whole list.
+  """
+  @spec list_programs_with_status(Scope.t() | nil, DateTime.t()) :: [Progress.program_summary()]
+  def list_programs_with_status(scope, now \\ DateTime.utc_now()) do
+    scope
+    |> list_programs()
+    |> Enum.map(&{&1, list_member_targets(scope, &1)})
+    |> then(&Progress.summarize_programs(scope, &1, now))
+    |> Enum.map(& &1.summary)
+  end
+
+  @doc """
+  The pooled summary of one program plus a target summary per visible member
+  target.
+
+  The id form re-checks visibility through `get_program/2` and returns
+  `{:error, :not_found}` when the caller cannot see the program.
+  """
+  @spec get_program_progress(Scope.t() | nil, Program.t() | integer() | String.t(), DateTime.t()) ::
+          Progress.program_progress() | {:error, :not_found}
+  def get_program_progress(scope, program_or_id, now \\ DateTime.utc_now())
+
+  def get_program_progress(scope, %Program{} = program, now) do
+    [progress] =
+      Progress.summarize_programs(scope, [{program, list_member_targets(scope, program)}], now)
+
+    progress
+  end
+
+  def get_program_progress(scope, id, now) when is_integer(id) or is_binary(id) do
+    case get_program(scope, id) do
+      {:ok, program} -> get_program_progress(scope, program, now)
+      {:error, :not_found} = error -> error
+    end
+  end
+
+  @doc """
+  Archives a program the scoped user owns, only when its status — re-derived
+  here from its visible member targets' goals, never taken from the caller —
+  is `:complete`.
+
+  Returns `{:error, :not_found}` when the program is missing or owned by
+  another user, checked before the status so a non-owner learns nothing, and
+  `{:error, :not_complete}` otherwise. A program with no member goals derives
+  `:on_track` and can never be archived. Archiving an already-archived
+  program is a no-op that succeeds and keeps its original `archived_at`.
+  """
+  @spec archive_program(Scope.t() | nil, integer() | String.t()) ::
+          {:ok, Program.t()}
+          | {:error, :not_found}
+          | {:error, :not_complete}
+          | {:error, Ecto.Changeset.t()}
+  def archive_program(scope, id) do
+    with {:ok, program} <- get_owned_program(scope, id) do
+      archive_owned_program(scope, program)
+    end
+  end
+
+  # Already archived: a no-op that keeps the original archived_at, so a repeat
+  # call never reorders the archived list or re-runs the status gate.
+  defp archive_owned_program(_scope, %Program{archived_at: %DateTime{}} = program),
+    do: {:ok, program}
+
+  defp archive_owned_program(scope, program) do
+    now = DateTime.utc_now()
+    members = list_member_targets(scope, program)
+
+    case Progress.derive_program_status(scope, program, members, DateTime.to_date(now)) do
+      :complete ->
+        program
+        |> Program.archive_changeset(%{archived_at: now})
+        |> Repo.update()
+
+      _status ->
+        {:error, :not_complete}
+    end
+  end
+
+  @doc """
+  Unarchives a program the scoped user owns, clearing `archived_at`.
+
+  Owner-gated like `archive_program/2` but not gated on status, so a program
+  that drifted out of `:complete` while archived can still be restored.
+  Returns `{:error, :not_found}` when the program is missing or owned by
+  another user.
+  """
+  @spec unarchive_program(Scope.t() | nil, integer() | String.t()) ::
+          {:ok, Program.t()} | {:error, :not_found} | {:error, Ecto.Changeset.t()}
+  def unarchive_program(scope, id) do
+    with {:ok, program} <- get_owned_program(scope, id) do
+      program
+      |> Program.archive_changeset(%{archived_at: nil})
+      |> Repo.update()
     end
   end
 

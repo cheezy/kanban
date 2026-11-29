@@ -2,6 +2,7 @@ defmodule Kanban.Targets.StatusTest do
   # Pure derivation — no DB, so plain ExUnit (not Kanban.DataCase) and async.
   use ExUnit.Case, async: true
 
+  alias Kanban.Programs.Program
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.Status
 
@@ -17,6 +18,31 @@ defmodule Kanban.Targets.StatusTest do
   # Convenience builder for the per-goal progress maps.
   defp goal(completed, total, complete?) do
     %{completed_children: completed, total_children: total, goal_complete?: complete?}
+  end
+
+  describe "derive/4 with a Program" do
+    test "derive/4 accepts a Program" do
+      # A program reads only target_date and inserted_at, so every branch
+      # matches the equivalent target's.
+      created_on = ~D[2026-01-01]
+      inserted_at = DateTime.new!(created_on, ~T[00:00:00.000000], "Etc/UTC")
+      program = %Program{inserted_at: inserted_at, target_date: ~D[2026-01-11]}
+      t = target(created_on, ~D[2026-01-11])
+
+      cases = [
+        {[], ~D[2026-01-05], nil, :on_track},
+        {[goal(3, 3, true)], ~D[2026-02-01], nil, :complete},
+        {[goal(1, 3, false)], ~D[2026-01-20], nil, :missed},
+        {[goal(2, 10, false)], ~D[2026-01-09], nil, :at_risk},
+        {[goal(5, 10, false)], ~D[2026-01-05], ~D[2026-01-12], :at_risk},
+        {[goal(5, 10, false)], ~D[2026-01-05], ~D[2026-01-11], :on_track}
+      ]
+
+      for {goals, today, estimate, expected} <- cases do
+        assert Status.derive(program, goals, today, estimate) == expected
+        assert Status.derive(t, goals, today, estimate) == expected
+      end
+    end
   end
 
   describe "derive/3 :complete" do

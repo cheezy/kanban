@@ -72,6 +72,11 @@ defmodule Kanban.ProgramsTest do
 
   defp ids(records), do: Enum.map(records, & &1.id)
 
+  defp complete_goals!(%DeliveryTarget{id: target_id}) do
+    from(t in Kanban.Tasks.Task, where: t.target_id == ^target_id)
+    |> Repo.update_all(set: [status: :completed])
+  end
+
   describe "create_program/2" do
     test "create_program sets the owner from the scope", %{scope: scope, user: user} = ctx do
       attrs = %{name: "Launch", target_date: ~D[2027-03-01], owner_id: ctx.other_user.id}
@@ -379,6 +384,74 @@ defmodule Kanban.ProgramsTest do
 
       assert Programs.list_assignable_targets(ctx.other_scope, program) == []
       assert Programs.list_assignable_targets(nil, program) == []
+    end
+  end
+
+  describe "archive_program/2 and unarchive_program/2" do
+    test "archive_program refuses unless the derived status is complete, and only for the owner",
+         %{scope: scope, user: user, column: column} = ctx do
+      program = program_fixture(user)
+
+      # An empty program derives :on_track, so it can never be archived.
+      assert {:error, :not_complete} = Programs.archive_program(scope, program.id)
+
+      target = visible_target(user, column)
+      put_member(target, program)
+      assert {:error, :not_complete} = Programs.archive_program(scope, program.id)
+
+      complete_goals!(target)
+
+      assert {:error, :not_found} = Programs.archive_program(ctx.other_scope, program.id)
+      assert {:error, :not_found} = Programs.archive_program(nil, program.id)
+      assert {:error, :not_found} = Programs.archive_program(scope, -1)
+      assert is_nil(Repo.reload!(program).archived_at)
+
+      assert {:ok, %Program{archived_at: %DateTime{}}} =
+               Programs.archive_program(scope, program.id)
+
+      assert ids(Programs.list_archived_programs(scope)) == [program.id]
+    end
+
+    test "archive_program re-derives the status from goals the owner can see",
+         %{scope: scope, user: user, column: column} = ctx do
+      program = program_fixture(user)
+      target = visible_target(user, column)
+      complete_goals!(target)
+      put_member(target, program)
+
+      # A second member whose only goal is open sits on a board the owner
+      # cannot see, so it does not hold the archive back.
+      hidden = visible_target(ctx.other_user, ctx.other_column)
+      put_member(hidden, program)
+
+      assert {:ok, %Program{archived_at: %DateTime{}}} =
+               Programs.archive_program(scope, program.id)
+    end
+
+    test "archive_program on an already-archived program is a no-op that keeps archived_at",
+         %{scope: scope, user: user, column: column} do
+      program = program_fixture(user)
+      target = visible_target(user, column)
+      complete_goals!(target)
+      put_member(target, program)
+
+      assert {:ok, %Program{archived_at: first}} = Programs.archive_program(scope, program.id)
+
+      assert {:ok, %Program{archived_at: ^first}} = Programs.archive_program(scope, program.id)
+      assert Repo.reload!(program).archived_at == first
+    end
+
+    test "unarchive_program restores an archived program for its owner",
+         %{scope: scope, user: user, column: column} = ctx do
+      program = user |> program_fixture() |> archive!()
+      user |> visible_target(column) |> put_member(program)
+
+      assert {:error, :not_found} = Programs.unarchive_program(ctx.other_scope, program.id)
+      assert %DateTime{} = Repo.reload!(program).archived_at
+
+      # Not gated on status: the member goal is open.
+      assert {:ok, %Program{archived_at: nil}} = Programs.unarchive_program(scope, program.id)
+      assert ids(Programs.list_programs(scope)) == [program.id]
     end
   end
 

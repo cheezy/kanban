@@ -1,0 +1,313 @@
+defmodule Kanban.Programs.ProgressTest do
+  @moduledoc """
+  Tests for pooled program progress (`Kanban.Programs.Progress`, through
+  `Kanban.Programs.list_programs_with_status/2` and `get_program_progress/3`).
+
+  A program's numbers are the pooled numbers of all its member targets'
+  goals. The estimate tests pin whole-day lead times on separate boards so the
+  pooled median differs from every member target's own estimate.
+
+  Not async: the query-count tests attach a global telemetry handler to the
+  Repo query event, so concurrent tests' queries would pollute the count.
+  """
+  use Kanban.DataCase, async: false
+
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.ProgramsFixtures
+  import Kanban.TargetsFixtures
+  import Kanban.TasksFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.Programs
+  alias Kanban.Programs.Progress
+  alias Kanban.Targets
+  alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.Estimation
+
+  @now ~U[2026-07-07 00:00:00Z]
+  @day 86_400
+
+  setup do
+    user = user_fixture()
+    column = user |> board_fixture() |> column_fixture()
+    second_column = user |> board_fixture() |> column_fixture()
+    other_column = user_fixture() |> board_fixture() |> column_fixture()
+
+    %{
+      user: user,
+      scope: Scope.for_user(user),
+      column: column,
+      second_column: second_column,
+      other_column: other_column
+    }
+  end
+
+  describe "pooled counts" do
+    test "completed and total sum every member target's child tasks", ctx do
+      program = program_fixture(ctx.user)
+
+      member(ctx.user, program, ctx.column, [goal_children(2, 1)])
+      member(ctx.user, program, ctx.second_column, [goal_children(3, 3), goal_children(1, 0)])
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert summary.program.id == program.id
+      assert {summary.completed, summary.total} == {4, 6}
+      assert summary.percentage == 67
+    end
+
+    test "goals on boards the viewer cannot see never feed the program's counts", ctx do
+      program = program_fixture(ctx.user)
+      target = member(ctx.user, program, ctx.column, [goal_children(1, 1)])
+      hidden_goal(ctx.other_column, target, 5)
+
+      assert %{summary: summary} = Programs.get_program_progress(ctx.scope, program, @now)
+      assert {summary.completed, summary.total} == {1, 1}
+    end
+
+    test "an archived member target still counts toward the program", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(2, 1)])
+
+      archived = member(ctx.user, program, ctx.second_column, [goal_children(2, 2)])
+
+      archived
+      |> DeliveryTarget.archive_changeset(%{archived_at: DateTime.utc_now()})
+      |> Repo.update!()
+
+      assert %{summary: summary, targets: rows} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      assert {summary.completed, summary.total} == {3, 4}
+      assert archived.id in Enum.map(rows, & &1.target.id)
+    end
+  end
+
+  describe "pooled estimate" do
+    test "the estimate uses all remaining tasks times the median lead time pooled over the member targets' boards",
+         ctx do
+      program = program_fixture(ctx.user, %{target_date: ~D[2026-12-31]})
+      one = member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      two = member(ctx.user, program, ctx.second_column, [goal_children(2, 0)])
+
+      completed_with_lead(ctx.column, 1)
+      completed_with_lead(ctx.second_column, 5)
+      completed_with_lead(ctx.second_column, 6)
+
+      assert %{summary: summary, targets: rows} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      # 3 remaining x median(1, 5, 6) = 15 days.
+      pooled = Estimation.estimated_completion_date([@day, 5 * @day, 6 * @day], 3, @now)
+      assert pooled == ~D[2026-07-22]
+      assert summary.estimated_completion_date == pooled
+
+      # Each member is still paced by its own boards only, so neither member's
+      # estimate (the latest is 2 x 5.5 = 11 days) is the program's.
+      estimates = Map.new(rows, &{&1.target.id, &1.estimated_completion_date})
+      assert estimates == %{one.id => ~D[2026-07-08], two.id => ~D[2026-07-18]}
+    end
+
+    test "an estimate after the program's target_date reads :at_risk", ctx do
+      program = program_fixture(ctx.user, %{target_date: ~D[2026-07-10]})
+      member(ctx.user, program, ctx.column, [goal_children(2, 0)])
+      completed_with_lead(ctx.column, 3)
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert summary.estimated_completion_date == ~D[2026-07-13]
+      assert summary.status == :at_risk
+
+      # The member target's later date is not slipped, so the risk is the
+      # program's own.
+      assert [%{status: :on_track}] = Targets.list_targets_with_status(ctx.scope, @now)
+    end
+
+    test "no estimate when there is no historical lead-time sample", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(2, 0)])
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert summary.estimated_completion_date == nil
+      assert summary.status == :on_track
+    end
+
+    test "no estimate when nothing remains", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(2, 2)])
+      completed_with_lead(ctx.column, 3)
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert summary.estimated_completion_date == nil
+    end
+  end
+
+  describe "boundaries" do
+    test "a program with one member target matches that target's progress and estimate", ctx do
+      # The same target_date as the member, so the same status rules apply.
+      program = program_fixture(ctx.user)
+      target = member(ctx.user, program, ctx.column, [goal_children(3, 1), goal_children(0, 0)])
+      completed_with_lead(ctx.column, 2)
+
+      assert %{summary: summary, targets: [row]} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      assert [target_summary] = Targets.list_targets_with_status(ctx.scope, @now)
+      assert target_summary.target.id == target.id
+      assert row == target_summary
+
+      assert Map.delete(summary, :program) == Map.delete(target_summary, :target)
+      assert summary.estimated_completion_date == ~D[2026-07-11]
+    end
+
+    test "a program with no member targets is :on_track, 0/0 and has no estimate", ctx do
+      program = program_fixture(ctx.user)
+
+      assert %{summary: summary, targets: []} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      assert summary.program.id == program.id
+      assert summary.status == :on_track
+      assert {summary.completed, summary.total, summary.percentage} == {0, 0, 0}
+      assert summary.estimated_completion_date == nil
+    end
+
+    test "now is the injected viewer-local instant, as for targets", ctx do
+      program = program_fixture(ctx.user, %{target_date: ~D[2026-07-07]})
+      member(ctx.user, program, ctx.column, [goal_children(2, 0)])
+
+      utc = ~U[2026-07-07 20:00:00Z]
+      auckland = DateTime.shift_zone!(utc, "Pacific/Auckland")
+
+      assert [%{status: :on_track}] = Programs.list_programs_with_status(ctx.scope, utc)
+      assert [%{status: :missed}] = Programs.list_programs_with_status(ctx.scope, auckland)
+    end
+  end
+
+  describe "get_program_progress/3 by id" do
+    test "returns the progress for a visible program and :not_found otherwise", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(1, 1)])
+
+      assert %{summary: %{completed: 1}} =
+               Programs.get_program_progress(ctx.scope, to_string(program.id), @now)
+
+      outsider = Scope.for_user(user_fixture())
+      assert {:error, :not_found} = Programs.get_program_progress(outsider, program.id, @now)
+    end
+  end
+
+  describe "lead-time sample batching" do
+    test "list_programs_with_status issues one lead-time sample query for the whole list", ctx do
+      for column <- [ctx.column, ctx.second_column, ctx.column] do
+        program = program_fixture(ctx.user)
+        member(ctx.user, program, column, [goal_children(2, 0)])
+      end
+
+      assert count_matching(
+               fn -> Programs.list_programs_with_status(ctx.scope, @now) end,
+               "EXTRACT(EPOCH"
+             ) == 1
+    end
+
+    test "a list with nothing to estimate issues no lead-time sample query", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(2, 2)])
+
+      assert count_matching(
+               fn -> Programs.list_programs_with_status(ctx.scope, @now) end,
+               "EXTRACT(EPOCH"
+             ) == 0
+    end
+  end
+
+  describe "derive_program_status/4" do
+    test "is :complete only when every pooled member goal is complete", ctx do
+      program = program_fixture(ctx.user)
+      target = member(ctx.user, program, ctx.column, [goal_children(1, 1, :completed)])
+
+      assert Progress.derive_program_status(ctx.scope, program, [target], ~D[2026-07-07]) ==
+               :complete
+
+      open = member(ctx.user, program, ctx.second_column, [goal_children(1, 0)])
+
+      refute Progress.derive_program_status(ctx.scope, program, [target, open], ~D[2026-07-07]) ==
+               :complete
+    end
+  end
+
+  # A goal spec: `total` children, `completed` of them completed, and the
+  # goal's own status.
+  defp goal_children(total, completed, status \\ :in_progress),
+    do: {total, completed, status}
+
+  # A target owned by `owner`, in `program`, with one goal per spec on
+  # `column`.
+  defp member(owner, program, column, goal_specs) do
+    target = delivery_target_fixture(owner)
+
+    for {total, completed, status} <- goal_specs do
+      goal = goal_on(column, target, status)
+
+      for n <- 1..total//1 do
+        child = task_fixture(column, %{parent_id: goal.id})
+        if n <= completed, do: complete!(child)
+      end
+    end
+
+    target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+  end
+
+  # A goal of `target` with `children` open children on a board the test
+  # scope cannot see.
+  defp hidden_goal(column, target, children) do
+    goal = goal_on(column, target, :in_progress)
+    for _ <- 1..children, do: task_fixture(column, %{parent_id: goal.id})
+  end
+
+  defp goal_on(column, target, status) do
+    column
+    |> task_fixture(%{type: :goal})
+    |> Ecto.Changeset.change(target_id: target.id, status: status)
+    |> Repo.update!()
+  end
+
+  # A completed child with no completed_at, so it never joins the lead-time
+  # sample the estimate tests pin.
+  defp complete!(task) do
+    task |> Ecto.Changeset.change(status: :completed) |> Repo.update!()
+  end
+
+  # A completed historical (non-child) task with an exact lead time of `days`.
+  defp completed_with_lead(column, days) do
+    column
+    |> task_fixture()
+    |> Ecto.Changeset.change(
+      status: :completed,
+      completed_at: ~U[2026-07-01 12:00:00Z],
+      inserted_at: NaiveDateTime.add(~N[2026-07-01 12:00:00], -days * @day)
+    )
+    |> Repo.update!()
+  end
+
+  defp count_matching(fun, fragment) do
+    ref = :counters.new(1, [])
+    handler_id = "program-progress-qc-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if String.contains?(metadata[:query] || "", fragment), do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+      :counters.get(ref, 1)
+    after
+      :telemetry.detach(handler_id)
+    end
+  end
+end

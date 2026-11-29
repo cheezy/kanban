@@ -17,6 +17,13 @@ defmodule Kanban.Targets.Status do
       condition alone is sufficient; neither requires the other.
     * `:on_track`  — everything else.
 
+  ## Programs
+
+  A `Kanban.Programs.Program` is derived by exactly the same rules, from the
+  pooled goals of all its member targets (`Kanban.Programs.Progress`). The
+  derivation reads only `target_date` and `inserted_at`, which both structs
+  carry, so `derive/4` accepts either one and never copies the logic.
+
   ## Purity
 
   This module is pure: `derive/4` takes `today` as a required `Date`. It never
@@ -140,6 +147,7 @@ defmodule Kanban.Targets.Status do
   `false` before its division.
   """
 
+  alias Kanban.Programs.Program
   alias Kanban.Targets.DeliveryTarget
 
   @typedoc "Progress snapshot for a single member goal."
@@ -160,8 +168,9 @@ defmodule Kanban.Targets.Status do
   @lag_precision 9
 
   @doc """
-  Derives the status of `target` from a per-goal `goal_progress` snapshot, an
-  explicit `today`, and the target's estimated completion date.
+  Derives the status of `target` — a `DeliveryTarget` or a `Program` — from a
+  per-goal `goal_progress` snapshot, an explicit `today`, and the estimated
+  completion date.
 
   `estimate` defaults to `nil`, which means "this caller does not estimate" and
   reproduces the pre-D182 result exactly. A non-nil estimate strictly after the
@@ -171,8 +180,10 @@ defmodule Kanban.Targets.Status do
   See the moduledoc for the full semantics, the work-share definition, the
   `0.15` lag threshold, and the empty-list / degenerate-window edge cases.
   """
-  @spec derive(DeliveryTarget.t(), [goal_progress()], Date.t(), Date.t() | nil) :: status()
-  def derive(%DeliveryTarget{} = target, goal_progress, %Date{} = today, estimate \\ nil) do
+  @spec derive(DeliveryTarget.t() | Program.t(), [goal_progress()], Date.t(), Date.t() | nil) ::
+          status()
+  def derive(%struct{} = target, goal_progress, %Date{} = today, estimate \\ nil)
+      when struct in [DeliveryTarget, Program] do
     cond do
       goal_progress == [] -> :on_track
       all_complete?(goal_progress) -> :complete
@@ -208,7 +219,7 @@ defmodule Kanban.Targets.Status do
   defp all_complete?(goal_progress), do: Enum.all?(goal_progress, & &1.goal_complete?)
 
   # today strictly after the target date.
-  defp past_target?(%DeliveryTarget{target_date: target_date}, today) do
+  defp past_target?(%{target_date: target_date}, today) do
     Date.compare(today, target_date) == :gt
   end
 

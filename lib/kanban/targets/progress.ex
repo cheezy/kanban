@@ -114,6 +114,11 @@ defmodule Kanban.Targets.Progress do
   from ids read off scope-filtered member goals, so batching never widens the
   viewer's board scope.
 
+  `Kanban.Programs.Progress` pools a program's member targets through the
+  same four steps, via `member_goal_progress/2`, `pace/1`,
+  `batched_lead_times/1` and `summarize_paced_batch/3`, so a program's
+  numbers can never be computed by a second copy of this math.
+
   ## Paths that do not estimate
 
   Two paths derive no estimate, deliberately, because neither renders a badge:
@@ -127,6 +132,7 @@ defmodule Kanban.Targets.Progress do
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Programs.Program
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.Estimation
@@ -135,6 +141,9 @@ defmodule Kanban.Targets.Progress do
   alias Kanban.Tasks
   alias Kanban.Tasks.GoalCounts
   alias Kanban.Tasks.Task
+
+  @typedoc "A fetched subject tagged with its remaining count to pace (see `pace/1`)."
+  @type paced :: {struct(), [Status.goal_progress()], [Task.t()], pos_integer() | nil}
 
   @typedoc """
   One boards-page summary row for a delivery target: the target itself, its
@@ -146,6 +155,20 @@ defmodule Kanban.Targets.Progress do
   """
   @type target_summary :: %{
           target: DeliveryTarget.t(),
+          status: Status.status(),
+          completed: non_neg_integer(),
+          total: non_neg_integer(),
+          percentage: 0..100,
+          estimated_completion_date: Date.t() | nil
+        }
+
+  @typedoc """
+  A `target_summary/0` whose `:target` is the paced subject — a
+  `DeliveryTarget` or a `Kanban.Programs.Program` — as
+  `summarize_paced_batch/3` returns it.
+  """
+  @type subject_summary :: %{
+          target: DeliveryTarget.t() | Program.t(),
           status: Status.status(),
           completed: non_neg_integer(),
           total: non_neg_integer(),
@@ -306,16 +329,15 @@ defmodule Kanban.Targets.Progress do
     |> Enum.map(&goal_detail_view/1)
   end
 
-  # The `Status.derive/4` progress shape for each of `target`'s member goals,
-  # plus the goals themselves — one member-goal query and one batched child
-  # query. Shared by `summarize_targets/3` (every badge read path) and
-  # `derive_target_status/2` (the archive gate) so the assembly lives in exactly
-  # one place and the two can never drift apart on what "complete" means.
-  #
-  # Returns the goals alongside the progress so `summarize_targets/3`
-  # can hand them to `DeliveryRollup` without a second fetch, preserving the
-  # once-per-target member-goal query this module documents.
-  defp member_goal_progress(scope, %DeliveryTarget{} = target) do
+  @doc """
+  The `Status.derive/4` progress shape for each of `target`'s scope-visible
+  member goals, plus the goals themselves — one member-goal query and one
+  batched child query. The single assembly every target and program path uses,
+  so none can drift on what "complete" means.
+  """
+  @spec member_goal_progress(Scope.t() | nil, DeliveryTarget.t()) ::
+          {[Status.goal_progress()], [Task.t()]}
+  def member_goal_progress(scope, %DeliveryTarget{} = target) do
     goals = Queries.list_member_goals(scope, target)
     children_by_goal = member_goal_children(goals)
 
@@ -338,10 +360,10 @@ defmodule Kanban.Targets.Progress do
     |> Tasks.get_children_including_archived_by_parent()
   end
 
-  # The aggregate `target_summary/0` for a target given its member goals'
-  # `Status`-progress shapes. Shared by `summarize_batch/2` (the list paths)
-  # and `build_target_progress/3` (the drill-down) so the status/fraction math
-  # lives in exactly one place.
+  # The aggregate `target_summary/0` for a target — or a program, which
+  # `Kanban.Programs.Progress` re-keys — given its member goals'
+  # `Status`-progress shapes. Shared by every list, drill-down and program
+  # path so the status/fraction math lives in exactly one place.
   #
   # `estimate` is the already-computed estimated completion date, or `nil` for
   # the paths that do not estimate (the drill-down, the rollup, and the archive
@@ -349,7 +371,7 @@ defmodule Kanban.Targets.Progress do
   # target date reads :at_risk (D182) — and becomes the summary's
   # `:estimated_completion_date`, so the badge and the displayed date can never
   # disagree about which estimate they saw.
-  defp summarize_progress(%DeliveryTarget{} = target, progress, today, estimate) do
+  defp summarize_progress(target, progress, today, estimate) do
     {completed, total} = aggregate_children(progress)
 
     %{
@@ -369,8 +391,18 @@ defmodule Kanban.Targets.Progress do
   # derived from can never be path-dependent (D123 / W1951).
   defp summarize_batch(triples, now) do
     paced = Enum.map(triples, &pace/1)
-    sample = batched_lead_times(paced)
 
+    summarize_paced_batch(paced, batched_lead_times(paced), now)
+  end
+
+  @doc """
+  Summarizes already-paced `{subject, progress, goals, remaining}` tuples
+  against one shared by-board `sample`, each re-pooled from its own goals'
+  boards. The subject — a target or a program — lands under `:target`.
+  """
+  @spec summarize_paced_batch([paced()], %{pos_integer() => [number()]}, DateTime.t()) ::
+          [{subject_summary(), [Task.t()]}]
+  def summarize_paced_batch(paced, sample, now) do
     # The ONE place `now` becomes a `Date`. Status needs the calendar day and
     # Estimation needs the time of day; deriving the former from the latter here
     # is what makes them structurally unable to disagree. A future caller that
@@ -380,10 +412,13 @@ defmodule Kanban.Targets.Progress do
     Enum.map(paced, &summarize_paced(&1, sample, now, today))
   end
 
-  # Tags a fetched triple with what it has left to pace, so the gate is decided
-  # once — before the batched fetch reads it, and again when each estimate is
-  # computed.
-  defp pace({target, progress, goals}) do
+  @doc """
+  Tags a fetched `{subject, progress, goals}` triple with the remaining
+  child-task count to pace, or `nil` when there is nothing to estimate — the
+  gate `batched_lead_times/1` reads before it queries.
+  """
+  @spec pace({struct(), [Status.goal_progress()], [Task.t()]}) :: paced()
+  def pace({target, progress, goals}) do
     {target, progress, goals, remaining_to_pace(progress)}
   end
 
@@ -396,14 +431,13 @@ defmodule Kanban.Targets.Progress do
     {summarize_progress(target, progress, today, estimate), goals}
   end
 
-  # One query for the union of the boards backing the member goals of the
-  # targets that still have work to pace. The gate runs FIRST, so a batch with
-  # nothing estimable — and an empty batch — issues no query at all, preserving
-  # the "gate before the sample query" property at the set level.
-  #
-  # The union can only ever contain board ids read off scope-filtered member
-  # goals, so it never widens the caller's board scope.
-  defp batched_lead_times(paced) do
+  @doc """
+  One lead-time query for the union of the boards backing the goals of every
+  paced tuple that still has work to pace; none when nothing is estimable.
+  The ids come only from scope-filtered goals, so it never widens the scope.
+  """
+  @spec batched_lead_times([paced()]) :: %{pos_integer() => [number()]}
+  def batched_lead_times(paced) do
     paced
     |> Enum.flat_map(fn
       {_target, _progress, _goals, nil} -> []
