@@ -6,8 +6,9 @@ extension AppRouter {
     /// through the stub, which has no server to ask and keeps nothing in the
     /// cache, with boards across two workspaces, Personal and a shared one
     /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone when asked
-    /// (`StubLargeReview`), a task to open once signed in (`StubOpenTask`)
-    /// and an empty column or a board that goes (`StubBoards`).
+    /// (`StubLargeReview`), a task to open once signed in (`StubOpenTask`),
+    /// an empty column or a board that goes (`StubBoards`) and the New task
+    /// sheet offline or with its title refused (`StubCapture`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -24,13 +25,16 @@ extension AppRouter {
                 .merging(StubLargeReview.replacements(arguments: arguments)) { _, replacement in replacement }
                 .merging(task?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(stubBoards?.replacements ?? [:]) { _, replacement in replacement }
+            let boardsAnswer = StubBoards.pathAnswer(arguments: arguments)
+            let captureAnswer = StubCapture.pathAnswer(arguments: arguments)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
-                answeringPath: StubBoards.pathAnswer(arguments: arguments)
+                answeringPath: { id, path in boardsAnswer(id, path) ?? captureAnswer(id, path) }
             )
             let router = AppRouter(
                 api: fixtures.client,
+                connectivity: StubCapture.connectivity(arguments: arguments),
                 approvals: StubApprovalSigning(arguments: arguments)
             )
             router.launchRoute = task.map { (.task($0.target), .boards) }
@@ -38,7 +42,13 @@ extension AppRouter {
         }
         #endif
 
-        return AppRouter(api: api, live: live, cache: cache, approvals: approvals(store: store, api: api))
+        return AppRouter(
+            api: api,
+            live: live,
+            cache: cache,
+            approvals: approvals(store: store, api: api),
+            lastCaptureBoard: LastCaptureBoard(defaults: .standard)
+        )
     }
 
     /// The device's signer, which has a new key made through the same sign-in

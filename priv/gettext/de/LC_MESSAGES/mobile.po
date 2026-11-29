@@ -1603,5 +1603,119 @@ msgstr "Setzt needs_review für die ausgewählten Aufgaben"
 #, elixir-autogen, elixir-format
 msgctxt "boards_promote_select"
 msgid "Select %{identifier}"
-
 msgstr "%{identifier} auswählen"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_about"
+msgid "One sentence about it"
+msgstr "Ein Satz dazu"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_backlog_full"
+msgid "Backlog has no room for this task under its WIP limit, so it wasn't saved."
+msgstr "Backlog hat unter seinem WIP-Limit keinen Platz für diese Aufgabe, daher wurde sie nicht gespeichert."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board"
+msgid "Board"
+msgstr "Board"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board_gone"
+msgid "This board is no longer shared with you, so the task wasn't saved."
+msgstr "Dieses Board wird nicht mehr mit Ihnen geteilt, daher wurde die Aufgabe nicht gespeichert."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_cancel"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_defect"
+msgid "Defect"
+msgstr "Fehler"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_dictate"
+msgid "Dictate with the keyboard's microphone"
+msgstr "Mit dem Mikrofon der Tastatur diktieren"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_failed"
+msgid "The task couldn't be saved. Try again."
+msgstr "Die Aufgabe konnte nicht gespeichert werden. Versuchen Sie es erneut."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_forbidden"
+msgid "You can only read this board, so the task wasn't saved."
+msgstr "Sie können dieses Board nur lesen, daher wurde die Aufgabe nicht gespeichert."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_loading"
+msgid "Loading boards"
+msgstr "Boards werden geladen"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_needs_connection"
+msgid "Saving needs a connection."
+msgstr "Zum Speichern ist eine Verbindung nötig."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_backlog"
+msgid "This board has no Backlog column, so the task wasn't saved."
+msgstr "Dieses Board hat keine Spalte Backlog, daher wurde die Aufgabe nicht gespeichert."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_boards"
+msgid "There's no board you can add a task to."
+msgstr "Es gibt kein Board, dem Sie eine Aufgabe hinzufügen können."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_plan_required"
+msgid "The Stride app is available to boards in an Organization, so the task wasn't saved."
+msgstr "Die Stride-App steht Boards in einer Organisation zur Verfügung, daher wurde die Aufgabe nicht gespeichert."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_save"
+msgid "Save"
+msgstr "Speichern"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_saved"
+msgid "Saved in %{board} Backlog. Add acceptance criteria and key files on the web before you move it to Ready."
+msgstr "In %{board} Backlog gespeichert. Fügen Sie im Web Akzeptanzkriterien und Schlüsseldateien hinzu, bevor Sie die Aufgabe nach Bereit verschieben."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_title"
+msgid "Title"
+msgstr "Titel"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_type"
+msgid "Type"
+msgstr "Typ"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_work"
+msgid "Work"
+
+msgstr "Arbeit"

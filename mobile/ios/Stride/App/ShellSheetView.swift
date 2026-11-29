@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The sheet a corner button opens, with a Close button and its title until
-/// its own screen is built. Both sit in the sheet's content rather than a
+/// The Settings sheet the avatar opens, with a Close button and its title
+/// until its own screen is built; New task has its own (`CaptureView`). Both sit in the sheet's content rather than a
 /// navigation bar: bar items keep their size whatever the text size, and the
 /// glass behind a bar button fails the contrast audit.
 struct ShellSheetView: View {
@@ -38,7 +38,7 @@ struct ShellSheetView: View {
 
 #if DEBUG
 #Preview("Light") {
-    ShellSheetView(sheet: .newTask)
+    ShellSheetView(sheet: .settings)
         .preferredColorScheme(.light)
 }
 

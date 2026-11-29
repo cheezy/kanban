@@ -1565,5 +1565,119 @@ msgstr "为所选任务设置 needs_review"
 #, elixir-autogen, elixir-format
 msgctxt "boards_promote_select"
 msgid "Select %{identifier}"
-
 msgstr "选择 %{identifier}"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_about"
+msgid "One sentence about it"
+msgstr "用一句话说明"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_backlog_full"
+msgid "Backlog has no room for this task under its WIP limit, so it wasn't saved."
+msgstr "待办事项已达 WIP 上限，放不下此任务，因此没有保存。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board"
+msgid "Board"
+msgstr "看板"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board_gone"
+msgid "This board is no longer shared with you, so the task wasn't saved."
+msgstr "此看板已不再与你共享，因此任务没有保存。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_cancel"
+msgid "Cancel"
+msgstr "取消"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_defect"
+msgid "Defect"
+msgstr "缺陷"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_dictate"
+msgid "Dictate with the keyboard's microphone"
+msgstr "用键盘上的麦克风听写"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_failed"
+msgid "The task couldn't be saved. Try again."
+msgstr "无法保存任务。请重试。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_forbidden"
+msgid "You can only read this board, so the task wasn't saved."
+msgstr "你只能查看此看板，因此任务没有保存。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_loading"
+msgid "Loading boards"
+msgstr "正在加载看板"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_needs_connection"
+msgid "Saving needs a connection."
+msgstr "保存需要网络连接。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_backlog"
+msgid "This board has no Backlog column, so the task wasn't saved."
+msgstr "此看板没有待办事项列，因此任务没有保存。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_boards"
+msgid "There's no board you can add a task to."
+msgstr "没有可以添加任务的看板。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_plan_required"
+msgid "The Stride app is available to boards in an Organization, so the task wasn't saved."
+msgstr "Stride 应用适用于组织中的看板，因此任务没有保存。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_save"
+msgid "Save"
+msgstr "保存"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_saved"
+msgid "Saved in %{board} Backlog. Add acceptance criteria and key files on the web before you move it to Ready."
+msgstr "已保存到 %{board} 的待办事项。移到就绪之前，请在网页上添加验收标准和关键文件。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_title"
+msgid "Title"
+msgstr "标题"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_type"
+msgid "Type"
+msgstr "类型"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_work"
+msgid "Work"
+
+msgstr "工作"

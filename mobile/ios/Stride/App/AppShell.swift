@@ -23,7 +23,7 @@ struct AppShell: View {
             }
         }
         .tint(ColorToken.strideOrangeInk.color)
-        .sheet(item: $router.sheet, content: ShellSheetView.init)
+        .sheet(item: $router.sheet, content: sheet)
         .task(id: scenePhase) {
             if scenePhase == .active { await router.refresh() }
         }
@@ -33,6 +33,17 @@ struct AppShell: View {
                 group.addTask { await router.reviews.observe() }
                 group.addTask { await router.boards.observe() }
             }
+        }
+    }
+
+    /// New task's own sheet, or the corner sheet still to be built.
+    @ViewBuilder
+    private func sheet(_ sheet: ShellSheet) -> some View {
+        switch sheet {
+        case .newTask:
+            CaptureView(model: router.captureModel(), saved: router.captureSaved)
+        case .settings:
+            ShellSheetView(sheet: sheet)
         }
     }
 

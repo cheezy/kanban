@@ -270,10 +270,11 @@ Each tab's first screen hides the navigation bar; the screens pushed after it
 show theirs, with the back button (`TabRoot(tab:isPushed:)`, until each route's
 own screen is built). On an iPad the first screen shows its empty bar only while the
 sidebar is hidden, because the button that brings the sidebar back is then in
-that bar. Each corner button is a 44-point target. The two buttons each open a sheet with a **Close** button and the
-sheet's title until its own screen is built; both are in the sheet's content
-for the same reason, and because the audit fails the contrast of a glass bar
-button. The avatar shows the person's initials from `GET /api/me`, and VoiceOver
+that bar. Each corner button is a 44-point target. **Settings** opens a sheet
+with a **Close** button and the sheet's title until its own screen is built;
+both are in the sheet's content for the same reason, and because the audit
+fails the contrast of a glass bar button. **New task** opens the capture sheet
+(`CaptureView`), described below. The avatar shows the person's initials from `GET /api/me`, and VoiceOver
 reads it as Settings.
 
 The Now tab's badge is `summary.waiting` from `GET /api/me/decisions`: every
@@ -290,6 +291,34 @@ selected trait for VoiceOver. The list's own selection sometimes fills the row
 with the tint and draws white text on it, which in dark, where the tint is
 light, falls far below 4.5:1. The shell asks for both again each time the app
 becomes active, and a failed answer leaves what it already shows.
+
+## New task
+
+The capture sheet (design 6.11, `Capture.dc.html`) has Cancel, its title and
+Save across the top, stacked at the accessibility text sizes, then the board,
+Work or Defect, the title, one sentence about it and a hint that the
+keyboard's microphone dictates. `CaptureModel` offers only the boards the
+person can change (`owner` or `modify` access), grouped as the Boards picker
+groups them, and the server checks the access again. Save sends
+`POST /api/me/tasks` with the text as typed and nothing added; the server
+stores the task at the end of the board's Backlog with `created_via: "mobile"`.
+After a save the sheet says where the task went and that acceptance criteria
+and key files are added on the web before it moves to Ready, clears the two
+fields for another task, and Cancel reads Close; the Boards tab asks for its
+counts again. A refused title shows under the field; a read-only board, a
+board no longer shared, a missing or full Backlog and a plan without the app
+each say why in a notice, and the first two drop the board from the picker.
+Offline, the cached boards show and Save waits for the connection. With no
+answer from the server and nothing cached, the sheet says it is offline with
+nothing saved, or that it couldn't reach Stride with a Reload button, rather
+than that there is no board. One save runs at a time, and the view only reads
+what `CaptureModel` decides (the board row, the picker, the Cancel or Close
+label and Save's hint). The sheet opens on the board last saved to
+(`LastCaptureBoard`, kept in the app's defaults), which a sign-out forgets,
+and a save still on its way at the sign-out is not remembered. A debug build
+started with `-StrideStubCapture offline` shows the sheet offline, and
+`-StrideStubCapture refuse-title` has every save's title refused with the
+server's field error (`StubCapture`), which `CaptureUITests` checks on screen.
 
 ## Seeing and testing it
 

@@ -1565,5 +1565,119 @@ msgstr "選択したタスクに needs_review を設定します"
 #, elixir-autogen, elixir-format
 msgctxt "boards_promote_select"
 msgid "Select %{identifier}"
-
 msgstr "%{identifier} を選択"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_about"
+msgid "One sentence about it"
+msgstr "ひとことで説明"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_backlog_full"
+msgid "Backlog has no room for this task under its WIP limit, so it wasn't saved."
+msgstr "バックログの WIP 制限によりこのタスクを入れる余裕がないため、保存されませんでした。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board"
+msgid "Board"
+msgstr "ボード"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board_gone"
+msgid "This board is no longer shared with you, so the task wasn't saved."
+msgstr "このボードはもう共有されていないため、タスクは保存されませんでした。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_cancel"
+msgid "Cancel"
+msgstr "キャンセル"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_defect"
+msgid "Defect"
+msgstr "不具合"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_dictate"
+msgid "Dictate with the keyboard's microphone"
+msgstr "キーボードのマイクで音声入力"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_failed"
+msgid "The task couldn't be saved. Try again."
+msgstr "タスクを保存できませんでした。もう一度お試しください。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_forbidden"
+msgid "You can only read this board, so the task wasn't saved."
+msgstr "このボードは閲覧のみのため、タスクは保存されませんでした。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_loading"
+msgid "Loading boards"
+msgstr "ボードを読み込んでいます"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_needs_connection"
+msgid "Saving needs a connection."
+msgstr "保存するには接続が必要です。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_backlog"
+msgid "This board has no Backlog column, so the task wasn't saved."
+msgstr "このボードにはバックログ列がないため、タスクは保存されませんでした。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_boards"
+msgid "There's no board you can add a task to."
+msgstr "タスクを追加できるボードがありません。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_plan_required"
+msgid "The Stride app is available to boards in an Organization, so the task wasn't saved."
+msgstr "Stride アプリは組織のボードで利用できるため、タスクは保存されませんでした。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_save"
+msgid "Save"
+msgstr "保存"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_saved"
+msgid "Saved in %{board} Backlog. Add acceptance criteria and key files on the web before you move it to Ready."
+msgstr "%{board} のバックログに保存しました。準備完了に移す前に、Web で受け入れ基準と主要ファイルを追加してください。"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_title"
+msgid "Title"
+msgstr "タイトル"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_type"
+msgid "Type"
+msgstr "種別"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_work"
+msgid "Work"
+
+msgstr "作業"

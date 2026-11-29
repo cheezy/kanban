@@ -1603,5 +1603,119 @@ msgstr "Activa needs_review en las tareas seleccionadas"
 #, elixir-autogen, elixir-format
 msgctxt "boards_promote_select"
 msgid "Select %{identifier}"
-
 msgstr "Seleccionar %{identifier}"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_about"
+msgid "One sentence about it"
+msgstr "Una frase sobre ella"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_backlog_full"
+msgid "Backlog has no room for this task under its WIP limit, so it wasn't saved."
+msgstr "Pendientes no tiene espacio para esta tarea según su límite WIP, así que no se guardó."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board"
+msgid "Board"
+msgstr "Tablero"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board_gone"
+msgid "This board is no longer shared with you, so the task wasn't saved."
+msgstr "Este tablero ya no se comparte contigo, así que la tarea no se guardó."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_cancel"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_defect"
+msgid "Defect"
+msgstr "Defecto"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_dictate"
+msgid "Dictate with the keyboard's microphone"
+msgstr "Dicta con el micrófono del teclado"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_failed"
+msgid "The task couldn't be saved. Try again."
+msgstr "No se pudo guardar la tarea. Inténtalo de nuevo."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_forbidden"
+msgid "You can only read this board, so the task wasn't saved."
+msgstr "Solo puedes leer este tablero, así que la tarea no se guardó."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_loading"
+msgid "Loading boards"
+msgstr "Cargando tableros"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_needs_connection"
+msgid "Saving needs a connection."
+msgstr "Para guardar se necesita conexión."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_backlog"
+msgid "This board has no Backlog column, so the task wasn't saved."
+msgstr "Este tablero no tiene columna Pendientes, así que la tarea no se guardó."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_boards"
+msgid "There's no board you can add a task to."
+msgstr "No hay ningún tablero al que puedas añadir una tarea."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_plan_required"
+msgid "The Stride app is available to boards in an Organization, so the task wasn't saved."
+msgstr "La app de Stride está disponible para los tableros de una Organización, así que la tarea no se guardó."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_save"
+msgid "Save"
+msgstr "Guardar"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_saved"
+msgid "Saved in %{board} Backlog. Add acceptance criteria and key files on the web before you move it to Ready."
+msgstr "Guardada en Pendientes de %{board}. Añade criterios de aceptación y archivos clave en la web antes de moverla a Listo."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_title"
+msgid "Title"
+msgstr "Título"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_type"
+msgid "Type"
+msgstr "Tipo"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_work"
+msgid "Work"
+
+msgstr "Trabajo"

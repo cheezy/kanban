@@ -224,6 +224,35 @@ same task that teaches it.
   tries `TooLargeForPhone`, `SignatureRejected` and `ApprovalFailed` in turn,
   and each one's `error` enum keeps them apart, so a test body needs the exact
   `error` value (W2799).
+- The generator names a schema property `error` as `error`; only Swift
+  keywords such as `type` get an underscore (`_type`). A wrong name inside a
+  `switch` on an optional enum made Xcode 27.2 report only "failed to produce
+  diagnostic for expression" at the `switch`, so when that appears, check each
+  member name against the generated type (`MeTaskRefusal.error.value1`, W2805).
+- `POST /api/me/tasks` answers 422 with a `ValidationError` (`errors.title`,
+  `errors.type`, `errors.board_id`) or a `MeTaskRefusal` (`no_backlog_column`,
+  `wip_limit_reached`), 403 with `PlanRequired` or a plain `Forbidden`, and 404
+  when the board is not the person's. Show the title's own message under the
+  field and drop a board the person can no longer change from the picker
+  (`CaptureModel`, W2805).
+- Remember a choice across sign-ins only with an epoch: `LastCaptureBoard`
+  bumps it on `forget()`, which `AppRouter.follow(_:)` calls, and a save that
+  set out before the sign-out passes its starting epoch to `remember(_:since:)`
+  and is dropped, as the cache's `since:` is (W2805).
+- A load with no answer from the server or the cache is not an empty answer:
+  keep `hasAnswer` for a real answer and a separate failure flag, or a sheet
+  says "There's no board you can add a task to." to someone whose server was
+  only unreachable. Show the offline-with-nothing-saved or couldn't-reach line
+  instead, and test the empty case with a list of read-only boards, not with
+  `api: nil` (`CaptureModel.loadProblem`, W2805's review).
+- A ternary that picks a label, a hint or a disabled state from model fields
+  is a decision, and the review counts it as logic in the view: expose the
+  result from the model (`dismissLabel`, `saveHint`, `canPickBoard`,
+  `boardValue`) and unit-test it (W2805's review, as W2802's).
+- To show a screen offline in a UI test, start the stub sign-in with a
+  stub that passes `Connectivity.offline` to the `AppRouter`
+  (`-StrideStubCapture offline`, W2805); StrideKit's `Connectivity` has no
+  other public way to fake the connection.
 - A `NavigationStack` destination that replaces the last route with another
   of the same case at the same depth (Review's Next) keeps the old view's
   identity, so its `State(initialValue:)` model and everything shown from it

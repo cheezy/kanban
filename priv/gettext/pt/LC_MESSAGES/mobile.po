@@ -1603,5 +1603,119 @@ msgstr "Ativa needs_review nas tarefas selecionadas"
 #, elixir-autogen, elixir-format
 msgctxt "boards_promote_select"
 msgid "Select %{identifier}"
-
 msgstr "Selecionar %{identifier}"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_about"
+msgid "One sentence about it"
+msgstr "Uma frase sobre ela"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_backlog_full"
+msgid "Backlog has no room for this task under its WIP limit, so it wasn't saved."
+msgstr "Pendências não tem espaço para esta tarefa pelo limite de WIP, então ela não foi salva."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board"
+msgid "Board"
+msgstr "Quadro"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_board_gone"
+msgid "This board is no longer shared with you, so the task wasn't saved."
+msgstr "Este quadro não é mais compartilhado com você, então a tarefa não foi salva."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_cancel"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_defect"
+msgid "Defect"
+msgstr "Defeito"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_dictate"
+msgid "Dictate with the keyboard's microphone"
+msgstr "Dite com o microfone do teclado"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_failed"
+msgid "The task couldn't be saved. Try again."
+msgstr "Não foi possível salvar a tarefa. Tente novamente."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_forbidden"
+msgid "You can only read this board, so the task wasn't saved."
+msgstr "Você só pode ler este quadro, então a tarefa não foi salva."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_loading"
+msgid "Loading boards"
+msgstr "Carregando quadros"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_needs_connection"
+msgid "Saving needs a connection."
+msgstr "Para salvar é preciso conexão."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_backlog"
+msgid "This board has no Backlog column, so the task wasn't saved."
+msgstr "Este quadro não tem coluna Pendências, então a tarefa não foi salva."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_no_boards"
+msgid "There's no board you can add a task to."
+msgstr "Não há nenhum quadro ao qual você possa adicionar uma tarefa."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_plan_required"
+msgid "The Stride app is available to boards in an Organization, so the task wasn't saved."
+msgstr "O app Stride está disponível para quadros de uma Organização, então a tarefa não foi salva."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_save"
+msgid "Save"
+msgstr "Guardar"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_saved"
+msgid "Saved in %{board} Backlog. Add acceptance criteria and key files on the web before you move it to Ready."
+msgstr "Salva em Pendências de %{board}. Adicione critérios de aceitação e arquivos-chave na web antes de movê-la para Pronto."
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_title"
+msgid "Title"
+msgstr "Título"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_type"
+msgid "Type"
+msgstr "Tipo"
+
+#: lib/kanban/mobile/strings/capture_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "capture_work"
+msgid "Work"
+
+msgstr "Trabalho"

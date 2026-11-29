@@ -72,6 +72,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("boards_status", defaultValue: "\(idle) · \(ready)", table: "Localizable", bundle: .main)
     }
 
+    /// "Saved in {board} Backlog. Add acceptance criteria and key files on the web before you move it to Ready."
+    static func captureSaved(board: String) -> LocalizedStringResource {
+        LocalizedStringResource("capture_saved", defaultValue: "Saved in \(board) Backlog. Add acceptance criteria and key files on the web before you move it to Ready.", table: "Localizable", bundle: .main)
+    }
+
     /// "holds up {count}"
     static func decisionHoldsUp(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("decision_holds_up", defaultValue: "holds up \(count, specifier: "%lld")", table: "Localizable", bundle: .main)

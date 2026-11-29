@@ -30,6 +30,15 @@ public struct Connectivity: Sendable {
         }
     }
 
+    /// Always offline, for a debug build's stub that shows a screen's
+    /// offline state.
+    public static var offline: Connectivity {
+        Connectivity { report in
+            report(false)
+            return {}
+        }
+    }
+
     /// The state now, then each change, until the caller stops listening. Only
     /// the newest state waits for a slow reader.
     public func states() -> AsyncStream<ConnectivityState> {

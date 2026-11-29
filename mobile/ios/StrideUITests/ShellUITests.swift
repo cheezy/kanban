@@ -39,7 +39,9 @@ final class ShellUITests: XCTestCase {
         let app = launchSignedIn()
         app.tabControl("Now").tap()
 
-        for (button, title) in [("New task", "New task"), ("Settings", "Settings")] {
+        // New task's own sheet closes with Cancel; Settings is still the
+        // placeholder, which closes with Close.
+        for (button, title, close) in [("New task", "New task", "Cancel"), ("Settings", "Settings", "Close")] {
             let control = app.buttons[button].firstMatch
             XCTAssertTrue(control.waitForExistence(timeout: 30), "no \(button) button")
             control.tap()
@@ -50,7 +52,7 @@ final class ShellUITests: XCTestCase {
             // On an iPad the shell, dimmed behind the form sheet, is out of
             // VoiceOver's reach.
             try app.auditAccessibility { issue in issue.isBehindFormSheet }
-            app.buttons["Close"].firstMatch.tap()
+            app.buttons[close].firstMatch.tap()
             XCTAssertTrue(heading.waitForNonExistence(timeout: 10))
         }
     }

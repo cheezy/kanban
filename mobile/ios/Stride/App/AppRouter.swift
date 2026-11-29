@@ -35,6 +35,8 @@ final class AppRouter {
     @ObservationIgnored private let connectivity: Connectivity
     /// Signs approvals; nil where the device cannot approve.
     @ObservationIgnored private let approvals: (any ApprovalSigning)?
+    /// The board the last new task was saved to, forgotten at sign-out.
+    @ObservationIgnored private let lastCaptureBoard: LastCaptureBoard
 
     /// The live updates, which connect again each time the app comes back.
     @ObservationIgnored private let live: LiveChannel?
@@ -54,10 +56,12 @@ final class AppRouter {
         live: LiveChannel? = nil,
         cache: Cache? = nil,
         connectivity: Connectivity = .system,
-        approvals: (any ApprovalSigning)? = nil
+        approvals: (any ApprovalSigning)? = nil,
+        lastCaptureBoard: LastCaptureBoard? = nil
     ) {
         self.api = api
         self.approvals = approvals
+        self.lastCaptureBoard = lastCaptureBoard ?? LastCaptureBoard()
         self.live = live
         self.cache = cache
         self.connectivity = connectivity
@@ -97,6 +101,18 @@ final class AppRouter {
     /// The model for one review file's screen, on the same API and cache.
     func diffModel(for target: ReviewFileTarget) -> DiffModel {
         DiffModel(target: target, api: api, cache: cache, connectivity: connectivity)
+    }
+
+    /// The model for the New task sheet, on the same API and cache, which
+    /// opens on the board last saved to.
+    func captureModel() -> CaptureModel {
+        CaptureModel(api: api, cache: cache, connectivity: connectivity, lastBoard: lastCaptureBoard)
+    }
+
+    /// After a task was saved: the Boards tab asks for its counts again.
+    func captureSaved() {
+        let boards = boards
+        Task { await boards.load() }
     }
 
     // MARK: Tabs
@@ -185,6 +201,7 @@ final class AppRouter {
         nowActions.forget()
         reviews.forget()
         boards.forget()
+        lastCaptureBoard.forget()
         // The live channels drop the last person's state too.
         let live = live
         Task { await live?.forget() }
