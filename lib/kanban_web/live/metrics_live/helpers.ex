@@ -135,6 +135,8 @@ defmodule KanbanWeb.MetricsLive.Helpers do
   def parse_agent_name(nil), do: nil
   def parse_agent_name(""), do: nil
   def parse_agent_name(agent_name) when is_binary(agent_name), do: agent_name
+  # A map or list (agent_name[a]=1, agent_name[]=x) is not a name: no filter.
+  def parse_agent_name(_agent_name), do: nil
 
   def parse_exclude_weekends(nil), do: false
   def parse_exclude_weekends(""), do: false

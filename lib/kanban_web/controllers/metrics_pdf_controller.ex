@@ -93,7 +93,7 @@ defmodule KanbanWeb.MetricsPdfController do
         send_pdf_response(conn, board, metric, opts, pdf_binary)
 
       {:error, reason} ->
-        handle_pdf_error(conn, board.id, metric, reason)
+        handle_pdf_error(conn, board.id, metric, reason, opts)
     end
   end
 
@@ -137,7 +137,7 @@ defmodule KanbanWeb.MetricsPdfController do
         |> send_resp(200, excel_binary)
 
       {:error, reason} ->
-        handle_pdf_error(conn, board.id, metric, reason)
+        handle_pdf_error(conn, board.id, metric, reason, opts)
     end
   end
 
@@ -203,17 +203,19 @@ defmodule KanbanWeb.MetricsPdfController do
 
   # Log the raw reason for operators (ChromicPDF port output, internal
   # tuples, paths, etc.) but show the user a generic localized message —
-  # never interpolate inspect/1 into a response body or flash. Exposed
-  # for testing.
+  # never interpolate inspect/1 into a response body or flash. `opts` are
+  # the export's options as build_metric_options/2 parsed them, so the
+  # redirect carries only values the export already accepted (D484); with
+  # none, it carries the defaults. Exposed for testing.
   @doc false
-  def handle_pdf_error(conn, board_id, metric, reason) do
+  def handle_pdf_error(conn, board_id, metric, reason, opts \\ []) do
     Logger.error(
       "PDF/export generation failed (board_id=#{board_id}, metric=#{inspect(metric)}, reason=#{inspect(reason)})"
     )
 
     conn
     |> put_flash(:error, pdf_error_flash_message())
-    |> redirect(to: get_redirect_path(conn, board_id, metric))
+    |> redirect(to: get_redirect_path(board_id, metric, opts))
   end
 
   @doc false
@@ -306,10 +308,13 @@ defmodule KanbanWeb.MetricsPdfController do
     "#{board_name}_#{metric_name}_#{time_range_str}_#{date_str}#{extension}"
   end
 
-  defp get_redirect_path(conn, board_id, metric) when metric in @valid_metrics do
-    time_range = Map.get(conn.params, "time_range", "last_30_days")
-    agent_name = Map.get(conn.params, "agent_name", "")
-    exclude_weekends = Map.get(conn.params, "exclude_weekends", "false")
+  # Built from the parsed options, never the request: time_range is one of
+  # the parser's five atoms, exclude_weekends a boolean, and agent_name the
+  # free-text filter the export used, URL-encoded by URI.encode_query/1.
+  defp get_redirect_path(board_id, metric, opts) when metric in @valid_metrics do
+    time_range = opts |> Keyword.get(:time_range, :last_30_days) |> Atom.to_string()
+    agent_name = Keyword.get(opts, :agent_name) || ""
+    exclude_weekends = opts |> Keyword.get(:exclude_weekends, false) |> to_string()
 
     "/boards/#{board_id}/metrics/#{metric}?" <>
       URI.encode_query(%{
@@ -319,7 +324,7 @@ defmodule KanbanWeb.MetricsPdfController do
       })
   end
 
-  defp get_redirect_path(_conn, board_id, _metric) do
+  defp get_redirect_path(board_id, _metric, _opts) do
     ~p"/boards/#{board_id}/metrics"
   end
 

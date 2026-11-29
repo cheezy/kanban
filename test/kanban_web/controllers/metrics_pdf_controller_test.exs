@@ -370,6 +370,19 @@ defmodule KanbanWeb.MetricsPdfControllerTest do
       assert [content_type] = get_resp_header(conn, "content-type")
       assert content_type =~ "application/pdf"
     end
+
+    # D484: a nested agent_name is not a name, so the export runs with no
+    # agent filter instead of raising before it starts.
+    test "a request with agent_name[a]=1 exports with no agent filter",
+         %{conn: conn, user: user} do
+      board = ai_optimized_board_fixture(user)
+
+      conn = get(conn, "/boards/#{board.id}/metrics/throughput/export?agent_name[a]=1")
+
+      assert conn.status == 200
+      assert [content_type] = get_resp_header(conn, "content-type")
+      assert content_type =~ "application/pdf"
+    end
   end
 
   describe "export/2 - data aggregation" do
@@ -1451,6 +1464,186 @@ defmodule KanbanWeb.MetricsPdfControllerTest do
     end
   end
 
+  describe "export/2 - the failed export redirect (D484)" do
+    # The redirect is built from the export's parsed options, never from the
+    # raw request, so it carries only an allowed time range, the agent name
+    # the export used and true or false.
+    defmodule RedirectFailingPdfPrinter do
+      def print_to_pdf(_content, _opts), do: {:error, :forced_pdf_failure}
+    end
+
+    defmodule RedirectFailingExcelExport do
+      def generate(_board, _metric, _opts, _data), do: {:error, :forced_excel_failure}
+    end
+
+    setup %{user: user} do
+      board = ai_optimized_board_fixture(user)
+      column_fixture(board)
+      %{board: board}
+    end
+
+    for {format, key, stub} <- [
+          {:pdf, :export_pdf_printer, RedirectFailingPdfPrinter},
+          {:xlsx, :metrics_excel_export, RedirectFailingExcelExport}
+        ] do
+      @format format
+      @key key
+      @stub stub
+
+      test "#{format}: a forced failure keeps valid filters", %{conn: conn, board: board} do
+        override_export_seam(@key, @stub)
+
+        conn =
+          failed_export(conn, board, @format,
+            time_range: "last_7_days",
+            agent_name: "Claude Opus",
+            exclude_weekends: "true"
+          )
+
+        assert redirected_to(conn) ==
+                 "/boards/#{board.id}/metrics/throughput?" <>
+                   URI.encode_query(%{
+                     "time_range" => "last_7_days",
+                     "agent_name" => "Claude Opus",
+                     "exclude_weekends" => "true"
+                   })
+
+        assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+                 MetricsPdfController.pdf_error_flash_message()
+      end
+
+      test "#{format}: an unknown time range is not copied", %{conn: conn, board: board} do
+        override_export_seam(@key, @stub)
+        long_value = String.duplicate("x", 2_000)
+
+        conn =
+          failed_export(conn, board, @format,
+            time_range: long_value,
+            exclude_weekends: "maybe"
+          )
+
+        assert redirect_query(conn) == %{
+                 "time_range" => "last_30_days",
+                 "agent_name" => "",
+                 "exclude_weekends" => "false"
+               }
+
+        refute redirected_to(conn) =~ long_value
+      end
+
+      test "#{format}: a nested filter does not raise", %{conn: conn, board: board} do
+        override_export_seam(@key, @stub)
+
+        for query <- [
+              "time_range[a]=1",
+              "exclude_weekends[a]=1",
+              "agent_name[a]=1",
+              "time_range[]=today",
+              "time_range[a]=1&exclude_weekends[b]=2&agent_name[]=x"
+            ] do
+          conn = failed_export_raw(conn, board, @format, query)
+
+          assert redirect_query(conn) == %{
+                   "time_range" => "last_30_days",
+                   "agent_name" => "",
+                   "exclude_weekends" => "false"
+                 },
+                 "redirect for #{query}"
+
+          assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+                   MetricsPdfController.pdf_error_flash_message()
+        end
+      end
+
+      test "#{format}: a forced failure with no filters", %{conn: conn, board: board} do
+        override_export_seam(@key, @stub)
+
+        conn = failed_export(conn, board, @format, [])
+
+        assert redirect_query(conn) == %{
+                 "time_range" => "last_30_days",
+                 "agent_name" => "",
+                 "exclude_weekends" => "false"
+               }
+      end
+
+      test "#{format}: an agent name with spaces, & and = round-trips encoded",
+           %{conn: conn, board: board} do
+        override_export_seam(@key, @stub)
+        name = "Claude & Co = best agent"
+
+        conn = failed_export(conn, board, @format, agent_name: name)
+
+        assert redirect_query(conn)["agent_name"] == name
+        refute redirected_to(conn) =~ "& Co"
+      end
+
+      test "#{format}: the redirect keeps the query keys", %{conn: conn, board: board} do
+        override_export_seam(@key, @stub)
+
+        conn = failed_export(conn, board, @format, time_range: "today", agent_name: "A")
+        uri = conn |> redirected_to() |> URI.parse()
+
+        assert uri.path == "/boards/#{board.id}/metrics/throughput"
+        assert uri.host == nil
+
+        assert uri.query |> URI.decode_query() |> Map.keys() |> Enum.sort() ==
+                 ["agent_name", "exclude_weekends", "time_range"]
+      end
+    end
+
+    test "both formats redirect with the same parsed filters", %{conn: conn, board: board} do
+      override_export_seam(:export_pdf_printer, RedirectFailingPdfPrinter)
+      override_export_seam(:metrics_excel_export, RedirectFailingExcelExport)
+      filters = [time_range: "last_90_days", agent_name: "Claude", exclude_weekends: "true"]
+
+      pdf = failed_export(conn, board, :pdf, filters)
+      xlsx = failed_export(conn, board, :xlsx, filters)
+
+      assert redirect_query(pdf) == %{
+               "time_range" => "last_90_days",
+               "agent_name" => "Claude",
+               "exclude_weekends" => "true"
+             }
+
+      assert redirect_query(pdf) == redirect_query(xlsx)
+    end
+
+    test "handle_pdf_error with no options redirects with the defaults" do
+      conn =
+        :get
+        |> Phoenix.ConnTest.build_conn("/some-path?time_range[a]=1&agent_name=raw")
+        |> Plug.Test.init_test_session(%{})
+        |> Phoenix.Controller.fetch_flash()
+
+      {conn, _log} =
+        with_log(fn -> MetricsPdfController.handle_pdf_error(conn, 42, "throughput", :boom) end)
+
+      assert redirected_to(conn) ==
+               "/boards/42/metrics/throughput?" <>
+                 URI.encode_query(%{
+                   "time_range" => "last_30_days",
+                   "agent_name" => "",
+                   "exclude_weekends" => "false"
+                 })
+    end
+
+    test "an unknown metric keeps its own redirect" do
+      conn =
+        :get
+        |> Phoenix.ConnTest.build_conn("/some-path")
+        |> Plug.Test.init_test_session(%{})
+        |> Phoenix.Controller.fetch_flash()
+
+      {conn, _log} =
+        with_log(fn ->
+          MetricsPdfController.handle_pdf_error(conn, 42, "velocity", :boom, time_range: :today)
+        end)
+
+      assert redirected_to(conn) == "/boards/42/metrics"
+    end
+  end
+
   describe "export/2 - a raised PDF build failure (D475)" do
     # ChromicPDF never returns {:error, _}: a failed print raises, or exits
     # when a Chrome process dies mid-call. Each stub fails the way it does.
@@ -1674,6 +1867,28 @@ defmodule KanbanWeb.MetricsPdfControllerTest do
         refute File.read!(file) =~ key, "#{Path.basename(file)} sets :#{key}"
       end
     end
+  end
+
+  # GETs the throughput export for `format` with `filters` (a keyword list,
+  # encoded as the query) and returns the conn, with the failure log captured.
+  defp failed_export(conn, board, format, filters) do
+    query = filters |> Map.new(fn {k, v} -> {Atom.to_string(k), v} end) |> URI.encode_query()
+    failed_export_raw(conn, board, format, query)
+  end
+
+  # As failed_export/4, with a raw query string, so nested shapes such as
+  # time_range[a]=1 reach Plug.Parsers unencoded.
+  defp failed_export_raw(conn, board, format, query) do
+    query = if format == :xlsx, do: Enum.join(["format=excel", query], "&"), else: query
+
+    {conn, _log} =
+      with_log(fn -> get(conn, "/boards/#{board.id}/metrics/throughput/export?#{query}") end)
+
+    conn
+  end
+
+  defp redirect_query(conn) do
+    conn |> redirected_to() |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
   end
 
   # Puts `stub` under the export seam `key` for this test only, then restores

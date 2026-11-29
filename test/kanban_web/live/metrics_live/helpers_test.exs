@@ -280,6 +280,20 @@ defmodule KanbanWeb.MetricsLive.HelpersTest do
     test "returns agent name for valid string" do
       assert Helpers.parse_agent_name("Claude Sonnet 4.5") == "Claude Sonnet 4.5"
     end
+
+    # D484: a nested or list request parameter is not a name, so it means no
+    # agent filter instead of raising FunctionClauseError.
+    test "returns nil for a map" do
+      assert Helpers.parse_agent_name(%{"a" => "1"}) == nil
+    end
+
+    test "returns nil for a list" do
+      assert Helpers.parse_agent_name(["Claude"]) == nil
+    end
+
+    test "returns nil for any other non-string" do
+      assert Helpers.parse_agent_name(42) == nil
+    end
   end
 
   describe "parse_exclude_weekends/1" do
