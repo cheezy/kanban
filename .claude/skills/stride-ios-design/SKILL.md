@@ -40,6 +40,9 @@ same task that teaches it.
   LC_MESSAGES/default.po`) instead of translating afresh. A new msgctxt whose
   msgid another mobile key already has comes out of `gettext.extract --merge`
   fuzzy with the old text; set its msgstr and drop the flag (W2790).
+- The web's "Open" is the status (de "Offen"), so a verb "Open" in the app
+  gets its own key in `strings_test.exs`'s `@app_only` and its own
+  translations (de "Öffnen", ja "開く"): `notify_action_open` (W2812).
 - The brand name "Stride" is the `sign_in_title` key; use `Text(.signInTitle)`
   rather than a verbatim string (W2790).
 - The msgid lists moved out of `strings.ex` into `strings/msgids.ex` when

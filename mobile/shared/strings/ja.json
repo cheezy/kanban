@@ -233,6 +233,8 @@
     "goals_loading": "ゴールを読み込んでいます",
     "goals_no_target": "ターゲットなし",
     "info_plist_face_id_usage": "Stride は承認の確認に Face ID を使います。",
+    "notify_action_open": "開く",
+    "notify_action_open_review": "レビューを開く",
     "notify_decisions": "何かが止まっているときだけ",
     "notify_decisions_detail": "おすすめ。レビュー、解放されたタスク、期限切れの担当、失敗した after-goal フック",
     "notify_every": "すべてのイベント",

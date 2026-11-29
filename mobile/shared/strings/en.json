@@ -273,6 +273,8 @@
     "goals_loading": "Loading goals",
     "goals_no_target": "No target",
     "info_plist_face_id_usage": "Stride uses Face ID to confirm your approvals.",
+    "notify_action_open": "Open",
+    "notify_action_open_review": "Open review",
     "notify_decisions": "Only when it blocks something",
     "notify_decisions_detail": "Recommended. Reviews, released tasks, expired claims, failed goal hooks",
     "notify_every": "Every event",

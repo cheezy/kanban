@@ -233,6 +233,8 @@
     "goals_loading": "正在加载目标",
     "goals_no_target": "无交付目标",
     "info_plist_face_id_usage": "Stride 会用面容 ID 来确认你的批准。",
+    "notify_action_open": "打开",
+    "notify_action_open_review": "打开审查",
     "notify_decisions": "仅在有事情被阻塞时",
     "notify_decisions_detail": "推荐。审查、被释放的任务、过期的认领、失败的 after-goal 钩子",
     "notify_every": "所有事件",

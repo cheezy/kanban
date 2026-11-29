@@ -77,6 +77,37 @@ iOS hands the token to `StrideAppDelegate`, which passes it to
 - **Secrets.** Never log, print or snapshot the token; the tests use made-up
   bytes.
 
+## Notification categories and the service extension
+
+Every notification opens the app, and none can approve: approving needs
+the review screen and Face ID (design section 6.13). At launch
+`StrideAppDelegate` registers one `UNNotificationCategory` per event type,
+named by the `kind` the server puts beside `aps`: the four decisions
+(`review_requested`, `task_unclaimed`, `claim_expired`, `after_goal_failed`),
+the four updates (`task_reviewed`, `goal_completed`,
+`target_status_changed`, `mentioned`) and `quiet_hours_summary`
+(`NotificationKind`). Each has one foreground action, `open`: "Open review"
+on a review and "Open" on the rest, from the `mobile` strings
+`notify_action_open_review` and `notify_action_open`. StrideKit has no
+strings, so the app passes the titles to `NotificationCategories.all`.
+
+The server sets no `aps.category`, so `StrideNotificationService` sets it.
+For every visible push, which carries `mutable-content`, it calls
+`NotificationPayload.deliver`, which copies the server's content, gives it the
+category of its `kind` and the badge of `aps.badge` (the decisions count,
+where 0 clears the icon), and asks WidgetKit to reload the widget's timelines
+(design section 7.8). An unknown or missing `kind` keeps the system's default
+category, which still only opens the app, and a missing, negative, fractional
+or Boolean count leaves the badge alone. It never changes or adds a title,
+body, subtitle or attachment, so a push sent with
+`hide_titles_in_notifications` on shows only the server's generic text (design
+section 9.4). The work is synchronous, so it ends well inside the extension's
+time limit; if iOS calls `serviceExtensionTimeWillExpire` first, the push is
+delivered as the server sent it. `PendingDelivery` holds the handler and calls
+it exactly once, whichever comes first. A silent push carries no
+`mutable-content`, so the extension never sees it. Routing the Open action to
+a screen is the next step, through the same route table as a tap.
+
 ## Seeing and testing it
 
 A debug build that signs in through the stub (`-StrideStubSignIn allow`)
@@ -92,6 +123,13 @@ races. `NotifyPromptModelTests` cover the preselected preset and quiet hours
 in half-hour zones, German, a 12-hour locale, what Turn on asks and sends with
 permission given and refused, a failed save, one save at a time, the prompt
 showing once, the token asked for again on a later start, the sign-out and an
-answer from before one. `NotifyUITests` audits the prompt in light and dark
-and in German at the largest text, closes it through each answer, shows the
-failed save and reads quiet hours in India's zone.
+answer from before one. `NotificationPayloadTests` in StrideKit cover a
+category for every event with Open only, the badge from the count, an unknown
+or missing kind, a missing or malformed count, the text left as sent and the
+quiet-hours summary; `PendingDeliveryTests` the one delivery when the time
+limit comes first or the two race; and `NotificationCategoryTests` the titles
+in three languages and the registration at launch.
+`Kanban.Mobile.NotificationKindsTest` fails when the app's `NotificationKind`
+and the server's push kinds differ. `NotifyUITests` audits the prompt in light
+and dark and in German at the largest text, closes it through each answer,
+shows the failed save and reads quiet hours in India's zone.

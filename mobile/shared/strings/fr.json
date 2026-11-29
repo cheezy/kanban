@@ -273,6 +273,8 @@
     "goals_loading": "Chargement des objectifs",
     "goals_no_target": "Sans cible",
     "info_plist_face_id_usage": "Stride utilise Face ID pour confirmer vos approbations.",
+    "notify_action_open": "Ouvrir",
+    "notify_action_open_review": "Ouvrir la relecture",
     "notify_decisions": "Seulement quand quelque chose bloque",
     "notify_decisions_detail": "Recommandé. Revues, tâches libérées, prises en charge expirées, hooks after-goal en échec",
     "notify_every": "Chaque événement",

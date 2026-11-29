@@ -278,6 +278,12 @@ same task that teaches it.
   `XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")` to run in the
   foreground and terminates it in a teardown block, so no Safari is left over
   the app (W2801).
+- The simulator keeps what an earlier launch registered with
+  `UNUserNotificationCenter` (its notification categories), so a test that
+  reads it back still passes after the registration is removed. W2812's first
+  launch test did; the delegate now registers through a closure the test
+  swaps for a recorder (`StrideAppDelegate.registerCategories`). Break such a
+  test before trusting it.
 
 ## Break-it checks
 
@@ -406,6 +412,12 @@ that keep costing time. What held up, and how it applies here:
   the iteration count in the log rather than trusting the flag. Never call a
   test fixed because `-retry-tests-on-failure` passes it on a second try:
   root-cause it, as the user asks.
+- **A known open flake (W2812).** `DiffUITests` "testNextFileAndASwipePageThroughTheFiles"
+  failed once in the hook's full iPhone run ("a swipe did not wrap to the
+  first flagged file", `DiffUITests.swift:59`) and passed when its suite was
+  rerun alone. W2812 changed nothing on the diff screen. It is not yet
+  root-caused: when it fails again, run the iteration probe above on it
+  rather than rerunning the hook.
 - **Wait on conditions, never on time.** Wait for an element, a value or a
   count with `waitForExistence` or an `XCTNSPredicateExpectation`, and wait
   for an element to go away the same way (`exists == false`); never assert

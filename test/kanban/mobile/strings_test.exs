@@ -35,8 +35,11 @@ defmodule Kanban.Mobile.StringsTest do
   # as "Backlog" does in Chinese, so the columns take the board's own column
   # names instead (msgctxt "demo column").
   # The notifications prompt's samples, "Every event", "Quiet hours" and "Not now"
-  # read as the web's; its other strings are the app's own (W2811).
+  # read as the web's; its other strings are the app's own (W2811), as are
+  # the notifications' actions, whose "Open" is the verb where the web's is the
+  # Open status (W2812).
   @app_only ~w(
+    notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
     sign_in_locked_message sign_in_locked_title sign_in_network_error sign_in_note
     sign_in_passcode_required sign_in_point_ready sign_in_point_review_face_id
@@ -210,7 +213,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 291
+      assert length(pot_keys(:string)) == 293
       assert length(pot_keys(:plural)) == 40
 
       for {locale, strings} <- built do

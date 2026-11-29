@@ -5,14 +5,15 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
   `Kanban.Mobile.Strings.Msgids`. The three sample notifications are the
   server's own push texts (`Kanban.Push.PayloadBuilder`), and they, "Every
   event", "Quiet hours" and "Not now" read as the web's translations; the rest
-  are the app's own. Add a string here, then run
+  are the app's own, as are the notifications' Open and Open review actions
+  (design section 6.13, W2812). Add a string here, then run
   `MIX_ENV=test mix gettext.extract --merge` and translate it in every locale.
   """
   use Gettext, backend: KanbanWeb.Gettext
 
   @doc "The English text of the prompt's strings."
   @spec msgids() :: [String.t() | {String.t(), String.t()}]
-  def msgids, do: Enum.concat([sample_msgids(), choice_msgids()])
+  def msgids, do: Enum.concat([sample_msgids(), choice_msgids(), action_msgids()])
 
   # The three sample notifications and the text above the choices.
   defp sample_msgids do
@@ -66,6 +67,18 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
         "notify_save_failed",
         "Your choices weren't saved. Check your connection and try again."
       )
+    ]
+  end
+
+  # The one action of each notification category: Open review on a review,
+  # Open on every other event. notify_action_open_review reads as the Now
+  # card's now_open_review today, but it is its own key so a translator sees it
+  # as a notification's action, where iOS shows it in a narrow menu and a
+  # shorter word may be needed, without changing the card's button.
+  defp action_msgids do
+    [
+      dpgettext_noop("mobile", "notify_action_open", "Open"),
+      dpgettext_noop("mobile", "notify_action_open_review", "Open review")
     ]
   end
 end

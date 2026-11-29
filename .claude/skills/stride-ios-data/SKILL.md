@@ -418,3 +418,16 @@ same task that teaches it.
   push settings' `time_zone`) reads the settings again when no read has
   answered, and saves nothing when that read fails too, rather than guessing
   that the server holds none (`readAgainBeforeSave`, W2811's review).
+- The server sets no `aps.category`, so the notification service extension
+  gives each push its category from the `kind` beside `aps`; the only count is
+  `aps.badge`, and a silent push has no `mutable-content`, so the extension
+  never runs for one (W2812).
+- `mix ios.lessons` scans `Stride/`, StrideKit's sources and the three test
+  folders (`StrideTests`, `StrideKit/Tests`, `StrideUITests`), not `StrideNotificationService/` or `StrideWidgets/`, so keep an
+  extension's logic in StrideKit (`NotificationPayload.deliver`, and
+  `PendingDelivery` for the handler-once and time-limit path), where the
+  lessons and the unit tests reach it, and the extension a thin caller
+  (W2812).
+- A JSON `true` bridges to an `NSNumber` that `as? Int` reads as 1; refuse a
+  Boolean with `CFGetTypeID(n) != CFBooleanGetTypeID()` before taking a count
+  from a push (`NotificationPayload`, W2812).

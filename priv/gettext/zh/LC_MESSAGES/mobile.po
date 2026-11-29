@@ -2036,3 +2036,15 @@ msgstr "有工作在等你时，第一时间知道"
 msgctxt "notify_turn_on"
 msgid "Turn on notifications"
 msgstr "开启通知"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_action_open"
+msgid "Open"
+msgstr "打开"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_action_open_review"
+msgid "Open review"
+msgstr "打开审查"

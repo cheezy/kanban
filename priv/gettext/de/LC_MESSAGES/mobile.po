@@ -2076,3 +2076,15 @@ msgstr "Erfahren Sie es, wenn Arbeit auf Sie wartet"
 msgctxt "notify_turn_on"
 msgid "Turn on notifications"
 msgstr "Benachrichtigungen aktivieren"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_action_open"
+msgid "Open"
+msgstr "Öffnen"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_action_open_review"
+msgid "Open review"
+msgstr "Prüfung öffnen"
