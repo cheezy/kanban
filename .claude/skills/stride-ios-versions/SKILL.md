@@ -18,6 +18,41 @@ same task that teaches it.
   plan (the user's choice, 2026-11-28) iOS 26 is left to CI; run the 26.4
   simulators only to reproduce a CI failure. Run the iOS 17.5 and 18.6
   iPhones when a change adds an `#available` branch or an API newer than iOS 17.
+- CI splits the XCUITests into `UI_TEST_SHARDS` (3) jobs per device, six
+  macOS jobs in all: by 2026-11-29 the 80 UI tests took 20 to 220 seconds
+  each on CI's runners, about an hour per device, and the job's 60-minute
+  limit cancelled both devices mid-suite. `mobile/ios/scripts/ui_test_shard.sh`
+  deals the `*UITests.swift` suites out by their number of tests; a CI log
+  sums each suite's seconds with `Test Case '-[StrideUITests.<Suite> ...]'
+  passed (n seconds)`. When a shard nears 45 minutes, raise the count in the
+  `env` block and the matrix's `shard` list together; `repository_layout_test.exs`
+  fails when they differ or a suite runs in no shard. A cancelled run hides the
+  suites it never reached, so after one, run those on the 26.4 simulators too.
+- CI's iOS 26.5 failed what the local 27.2 runs passed, on 2026-11-29:
+  - `XCUIApplication.wait(for: .runningBackground)` after the app opened
+    Safari timed out on the iPhone 17 and the iPad with Safari already in
+    front: the app went on to `runningBackgroundSuspended` before the wait saw
+    `runningBackground`. Wait for `state != .runningForeground` with an
+    `XCTNSPredicateExpectation`, as `LargeChangeUITests` does.
+  - On the iPad, a tap on the sidebar toggle right after the sidebar hid went
+    to the toggle that was going away, and the sidebar stayed hidden. Wait
+    until the toggle `isHittable` before the second tap (`ShellUITests`).
+  - The contrast audit failed the Goal screen's 12-point mono identifier line
+    in `ink-3` on `bg` on both devices, and on the iPad an Agents section's
+    upper-case heading and a Targets tile's count, though their pairs reach
+    4.5:1. This Mac's 26.4 iPad then failed six more on the same screens:
+    the Goal screen's "Part of" line, its "2 archived" and its avatars'
+    initials, a goal card's mono identifier on the Agents tab, which
+    `ShellUITests` audits too, and the Target screen's "GOALS" heading and
+    status pill. `isOnStatusTextMisjudgedOnIOS26` ignores those nine, by
+    identifier (or inside `targets-tile`), on iOS 26 only, in `GoalUITests`,
+    `AgentsUITests`, `TargetUITests` and `ShellUITests`. So after a CI audit
+    failure, run every suite that reaches the same screens on the 26.4 iPad
+    in one run before pushing: the 26.4 iPad failed elements that CI had
+    passed or not reached. Every failure's
+    `AUDIT-ISSUE` line named the element, so no xcresult was needed; an
+    element with no identifier (`id=-`) gets one first, on the `Text`
+    itself, which XCUI reaches even inside an ignored or hidden element.
 - Xcode 26.6 (CI) and Xcode 27.2 (here) disagree on name lookup inside the
   `#require` and `#expect` macros: a local that shares its name with a
   function the expression calls resolves to the local, which Xcode 26.6

@@ -33,6 +33,9 @@ struct AgentAvatar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(2)
+                    // Names the initials for the iOS 26 audit filter in the
+                    // UI tests; VoiceOver still reads only the name.
+                    .accessibilityIdentifier("agent-avatar-initials")
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: content.name))

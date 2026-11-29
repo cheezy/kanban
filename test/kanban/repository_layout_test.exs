@@ -235,6 +235,48 @@ defmodule Kanban.RepositoryLayoutTest do
       end
     end
 
+    # The XCUITests run in UI_TEST_SHARDS jobs per device, each running the
+    # suites mobile/ios/scripts/ui_test_shard.sh deals it, since together they
+    # ran past the job's hour on one runner. A suite in no shard, or a shard
+    # missing from the matrix, would go untested with every job green.
+    test "ios.yml's UI test shards run every UI test suite exactly once" do
+      workflow = read!(".github/workflows/ios.yml")
+      [count] = Regex.run(~r/^  UI_TEST_SHARDS: "(\d+)"$/m, workflow, capture: :all_but_first)
+      shards = String.to_integer(count)
+
+      [listed] =
+        Regex.run(~r/^        shard: \[ ([\d, ]+) \]$/m, workflow, capture: :all_but_first)
+
+      assert listed |> String.split(", ") |> Enum.map(&String.to_integer/1) ==
+               Enum.to_list(1..shards)
+
+      assert workflow =~ ~r/ui_test_shard\.sh "\$\{\{ matrix\.shard \}\}" "\$UI_TEST_SHARDS"/
+
+      dealt = Enum.flat_map(1..shards, &ui_test_shard(&1, shards))
+
+      suites =
+        @root
+        |> Path.join("mobile/ios/StrideUITests/*UITests.swift")
+        |> Path.wildcard()
+        |> Enum.map(&Path.basename(&1, ".swift"))
+
+      assert Enum.sort(dealt) == Enum.sort(suites)
+      assert Enum.all?(1..shards, &(ui_test_shard(&1, shards) != []))
+    end
+
+    test "ui_test_shard.sh refuses a shard outside 1 to the count" do
+      for shard <- ["0", "4", "x"] do
+        {_output, status} =
+          System.cmd(
+            "bash",
+            [Path.join(@root, "mobile/ios/scripts/ui_test_shard.sh"), shard, "3"],
+            stderr_to_stdout: true
+          )
+
+        assert status == 64
+      end
+    end
+
     for {file, app, project} <- [
           {"ios.yml", "mobile/ios", "mobile/ios/project.yml"},
           {"android.yml", "mobile/android", "mobile/android/settings.gradle.kts"}
@@ -332,5 +374,15 @@ defmodule Kanban.RepositoryLayoutTest do
   defp job_body(workflow, job) do
     [_, after_job] = String.split(workflow, "\n  #{job}:\n", parts: 2)
     after_job |> String.split(~r/\n  [a-z_-]+:\n/, parts: 2) |> hd()
+  end
+
+  # The UI test suites ui_test_shard.sh deals to one shard, by name.
+  defp ui_test_shard(shard, shards) do
+    script = Path.join(@root, "mobile/ios/scripts/ui_test_shard.sh")
+    {output, 0} = System.cmd("bash", [script, "#{shard}", "#{shards}"])
+
+    ~r/^-only-testing:StrideUITests\/(\w+)$/m
+    |> Regex.scan(output, capture: :all_but_first)
+    |> List.flatten()
   end
 end

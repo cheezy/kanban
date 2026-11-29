@@ -29,7 +29,11 @@ final class ShellUITests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(wait(for: now, hittable: false), "the sidebar did not hide")
 
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "no button brings the sidebar back")
+        // The sidebar's own toggle goes away with it and the detail column's
+        // comes in, and on the iPad in CI (iOS 26.5) a tap before the new
+        // one could be hit went to the old one, and the sidebar stayed
+        // hidden. So wait until a toggle can be tapped.
+        XCTAssertTrue(wait(for: toggle, hittable: true), "no button brings the sidebar back")
         toggle.tap()
         XCTAssertTrue(wait(for: now, hittable: true), "the sidebar did not come back")
     }
@@ -95,12 +99,13 @@ final class ShellUITests: XCTestCase {
     /// The audit misreads the contrast of an iPad's sidebar rows
     /// (`isOnSidebarRow`) and of its short mono text, the filter counts and
     /// the cards' identifiers and ages, and the Boards initials and label
-    /// chips, and scrolls the Now cards under the tab bar. Only those issues
-    /// are ignored.
+    /// chips, and scrolls the Now cards under the tab bar. On iOS 26 it also
+    /// misjudges the Agents tab's small status text
+    /// (`isOnStatusTextMisjudgedOnIOS26`). Only those issues are ignored.
     @MainActor
     private func ignoringSidebarContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnCardMonoText || issue.isOnSidebarRow
-            || issue.isOnBoardsSmallTextOnIPad
+            || issue.isOnBoardsSmallTextOnIPad || issue.isOnStatusTextMisjudgedOnIOS26
     }
 
     @MainActor

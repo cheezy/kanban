@@ -14,6 +14,7 @@ struct GoalCard: View {
                 Text(verbatim: content.identifier)
                     .textStyle(.code)
                     .foregroundStyle(ColorToken.ink3.color)
+                    .accessibilityIdentifier("goal-card-identifier")
                 Spacer(minLength: 8)
                 // The bar reads the counts in full, so VoiceOver skips the fraction.
                 Text(verbatim: LocalizedStringResource.goalProgressFraction(done: content.progress.done, count: content.progress.total).resolved(in: locale))

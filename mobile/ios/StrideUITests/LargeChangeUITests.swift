@@ -37,7 +37,21 @@ final class LargeChangeUITests: XCTestCase {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         addTeardownBlock { @MainActor in safari.terminate() }
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the review did not open on the web")
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the app stayed in front")
+        XCTAssertTrue(waitToLeaveTheForeground(app), "the app stayed in front")
+    }
+
+    /// Whether the app leaves the foreground within ten seconds, for the
+    /// background in either state. On iOS 26.5 in CI the app went on to
+    /// `runningBackgroundSuspended` before `wait(for: .runningBackground)`
+    /// saw it in `runningBackground`, so that wait failed on the iPhone 17
+    /// and the iPad with Safari already in front.
+    @MainActor
+    private func waitToLeaveTheForeground(_ app: XCUIApplication) -> Bool {
+        let left = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
+            object: app
+        )
+        return XCTWaiter().wait(for: [left], timeout: 10) == .completed
     }
 
     /// At the largest text in German the notice's text and the web button fit

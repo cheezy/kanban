@@ -137,6 +137,7 @@ struct AgentsView: View {
                 .foregroundStyle(ColorToken.ink3.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("agents-section-heading")
             if let detail {
                 Text(detail)
                     .textStyle(.footnote)

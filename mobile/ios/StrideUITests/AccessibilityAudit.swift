@@ -412,6 +412,37 @@ extension XCUIAccessibilityAuditIssue {
         }
     }
 
+    /// A contrast issue that the iOS 26 audit reports on the status screens'
+    /// small text: the Goal screen's 12-point mono identifier line ("G88 ·
+    /// Mobile"), its "Part of" line and a group's "2 archived" (all `ink-3`
+    /// on `bg`), its agents' avatar initials ("CL", each family's ink on its
+    /// fill), a goal card's mono identifier ("G88", `ink-3` on `surface`), an
+    /// Agents section's and the Target screen's upper-case headings ("GOALS ·
+    /// 1 OPEN", "GOALS", `ink-3` on `bg`), the Target screen's status pill
+    /// ("At-risk") and a Targets tile's count ("1"), each status's ink on its
+    /// soft colour. `SharedViewAccessibilityTests` holds each pair to 4.5:1
+    /// in both themes, and the iOS 27.2 devices pass them. CI's iOS 26.5
+    /// failed the identifier line on the iPhone 17 and the iPad and the
+    /// Agents heading and the tile on the iPad, and this Mac's iOS 26.4 iPad
+    /// failed the others, judging each from a tight crop, as it does the
+    /// cards' mono identifiers. Only on iOS 26 and only these elements; the
+    /// rest of each screen is still audited.
+    @MainActor
+    var isOnStatusTextMisjudgedOnIOS26: Bool {
+        guard #available(iOS 26, *) else { return false }
+        guard #unavailable(iOS 27) else { return false }
+        guard auditType == .contrast, let element, element.exists else { return false }
+        let misjudged = [
+            "goal-identifier", "goal-part-of", "goal-archived", "agent-avatar-initials", "goal-card-identifier",
+            "agents-section-heading", "target-goals-heading", "target-status",
+        ]
+        if misjudged.contains(element.identifier) { return true }
+
+        let frame = element.frame
+        return XCUIApplication().descendants(matching: .any).matching(identifier: "targets-tile")
+            .allElementsBoundByIndex.contains { $0.frame.contains(frame) }
+    }
+
     /// A clipped-text issue that the iOS 17 and 18 audit reports on a Now
     /// filter's label, which is in Geist, a variable font, at the medium
     /// weight. At the largest text in German it failed "Prüfungen" though the

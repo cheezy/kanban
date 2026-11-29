@@ -156,7 +156,8 @@ same task that teaches it.
   `.environment(\.locale, Locale(identifier: "de"))`, as the previews do.
 - CI runs the drawing suites `SnapshotTests` and `SharedViewSnapshotTests`
   (W2789) on both iPhone and iPad: `ios.yml` skips them in its unit step and
-  runs them alone in its Snapshot step. A new drawing suite under another name
+  runs them alone in its Snapshot step, in each device's first shard. A new
+  drawing suite under another name
   runs on the iPhone only unless `ios.yml` gets matching skip and only-testing
   lines, so put drawing tests in one of those suites or update the workflow and
   the "Keep the names CI uses" bullet of `mobile/ios/CLAUDE.md`.

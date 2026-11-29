@@ -142,9 +142,10 @@ final class TargetUITests: XCTestCase {
     }
 
     /// The iPad's sidebar rows and the content under the bars, as the other
-    /// screens' tests ignore them.
+    /// screens' tests ignore them, and on iOS 26 the screen's small status
+    /// text (`isOnStatusTextMisjudgedOnIOS26`).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSidebarRow
+        issue.isUnderBarsContrast || issue.isOnSidebarRow || issue.isOnStatusTextMisjudgedOnIOS26
     }
 }

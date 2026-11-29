@@ -59,6 +59,9 @@ env:
   SIMULATOR_OS: "26.5"
   XCODEGEN_VERSION: "2.47.0"
   XCODEGEN_SHA256: "6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd"
+  # The number of jobs per device that the XCUITests are split into. The
+  # test job's matrix lists the same shards.
+  UI_TEST_SHARDS: "3"
   PROJECT: mobile/ios/Stride.xcodeproj
   SCHEME: Stride
 
@@ -85,25 +88,43 @@ jobs:
           fi
 
   test:
-    name: Build and test (${{ matrix.device }})
+    name: Build and test (${{ matrix.device }}, shard ${{ matrix.shard }})
     needs: project
     if: needs.project.outputs.present == 'true'
     runs-on: macos-26
+    # A guard against a hung run. By 2026-11-29 the XCUITests alone ran past
+    # the hour on one runner, so they are split into UI_TEST_SHARDS jobs per
+    # device; by the CI times of that day each job takes under 40 minutes.
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        device: [ "iPhone 17", "iPad (A16)" ]
+        # Keep this list 1 to UI_TEST_SHARDS; the first step checks it.
+        shard: [ 1, 2, 3 ]
         include:
-          # Swift Testing runs once, on the iPhone: the app's StrideTests and
-          # the StrideKit package's StrideKitTests. The snapshot suites
-          # (SnapshotTests and SharedViewSnapshotTests) and XCUITest run on one
-          # iPhone and one iPad simulator.
+          # Swift Testing runs once, in the iPhone's first shard: the app's
+          # StrideTests and the StrideKit package's StrideKitTests. The
+          # snapshot suites (SnapshotTests and SharedViewSnapshotTests) run in
+          # each device's first shard. Each shard runs its part of
+          # StrideUITests, which mobile/ios/scripts/ui_test_shard.sh deals
+          # out from the suites' file names.
           - device: iPhone 17
+            shard: 1
             unit_tests: true
-          - device: iPad (A16)
-            unit_tests: false
+          - shard: 1
+            snapshots: true
 
     steps:
+      # Two devices times UI_TEST_SHARDS jobs. A shard missing from the
+      # matrix would leave its suites untested with every job green.
+      - name: Check the shards
+        run: |
+          if [ "${{ strategy.job-total }}" != "$((2 * UI_TEST_SHARDS))" ]; then
+            echo "The matrix has ${{ strategy.job-total }} jobs; UI_TEST_SHARDS=$UI_TEST_SHARDS needs $((2 * UI_TEST_SHARDS))."
+            exit 1
+          fi
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -149,6 +170,7 @@ jobs:
             -skip-testing:StrideTests/SharedViewSnapshotTests
 
       - name: Snapshot tests
+        if: matrix.snapshots
         run: |
           xcodebuild test-without-building \
             -project "$PROJECT" \
@@ -159,12 +181,21 @@ jobs:
             -only-testing:StrideTests/SnapshotTests \
             -only-testing:StrideTests/SharedViewSnapshotTests
 
-      - name: XCUITest
+      - name: XCUITest (shard ${{ matrix.shard }} of ${{ env.UI_TEST_SHARDS }})
         run: |
+          only="$(bash mobile/ios/scripts/ui_test_shard.sh "${{ matrix.shard }}" "$UI_TEST_SHARDS")"
+          if [ -z "$only" ]; then
+            echo "Shard ${{ matrix.shard }} has no UI test suites."
+            exit 1
+          fi
+          echo "$only"
+          # The suite names hold no spaces, so $only splits into one
+          # -only-testing argument per suite.
+          # shellcheck disable=SC2086
           xcodebuild test-without-building \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
             -skipPackagePluginValidation \
             -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${SIMULATOR_OS}" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -only-testing:StrideUITests
+            $only

@@ -217,10 +217,12 @@ final class AgentsUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "agents-side", label)).firstMatch
     }
 
-    /// The switch's Goals count, the iPad's sidebar rows and the content
-    /// under the bars, as the other screens' tests ignore them.
+    /// The switch's Goals count, the iPad's sidebar rows, the content under
+    /// the bars and the small status text iOS 26 misjudges, as the other
+    /// screens' tests ignore them.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnSidebarRow
+            || issue.isOnStatusTextMisjudgedOnIOS26
     }
 }
