@@ -106,7 +106,6 @@ defmodule KanbanWeb.Blog.Loader do
   defp check_internal_links!(posts) do
     slugs = MapSet.new(posts, & &1.slug)
     Enum.each(posts, &check_post_links!(&1, slugs))
-    check_unmigrated!(slugs)
     posts
   end
 
@@ -114,15 +113,6 @@ defmodule KanbanWeb.Blog.Loader do
     for [_, slug] <- Regex.scan(~r{href="/blog/([a-z0-9-]+)"}, post.html),
         not MapSet.member?(slugs, slug) do
       raise ArgumentError, "#{post.path}: links to /blog/#{slug} but no post has that slug"
-    end
-  end
-
-  # The temporary allow-list in the renderer cannot outlive the migration of
-  # a post it names.
-  defp check_unmigrated!(slugs) do
-    for slug <- Renderer.unmigrated_posts(), MapSet.member?(slugs, slug) do
-      raise ArgumentError,
-            "the post \"#{slug}\" is migrated now; remove it from @unmigrated_posts in KanbanWeb.Blog.Renderer"
     end
   end
 

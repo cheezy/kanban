@@ -16,9 +16,8 @@ defmodule KanbanWeb.Blog.Renderer do
       another Hugo post (`/post/<name>` or `/post/<name>/`) is rewritten to
       `/blog/<slug>`, where the slug is `<name>` with underscores turned into
       hyphens (W2953); `KanbanWeb.Blog.Loader` then fails the build if no
-      post has that slug. A post not migrated yet is listed in
-      `unmigrated_posts/0` and still links to cheezyworld.ca. Anything else
-      (`javascript:`, `data:`, a relative path) raises.
+      post has that slug. Anything else (`javascript:`, `data:`, a relative
+      path) raises.
     * An image must be `/img/<file>`, which is rewritten to
       `/images/blog/<file>`, and `<file>` must exist under
       `priv/static/images/blog/` and the image must have alt text. Any other
@@ -50,28 +49,14 @@ defmodule KanbanWeb.Blog.Renderer do
 
   @image_root Path.expand("../../../priv/static/images/blog", __DIR__)
   @video_root Path.expand("../../../priv/static/videos/blog", __DIR__)
-  @hugo_site "https://cheezyworld.ca"
   @link_schemes ~w(http https mailto)
   @embed "STRIDE-BLOG-EMBED-"
-
-  # TEMPORARY (W2953): posts the two current posts link to that are not
-  # migrated yet, so those links still point at cheezyworld.ca. The second
-  # migration task removes this list once every post is here, and
-  # KanbanWeb.Blog.Loader fails the build when a listed post is loaded.
-  @unmigrated_posts ~w(adopting-ai-driven-development)
 
   @doc """
   The MDEx options every post is parsed and rendered with.
   """
   @spec options() :: keyword()
   def options, do: @options
-
-  @doc """
-  The slugs of posts not migrated yet, whose `/post/` links still go to
-  cheezyworld.ca. Temporary: the second migration task empties it.
-  """
-  @spec unmigrated_posts() :: [String.t()]
-  def unmigrated_posts, do: @unmigrated_posts
 
   @doc """
   Renders `markdown`, the body of the post at `path`, to HTML.
@@ -234,13 +219,7 @@ defmodule KanbanWeb.Blog.Renderer do
     end
   end
 
-  defp post_url(name) do
-    slug = String.replace(name, "_", "-")
-
-    if slug in @unmigrated_posts,
-      do: "#{@hugo_site}/post/#{name}/",
-      else: "/blog/" <> slug
-  end
+  defp post_url(name), do: "/blog/" <> String.replace(name, "_", "-")
 
   defp allowed_scheme?(url) do
     case URI.parse(url) do

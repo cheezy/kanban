@@ -156,11 +156,9 @@ code of its language.
 
 **Links to other posts.** A link to `/post/<name>` or `/post/<name>/` becomes
 `/blog/<slug>`, where the slug is `<name>` with underscores turned into
-hyphens. The build fails if no post, drafts included, has that slug. Until
-the migration is finished, a post that is not copied yet is listed in
-`@unmigrated_posts` in `KanbanWeb.Blog.Renderer`, and links to it still go to
-cheezyworld.ca; the build fails once a listed post is loaded, so the list
-cannot go stale.
+hyphens. The build fails if no post, drafts included, has that slug. Every
+cheezyworld.ca post is copied now, so a post must not link to a post on
+cheezyworld.ca: write the link as `/post/<name>/` instead.
 
 Labels in the placeholder and the video fallback are translated per request,
 because posts are rendered at compile time with no locale: the rendered HTML
@@ -229,11 +227,11 @@ Some things are still pinned, so adding a post or an author fails
   posts. Add one for each post you add.
 - The pinned sample in `@sample`, in the same file, names the newest post and
   the oldest. If the new post is newer than `tw-retreat-response` or older
-  than `ai-kanban-part1`, update the `hd` and `List.last` assertions in the
+  than `hello-world-again`, update the `hd` and `List.last` assertions in the
   newest-first test, and add the post to `@sample` if it should be pinned.
-- The `posts_by_tag/1` test pins the posts tagged `Agile` and `Elixir`, and
-  expects every post to be tagged `AI`. Update it if the new post changes
-  those lists.
+- The `posts_by_tag/1` test pins the posts tagged `Agile`, `Elixir` and
+  `Fly.io`, and expects every post except `upgrade-elixir-and-fly` to be
+  tagged `AI`. Update it if the new post changes those lists.
 - `@sample_slugs` in `test/kanban_web/controllers/blog_controller_test.exs`
   must stay in index order, so a new post that lands between its entries, or
   a new newest post, means updating it.
@@ -278,9 +276,7 @@ images, YouTube and self-hosted videos. It does not have:
 - a page per tag;
 - a feed;
 - search;
-- redirects from the posts' addresses on cheezyworld.ca;
-- the rest of the cheezyworld.ca posts. So far the 16-part AI Kanban series
-  and two other posts are copied.
+- redirects from the posts' addresses on cheezyworld.ca.
 
 ## See also
 

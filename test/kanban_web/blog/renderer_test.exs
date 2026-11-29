@@ -63,12 +63,11 @@ defmodule KanbanWeb.Blog.RendererTest do
       refute html =~ "cheezyworld.ca"
     end
 
-    test "keeps a link to a post on the temporary unmigrated list on cheezyworld.ca" do
-      assert "adopting-ai-driven-development" in Renderer.unmigrated_posts()
-
+    test "rewrites a link to adopting-ai-driven-development, the last post kept on cheezyworld.ca, to /blog/" do
       html = Renderer.render!("[previous post](/post/adopting-ai-driven-development/)\n", @path)
 
-      assert html =~ ~s(href="https://cheezyworld.ca/post/adopting-ai-driven-development/")
+      assert html =~ ~s(href="/blog/adopting-ai-driven-development">previous post<)
+      refute html =~ "cheezyworld.ca"
     end
 
     test "raises on a javascript: link" do

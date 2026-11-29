@@ -6,6 +6,7 @@ defmodule KanbanWeb.BlogTest do
   alias KanbanWeb.Blog.Loader
 
   @images_dir Path.expand("../../priv/static/images/blog", __DIR__)
+  @videos_dir Path.expand("../../priv/static/videos/blog", __DIR__)
 
   defp write_post(dir, name, lines, body \\ "Body.\n") do
     dir
@@ -26,14 +27,16 @@ defmodule KanbanWeb.BlogTest do
   # The catalog grows as posts are copied over, so these tests check what must
   # hold for every post, plus a pinned count and a small pinned sample, rather
   # than an exact list. docs/blog.md says what to change when adding a post.
-  @post_count 18
+  @post_count 45
 
   @sample [
     {"tw-retreat-response", "The future of software engineering: My Thoughts - Part 1",
      ~U[2026-03-18 17:47:00Z]},
     {"how-much", "How Much Should I Spend?", ~U[2026-02-05 12:39:01Z]},
+    {"getting-started-with-stride", "Getting Started with Stride", ~U[2026-01-05 14:03:25Z]},
     {"ai-kanban-part16", "Building a LiveView app using AI - Part 16", ~U[2025-12-17 13:23:02Z]},
-    {"ai-kanban-part1", "Building a LiveView app using AI - Part 1", ~U[2025-09-28 13:52:02Z]}
+    {"ai-kanban-part1", "Building a LiveView app using AI - Part 1", ~U[2025-09-28 13:52:02Z]},
+    {"hello-world-again", "Hello world (again eh)!", ~U[2025-09-26 11:43:32Z]}
   ]
 
   describe "posts/0" do
@@ -60,7 +63,7 @@ defmodule KanbanWeb.BlogTest do
 
       assert Enum.sort(dates, {:desc, DateTime}) == dates
       assert hd(posts).slug == "tw-retreat-response"
-      assert List.last(posts).slug == "ai-kanban-part1"
+      assert List.last(posts).slug == "hello-world-again"
 
       for {slug, title, date} <- @sample do
         assert {:ok, post} = Blog.fetch(slug)
@@ -80,9 +83,9 @@ defmodule KanbanWeb.BlogTest do
               Regex.scan(~r/src="\/images\/blog\/([^"]+)"/, post.html, capture: :all_but_first),
             do: file
 
-      # how-much's two images plus the twenty in the AI Kanban series, so the
-      # check cannot pass by finding nothing.
-      assert length(srcs) >= 22
+      # how-much's two images, the twenty in the AI Kanban series and nine in
+      # the other migrated posts, so the check cannot pass by finding nothing.
+      assert length(srcs) >= 31
 
       for file <- srcs do
         assert @images_dir |> Path.join(file) |> File.regular?(), file
@@ -103,8 +106,9 @@ defmodule KanbanWeb.BlogTest do
     end
 
     # Besides the post's own links, the only hrefs are the "#id" anchors the
-    # renderer adds to each heading, each pointing at a heading id, and links
-    # to other posts, each naming a post that exists.
+    # renderer adds to each heading, each pointing at a heading id, links to
+    # other posts, each naming a post that exists, and a video's fallback
+    # link to its own file under /videos/blog/.
     test "contains only http(s), mailto and existing-post links and no raw HTML" do
       for post <- Blog.posts() do
         ids =
@@ -115,11 +119,30 @@ defmodule KanbanWeb.BlogTest do
           case href do
             "#" <> id -> assert id in ids
             "/blog/" <> slug -> assert {:ok, _post} = Blog.fetch(slug)
+            "/videos/blog/" <> file -> assert @videos_dir |> Path.join(file) |> File.regular?()
             _ -> assert href =~ ~r/\A(https?|mailto):/
           end
         end
 
         refute post.html =~ "<script"
+      end
+    end
+
+    # Every Hugo post is here now, so no post may still send a reader to a
+    # post on cheezyworld.ca.
+    test "no post links to cheezyworld.ca/post/" do
+      for post <- Blog.posts() do
+        refute post.html =~ "cheezyworld.ca/post/", post.slug
+      end
+    end
+
+    # The migration converted every raw <video> and <a> to a shortcode or a
+    # markdown link, so none is left to show as escaped text. Code blocks may
+    # show HTML on purpose, so they are left out of the check.
+    test "no post's html contains an escaped <video>, <source> or <a> tag outside a code block" do
+      for post <- Blog.posts() do
+        prose = Regex.replace(~r{<pre\b.*?</pre>|<code>.*?</code>}s, post.html, "")
+        refute prose =~ ~r/&lt;\/?(video|source|a)[\s&]/, post.slug
       end
     end
   end
@@ -128,6 +151,17 @@ defmodule KanbanWeb.BlogTest do
     test "returns every post by its slug" do
       for post <- Blog.posts() do
         assert Blog.fetch(post.slug) == {:ok, post}
+      end
+    end
+
+    test "returns the posts whose Hugo file names have underscores by their hyphenated slugs" do
+      for {slug, file_name} <- [
+            {"getting-started-with-stride", "getting_started_with_stride"},
+            {"my-dev-environment", "my_dev_environment"},
+            {"stride-workflow", "stride_workflow"}
+          ] do
+        assert {:ok, %{slug: ^slug}} = Blog.fetch(slug)
+        assert Blog.fetch(file_name) == :error
       end
     end
 
@@ -140,13 +174,26 @@ defmodule KanbanWeb.BlogTest do
 
   describe "posts_by_tag/1" do
     test "compares tags case-insensitively" do
-      # Every post so far is tagged AI.
-      assert Blog.posts_by_tag("ai") == Blog.posts()
+      # Every post but upgrade-elixir-and-fly is tagged AI.
+      assert Blog.posts_by_tag("ai") ==
+               Enum.reject(Blog.posts(), &(&1.slug == "upgrade-elixir-and-fly"))
 
-      assert "AGILE" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) == ["how-much"]
+      assert "AGILE" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) |> Enum.sort() ==
+               Enum.sort(~w(
+                 adopting-ai-driven-development agile-and-ai ai-tensions
+                 does-programming-language-matter getting-started-with-stride how-much
+                 metrics my-dev-environment new-skills stride-active-guidence
+                 stride-enhanced-workflow stride-has-skills stride-next stride-workflow
+                 the-new-team using-stride-to-enhance-stride what-is-a-task what-is-stride
+               ))
 
-      assert "elixir" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) ==
-               for(n <- 16..1//-1, do: "ai-kanban-part#{n}")
+      assert "elixir" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) |> Enum.sort() ==
+               Enum.sort(
+                 ~w(hello-world-again my-dev-environment upgrade-elixir-and-fly) ++
+                   for(n <- 16..1//-1, do: "ai-kanban-part#{n}")
+               )
+
+      assert "fly.io" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) == ["upgrade-elixir-and-fly"]
 
       assert Blog.posts_by_tag("Ruby") == []
     end
@@ -300,14 +347,6 @@ defmodule KanbanWeb.BlogTest do
       assert [_b, a] = Loader.load_posts(dir)
       assert a.html =~ ~s(href="/blog/b-post")
       assert a.html =~ ~s(href="/blog/c")
-    end
-
-    test "raises once a post on the temporary unmigrated list is loaded", %{tmp_dir: dir} do
-      [slug | _] = KanbanWeb.Blog.Renderer.unmigrated_posts()
-      write_post(dir, "a.md", front_matter(slug, "2026-01-01T00:00:00Z"))
-
-      error = assert_raise ArgumentError, fn -> Loader.load_posts(dir) end
-      assert error.message =~ ~s(the post "#{slug}" is migrated now)
     end
 
     test "errors name the line in the file, counting the front matter", %{tmp_dir: dir} do

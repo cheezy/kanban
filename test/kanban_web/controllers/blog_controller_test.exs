@@ -162,6 +162,21 @@ defmodule KanbanWeb.BlogControllerTest do
       end
     end
 
+    # The post's second video, iPhoneClaudeRemoteControl.mp4, is 18 MB, over
+    # the 10 MB a committed video may be, so it is held back until a human
+    # decides how to ship it; the post plays the terminal video only.
+    test "/blog/claude-remote-control renders its video from /videos/blog/ and the src answers 200",
+         %{conn: conn} do
+      html = conn |> get(~p"/blog/claude-remote-control") |> html_response(200)
+      srcs = attributes(html, "[data-blog-body] video", "src")
+
+      assert srcs == ["/videos/blog/iTermClaudeRemoteControl.mp4"]
+
+      for src <- srcs do
+        assert build_conn() |> get(src) |> response(200)
+      end
+    end
+
     test "ai-kanban-part1 links to /blog/ai-kanban-part2 and the target answers 200",
          %{conn: conn} do
       # The series links forward only: part N ends with a link to part N + 1.
