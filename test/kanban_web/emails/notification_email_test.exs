@@ -70,6 +70,7 @@ defmodule KanbanWeb.Emails.NotificationEmailTest do
             :board_access_changed,
             :after_goal_failed,
             :target_status_changed,
+            :program_status_changed,
             :comment_added,
             :mentioned
           ] do
@@ -126,6 +127,24 @@ defmodule KanbanWeb.Emails.NotificationEmailTest do
       assert email.text_body =~ "Missed its target date of 2026-07-21."
       assert email.html_body =~ "Missed its target date of 2026-07-21."
       assert email.text_body =~ "#{KanbanWeb.Endpoint.url()}/targets/42"
+    end
+
+    test "the program email names the program, its status and links to /programs/:id", %{
+      user: user
+    } do
+      email =
+        build_email(user, %{
+          event_type: :program_status_changed,
+          title: "Launch program",
+          url_path: "/programs/7",
+          metadata: %{"status" => "at_risk", "target_date" => "2026-07-21"}
+        })
+
+      assert email.subject == "[Stride] Program status changed"
+      assert email.text_body =~ "Launch program"
+      assert email.text_body =~ "At risk of missing its target date of 2026-07-21."
+      assert email.html_body =~ "At risk of missing its target date of 2026-07-21."
+      assert email.text_body =~ "#{KanbanWeb.Endpoint.url()}/programs/7"
     end
 
     test "a board access notice is worded in the user's locale", %{user: user} do

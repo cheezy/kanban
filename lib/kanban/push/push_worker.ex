@@ -11,7 +11,7 @@ defmodule Kanban.Push.PushWorker do
   recipient who:
 
     * has push on for the event type (the saved switch, else the default;
-      the four never-push event types never push),
+      the five never-push event types never push),
     * has at least one active device with a push token
       (`Kanban.Devices.PushTokens`), and
     * has paid access (`Kanban.Plans.unlocked_user_ids/1`).

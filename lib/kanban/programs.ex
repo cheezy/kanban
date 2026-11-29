@@ -65,6 +65,7 @@ defmodule Kanban.Programs do
   alias Kanban.Programs.ProgramTelemetry
   alias Kanban.Programs.Progress
   alias Kanban.Programs.Queries
+  alias Kanban.Programs.StatusWatermark
   alias Kanban.Repo
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
@@ -381,6 +382,18 @@ defmodule Kanban.Programs do
       |> Repo.update()
     end
   end
+
+  @doc """
+  Owners of every active program, for the status sweeper only. See
+  `Kanban.Programs.StatusWatermark.list_active_program_owners/0`.
+  """
+  defdelegate list_active_program_owners(), to: StatusWatermark
+
+  @doc """
+  Records the status the status sweeper observed for a program. See
+  `Kanban.Programs.StatusWatermark.record_observed_status/3`.
+  """
+  defdelegate record_observed_status(program, status, observed_at), to: StatusWatermark
 
   defp put_target(%DeliveryTarget{program_id: program_id} = target, %Program{id: program_id}) do
     {:ok, target}

@@ -73,6 +73,7 @@ defmodule KanbanWeb.Emails.NotificationEmail do
   defp heading(:board_access_changed), do: gettext("Your board access changed")
   defp heading(:after_goal_failed), do: gettext("After-goal hook failed")
   defp heading(:target_status_changed), do: gettext("Target status changed")
+  defp heading(:program_status_changed), do: gettext("Program status changed")
 
   defp content_lines(notification) do
     Enum.reject(

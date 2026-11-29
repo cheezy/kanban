@@ -97,6 +97,7 @@ defmodule KanbanWeb.UserLive.NotificationPreferencesTest do
       assert has_element?(view, "#group-tasks #pref-row-task_unclaimed")
       assert has_element?(view, "#group-goals #pref-row-after_goal_failed")
       assert has_element?(view, "#group-goals #pref-row-target_status_changed")
+      assert has_element?(view, "#group-goals #pref-row-program_status_changed")
       assert has_element?(view, "#group-board_access #pref-row-board_access_changed")
       assert has_element?(view, "#group-comments #pref-row-comment_added")
       assert has_element?(view, "#group-comments #pref-row-mentioned")

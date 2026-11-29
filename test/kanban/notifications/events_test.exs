@@ -8,6 +8,7 @@ defmodule Kanban.Notifications.EventsTest do
   import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.ProgramsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
@@ -766,6 +767,63 @@ defmodule Kanban.Notifications.EventsTest do
 
       assert [%Notification{} = row] = rows(:target_status_changed)
       refute inspect(Map.from_struct(row)) =~ "Secret goal title"
+    end
+  end
+
+  describe "program_status_changed/3" do
+    @changed_at ~U[2026-06-09 00:17:00Z]
+
+    setup ctx do
+      %{program: program_fixture(ctx.owner, %{name: "Launch", target_date: ~D[2026-07-21]})}
+    end
+
+    test "notifies the owner with a board-less link to the program page", ctx do
+      assert :ok = Events.program_status_changed(ctx.program, :missed, @changed_at)
+
+      assert [%Notification{} = row] = rows(:program_status_changed)
+      assert row.user_id == ctx.owner.id
+      assert row.board_id == nil
+      assert row.task_id == nil
+      assert row.title == "Launch"
+      assert row.url_path == "/programs/#{ctx.program.id}"
+      assert row.metadata == %{"status" => "missed", "target_date" => "2026-07-21"}
+
+      assert row.dedupe_key ==
+               "program_status:#{ctx.program.id}:missed:#{DateTime.to_unix(@changed_at)}"
+
+      assert_enqueued(worker: EmailWorker, args: %{notification_id: row.id})
+    end
+
+    test "the same recorded change notifies once, a later one again", ctx do
+      Events.program_status_changed(ctx.program, :at_risk, @changed_at)
+      Events.program_status_changed(ctx.program, :at_risk, @changed_at)
+      assert [%Notification{}] = rows(:program_status_changed)
+
+      Events.program_status_changed(ctx.program, :at_risk, DateTime.add(@changed_at, 86_400))
+      assert length(rows(:program_status_changed)) == 2
+    end
+
+    test "does nothing for a healthy status or a program without an owner", ctx do
+      assert :ok = Events.program_status_changed(ctx.program, :on_track, @changed_at)
+      assert :ok = Events.program_status_changed(ctx.program, :complete, @changed_at)
+
+      assert :ok =
+               Events.program_status_changed(%{ctx.program | owner_id: nil}, :missed, @changed_at)
+
+      assert rows(:program_status_changed) == []
+    end
+
+    test "a failure is logged with the program id only and returns :ok", ctx do
+      program = program_fixture(ctx.owner, %{name: "Private program name"})
+      break_notification_inserts()
+
+      log =
+        capture_log([level: :warning], fn ->
+          assert :ok = Events.program_status_changed(program, :missed, @changed_at)
+        end)
+
+      assert log =~ "notification program_status_changed not emitted for program #{program.id}"
+      refute log =~ "Private program name"
     end
   end
 

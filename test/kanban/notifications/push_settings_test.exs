@@ -16,7 +16,7 @@ defmodule Kanban.Notifications.PushSettingsTest do
 
   @decisions ~w(review_requested task_unclaimed claim_expired after_goal_failed)a
   @updates ~w(task_reviewed goal_completed target_status_changed mentioned)a
-  @never ~w(task_assigned board_access_changed weekly_digest comment_added)a
+  @never ~w(task_assigned board_access_changed weekly_digest comment_added program_status_changed)a
 
   setup do
     user = user_fixture()

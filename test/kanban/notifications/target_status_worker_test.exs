@@ -5,6 +5,7 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ProgramsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
@@ -12,6 +13,8 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
   alias Kanban.Boards
   alias Kanban.Notifications.Notification
   alias Kanban.Notifications.TargetStatusWorker
+  alias Kanban.Programs
+  alias Kanban.Programs.Program
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks
@@ -215,5 +218,265 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
       assert status_rows() == []
       assert watermark(target) == nil
     end
+  end
+
+  describe "perform/1 for programs" do
+    test "a program moving into :at_risk notifies its owner once", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      assert :ok = sweep(@at_risk_now)
+      sweep(DateTime.add(@at_risk_now, 3600))
+
+      assert [%Notification{} = row] = program_rows()
+      assert row.user_id == ctx.owner.id
+      assert row.url_path == "/programs/#{program.id}"
+      assert row.board_id == nil
+      assert row.title == "Launch program"
+      assert row.metadata == %{"status" => "at_risk", "target_date" => "2026-07-21"}
+      assert program_watermark(program) == "at_risk"
+    end
+
+    test "a program past its date notifies missed", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      sweep(@missed_now)
+
+      assert [%Notification{metadata: %{"status" => "missed"}}] = program_rows()
+      assert program_watermark(program) == "missed"
+    end
+
+    test "a program moving back to :on_track is recorded silently", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      sweep(@at_risk_now)
+      assert length(program_rows()) == 1
+
+      set_program_date(program, ~D[2026-12-31])
+      sweep(DateTime.add(@at_risk_now, 86_400))
+
+      assert length(program_rows()) == 1
+      assert program_watermark(program) == "on_track"
+    end
+
+    test "a first observation of on_track is recorded without notifying", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      sweep(@on_track_now)
+
+      assert program_rows() == []
+      assert program_watermark(program) == "on_track"
+    end
+
+    test "an unchanged program status sends nothing on a re-run", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      sweep(@missed_now)
+      sweep(DateTime.add(@missed_now, 3600))
+      sweep(DateTime.add(@missed_now, 7200))
+
+      assert [%Notification{}] = program_rows()
+      assert program_watermark(program) == "missed"
+    end
+
+    test "two overlapping sweeps notify about one program change once", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+      # The copy a second, overlapping sweep read before the first recorded.
+      stale = Repo.get!(Program, program.id)
+
+      sweep(@at_risk_now)
+
+      assert {:error, :stale} =
+               Programs.record_observed_status(stale, :at_risk, @at_risk_now)
+
+      assert [%Notification{}] = program_rows()
+      assert program_watermark(program) == "at_risk"
+    end
+
+    test "the recorded status matches list_programs_with_status/2 for the owner", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      for now <- [@on_track_now, @at_risk_now, @missed_now] do
+        sweep(now)
+
+        [summary] =
+          ctx.owner
+          |> Scope.for_user()
+          |> Programs.list_programs_with_status(now)
+          |> Enum.filter(&(&1.program.id == program.id))
+
+        assert program_watermark(program) == Atom.to_string(summary.status)
+      end
+    end
+
+    test "archived programs are not swept", ctx do
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      {:ok, _} =
+        program
+        |> Program.archive_changeset(%{archived_at: DateTime.utc_now()})
+        |> Repo.update()
+
+      assert :ok = sweep(@missed_now)
+      assert program_rows() == []
+      assert program_watermark(program) == nil
+    end
+
+    test "only the program owner is notified, never member target owners", ctx do
+      colleague = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, colleague, :modify, ctx.owner)
+
+      # The colleague owns the member target; the owner owns the program.
+      target = target_with_open_goal(colleague, ctx.doing)
+      program = program_fixture(ctx.owner, %{name: "Launch program", target_date: @target_date})
+      backdate_program(program)
+      put_in_program(target, program)
+
+      sweep(@missed_now)
+
+      assert [%Notification{user_id: user_id}] = program_rows()
+      assert user_id == ctx.owner.id
+    end
+
+    test "another program owner who can see the program never records it", ctx do
+      # The colleague owns a program too, so the sweep also runs in their
+      # scope, and only they can see the board holding this program's goal.
+      colleague = user_fixture()
+      program_fixture(colleague)
+      colleague_board = board_fixture(colleague)
+      colleague_doing = column_fixture(colleague_board, %{name: "Doing"})
+
+      program = program_with_open_goal(ctx.owner, colleague_doing)
+
+      assert :ok = sweep(@missed_now)
+      assert program_rows() == []
+      assert program_watermark(program) == nil
+    end
+
+    test "goals on boards the owner cannot access never feed the status", ctx do
+      stranger = user_fixture()
+      stranger_board = board_fixture(stranger)
+      stranger_doing = column_fixture(stranger_board, %{name: "Doing"})
+
+      program = program_with_open_goal(ctx.owner, stranger_doing)
+
+      assert :ok = sweep(@missed_now)
+      assert program_rows() == []
+      assert program_watermark(program) == nil
+    end
+
+    test "a program whose owner turned notifications off is recorded but not delivered",
+         ctx do
+      {:ok, _} =
+        ctx.owner
+        |> Scope.for_user()
+        |> Kanban.Notifications.update_preference(:program_status_changed, %{
+          in_app: false,
+          email: false
+        })
+
+      program = program_with_open_goal(ctx.owner, ctx.doing)
+
+      sweep(@missed_now)
+
+      assert program_rows() == []
+      assert program_watermark(program) == "missed"
+    end
+  end
+
+  defp program_with_open_goal(owner, column) do
+    target = target_with_open_goal(owner, column)
+    program = program_fixture(owner, %{name: "Launch program", target_date: @target_date})
+    backdate_program(program)
+    put_in_program(target, program)
+    Repo.get!(Program, program.id)
+  end
+
+  defp backdate_program(program) do
+    Program |> where(id: ^program.id) |> Repo.update_all(set: [inserted_at: @created_on])
+  end
+
+  defp put_in_program(target, program) do
+    DeliveryTarget |> where(id: ^target.id) |> Repo.update_all(set: [program_id: program.id])
+  end
+
+  defp set_program_date(program, date) do
+    Program |> where(id: ^program.id) |> Repo.update_all(set: [target_date: date])
+  end
+
+  defp program_rows do
+    Notification
+    |> where(event_type: :program_status_changed)
+    |> order_by(:id)
+    |> Repo.all()
+  end
+
+  defp program_watermark(program), do: Repo.get!(Program, program.id).last_notified_status
+end
+
+defmodule Kanban.Notifications.TargetStatusWorkerPlanTest do
+  # async: false - these tests switch the global :plans_enforced application
+  # env on through Kanban.PlansHelpers.
+  use Kanban.DataCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
+
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.PlansHelpers
+  import Kanban.ProgramsFixtures
+  import Kanban.TargetsFixtures
+  import Kanban.TasksFixtures
+
+  alias Kanban.Notifications.Notification
+  alias Kanban.Notifications.TargetStatusWorker
+  alias Kanban.Programs.Program
+  alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Tasks
+
+  @target_date ~D[2026-07-21]
+  @at_risk_now ~U[2026-06-09 00:17:00Z]
+
+  setup :enforce_plans
+
+  defp at_risk_program(owner) do
+    board = board_fixture(owner)
+    doing = column_fixture(board, %{name: "Doing"})
+    target = delivery_target_fixture(owner, %{name: "Q3 launch", target_date: @target_date})
+    program = program_fixture(owner, %{target_date: @target_date})
+
+    DeliveryTarget
+    |> where(id: ^target.id)
+    |> Repo.update_all(set: [inserted_at: ~N[2026-06-01 00:00:00], program_id: program.id])
+
+    Program
+    |> where(id: ^program.id)
+    |> Repo.update_all(set: [inserted_at: ~U[2026-06-01 00:00:00.000000Z]])
+
+    goal = task_fixture(doing, %{type: :goal})
+    {:ok, goal} = Tasks.update_task(goal, %{target_id: target.id})
+    task_fixture(doing, %{parent_id: goal.id})
+    program
+  end
+
+  defp sweep, do: perform_job(TargetStatusWorker, %{"now" => DateTime.to_iso8601(@at_risk_now)})
+
+  defp program_rows,
+    do: Notification |> where(event_type: :program_status_changed) |> Repo.all()
+
+  test "owners without paid access are skipped" do
+    owner = user_fixture()
+    program = at_risk_program(owner)
+
+    assert :ok = sweep()
+
+    assert program_rows() == []
+    assert Repo.get!(Program, program.id).last_notified_status == nil
+
+    organization_member_fixture(organization_fixture(), owner)
+    assert :ok = sweep()
+
+    assert [%Notification{user_id: user_id}] = program_rows()
+    assert user_id == owner.id
   end
 end

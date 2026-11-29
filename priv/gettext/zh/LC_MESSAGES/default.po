@@ -17496,3 +17496,18 @@ msgstr "项目集取消归档成功"
 #, elixir-autogen, elixir-format
 msgid "Unarchive this program? It will appear on your boards again."
 msgstr "取消归档此项目集？它将重新显示在您的看板上。"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "A program you own becomes at risk or misses its date."
+msgstr "您拥有的项目集面临风险或错过日期。"
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Program status"
+msgstr "项目集状态"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "Program status changed"
+msgstr "项目集状态已更改"

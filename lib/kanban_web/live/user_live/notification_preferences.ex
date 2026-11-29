@@ -46,7 +46,12 @@ defmodule KanbanWeb.UserLive.NotificationPreferences do
   @groups [
     reviews: [:review_requested, :task_reviewed],
     tasks: [:task_assigned, :task_unclaimed, :claim_expired],
-    goals: [:goal_completed, :after_goal_failed, :target_status_changed],
+    goals: [
+      :goal_completed,
+      :after_goal_failed,
+      :target_status_changed,
+      :program_status_changed
+    ],
     board_access: [:board_access_changed],
     comments: [:comment_added, :mentioned]
   ]

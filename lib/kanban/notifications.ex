@@ -72,25 +72,26 @@ defmodule Kanban.Notifications do
   for every event type. Email is on for events that ask the user to act or
   that change their access:
 
-  | Event type              | Email by default |
-  |-------------------------|------------------|
-  | `review_requested`      | yes              |
-  | `task_reviewed`         | yes              |
-  | `task_assigned`         | yes              |
-  | `task_unclaimed`        | yes              |
-  | `claim_expired`         | yes              |
-  | `after_goal_failed`     | yes              |
-  | `board_access_changed`  | yes              |
-  | `target_status_changed` | yes              |
-  | `mentioned`             | yes              |
-  | `weekly_digest`         | yes              |
-  | `goal_completed`        | no               |
-  | `comment_added`         | no               |
+  | Event type               | Email by default |
+  |--------------------------|------------------|
+  | `review_requested`       | yes              |
+  | `task_reviewed`          | yes              |
+  | `task_assigned`          | yes              |
+  | `task_unclaimed`         | yes              |
+  | `claim_expired`          | yes              |
+  | `after_goal_failed`      | yes              |
+  | `board_access_changed`   | yes              |
+  | `target_status_changed`  | yes              |
+  | `program_status_changed` | yes              |
+  | `mentioned`              | yes              |
+  | `weekly_digest`          | yes              |
+  | `goal_completed`         | no               |
+  | `comment_added`          | no               |
 
   Push is on by default for the four decision events (`review_requested`,
   `task_unclaimed`, `claim_expired` and `after_goal_failed`) and off for
-  everything else; `task_assigned`, `board_access_changed`, `weekly_digest`
-  and `comment_added` never push.
+  everything else; `task_assigned`, `board_access_changed`, `weekly_digest`,
+  `comment_added` and `program_status_changed` never push.
 
   ## Push settings
 

@@ -1,7 +1,8 @@
 defmodule Kanban.Notifications.TargetStatusWorker do
   @moduledoc """
   Cron sweeper that tells a delivery target's owner when the target becomes
-  at risk or misses its date (`Oban.Plugins.Cron`, hourly at minute 17).
+  at risk or misses its date (`Oban.Plugins.Cron`, hourly at minute 17), and
+  a program's owner the same about the program.
 
   For each owner of an active target it derives the status of their targets
   through `Kanban.Targets.list_targets_with_status/2` under the owner's own
@@ -14,6 +15,13 @@ defmodule Kanban.Notifications.TargetStatusWorker do
     * a move into `:on_track` or `:complete` is recorded silently, so a later
       slip notifies again;
     * an unchanged status does nothing, so re-running a sweep is harmless.
+
+  Programs are swept the same way, after targets: each active program's
+  owner has their programs' status derived through
+  `Kanban.Programs.list_programs_with_status/2` under their own scope,
+  compared with the program's own watermark (`Kanban.Programs.StatusWatermark`)
+  and notified with `:program_status_changed`. Only the program's owner is
+  told, never the owners of its member targets.
 
   The watermark is recorded before notifying, with a compare-and-set, so two
   overlapping sweeps notify about a change once. A notification that fails
@@ -35,6 +43,7 @@ defmodule Kanban.Notifications.TargetStatusWorker do
   alias Kanban.Accounts.Scope
   alias Kanban.Notifications.Events
   alias Kanban.Plans
+  alias Kanban.Programs
   alias Kanban.Targets
   alias Kanban.Targets.StatusWatermark
 
@@ -44,54 +53,78 @@ defmodule Kanban.Notifications.TargetStatusWorker do
   def perform(%Oban.Job{args: args}) do
     now = sweep_time(args)
 
-    notified =
-      Targets.list_active_target_owners()
-      |> Enum.map(&sweep_owner(&1, now))
-      |> Enum.sum()
+    notified = sweep(:target, now) + sweep(:program, now)
 
     log_sweep(notified)
     :ok
   end
 
+  defp sweep(kind, now) do
+    kind
+    |> list_owners()
+    |> Enum.map(&sweep_owner(kind, &1, now))
+    |> Enum.sum()
+  end
+
+  defp list_owners(:target), do: Targets.list_active_target_owners()
+  defp list_owners(:program), do: Programs.list_active_program_owners()
+
   # One status computation per owner (it is N+1 per target), keeping only the
-  # targets this owner owns: the scoped list also holds other owners' targets
-  # the owner can see. Returns how many notifications were sent.
-  defp sweep_owner(owner, now) do
+  # records this owner owns: the scoped list also holds other owners' targets
+  # and programs the owner can see. Returns how many notifications were sent.
+  defp sweep_owner(kind, owner, now) do
     if Plans.user_unlocked?(owner) do
       owner
       |> Scope.for_user()
-      |> Targets.list_targets_with_status(now)
-      |> Enum.filter(&(&1.target.owner_id == owner.id))
-      |> Enum.count(&(observe(&1, now) == :notified))
+      |> list_with_status(kind, now)
+      |> Enum.map(&{Map.fetch!(&1, kind), &1.status})
+      |> Enum.filter(fn {record, _status} -> record.owner_id == owner.id end)
+      |> Enum.count(&(observe(kind, &1, now) == :notified))
     else
       0
     end
   rescue
     exception ->
       Logger.warning(
-        "target status sweep failed for owner #{owner.id}: #{inspect(exception.__struct__)}"
+        "#{kind} status sweep failed for owner #{owner.id}: #{inspect(exception.__struct__)}"
       )
 
       0
   end
 
-  defp observe(%{target: target, status: status}, now) do
-    case StatusWatermark.transition(target.last_notified_status, status) do
+  defp list_with_status(scope, :target, now), do: Targets.list_targets_with_status(scope, now)
+  defp list_with_status(scope, :program, now), do: Programs.list_programs_with_status(scope, now)
+
+  # Programs share the targets' transition rules.
+  defp observe(kind, {record, status}, now) do
+    case StatusWatermark.transition(record.last_notified_status, status) do
       :unchanged -> :ok
-      action -> record(target, status, now, action)
+      action -> record(kind, record, status, now, action)
     end
   end
 
-  defp record(target, status, now, action) do
-    case Targets.record_observed_status(target, status, now) do
+  defp record(kind, record, status, now, action) do
+    case record_observed_status(kind, record, status, now) do
       {:ok, recorded} when action == :notify ->
-        Events.target_status_changed(recorded, status, recorded.status_changed_at)
+        notify(kind, recorded, status)
         :notified
 
       _recorded_or_stale ->
         :ok
     end
   end
+
+  defp record_observed_status(:target, target, status, now),
+    do: Targets.record_observed_status(target, status, now)
+
+  defp record_observed_status(:program, program, status, now),
+    do: Programs.record_observed_status(program, status, now)
+
+  defp notify(:target, target, status),
+    do: Events.target_status_changed(target, status, target.status_changed_at)
+
+  defp notify(:program, program, status),
+    do: Events.program_status_changed(program, status, program.status_changed_at)
 
   # "now" (ISO 8601) is a test seam; cron jobs carry empty args.
   defp sweep_time(%{"now" => iso}) when is_binary(iso) do
@@ -109,5 +142,5 @@ defmodule Kanban.Notifications.TargetStatusWorker do
   end
 
   defp log_sweep(0), do: :ok
-  defp log_sweep(count), do: Logger.info("target status sweep: #{count} notification(s)")
+  defp log_sweep(count), do: Logger.info("status sweep: #{count} notification(s)")
 end

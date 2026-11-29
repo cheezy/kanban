@@ -29,7 +29,8 @@ defmodule Kanban.Notifications.Preference do
     :task_unclaimed,
     :board_access_changed,
     :after_goal_failed,
-    :target_status_changed
+    :target_status_changed,
+    :program_status_changed
   ]
 
   @type t :: %__MODULE__{}

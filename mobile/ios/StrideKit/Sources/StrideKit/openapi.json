@@ -2439,7 +2439,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "422": {
-            "description": "A field is invalid: an unknown mode, a time that is not HH:MM, quiet hours that start when they end, a time zone the tz database does not know exactly as sent (or a stored zone sent as null or empty), a switch that is not a boolean, or true for an event that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added). The body names the fields, or the event types, and their messages, never the values sent. Nothing is changed.",
+            "description": "A field is invalid: an unknown mode, a time that is not HH:MM, quiet hours that start when they end, a time zone the tz database does not know exactly as sent (or a stored zone sent as null or empty), a switch that is not a boolean, or true for an event that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added, program_status_changed). The body names the fields, or the event types, and their messages, never the values sent. Nothing is changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8903,7 +8903,7 @@
           },
           "switches": {
             "type": "object",
-            "description": "Event type to push switch; only the event types listed are changed, and an unknown event type is ignored. A switch must be true or false; null is refused. true is refused for an event type that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added); false for one is accepted and changes nothing.",
+            "description": "Event type to push switch; only the event types listed are changed, and an unknown event type is ignored. A switch must be true or false; null is refused. true is refused for an event type that never pushes (task_assigned, board_access_changed, weekly_digest, comment_added, program_status_changed); false for one is accepted and changes nothing.",
             "additionalProperties": {
               "type": "boolean"
             }

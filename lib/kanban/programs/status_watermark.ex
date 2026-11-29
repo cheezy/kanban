@@ -1,0 +1,86 @@
+defmodule Kanban.Programs.StatusWatermark do
+  @moduledoc """
+  The program-status sweeper's watermark: the last status
+  `Kanban.Notifications.TargetStatusWorker` observed for each program, so a
+  change is noticed (and its owner notified) once.
+
+  It mirrors `Kanban.Targets.StatusWatermark`, and the sweeper decides what
+  to do with `Kanban.Targets.StatusWatermark.transition/2`, so programs and
+  targets notify on the same moves. The watermark is not a status source: every read path keeps deriving
+  a program's status with `Kanban.Programs.list_programs_with_status/2`, and
+  only the sweeper reads `last_notified_status`.
+
+  Exposed through the `Kanban.Programs` facade via `defdelegate` for
+  `list_active_program_owners/0` and `record_observed_status/3`.
+  """
+
+  import Ecto.Query, warn: false
+
+  alias Kanban.Accounts.User
+  alias Kanban.Programs.Program
+  alias Kanban.Repo
+  alias Kanban.Targets.Status
+
+  @doc """
+  Returns the owners of every active (unarchived) program, ordered by id.
+  Reads across all users without a scope, so it is for the sweeper only.
+  """
+  @spec list_active_program_owners() :: [User.t()]
+  def list_active_program_owners do
+    owner_ids =
+      from p in Program,
+        where: is_nil(p.archived_at) and not is_nil(p.owner_id),
+        select: p.owner_id
+
+    User
+    |> where([u], u.id in subquery(owner_ids))
+    |> order_by([u], asc: u.id)
+    |> Repo.all()
+  end
+
+  @doc """
+  Records `status` as `program`'s watermark, changed at `observed_at`.
+
+  The write only lands if the stored watermark still equals the one on
+  `program`, so when two sweeps overlap only one of them records (and
+  notifies about) a given change; the other gets `{:error, :stale}`.
+  """
+  @spec record_observed_status(Program.t(), Status.status(), DateTime.t()) ::
+          {:ok, Program.t()} | {:error, :stale | Ecto.Changeset.t()}
+  def record_observed_status(%Program{} = program, status, %DateTime{} = observed_at)
+      when is_atom(status) do
+    program
+    |> Program.status_changeset(%{
+      last_notified_status: Atom.to_string(status),
+      status_changed_at: DateTime.truncate(observed_at, :second)
+    })
+    |> Ecto.Changeset.apply_action(:update)
+    |> case do
+      {:ok, updated} -> compare_and_set(program, updated)
+      {:error, _changeset} = error -> error
+    end
+  end
+
+  # update_all also leaves updated_at alone: this is not an edit of the program.
+  defp compare_and_set(%Program{id: id, last_notified_status: previous}, updated) do
+    Program
+    |> where([p], p.id == ^id)
+    |> where_watermark(previous)
+    |> select([p], p)
+    |> Repo.update_all(
+      set: [
+        last_notified_status: updated.last_notified_status,
+        status_changed_at: updated.status_changed_at
+      ]
+    )
+    |> case do
+      {1, [recorded]} -> {:ok, recorded}
+      {0, _} -> {:error, :stale}
+    end
+  end
+
+  defp where_watermark(query, nil), do: where(query, [p], is_nil(p.last_notified_status))
+
+  defp where_watermark(query, previous),
+    do: where(query, [p], p.last_notified_status == ^previous)
+end

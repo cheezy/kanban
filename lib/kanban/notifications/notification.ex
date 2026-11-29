@@ -39,7 +39,12 @@ defmodule Kanban.Notifications.Notification do
     :metadata,
     :dedupe_key
   ]
-  @board_less_event_types [:board_access_changed, :weekly_digest, :target_status_changed]
+  @board_less_event_types [
+    :board_access_changed,
+    :weekly_digest,
+    :target_status_changed,
+    :program_status_changed
+  ]
 
   # App-relative only: one leading slash, never "//" or "/\\", and no
   # whitespace or control characters anywhere (browsers strip tab/newline,

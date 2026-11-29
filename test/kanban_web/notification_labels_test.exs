@@ -272,6 +272,15 @@ defmodule KanbanWeb.NotificationLabelsTest do
       end
     end
 
+    test "words a program's status like a target's" do
+      notification = %Notification{
+        event_type: :program_status_changed,
+        metadata: %{"status" => "missed", "target_date" => "2026-07-21"}
+      }
+
+      assert NotificationLabels.detail(notification) == "Missed its target date of 2026-07-21."
+    end
+
     test "is translated" do
       notification = after_goal_failed(%{"exit_code" => 2, "duration_ms" => 10})
       english = NotificationLabels.detail(notification)
@@ -282,6 +291,27 @@ defmodule KanbanWeb.NotificationLabelsTest do
         end)
 
       refute german == english
+    end
+  end
+
+  describe ":program_status_changed" do
+    test ":program_status_changed has a translated category and description" do
+      category = NotificationLabels.category(:program_status_changed)
+      description = NotificationLabels.description(:program_status_changed)
+
+      assert category == "Program status"
+      assert description == "A program you own becomes at risk or misses its date."
+
+      for locale <- ~w(de es fr ja pt zh) do
+        {translated_category, translated_description} =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            {NotificationLabels.category(:program_status_changed),
+             NotificationLabels.description(:program_status_changed)}
+          end)
+
+        refute translated_category == category, "category not translated for #{locale}"
+        refute translated_description == description, "description not translated for #{locale}"
+      end
     end
   end
 end

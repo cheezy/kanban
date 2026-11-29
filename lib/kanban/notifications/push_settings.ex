@@ -16,8 +16,9 @@ defmodule Kanban.Notifications.PushSettings do
     * updates: `task_reviewed`, `goal_completed`, `target_status_changed` and
       `mentioned`, off by default.
 
-  The other four types (`never_push_events/0`) never push, and a request to
-  turn one on is refused.
+  The other five types (`never_push_events/0`) never push, and a request to
+  turn one on is refused. `program_status_changed` is one of them: the
+  mobile apps have no program screen to open yet.
 
   ## Modes are presets
 

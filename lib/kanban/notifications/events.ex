@@ -1,12 +1,12 @@
 defmodule Kanban.Notifications.Events do
   @moduledoc """
-  Turns task lifecycle, board membership and delivery-target status moments
-  into `Kanban.Notifications.notify/3` calls.
+  Turns task lifecycle, board membership, delivery-target and program status
+  moments into `Kanban.Notifications.notify/3` calls.
 
   Every function here is a side effect hung off a write that has already
   committed. They never raise and always return `:ok`: a failure is logged
-  with the event and task (or board, or target) id only, so it can never change the
-  result of the write that triggered it.
+  with the event and task (or board, target or program) id only, so it can
+  never change the result of the write that triggered it.
 
   Notification titles carry only the task identifier and title. Completion
   notes, summaries and other agent free text are never copied in; the event
@@ -34,6 +34,7 @@ defmodule Kanban.Notifications.Events do
     * target_status_changed uses the status and the watermark's
       `status_changed_at`, so one recorded change notifies once and a later
       slip (a new stamp) notifies again;
+    * program_status_changed does the same with the program's watermark;
     * after_goal_failed uses the index of the first failing attempt in the
       current failure streak, so a streak notifies once and a failure after
       a later success notifies again.
@@ -52,6 +53,7 @@ defmodule Kanban.Notifications.Events do
   alias Kanban.Notifications
   alias Kanban.Notifications.GoalCompletedWorker
   alias Kanban.Plans
+  alias Kanban.Programs.Program
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
@@ -168,6 +170,24 @@ defmodule Kanban.Notifications.Events do
   end
 
   def target_status_changed(%DeliveryTarget{}, _status, _changed_at), do: :ok
+
+  @doc """
+  Notifies `program`'s owner that its status became `:at_risk` or `:missed`,
+  as recorded by the status sweeper at `changed_at`.
+
+  The notification names the program and its date only, never its targets
+  or goals, and links to the program page. Nothing is sent for a program
+  without an owner.
+  """
+  @spec program_status_changed(Program.t(), :at_risk | :missed, DateTime.t()) :: :ok
+  def program_status_changed(%Program{owner_id: owner_id} = program, status, changed_at)
+      when status in [:at_risk, :missed] and is_integer(owner_id) do
+    safely(:program_status_changed, program, fn ->
+      emit_program_status_changed(program, status, changed_at)
+    end)
+  end
+
+  def program_status_changed(%Program{}, _status, _changed_at), do: :ok
 
   @doc """
   Notifies a goal's creator and assignee that the goal reached Done. Does
@@ -410,6 +430,20 @@ defmodule Kanban.Notifications.Events do
     })
   end
 
+  # Board-less like a target: a program spans targets on many boards.
+  defp emit_program_status_changed(program, status, changed_at) do
+    Notifications.notify(:program_status_changed, [%{id: program.owner_id}], %{
+      title: String.slice(program.name, 0, @title_max),
+      url_path: "/programs/#{program.id}",
+      board_id: nil,
+      metadata: %{
+        "status" => Atom.to_string(status),
+        "target_date" => Date.to_iso8601(program.target_date)
+      },
+      dedupe_key: "program_status:#{program.id}:#{status}:#{unix(changed_at)}"
+    })
+  end
+
   defp emit_goal_completed(goal) do
     board_id = board_id_for(goal)
     recipients = goal_recipients(goal)
@@ -528,6 +562,7 @@ defmodule Kanban.Notifications.Events do
 
   defp subject_label(%Board{id: id}), do: "board #{id}"
   defp subject_label(%DeliveryTarget{id: id}), do: "target #{id}"
+  defp subject_label(%Program{id: id}), do: "program #{id}"
   defp subject_label(%Task{id: id}), do: "task #{id}"
 
   defp describe(%Ecto.Changeset{errors: errors}) do

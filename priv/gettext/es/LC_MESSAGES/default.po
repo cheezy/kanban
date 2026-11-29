@@ -17588,3 +17588,18 @@ msgstr "Programa desarchivado correctamente"
 #, elixir-autogen, elixir-format
 msgid "Unarchive this program? It will appear on your boards again."
 msgstr "¿Desarchivar este programa? Volverá a aparecer en tus tableros."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "A program you own becomes at risk or misses its date."
+msgstr "Un programa suyo pasa a estar en riesgo o incumple su fecha."
+
+#: lib/kanban_web/notification_labels.ex
+#, elixir-autogen, elixir-format
+msgid "Program status"
+msgstr "Estado de los programas"
+
+#: lib/kanban_web/emails/notification_email.ex
+#, elixir-autogen, elixir-format
+msgid "Program status changed"
+msgstr "El estado del programa cambió"

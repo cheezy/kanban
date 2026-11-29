@@ -74,7 +74,7 @@ emails, so a rolled-back notification never pushes and `notify/3` never
 sends. A recipient gets a job only when all three hold:
 
 - push is on for the event type: their saved switch, else the default (on
-  for the four decision events, off for the four updates; the other four
+  for the four decision events, off for the four updates; the other five
   event types never push);
 - they have at least one device that is not revoked and has a push token;
 - they have paid access (`Kanban.Plans.unlocked_user_ids/1`).

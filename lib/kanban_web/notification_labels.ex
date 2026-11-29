@@ -38,6 +38,7 @@ defmodule KanbanWeb.NotificationLabels do
   def category(:board_access_changed), do: gettext("Board access changes")
   def category(:after_goal_failed), do: gettext("After-goal hook failures")
   def category(:target_status_changed), do: gettext("Delivery target status")
+  def category(:program_status_changed), do: gettext("Program status")
 
   @doc """
   Returns a short translated sentence saying when an event type is sent,
@@ -66,6 +67,9 @@ defmodule KanbanWeb.NotificationLabels do
   def description(:target_status_changed),
     do: gettext("A delivery target you own becomes at risk or misses its date.")
 
+  def description(:program_status_changed),
+    do: gettext("A program you own becomes at risk or misses its date.")
+
   def description(:board_access_changed),
     do: gettext("You are added to or removed from a board, or your access changes.")
 
@@ -88,8 +92,9 @@ defmodule KanbanWeb.NotificationLabels do
       level), had their access changed (with the new level) or was removed,
       plus how many API tokens a removal or a downgrade to read-only revoked
       (left out when none were);
-    * `:target_status_changed` — that the target became at risk of missing
-      its date or missed it, with the date.
+    * `:target_status_changed` and `:program_status_changed` — that the
+      target or program became at risk of missing its date or missed it,
+      with the date.
   """
   @spec detail(Notification.t()) :: String.t() | nil
   def detail(%Notification{
@@ -121,8 +126,9 @@ defmodule KanbanWeb.NotificationLabels do
   def detail(%Notification{event_type: :board_access_changed, metadata: metadata}),
     do: board_access_detail(metadata)
 
-  def detail(%Notification{event_type: :target_status_changed, metadata: metadata}),
-    do: target_status_detail(metadata)
+  def detail(%Notification{event_type: type, metadata: metadata})
+      when type in [:target_status_changed, :program_status_changed],
+      do: target_status_detail(metadata)
 
   def detail(_notification), do: nil
 
