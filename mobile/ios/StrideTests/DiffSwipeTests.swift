@@ -20,6 +20,31 @@ struct DiffSwipeTests {
         #expect(DiffSwipe.pages(width: movement.width, height: movement.height) == false)
     }
 
+    @Test(
+        "a swipe from touch-down to lift turns the page its way",
+        arguments: [
+            (CGPoint(x: 300, y: 400), CGPoint(x: 140, y: 400), DiffSwipe.Turn.next),
+            (CGPoint(x: 60, y: 400), CGPoint(x: 236, y: 420), DiffSwipe.Turn.previous),
+            (CGPoint(x: 300, y: 400), CGPoint(x: 219, y: 360), DiffSwipe.Turn.next)
+        ]
+    )
+    func turn(start: CGPoint, end: CGPoint, expected: DiffSwipe.Turn) {
+        #expect(DiffSwipe.turn(from: start, to: end) == expected)
+    }
+
+    @Test(
+        "a short or a mostly vertical swipe turns no page",
+        arguments: [
+            (CGPoint(x: 300, y: 400), CGPoint(x: 220, y: 400)),
+            (CGPoint(x: 300, y: 400), CGPoint(x: 269, y: 400)),
+            (CGPoint(x: 100, y: 100), CGPoint(x: 220, y: 160)),
+            (CGPoint(x: 200, y: 600), CGPoint(x: 200, y: 200))
+        ]
+    )
+    func noTurn(start: CGPoint, end: CGPoint) {
+        #expect(DiffSwipe.turn(from: start, to: end) == nil)
+    }
+
     @Test("a pan begins only when it sets out mostly sideways")
     func begins() {
         #expect(DiffSwipe.begins(velocity: CGPoint(x: -900, y: 100)))

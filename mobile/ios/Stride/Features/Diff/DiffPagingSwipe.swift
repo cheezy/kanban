@@ -30,10 +30,11 @@ private struct DiffPagingSwipe: ViewModifier {
     private var drag: some Gesture {
         DragGesture(minimumDistance: 40)
             .onEnded { drag in
-                let width = drag.translation.width
-                guard DiffSwipe.pages(width: width, height: drag.translation.height) else { return }
-
-                if width < 0 { next() } else { previous() }
+                switch DiffSwipe.turn(from: drag.startLocation, to: drag.location) {
+                case .next: next()
+                case .previous: previous()
+                case nil: break
+                }
             }
     }
 }

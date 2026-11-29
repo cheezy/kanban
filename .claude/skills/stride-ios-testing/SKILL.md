@@ -93,8 +93,14 @@ same task that teaches it.
   later, while a slow drag still scrolls, so slow manual checks and XCUI's
   `.fast` drag both miss it. Page sideways with a `UIGestureRecognizerRepresentable`
   `UIPanGestureRecognizer` instead, whose delegate's `gestureRecognizerShouldBegin`
-  passes only a mostly sideways velocity, as `DiffPagingSwipe` does; it needs
-  no other delegate method (W2797).
+  passes only a mostly sideways velocity, as `DiffPagingSwipe` does (W2797).
+- Measure a representable pan's swipe from touch-down, never from its
+  `translation(in:)`, which starts where the pan begins recognizing. SwiftUI
+  makes the recognizer on the first touch after the content changes, so a busy
+  main thread then begins the pan late and shrinks the swipe below its
+  threshold. `SidewaysPan`'s delegate keeps `touch.location(in: nil)` from
+  `gestureRecognizer(_:shouldReceive:)`, and `DiffSwipe.turn(from:to:)` judges
+  the movement to the lift (the DiffUITests flake after W2812).
 - Never return true from `shouldRecognizeSimultaneouslyWith` for every
   recognizer: iOS 26 and 27's swipe back from anywhere on a pushed screen then
   takes the right swipe too and leaves the screen. A `UISwipeGestureRecognizer`
@@ -412,12 +418,16 @@ that keep costing time. What held up, and how it applies here:
   the iteration count in the log rather than trusting the flag. Never call a
   test fixed because `-retry-tests-on-failure` passes it on a second try:
   root-cause it, as the user asks.
-- **A known open flake (W2812).** `DiffUITests` "testNextFileAndASwipePageThroughTheFiles"
-  failed once in the hook's full iPhone run ("a swipe did not wrap to the
-  first flagged file", `DiffUITests.swift:59`) and passed when its suite was
-  rerun alone. W2812 changed nothing on the diff screen. It is not yet
-  root-caused: when it fails again, run the iteration probe above on it
-  rather than rerunning the hook.
+- **A flake can be the app's bug: stall the suspect to prove it.**
+  `DiffUITests` "testNextFileAndASwipePageThroughTheFiles" failed once in
+  W2812's full iPhone run (`DiffUITests.swift:59`) and passed 20 of 20 in the
+  iteration probe, idle and with every core busy. Logs from a scratch copy
+  showed the pan's recognizer made on the touch itself; a `usleep(150_000)`
+  where it is made then failed 3 of 3 runs, with the full swipe measured at 31
+  points. So a busy main thread at touch-down drops a person's swipe too. The
+  fix measures from touch-down (Gestures below); the same stall then passed.
+  When a probe will not reproduce a flake, add a short sleep at the step you
+  suspect in a scratch copy rather than iterating longer.
 - **Wait on conditions, never on time.** Wait for an element, a value or a
   count with `waitForExistence` or an `XCTNSPredicateExpectation`, and wait
   for an element to go away the same way (`exists == false`); never assert
