@@ -156,6 +156,45 @@ struct FixtureAPITests {
         #expect(page.nextPage == nil)
     }
 
+    @Test(
+        "each Goals filter's stub list decodes, newest first, with the same counts",
+        arguments: [
+            (Operations.ListMyGoals.Input.Query.FilterPayload.open, ["G93", "G91", "G88"]),
+            (.done, ["G80"]),
+            (.noTarget, ["G93"]),
+        ]
+    )
+    func goalList(filter: Operations.ListMyGoals.Input.Query.FilterPayload, identifiers: [String]) async throws {
+        let api = FixtureAPI(replacing: [Operations.ListMyGoals.id: try FixtureAPI.goalList(filter)]).client
+        let list = try await api.listMyGoals(query: .init(filter: filter)).ok.body.json.data
+
+        #expect(list.goals.map(\.identifier) == identifiers)
+        #expect(list.filter.value1?.rawValue == filter.rawValue)
+        #expect(list.filters == .init(open: 3, done: 1, noTarget: 1))
+        #expect(list.total == identifiers.count)
+        #expect(list.nextPage == nil)
+    }
+
+    @Test("an empty Goals filter has no goals and keeps the other filters' counts")
+    func emptyGoalList() async throws {
+        let api = FixtureAPI(replacing: [Operations.ListMyGoals.id: try FixtureAPI.goalList(.done, empty: true)]).client
+        let list = try await api.listMyGoals(query: .init(filter: .done)).ok.body.json.data
+
+        #expect(list.goals.isEmpty)
+        #expect(list.total == 0)
+        #expect(list.filters == .init(open: 3, done: 0, noTarget: 1))
+    }
+
+    @Test("the stub Goals list has a failed hook, a goal outside every target and two boards")
+    func goalListShapes() async throws {
+        let api = FixtureAPI(replacing: [Operations.ListMyGoals.id: try FixtureAPI.goalList(.open)]).client
+        let goals = try await api.listMyGoals(query: .init(filter: .open)).ok.body.json.data.goals
+
+        #expect(goals.map(\.hookFailed) == [false, true, false])
+        #expect(goals.map { $0.target?.name } == [nil, "1.0 launch", "1.0 launch"])
+        #expect(Set(goals.map(\.board.name)) == ["Mobile", "Platform"])
+    }
+
     @Test("a path answer answers one board's column and leaves another's")
     func pathAnswer() async throws {
         let notFound = Data(#"{"error": "Not Found"}"#.utf8)

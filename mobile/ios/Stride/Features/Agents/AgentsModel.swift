@@ -8,7 +8,8 @@ import StrideKit
 /// shows the cached roster with its fetch time while offline, and replaces
 /// what it shows with each state the `me:agents` channel sends, which is the
 /// API's whole answer, so an agent that claims a task while the tab is open
-/// shows it at once. The Targets side's list is its own `TargetsModel`.
+/// shows it at once. The Targets side's list is its own `TargetsModel`, and
+/// the Goals side's its own `GoalsModel`.
 @MainActor
 @Observable
 final class AgentsModel {
@@ -28,6 +29,10 @@ final class AgentsModel {
 
     /// The Targets side's list, which the switch's Targets segment counts.
     let targets: TargetsModel
+    /// The Goals side's list of every goal, whose open goals the switch's
+    /// Goals segment counts. `goals` is the Agents side's open goals the
+    /// agents work on now.
+    let goalList: GoalsModel
 
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
@@ -47,9 +52,11 @@ final class AgentsModel {
         live: (any LiveUpdating)? = nil,
         connectivity: Connectivity = .system,
         targets: TargetsModel? = nil,
+        goalList: GoalsModel? = nil,
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.targets = targets ?? TargetsModel(api: api, cache: cache, connectivity: connectivity, now: now)
+        self.goalList = goalList ?? GoalsModel(api: api, cache: cache, connectivity: connectivity, now: now)
         self.api = api
         self.cache = cache
         self.live = live
@@ -71,10 +78,13 @@ final class AgentsModel {
         return OfflineBannerContent(fetchedAt: fetchedAt)
     }
 
-    /// The offline banner for the side shown: the targets' on Targets, the
-    /// roster's on the others.
+    /// The offline banner for the side shown: each side's own list's.
     var sideBanner: OfflineBannerContent? {
-        side == .targets ? targets.offlineBanner : offlineBanner
+        switch side {
+        case .agents: offlineBanner
+        case .targets: targets.offlineBanner
+        case .goals: goalList.offlineBanner
+        }
     }
 
     var state: AgentsState {
@@ -100,16 +110,14 @@ final class AgentsModel {
     /// "Goals · 1 open", above the open goals.
     var goalsHeading: LocalizedStringResource { .goalsOpenCount(count: goals.count) }
 
-    /// The count a side's segment shows: the targets on Targets, the open
-    /// goals on Goals and none on Agents. Until W2810 lists every goal on the
-    /// Goals side, Goals counts the open goals the agents work on, so it may
-    /// count fewer than that side will show; W2810 makes it follow the side's
-    /// own list.
+    /// The count a side's segment shows: the targets on Targets, the Goals
+    /// list's open goals on Goals, as its default filter shows, and none on
+    /// Agents.
     func count(for side: AgentsSide) -> Int? {
         switch side {
         case .agents: nil
         case .targets: targets.count
-        case .goals: hasAnswer ? goals.count : nil
+        case .goals: goalList.count
         }
     }
 
@@ -136,22 +144,23 @@ final class AgentsModel {
         await keep(roster, since: epoch)
     }
 
-    /// A pull to refresh: asks again for the side shown, the targets on
-    /// Targets and the roster on the others.
+    /// A pull to refresh: asks again for the side shown's own list.
     func refresh() async {
         switch side {
+        case .agents: await load()
         case .targets: await targets.load()
-        case .agents, .goals: await load()
+        case .goals: await goalList.load()
         }
     }
 
-    /// Follows the live roster and the connection, the targets' too, until
-    /// the caller stops.
+    /// Follows the live roster and the connection, the targets' and the
+    /// Goals list's too, until the caller stops.
     func observe() async {
         await withDiscardingTaskGroup { group in
             group.addTask { await self.followLive() }
             group.addTask { await self.followConnectivity() }
             group.addTask { await self.targets.observe() }
+            group.addTask { await self.goalList.observe() }
         }
     }
 
@@ -166,6 +175,7 @@ final class AgentsModel {
         lastLoadFailed = false
         hasAnswer = false
         targets.forget()
+        goalList.forget()
     }
 
     // MARK: Following

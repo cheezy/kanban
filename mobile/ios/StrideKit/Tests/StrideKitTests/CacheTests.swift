@@ -101,6 +101,25 @@ struct CacheTests {
         #expect(CacheKind.goal.store == .whileUnlocked)
     }
 
+    @Test("stores each Goals filter's first page apart, kept only while unlocked")
+    func goals() async throws {
+        let cache = makeCache()
+        let open = try await api.listMyGoals(query: .init(filter: .open)).ok.body.json.data
+        let done = try FixtureAPI.goalList(.done)
+        let doneAPI = FixtureAPI(replacing: [Operations.ListMyGoals.id: done]).client
+        let doneList = try await doneAPI.listMyGoals(query: .init(filter: .done)).ok.body.json.data
+
+        try await cache.store(open, for: .goals(filter: .open), since: cache.epoch)
+        try await cache.store(doneList, for: .goals(filter: .done), since: cache.epoch)
+
+        #expect(try await cache.cached(.goals(filter: .open))?.value == open)
+        #expect(try await cache.cached(.goals(filter: .done))?.value == doneList)
+        #expect(try await cache.cached(.goals(filter: .noTarget)) == nil)
+        #expect(open != doneList)
+        #expect(CacheKind.goals.limit == nil)
+        #expect(CacheKind.goals.store == .whileUnlocked)
+    }
+
     @Test("a newer response replaces the older one, with its own fetch time")
     func replaces() async throws {
         let cache = makeCache()

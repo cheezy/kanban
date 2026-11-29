@@ -45,7 +45,7 @@ final class AgentsUITests: XCTestCase {
         let app = openAgents()
 
         XCTAssertTrue(side(app, "Agents").isSelected, "Agents is not the chosen side")
-        XCTAssertEqual(side(app, "Goals").value as? String, "1")
+        XCTAssertEqual(side(app, "Goals").value as? String, "3")
         XCTAssertEqual(side(app, "Targets").value as? String, "2")
 
         side(app, "Targets").tap()
@@ -54,7 +54,7 @@ final class AgentsUITests: XCTestCase {
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
 
         side(app, "Goals").tap()
-        XCTAssertTrue(app.staticTexts["agents-goals"].waitForExistence(timeout: 5), "Goals did not open")
+        XCTAssertTrue(app.descendants(matching: .any)["goals-rows"].waitForExistence(timeout: 5), "Goals did not open")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
 
         side(app, "Agents").tap()

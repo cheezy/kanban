@@ -1738,12 +1738,6 @@ msgstr "还没有智能体。智能体在你的看板上认领任务后会显示
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "agents_goals_later"
-msgid "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
-msgstr "所有目标将在下一版应用中在这里打开。智能体正在处理的目标在“智能体”下。"
-
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "agents_live"
 msgid "Live"
 msgstr "实时"
@@ -1909,3 +1903,33 @@ msgstr "已在%{column}列中%{time}"
 msgctxt "goal_title"
 msgid "Goal"
 msgstr "目标"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_empty"
+msgid "No goals match this filter."
+msgstr "没有符合此筛选条件的目标。"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_filter_label"
+msgid "Filter goals"
+msgstr "筛选目标"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_filter_open"
+msgid "Open"
+msgstr "开放"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_loading"
+msgid "Loading goals"
+msgstr "正在加载目标"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_no_target"
+msgid "No target"
+msgstr "无交付目标"

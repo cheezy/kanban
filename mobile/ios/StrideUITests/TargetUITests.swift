@@ -98,7 +98,7 @@ final class TargetUITests: XCTestCase {
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
 
         app.buttons["target-show-goals"].tap()
-        XCTAssertTrue(app.staticTexts["agents-goals"].waitForExistence(timeout: 10), "Show Goals did not open Goals")
+        XCTAssertTrue(app.descendants(matching: .any)["goals-rows"].waitForExistence(timeout: 10), "Show Goals did not open Goals")
         XCTAssertFalse(app.staticTexts["target-not-owner"].exists, "the owner-only line stays")
     }
 

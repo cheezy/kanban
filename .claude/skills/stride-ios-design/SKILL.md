@@ -143,7 +143,11 @@ same task that teaches it.
 - `CountSegmentBar` stacks each chip's count under its label from
   `stacksFrom`: the accessibility sizes for the Now filter's three chips,
   `.xLarge` for the Boards bar's five, which clipped "Backlog" on an iPhone 18
-  Pro at the audit's larger sizes (W2803).
+  Pro at the audit's larger sizes (W2803). Once stacked, a segment's label wraps instead of
+  shrinking, so a longer label keeps its size (W2810). The Goals filter's
+  German "Keine Zielvorgabe" still fails the audit's "Text clipped" on the
+  iPhone 18 Pro though it shows whole, so `GoalsUITests` ignores that issue
+  on `goals-filter-label` alone (`isGoalsFilterLabelClipped`).
 - The design's `.toast` puts its Next action in `stride-orange` on `ink`,
   which falls to about 2.6:1 on the dark theme's light ink. The app and the
   artboard use `surface`, semibold and underlined, and
@@ -216,5 +220,11 @@ same task that teaches it.
   as-built note lists them, with what the artboard lacks: the board after
   the identifier, "Part of" the target, an empty column's own line, Done's
   "N archived" and the gone state.
+- Goals (W2810) departs from `Goals.dc.html` where the contract decides: the
+  note under the bar says only what waits on the person and what is in
+  progress, as the Target screen's goal row does; the board and target share
+  the note's line ("Mobile · No target"); a done goal has no "Done 12 Nov"
+  date, since `/api/me/goals` has none; and Show more appears when a filter
+  has another page. The artboard's as-built note lists them.
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.

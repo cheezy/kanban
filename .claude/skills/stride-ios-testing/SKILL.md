@@ -298,3 +298,75 @@ same task that teaches it.
   removing forget's session bump, since forget also moves the counters and
   only an in-flight Show more depends on the session. A same-column race and
   a Show more held across a sign-out now cover them.
+- Fewer guards need fewer race tests. W2810's `GoalsModel` has no session
+  counter: `forget()` takes a fresh request number and marks every filter as
+  showing it, so that one guard drops an answer or a Show more page from
+  before a sign-out, and each guard left has a race test where only it fails.
+  The review still found no test holding a Show more across a sign-out
+  (`pageAfterSignOutDropped`, added in W2810): list each guard's races
+  (reload, other filter, sign-out) for `load` and `loadMore` both.
+- A changed assertion needs a break-it like a new one. When no plausible
+  break can fail it, because the state it checks is already the default (an
+  empty roster on a fresh model), give the test a state that can fail it
+  first: W2810's `AgentsModelTests.empty()` now loads a full roster before the
+  empty one, so keeping stale goals fails it.
+- A test that calls the code it claims to test (`router.push(row.route)`,
+  then checks `router.paths`) only restates itself. Assert what the model
+  hands the view (`row.route`) and leave the tap to a UI test (W2810).
+- `FixtureAPI(answeringPath:)` runs after `hold:` and the offline check, so a
+  test that records the asks there counts only the answered ones, keyed by the
+  path's query items (`GoalsModelTests.key(of:)`, W2810).
+- A screen's list inside the tab's scroll view, such as the Goals list, is an
+  eager `VStack`, as the other status lists are: in a `LazyVStack` the audit's
+  larger text pushed the third row off the screen, the list let go of it, and
+  the audit failed its mono identifier and fraction as "Dynamic Type font
+  sizes are partially unsupported" (W2810). Only the Now, Review and Boards
+  card lists stay lazy, with the `isOnLazyCard` filter.
+
+## Flaky UI tests and audit misjudgements: what others do
+
+The user asked on 2026-11-29 (W2810) for a web search on the UI-test reruns
+that keep costing time. What held up, and how it applies here:
+
+- **Prove a misjudgement from the screenshot before filtering it.** Apple's
+  forums have reports like ours with no answer from Apple: a `Text` that
+  wraps on an iPhone still fails "Dynamic Type font sizes are unsupported"
+  on an iPad, with the recording showing no clipping
+  (developer.apple.com/forums/thread/758261). Every failed audit in an
+  xcresult keeps an app screenshot and an element screenshot:
+  `xcrun xcresulttool export attachments --path <run>.xcresult --output-path
+  <dir>`, then read `manifest.json` for the test's `App Screenshot` and
+  `Element Screenshot` files and look at them. W2810 settled the Goals
+  filter's "Text clipped" in one look this way, instead of another layout
+  attempt.
+- **Filter by element and issue type, never by type alone.** WWDC23's
+  "Perform accessibility audits for your app" (session 10035) filters on the
+  element and the audit type together, and others warn that a broad filter
+  hides the next real regression. Ours already do this; keep each one to an
+  identifier and one audit type, with the measured evidence in its comment.
+  Never ignore an issue that has no element, apart from the documented form
+  sheet one.
+- **Audit only a settled screen.** The audit reads only what is on screen
+  when it is called, so call it after the screen's last change, as the
+  relaunch-per-appearance rule does. A lazy list is not settled under the
+  audit: its larger text lets go of rows (see the W2810 note above).
+- **Find a flake in one run, not across sweeps.** To learn whether a
+  failure is a flake, run that one test repeatedly on one simulator:
+  `xcodebuild test-without-building ... -only-testing:<test>
+  -test-iterations 10 -run-tests-until-failure
+  -test-repetition-relaunch-enabled YES`. A report on Apple's forums says
+  Xcode 26.2 did not retry UI tests with `test-without-building`, so check
+  the iteration count in the log rather than trusting the flag. Never call a
+  test fixed because `-retry-tests-on-failure` passes it on a second try:
+  root-cause it, as the user asks.
+- **Wait on conditions, never on time.** Wait for an element, a value or a
+  count with `waitForExistence` or an `XCTNSPredicateExpectation`, and wait
+  for an element to go away the same way (`exists == false`); never assert
+  right after a tap that starts an animation. `GoalsUITests.waitForRows` is
+  the pattern.
+- **Animations (not adopted).** Some teams turn UIKit animations off with a
+  launch argument (`UIView.setAnimationsEnabled(false)`), which may not reach
+  SwiftUI; others speed them up with the window's `layer.speed`, warning
+  that turning them off changes callback timing and hides bugs
+  (jessesquires.com, 2021). Neither is tried here; try `layer.speed` behind a
+  debug launch argument only if a test keeps failing on an animation.

@@ -265,14 +265,15 @@ struct TargetsModelTests {
 
         await agents.targets.load()
         await agents.load()
-        #expect(AgentsSide.allCases.map(agents.count(for:)) == [nil, 2, 1])
+        #expect(AgentsSide.allCases.map(agents.count(for:)) == [nil, 2, nil])
 
         // The roster could not be fetched, but the targets were.
         #expect(agents.sideBanner == OfflineBannerContent(fetchedAt: Self.fetched))
         agents.side = .targets
         #expect(agents.sideBanner == nil)
+        // The Goals side has its own list, not asked for here.
         agents.side = .goals
-        #expect(agents.sideBanner == OfflineBannerContent(fetchedAt: Self.fetched))
+        #expect(agents.sideBanner == nil)
         withExtendedLifetime(container) {}
     }
 

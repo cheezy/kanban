@@ -152,16 +152,25 @@ struct AgentsModelTests {
         #expect(router.paths[.agents] == [.goal(4790)])
     }
 
-    @Test("no agents shows the empty state")
-    func empty() async {
-        let data = Data(#"{"data": {"agents": [], "goals": []}}"#.utf8)
-        let model = AgentsModel(api: Self.api(data))
+    @Test("no agents shows the empty state, dropping the goals an earlier roster showed")
+    func empty() async throws {
+        let full = try Self.data()
+        let none = Data(#"{"data": {"agents": [], "goals": []}}"#.utf8)
+        let emptied = OSAllocatedUnfairLock(initialState: false)
+        let api = FixtureAPI(answering: { id in
+            guard id == Operations.ListMyAgents.id else { return nil }
+            return emptied.withLock { $0 } ? none : full
+        }).client
+        let model = AgentsModel(api: api)
+        await model.load()
+        #expect(model.goals.isEmpty == false)
+        emptied.withLock { $0 = true }
 
         await model.load()
 
         #expect(model.state == .empty)
         #expect(model.busyCount == 0)
-        #expect(model.count(for: .goals) == 0)
+        #expect(model.goals.isEmpty)
         #expect(model.showsWorkingNow == false)
         #expect(model.showsGoals == false)
     }
@@ -187,9 +196,11 @@ struct AgentsModelTests {
         #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, nil, nil])
 
         await model.load()
-        #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, nil, 1])
+        #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, nil, nil])
         await model.targets.load()
-        #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, 2, 1])
+        #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, 2, nil])
+        await model.goalList.load()
+        #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, 2, 14])
         #expect(AgentsSide.allCases.map { $0.label.resolved(in: Self.english) } == ["Agents", "Targets", "Goals"])
 
         model.side = .targets

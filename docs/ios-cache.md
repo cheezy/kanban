@@ -28,8 +28,9 @@ the type it decodes to:
 | `.targets` | `GET /api/me/targets`, in the server's order | one |
 | `.target(id:)` | `GET /api/me/targets/{id}`, forgotten after a 404 | the last 20 opened (`Cache.openedLimit`) |
 | `.goal(id:)` | `GET /api/me/goals/{id}`, forgotten after a 404 | the last 20 opened (`Cache.openedLimit`) |
+| `.goals(filter:)` | the first page of `GET /api/me/goals` for one filter of the Goals list | one for each of the three filters |
 
-The other kinds section 11 lists, such as every goal, are added
+The other kinds section 11 lists are added
 with the screens that show them. Add each to
 `CacheKind` with its limit and its store, and a `CacheKey` for it.
 

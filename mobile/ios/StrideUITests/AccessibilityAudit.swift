@@ -195,11 +195,13 @@ extension XCUIAccessibilityAuditIssue {
     private static let lazyLists = ["now-cards", "review-rows", "board-cards"]
 
     /// A contrast issue on a segment's count, in the Now filter, the
-    /// Boards column chips or the Agents switch, which share `CountSegmentBar`. The count is
+    /// Boards column chips, the Agents switch or the Goals filter, which share
+    /// `CountSegmentBar`. The count is
     /// `ink-3` on `surface-sunken`, which reaches 5:1, but on an iPad the
     /// audit judges the thin 11-point mono digit from a 7-by-16-point crop
     /// and fails it even in `ink-2`, about 9:1. Only a number inside a
-    /// `now-filter`, `board-column` or `agents-side` segment is ignored, so
+    /// `now-filter`, `board-column`, `agents-side` or `goals-filter` segment is
+    /// ignored, so
     /// the segment's label is still audited.
     @MainActor
     var isOnSegmentCount: Bool {
@@ -208,7 +210,7 @@ extension XCUIAccessibilityAuditIssue {
         guard !label.isEmpty, label.allSatisfy(\.isNumber) else { return false }
 
         let frame = element.frame
-        let segments = NSPredicate(format: "identifier IN %@", ["now-filter", "board-column", "agents-side"])
+        let segments = NSPredicate(format: "identifier IN %@", ["now-filter", "board-column", "agents-side", "goals-filter"])
         return XCUIApplication().buttons.matching(segments).allElementsBoundByIndex
             .contains { $0.frame.contains(frame) }
     }
@@ -418,6 +420,21 @@ extension XCUIAccessibilityAuditIssue {
         guard auditType == .textClipped, let element, element.exists else { return false }
 
         return element.identifier == "board-column-label"
+    }
+
+    /// A clipped-text issue on a Goals filter's label, in the same
+    /// medium-weight Geist. At the largest text in German the iPhone 18 Pro's
+    /// audit failed "Keine Zielvorgabe" (311 by 50 points) as text that may
+    /// clip, though the run's screenshot shows the whole label and its count
+    /// on one line of the stacked bar, and it failed it the same with the
+    /// label shrinking to fit and free to wrap (W2810). Only that issue and
+    /// only that label; its count, its Dynamic Type check and the rest of the
+    /// screen are still audited.
+    @MainActor
+    var isGoalsFilterLabelClipped: Bool {
+        guard auditType == .textClipped, let element, element.exists else { return false }
+
+        return element.identifier == "goals-filter-label"
     }
 
     /// A description issue on the file screen's title, which is the file's

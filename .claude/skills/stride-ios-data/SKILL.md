@@ -145,6 +145,10 @@ same task that teaches it.
   from a main-actor model is: no re-forget after a store is needed there. An
   actor runs its jobs by priority, not strictly in the order sent, so calls
   from tasks of different priorities need a re-check after the store.
+- A model that keeps several lists apart (the Goals filters) keeps its
+  in-flight state apart too: one `isLoadingMore` for every filter let a slow
+  Show more on Open hold up Show more on Done. `GoalsModel.loadingMore` is a
+  set of filters, and `isLoadingMore` reads the chosen one's (W2810).
 
 ## Live updates
 

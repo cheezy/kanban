@@ -1777,12 +1777,6 @@ msgstr "Noch keine Agenten. Ein Agent erscheint hier, sobald er eine Aufgabe auf
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "agents_goals_later"
-msgid "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
-msgstr "Alle Ziele öffnen sich hier in der nächsten Version der App. Die Ziele, an denen Ihre Agenten gerade arbeiten, stehen unter Agenten."
-
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "agents_live"
 msgid "Live"
 msgstr "Live"
@@ -1948,3 +1942,33 @@ msgstr "Spalte %{column}, seit %{time}"
 msgctxt "goal_title"
 msgid "Goal"
 msgstr "Ziel"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_empty"
+msgid "No goals match this filter."
+msgstr "Keine Ziele passen zu diesem Filter."
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_filter_label"
+msgid "Filter goals"
+msgstr "Ziele filtern"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_filter_open"
+msgid "Open"
+msgstr "Offen"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_loading"
+msgid "Loading goals"
+msgstr "Ziele werden geladen"
+
+#: lib/kanban/mobile/strings/goals_list_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goals_no_target"
+msgid "No target"
+msgstr "Keine Zielvorgabe"

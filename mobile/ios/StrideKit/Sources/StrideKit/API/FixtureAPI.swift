@@ -324,6 +324,65 @@ public struct FixtureAPI: ClientTransport {
         }
     }
 
+    /// The body of `listMyGoals` for one filter of the Goals list, as stub
+    /// mode shows it: three open goals across two boards, one with a failed
+    /// hook and one outside every target, newest first, and one done goal.
+    /// With `empty` the filter matches nothing, though the other filters'
+    /// counts stay.
+    public static func goalList(
+        _ filter: Operations.ListMyGoals.Input.Query.FilterPayload,
+        empty: Bool = false
+    ) throws -> Data {
+        let tidy = listedGoal(4810, "G93", "Tidy the onboarding copy", "open", board: (12, "Mobile"), target: nil, counts: (4, 0, 0, 0, 0))
+        let runners = listedGoal(4800, "G91", "Move CI to the new runners", "in_progress", board: (14, "Platform"), target: (3, "1.0 launch"), counts: (6, 2, 1, 0, 1), hookFailed: true)
+        let ship = listedGoal(4790, "G88", "Ship the Stride app", "in_progress", board: (12, "Mobile"), target: (3, "1.0 launch"), counts: (9, 4, 2, 1, 0), waitingOnYou: 1)
+        let queue = listedGoal(4700, "G80", "Add the review queue", "completed", board: (12, "Mobile"), target: (3, "1.0 launch"), counts: (7, 7, 0, 0, 0))
+        let goals: [[String: Any]] = switch filter {
+        case .open: [tidy, runners, ship]
+        case .done: [queue]
+        case .noTarget: [tidy]
+        }
+        let counts = empty
+            ? ["open": filter == .open ? 0 : 3, "done": filter == .done ? 0 : 1, "no_target": filter == .noTarget ? 0 : 1]
+            : ["open": 3, "done": 1, "no_target": 1]
+        let shown = empty ? [] : goals
+        let data: [String: Any] = [
+            "goals": shown,
+            "filter": filter.rawValue,
+            "filters": counts,
+            "page": 1,
+            "per_page": 100,
+            "total": shown.count,
+            "next_page": NSNull(),
+        ]
+        return try JSONSerialization.data(withJSONObject: ["data": data])
+    }
+
+    /// One goal of `listMyGoals`.
+    private static func listedGoal(
+        _ id: Int,
+        _ identifier: String,
+        _ title: String,
+        _ status: String,
+        board: (id: Int, name: String),
+        target: (id: Int, name: String)?,
+        counts: (total: Int, completed: Int, doing: Int, review: Int, blocked: Int),
+        waitingOnYou: Int = 0,
+        hookFailed: Bool = false
+    ) -> [String: Any] {
+        [
+            "id": id,
+            "identifier": identifier,
+            "title": title,
+            "status": status,
+            "board": ["id": board.id, "name": board.name],
+            "target": target.map { ["id": $0.id, "name": $0.name] as [String: Any] } ?? NSNull(),
+            "counts": ["total": counts.total, "completed": counts.completed, "doing": counts.doing, "review": counts.review, "blocked": counts.blocked],
+            "waiting_on_you": waitingOnYou,
+            "hook_failed": hookFailed,
+        ]
+    }
+
     /// One task of `getMyGoal`'s groups.
     private static func goalTask(
         _ id: Int,

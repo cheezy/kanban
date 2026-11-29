@@ -89,7 +89,7 @@ defmodule Kanban.Mobile.StringsTest do
     capture_saved capture_forbidden capture_board_gone capture_no_backlog capture_backlog_full
     capture_plan_required capture_failed
     agents_live agents_side_agents agents_side_targets agents_side_goals agents_working_now
-    agents_loading agents_empty agents_goals_later agent_chip_doing
+    agents_loading agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity
     targets_due targets_due_estimate targets_owner_only targets_footer targets_status_unknown
@@ -97,6 +97,7 @@ defmodule Kanban.Mobile.StringsTest do
     target_loading target_risk_heading target_work_done target_estimated_finish
     target_footer target_show_goals
     goal_loading goal_gone goal_part_of goal_task_in_column
+    goals_filter_label goals_no_target goals_loading goals_empty
   )
 
   @plural_forms %{
@@ -204,7 +205,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 271
+      assert length(pot_keys(:string)) == 275
       assert length(pot_keys(:plural)) == 39
 
       for {locale, strings} <- built do
@@ -238,7 +239,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 44, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 45, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

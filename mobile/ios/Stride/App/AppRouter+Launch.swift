@@ -9,8 +9,9 @@ extension AppRouter {
     /// (`StubLargeReview`), a task to open once signed in (`StubOpenTask`),
     /// an empty column or a board that goes (`StubBoards`), a target to open
     /// in each of its states (`StubTarget`), a goal to open in each of its
-    /// states (`StubGoal`) and the New task sheet offline or
-    /// with its title refused (`StubCapture`).
+    /// states (`StubGoal`), the Goals list's filters, or every one empty
+    /// (`StubGoals`), and the New task sheet offline or with its title refused
+    /// (`StubCapture`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -35,11 +36,13 @@ extension AppRouter {
             let captureAnswer = StubCapture.pathAnswer(arguments: arguments)
             let targetAnswer = StubTarget.pathAnswer(arguments: arguments)
             let goalAnswer = StubGoal.pathAnswer(arguments: arguments)
+            let goalsAnswer = StubGoals.pathAnswer(arguments: arguments)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
                 answeringPath: { id, path in
                     boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path) ?? goalAnswer(id, path)
+                        ?? goalsAnswer(id, path)
                 }
             )
             let router = AppRouter(

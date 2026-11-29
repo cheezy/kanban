@@ -11,44 +11,13 @@ struct TargetGoalRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            title
+            GoalRowTitle(row: row)
             ProgressBar(counts: row.card.progress)
             meta
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-    }
-
-    /// The identifier, the title and the pill or fraction on one line, or one
-    /// over the other at the accessibility sizes, so a long title never
-    /// squeezes the pill.
-    private var title: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-
-        return layout {
-            Text(verbatim: row.card.identifier)
-                .textStyle(.code)
-                .foregroundStyle(ColorToken.ink3.color)
-            Text(verbatim: row.card.title)
-                .textStyle(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundStyle(ColorToken.ink.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? nil : .infinity, alignment: .leading)
-            if let badge = row.badge {
-                StatusPill(badge.label, tone: badge.tone)
-                    .accessibilityIdentifier("target-goal-badge")
-            } else {
-                // The bar reads the counts in full, so VoiceOver skips the fraction.
-                Text(verbatim: row.fraction(in: locale))
-                    .textStyle(.code)
-                    .foregroundStyle(ColorToken.ink2.color)
-                    .accessibilityHidden(true)
-            }
-        }
     }
 
     /// The note and the board on one line, or one over the other at the

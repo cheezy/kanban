@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The design's segmented control (`.seg`), each segment with its count where
-/// it has one: the Now filter and the Boards column chips. The segments stack
+/// it has one: the Now filter, the Boards column chips, the capture sheet's
+/// picker, the Agents switch and the Goals filter. The segments stack
 /// from `stacksFrom`, the accessibility text sizes unless a screen with more
 /// segments than fit side by side at larger text asks for a smaller size.
 /// Each screen passes the identifiers its UI
@@ -19,8 +20,11 @@ struct CountSegmentBar<Item: Hashable & Identifiable>: View {
     let labelIdentifier: String
     var stacksFrom: DynamicTypeSize = .accessibility1
 
+    /// Each segment has the bar's whole width, one under another.
+    private var isStacked: Bool { dynamicTypeSize >= stacksFrom }
+
     var body: some View {
-        let layout = dynamicTypeSize >= stacksFrom
+        let layout = isStacked
             ? AnyLayout(VStackLayout(spacing: 2))
             : AnyLayout(HStackLayout(spacing: 2))
         let outer = RoundedRectangle(cornerRadius: DesignTokens.Radius.lg)
@@ -50,15 +54,19 @@ struct CountSegmentBar<Item: Hashable & Identifiable>: View {
                     .foregroundStyle((isSelected ? ColorToken.ink : ColorToken.ink2).color)
                     // The UI tests' audit filter finds the label by this.
                     .accessibilityIdentifier(labelIdentifier)
+                    // A stacked segment's label wraps rather than shrinking:
+                    // German "Keine Zielvorgabe" and its count overran an
+                    // iPhone 18 Pro's width at the largest text (W2810).
+                    .fixedSize(horizontal: false, vertical: isStacked)
                 if let number {
                     Text(number, format: .number)
                         .textStyle(.code)
                         .foregroundStyle(ColorToken.ink3.color)
                 }
             }
-            // lesson-ok: the Now filter's layout; the bar stacks its counts instead (stacksFrom)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            // lesson-ok: side by side the labels keep to one line and the bar stacks from stacksFrom instead
+            .lineLimit(isStacked ? nil : 1)
+            .minimumScaleFactor(isStacked ? 1 : 0.8)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background {

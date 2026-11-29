@@ -18,7 +18,7 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
   end
 
   # The screen: the live marker, the switch, the list's heading and count,
-  # and the loading, empty and later states (Targets is in
+  # and the loading and empty states (Targets is in
   # `Kanban.Mobile.Strings.TargetsMsgids`).
   defp agents_screen_msgids do
     [
@@ -38,11 +38,6 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
         "mobile",
         "agents_empty",
         "No agents yet. An agent shows here once it claims a task on one of your boards."
-      ),
-      dpgettext_noop(
-        "mobile",
-        "agents_goals_later",
-        "Every goal opens here in the next version of the app. The goals your agents work on now are under Agents."
       )
     ]
   end

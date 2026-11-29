@@ -105,3 +105,11 @@ extension CacheKey where Value == Components.Schemas.MeColumnPage {
         Self(kind: .boardColumn, itemID: "\(boardID)/\(column)")
     }
 }
+
+extension CacheKey where Value == Components.Schemas.MeGoalList {
+    /// The first page of one filter of the Goals list, newest first, with
+    /// every filter's count, from `GET /api/me/goals`.
+    public static func goals(filter: Operations.ListMyGoals.Input.Query.FilterPayload) -> Self {
+        Self(kind: .goals, itemID: filter.rawValue)
+    }
+}

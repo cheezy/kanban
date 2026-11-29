@@ -232,7 +232,7 @@ final class AppRouter {
     }
 
     /// Asks the server for the person's name, how much waits on them, the
-    /// reviews in their queue, their boards, their agents and targets, and
+    /// reviews in their queue, their boards, their agents, targets and goals, and
     /// connects the live updates again so each channel sends its full state. A
     /// failed answer leaves what the shell already shows.
     func refresh() async {
@@ -245,11 +245,13 @@ final class AppRouter {
         async let boardList: Void = boards.load()
         async let roster: Void = agents.load()
         async let targetList: Void = agents.targets.load()
+        async let goalList: Void = agents.goalList.load()
         await now.load()
         await queue
         await boardList
         await roster
         await targetList
+        await goalList
         let person = await me
         guard asked == session else { return }
 
