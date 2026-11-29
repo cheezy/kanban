@@ -367,6 +367,16 @@ extension LocalizedStringResource {
         LocalizedStringResource("targets_at_risk_count", defaultValue: "Targets · \(count, specifier: "%lld") at risk", table: "Localizable", bundle: .main)
     }
 
+    /// "Due {date}"
+    static func targetsDue(date: String) -> LocalizedStringResource {
+        LocalizedStringResource("targets_due", defaultValue: "Due \(date)", table: "Localizable", bundle: .main)
+    }
+
+    /// "Due {date} · est. {estimate}"
+    static func targetsDueEstimate(date: String, estimate: String) -> LocalizedStringResource {
+        LocalizedStringResource("targets_due_estimate", defaultValue: "Due \(date) · est. \(estimate)", table: "Localizable", bundle: .main)
+    }
+
     /// "{section} failed"
     static func verdictFailed(section: String) -> LocalizedStringResource {
         LocalizedStringResource("verdict_failed", defaultValue: "\(section) failed", table: "Localizable", bundle: .main)

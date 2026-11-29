@@ -8,7 +8,7 @@ import StrideKit
 /// shows the cached roster with its fetch time while offline, and replaces
 /// what it shows with each state the `me:agents` channel sends, which is the
 /// API's whole answer, so an agent that claims a task while the tab is open
-/// shows it at once.
+/// shows it at once. The Targets side's list is its own `TargetsModel`.
 @MainActor
 @Observable
 final class AgentsModel {
@@ -25,6 +25,9 @@ final class AgentsModel {
     /// The last request failed, so what shows may be out of date.
     private(set) var lastLoadFailed = false
     private(set) var hasAnswer = false
+
+    /// The Targets side's list, which the switch's Targets segment counts.
+    let targets: TargetsModel
 
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
@@ -43,8 +46,10 @@ final class AgentsModel {
         cache: Cache? = nil,
         live: (any LiveUpdating)? = nil,
         connectivity: Connectivity = .system,
+        targets: TargetsModel? = nil,
         now: @escaping @Sendable () -> Date = { .now }
     ) {
+        self.targets = targets ?? TargetsModel(api: api, cache: cache, connectivity: connectivity, now: now)
         self.api = api
         self.cache = cache
         self.live = live
@@ -64,6 +69,12 @@ final class AgentsModel {
         guard isOffline, let fetchedAt else { return nil }
 
         return OfflineBannerContent(fetchedAt: fetchedAt)
+    }
+
+    /// The offline banner for the side shown: the targets' on Targets, the
+    /// roster's on the others.
+    var sideBanner: OfflineBannerContent? {
+        side == .targets ? targets.offlineBanner : offlineBanner
     }
 
     var state: AgentsState {
@@ -89,12 +100,17 @@ final class AgentsModel {
     /// "Goals · 1 open", above the open goals.
     var goalsHeading: LocalizedStringResource { .goalsOpenCount(count: goals.count) }
 
-    /// The count a side's segment shows: the open goals on Goals, none yet on
-    /// the others. Until W2810 lists every goal on the Goals side, this is
-    /// the open goals the agents work on, so it may count fewer than that
-    /// side will show; W2810 makes it follow the side's own list.
+    /// The count a side's segment shows: the targets on Targets, the open
+    /// goals on Goals and none on Agents. Until W2810 lists every goal on the
+    /// Goals side, Goals counts the open goals the agents work on, so it may
+    /// count fewer than that side will show; W2810 makes it follow the side's
+    /// own list.
     func count(for side: AgentsSide) -> Int? {
-        side == .goals && hasAnswer ? goals.count : nil
+        switch side {
+        case .agents: nil
+        case .targets: targets.count
+        case .goals: hasAnswer ? goals.count : nil
+        }
     }
 
     // MARK: Loading
@@ -120,11 +136,22 @@ final class AgentsModel {
         await keep(roster, since: epoch)
     }
 
-    /// Follows the live roster and the connection until the caller stops.
+    /// A pull to refresh: asks again for the side shown, the targets on
+    /// Targets and the roster on the others.
+    func refresh() async {
+        switch side {
+        case .targets: await targets.load()
+        case .agents, .goals: await load()
+        }
+    }
+
+    /// Follows the live roster and the connection, the targets' too, until
+    /// the caller stops.
     func observe() async {
         await withDiscardingTaskGroup { group in
             group.addTask { await self.followLive() }
             group.addTask { await self.followConnectivity() }
+            group.addTask { await self.targets.observe() }
         }
     }
 
@@ -138,6 +165,7 @@ final class AgentsModel {
         fetchedAt = nil
         lastLoadFailed = false
         hasAnswer = false
+        targets.forget()
     }
 
     // MARK: Following

@@ -180,7 +180,7 @@ struct AgentsModelTests {
         #expect(model.showsGoals)
     }
 
-    @Test("the switch starts on Agents, counts the open goals, and a sign-out puts it back")
+    @Test("the switch starts on Agents, counts the targets and the open goals, and a sign-out puts it back")
     func switchSides() async {
         let model = AgentsModel(api: FixtureAPI().client)
         #expect(model.side == .agents)
@@ -188,6 +188,8 @@ struct AgentsModelTests {
 
         await model.load()
         #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, nil, 1])
+        await model.targets.load()
+        #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, 2, 1])
         #expect(AgentsSide.allCases.map { $0.label.resolved(in: Self.english) } == ["Agents", "Targets", "Goals"])
 
         model.side = .targets
@@ -197,6 +199,7 @@ struct AgentsModelTests {
 
         model.forget()
         #expect(model.side == .agents)
+        #expect(AgentsSide.allCases.map(model.count(for:)) == [nil, nil, nil])
     }
 
     @Test("a live update moves an agent to Idle")

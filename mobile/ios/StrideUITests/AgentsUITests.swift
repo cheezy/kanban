@@ -37,18 +37,19 @@ final class AgentsUITests: XCTestCase {
         }
     }
 
-    /// The switch opens Targets and Goals, each saying where it is for now
-    /// and each audited, with the open goals counted on Goals, and comes
-    /// back to the agents.
+    /// The switch opens Targets and Goals, each audited, with the targets
+    /// counted on Targets and the open goals on Goals, and comes back to the
+    /// agents.
     @MainActor
     func testTheSwitchOpensTargetsAndGoals() throws {
         let app = openAgents()
 
         XCTAssertTrue(side(app, "Agents").isSelected, "Agents is not the chosen side")
         XCTAssertEqual(side(app, "Goals").value as? String, "1")
+        XCTAssertEqual(side(app, "Targets").value as? String, "2")
 
         side(app, "Targets").tap()
-        XCTAssertTrue(app.staticTexts["agents-targets"].waitForExistence(timeout: 5), "Targets did not open")
+        XCTAssertTrue(app.descendants(matching: .any)["targets-rows"].waitForExistence(timeout: 5), "Targets did not open")
         XCTAssertFalse(app.descendants(matching: .any)["agent-row"].exists, "the agents still show on Targets")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
 
@@ -61,6 +62,88 @@ final class AgentsUITests: XCTestCase {
             app.descendants(matching: .any)["agent-row"].firstMatch.waitForExistence(timeout: 5),
             "the agents did not come back"
         )
+    }
+
+    /// Targets shows a tile per status, each target with its pill, dates
+    /// and counts, and the owner-only line on the target the person does
+    /// not own; the audit passes in both appearances. Only the owned target
+    /// opens, pushed on the Agents tab with a way back.
+    @MainActor
+    func testTargetsShowEachTargetAndOnlyTheOwnedOneOpens() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        var app = XCUIApplication()
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            app = openTargets()
+
+            // The label style sets the heading in capitals.
+            XCTAssertEqual(app.staticTexts["targets-heading"].label, "TARGETS · 1 AT RISK")
+            let tiles = app.descendants(matching: .any).matching(identifier: "targets-tile")
+            XCTAssertEqual(tiles.count, 4)
+            let onTrack = tiles.element(boundBy: 0).label
+            XCTAssertTrue(onTrack.hasPrefix("1") && onTrack.contains("On-track"), "the first tile: \(onTrack)")
+            let atRisk = tiles.element(boundBy: 1).label
+            XCTAssertTrue(atRisk.hasPrefix("1") && atRisk.contains("At-risk"), "the second tile: \(atRisk)")
+
+            let owned = app.buttons["targets-row-owned"]
+            XCTAssertTrue(owned.exists, "no owned target")
+            XCTAssertTrue(owned.label.contains("1.0 launch") && owned.label.contains("At-risk"), "the owned row: \(owned.label)")
+            XCTAssertTrue(owned.label.contains("6 of 20 tasks · 5 goals"), "the owned row's counts: \(owned.label)")
+            XCTAssertFalse(owned.label.contains("Only the owner"), "the owned row says only the owner can open it")
+            let other = app.descendants(matching: .any)["targets-row"]
+            XCTAssertTrue(other.exists, "no target owned by someone else")
+            XCTAssertTrue(other.label.contains("SOC 2 evidence") && other.label.contains("On-track"), "the other row: \(other.label)")
+            XCTAssertTrue(other.label.contains("Only the owner can open this target"), "no owner-only line: \(other.label)")
+            XCTAssertFalse(other.label.contains("est."), "a target with no estimate shows one: \(other.label)")
+            XCTAssertFalse(app.buttons["targets-row"].exists, "the other target is a button")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+        }
+
+        let other = app.descendants(matching: .any)["targets-row"]
+        app.scroll(untilHittable: other)
+        let back = app.navigationBars.buttons.matching(
+            NSPredicate(format: "identifier == %@ OR label == %@", "BackButton", "Agents")
+        ).firstMatch
+        other.tap()
+        // A push would bring a Back button within the wait; none comes.
+        XCTAssertFalse(back.waitForExistence(timeout: 3), "tapping the other target opened a screen")
+        XCTAssertTrue(app.descendants(matching: .any)["targets-rows"].exists, "tapping the other target left Targets")
+
+        let owned = app.buttons["targets-row-owned"]
+        app.scroll(untilHittable: owned)
+        owned.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["targets-rows"].waitForNonExistence(timeout: 10),
+            "the owned target did not open"
+        )
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to Targets")
+        back.tap()
+        XCTAssertTrue(app.buttons["targets-row-owned"].waitForExistence(timeout: 10), "Back did not return to Targets")
+    }
+
+    /// At the largest text in German, Targets reads in German, nothing clips
+    /// and the audit passes, at the top and with the last row in view.
+    @MainActor
+    func testTargetsReadInGermanAtTheLargestText() throws {
+        let app = openTargets(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+
+        XCTAssertEqual(app.staticTexts["targets-heading"].label, "ZIELVORGABEN · 1 GEFÄHRDET")
+        try app.auditAccessibility { self.ignoringKnownIssues($0) }
+
+        let other = app.descendants(matching: .any)["targets-row"]
+        app.scroll(untilHittable: other)
+        XCTAssertTrue(other.label.contains("Nur der Eigentümer"), "the owner-only line is not in German: \(other.label)")
+        XCTAssertTrue(other.label.contains("Im Plan"), "the pill is not in German: \(other.label)")
+        XCTAssertTrue(
+            app.staticTexts["targets-footer"].label.contains("Zeitzone"),
+            "the footer is not in German: \(app.staticTexts["targets-footer"].label)"
+        )
+        // Audited with the other row in view, not scrolled to the footer: at
+        // the very end the contrast check ran out of time on every run
+        // (code -56), even after the scroll settled. The first audit's
+        // clipped-text check already scrolled the whole screen.
+        try app.auditAccessibility(skipping: [.dynamicType, .textClipped]) { self.ignoringKnownIssues($0) }
     }
 
     /// Tapping a goal opens its Goal status screen, pushed on the Agents tab
@@ -110,6 +193,20 @@ final class AgentsUITests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["agent-row"].firstMatch.waitForExistence(timeout: 30),
             "the agents did not show"
+        )
+        return app
+    }
+
+    /// Opens the Agents tab and switches to Targets, waiting for its rows.
+    @MainActor
+    private func openTargets(locale: String = "en", textSize: String? = nil) -> XCUIApplication {
+        let app = openAgents(locale: locale, textSize: textSize)
+        let targets = side(app, locale == "de" ? "Zielvorgaben" : "Targets")
+        app.scroll(untilHittable: targets)
+        targets.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["targets-rows"].waitForExistence(timeout: 10),
+            "Targets did not show"
         )
         return app
     }

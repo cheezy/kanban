@@ -1,0 +1,90 @@
+import Foundation
+import StrideKit
+
+/// One target on the Targets list, as its row shows it: the status the server
+/// worked out, never one the app computes, the target date and estimate, how
+/// many of its tasks are done and how many goals it has, and whether the
+/// person owns it, which decides whether the row opens the Target screen.
+struct TargetRow: Identifiable, Hashable, Sendable {
+    let id: Int
+    let name: String
+    /// The server's status, or nil for a value this version does not know.
+    let status: TargetStatus?
+    /// The target date and the estimate, as the API's calendar dates.
+    let targetDate: String
+    let estimate: String?
+    let progress: ProgressCounts
+    let goalCount: Int
+    let isOwner: Bool
+
+    init(_ target: Components.Schemas.MeTarget) {
+        id = target.id
+        name = target.name
+        status = Self.status(of: target.status)
+        targetDate = target.targetDate
+        estimate = target.estimatedCompletionDate
+        progress = ProgressCounts(total: target.total, done: target.completed)
+        goalCount = max(target.goalCount, 0)
+        isOwner = target.owner
+    }
+
+    /// The pill's words and colours. A status this version of the app does
+    /// not know reads "Unknown status" in the backlog colours, rather than a
+    /// guess at what it means.
+    var pill: (label: LocalizedStringResource, tone: StatusTone) {
+        guard let status else { return (.targetsStatusUnknown, .backlog) }
+
+        return (status.label, status.tone)
+    }
+
+    /// Only the owner opens the Target screen; anyone else sees the
+    /// owner-only line instead.
+    var route: AppRoute? { isOwner ? .target(id) : nil }
+
+    /// The row opens its Target screen, so it shows a chevron.
+    var opens: Bool { isOwner }
+
+    var showsOwnerOnly: Bool { !isOwner }
+
+    /// "Due Dec 15, 2026 · est. Dec 19, 2026", or the due date alone when
+    /// there is no estimate, each date as the locale writes it. Nil when the
+    /// target date cannot be read.
+    func dates(in locale: Locale) -> LocalizedStringResource? {
+        guard let due = Self.formatted(targetDate, in: locale) else { return nil }
+        guard let estimate = estimate.flatMap({ Self.formatted($0, in: locale) }) else {
+            return .targetsDue(date: due)
+        }
+
+        return .targetsDueEstimate(date: due, estimate: estimate)
+    }
+
+    /// "6 of 20 tasks · 5 goals".
+    func counts(in locale: Locale) -> String {
+        [
+            LocalizedStringResource.targetTaskProgress(done: progress.done, count: progress.total),
+            .targetGoalCount(count: goalCount),
+        ]
+        .map { $0.resolved(in: locale) }
+        .joined(separator: " · ")
+    }
+
+    // MARK: Helpers
+
+    private static func status(of payload: Components.Schemas.MeTarget.StatusPayload) -> TargetStatus? {
+        if let known = payload.value1 { return TargetStatus(rawValue: known.rawValue) }
+
+        return payload.value2.flatMap(TargetStatus.init(rawValue:))
+    }
+
+    /// A calendar date ("2026-12-15") as the locale writes it, read and shown
+    /// in UTC so no time zone moves it to another day.
+    private static func formatted(_ day: String, in locale: Locale) -> String? {
+        guard let date = try? Date(day, strategy: Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()) else {
+            return nil
+        }
+
+        var style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
+        style.timeZone = .gmt
+        return date.formatted(style)
+    }
+}

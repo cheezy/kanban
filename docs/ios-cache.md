@@ -25,8 +25,9 @@ the type it decodes to:
 | `.boards` | `GET /api/me/boards` | one |
 | `.boardColumn(boardID:column:)` | the first page of `GET /api/me/boards/{id}/columns/{name}` | the last 20 read (`Cache.openedLimit`) |
 | `.agents` | `GET /api/me/agents`, or the last state the `me:agents` channel sent | one |
+| `.targets` | `GET /api/me/targets`, in the server's order | one |
 
-The other kinds section 11 lists, such as targets and every goal, are added
+The other kinds section 11 lists, such as every goal, are added
 with the screens that show them. Add each to
 `CacheKind` with its limit and its store, and a `CacheKey` for it.
 

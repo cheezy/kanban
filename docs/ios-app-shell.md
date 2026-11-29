@@ -120,9 +120,10 @@ The shell observes the model while it is shown, `refresh()` loads it, and
 `AgentsView` renders `AppRouter.agents`, an `AgentsModel`. Under the title and
 its **Live** marker, which shows while the roster is the server's latest, a
 `CountSegmentBar` switches between **Agents**, **Targets** and **Goals**
-(`AgentsSide`); Goals counts the open goals. Targets and Goals say for now
-that they open in the next version of the app, and the switch starts on
-Agents again after a sign-out.
+(`AgentsSide`); Targets counts the targets and Goals the open goals. Goals
+says for now that it opens in the next version of the app, and the switch
+starts on Agents again after a sign-out. A pull to refresh asks again for the
+side that shows, and the offline banner is that side's.
 
 The Agents side reads `GET /api/me/agents`, which answers only for the boards
 the person can see. **Working now** lists every agent with its avatar, its
@@ -155,6 +156,33 @@ open shows it at once. A fetch that set out before a live state arrived never
 replaces it, and an answer or a live state that set out before a sign-out is
 neither shown nor kept. The shell observes the model while it is shown,
 `refresh()` loads it, and `follow(_:)` forgets it.
+
+### Targets
+
+The Targets side, `TargetsView`, renders `AgentsModel.targets`, a
+`TargetsModel`, from `GET /api/me/targets`, in the server's order, which is
+soonest first. A heading counts the targets at risk ("Targets · 1 at risk"),
+then a tile per status (On-track, At-risk, Missed, Complete) counts the
+targets in it, four in a row, or one to a row at the accessibility sizes, so no German
+label breaks mid-word.
+Each row shows the target's name, its status pill, its task progress bar, its
+due date and estimate ("Due Dec 15, 2026 · est. Dec 19, 2026", or the due date
+alone with no estimate), and "6 of 20 tasks · 5 goals". The status is the
+server's, never one the app works out (`TargetRow`): the four values read as
+the web's labels, and a value the app does not know reads "Unknown status" in
+the backlog colours and is counted in no tile. The dates are calendar dates,
+read and written in UTC so no time zone moves them, in the locale's
+abbreviated style with the year, as the web's short date is. Only a target
+the person owns opens: its row has a chevron and pushes `.target(id)`, which
+shows the pushed placeholder until the Target screen is built. Any other row
+is not a button and says that only its owner can open it.
+
+The list is cached under `.targets` and reads offline with the offline
+banner; with nothing cached offline it says so, and with no targets it says
+one shows once someone sets one on the web. A refresh that fails keeps the
+list and shows the banner. An answer that set out before a newer one, or
+before a sign-out, is never shown. `refresh()` loads the targets with the
+roster, and `follow(_:)` forgets them.
 
 ## The review screen
 

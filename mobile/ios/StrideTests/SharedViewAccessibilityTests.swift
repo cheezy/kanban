@@ -138,6 +138,9 @@ struct SharedViewAccessibilityTests {
         pairs += LabelColor.allCases.map { ($0.ink, $0.soft) }
         // The Now screen's notices after a card's action.
         pairs += [(.ink, .stDoneSoft), (.ink, .stBlockedSoft)]
+        // The Targets header's tiles: each status's name in ink2 on its soft
+        // colour (W2807); the count is the status's ink on it, paired above.
+        pairs += TargetStatus.allCases.map { (.ink2, $0.tone.fill) }
         // The reply and attempt sheets' problems, on the screen's background.
         pairs += [(.stBlocked, .bg), (.ink2, .bg), (.ink3, .bg), (.ink, .bg)]
         // The Approved toast: its text and Next in surface, and its checkmark,

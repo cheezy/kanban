@@ -4,7 +4,7 @@ import SwiftUI
 /// The Agents tab's first screen: the switch between Agents, Targets and
 /// Goals, and on the Agents side who is working now, each agent with its
 /// status pill, and the open goals they work on, which update live. A goal
-/// opens its Goal status screen.
+/// opens its Goal status screen. The Targets side is `TargetsView`.
 struct AgentsView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -27,7 +27,7 @@ struct AgentsView: View {
                     labelIdentifier: "agents-side-label"
                 )
 
-                if let banner = model.offlineBanner {
+                if let banner = model.sideBanner {
                     OfflineBanner(content: banner)
                         .accessibilityIdentifier("agents-offline")
                 }
@@ -41,7 +41,7 @@ struct AgentsView: View {
             .frame(maxWidth: .infinity)
         }
         .background(ColorToken.bg.color)
-        .refreshable { await model.load() }
+        .refreshable { await model.refresh() }
         .toolbar(showsDetailBar ? .automatic : .hidden, for: .navigationBar)
     }
 
@@ -51,7 +51,7 @@ struct AgentsView: View {
         case .agents:
             agents
         case .targets:
-            AgentsLaterView(message: .agentsTargetsLater, identifier: "agents-targets")
+            TargetsView(model: model.targets)
         case .goals:
             AgentsLaterView(message: .agentsGoalsLater, identifier: "agents-goals")
         }

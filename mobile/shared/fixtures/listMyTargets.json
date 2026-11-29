@@ -11,6 +11,17 @@
         "completed": 6,
         "total": 20,
         "owner": true
+      },
+      {
+        "id": 7,
+        "name": "SOC 2 evidence",
+        "status": "on_track",
+        "target_date": "2027-01-31",
+        "estimated_completion_date": null,
+        "goal_count": 3,
+        "completed": 6,
+        "total": 18,
+        "owner": false
       }
     ]
   }

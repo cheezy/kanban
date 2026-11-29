@@ -30,7 +30,7 @@ then the shell, whose Now tab shows the decisions waiting on the person, with
 each card's buttons, whose Review tab shows the pending reviews in the
 server's order and opens each one's review screen, and from it each changed
 file's read-only diff screen, whose Boards tab shows each board's columns and
-cards with a picker grouped by workspace and moves picked Backlog cards to Ready, and whose Agents tab shows each agent with its status pill and the open goals they work on, live over `me:agents`, under a switch to Targets and Goals; its New task button
+cards with a picker grouped by workspace and moves picked Backlog cards to Ready, and whose Agents tab shows each agent with its status pill and the open goals they work on, live over `me:agents`, under a switch to Targets, which lists each target with its server status and opens the ones the person owns, and Goals; its New task button
 opens the capture sheet, which saves a task to a board's Backlog,
 and the widget's
 view is a placeholder. The

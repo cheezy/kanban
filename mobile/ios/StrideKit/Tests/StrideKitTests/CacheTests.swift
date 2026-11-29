@@ -53,6 +53,21 @@ struct CacheTests {
         #expect(CacheKind.agents.store == .whileUnlocked)
     }
 
+    @Test("stores and reads the targets list, kept only while unlocked")
+    func targets() async throws {
+        let cache = makeCache()
+        let targets = try await api.listMyTargets().ok.body.json.data.targets
+
+        let fetchedAt = try await cache.store(targets, for: .targets, since: cache.epoch)
+
+        let cached = try #require(try await cache.cached(.targets))
+        #expect(cached.value == targets)
+        #expect(cached.value.map(\.name) == ["1.0 launch", "SOC 2 evidence"])
+        #expect(cached.fetchedAt == fetchedAt)
+        #expect(CacheKind.targets.limit == nil)
+        #expect(CacheKind.targets.store == .whileUnlocked)
+    }
+
     @Test("a newer response replaces the older one, with its own fetch time")
     func replaces() async throws {
         let cache = makeCache()

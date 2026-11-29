@@ -27,6 +27,8 @@ defmodule Kanban.Mobile.StringsTest do
   # the web's; the rest of its strings are the app's own (W2805).
   # Every Agents string is the app's own (W2806): the web's "Goals" and
   # "Targets" are page titles, and the app's switch reads as its own words.
+  # Every Targets string is the app's own too (W2807): the web's "Due. %{date}"
+  # and "Est. %{date}" are separate labels, and the app reads both on one line.
   # Every Boards string is the app's own (W2803, W2804): the web's plain "Ready" reads
   # as "Backlog" does in Chinese, so the columns take the board's own column
   # names instead (msgctxt "demo column").
@@ -85,9 +87,11 @@ defmodule Kanban.Mobile.StringsTest do
     capture_saved capture_forbidden capture_board_gone capture_no_backlog capture_backlog_full
     capture_plan_required capture_failed
     agents_live agents_side_agents agents_side_targets agents_side_goals agents_working_now
-    agents_loading agents_empty agents_targets_later agents_goals_later agent_chip_doing
+    agents_loading agents_empty agents_goals_later agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity
+    targets_due targets_due_estimate targets_owner_only targets_footer targets_status_unknown
+    targets_loading targets_empty
   )
 
   @plural_forms %{
@@ -195,7 +199,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 250
+      assert length(pot_keys(:string)) == 256
       assert length(pot_keys(:plural)) == 39
 
       for {locale, strings} <- built do

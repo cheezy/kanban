@@ -1813,12 +1813,48 @@ msgstr "Cibles"
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "agents_targets_later"
-msgid "Targets open here in the next version of the app. Until then, see them on the web."
-msgstr "Les cibles s'ouvriront ici dans la prochaine version de l'app. D'ici là, consultez-les sur le web."
-
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "agents_working_now"
 msgid "Working now"
 msgstr "En cours"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_due"
+msgid "Due %{date}"
+msgstr "Échéance le %{date}"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_due_estimate"
+msgid "Due %{date} · est. %{estimate}"
+msgstr "Échéance le %{date} · est. %{estimate}"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_empty"
+msgid "No targets yet. A target shows here once you or a teammate sets one on the web."
+msgstr "Aucune cible pour l'instant. Une cible s'affiche ici dès que vous ou un membre de votre équipe en fixez une sur le web."
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_footer"
+msgid "Status as the web shows it, in your time zone. Pull down to refresh."
+msgstr "Statut tel que le web l'affiche, dans votre fuseau horaire. Tirez vers le bas pour actualiser."
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_loading"
+msgid "Loading targets"
+msgstr "Chargement des cibles"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_owner_only"
+msgid "Only the owner can open this target. Its goals are in Goals."
+msgstr "Seul son propriétaire peut ouvrir cette cible. Ses objectifs sont dans Objectifs."
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_status_unknown"
+msgid "Unknown status"
+msgstr "Statut inconnu"

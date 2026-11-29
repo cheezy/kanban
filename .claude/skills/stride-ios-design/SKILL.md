@@ -170,5 +170,17 @@ same task that teaches it.
   same goes for a fixture variant that changes `size`: give it file rows that
   agree, or the stub screen shows a 14-file notice over a 3-file list (W2801's
   `FixtureAPI.largeReview`).
+- Targets (W2807) departs from `Targets.dc.html` where the contract or the
+  web decides: the progress bar shows done against the rest, since
+  `/api/me/targets` has no doing or review counts; the heading is the
+  existing "Targets · N at risk" plural, not one line per status; dates are
+  the locale's abbreviated date with the year, as the web's short date is; a
+  complete target shows its due date, since the contract has no completion
+  date; the owner-only line is the design doc's §6.16 wording; and an
+  unknown status reads "Unknown status" in the backlog colours. At the
+  accessibility sizes the tiles go one to a row: two to a row broke German
+  "Gefährdet" and "Abgeschlossen" mid-word on the iPhone 18 Pro and the
+  iPad, and the audit did not catch it, as with W2800's buttons. The
+  artboard's as-built note lists them.
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.

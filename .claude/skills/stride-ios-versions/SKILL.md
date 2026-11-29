@@ -104,7 +104,13 @@ same task that teaches it.
   on the iPad on iOS 27.2 it scrolled back up a 14-file review and failed the
   summary's heading as clipped on every run, though the heading shows whole
   there (W2801). Read the issue's frame against the screen by hand before
-  filtering anything.
+  filtering anything. W2807 skipped only `.dynamicType` there, and once
+  the Targets tiles went one to a row the second audit ran out of time
+  twice on the iPhone 18 Pro (code -56). Skipping both did not fix it: the
+  contrast check itself timed out whenever the screen was scrolled to its
+  very end, even after a 3-second settle, and passed with the last row in
+  view. So audit the end of a long largest-text screen with its last row in
+  view, not scrolled to the bottom, and check a footer below it by its label.
 - The iPhone 18 Pro (iOS 27.2) audits differently from the iPhone 17 on
   the same 402-by-874 screen: it failed `ReviewUITests` on main (a section
   heading just above the review's bar reported clipped, and text just above

@@ -1774,12 +1774,48 @@ msgstr "交付目标"
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "agents_targets_later"
-msgid "Targets open here in the next version of the app. Until then, see them on the web."
-msgstr "交付目标将在下一版应用中在这里打开。在此之前，请在网页上查看。"
-
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "agents_working_now"
 msgid "Working now"
 msgstr "正在工作"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_due"
+msgid "Due %{date}"
+msgstr "截止 %{date}"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_due_estimate"
+msgid "Due %{date} · est. %{estimate}"
+msgstr "截止 %{date} · 预计 %{estimate}"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_empty"
+msgid "No targets yet. A target shows here once you or a teammate sets one on the web."
+msgstr "还没有交付目标。您或团队成员在网页上设定后，会显示在这里。"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_footer"
+msgid "Status as the web shows it, in your time zone. Pull down to refresh."
+msgstr "状态与网页显示一致，按您的时区。下拉即可刷新。"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_loading"
+msgid "Loading targets"
+msgstr "正在加载交付目标"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_owner_only"
+msgid "Only the owner can open this target. Its goals are in Goals."
+msgstr "只有负责人可以打开此交付目标。其目标在“目标”中。"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_status_unknown"
+msgid "Unknown status"
+msgstr "未知状态"

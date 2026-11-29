@@ -11,6 +11,9 @@ enum AppRoute: Hashable, Sendable {
     /// A goal's status screen, by the goal's numeric id, which the goals API
     /// takes.
     case goal(Int)
+    /// A target's screen, by the target's numeric id, which the targets API
+    /// takes. Only the target's owner opens it.
+    case target(Int)
     /// A board, opened on `column` when one is named.
     case board(String, column: BoardColumn? = nil)
 }

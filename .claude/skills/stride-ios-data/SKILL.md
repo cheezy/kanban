@@ -94,6 +94,11 @@ same task that teaches it.
   requests`) when the decision lands. To test such a race deterministically,
   hold the request with `FixtureAPI`'s async `hold` until the decision is
   done, as `ApproveFlowTests.loadOnItsWay` does, never with a sleep (W2799).
+- `FixtureAPI` calls `answering` after `hold` returns, so a held call that
+  picks its answer by a call count reads the count as it is when it is let
+  go, not when it was sent. W2807's older-answer test gave both loads the
+  newer answer that way and passed with its guard removed. Count answers
+  instead, or choose in `hold` and keep the choice (W2807's break-it).
 
 ## Cache and SwiftData
 
@@ -127,7 +132,8 @@ same task that teaches it.
   `Equatable`; the build fails on `ReviewContent` itself, not on the new type
   (W2801). No route carries it: `AppRoute`'s cases carry a `TaskTarget`
   (`task`), a review's numeric task id (`review`), a goal's numeric id
-  (`goal`, since W2806, as `GET /api/me/agents` gives it), a
+  (`goal`, since W2806, as `GET /api/me/agents` gives it), a target's
+  numeric id (`target`, since W2807, for an owned target only), a
   `ReviewFileTarget` (`reviewFile`) or a board id and optional column
   (`board`).
 
@@ -345,3 +351,18 @@ same task that teaches it.
   it, wrap the issue handler in the scratch copy's `AccessibilityAudit.swift`
   to print each unignored issue's `element?.identifier`, label and frame,
   and run that one test there (W2800).
+- A status the server sends as an `anyOf` of a known enum and a plain string
+  (`MeTarget.status`) decodes the known values into `value1` and anything
+  else into `value2`; read `value1`, then `value2` through the app's own
+  enum, and show a value neither knows as "Unknown status" rather than a
+  guess (`TargetRow`, W2807). Never work a status out from the dates or
+  counts: the server's is the one the web shows.
+- An API calendar date ("2026-12-15") is no instant: read it with
+  `Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()` and format
+  it with the style's `timeZone` set to `.gmt`, or a device west of UTC
+  shows the day before (W2807).
+- A side of a tab with its own request (Targets on the Agents tab) gets its
+  own model with its own request and session counters, held by the tab's
+  model so `forget()` reaches it; the tab's pull to refresh and offline
+  banner follow the side that shows (`AgentsModel.refresh`, `sideBanner`,
+  W2807).

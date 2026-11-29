@@ -1813,12 +1813,48 @@ msgstr "Targets"
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "agents_targets_later"
-msgid "Targets open here in the next version of the app. Until then, see them on the web."
-msgstr "Targets open here in the next version of the app. Until then, see them on the web."
-
-#: lib/kanban/mobile/strings/agents_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "agents_working_now"
 msgid "Working now"
 msgstr "Working now"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_due"
+msgid "Due %{date}"
+msgstr "Due %{date}"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_due_estimate"
+msgid "Due %{date} · est. %{estimate}"
+msgstr "Due %{date} · est. %{estimate}"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_empty"
+msgid "No targets yet. A target shows here once you or a teammate sets one on the web."
+msgstr "No targets yet. A target shows here once you or a teammate sets one on the web."
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_footer"
+msgid "Status as the web shows it, in your time zone. Pull down to refresh."
+msgstr "Status as the web shows it, in your time zone. Pull down to refresh."
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_loading"
+msgid "Loading targets"
+msgstr "Loading targets"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_owner_only"
+msgid "Only the owner can open this target. Its goals are in Goals."
+msgstr "Only the owner can open this target. Its goals are in Goals."
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "targets_status_unknown"
+msgid "Unknown status"
+msgstr "Unknown status"
