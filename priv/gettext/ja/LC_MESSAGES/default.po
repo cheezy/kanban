@@ -668,6 +668,7 @@ msgstr "読み取り専用"
 msgid "Remove"
 msgstr "削除"
 
+#: lib/kanban_web/controllers/blog_html/index.html.heex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/resources_live/components.ex
@@ -6999,6 +7000,7 @@ msgstr "すべて折りたたむ"
 msgid "Expand all"
 msgstr "すべて展開"
 
+#: lib/kanban_web/controllers/blog_html/index.html.heex
 #: lib/kanban_web/live/archive_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Clear search"
@@ -17190,3 +17192,24 @@ msgstr "Stride ブログ · 「%{tag}」タグの記事"
 #, elixir-autogen, elixir-format
 msgid "Stride blog · Posts tagged %{tag} · Page %{page}"
 msgstr "Stride ブログ · 「%{tag}」タグの記事 · %{page} ページ目"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "1 post matches “%{query}”"
+msgid_plural "%{count} posts match “%{query}”"
+msgstr[0] "「%{query}」に一致する記事: %{count} 件"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "No posts match “%{query}”."
+msgstr "「%{query}」に一致する記事はありません。"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Search posts"
+msgstr "記事を検索"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Search: %{query} · %{title}"
+msgstr "検索: %{query} · %{title}"

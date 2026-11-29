@@ -36,6 +36,25 @@ Each post is one markdown file directly in
   an empty `?tag=` is the unfiltered index. The list comes from
   `KanbanWeb.Blog.tags/0`, computed at compile time, and a request's tag is
   only ever looked up in it with `KanbanWeb.Blog.fetch_tag/1`.
+- A search box above the tags searches the posts. It is a plain GET form, so
+  it works without JavaScript: `/blog?q=liveview+hooks` lists the posts that
+  contain every word somewhere in the title, description, tags or body text,
+  code blocks included, five per page with the query kept in the Newer and
+  Older links. Posts with a word in the title come first, then those with one
+  in the description or tags, then body-only matches, newest first within
+  each. Case and accents are ignored: both sides are decomposed with
+  `:unicode` NFD and their combining marks dropped, so `cafe` finds `Café`
+  (this also folds Japanese voiced kana, so `か` finds `が`). A query is cut
+  to 100 characters and then 10 words rather than rejected, a blank `?q=` is
+  the normal index, and a query nothing matches answers 200 with a "No posts
+  match" message and a link back to `/blog`. With `?tag=` as well, the search
+  runs within that tag (`/blog?tag=AI&q=agents&page=2`), and the form keeps
+  the tag in a hidden field. The page title names the query. The search is
+  `KanbanWeb.Blog.search/2` over each post's `:text`, the plain text of its
+  rendered body that `KanbanWeb.Blog.Loader` stores at compile time and no
+  page ever renders. Each word is matched with `String.contains?/2`, never
+  compiled into a regular expression, and the query is only ever shown
+  through HEEx's escaping.
 
 [`KanbanWeb.Blog`](../lib/kanban_web/blog.ex) reads the directory when the app
 compiles, through `KanbanWeb.Blog.Loader`. Nothing is read from disk per
@@ -290,12 +309,11 @@ ending the experiment.
 ## Not supported yet
 
 The experiment covers markdown posts, authors, tags that filter the index,
-local images, YouTube and self-hosted videos. Tag filtering is by query string
+search, local images, YouTube and self-hosted videos. Tag filtering is by query string
 on the index (`/blog?tag=AI`), not a separate page per tag. It does not have:
 
 - raw HTML, which is escaped and shows as text;
 - a feed;
-- search;
 - redirects from the posts' addresses on cheezyworld.ca.
 
 ## See also

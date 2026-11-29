@@ -2120,6 +2120,14 @@
    add the reading width, the tag chips, the avatars and the byline rule,
    with theme tokens only so they read in light and dark mode. */
 .stride-blog-prose { max-width: 70ch; }
+/* W2958: the index's search box. daisyUI dims .label with an opacity, which
+   mix dark_mode.contrast cannot see (D214), so the label takes the ink token
+   at full opacity instead. */
+.stride-blog-search .label {
+  color: var(--ink-2);
+  opacity: 1;
+  font-weight: 600;
+}
 .stride-blog-tag {
   display: inline-block;
   padding: 0.15rem 0.6rem;

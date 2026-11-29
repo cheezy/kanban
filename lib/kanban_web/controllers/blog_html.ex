@@ -43,6 +43,14 @@ defmodule KanbanWeb.BlogHTML do
   def tag_params(%{name: name}), do: [tag: name]
 
   @doc """
+  The query parameters that keep the index's active tag and search (W2958) on
+  the links between its pages: the tag's, then `[q: query]` when searching.
+  """
+  @spec index_params(Blog.tag() | nil, String.t() | nil) :: keyword()
+  def index_params(tag, nil), do: tag_params(tag)
+  def index_params(tag, query), do: tag_params(tag) ++ [q: query]
+
+  @doc """
   The path of the first index page for tag `name`, `/blog?tag=NAME`, with the
   name encoded by `~p`.
   """

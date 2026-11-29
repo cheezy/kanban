@@ -14,11 +14,16 @@ defmodule KanbanWeb.Blog.Loader do
   at a time, so this check runs here once every post is loaded. Drafts are
   then left out and the rest are sorted newest first. Every problem raises
   `ArgumentError` naming the file.
+
+  Each post also carries `:text`, the plain text of its rendered body, code
+  included (W2958, see `KanbanWeb.Blog.Search.plain_text/1`). It is only ever
+  searched, never rendered.
   """
 
   alias KanbanWeb.Blog.Authors
   alias KanbanWeb.Blog.FrontMatter
   alias KanbanWeb.Blog.Renderer
+  alias KanbanWeb.Blog.Search
 
   @type post :: %{
           slug: String.t(),
@@ -27,7 +32,8 @@ defmodule KanbanWeb.Blog.Loader do
           tags: [String.t()],
           author: String.t(),
           description: String.t(),
-          html: String.t()
+          html: String.t(),
+          text: String.t()
         }
 
   @doc """
@@ -78,8 +84,11 @@ defmodule KanbanWeb.Blog.Loader do
       raise ArgumentError, "#{path}: unknown author \"#{fields.author}\""
     end
 
+    html = Renderer.render!(body, path, Keyword.put(opts, :line_offset, line_offset))
+
     fields
-    |> Map.put(:html, Renderer.render!(body, path, Keyword.put(opts, :line_offset, line_offset)))
+    |> Map.put(:html, html)
+    |> Map.put(:text, Search.plain_text(html))
     |> Map.put(:path, path)
   end
 

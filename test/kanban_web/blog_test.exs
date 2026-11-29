@@ -4,6 +4,7 @@ defmodule KanbanWeb.BlogTest do
   alias KanbanWeb.Blog
   alias KanbanWeb.Blog.Authors
   alias KanbanWeb.Blog.Loader
+  alias KanbanWeb.Blog.Search
 
   @images_dir Path.expand("../../priv/static/images/blog", __DIR__)
   @videos_dir Path.expand("../../priv/static/videos/blog", __DIR__)
@@ -316,6 +317,133 @@ defmodule KanbanWeb.BlogTest do
     end
   end
 
+  describe "search/1" do
+    # Hand-built posts, newest first as the index keeps them, so each rule
+    # is checked against text the test controls.
+    defp entry(slug, fields) do
+      Map.merge(%{slug: slug, title: "", description: "", tags: [], text: ""}, Map.new(fields))
+    end
+
+    defp run(posts, query), do: posts |> Search.index() |> Search.run(query)
+
+    test "a query of combining marks alone has no words and keeps every post in order" do
+      # "́" survives search_query/1 but normalises to nothing.
+      assert Blog.search_query("́") == "́"
+      assert run(fixtures(), "́") == Enum.map(fixtures(), & &1.slug)
+    end
+
+    defp fixtures do
+      [
+        entry("body-new", title: "Newest", text: "phoenix liveview body"),
+        entry("title", title: "LiveView in Phoenix", text: "nothing here"),
+        entry("meta", title: "Other", description: "All about LiveView", text: "phoenix"),
+        entry("tagged", title: "Tagged", tags: ["Phoenix"], text: "liveview"),
+        entry("body-old", title: "Oldest", text: "liveview and phoenix again"),
+        entry("half", title: "Half", text: "only phoenix")
+      ]
+    end
+
+    test "search/1 matches every word across title, description, tags and body" do
+      assert run(fixtures(), "phoenix liveview") |> Enum.sort() ==
+               Enum.sort(~w(body-new title meta tagged body-old))
+
+      # A missing word excludes the post, wherever the others matched.
+      assert run(fixtures(), "phoenix nowhere") == []
+
+      assert run(fixtures(), "liveview") |> Enum.sort() ==
+               Enum.sort(~w(body-new title meta tagged body-old))
+    end
+
+    test "search/1 ranks a title match above a body-only match" do
+      # Title first, then description or tags (newest first), then body-only
+      # (newest first).
+      assert run(fixtures(), "liveview phoenix") == ~w(title meta tagged body-new body-old)
+    end
+
+    test "search/1 ignores case and accents" do
+      posts = [
+        entry("cafe", title: "Café Society", text: "naïve résumé"),
+        entry("plain", title: "Plain", text: "CAFE RESUME")
+      ]
+
+      assert run(posts, "CAFE") == ~w(cafe plain)
+      assert run(posts, "café") == ~w(cafe plain)
+      assert run(posts, "Resume") |> Enum.sort() == ~w(cafe plain)
+      assert run(posts, "naive") == ~w(cafe)
+      # NFD also folds Japanese voiced kana onto the unvoiced ones.
+      assert run([entry("kana", text: "ガイド")], "カイド") == ~w(kana)
+    end
+
+    test "search/1 truncates a query over 100 characters or 10 words" do
+      words = Enum.map_join(1..12, " ", &"w#{&1}")
+      assert Blog.search_query(words) == Enum.map_join(1..10, " ", &"w#{&1}")
+
+      long = String.duplicate("a", 150)
+      assert Blog.search_query(long) == String.duplicate("a", 100)
+      assert ("x " <> long) |> Blog.search_query() |> String.length() <= 100
+
+      # The eleventh word is dropped, so it cannot exclude a post.
+      assert [_ | _] = Blog.search(Enum.map_join(1..10, " ", fn _ -> "the" end) <> " xyzzyq")
+      assert [] = Blog.search(String.duplicate("the ", 9) <> "xyzzyq")
+    end
+
+    test "search/1 treats regex metacharacters such as .* and ( as literal text" do
+      posts = [entry("abz", text: "abz"), entry("literal", text: "call f( a.*z [x] here")]
+
+      assert run(posts, "a.*z") == ~w(literal)
+      assert run(posts, "f(") == ~w(literal)
+      assert run(posts, "[x]") == ~w(literal)
+      assert run(posts, "(") == ~w(literal)
+      assert run(posts, ".*") == ~w(literal)
+      assert Blog.search("(((((((((a*)*)*)*)*)*)*)*)*)") == []
+    end
+
+    test "a query of only spaces, or one that is not a string, is the normal list" do
+      assert Blog.search("   ") == Blog.posts()
+      assert Blog.search(nil) == Blog.posts()
+      assert Blog.search(["AI"]) == Blog.posts()
+      assert Blog.search_query("  \t\n ") == nil
+      assert Blog.search_query(<<0xFF>>) == nil
+      assert Blog.search_query(%{"a" => "b"}) == nil
+      assert Blog.search_query("  two   words ") == "two words"
+    end
+
+    test "a tag limits the search to that tag's posts" do
+      ai = "AI" |> Blog.posts_by_tag() |> MapSet.new(& &1.slug)
+      results = Blog.search("the", "ai")
+
+      assert results != []
+      assert Enum.all?(results, &MapSet.member?(ai, &1.slug))
+      assert Blog.search(" ", "AI") == Blog.posts_by_tag("AI")
+    end
+
+    test "against the real posts, a title word puts that post first" do
+      assert [%{slug: "how-much"} | _] = Blog.search("spend")
+      assert Blog.search("xyzzyq") == []
+
+      for post <- Blog.search("LiveView") do
+        haystack =
+          [post.title, post.description, post.text | post.tags]
+          |> Enum.join(" ")
+          |> Search.normalize()
+
+        assert haystack =~ "liveview"
+      end
+    end
+  end
+
+  describe "Search.plain_text/1" do
+    test "drops tags and label markers, decodes entities once and collapses whitespace" do
+      html =
+        ~s(<p>Hello <strong>world</strong> &amp; &lt;script&gt; &amp;lt; &quot;x&quot; &#39;y&#x27;</p>\n) <>
+          ~s(<div data-title="<stride-t:youtube-title>"><span><stride-t:play-video></span></div>) <>
+          ~s(<p>a&nbsp;b &bogus; &#0; &#xD800;</p>)
+
+      assert Search.plain_text(html) ==
+               ~s(Hello world & <script> &lt; "x" 'y' a b &bogus; &#0; &#xD800;)
+    end
+  end
+
   describe "Loader" do
     @describetag :tmp_dir
 
@@ -390,6 +518,23 @@ defmodule KanbanWeb.BlogTest do
       end
     end
 
+    test "a post's :text is its body as plain text, code blocks included", %{tmp_dir: dir} do
+      write_post(
+        dir,
+        "a.md",
+        front_matter("a", "2026-01-01T00:00:00Z"),
+        "Some *emphasis* & <b>escaped</b>.\n\n```elixir\nzyxwvut_only_in_code = 1\n```\n"
+      )
+
+      [post] = Loader.load_posts(dir)
+
+      assert post.text =~ "Some emphasis & <b>escaped</b>."
+      assert post.text =~ "zyxwvut_only_in_code = 1"
+      refute post.text =~ "<p>"
+      refute post.text =~ "<code"
+      assert [_] = [post] |> Search.index() |> Search.run("ZYXWVUT_ONLY_IN_CODE")
+    end
+
     test "loaded posts carry no internal :path or :draft key", %{tmp_dir: dir} do
       write_post(dir, "a.md", front_matter("a", "2026-01-01T00:00:00Z"))
 
@@ -457,12 +602,26 @@ defmodule KanbanWeb.BlogTest do
     end
   end
 
+  defp count_of(text, pattern), do: text |> :binary.matches(pattern) |> length()
+
   describe "every surface" do
     test "no post description or title carries a shortcode, a placeholder or a label marker" do
       for post <- Blog.posts(), text <- [post.description, post.title] do
         refute text =~ "{{"
         refute text =~ "data-blog-youtube"
         refute text =~ "stride-t:"
+      end
+    end
+
+    test "every post's searchable text carries no markup, marker or placeholder" do
+      for post <- Blog.posts() do
+        assert is_binary(post.text) and post.text != ""
+        refute post.text =~ "stride-t:"
+        refute post.text =~ "data-blog-youtube"
+        assert post.text == Search.plain_text(post.html)
+        # Every "<" left in the text was an escaped one in the HTML (code that
+        # shows markup), never a tag the renderer wrote.
+        assert count_of(post.text, "<") == count_of(post.html, "&lt;")
       end
     end
   end

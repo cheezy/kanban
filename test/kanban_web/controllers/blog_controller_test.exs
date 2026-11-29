@@ -631,4 +631,146 @@ defmodule KanbanWeb.BlogControllerTest do
       end
     end
   end
+
+  describe "search" do
+    setup do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+      :ok
+    end
+
+    defp result_slugs(html), do: attributes(html, "[data-blog-link]", "data-blog-link")
+
+    test "the index has a labelled GET search form with an empty box", %{conn: conn} do
+      html = conn |> get(~p"/blog") |> html_response(200)
+
+      assert attributes(html, "form[data-blog-search]", "method") == ["get"]
+      assert attributes(html, "form[data-blog-search]", "action") == ["/blog"]
+      assert attributes(html, "form[data-blog-search]", "role") == ["search"]
+      assert attributes(html, ~s(form[data-blog-search] input[type="search"]), "name") == ["q"]
+      assert text(html, "form[data-blog-search] label") =~ "Search posts"
+      assert none?(html, ~s(form[data-blog-search] input[name="_csrf_token"]))
+      assert none?(html, "form[data-blog-search] [data-blog-search-tag]")
+      assert attributes(html, ~s(input[name="q"]), "value") in [[], [nil], [""]]
+      assert none?(html, "[data-blog-search-results]")
+    end
+
+    test "?q= finds a known post and the input keeps the query", %{conn: conn} do
+      html = conn |> get(~p"/blog?q=Spend") |> html_response(200)
+
+      assert [first | _] = result_slugs(html)
+      assert first == "how-much"
+      assert result_slugs(html) == "spend" |> Blog.search() |> Enum.take(5) |> Enum.map(& &1.slug)
+      assert attributes(html, ~s(input[name="q"]), "value") == ["Spend"]
+      assert text(html, "[data-blog-search-results] h2") =~ ~r/\d+ posts match “Spend”/
+      assert attributes(html, "[data-blog-clear-search]", "href") == ["/blog"]
+      assert html =~ ~r/<title[^>]*>\s*Search: Spend · Stride blog\s/
+      assert none?(html, "[data-blog-no-results]")
+    end
+
+    test "?q= with no match answers 200 with the empty message", %{conn: conn} do
+      html = conn |> get(~p"/blog?q=xyzzyq") |> html_response(200)
+
+      assert text(html, "[data-blog-no-results]") =~ "No posts match “xyzzyq”."
+      assert attributes(html, "[data-blog-no-results-show-all]", "href") == ["/blog"]
+      assert text(html, "[data-blog-search-results] h2") =~ "0 posts match “xyzzyq”"
+      assert result_slugs(html) == []
+      assert none?(html, "[data-blog-pagination]")
+      assert html =~ ~r/<title[^>]*>\s*Search: xyzzyq · Stride blog\s/
+
+      # There is only one page of no results.
+      assert_not_found(conn, ~p"/blog?q=xyzzyq&page=2")
+    end
+
+    test "a blank, spaces-only or malformed query is the normal index", %{conn: conn} do
+      normal = conn |> get(~p"/blog") |> html_response(200)
+
+      for path <- ["/blog?q=", "/blog?q=%20%20%20", "/blog?q[]=AI", "/blog?q[a]=b"] do
+        html = conn |> get(path) |> html_response(200)
+
+        assert result_slugs(html) == result_slugs(normal), path
+        assert none?(html, "[data-blog-search-results]"), path
+        assert html =~ ~r/<title[^>]*>\s*Stride blog\s/, path
+      end
+    end
+
+    test "?q= with ?tag= searches within the tag and paging keeps both", %{conn: conn} do
+      expected = "the" |> Blog.search("AI") |> Enum.map(& &1.slug)
+      assert length(expected) > 5
+      ai = "AI" |> Blog.posts_by_tag() |> MapSet.new(& &1.slug)
+      assert Enum.all?(expected, &MapSet.member?(ai, &1))
+
+      html = conn |> get(~p"/blog?tag=AI&q=the") |> html_response(200)
+
+      assert result_slugs(html) == Enum.take(expected, 5)
+      assert text(html, "[data-blog-active-tag] h2") =~ "Showing posts tagged AI"
+      assert attributes(html, "[data-blog-search-tag]", "value") == ["AI"]
+      assert attributes(html, "[data-blog-search-tag]", "name") == ["tag"]
+      assert attributes(html, "[data-blog-clear-search]", "href") == ["/blog?tag=AI"]
+      assert [older] = attributes(html, "[data-blog-older]", "href")
+      assert older == "/blog?tag=AI&q=the&page=2"
+      assert html =~ ~r/<title[^>]*>\s*Search: the · Stride blog · Posts tagged AI\s/
+
+      page2 = conn |> get(older) |> html_response(200)
+      assert result_slugs(page2) == expected |> Enum.drop(5) |> Enum.take(5)
+      assert attributes(page2, "[data-blog-newer]", "href") == ["/blog?tag=AI&q=the"]
+      assert page2 =~ ~r/<title[^>]*>\s*Search: the · Stride blog · Posts tagged AI · Page 2\s/
+
+      # Without a tag, paging keeps the query alone.
+      untagged = conn |> get(~p"/blog?q=the") |> html_response(200)
+      assert attributes(untagged, "[data-blog-older]", "href") == ["/blog?q=the&page=2"]
+    end
+
+    test "a query containing <script> is shown escaped", %{conn: conn} do
+      query = ~s{<script>alert("x")</script>}
+      html = conn |> get(~p"/blog?#{[q: query]}") |> html_response(200)
+
+      refute html =~ "<script>alert"
+      assert html =~ escaped(query)
+      assert attributes(html, ~s(input[name="q"]), "value") == [query]
+      assert text(html, "[data-blog-no-results]") =~ query
+    end
+
+    test "an over-long query is truncated, not rejected", %{conn: conn} do
+      long = String.duplicate("spend ", 30)
+      html = conn |> get(~p"/blog?#{[q: long]}") |> html_response(200)
+
+      assert [value] = attributes(html, ~s(input[name="q"]), "value")
+      assert value == "spend" |> List.duplicate(10) |> Enum.join(" ")
+      assert [_ | _] = result_slugs(html)
+    end
+
+    test "the flag gate still runs before search", %{conn: conn} do
+      :ok = FeatureFlags.disable_for_everyone(:blog)
+      assert_not_found(conn, ~p"/blog?q=spend")
+    end
+
+    for locale <- ~w(ja zh) do
+      test "a #{locale} query against English posts answers 200 translated", %{conn: conn} do
+        html =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get(~p"/blog?#{[q: "検索"]}")
+          |> html_response(200)
+
+        assert text(html, "[data-blog-no-results]") =~ "検索"
+        refute text(html, "[data-blog-no-results]") =~ "No posts match"
+        refute text(html, "form[data-blog-search] label") =~ "Search posts"
+        refute html =~ "Search: 検索"
+      end
+    end
+
+    for locale <- ~w(de es fr pt) do
+      test "the #{locale} search text is translated", %{conn: conn} do
+        html =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get(~p"/blog?q=spend")
+          |> html_response(200)
+
+        refute text(html, "form[data-blog-search] label") =~ "Search posts"
+        refute text(html, "[data-blog-search-results] h2") =~ "posts match"
+        refute html =~ "Search: spend"
+      end
+    end
+  end
 end

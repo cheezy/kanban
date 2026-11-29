@@ -15,6 +15,7 @@ defmodule KanbanWeb.Blog do
 
   alias KanbanWeb.Blog.Authors
   alias KanbanWeb.Blog.Loader
+  alias KanbanWeb.Blog.Search
 
   @type post :: Loader.post()
 
@@ -29,6 +30,7 @@ defmodule KanbanWeb.Blog do
   @listing_hash Loader.listing_hash(@posts_dir, @images_dir, @videos_dir)
   @posts Loader.load_posts(@posts_dir)
   @by_slug Map.new(@posts, &{&1.slug, &1})
+  @search_index Search.index(@posts)
 
   # Each tag once, keyed by its lowercased spelling: the spelling of the newest
   # post that carries it is shown, and posts spelling it differently count
@@ -65,8 +67,49 @@ defmodule KanbanWeb.Blog do
   @spec posts_by_tag(String.t()) :: [post()]
   def posts_by_tag(tag) do
     wanted = String.downcase(tag)
-    Enum.filter(@posts, fn post -> Enum.any?(post.tags, &(String.downcase(&1) == wanted)) end)
+    Enum.filter(@posts, &tagged?(&1, wanted))
   end
+
+  defp tagged?(post, wanted), do: Enum.any?(post.tags, &(String.downcase(&1) == wanted))
+
+  @doc """
+  The published posts containing every word of `query` in their title,
+  description, tags or text (W2958), title matches first, then description
+  or tag matches, then body-only matches, newest first within each. Case and
+  accents are ignored, and the query is cut to 100 characters and 10 words
+  (`search_query/1`). With `tag`, only the posts carrying it are searched. A
+  blank query, or a value that is not a string, returns the posts unsearched.
+  """
+  @spec search(term(), String.t() | nil) :: [post()]
+  def search(query, tag \\ nil) do
+    entries = search_entries(tag)
+
+    slugs =
+      case search_query(query) do
+        nil -> Enum.map(entries, &elem(&1, 0))
+        query -> Search.run(entries, query)
+      end
+
+    Enum.map(slugs, &Map.fetch!(@by_slug, &1))
+  end
+
+  defp search_entries(nil), do: @search_index
+
+  defp search_entries(tag) do
+    wanted = String.downcase(tag)
+
+    Enum.filter(@search_index, fn {slug, _fields} ->
+      tagged?(Map.fetch!(@by_slug, slug), wanted)
+    end)
+  end
+
+  @doc """
+  The search query a request asked for, at most 100 characters and 10 words
+  with its whitespace collapsed, or `nil` for a blank query or a value that
+  is not a string. See `KanbanWeb.Blog.Search.query/1`.
+  """
+  @spec search_query(term()) :: String.t() | nil
+  defdelegate search_query(query), to: Search, as: :query
 
   @typedoc "A tag and the number of published posts carrying it."
   @type tag :: %{name: String.t(), count: pos_integer()}

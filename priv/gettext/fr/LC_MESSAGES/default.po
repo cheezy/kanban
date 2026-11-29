@@ -668,6 +668,7 @@ msgstr "Lecture Seule"
 msgid "Remove"
 msgstr "Supprimer"
 
+#: lib/kanban_web/controllers/blog_html/index.html.heex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/resources_live/components.ex
@@ -7004,6 +7005,7 @@ msgstr "Tout réduire"
 msgid "Expand all"
 msgstr "Tout développer"
 
+#: lib/kanban_web/controllers/blog_html/index.html.heex
 #: lib/kanban_web/live/archive_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Clear search"
@@ -17238,3 +17240,25 @@ msgstr "Blog Stride · Articles avec l’étiquette %{tag}"
 #, elixir-autogen, elixir-format
 msgid "Stride blog · Posts tagged %{tag} · Page %{page}"
 msgstr "Blog Stride · Articles avec l’étiquette %{tag} · Page %{page}"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "1 post matches “%{query}”"
+msgid_plural "%{count} posts match “%{query}”"
+msgstr[0] "%{count} article correspond à « %{query} »"
+msgstr[1] "%{count} articles correspondent à « %{query} »"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "No posts match “%{query}”."
+msgstr "Aucun article ne correspond à « %{query} »."
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Search posts"
+msgstr "Rechercher des articles"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Search: %{query} · %{title}"
+msgstr "Recherche : %{query} · %{title}"

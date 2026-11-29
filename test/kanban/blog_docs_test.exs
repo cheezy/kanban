@@ -99,6 +99,24 @@ defmodule Kanban.BlogDocsTest do
     assert function_exported?(KanbanWeb.Blog, :paginate, 3)
   end
 
+  test "Where posts live describes search, and Not supported yet no longer lists it (W2958)" do
+    where = section("Where posts live")
+
+    assert where =~ "`/blog?q=liveview+hooks`"
+    assert where =~ "every word"
+    assert where =~ "100 characters"
+    assert where =~ "10 words"
+    assert where =~ "`/blog?tag=AI&q=agents&page=2`"
+    assert where =~ "`KanbanWeb.Blog.search/2`"
+    assert where =~ "`String.contains?/2`"
+    assert {:module, KanbanWeb.Blog} = Code.ensure_loaded(KanbanWeb.Blog)
+    assert function_exported?(KanbanWeb.Blog, :search, 2)
+
+    [covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
+    assert covered =~ "search"
+    refute missing =~ ~r/search/i
+  end
+
   test "Not supported yet no longer lists YouTube or videos (W2953)" do
     [_covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
 

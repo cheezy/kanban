@@ -7,6 +7,10 @@ defmodule KanbanWeb.BlogController do
   `?tag=NAME` (W2957) lists only the posts carrying that tag, compared
   case-insensitively and paged the same way; a tag no published post carries
   answers 404, so the value only ever selects from `KanbanWeb.Blog.tags/0`.
+  `?q=WORDS` (W2958) lists only the posts containing every word, through
+  `KanbanWeb.Blog.search/2`, within the tag when there is one and paged the
+  same way. A blank or malformed query is the normal index, an over-long one
+  is truncated, and a query nothing matches still answers 200.
 
   Both answer 404 unless the `:blog` feature flag is on for the visitor's
   current scope, so the experiment cannot be found by guessing the URL; a
@@ -32,9 +36,11 @@ defmodule KanbanWeb.BlogController do
   plug :put_root_layout, [html: {KanbanWeb.Layouts, :marketing}] when action in [:index, :show]
 
   def index(conn, params) do
+    query = Blog.search_query(params["q"])
+
     with {:ok, tag} <- index_tag(params["tag"]),
-         {:ok, pagination} <- index_page(params["page"], tag) do
-      render_index(conn, pagination, tag)
+         {:ok, pagination} <- index_page(params["page"], tag, query) do
+      render_index(conn, pagination, tag, query)
     else
       :error -> not_found(conn)
     end
@@ -66,31 +72,34 @@ defmodule KanbanWeb.BlogController do
   defp index_tag(""), do: {:ok, nil}
   defp index_tag(name), do: Blog.fetch_tag(name)
 
-  # The requested page of the index, or of one tag's posts, or :error for an
-  # invalid page or one past the last.
-  defp index_page(param, tag) do
+  # The requested page of the index, of one tag's posts, or of a search's
+  # results, or :error for an invalid page or one past the last.
+  defp index_page(param, tag, query) do
     with {:ok, number} <- parse_page(param),
          %{page: page, total_pages: total} = pagination when page <= total <-
-           tag |> index_posts() |> Blog.paginate(number) do
+           tag |> index_posts(query) |> Blog.paginate(number) do
       {:ok, pagination}
     else
       _invalid_or_past_the_end -> :error
     end
   end
 
-  defp render_index(conn, pagination, tag) do
+  defp render_index(conn, pagination, tag, query) do
     render(conn, :index,
       posts: pagination.entries,
       pagination: pagination,
       tag: tag,
       tags: Blog.tags(),
-      page_title: index_title(pagination.page, tag),
+      query: query,
+      search_form: Phoenix.Component.to_form(%{"q" => query}),
+      page_title: index_title(pagination.page, tag, query),
       meta_description: index_description(tag)
     )
   end
 
-  defp index_posts(nil), do: Blog.posts()
-  defp index_posts(%{name: name}), do: Blog.posts_by_tag(name)
+  defp index_posts(nil, nil), do: Blog.posts()
+  defp index_posts(%{name: name}, nil), do: Blog.posts_by_tag(name)
+  defp index_posts(tag, query), do: Blog.search(query, tag && tag.name)
 
   # The index's ?page: absent is page 1; otherwise the whole value must be a
   # positive integer. "0", "-1", "abc", "2x", " 2" and a list such as
@@ -106,8 +115,13 @@ defmodule KanbanWeb.BlogController do
 
   defp parse_page(_value), do: :error
 
-  # Page 2 and later name their page, and a tag's pages name the tag, so
-  # browser tabs can be told apart.
+  # Page 2 and later name their page, a tag's pages name the tag and a
+  # search names its query, so browser tabs can be told apart.
+  defp index_title(page, tag, nil), do: index_title(page, tag)
+
+  defp index_title(page, tag, query),
+    do: gettext("Search: %{query} · %{title}", query: query, title: index_title(page, tag))
+
   defp index_title(1, nil), do: gettext("Stride blog")
   defp index_title(page, nil), do: gettext("Stride blog · Page %{page}", page: page)
 
