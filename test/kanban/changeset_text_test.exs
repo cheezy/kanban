@@ -157,7 +157,15 @@ defmodule Kanban.ChangesetTextTest do
       0x3164,
       0xFFA0,
       0x17B4,
-      0x17B5
+      0x17B5,
+      # Variation selectors and Mongolian free variation selectors: marks
+      # (Mn), not Cf, but they render as nothing on their own.
+      0x180B,
+      0x180F,
+      0xFE00,
+      0xFE0F,
+      0xE0100,
+      0xE01EF
     ]
 
     defp visible_changeset(name) do
@@ -180,7 +188,7 @@ defmodule Kanban.ChangesetTextTest do
     end
 
     test "text with a visible character is kept exactly as typed" do
-      for text <- ["Board", "  a  ", "👨‍👩‍👧", "\u200BDesign\u200B", "日本", "é"] do
+      for text <- ["Board", "  a  ", "👨‍👩‍👧", "\u200BDesign\u200B", "日本", "é", "❤\uFE0F"] do
         assert ChangesetText.visible?(text)
         changeset = visible_changeset(text)
         assert changeset.valid?

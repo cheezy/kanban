@@ -72,7 +72,8 @@ A program is always in one of four statuses: **On track**, **At risk**,
 3. Today is after the target date: **Missed**.
 4. Completed work trails the calendar by more than 15 percentage points, or
    the estimate falls after the target date: **At risk**. The calendar runs
-   from the day the program was created to its target date; a goal with no
+   from the day the program was created to its target date, both read in your
+   time zone; a goal with no
    child tasks counts as one unit of work, so a program of such goals can be
    at risk while its progress reads `0/0`. The strip and the program page mark
    an estimate after the target date **Slipped**.
@@ -92,9 +93,9 @@ the Targets strip. Each card shows the program's name, its target date
 (**Due.**), its estimate (**Est.**), its status, how many member targets you
 can see, and its progress bar, soonest target date first.
 
-A program appears in the strip only once one of its member targets has a goal
-on a board you can access. A new program with no such target is reachable from
-its own page until you add one.
+Your own programs are always in the strip, even a new one with no targets yet
+or one whose goals have all been deleted or moved, so you can always reach and
+edit them.
 
 The strip also lists programs other people own when you can see one of their
 targets. Only the owner can open a program's page, so only the owner's cards
@@ -120,8 +121,8 @@ appears only while the program is complete.
 Archiving takes a complete program off the boards page and the app's list and
 moves it to **Archived programs**, newest first. The archived list shows no
 status, progress or estimate, and lists the archived programs you can see the
-same way the strip does. Only the owner's rows link to the program page and
-offer **Unarchive**; the owner can unarchive a program at any time, complete
+same way the strip does. Only the owner's rows show the description, link to
+the program page and offer **Unarchive**; the owner can unarchive a program at any time, complete
 or not, and it appears on the boards page again. Archiving counts as the
 program reaching complete, so a program that slips after it is unarchived
 emails again.
@@ -173,7 +174,10 @@ always the web's ([Plans](api/me_programs.md#plans)).
   `Kanban.Targets.Queries.member_target_ids_query/1`, the one definition of
   target visibility. The one-program-per-target rule is a conditional update
   on `delivery_targets.program_id`, so two programs can never both claim a
-  target.
+  target, and it refuses a target archived in the meantime. Assigning a
+  target and archiving both lock the program row first
+  (`Kanban.Programs.Queries.lock_program/1`), so an archive never judges a
+  program complete while an unfinished target is joining it.
 - `Kanban.Programs.Progress` pools member goals through the target modules
   and calls `Kanban.Targets.Status.derive/4`, so a program can never be
   measured differently from a target.

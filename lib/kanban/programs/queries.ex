@@ -9,6 +9,10 @@ defmodule Kanban.Programs.Queries do
   target visibility is taken from `Kanban.Targets.Queries.member_target_ids_query/1`
   rather than restated here, so both rules stay defined once.
 
+  The owner always sees their own programs, even one with no visible member
+  target (a new program, or one whose goals were all deleted or moved), so a
+  program can never become unreachable to the one person who can edit it.
+
   A member target's `archived_at` is not a visibility filter: an archived
   target stays a member and still makes its program visible.
 
@@ -38,7 +42,7 @@ defmodule Kanban.Programs.Queries do
   @spec list_programs(Scope.t() | nil) :: [Program.t()]
   def list_programs(scope) do
     Program
-    |> where([p], p.id in subquery(visible_program_ids_query(scope)))
+    |> where_visible(scope)
     |> where([p], is_nil(p.archived_at))
     |> order_by([p], asc: p.target_date, asc: p.id)
     |> Repo.all()
@@ -51,7 +55,7 @@ defmodule Kanban.Programs.Queries do
   @spec list_archived_programs(Scope.t() | nil) :: [Program.t()]
   def list_archived_programs(scope) do
     Program
-    |> where([p], p.id in subquery(visible_program_ids_query(scope)))
+    |> where_visible(scope)
     |> where([p], not is_nil(p.archived_at))
     |> order_by([p], desc: p.archived_at, desc: p.id)
     |> Repo.all()
@@ -65,7 +69,7 @@ defmodule Kanban.Programs.Queries do
   def get_program(scope, id) do
     Program
     |> where([p], p.id == ^id)
-    |> where([p], p.id in subquery(visible_program_ids_query(scope)))
+    |> where_visible(scope)
     |> Repo.one()
     |> case do
       nil -> {:error, :not_found}
@@ -130,8 +134,9 @@ defmodule Kanban.Programs.Queries do
 
   @doc """
   Points target `target_id` at program `program_id`, but only while the
-  target is in no program or already in that one. Returns the updated target,
-  or `nil` when the target is in another program (or is gone).
+  target is active and in no program, or already in that one. Returns the
+  updated target, or `nil` when the target is in another program, was
+  archived, or is gone.
 
   The check and the write are one conditional `UPDATE`, so two concurrent
   calls for one target cannot both move it: Postgres re-checks the `WHERE`
@@ -142,9 +147,24 @@ defmodule Kanban.Programs.Queries do
     DeliveryTarget
     |> where([dt], dt.id == ^target_id)
     |> where([dt], is_nil(dt.program_id) or dt.program_id == ^program_id)
+    |> where([dt], is_nil(dt.archived_at))
     |> select([dt], dt)
     |> Repo.update_all(set: [program_id: program_id, updated_at: DateTime.utc_now()])
     |> single_row()
+  end
+
+  @doc """
+  Locks program `program_id`'s row `FOR UPDATE` and returns it, or `nil` when
+  it is gone. Must run inside a transaction. Assigning a target and archiving
+  take this lock first, so an archive can never judge the program complete
+  while an unfinished target is joining it.
+  """
+  @spec lock_program(integer()) :: Program.t() | nil
+  def lock_program(program_id) do
+    Program
+    |> where([p], p.id == ^program_id)
+    |> lock("FOR UPDATE")
+    |> Repo.one()
   end
 
   @doc """
@@ -186,6 +206,19 @@ defmodule Kanban.Programs.Queries do
 
   defp single_row({1, [%DeliveryTarget{} = target]}), do: target
   defp single_row({0, _}), do: nil
+
+  # Visible = owned by the caller, or holding a member target they can see.
+  defp where_visible(query, %Scope{user: %{id: user_id}} = scope) do
+    where(
+      query,
+      [p],
+      p.owner_id == ^user_id or p.id in subquery(visible_program_ids_query(scope))
+    )
+  end
+
+  defp where_visible(query, scope) do
+    where(query, [p], p.id in subquery(visible_program_ids_query(scope)))
+  end
 
   # Distinct program ids that have at least one member target visible to the
   # caller. Used as a subquery, so it cannot fan out the outer Program query.

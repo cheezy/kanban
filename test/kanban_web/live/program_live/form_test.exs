@@ -219,6 +219,19 @@ defmodule KanbanWeb.ProgramLive.FormTest do
       assert member_ids(user, program) == []
     end
 
+    test "a membership event without a target_id flashes instead of crashing",
+         %{conn: conn, user: user} do
+      program = program_fixture(user)
+      {:ok, form_live, _html} = live(conn, ~p"/programs/#{program}/edit")
+
+      assert render_hook(form_live, "assign_target", %{}) =~ "Could not add target"
+
+      assert render_hook(form_live, "unassign_target", %{"id" => "1"}) =~
+               "Could not remove target"
+
+      assert Process.alive?(form_live.pid)
+    end
+
     test "a target archived or moved after render is refused and leaves the list",
          %{conn: conn, user: user, column: column, program: program} do
       archived = visible_target(user, column, %{name: "Soon Archived"})

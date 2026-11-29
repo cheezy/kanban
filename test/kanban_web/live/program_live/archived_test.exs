@@ -99,7 +99,12 @@ defmodule KanbanWeb.ProgramLive.ArchivedTest do
     test "a non-owner who can see the program gets a plain row with no link and no Unarchive",
          %{conn: conn, column: column} do
       other = user_fixture()
-      program = archived_program(other, column, %{name: "Colleague Program"})
+
+      program =
+        archived_program(other, column, %{
+          name: "Colleague Program",
+          description: "Owner-only notes"
+        })
 
       {:ok, live, html} = live(conn, ~p"/programs/archived")
 
@@ -109,6 +114,8 @@ defmodule KanbanWeb.ProgramLive.ArchivedTest do
       refute has_element?(live, "#{row} [data-archived-program-link]")
       refute has_element?(live, "#{row} [data-unarchive-program]")
       refute html =~ ~s(href="/programs/#{program.id}")
+      # The description is the owner's, like the program page it would open.
+      refute html =~ "Owner-only notes"
     end
 
     test "a non-owner who sends unarchive anyway gets the not-found flash and keeps the row",

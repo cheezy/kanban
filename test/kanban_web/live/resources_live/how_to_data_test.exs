@@ -2959,8 +2959,10 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~ "agents with a task in Review and none in Doing"
 
       # Stalls explain an at-risk target; only lag or a slipped estimate cause one.
-      assert File.read!("lib/kanban/targets/status.ex") =~
-               "lagging?(target, goal_progress, today) or slipped?(estimate, target.target_date) -> :at_risk"
+      status = File.read!("lib/kanban/targets/status.ex")
+      assert status =~ "lagging?(target, goal_progress, today, created_on) -> :at_risk"
+      assert status =~ "slipped?(estimate, target.target_date) -> :at_risk"
+      assert length(Regex.scan(~r/-> :at_risk$/m, status)) == 2
 
       assert agents =~
                "A target turns **At-risk** when its work falls behind or its estimate slips"

@@ -26,8 +26,8 @@ defmodule Kanban.Targets.Status do
 
   ## Purity
 
-  This module is pure: `derive/4` takes `today` as a required `Date`. It never
-  calls `Date.utc_today/0`. Anchoring "now" is the caller's job (mirroring the
+  This module is pure: `derive/4` takes `today` as a required `Date`, or the
+  caller's zoned `now` as a `DateTime`. It never calls `Date.utc_today/0`. Anchoring "now" is the caller's job (mirroring the
   `_from`/`today` split in `Kanban.Agents.Metrics`), which keeps the derivation
   deterministic and trivially testable. The estimated completion date is
   injected exactly the same way: this module never computes an estimate, never
@@ -66,11 +66,15 @@ defmodule Kanban.Targets.Status do
 
   ## Elapsed calendar share
 
-      created_on    = DateTime.to_date(target.inserted_at)
+      created_on    = target.inserted_at as a calendar day
       elapsed_share = Date.diff(today, created_on) / Date.diff(target_date, created_on)
 
   clamped to `[0.0, 1.0]` — a `today` before creation reads as `0.0`, and a
   `today` at/after the target reads as `1.0`.
+
+  When `derive/4` is given a `DateTime` `now`, both `today` and `created_on`
+  are days in `now`'s time zone, so a viewer far from UTC measures the window
+  on one calendar. Given a bare `Date`, `created_on` is the UTC day.
 
   ## Lag threshold
 
@@ -180,15 +184,32 @@ defmodule Kanban.Targets.Status do
   See the moduledoc for the full semantics, the work-share definition, the
   `0.15` lag threshold, and the empty-list / degenerate-window edge cases.
   """
-  @spec derive(DeliveryTarget.t() | Program.t(), [goal_progress()], Date.t(), Date.t() | nil) ::
-          status()
-  def derive(%struct{} = target, goal_progress, %Date{} = today, estimate \\ nil)
+  @spec derive(
+          DeliveryTarget.t() | Program.t(),
+          [goal_progress()],
+          Date.t() | DateTime.t(),
+          Date.t() | nil
+        ) :: status()
+  def derive(target, goal_progress, today_or_now, estimate \\ nil)
+
+  def derive(%struct{} = target, goal_progress, %DateTime{} = now, estimate)
       when struct in [DeliveryTarget, Program] do
+    created_on = Kanban.Timezone.local_date(target.inserted_at, now.time_zone)
+    decide(target, goal_progress, DateTime.to_date(now), created_on, estimate)
+  end
+
+  def derive(%struct{} = target, goal_progress, %Date{} = today, estimate)
+      when struct in [DeliveryTarget, Program] do
+    decide(target, goal_progress, today, DateTime.to_date(target.inserted_at), estimate)
+  end
+
+  defp decide(target, goal_progress, today, created_on, estimate) do
     cond do
       goal_progress == [] -> :on_track
       all_complete?(goal_progress) -> :complete
       past_target?(target, today) -> :missed
-      lagging?(target, goal_progress, today) or slipped?(estimate, target.target_date) -> :at_risk
+      lagging?(target, goal_progress, today, created_on) -> :at_risk
+      slipped?(estimate, target.target_date) -> :at_risk
       true -> :on_track
     end
   end
@@ -227,9 +248,8 @@ defmodule Kanban.Targets.Status do
   # the degenerate creation->target window (<= 0 days) so the elapsed-share
   # division is never undefined; a degenerate window is treated as not lagging —
   # but it can still be :at_risk via slipped?/2, so do not "fix" this guard by
-  # hoisting it into derive/4.
-  defp lagging?(target, goal_progress, today) do
-    created_on = DateTime.to_date(target.inserted_at)
+  # hoisting it into decide/5.
+  defp lagging?(target, goal_progress, today, created_on) do
     window_days = Date.diff(target.target_date, created_on)
 
     if window_days <= 0 do

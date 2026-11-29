@@ -73,7 +73,9 @@ defmodule KanbanWeb.ProgramLive.Form do
   end
 
   @impl true
-  def handle_event("assign_target", %{"target_id" => target_id}, socket) do
+  # A crafted event without a target_id is refused like an unknown id.
+  def handle_event("assign_target", params, socket) do
+    target_id = Map.get(params, "target_id")
     scope = socket.assigns.current_scope
     program = socket.assigns.program
 
@@ -91,7 +93,8 @@ defmodule KanbanWeb.ProgramLive.Form do
   end
 
   @impl true
-  def handle_event("unassign_target", %{"target_id" => target_id}, socket) do
+  def handle_event("unassign_target", params, socket) do
+    target_id = Map.get(params, "target_id")
     scope = socket.assigns.current_scope
     program = socket.assigns.program
 

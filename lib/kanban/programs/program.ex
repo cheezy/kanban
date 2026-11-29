@@ -23,6 +23,7 @@ defmodule Kanban.Programs.Program do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Kanban.ChangesetDate
   alias Kanban.ChangesetText
 
   @statuses ~w(on_track at_risk missed complete)
@@ -53,6 +54,7 @@ defmodule Kanban.Programs.Program do
     |> ChangesetText.validate_storable([:name, :description])
     |> validate_required([:name, :target_date])
     |> ChangesetText.validate_visible([:name])
+    |> ChangesetDate.validate_calendar_year([:target_date])
     # programs.name is varchar(255): longer values would raise on insert, and
     # trailing spaces past 255 would be cut silently by Postgres.
     |> validate_length(:name, max: 255, count: :codepoints)

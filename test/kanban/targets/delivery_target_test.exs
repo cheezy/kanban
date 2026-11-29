@@ -15,6 +15,30 @@ defmodule Kanban.Targets.DeliveryTargetTest do
                errors_on(changeset)
     end
 
+    test "refuses a 256-codepoint name instead of raising on insert" do
+      owner = user_fixture()
+      at_limit = String.duplicate("界", 255)
+      attrs = %{name: at_limit <> "界", target_date: ~D[2027-01-01]}
+      changeset = DeliveryTarget.changeset(%DeliveryTarget{owner_id: owner.id}, attrs)
+
+      assert %{name: ["should be at most 255 character(s)"]} = errors_on(changeset)
+      assert {:error, _changeset} = Repo.insert(changeset)
+
+      assert {:ok, %DeliveryTarget{name: ^at_limit}} =
+               %DeliveryTarget{owner_id: owner.id}
+               |> DeliveryTarget.changeset(%{attrs | name: at_limit})
+               |> Repo.insert()
+    end
+
+    test "refuses a target_date before year 1 instead of raising on insert" do
+      owner = user_fixture()
+      attrs = %{name: "Ancient", target_date: "-5000-01-01"}
+      changeset = DeliveryTarget.changeset(%DeliveryTarget{owner_id: owner.id}, attrs)
+
+      assert %{target_date: ["is invalid"]} = errors_on(changeset)
+      assert {:error, _changeset} = Repo.insert(changeset)
+    end
+
     test "rejects blank name" do
       changeset =
         DeliveryTarget.changeset(%DeliveryTarget{}, %{name: "", target_date: ~D[2026-09-30]})

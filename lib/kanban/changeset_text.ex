@@ -48,9 +48,10 @@ defmodule Kanban.ChangesetText do
   # Whitespace, every format character (category Cf: zero-width spaces and
   # joiners, direction marks and overrides, the soft hyphen, tag characters),
   # and the default-ignorable letters and marks that render as nothing: the
-  # combining grapheme joiner, the Hangul fillers and the Khmer inherent
-  # vowels.
-  @not_visible ~r/[\s\p{Cf}\x{034F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{3164}\x{FFA0}]/u
+  # combining grapheme joiner, the Hangul fillers, the Khmer inherent vowels,
+  # and the variation selectors (U+FE00-FE0F, U+E0100-E01EF) and Mongolian
+  # free variation selectors (U+180B-180F), which are marks, not Cf.
+  @not_visible ~r/[\s\p{Cf}\x{034F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{3164}\x{FE00}-\x{FE0F}\x{FFA0}\x{E0100}-\x{E01EF}]/u
 
   @doc """
   Adds "contains characters that are not allowed" to each of `fields` whose

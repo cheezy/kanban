@@ -62,7 +62,10 @@
               <span style="font-size: 13px; font-weight: 600; color: var(--ink);">
                 {program.name}
               </span>
-              <span :if={program.description} style="font-size: 11.5px; color: var(--ink-3);">
+              <span
+                :if={program.description && owned?(program, @current_scope)}
+                style="font-size: 11.5px; color: var(--ink-3);"
+              >
                 {program.description}
               </span>
             </div>

@@ -27,6 +27,7 @@ defmodule Kanban.Targets.DeliveryTarget do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Kanban.ChangesetDate
   alias Kanban.ChangesetText
 
   @statuses ~w(on_track at_risk missed complete)
@@ -61,6 +62,9 @@ defmodule Kanban.Targets.DeliveryTarget do
     |> ChangesetText.validate_storable([:name, :description])
     |> validate_required([:name, :target_date])
     |> ChangesetText.validate_visible([:name])
+    |> ChangesetDate.validate_calendar_year([:target_date])
+    # delivery_targets.name is varchar(255): longer values would raise on insert.
+    |> validate_length(:name, max: 255, count: :codepoints)
     |> foreign_key_constraint(:owner_id)
     |> foreign_key_constraint(:program_id)
   end

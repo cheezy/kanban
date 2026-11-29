@@ -24,6 +24,25 @@ defmodule Kanban.Programs.ProgramTest do
       assert get_change(changeset, :target_date) == ~D[2027-03-31]
     end
 
+    test "refuses a target_date before year 1 instead of raising on insert" do
+      owner = user_fixture()
+
+      for date <- ["-5000-01-01", "-0001-01-01", "0000-12-31"] do
+        changeset = Program.changeset(%Program{owner_id: owner.id}, %{@valid | target_date: date})
+
+        assert %{target_date: ["is invalid"]} = errors_on(changeset)
+        assert {:error, _changeset} = Repo.insert(changeset)
+      end
+
+      assert Program.changeset(%Program{}, %{@valid | target_date: "0001-01-01"}).valid?
+    end
+
+    test "rejects a name made only of variation selectors" do
+      changeset = Program.changeset(%Program{}, %{@valid | name: "\uFE0F\uFE0F"})
+
+      assert %{name: ["can't be blank"]} = errors_on(changeset)
+    end
+
     test "rejects a name that is only whitespace" do
       changeset = Program.changeset(%Program{}, %{@valid | name: "   "})
 

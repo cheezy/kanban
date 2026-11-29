@@ -103,21 +103,30 @@ defmodule Kanban.ProgramsTest do
   end
 
   describe "list_programs/1 and list_archived_programs/1" do
-    test "list_programs returns a program only when a member target is visible to the scope",
+    test "list_programs returns a program the caller owns or has a visible member target of",
          %{scope: scope, user: user, other_user: other_user} = ctx do
       seen = program_fixture(user, %{target_date: ~D[2027-02-01]})
       put_member(visible_target(user, ctx.column), seen)
 
       # Owned by the caller, but every member target lives on a board they
-      # cannot access: program ownership does not grant visibility.
-      hidden = program_fixture(user)
+      # cannot access: the owner still sees it, so it is never unreachable.
+      owned_unseen = program_fixture(user, %{target_date: ~D[2027-03-01]})
+      put_member(visible_target(other_user, ctx.other_column), owned_unseen)
+
+      # Someone else's, with no member target the caller can see.
+      hidden = program_fixture(other_user, %{target_date: ~D[2027-04-01]})
       put_member(visible_target(other_user, ctx.other_column), hidden)
 
       earlier = program_fixture(other_user, %{target_date: ~D[2027-01-01]})
       put_member(visible_target(other_user, ctx.column), earlier)
 
-      assert ids(Programs.list_programs(scope)) == [earlier.id, seen.id]
-      assert ids(Programs.list_programs(ctx.other_scope)) == [hidden.id]
+      assert ids(Programs.list_programs(scope)) == [earlier.id, seen.id, owned_unseen.id]
+
+      assert ids(Programs.list_programs(ctx.other_scope)) == [
+               earlier.id,
+               owned_unseen.id,
+               hidden.id
+             ]
     end
 
     test "a program drops out when the member loses access to every board of a target",
@@ -170,7 +179,7 @@ defmodule Kanban.ProgramsTest do
       put_member(visible_target(user, ctx.column), newer)
       newer = archive!(newer)
 
-      hidden = program_fixture(user)
+      hidden = program_fixture(ctx.other_user)
       put_member(visible_target(ctx.other_user, ctx.other_column), hidden)
       archive!(hidden)
 
@@ -182,14 +191,16 @@ defmodule Kanban.ProgramsTest do
   end
 
   describe "get_program/2 and get_owned_program/2" do
-    test "an empty program is returned by get_owned_program but not by list_programs",
+    test "an empty program is listed and returned for its owner only",
          %{scope: scope, user: user} = ctx do
       program = program_fixture(user)
 
       assert {:ok, %Program{id: id}} = Programs.get_owned_program(scope, program.id)
       assert id == program.id
-      assert Programs.list_programs(scope) == []
-      assert {:error, :not_found} = Programs.get_program(scope, program.id)
+      assert ids(Programs.list_programs(scope)) == [program.id]
+      assert {:ok, %Program{id: ^id}} = Programs.get_program(scope, program.id)
+      assert Programs.list_programs(ctx.other_scope) == []
+      assert {:error, :not_found} = Programs.get_program(ctx.other_scope, program.id)
 
       assert {:error, :not_found} = Programs.get_owned_program(ctx.other_scope, program.id)
       assert {:error, :not_found} = Programs.get_owned_program(nil, program.id)
@@ -308,7 +319,9 @@ defmodule Kanban.ProgramsTest do
 
       assert {:ok, %DeliveryTarget{program_id: nil}} = Programs.unassign_target(scope, target)
       assert is_nil(Repo.get!(DeliveryTarget, target.id).program_id)
-      assert {:error, :not_found} = Programs.get_program(scope, program.id)
+      # The emptied program stays reachable to its owner.
+      assert {:ok, %Program{}} = Programs.get_program(scope, program.id)
+      assert Programs.list_member_targets(scope, program) == []
     end
 
     test "a non-owner changes nothing, even one who can see the target",
@@ -482,6 +495,27 @@ defmodule Kanban.ProgramsTest do
 
       assert Programs.list_unavailable_targets(ctx.other_scope, program) == []
       assert Programs.list_unavailable_targets(nil, program) == []
+    end
+  end
+
+  describe "Queries.put_program/2 and lock_program/1" do
+    test "put_program refuses a target archived after it was read", %{user: user} = ctx do
+      program = program_fixture(user)
+      target = visible_target(user, ctx.column)
+      archive!(target)
+
+      assert Kanban.Programs.Queries.put_program(target.id, program.id) == nil
+      assert is_nil(Repo.get!(DeliveryTarget, target.id).program_id)
+    end
+
+    test "lock_program returns the program row, or nil when it is gone", %{user: user} do
+      program = program_fixture(user)
+
+      assert {:ok, %Program{id: id}} =
+               Repo.transact(fn -> {:ok, Kanban.Programs.Queries.lock_program(program.id)} end)
+
+      assert id == program.id
+      assert {:ok, nil} = Repo.transact(fn -> {:ok, Kanban.Programs.Queries.lock_program(-1)} end)
     end
   end
 
@@ -678,7 +712,84 @@ defmodule Kanban.ProgramsAssignRaceTest do
         })
       end
 
-    %{user: user, target: target, program_a: program_a, program_b: program_b}
+    %{user: user, column: column, target: target, program_a: program_a, program_b: program_b}
+  end
+
+  test "archive_program waits for a concurrent assign and refuses once an unfinished target joined",
+       ctx do
+    # Program A is complete: its only member's one goal is done.
+    done =
+      Repo.insert!(%DeliveryTarget{
+        name: ctx.target.name,
+        target_date: ~D[2027-01-01],
+        owner_id: ctx.user.id,
+        program_id: ctx.program_a.id
+      })
+
+    Repo.insert!(%Tasks.Task{
+      title: "Program race done goal",
+      column_id: ctx.column.id,
+      position: 1,
+      type: :goal,
+      status: :completed,
+      target_id: done.id
+    })
+
+    # A second session holds program A's row, as assign_target/3 now does,
+    # and adds the unfinished target before it commits.
+    holder = hold_program_and_assign(ctx.program_a.id, ctx.target.id)
+
+    archive =
+      Task.async(fn ->
+        :ok = Sandbox.checkout(Repo, sandbox: false)
+
+        Repo.checkout(fn ->
+          Repo.query!("SET lock_timeout = '5s'")
+          result = Programs.archive_program(Scope.for_user(ctx.user), ctx.program_a.id)
+          Repo.query!("RESET lock_timeout")
+          result
+        end)
+      end)
+
+    await_lock_waiters(1)
+    send(holder.pid, :proceed)
+    assert Task.await(holder) == :assigned
+
+    assert Task.await(archive) == {:error, :not_complete}
+    assert is_nil(Repo.get!(Program, ctx.program_a.id).archived_at)
+  end
+
+  # A second session that locks program `program_id`'s row FOR UPDATE, holds
+  # it until told to proceed, then puts target `target_id` in that program and
+  # commits.
+  defp hold_program_and_assign(program_id, target_id) do
+    test_pid = self()
+    conn = second_session()
+
+    holder =
+      Task.async(fn ->
+        {:ok, result} =
+          Postgrex.transaction(conn, fn c ->
+            Postgrex.query!(c, "SET LOCAL lock_timeout = '5s'", [])
+            Postgrex.query!(c, "SELECT id FROM programs WHERE id = $1 FOR UPDATE", [program_id])
+            send(test_pid, :holding)
+
+            receive do
+              :proceed ->
+                Postgrex.query!(c, "UPDATE delivery_targets SET program_id = $1 WHERE id = $2", [
+                  program_id,
+                  target_id
+                ])
+
+                :assigned
+            end
+          end)
+
+        result
+      end)
+
+    assert_receive :holding, 5_000
+    holder
   end
 
   test "two concurrent assign_target calls for one target leave it in exactly one program",

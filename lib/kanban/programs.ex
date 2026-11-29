@@ -202,7 +202,7 @@ defmodule Kanban.Programs do
   def assign_target(scope, %Program{id: program_id}, %DeliveryTarget{id: target_id}) do
     with {:ok, program} <- get_owned_program(scope, program_id),
          {:ok, target} <- Targets.get_target(scope, target_id) do
-      put_target(target, program)
+      with_program_lock(program.id, &put_target(target, &1))
     end
   end
 
@@ -365,7 +365,7 @@ defmodule Kanban.Programs do
           | {:error, Ecto.Changeset.t()}
   def archive_program(scope, id) do
     with {:ok, program} <- get_owned_program(scope, id) do
-      archive_owned_program(scope, program)
+      with_program_lock(program.id, &archive_owned_program(scope, &1))
     end
   end
 
@@ -443,11 +443,32 @@ defmodule Kanban.Programs do
   defp put_target(%DeliveryTarget{} = target, %Program{} = program) do
     case Queries.put_program(target.id, program.id) do
       nil ->
-        {:error, :already_in_program}
+        refused_assignment(target.id)
 
       %DeliveryTarget{} = updated ->
         ProgramTelemetry.target_assigned({:ok, updated}, program)
     end
+  end
+
+  # Why put_program/2 updated no row: the target was archived, or another
+  # program took it, after it was read.
+  defp refused_assignment(target_id) do
+    case Repo.get(DeliveryTarget, target_id) do
+      %DeliveryTarget{archived_at: %DateTime{}} -> {:error, :archived}
+      _other -> {:error, :already_in_program}
+    end
+  end
+
+  # Runs `fun` on the program row locked FOR UPDATE, in one transaction, so
+  # assigning a target and archiving never interleave (see
+  # Queries.lock_program/1).
+  defp with_program_lock(program_id, fun) do
+    Repo.transact(fn ->
+      case Queries.lock_program(program_id) do
+        nil -> {:error, :not_found}
+        %Program{} = locked -> fun.(locked)
+      end
+    end)
   end
 
   # A target the caller can see, or else a member of a program they own: the

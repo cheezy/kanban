@@ -45,6 +45,47 @@ defmodule Kanban.Targets.StatusTest do
     end
   end
 
+  describe "derive/4 with a zoned now" do
+    # A DateTime `now` puts both today and the creation day in now's zone, so
+    # a viewer far from UTC measures the window on one calendar.
+
+    test "a program created moments ago is not at risk in a UTC+14 zone" do
+      # Created 20:43Z on Nov 29 = Nov 30 in Kiritimati, its target date.
+      program = %Program{
+        inserted_at: ~U[2026-11-29 20:43:00.000000Z],
+        target_date: ~D[2026-11-30]
+      }
+
+      now = DateTime.shift_zone!(~U[2026-11-29 20:44:00Z], "Pacific/Kiritimati")
+
+      assert Status.derive(program, [goal(0, 1, false)], now) == :on_track
+      # A bare Date keeps the UTC creation day, the old reading.
+      assert Status.derive(program, [goal(0, 1, false)], DateTime.to_date(now)) == :at_risk
+    end
+
+    test "half the local window gone with no work is at risk in a UTC-11 zone" do
+      # Created 05:00Z on Nov 29 = 18:00 Nov 28 in Pago_Pago; due Nov 30.
+      program = %Program{
+        inserted_at: ~U[2026-11-29 05:00:00.000000Z],
+        target_date: ~D[2026-11-30]
+      }
+
+      now = DateTime.shift_zone!(~U[2026-11-29 20:00:00Z], "Pacific/Pago_Pago")
+
+      assert Status.derive(program, [goal(0, 1, false)], now) == :at_risk
+      assert Status.derive(program, [goal(0, 1, false)], DateTime.to_date(now)) == :on_track
+    end
+
+    test "a UTC now reads exactly like the UTC date" do
+      t = target(~D[2026-01-01], ~D[2026-01-11])
+      now = ~U[2026-01-09 12:00:00Z]
+
+      for goals <- [[], [goal(2, 10, false)], [goal(9, 10, false)], [goal(3, 3, true)]] do
+        assert Status.derive(t, goals, now) == Status.derive(t, goals, ~D[2026-01-09])
+      end
+    end
+  end
+
   describe "derive/3 :complete" do
     test "all member goals complete -> :complete, even past the target date" do
       # Completion beats missed: today (Feb 1) is well past target (Jan 10),

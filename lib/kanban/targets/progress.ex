@@ -371,12 +371,12 @@ defmodule Kanban.Targets.Progress do
   # target date reads :at_risk (D182) — and becomes the summary's
   # `:estimated_completion_date`, so the badge and the displayed date can never
   # disagree about which estimate they saw.
-  defp summarize_progress(target, progress, today, estimate) do
+  defp summarize_progress(target, progress, now, estimate) do
     {completed, total} = aggregate_children(progress)
 
     %{
       target: target,
-      status: Status.derive(target, progress, today, estimate),
+      status: Status.derive(target, progress, now, estimate),
       completed: completed,
       total: total,
       percentage: percentage(completed, total),
@@ -403,13 +403,11 @@ defmodule Kanban.Targets.Progress do
   @spec summarize_paced_batch([paced()], %{pos_integer() => [number()]}, DateTime.t()) ::
           [{subject_summary(), [Task.t()]}]
   def summarize_paced_batch(paced, sample, now) do
-    # The ONE place `now` becomes a `Date`. Status needs the calendar day and
-    # Estimation needs the time of day; deriving the former from the latter here
-    # is what makes them structurally unable to disagree. A future caller that
-    # reintroduces a separately-supplied `today` reintroduces D123 with it.
-    today = DateTime.to_date(now)
-
-    Enum.map(paced, &summarize_paced(&1, sample, now, today))
+    # Status and Estimation both read this one `now`: Status takes today and
+    # the creation day in now's zone, Estimation the time of day, so they are
+    # structurally unable to disagree. A future caller that reintroduces a
+    # separately-supplied `today` reintroduces D123 with it.
+    Enum.map(paced, &summarize_paced(&1, sample, now))
   end
 
   @doc """
@@ -423,12 +421,12 @@ defmodule Kanban.Targets.Progress do
   end
 
   # One summary from a paced triple plus the batch's shared by-board sample.
-  # Takes both halves of the single anchor: `now` paces the estimate, `today`
-  # (derived from it in summarize_batch/2) is what Status derives against.
-  defp summarize_paced({target, progress, goals, remaining}, sample, now, today) do
+  # The single anchor `now` both paces the estimate and is what Status
+  # derives against.
+  defp summarize_paced({target, progress, goals, remaining}, sample, now) do
     estimate = estimate(remaining, goals, sample, now)
 
-    {summarize_progress(target, progress, today, estimate), goals}
+    {summarize_progress(target, progress, now, estimate), goals}
   end
 
   @doc """
