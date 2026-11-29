@@ -199,7 +199,48 @@ defmodule KanbanWeb.BlogTest do
     end
   end
 
+  describe "tags/0" do
+    test "lists each tag once with its post count, case-insensitively, sorted by name" do
+      tags = Blog.tags()
+      names = Enum.map(tags, & &1.name)
+
+      # Once each, whatever the case.
+      assert length(Enum.uniq_by(names, &String.downcase/1)) == length(names)
+      assert names == Enum.sort_by(names, &{String.downcase(&1), &1})
+
+      # Every tag on a post is listed, and every listed tag counts its posts.
+      on_posts = Blog.posts() |> Enum.flat_map(& &1.tags) |> Enum.map(&String.downcase/1)
+      listed = names |> Enum.map(&String.downcase/1) |> Enum.sort()
+      assert on_posts |> Enum.uniq() |> Enum.sort() == listed
+
+      for %{name: name, count: count} <- tags do
+        assert count == length(Blog.posts_by_tag(name))
+        assert count > 0
+      end
+
+      assert %{name: "Continuous Delivery"} = Enum.find(tags, &(&1.name == "Continuous Delivery"))
+      assert Enum.find(tags, &(&1.name == "Fly.io")).count == 1
+    end
+  end
+
+  describe "fetch_tag/1" do
+    test "finds a compiled tag case-insensitively and rejects anything else" do
+      assert {:ok, %{name: "AI"} = ai} = Blog.fetch_tag("AI")
+      assert Blog.fetch_tag("ai") == {:ok, ai}
+      assert {:ok, %{name: "Continuous Delivery"}} = Blog.fetch_tag("continuous delivery")
+
+      for value <- ["Ruby", "", " AI", "AI ", "<script>", ["AI"], %{"a" => "AI"}, nil] do
+        assert Blog.fetch_tag(value) == :error
+      end
+    end
+  end
+
   describe "paginate/3" do
+    test "a list of exactly five entries has one page" do
+      assert %{entries: [1, 2, 3, 4, 5], total_pages: 1} =
+               1..5 |> Enum.to_list() |> Blog.paginate(1)
+    end
+
     test "returns the right entries, page and total_pages for first, middle and last pages" do
       list = Enum.to_list(1..12)
 

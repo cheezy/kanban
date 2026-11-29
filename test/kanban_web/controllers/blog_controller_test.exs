@@ -114,7 +114,7 @@ defmodule KanbanWeb.BlogControllerTest do
 
       for post <- posts do
         html = Enum.find(pages, &(&1 =~ ~s(data-blog-link="#{post.slug}")))
-        card = html |> document() |> LazyHTML.query(~s([data-blog-link="#{post.slug}"]))
+        card = html |> document() |> LazyHTML.query(~s([data-blog-card="#{post.slug}"]))
         card_html = LazyHTML.to_html(card)
         author = KanbanWeb.BlogHTML.post_author(post)
 
@@ -435,6 +435,199 @@ defmodule KanbanWeb.BlogControllerTest do
         refute attributes(html, "[data-blog-pagination]", "aria-label") == ["Blog pages"]
         refute html =~ "Stride blog · Page 2"
         assert text(html, "[data-blog-page-indicator]") =~ "2"
+      end
+    end
+  end
+
+  describe "tag filter" do
+    setup do
+      :ok = FeatureFlags.enable_for_everyone(:blog)
+      :ok
+    end
+
+    defp tag_slugs(html), do: attributes(html, "[data-blog-link]", "data-blog-link")
+
+    test "?tag=AI lists only AI posts and ?tag=ai lists the same", %{conn: conn} do
+      ai = Blog.posts_by_tag("AI") |> Enum.map(& &1.slug)
+      upper = conn |> get(~p"/blog?tag=AI") |> html_response(200)
+      lower = conn |> get(~p"/blog?tag=ai") |> html_response(200)
+
+      assert tag_slugs(upper) == Enum.take(ai, 5)
+      assert tag_slugs(lower) == tag_slugs(upper)
+      refute "upgrade-elixir-and-fly" in tag_slugs(upper)
+
+      # The heading uses the compiled spelling, not the request's.
+      assert text(lower, "[data-blog-active-tag] h2") =~ "Showing posts tagged AI"
+      assert attributes(lower, "[data-blog-show-all]", "href") == ["/blog"]
+      assert attributes(lower, ~s([data-blog-tag-filter="AI"]), "aria-current") == ["page"]
+      assert count(lower, "[data-blog-tags] [aria-current]") == 1
+      assert lower =~ ~r/<title[^>]*>\s*Stride blog · Posts tagged AI\s/
+
+      assert attributes(lower, ~s(meta[name="description"]), "content") ==
+               ["Posts from the Stride team tagged AI."]
+    end
+
+    test "every tag's pages list exactly its posts, five per page", %{conn: conn} do
+      for %{name: name, count: count} <- Blog.tags() do
+        wanted = name |> Blog.posts_by_tag() |> Enum.map(& &1.slug)
+        total = div(count + 4, 5)
+
+        listed =
+          Enum.flat_map(1..total, fn n ->
+            html = conn |> get(~p"/blog?#{[tag: name, page: n]}") |> html_response(200)
+            assert count(html, "[data-blog-link]") in 1..5
+            tag_slugs(html)
+          end)
+
+        assert listed == wanted
+        assert_not_found(conn, ~p"/blog?#{[tag: name, page: total + 1]}")
+      end
+    end
+
+    test "page 2 of a tag keeps the tag in its Newer and Older links", %{conn: conn} do
+      html = conn |> get(~p"/blog?tag=AI&page=2") |> html_response(200)
+
+      assert attributes(html, "[data-blog-newer]", "href") == ["/blog?tag=AI"]
+      assert attributes(html, "[data-blog-older]", "href") == ["/blog?tag=AI&page=3"]
+      assert html =~ ~r/<title[^>]*>\s*Stride blog · Posts tagged AI · Page 2/
+
+      first = conn |> get(~p"/blog?tag=AI") |> html_response(200)
+      assert none?(first, "[data-blog-newer]")
+      assert attributes(first, "[data-blog-older]", "href") == ["/blog?tag=AI&page=2"]
+    end
+
+    test "a multi-word tag round-trips through the URL", %{conn: conn} do
+      html = conn |> get(~p"/blog") |> html_response(200)
+      [href] = attributes(html, ~s([data-blog-tag-filter="Continuous Delivery"]), "href")
+      assert href == ~p"/blog?#{[tag: "Continuous Delivery"]}"
+      refute href =~ " "
+
+      filtered = conn |> get(href) |> html_response(200)
+      wanted = "Continuous Delivery" |> Blog.posts_by_tag() |> Enum.take(5) |> Enum.map(& &1.slug)
+      assert tag_slugs(filtered) == wanted
+      [older] = attributes(filtered, "[data-blog-older]", "href")
+
+      assert conn |> get(older) |> html_response(200) |> tag_slugs() ==
+               "Continuous Delivery"
+               |> Blog.posts_by_tag()
+               |> Enum.slice(5, 5)
+               |> Enum.map(& &1.slug)
+    end
+
+    test "a tag with one post has one page and no paging links", %{conn: conn} do
+      html = conn |> get(~p"/blog?tag=Fly.io") |> html_response(200)
+
+      assert tag_slugs(html) == ["upgrade-elixir-and-fly"]
+      assert none?(html, "[data-blog-newer]")
+      assert none?(html, "[data-blog-older]")
+      assert text(html, "[data-blog-page-indicator]") =~ "Page 1 of 1"
+    end
+
+    test "/blog lists every tag with its post count as a filter link and marks none", %{
+      conn: conn
+    } do
+      html = conn |> get(~p"/blog") |> html_response(200)
+
+      assert attributes(html, "[data-blog-tag-filter]", "data-blog-tag-filter") ==
+               Enum.map(Blog.tags(), & &1.name)
+
+      for %{name: name, count: count} <- Blog.tags() do
+        link = ~s([data-blog-tag-filter="#{name}"])
+        assert attributes(html, link, "href") == [~p"/blog?#{[tag: name]}"]
+        assert text(html, link <> " .stride-blog-tag-count") == Integer.to_string(count)
+      end
+
+      assert none?(html, "[data-blog-tags] [aria-current]")
+      assert none?(html, "[data-blog-active-tag]")
+    end
+
+    test "an empty ?tag= is no filter", %{conn: conn} do
+      html = conn |> get("/blog?tag=") |> html_response(200)
+      assert tag_slugs(html) == Blog.posts() |> Enum.take(5) |> Enum.map(& &1.slug)
+      assert none?(html, "[data-blog-active-tag]")
+    end
+
+    test "an unknown tag answers 404", %{conn: conn} do
+      for path <- [
+            "/blog?tag=Ruby",
+            "/blog?tag=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+            "/blog?tag=AI%20",
+            "/blog?tag[]=AI",
+            "/blog?tag[a]=AI",
+            "/blog?tag=AI&page=0",
+            "/blog?tag=AI&page=x"
+          ] do
+        html = assert_not_found(conn, path)
+        refute html =~ "<script>alert"
+      end
+    end
+
+    test "the flag gate runs before the filter", %{conn: conn} do
+      :ok = FeatureFlags.disable_for_everyone(:blog)
+
+      assert_not_found(build_conn(), "/blog?tag=AI")
+      assert_not_found(conn, "/blog?tag=Ruby")
+    end
+
+    test "every tag page sends noindex", %{conn: conn} do
+      conn = get(conn, ~p"/blog?tag=AI&page=2")
+      assert get_resp_header(conn, "x-robots-tag") == @noindex
+    end
+
+    test "tag labels on the index cards link to their filter", %{conn: conn} do
+      html = conn |> get(~p"/blog") |> html_response(200)
+
+      for post <- Blog.posts() |> Enum.take(5) do
+        card = ~s([data-blog-card="#{post.slug}"] [data-blog-tag-link])
+        assert attributes(html, card, "href") == Enum.map(post.tags, &~p"/blog?#{[tag: &1]}")
+      end
+
+      # No link inside a link: the tag links are siblings of the title link.
+      assert none?(html, "a a")
+    end
+
+    test "a post page's tag labels link to /blog?tag=", %{conn: conn} do
+      for post <- Blog.posts() do
+        html = conn |> get(~p"/blog/#{post.slug}") |> html_response(200)
+        links = "article header [data-blog-tag-link]"
+
+        assert attributes(html, links, "href") == Enum.map(post.tags, &~p"/blog?#{[tag: &1]}")
+        assert attributes(html, links, "data-blog-tag-link") == post.tags
+      end
+
+      html = conn |> get(~p"/blog/how-much") |> html_response(200)
+      [href | _] = attributes(html, "article header [data-blog-tag-link]", "href")
+      assert conn |> get(href) |> html_response(200) =~ "data-blog-active-tag"
+    end
+
+    for {locale, heading} <- [{"ja", "AI"}, {"zh", "AI"}] do
+      test "the #{locale} filtered heading is translated", %{conn: conn} do
+        html =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get(~p"/blog?tag=AI")
+          |> html_response(200)
+
+        heading = text(html, "[data-blog-active-tag] h2")
+        assert heading =~ unquote(heading)
+        refute heading =~ "Showing posts tagged"
+        refute text(html, "[data-blog-show-all]") =~ "Show all posts"
+      end
+    end
+
+    for locale <- ~w(de es fr pt) do
+      test "the #{locale} filter text is translated", %{conn: conn} do
+        html =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get(~p"/blog?tag=AI&page=2")
+          |> html_response(200)
+
+        refute text(html, "[data-blog-active-tag] h2") =~ "Showing posts tagged"
+        refute text(html, "[data-blog-show-all]") =~ "Show all posts"
+        refute attributes(html, "[data-blog-tags]", "aria-label") == ["Filter posts by tag"]
+        refute html =~ "Posts tagged AI · Page 2"
+        refute text(html, "[data-blog-tags]") =~ "posts)"
       end
     end
   end

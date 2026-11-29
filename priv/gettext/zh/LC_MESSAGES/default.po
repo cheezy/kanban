@@ -17157,3 +17157,39 @@ msgstr "第 %{page} 页，共 %{total} 页"
 #, elixir-autogen, elixir-format
 msgid "Stride blog · Page %{page}"
 msgstr "Stride 博客 · 第 %{page} 页"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "(1 post)"
+msgid_plural "(%{count} posts)"
+msgstr[0] "（%{count} 篇文章）"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Filter posts by tag"
+msgstr "按标签筛选文章"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Posts from the Stride team tagged %{tag}."
+msgstr "Stride 团队标记为“%{tag}”的文章。"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Show all posts"
+msgstr "显示所有文章"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Showing posts tagged %{tag}"
+msgstr "标记为“%{tag}”的文章"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Posts tagged %{tag}"
+msgstr "Stride 博客 · 标记为“%{tag}”的文章"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Posts tagged %{tag} · Page %{page}"
+msgstr "Stride 博客 · 标记为“%{tag}”的文章 · 第 %{page} 页"

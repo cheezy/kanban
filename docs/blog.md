@@ -25,6 +25,17 @@ Each post is one markdown file directly in
   answers 404 rather than redirecting. The paging is
   `KanbanWeb.Blog.paginate/3`, a pure function over any list, so a filtered
   list can be paged the same way.
+- Tags filter the index. Above the cards, `/blog` lists every tag with its
+  number of posts, and each tag on a card or a post page is a link to
+  `/blog?tag=<tag>`, which lists only that tag's posts, five per page, with
+  the tag kept in the Newer and Older links (`/blog?tag=AI&page=2`). Tags are
+  compared without regard to case, so `?tag=ai` and `?tag=AI` list the same
+  posts and the tag shows with the spelling of its newest post. The active
+  tag is marked, with a "Showing posts tagged" heading and a "Show all posts"
+  link back to `/blog`. A tag that no published post carries answers 404, and
+  an empty `?tag=` is the unfiltered index. The list comes from
+  `KanbanWeb.Blog.tags/0`, computed at compile time, and a request's tag is
+  only ever looked up in it with `KanbanWeb.Blog.fetch_tag/1`.
 
 [`KanbanWeb.Blog`](../lib/kanban_web/blog.ex) reads the directory when the app
 compiles, through `KanbanWeb.Blog.Loader`. Nothing is read from disk per
@@ -238,6 +249,9 @@ Some things are still pinned, so adding a post or an author fails
 - The `posts_by_tag/1` test pins the posts tagged `Agile`, `Elixir` and
   `Fly.io`, and expects every post except `upgrade-elixir-and-fly` to be
   tagged `AI`. Update it if the new post changes those lists.
+- The `tags/0` test expects `Fly.io` to be on exactly one post, and the tag
+  filter tests expect it on `upgrade-elixir-and-fly` alone. Update them if a
+  new post is tagged `Fly.io`.
 - `@sample_slugs` in `test/kanban_web/controllers/blog_controller_test.exs`
   must stay in index order, so a new post that lands between its entries, or
   a new newest post, means updating it.
@@ -275,11 +289,11 @@ ending the experiment.
 
 ## Not supported yet
 
-The experiment covers markdown posts, authors, tags shown as labels, local
-images, YouTube and self-hosted videos. It does not have:
+The experiment covers markdown posts, authors, tags that filter the index,
+local images, YouTube and self-hosted videos. Tag filtering is by query string
+on the index (`/blog?tag=AI`), not a separate page per tag. It does not have:
 
 - raw HTML, which is escaped and shows as text;
-- a page per tag;
 - a feed;
 - search;
 - redirects from the posts' addresses on cheezyworld.ca.

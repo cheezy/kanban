@@ -35,6 +35,28 @@ defmodule KanbanWeb.BlogHTML do
   def index_page_path(page, params), do: ~p"/blog?#{params ++ [page: page]}"
 
   @doc """
+  The query parameters that keep the index's active tag (W2957) on the links
+  between its pages: none without a tag, else `[tag: name]`.
+  """
+  @spec tag_params(Blog.tag() | nil) :: keyword()
+  def tag_params(nil), do: []
+  def tag_params(%{name: name}), do: [tag: name]
+
+  @doc """
+  The path of the first index page for tag `name`, `/blog?tag=NAME`, with the
+  name encoded by `~p`.
+  """
+  @spec tag_path(String.t()) :: String.t()
+  def tag_path(name), do: index_page_path(1, tag: name)
+
+  @doc """
+  Whether `name` is the index's active tag, compared case-insensitively.
+  """
+  @spec active_tag?(Blog.tag() | nil, String.t()) :: boolean()
+  def active_tag?(nil, _name), do: false
+  def active_tag?(%{name: active}, name), do: String.downcase(active) == String.downcase(name)
+
+  @doc """
   The rendered body of `post`, safe to output, with the label markers of its
   YouTube and video snippets (see `KanbanWeb.Blog.Shortcodes`) filled with
   text translated into the current locale. The post HTML was rendered at

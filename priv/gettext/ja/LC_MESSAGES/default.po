@@ -17154,3 +17154,39 @@ msgstr "%{total} ページ中 %{page} ページ目"
 #, elixir-autogen, elixir-format
 msgid "Stride blog · Page %{page}"
 msgstr "Stride ブログ · %{page} ページ目"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "(1 post)"
+msgid_plural "(%{count} posts)"
+msgstr[0] "（%{count} 件の記事）"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Filter posts by tag"
+msgstr "タグで記事を絞り込む"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Posts from the Stride team tagged %{tag}."
+msgstr "Stride チームによる「%{tag}」タグの記事。"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Show all posts"
+msgstr "すべての記事を表示"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Showing posts tagged %{tag}"
+msgstr "「%{tag}」タグの記事"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Posts tagged %{tag}"
+msgstr "Stride ブログ · 「%{tag}」タグの記事"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Posts tagged %{tag} · Page %{page}"
+msgstr "Stride ブログ · 「%{tag}」タグの記事 · %{page} ページ目"

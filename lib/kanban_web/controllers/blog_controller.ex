@@ -4,6 +4,9 @@ defmodule KanbanWeb.BlogController do
   `/blog/:slug` renders one, under the marketing layout. The index pages five
   posts at a time through `?page=N` (W2956); a page that is not a positive
   integer, or is past the last one, answers 404 rather than redirecting.
+  `?tag=NAME` (W2957) lists only the posts carrying that tag, compared
+  case-insensitively and paged the same way; a tag no published post carries
+  answers 404, so the value only ever selects from `KanbanWeb.Blog.tags/0`.
 
   Both answer 404 unless the `:blog` feature flag is on for the visitor's
   current scope, so the experiment cannot be found by guessing the URL; a
@@ -29,20 +32,11 @@ defmodule KanbanWeb.BlogController do
   plug :put_root_layout, [html: {KanbanWeb.Layouts, :marketing}] when action in [:index, :show]
 
   def index(conn, params) do
-    case index_page(params["page"]) do
-      {:ok, pagination} ->
-        render(conn, :index,
-          posts: pagination.entries,
-          pagination: pagination,
-          page_title: index_title(pagination.page),
-          meta_description:
-            gettext(
-              "Posts from the Stride team on AI coding agents, software delivery and what it costs to build with AI."
-            )
-        )
-
-      :error ->
-        not_found(conn)
+    with {:ok, tag} <- index_tag(params["tag"]),
+         {:ok, pagination} <- index_page(params["page"], tag) do
+      render_index(conn, pagination, tag)
+    else
+      :error -> not_found(conn)
     end
   end
 
@@ -65,17 +59,38 @@ defmodule KanbanWeb.BlogController do
     end
   end
 
-  # The requested page of the index, or :error for an invalid page or one past
-  # the last.
-  defp index_page(param) do
+  # The index's ?tag (W2957): absent or empty is no filter; otherwise it must
+  # name a compiled tag, case-insensitively, so an unknown tag or a list such
+  # as ?tag[]=AI is :error and the value is never used beyond the lookup.
+  defp index_tag(nil), do: {:ok, nil}
+  defp index_tag(""), do: {:ok, nil}
+  defp index_tag(name), do: Blog.fetch_tag(name)
+
+  # The requested page of the index, or of one tag's posts, or :error for an
+  # invalid page or one past the last.
+  defp index_page(param, tag) do
     with {:ok, number} <- parse_page(param),
          %{page: page, total_pages: total} = pagination when page <= total <-
-           Blog.paginate(Blog.posts(), number) do
+           tag |> index_posts() |> Blog.paginate(number) do
       {:ok, pagination}
     else
       _invalid_or_past_the_end -> :error
     end
   end
+
+  defp render_index(conn, pagination, tag) do
+    render(conn, :index,
+      posts: pagination.entries,
+      pagination: pagination,
+      tag: tag,
+      tags: Blog.tags(),
+      page_title: index_title(pagination.page, tag),
+      meta_description: index_description(tag)
+    )
+  end
+
+  defp index_posts(nil), do: Blog.posts()
+  defp index_posts(%{name: name}), do: Blog.posts_by_tag(name)
 
   # The index's ?page: absent is page 1; otherwise the whole value must be a
   # positive integer. "0", "-1", "abc", "2x", " 2" and a list such as
@@ -91,9 +106,25 @@ defmodule KanbanWeb.BlogController do
 
   defp parse_page(_value), do: :error
 
-  # Page 2 and later name their page, so browser tabs can be told apart.
-  defp index_title(1), do: gettext("Stride blog")
-  defp index_title(page), do: gettext("Stride blog · Page %{page}", page: page)
+  # Page 2 and later name their page, and a tag's pages name the tag, so
+  # browser tabs can be told apart.
+  defp index_title(1, nil), do: gettext("Stride blog")
+  defp index_title(page, nil), do: gettext("Stride blog · Page %{page}", page: page)
+
+  defp index_title(1, %{name: name}),
+    do: gettext("Stride blog · Posts tagged %{tag}", tag: name)
+
+  defp index_title(page, %{name: name}),
+    do: gettext("Stride blog · Posts tagged %{tag} · Page %{page}", tag: name, page: page)
+
+  defp index_description(nil),
+    do:
+      gettext(
+        "Posts from the Stride team on AI coding agents, software delivery and what it costs to build with AI."
+      )
+
+  defp index_description(%{name: name}),
+    do: gettext("Posts from the Stride team tagged %{tag}.", tag: name)
 
   # Answers 404 rather than redirecting when the flag is off, so the URL
   # reveals nothing about the experiment.

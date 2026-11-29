@@ -30,6 +30,18 @@ defmodule KanbanWeb.Blog do
   @posts Loader.load_posts(@posts_dir)
   @by_slug Map.new(@posts, &{&1.slug, &1})
 
+  # Each tag once, keyed by its lowercased spelling: the spelling of the newest
+  # post that carries it is shown, and posts spelling it differently count
+  # towards the same tag (W2957).
+  @tags @posts
+        |> Enum.flat_map(fn post -> Enum.uniq_by(post.tags, &String.downcase/1) end)
+        |> Enum.group_by(&String.downcase/1)
+        |> Enum.map(fn {_key, [name | _] = spellings} ->
+          %{name: name, count: length(spellings)}
+        end)
+        |> Enum.sort_by(&{String.downcase(&1.name), &1.name})
+  @tags_by_key Map.new(@tags, &{String.downcase(&1.name), &1})
+
   @doc false
   def __mix_recompile__?,
     do: Loader.listing_hash(@posts_dir, @images_dir, @videos_dir) != @listing_hash
@@ -55,6 +67,27 @@ defmodule KanbanWeb.Blog do
     wanted = String.downcase(tag)
     Enum.filter(@posts, fn post -> Enum.any?(post.tags, &(String.downcase(&1) == wanted)) end)
   end
+
+  @typedoc "A tag and the number of published posts carrying it."
+  @type tag :: %{name: String.t(), count: pos_integer()}
+
+  @doc """
+  Every tag on a published post, once each with its post count, sorted by
+  name. Tags are compared case-insensitively, so `AI` and `ai` are one tag,
+  shown with the spelling of the newest post that carries it. Computed at
+  compile time.
+  """
+  @spec tags() :: [tag()]
+  def tags, do: @tags
+
+  @doc """
+  Looks a tag up by name, case-insensitively, among `tags/0`. Anything else,
+  including a tag no published post carries or a value that is not a string,
+  is `:error`, so a request can only ever select a compiled tag.
+  """
+  @spec fetch_tag(term()) :: {:ok, tag()} | :error
+  def fetch_tag(name) when is_binary(name), do: Map.fetch(@tags_by_key, String.downcase(name))
+  def fetch_tag(_name), do: :error
 
   @typedoc "One page of a list, as returned by `paginate/3`."
   @type page(entry) :: %{

@@ -2130,6 +2130,54 @@
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
+/* W2957: tags filter the index. A tag is a link, so it gets a hover and
+   focus ring; the active tag is filled with the ink token rather than an
+   opacity. A card's title link stretches over the whole card through
+   ::after, and its tag links sit above that, so the card stays one click
+   target without nesting a link inside a link. */
+a.stride-blog-tag-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.75rem;
+  text-decoration: none;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+a.stride-blog-tag-link:hover {
+  color: var(--ink);
+  border-color: var(--stride-orange);
+}
+a.stride-blog-tag-link:focus-visible {
+  outline: 2px solid var(--stride-orange);
+  outline-offset: 2px;
+}
+a.stride-blog-tag-link[aria-current="page"] {
+  color: var(--surface);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.stride-blog-tag-count {
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.stride-blog-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.stride-blog-card-link:focus-visible { outline: none; }
+.stride-blog-card-link:focus-visible::after {
+  outline: 2px solid var(--stride-orange);
+  outline-offset: 2px;
+}
+.stride-blog-card:has(.stride-blog-card-link:focus-visible) {
+  border-color: var(--stride-orange);
+}
+.stride-blog-card-tags {
+  position: relative;
+  z-index: 1;
+}
 .stride-blog-avatar {
   border-radius: 9999px;
   border: 1px solid var(--line);

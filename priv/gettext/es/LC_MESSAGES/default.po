@@ -17246,3 +17246,40 @@ msgstr "Página %{page} de %{total}"
 #, elixir-autogen, elixir-format
 msgid "Stride blog · Page %{page}"
 msgstr "Blog de Stride · Página %{page}"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "(1 post)"
+msgid_plural "(%{count} posts)"
+msgstr[0] "(1 artículo)"
+msgstr[1] "(%{count} artículos)"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Filter posts by tag"
+msgstr "Filtrar artículos por etiqueta"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Posts from the Stride team tagged %{tag}."
+msgstr "Artículos del equipo de Stride con la etiqueta %{tag}."
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Show all posts"
+msgstr "Ver todos los artículos"
+
+#: lib/kanban_web/controllers/blog_html/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Showing posts tagged %{tag}"
+msgstr "Artículos con la etiqueta %{tag}"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Posts tagged %{tag}"
+msgstr "Blog de Stride · Artículos con la etiqueta %{tag}"
+
+#: lib/kanban_web/controllers/blog_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Stride blog · Posts tagged %{tag} · Page %{page}"
+msgstr "Blog de Stride · Artículos con la etiqueta %{tag} · Página %{page}"

@@ -43,7 +43,16 @@
           aria-label={gettext("Tags")}
           lang={Gettext.get_locale(KanbanWeb.Gettext)}
         >
-          <li :for={tag <- @post.tags} class="stride-blog-tag" lang="en">{tag}</li>
+          <li :for={tag <- @post.tags}>
+            <.link
+              href={tag_path(tag)}
+              class="stride-blog-tag stride-blog-tag-link"
+              lang="en"
+              data-blog-tag-link={tag}
+            >
+              {tag}
+            </.link>
+          </li>
         </ul>
       </header>
 

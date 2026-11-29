@@ -17,21 +17,64 @@
       </p>
     </div>
 
+    <nav
+      class="mb-10"
+      aria-label={gettext("Filter posts by tag")}
+      lang={Gettext.get_locale(KanbanWeb.Gettext)}
+      data-blog-tags
+    >
+      <ul class="flex flex-wrap justify-center gap-2" role="list">
+        <li :for={tag <- @tags}>
+          <.link
+            href={tag_path(tag.name)}
+            class="stride-blog-tag stride-blog-tag-link"
+            aria-current={active_tag?(@tag, tag.name) && "page"}
+            data-blog-tag-filter={tag.name}
+          >
+            <span lang="en">{tag.name}</span>
+            <span class="stride-blog-tag-count" aria-hidden="true">{tag.count}</span>
+            <span class="sr-only">
+              {ngettext("(1 post)", "(%{count} posts)", tag.count)}
+            </span>
+          </.link>
+        </li>
+      </ul>
+    </nav>
+
+    <div
+      :if={@tag}
+      class="mb-8 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2"
+      data-blog-active-tag
+    >
+      <h2 class="text-2xl font-semibold text-base-content" style="overflow-wrap: anywhere;">
+        {gettext("Showing posts tagged %{tag}", tag: @tag.name)}
+      </h2>
+      <.link
+        href={~p"/blog"}
+        class="text-sm font-semibold underline underline-offset-4"
+        style="color: var(--ink-2);"
+        data-blog-show-all
+      >
+        {gettext("Show all posts")}
+      </.link>
+    </div>
+
     <ul class="space-y-5" role="list">
       <li :for={post <- @posts}>
         <% author = post_author(post) %>
-        <.link
-          href={~p"/blog/#{post.slug}"}
-          class="stride-docs-card block rounded-2xl p-6"
-          data-blog-link={post.slug}
+        <article
+          class="stride-docs-card stride-blog-card relative rounded-2xl p-6"
+          data-blog-card={post.slug}
         >
-          <span
-            class="block text-xl font-semibold"
+          <.link
+            href={~p"/blog/#{post.slug}"}
+            class="stride-blog-card-link block text-xl font-semibold"
             style="color: var(--ink); overflow-wrap: anywhere;"
             lang="en"
+            data-blog-link={post.slug}
           >
             {post.title}
-          </span>
+          </.link>
           <span
             class="flex flex-wrap items-center gap-x-3 gap-y-2 mt-3 text-sm"
             style="color: var(--ink-3);"
@@ -51,11 +94,24 @@
           <span class="block text-sm mt-3 leading-relaxed" style="color: var(--ink-2);" lang="en">
             {post.description}
           </span>
-          <span :if={post.tags != []} class="flex flex-wrap gap-2 mt-4">
-            <span class="sr-only">{gettext("Tags")}</span>
-            <span :for={tag <- post.tags} class="stride-blog-tag" lang="en">{tag}</span>
-          </span>
-        </.link>
+          <ul
+            :if={post.tags != []}
+            class="stride-blog-card-tags flex flex-wrap gap-2 mt-4"
+            role="list"
+            aria-label={gettext("Tags")}
+          >
+            <li :for={tag <- post.tags}>
+              <.link
+                href={tag_path(tag)}
+                class="stride-blog-tag stride-blog-tag-link"
+                lang="en"
+                data-blog-tag-link={tag}
+              >
+                {tag}
+              </.link>
+            </li>
+          </ul>
+        </article>
       </li>
     </ul>
 
@@ -77,7 +133,7 @@
       <div class="sm:col-start-1 sm:row-start-1">
         <.link
           :if={@pagination.page > 1}
-          href={index_page_path(@pagination.page - 1)}
+          href={index_page_path(@pagination.page - 1, tag_params(@tag))}
           rel="prev"
           class="stride-docs-card inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
           style="color: var(--ink);"
@@ -90,7 +146,7 @@
       <div class="text-right sm:col-start-3 sm:row-start-1">
         <.link
           :if={@pagination.page < @pagination.total_pages}
-          href={index_page_path(@pagination.page + 1)}
+          href={index_page_path(@pagination.page + 1, tag_params(@tag))}
           rel="next"
           class="stride-docs-card inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
           style="color: var(--ink);"
