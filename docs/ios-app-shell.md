@@ -173,9 +173,9 @@ the web's labels, and a value the app does not know reads "Unknown status" in
 the backlog colours and is counted in no tile. The dates are calendar dates,
 read and written in UTC so no time zone moves them, in the locale's
 abbreviated style with the year, as the web's short date is. Only a target
-the person owns opens: its row has a chevron and pushes `.target(id)`, which
-shows the pushed placeholder until the Target screen is built. Any other row
-is not a button and says that only its owner can open it.
+the person owns opens: its row has a chevron and pushes `.target(id)`, the
+Target screen below. Any other row is not a button and says that only its
+owner can open it.
 
 The list is cached under `.targets` and reads offline with the offline
 banner; with nothing cached offline it says so, and with no targets it says
@@ -183,6 +183,33 @@ one shows once someone sets one on the web. A refresh that fails keeps the
 list and shows the banner. An answer that set out before a newer one, or
 before a sign-out, is never shown. `refresh()` loads the targets with the
 roster, and `follow(_:)` forgets them.
+
+### The Target screen
+
+`TargetView` renders a `TargetModel`, which asks `GET /api/me/targets/:id`
+(design section 6.17). The header shows the target's name, its status pill
+and its dates, as the Targets row writes them. **Why it's at risk** shows only
+when the server's status is at risk and its `risk` gives a reason: the slip
+sentence when the estimate has passed the target date, and each stalled goal
+with each agent's reasons (Stuck in the blocked colours, Dormant in review's),
+mapped from the server's structured data (`TargetRisk`); a reason the app does
+not know is dropped, and a missed or on-track target never shows the box.
+**Progress** shows the task bar, **Work done** ("30% · 6 of 20 tasks", the
+percent in the locale's form) and **Estimated finish**, in the warning colour
+when the estimate has slipped. **Goals** counts the goals done and lists each
+with its identifier, title, progress, board and what waits on the person
+("1 waiting on you · 2 in progress"), with **Hook failed** or **Done** in place
+of the fraction when one applies; each row pushes `.goal(id)`. A target with no
+goals says so. The bar's button opens the target's page,
+`StrideWeb.target(id:)` (`/targets/ID?web=1`), where its owner edits it.
+
+The endpoint answers 404 to anyone but the owner. A 404, or an answer whose
+`owner` is false, clears what shows, forgets the cached copy and shows only
+that the owner can open it, with **Show Goals**, which opens the Goals side of
+the Agents tab (`AppRouter.showGoals()`). A failure after it never shows a
+saved copy, and a cached copy whose `owner` is false is never shown. The
+target is cached under `.target(id:)`, the last 20 opened, and reads offline
+with the offline banner; coming back online asks again.
 
 ## The review screen
 
@@ -317,10 +344,11 @@ it sent, **Older comments are on the web** opens the task's page,
 `StrideWeb.task(boardID:taskID:)`. An archived task shows its spec under a
 notice that it was archived.
 
-Both web pages are paths the app's associated domains claim, so `StrideWeb`
-adds `web=1` to their links and the site association leaves a link with it to
-the browser ([universal-links.md](universal-links.md)); without it, the link
-would come straight back into the app.
+Both web pages, and the Target screen's, are paths the app's associated
+domains claim, so `StrideWeb` adds `web=1` to their links and the site
+association leaves a link with it to the browser
+([universal-links.md](universal-links.md)); without it, the link would come
+straight back into the app.
 
 The model keeps each task in the cache under `.task(taskID:)`, the last 20
 opened, and shows the cached copy with the offline banner while offline; it
@@ -396,7 +424,7 @@ shell then reads the fixtures in `mobile/shared/fixtures/`, so Now shows a badge
 of 4, Review lists three reviews, one of them too large to approve on a phone,
 and the avatar reads "Alex Example". `ReviewQueueModelTests` covers the queue's
 order, sizes, states, cache and live updates, and `ReviewModelTests` the review
-screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `PromoteTests` covers what a promote sends, when the bar shows and Move and the checks can be tapped, the 100-card limit, offline, a read-only board, each refusal's notice, the selection kept or pruned across pages and on a refresh, and a stale answer, and `PromoteUITests` moves two tasks to Ready, audited in light and dark, picks every card, checks that a read-only board has no checks, and checks the bar at the end of the cards in German at the largest text. `ReviewUITests`
+screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. Add `-StrideStubTarget` followed by `open`, `notOwner`, `noGoals` or `slipOnly` to open the fixtures' target on Agents once signed in (`StubTarget`): answered 404 for `notOwner`, with no goals (`FixtureAPI.targetWithNoGoals`), or at risk from its estimate alone (`FixtureAPI.targetSlippedOnly`). `TargetModelTests` covers the header, the risk box and its reasons in every locale, the progress, the goal rows, the empty line, the 404 and the owner-only rule, the cache, offline and the races, and `TargetUITests` audits the target in light and dark, opens a goal, shows the slip-only, no-goals and not-owner states, and reads German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `PromoteTests` covers what a promote sends, when the bar shows and Move and the checks can be tapped, the 100-card limit, offline, a read-only board, each refusal's notice, the selection kept or pruned across pages and on a refresh, and a stale answer, and `PromoteUITests` moves two tasks to Ready, audited in light and dark, picks every card, checks that a read-only board has no checks, and checks the bar at the end of the cards in German at the largest text. `ReviewUITests`
 opens a review from the queue, audits it in light and dark and opens its flagged
 file. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,

@@ -1858,3 +1858,63 @@ msgstr ""
 msgctxt "targets_status_unknown"
 msgid "Unknown status"
 msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_done"
+msgid "Done"
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_estimated_finish"
+msgid "Estimated finish"
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_footer"
+msgid "Edit the target, assign goals or archive it on the web."
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_goals"
+msgid "Goals"
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_loading"
+msgid "Loading the target"
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_no_goals"
+msgid "No goals in this target yet."
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_risk_heading"
+msgid "Why it's at risk"
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_show_goals"
+msgid "Show Goals"
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_title"
+msgid "Target"
+msgstr ""
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_work_done"
+msgid "Work done"
+msgstr ""

@@ -82,6 +82,14 @@ extension CacheKey where Value == [Components.Schemas.MeTarget] {
     public static var targets: Self { Self(kind: .targets, itemID: "me") }
 }
 
+extension CacheKey where Value == Components.Schemas.MeTargetDetail {
+    /// One target the person owns, with its goals and risk, from
+    /// `GET /api/me/targets/{id}`.
+    public static func target(id: Int) -> Self {
+        Self(kind: .target, itemID: String(id))
+    }
+}
+
 extension CacheKey where Value == Components.Schemas.MeColumnPage {
     /// The first page of one board's column, from
     /// `GET /api/me/boards/{id}/columns/{name}`, keyed by the name asked for.

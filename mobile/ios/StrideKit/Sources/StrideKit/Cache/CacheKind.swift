@@ -21,12 +21,14 @@ enum CacheKind: String, Sendable, CaseIterable {
     case agents
     /// The Targets list on the Agents tab, with each target's status.
     case targets
+    /// The targets opened, the last `Cache.openedLimit` of them.
+    case target
 
     /// How many entries of the kind are kept, or nil when the kind has one entry
     /// or goes with its parent.
     var limit: Int? {
         switch self {
-        case .review, .task, .boardColumn: Cache.openedLimit
+        case .review, .task, .boardColumn, .target: Cache.openedLimit
         case .decisions, .reviewQueue, .reviewFile, .boards, .agents, .targets: nil
         }
     }
@@ -34,7 +36,7 @@ enum CacheKind: String, Sendable, CaseIterable {
     var store: CacheStore {
         switch self {
         case .decisions: .afterFirstUnlock
-        case .reviewQueue, .review, .reviewFile, .task, .boards, .boardColumn, .agents, .targets: .whileUnlocked
+        case .reviewQueue, .review, .reviewFile, .task, .boards, .boardColumn, .agents, .targets, .target: .whileUnlocked
         }
     }
 }

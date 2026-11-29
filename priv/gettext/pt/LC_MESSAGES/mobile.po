@@ -1858,3 +1858,63 @@ msgstr "Só o proprietário pode abrir este alvo. As metas dele estão em Metas.
 msgctxt "targets_status_unknown"
 msgid "Unknown status"
 msgstr "Status desconhecido"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_done"
+msgid "Done"
+msgstr "Concluído"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_estimated_finish"
+msgid "Estimated finish"
+msgstr "Término estimado"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_footer"
+msgid "Edit the target, assign goals or archive it on the web."
+msgstr "Edite o alvo, atribua metas ou arquive-o na web."
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_goals"
+msgid "Goals"
+msgstr "Metas"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_loading"
+msgid "Loading the target"
+msgstr "Carregando o alvo"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_no_goals"
+msgid "No goals in this target yet."
+msgstr "Ainda não há metas neste alvo."
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_risk_heading"
+msgid "Why it's at risk"
+msgstr "Por que está em risco"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_show_goals"
+msgid "Show Goals"
+msgstr "Ver Metas"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_title"
+msgid "Target"
+msgstr "Alvo"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_work_done"
+msgid "Work done"
+msgstr "Trabalho feito"

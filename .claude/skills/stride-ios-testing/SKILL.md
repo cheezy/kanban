@@ -188,6 +188,10 @@ same task that teaches it.
   the thing that went, by path, with `FixtureAPI(answeringPath:)`, which returns
   the status and body; a 404 needs the API's `{"error": ...}` body, or the
   client fails to decode it and the app reads a failure, not a 404.
+- `-StrideStubTarget open|notOwner|noGoals|slipOnly` opens the Target screen
+  on Agents through `launchRoute`; `notOwner` answers every `getMyTarget`
+  404 by path, and the other states edit the fixture through
+  `FixtureAPI.targetWithNoGoals` and `targetSlippedOnly` (W2808).
 - The fixtures hold one file diff, `lib/example/greeting.ex`, and answer it
   for every index, so a diff test reads the position from the target and the
   content from the fixture (W2797).

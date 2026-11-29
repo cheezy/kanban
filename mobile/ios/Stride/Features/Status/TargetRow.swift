@@ -50,8 +50,8 @@ struct TargetRow: Identifiable, Hashable, Sendable {
     /// there is no estimate, each date as the locale writes it. Nil when the
     /// target date cannot be read.
     func dates(in locale: Locale) -> LocalizedStringResource? {
-        guard let due = Self.formatted(targetDate, in: locale) else { return nil }
-        guard let estimate = estimate.flatMap({ Self.formatted($0, in: locale) }) else {
+        guard let due = Self.formattedDay(targetDate, in: locale) else { return nil }
+        guard let estimate = estimate.flatMap({ Self.formattedDay($0, in: locale) }) else {
             return .targetsDue(date: due)
         }
 
@@ -77,8 +77,9 @@ struct TargetRow: Identifiable, Hashable, Sendable {
     }
 
     /// A calendar date ("2026-12-15") as the locale writes it, read and shown
-    /// in UTC so no time zone moves it to another day.
-    private static func formatted(_ day: String, in locale: Locale) -> String? {
+    /// in UTC so no time zone moves it to another day. Nil when it cannot be
+    /// read.
+    static func formattedDay(_ day: String, in locale: Locale) -> String? {
         guard let date = try? Date(day, strategy: Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()) else {
             return nil
         }

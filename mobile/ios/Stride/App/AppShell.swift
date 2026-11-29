@@ -149,6 +149,13 @@ struct AppShell: View {
             // new model.
             TaskDetailView(model: router.taskModel(for: target))
                 .id(target)
+        case .target(let targetID):
+            // Keyed by the target, so another target at the same depth gets
+            // a new model.
+            TargetView(model: router.targetModel(for: targetID)) {
+                router.showGoals()
+            }
+            .id(targetID)
         default:
             TabRoot(tab: tab, isPushed: true)
         }

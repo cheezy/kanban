@@ -34,6 +34,15 @@ struct StrideWebTests {
         #expect(url.query() == "web=1")
     }
 
+    @Test("the web target opens the target's page on the Stride server, marked to stay on the web")
+    func target() {
+        let url = StrideWeb.target(id: 3)
+
+        #expect(StrideWeb.isStridePage(url))
+        #expect(url.path() == "/targets/3")
+        #expect(url.query() == "web=1")
+    }
+
     @Test(
         "any other address is not",
         arguments: [

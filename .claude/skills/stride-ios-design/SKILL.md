@@ -110,6 +110,10 @@ same task that teaches it.
   - `.bar`: 8 high, segments 3 apart with radius 2, done, review and doing
     colours, empty segments `surface-sunken` with a `line-2` border. Its label
     reads like "4 done, 1 in review, 2 in doing, 2 to do" or "6 of 6 done".
+    A bar that is not inside a combined row or button is its own 8-point
+    accessibility element, and the audit fails it as "Hit area is too
+    small"; where a row beside it reads the same counts, hide the bar from
+    VoiceOver, as the Target screen's progress card does (W2808).
   - `.av`: 36 square with radius 8, a circle for a person; agent colours claude
     oklch(72% .15 47), codex (70% .13 277), cursor (72% .12 240), aider
     (72% .12 155), person (76% .08 240); small 22, extra small 28.
@@ -182,5 +186,17 @@ same task that teaches it.
   "Gefährdet" and "Abgeschlossen" mid-word on the iPhone 18 Pro and the
   iPad, and the audit did not catch it, as with W2800's buttons. The
   artboard's as-built note lists them.
+- Target (W2808) departs from `Target.dc.html` where the contract has no
+  data: no "Time gone" row, since `GET /api/me/targets/:id` has no start
+  date; a goal row's note is only its waiting and in-progress counts joined
+  with " · " ("1 waiting on you · 2 in progress"), not the artboard's
+  server-like sentences ("All tasks done. The after_goal push was
+  rejected."); and Hook failed and Done are pills in place of the fraction.
+  The risk box draws only for an at-risk target with a reason, from the
+  structured `risk` data, never from text. The artboard's as-built note lists
+  them.
+- A percent formatted for German or French puts a no-break space (U+00A0)
+  before the sign, so a test writes `"30\u{A0}%"`; a guess of U+202F or a
+  plain space failed (W2808).
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.

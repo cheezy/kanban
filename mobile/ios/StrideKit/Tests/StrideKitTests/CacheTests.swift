@@ -68,6 +68,22 @@ struct CacheTests {
         #expect(CacheKind.targets.store == .whileUnlocked)
     }
 
+    @Test("stores and reads one target with its goals and risk, kept only while unlocked")
+    func target() async throws {
+        let cache = makeCache()
+        let target = try await targetDetail()
+
+        let fetchedAt = try await cache.store(target, for: .target(id: 3), since: cache.epoch)
+
+        let cached = try #require(try await cache.cached(.target(id: 3)))
+        #expect(cached.value == target)
+        #expect(cached.value.goals.map(\.identifier) == ["G88"])
+        #expect(cached.fetchedAt == fetchedAt)
+        #expect(try await cache.cached(.target(id: 4)) == nil)
+        #expect(CacheKind.target.limit == Cache.openedLimit)
+        #expect(CacheKind.target.store == .whileUnlocked)
+    }
+
     @Test("a newer response replaces the older one, with its own fetch time")
     func replaces() async throws {
         let cache = makeCache()
@@ -142,6 +158,27 @@ struct CacheTests {
         try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
         #expect(try await cache.cached(.review(taskID: 1)) != nil)
         #expect(try await cache.cached(.task(taskID: 3)) != nil)
+    }
+
+    @Test("only the last 20 targets opened are kept")
+    func targetLimit() async throws {
+        let cache = makeCache()
+        let target = try await targetDetail()
+
+        for id in 1...Cache.openedLimit {
+            advanceClock(by: 1)
+            try await cache.store(target, for: .target(id: id), since: cache.epoch)
+        }
+        // Opening the first again makes the second the oldest.
+        advanceClock(by: 1)
+        try await cache.store(target, for: .target(id: 1), since: cache.epoch)
+        advanceClock(by: 1)
+        try await cache.store(target, for: .target(id: 21), since: cache.epoch)
+
+        #expect(try await cache.cached(.target(id: 2)) == nil)
+        for id in [1] + Array(3...21) {
+            #expect(try await cache.cached(.target(id: id)) != nil, "target \(id)")
+        }
     }
 
     @Test("the review just opened is kept even when the clock goes back")
@@ -454,6 +491,10 @@ struct CacheTests {
 
     private func taskDetail() async throws -> Components.Schemas.MeTaskDetail {
         try await api.getMyTask(path: .init(id: 1)).ok.body.json.data
+    }
+
+    private func targetDetail() async throws -> Components.Schemas.MeTargetDetail {
+        try await api.getMyTarget(path: .init(id: 3)).ok.body.json.data
     }
 
     private func reviewFile() async throws -> Components.Schemas.ReviewFileDiff {

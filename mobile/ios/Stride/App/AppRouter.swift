@@ -103,6 +103,19 @@ final class AppRouter {
         TaskDetailModel(target: target, api: api, cache: cache, connectivity: connectivity)
     }
 
+    /// The model for one target's screen, on the same API and cache.
+    func targetModel(for targetID: Int) -> TargetModel {
+        TargetModel(targetID: targetID, api: api, cache: cache, connectivity: connectivity)
+    }
+
+    /// Opens the Goals side of the Agents tab from its first screen, for a
+    /// target the server will not show the person.
+    func showGoals() {
+        selectedTab = .agents
+        paths[.agents] = []
+        agents.side = .goals
+    }
+
     /// The model for one review file's screen, on the same API and cache.
     func diffModel(for target: ReviewFileTarget) -> DiffModel {
         DiffModel(target: target, api: api, cache: cache, connectivity: connectivity)

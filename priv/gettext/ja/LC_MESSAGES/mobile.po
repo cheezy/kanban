@@ -1819,3 +1819,63 @@ msgstr "このターゲットを開けるのはオーナーだけです。ゴー
 msgctxt "targets_status_unknown"
 msgid "Unknown status"
 msgstr "不明なステータス"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_done"
+msgid "Done"
+msgstr "完了"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_estimated_finish"
+msgid "Estimated finish"
+msgstr "完了予定"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_footer"
+msgid "Edit the target, assign goals or archive it on the web."
+msgstr "ターゲットの編集、ゴールの割り当て、アーカイブはウェブで行えます。"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_goals"
+msgid "Goals"
+msgstr "ゴール"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_loading"
+msgid "Loading the target"
+msgstr "ターゲットを読み込んでいます"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_no_goals"
+msgid "No goals in this target yet."
+msgstr "このターゲットにはまだゴールがありません。"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_risk_heading"
+msgid "Why it's at risk"
+msgstr "リスクがある理由"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_show_goals"
+msgid "Show Goals"
+msgstr "ゴールを表示"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_title"
+msgid "Target"
+msgstr "ターゲット"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_work_done"
+msgid "Work done"
+msgstr "完了した作業"

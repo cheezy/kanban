@@ -1858,3 +1858,63 @@ msgstr "Seul son propriétaire peut ouvrir cette cible. Ses objectifs sont dans 
 msgctxt "targets_status_unknown"
 msgid "Unknown status"
 msgstr "Statut inconnu"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_done"
+msgid "Done"
+msgstr "Terminé"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_estimated_finish"
+msgid "Estimated finish"
+msgstr "Fin estimée"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_footer"
+msgid "Edit the target, assign goals or archive it on the web."
+msgstr "Modifiez la cible, assignez-lui des objectifs ou archivez-la sur le web."
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_goals"
+msgid "Goals"
+msgstr "Objectifs"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_loading"
+msgid "Loading the target"
+msgstr "Chargement de la cible"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_no_goals"
+msgid "No goals in this target yet."
+msgstr "Aucun objectif dans cette cible pour l'instant."
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_risk_heading"
+msgid "Why it's at risk"
+msgstr "Pourquoi elle est à risque"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_show_goals"
+msgid "Show Goals"
+msgstr "Voir les objectifs"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_title"
+msgid "Target"
+msgstr "Cible"
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_work_done"
+msgid "Work done"
+msgstr "Travail fait"

@@ -133,9 +133,18 @@ same task that teaches it.
   (W2801). No route carries it: `AppRoute`'s cases carry a `TaskTarget`
   (`task`), a review's numeric task id (`review`), a goal's numeric id
   (`goal`, since W2806, as `GET /api/me/agents` gives it), a target's
-  numeric id (`target`, since W2807, for an owned target only), a
-  `ReviewFileTarget` (`reviewFile`) or a board id and optional column
-  (`board`).
+  numeric id (`target`, since W2807, for an owned target only, which W2808's
+  Target screen shows), a `ReviewFileTarget` (`reviewFile`) or a board id and
+  optional column (`board`).
+- `GET /api/me/targets/:id` answers 404 to anyone but the owner. A 404, or an
+  answer whose `owner` is false, clears what shows and forgets
+  `.target(id:)`; a later failure never shows a saved copy, and a cached copy
+  whose `owner` is false is never shown (`TargetModel`, W2808). The `Cache`
+  actor's methods are synchronous, so a store sent before a later answer's
+  forget runs first when both are sent at the same priority, as every call
+  from a main-actor model is: no re-forget after a store is needed there. An
+  actor runs its jobs by priority, not strictly in the order sent, so calls
+  from tasks of different priorities need a re-check after the store.
 
 ## Live updates
 

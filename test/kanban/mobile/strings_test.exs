@@ -29,6 +29,8 @@ defmodule Kanban.Mobile.StringsTest do
   # "Targets" are page titles, and the app's switch reads as its own words.
   # Every Targets string is the app's own too (W2807): the web's "Due. %{date}"
   # and "Est. %{date}" are separate labels, and the app reads both on one line.
+  # The Target screen's title, goals heading, empty line and Done pill read as
+  # the web's; the rest of its strings are the app's own (W2808).
   # Every Boards string is the app's own (W2803, W2804): the web's plain "Ready" reads
   # as "Backlog" does in Chinese, so the columns take the board's own column
   # names instead (msgctxt "demo column").
@@ -92,6 +94,8 @@ defmodule Kanban.Mobile.StringsTest do
     agent_no_activity
     targets_due targets_due_estimate targets_owner_only targets_footer targets_status_unknown
     targets_loading targets_empty
+    target_loading target_risk_heading target_work_done target_estimated_finish
+    target_footer target_show_goals
   )
 
   @plural_forms %{
@@ -199,7 +203,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 256
+      assert length(pot_keys(:string)) == 266
       assert length(pot_keys(:plural)) == 39
 
       for {locale, strings} <- built do
@@ -233,7 +237,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 39, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 43, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

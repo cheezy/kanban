@@ -1,7 +1,7 @@
 import Foundation
 
-/// Pages of the Stride web app that the app opens in the browser. The Review
-/// and task pages are paths the app's associated domains also claim
+/// Pages of the Stride web app that the app opens in the browser. The Review,
+/// task and target pages are paths the app's associated domains also claim
 /// (`KanbanWeb.AppLinksController.components/0`), so their links carry
 /// `web=1`, which that list keeps in the browser: without it, opening one
 /// would come straight back into the app.
@@ -26,6 +26,15 @@ public enum StrideWeb {
             .appending(path: "tasks")
             .appending(path: String(taskID))
             .appending(path: "edit")
+            .appending(queryItems: [onTheWeb])
+    }
+
+    /// The target `id`'s page on the web, where its owner edits it, assigns
+    /// goals to it or archives it.
+    public static func target(id: Int) -> URL {
+        StrideClient.serverURL
+            .appending(path: "targets")
+            .appending(path: String(id))
             .appending(queryItems: [onTheWeb])
     }
 

@@ -7,8 +7,9 @@ extension AppRouter {
     /// cache, with boards across two workspaces, Personal and a shared one
     /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone when asked
     /// (`StubLargeReview`), a task to open once signed in (`StubOpenTask`),
-    /// an empty column or a board that goes (`StubBoards`) and the New task
-    /// sheet offline or with its title refused (`StubCapture`).
+    /// an empty column or a board that goes (`StubBoards`), a target to open
+    /// in each of its states (`StubTarget`) and the New task sheet offline or
+    /// with its title refused (`StubCapture`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -20,17 +21,22 @@ extension AppRouter {
         if StubSignIn(arguments: arguments) != nil {
             let task = StubOpenTask(arguments: arguments)
             let stubBoards = StubBoards(arguments: arguments)
+            let target = StubTarget(arguments: arguments)
             let boards = (try? FixtureAPI.boardsAcrossWorkspaces) ?? [:]
             let replacements = boards
                 .merging(StubLargeReview.replacements(arguments: arguments)) { _, replacement in replacement }
                 .merging(task?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(stubBoards?.replacements ?? [:]) { _, replacement in replacement }
+                .merging(target?.replacements ?? [:]) { _, replacement in replacement }
             let boardsAnswer = StubBoards.pathAnswer(arguments: arguments)
             let captureAnswer = StubCapture.pathAnswer(arguments: arguments)
+            let targetAnswer = StubTarget.pathAnswer(arguments: arguments)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
-                answeringPath: { id, path in boardsAnswer(id, path) ?? captureAnswer(id, path) }
+                answeringPath: { id, path in
+                    boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path)
+                }
             )
             let router = AppRouter(
                 api: fixtures.client,
@@ -38,6 +44,7 @@ extension AppRouter {
                 approvals: StubApprovalSigning(arguments: arguments)
             )
             router.launchRoute = task.map { (.task($0.target), .boards) }
+                ?? target.map { _ in (.target(StubTarget.targetID), .agents) }
             return router
         }
         #endif

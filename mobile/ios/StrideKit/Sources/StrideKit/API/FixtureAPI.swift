@@ -248,6 +248,38 @@ public struct FixtureAPI: ClientTransport {
         }
     }
 
+    /// `getMyTarget` for a target with no goals yet, on track, so it has no
+    /// risk either.
+    public static var targetWithNoGoals: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyTarget.id) { data in
+                guard var target = data["target"] as? [String: Any] else { return }
+
+                target["status"] = "on_track"
+                target["goal_count"] = 0
+                target["completed"] = 0
+                target["total"] = 0
+                target["estimated_completion_date"] = NSNull()
+                data["target"] = target
+                data["goals"] = [[String: Any]]()
+                data["risk"] = NSNull()
+            }
+        }
+    }
+
+    /// `getMyTarget` for an at-risk target whose estimate alone has slipped
+    /// past its date: no goal has stalled.
+    public static var targetSlippedOnly: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyTarget.id) { data in
+                guard var risk = data["risk"] as? [String: Any] else { return }
+
+                risk["stalled"] = [[String: Any]]()
+                data["risk"] = risk
+            }
+        }
+    }
+
     /// The fixture of `operationID` with its `data` object changed by `edit`.
     private static func editing(
         _ operationID: String,
