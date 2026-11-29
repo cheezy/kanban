@@ -1834,7 +1834,7 @@ defmodule KanbanWeb.PageControllerTest do
     end
   end
 
-  test "the /changelog page lists the new [Unreleased] entries inside the data-changelog container",
+  test "the /changelog page lists the newest release entries inside the data-changelog container",
        %{conn: conn} do
     # The entries live in hand-edited HTML, so a misplaced closing tag could
     # leave them outside the responsive containment above.
@@ -1856,10 +1856,10 @@ defmodule KanbanWeb.PageControllerTest do
       |> Enum.map(&(&1 |> LazyHTML.text() |> String.split() |> Enum.join(" ")))
 
     for lead <- [
-          "Agents and goal hook results for the Stride app.",
-          "Goals and goal status for the Stride app.",
-          "Deleting a column now says how many tasks go with it.",
-          "A column whose tasks others depend on can't be deleted."
+          "Programs: group targets that have to land together.",
+          "Google Ads sign-up conversions, with consent.",
+          "Updates to the demo page.",
+          "At risk is measured on one calendar."
         ] do
       assert lead in leads
     end

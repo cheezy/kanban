@@ -16822,8 +16822,8 @@ msgstr[1] "Impossible de supprimer cette colonne : %{count} tâches d’autres c
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
-msgid "Backend for the upcoming mobile apps"
-msgstr "Backend des futures applications mobiles"
+msgid "Programs for targets that ship together"
+msgstr "Programmes pour les cibles livrées ensemble"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format

@@ -16845,8 +16845,8 @@ msgstr[1] "Não é possível excluir esta coluna: %{count} tarefas de outras col
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
-msgid "Backend for the upcoming mobile apps"
-msgstr "Backend dos próximos aplicativos móveis"
+msgid "Programs for targets that ship together"
+msgstr "Programas para alvos entregues juntos"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format

@@ -150,7 +150,9 @@ defmodule KanbanWeb.GoogleAdsRoutesTest do
       for path <- signed_out_paths() do
         html = page(conn, path)
 
-        refute html =~ "google-ads", "#{path} renders Google Ads markup"
+        # Every Google Ads id and data attribute starts "google-ads-"; prose
+        # such as the changelog's link to docs/google-ads.md is not markup.
+        refute html =~ "google-ads-", "#{path} renders Google Ads markup"
         refute html =~ "AW-123456789", "#{path} renders the tag id"
       end
     end

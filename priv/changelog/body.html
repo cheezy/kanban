@@ -3,6 +3,171 @@
           class="m-0 text-[16px] font-semibold font-mono tracking-tight"
           style="color: var(--ink);"
         >
+          [3.4.0] - 2026-11-29
+        </h2>
+
+        <div class="mb-8">
+          <h3
+            class="m-0 mt-3 mb-2 text-[14px] font-semibold tracking-tight"
+            style="color: var(--ink);"
+          >
+            Added
+          </h3>
+
+          <ul
+            class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
+            style="color: var(--ink-2);"
+          >
+            <li>
+              <strong>Programs: group targets that have to land
+              together.</strong> A program holds delivery targets the way a
+              target holds goals, for an effort such as a launch that needs
+              the web, iPhone and Android releases at once. It has a name, a
+              target date and an optional description, and shows one status,
+              one progress bar and one estimate pooled from every goal of
+              every member target. A target is in at most one program, and
+              programs never nest. The boards page has <strong>New
+              Program</strong> and <strong>Archived programs</strong> links
+              and a Programs strip above the Targets strip, soonest first. The
+              owner's program page lists each member target with its own
+              status and progress, and a complete program can be archived and
+              later unarchived. The owner is emailed, <strong>Program status
+              changed</strong>, when a program becomes at risk or misses its
+              date, and can turn that email off under <strong>Program
+              status</strong> in notification settings. The Stride app reads
+              programs through <code>GET /api/me/programs</code> and <code>GET
+              /api/me/programs/:id</code>, which are part of the app plan.
+              Only the owner can edit a program, archive it or open its page;
+              anyone who can see one of its targets sees its card. See
+              <code>docs/programs.md</code> and
+              <code>docs/api/me_programs.md</code>.
+            </li>
+            <li>
+              <strong>A half-day session band on the home page.</strong> The
+              home page has a small copy of the <code>/HitMe</code> flyer
+              card, <strong>Book a half-day session</strong>, linking to the
+              <code>/HitMe</code> page.
+            </li>
+            <li>
+              <strong>A blog, behind a flag.</strong> <code>/blog</code> lists
+              posts written as markdown files in the repository, five to a
+              page, with tag filters, search, author pages and an RSS feed at
+              <code>/blog/feed.xml</code>. The posts from cheezyworld.ca,
+              including the 16-part AI Kanban series, have moved here. It
+              stays hidden until the <code>blog</code> feature flag is turned
+              on. See <code>docs/blog.md</code>.
+            </li>
+            <li>
+              <strong>Google Ads sign-up conversions, with consent.</strong>
+              Stride can now tell Google Ads when a visitor who came from an
+              ad signs up, so campaigns can be measured by sign-ups. It runs
+              only on the home, pricing, resources and sign-up pages, and only
+              after the visitor accepts a new ad measurement prompt. The
+              prompt offers Accept and Decline with equal weight, and the
+              choice can be changed later from its pill or from
+              <code>/privacy</code>. Nothing loads from Google before a
+              visitor accepts, and nothing loads at all on any other page or
+              inside the app. Google receives page addresses without their
+              query string or fragment, and never an email address, account
+              details or board data. The tag is never used for personalized
+              ads or remarketing. A sign-up sends one conversion, and a reload
+              sends none. The Content Security Policy is widened for Google's
+              exact origins on those five routes only. <code>/privacy</code>
+              names Google, its cookies and how to withdraw. Everything stays
+              off until <code>GOOGLE_ADS_TAG_ID</code> and
+              <code>GOOGLE_ADS_SIGNUP_CONVERSION_LABEL</code> are set and the
+              <code>google_ads_conversion</code> flag is on, and turning the
+              flag off rolls it back without a deploy. Umami analytics is
+              unchanged. See <code>docs/google-ads.md</code>.
+            </li>
+          </ul>
+        </div>
+        <div class="mb-8">
+          <h3
+            class="m-0 mt-3 mb-2 text-[14px] font-semibold tracking-tight"
+            style="color: var(--ink);"
+          >
+            Changed
+          </h3>
+
+          <ul
+            class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
+            style="color: var(--ink-2);"
+          >
+            <li>
+              <strong>Updates to the demo page.</strong>
+            </li>
+            <li>
+              <strong>Viewers can open a target's page.</strong> Someone who
+              can access every board a target's goals are on can now open its
+              page read-only, without the owner's edit and archive controls.
+            </li>
+            <li>
+              <strong>The Blog link left the site header.</strong> The header
+              and the mobile menu no longer link to the external blog.
+            </li>
+          </ul>
+        </div>
+        <div class="mb-8">
+          <h3
+            class="m-0 mt-3 mb-2 text-[14px] font-semibold tracking-tight"
+            style="color: var(--ink);"
+          >
+            Fixed
+          </h3>
+
+          <ul
+            class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
+            style="color: var(--ink-2);"
+          >
+            <li>
+              <strong>A board modal opens again after browser Back and
+              Forward</strong> are pressed before its close finishes.
+            </li>
+            <li>
+              <strong>A failed metrics export returns to the same
+              filters</strong>, built from the filters it parsed rather than
+              the raw request.
+            </li>
+            <li>
+              <strong>Log out is visible in the sidebar on phones.</strong>
+            </li>
+            <li>
+              <strong>The board's goal pills are in identifier order</strong>,
+              so G9 comes before G10.
+            </li>
+            <li>
+              <strong>An archived goal counts as done only when its work was
+              done.</strong> A goal archived without a reason, or as completed
+              while its tasks were still open, no longer counts as complete in
+              a target's progress, so a target can no longer be archived as
+              complete over unfinished work.
+            </li>
+            <li>
+              <strong>At risk is measured on one calendar.</strong> A target's
+              pace now reads the day it was created in your time zone, like
+              today, so people far east or west of UTC no longer see a new
+              target badged At risk, or a slipping one badged On track.
+            </li>
+            <li>
+              <strong>Names that render as nothing are refused.</strong> A
+              name made only of variation selectors now counts as blank, like
+              one made only of spaces.
+            </li>
+            <li>
+              <strong>Out-of-range input gets a form error instead of a
+              crash.</strong> A target date before year 1 and a target name
+              over 255 characters are refused on the form.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="mb-10">
+        <h2
+          class="m-0 text-[16px] font-semibold font-mono tracking-tight"
+          style="color: var(--ink);"
+        >
           [3.3.0] - 2026-11-25
         </h2>
 

@@ -394,7 +394,7 @@ defmodule KanbanWeb.MarketingComponents do
           style="background: var(--stride-violet-soft); color: var(--stride-violet-ink);"
         >
           <.icon name="hero-sparkles" class="w-2.5 h-2.5" />
-          v3.3.0 · {gettext("Backend for the upcoming mobile apps")}
+          v3.4.0 · {gettext("Programs for targets that ship together")}
         </span>
         <.link
           navigate={~p"/changelog"}

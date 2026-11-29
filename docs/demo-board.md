@@ -3,7 +3,7 @@
 `/demo` is a public, read-only sample board. Agents claim tasks, run their
 hooks and move cards from Ready to Done, a goal moves with its tasks, and
 when the script ends the replay starts again. Anyone can open it without an
-account, and the home page links it from the band under the hero.
+account, and the home page links it from the demo card in the hero.
 
 Nothing on the page is real. There is no board, no user and no task behind
 it, and the page never reads or writes the database.
@@ -15,7 +15,7 @@ it, and the page never reads or writes the database.
 | The data and the script | [`demo_board.ex`](../lib/kanban_web/demo_board.ex) (`KanbanWeb.DemoBoard`) | The sample cards and goal, the board before the first move, the ordered list of moves, where the goal goes and how far along it is, and the functions that translate card titles, column names and feed sentences |
 | The page | [`demo_board_live.ex`](../lib/kanban_web/live/demo_board_live.ex) (`KanbanWeb.DemoBoardLive`) | Holds one replay per visitor, advances it on a timer, pauses and plays the showing story message, and renders the goals strip, the columns and the activity feed |
 | The story messages | [`demo_board_messages.ex`](../lib/kanban_web/live/demo_board_messages.ex) (`KanbanWeb.DemoBoardMessages`) | The story messages' order and translated text, and the card that shows one of them, with its timer bar and pause/play button. It only renders; the page owns the timers |
-| The home page link | [`marketing_demo_band.ex`](../lib/kanban_web/components/marketing_demo_band.ex) (`KanbanWeb.MarketingDemoBand`) | The "See agents work a board" band on `/` |
+| The home page link | [`marketing_demo_band.ex`](../lib/kanban_web/components/marketing_demo_band.ex) (`KanbanWeb.MarketingDemoBand`) | The demo card in the hero on `/`, with a small animated board, linking to `/demo` |
 | The route | [`router.ex`](../lib/kanban_web/router.ex) | `live "/demo"` in the `:public` live session, whose root layout is the marketing layout, so it works signed in or out |
 
 The cards, column headers and goals strip are the board's own components,
@@ -49,9 +49,9 @@ check that `/demo` renders no app shell and no SideNav, signed in or out.
 
 ## The goal
 
-One card, `G10`, is a goal with five children: four work tasks and the
-defect `D106`. Two of them start in Done, so the goal and its strip open
-partly complete, and the script finishes the other three.
+One card, `G20`, is a goal with six work tasks, `W21` to `W26`. They all
+arrive in Backlog with the goal when the intro goes, and the script carries
+them to Done.
 
 The goal is placed by the rule a real board uses: it sits in the leftmost
 column that holds one of its children, and in Done once they all are. No
@@ -62,7 +62,7 @@ drives it. It goes to Doing when its last Ready child is claimed, to Review
 when its last child in Doing is sent there, and to Done with its last
 child.
 
-The goal card shows its children's progress, such as `2/5`, and each child
+The goal card shows its children's progress, such as `2/6`, and each child
 card carries the goal's chip. A column header counts only the work tasks and
 defects in it, through `task_count/2`, as a real board does, so the goal card
 is not counted. The card is marked promoted, so it renders no
@@ -105,7 +105,7 @@ The script is the `@script` list in `KanbanWeb.DemoBoard`. Each move is a map:
 
 To add a card, add it to `@cards`, place it in a column of `@initial_board`,
 and add a `card_title/1` clause with its title in `gettext`. A card is a
-work task unless its `@cards` entry sets `type`, as `D106`'s does. To make it a
+work task unless its `@cards` entry sets another `type`, such as `:defect`. To make it a
 goal's child, add it to that goal's `children` in `@goals`. A goal must
 start in the column `goal_column/2` picks for it, which
 `test/kanban_web/demo_board_test.exs` checks. Every card must

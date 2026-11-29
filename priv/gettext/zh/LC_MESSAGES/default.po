@@ -16778,8 +16778,8 @@ msgstr[0] "无法删除此列：其他列中有 %{count} 个任务依赖此列�
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
-msgid "Backend for the upcoming mobile apps"
-msgstr "即将推出的移动应用的后端"
+msgid "Programs for targets that ship together"
+msgstr "为一起交付的交付目标设立项目集"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format

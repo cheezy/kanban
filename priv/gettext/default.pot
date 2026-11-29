@@ -16783,7 +16783,7 @@ msgstr[1] ""
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
-msgid "Backend for the upcoming mobile apps"
+msgid "Programs for targets that ship together"
 msgstr ""
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex

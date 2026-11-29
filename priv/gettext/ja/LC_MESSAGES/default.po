@@ -16775,8 +16775,8 @@ msgstr[0] "この列を削除できません: 他の列のタスク %{count} 件
 
 #: lib/kanban_web/components/marketing_components.ex
 #, elixir-autogen, elixir-format
-msgid "Backend for the upcoming mobile apps"
-msgstr "今後登場するモバイルアプリのバックエンド"
+msgid "Programs for targets that ship together"
+msgstr "一緒にリリースするターゲットのためのプログラム"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format

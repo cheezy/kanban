@@ -5,11 +5,31 @@ All notable changes to the Kanban Board application will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.4.0] - 2026-11-29
 
 ### Added
 
+- **Programs: group targets that have to land together.** A program holds delivery targets the way a target holds goals, for an effort such as a launch that needs the web, iPhone and Android releases at once. It has a name, a target date and an optional description, and shows one status, one progress bar and one estimate pooled from every goal of every member target. A target is in at most one program, and programs never nest. The boards page has **New Program** and **Archived programs** links and a Programs strip above the Targets strip, soonest first. The owner's program page lists each member target with its own status and progress, and a complete program can be archived and later unarchived. The owner is emailed, **Program status changed**, when a program becomes at risk or misses its date, and can turn that email off under **Program status** in notification settings. The Stride app reads programs through `GET /api/me/programs` and `GET /api/me/programs/:id`, which are part of the app plan. Only the owner can edit a program, archive it or open its page; anyone who can see one of its targets sees its card. See `docs/programs.md` and `docs/api/me_programs.md`.
+- **A half-day session band on the home page.** The home page has a small copy of the `/HitMe` flyer card, **Book a half-day session**, linking to the `/HitMe` page.
+- **A blog, behind a flag.** `/blog` lists posts written as markdown files in the repository, five to a page, with tag filters, search, author pages and an RSS feed at `/blog/feed.xml`. The posts from cheezyworld.ca, including the 16-part AI Kanban series, have moved here. It stays hidden until the `blog` feature flag is turned on. See `docs/blog.md`.
 - **Google Ads sign-up conversions, with consent.** Stride can now tell Google Ads when a visitor who came from an ad signs up, so campaigns can be measured by sign-ups. It runs only on the home, pricing, resources and sign-up pages, and only after the visitor accepts a new ad measurement prompt. The prompt offers Accept and Decline with equal weight, and the choice can be changed later from its pill or from `/privacy`. Nothing loads from Google before a visitor accepts, and nothing loads at all on any other page or inside the app. Google receives page addresses without their query string or fragment, and never an email address, account details or board data. The tag is never used for personalized ads or remarketing. A sign-up sends one conversion, and a reload sends none. The Content Security Policy is widened for Google's exact origins on those five routes only. `/privacy` names Google, its cookies and how to withdraw. Everything stays off until `GOOGLE_ADS_TAG_ID` and `GOOGLE_ADS_SIGNUP_CONVERSION_LABEL` are set and the `google_ads_conversion` flag is on, and turning the flag off rolls it back without a deploy. Umami analytics is unchanged. See `docs/google-ads.md`.
+
+### Changed
+
+- **Updates to the demo page.**
+- **Viewers can open a target's page.** Someone who can access every board a target's goals are on can now open its page read-only, without the owner's edit and archive controls.
+- **The Blog link left the site header.** The header and the mobile menu no longer link to the external blog.
+
+### Fixed
+
+- **A board modal opens again after browser Back and Forward** are pressed before its close finishes.
+- **A failed metrics export returns to the same filters**, built from the filters it parsed rather than the raw request.
+- **Log out is visible in the sidebar on phones.**
+- **The board's goal pills are in identifier order**, so G9 comes before G10.
+- **An archived goal counts as done only when its work was done.** A goal archived without a reason, or as completed while its tasks were still open, no longer counts as complete in a target's progress, so a target can no longer be archived as complete over unfinished work.
+- **At risk is measured on one calendar.** A target's pace now reads the day it was created in your time zone, like today, so people far east or west of UTC no longer see a new target badged At risk, or a slipping one badged On track.
+- **Names that render as nothing are refused.** A name made only of variation selectors now counts as blank, like one made only of spaces.
+- **Out-of-range input gets a form error instead of a crash.** A target date before year 1 and a target name over 255 characters are refused on the form.
 
 ## [3.3.0] - 2026-11-25
 
