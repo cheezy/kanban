@@ -72,6 +72,20 @@ defmodule Kanban.TargetsTest do
     target
   end
 
+  # Stamps an archive directly (reason, and completed_at for legacy rows),
+  # bypassing archive_changeset/2's note requirements so a test can pin the
+  # exact stored shape goal_complete? reads.
+  defp stamp_archived!(goal, reason, completed_at) do
+    goal
+    |> Repo.reload!()
+    |> Ecto.Changeset.change(
+      archived_at: DateTime.utc_now(:second),
+      archive_reason: reason,
+      completed_at: completed_at
+    )
+    |> Repo.update!()
+  end
+
   # Force-stamps archived_at so ordering assertions never race the clock.
   # archived_at is only castable via archive_changeset/2, so this bypasses the
   # allow-list the same way goal_with_identifier/3 does.
@@ -206,6 +220,136 @@ defmodule Kanban.TargetsTest do
 
       assert {:error, :not_complete} = Targets.archive_target(scope, target.id)
       assert Repo.get!(DeliveryTarget, target.id).archived_at == nil
+    end
+
+    # D485: the board archives an unfinished goal with no reason (or with
+    # :completed). The reason alone must not make the goal, and so its target,
+    # read :complete or open the archive gate.
+    test "an :in_progress goal archived with no reason does not make its target :complete", %{
+      scope: scope,
+      user: user,
+      column: column
+    } do
+      target = delivery_target_fixture(user)
+      goal = goal_fixture(column, %{status: :in_progress})
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+      assert {:ok, _} = goal |> Repo.reload!() |> Kanban.Tasks.archive_task()
+
+      refute Targets.Progress.derive_target_status(scope, target) == :complete
+      assert {:error, :not_complete} = Targets.archive_target(scope, target.id)
+      assert Repo.get!(DeliveryTarget, target.id).archived_at == nil
+    end
+
+    test "an :in_progress goal archived as :completed does not open the archive gate", %{
+      scope: scope,
+      user: user,
+      column: column
+    } do
+      target = delivery_target_fixture(user)
+      goal = goal_fixture(column, %{status: :in_progress})
+      _child = task_fixture(column, %{parent_id: goal.id})
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+
+      assert {:ok, _} =
+               goal |> Repo.reload!() |> Kanban.Tasks.archive_task(%{archive_reason: :completed})
+
+      assert {:error, :not_complete} = Targets.archive_target(scope, target.id)
+    end
+
+    test "one finished child does not vouch for an unfinished sibling", %{
+      scope: scope,
+      user: user,
+      column: column
+    } do
+      for attrs <- [%{}, %{archive_reason: :completed}] do
+        target = delivery_target_fixture(user)
+        goal = goal_fixture(column, %{status: :in_progress})
+        complete_task(task_fixture(column, %{parent_id: goal.id}))
+        _open_child = task_fixture(column, %{parent_id: goal.id})
+        assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+        assert {:ok, _} = goal |> Repo.reload!() |> Kanban.Tasks.archive_task(attrs)
+
+        assert {:error, :not_complete} = Targets.archive_target(scope, target.id)
+      end
+    end
+
+    test "a child set aside as :wontdo does not block a goal whose other children finished",
+         %{scope: scope, user: user, column: column} do
+      target = delivery_target_fixture(user)
+      goal = goal_fixture(column)
+      complete_task(task_fixture(column, %{parent_id: goal.id}))
+      dropped = task_fixture(column, %{parent_id: goal.id})
+      stamp_archived!(dropped, :wontdo, nil)
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+      assert {:ok, _} = goal |> Repo.reload!() |> Kanban.Tasks.archive_task()
+
+      assert {:ok, %DeliveryTarget{}} = Targets.archive_target(scope, target.id)
+    end
+
+    test "an abandoned archive reason keeps the gate closed", %{
+      scope: scope,
+      user: user,
+      column: column
+    } do
+      for reason <- [:wontdo, :deferred] do
+        target = delivery_target_fixture(user)
+        goal = goal_fixture(column, %{status: :in_progress})
+        assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+        stamp_archived!(goal, reason, nil)
+
+        assert {:error, :not_complete} = Targets.archive_target(scope, target.id)
+      end
+    end
+
+    test "a goal completed before it was archived still counts as complete", %{
+      scope: scope,
+      user: user,
+      column: column
+    } do
+      target = complete_target(scope, column, user)
+      [goal] = Targets.list_member_goals(scope, target)
+      assert {:ok, _} = Kanban.Tasks.archive_task(goal)
+
+      assert Targets.Progress.derive_target_status(scope, target) == :complete
+      assert {:ok, %DeliveryTarget{}} = Targets.archive_target(scope, target.id)
+    end
+
+    test "a legacy reasonless archive is decided by the goal's own status", %{
+      scope: scope,
+      user: user,
+      column: column
+    } do
+      finished = delivery_target_fixture(user)
+      finished_goal = column |> goal_fixture() |> complete_task()
+      assert {:ok, _} = Targets.assign_goal(scope, finished_goal, finished)
+      stamp_archived!(finished_goal, nil, DateTime.utc_now(:second))
+
+      assert {:ok, %DeliveryTarget{}} = Targets.archive_target(scope, finished.id)
+
+      # A reopen leaves completed_at behind; the stamp alone is not evidence.
+      reopened = delivery_target_fixture(user)
+      reopened_goal = goal_fixture(column, %{status: :in_progress})
+      assert {:ok, _} = Targets.assign_goal(scope, reopened_goal, reopened)
+      stamp_archived!(reopened_goal, nil, DateTime.utc_now(:second))
+
+      assert {:error, :not_complete} = Targets.archive_target(scope, reopened.id)
+    end
+
+    test "a goal reopened after completing and then archived does not count as complete", %{
+      scope: scope,
+      user: user,
+      column: column
+    } do
+      target = delivery_target_fixture(user)
+      goal = column |> goal_fixture() |> complete_task()
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+
+      assert {:ok, reopened} =
+               goal |> Repo.reload!() |> Kanban.Tasks.update_task(%{"status" => "in_progress"})
+
+      assert {:ok, _} = Kanban.Tasks.archive_task(reopened)
+
+      assert {:error, :not_complete} = Targets.archive_target(scope, target.id)
     end
 
     test "returns {:error, :not_complete} when a target has no member goals", %{

@@ -43,7 +43,10 @@ defmodule Kanban.Targets.Progress do
   toward the fraction; archived-*incomplete* work (wontdo/duplicate/deferred/
   cancelled) is treated as removed and drops out of both counts rather than
   dragging the denominator down. The same rule decides whether a *goal* counts
-  as complete.
+  as complete, with one addition (D485): an archived goal counts only when it
+  actually finished — status `:completed`, or children that all completed
+  (abandoned ones aside) — never on its archive reason alone, and never on a
+  `completed_at` stamp a reopen can leave behind.
 
   ## Time injection
 
@@ -504,17 +507,49 @@ defmodule Kanban.Targets.Progress do
     %{
       completed_children: Enum.count(credited, &(&1.status == :completed)),
       total_children: length(credited),
-      goal_complete?: goal_complete?(goal)
+      goal_complete?: goal_complete?(goal, children)
     }
   end
 
-  # A goal is complete when its own status is :completed, or it has been
-  # archived as finished work — archive_reason :completed, or legacy nil. A goal
-  # archived as :wontdo/:duplicate/:deferred/:cancelled is abandoned, not
-  # complete, so it must not credit the target toward :complete. See D124.
-  defp goal_complete?(%Task{status: :completed}), do: true
-  defp goal_complete?(%Task{archived_at: nil}), do: false
-  defp goal_complete?(%Task{archive_reason: reason}), do: reason in [:completed, nil]
+  # A goal is complete when its own status is :completed, or it was archived
+  # as finished work AND it actually finished. archive_reason :completed or
+  # legacy nil is not evidence on its own: the board archives an :in_progress
+  # goal with no reason (or :completed) and stamps the cascade :completed on
+  # open children, and counting that as complete let an unfinished goal flip
+  # its target and program to :complete and open their archive gates (D485).
+  #
+  # So such an archive counts only when the goal itself shows it finished: its
+  # own status (the clause above), or children that all completed (the D124
+  # shape: finished children, goal status never flipped). A completed_at stamp
+  # is deliberately NOT evidence: reopening a goal through `Tasks.update_task/3`
+  # leaves the stamp behind, so it would let a reopened, unfinished goal read
+  # complete. The children test reads every child, not just the credited ones:
+  # the cascade stamps an open child :completed and `GoalCounts.credited?/1`
+  # then drops it, so testing only the credited children would let one finished
+  # child vouch for an unfinished sibling. Only a child archived as abandoned
+  # work (:wontdo, :duplicate, :deferred, :cancelled) is set aside. A childless
+  # unfinished goal has no evidence at all. A goal archived as
+  # :wontdo/:duplicate/:deferred/:cancelled is abandoned, not complete, so it
+  # must not credit the target toward :complete. See D124.
+  defp goal_complete?(%Task{status: :completed}, _children), do: true
+  defp goal_complete?(%Task{archived_at: nil}, _children), do: false
+
+  defp goal_complete?(%Task{archive_reason: reason}, children)
+       when reason in [:completed, nil],
+       do: all_children_completed?(children)
+
+  defp goal_complete?(%Task{}, _children), do: false
+
+  @abandoned_reasons [:wontdo, :duplicate, :deferred, :cancelled]
+
+  # True when the goal has at least one child that was not set aside as
+  # abandoned work, and every such child completed.
+  defp all_children_completed?(children) do
+    case Enum.reject(children, &(&1.archive_reason in @abandoned_reasons)) do
+      [] -> false
+      kept -> Enum.all?(kept, &(&1.status == :completed))
+    end
+  end
 
   # Maps a list of `:column`-preloaded goals to their internal detail entries
   # (one child fetch each). Shared by `build_target_progress/3` (which also

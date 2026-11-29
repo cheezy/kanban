@@ -546,6 +546,25 @@ defmodule Kanban.ProgramsTest do
       assert ids(Programs.list_archived_programs(scope)) == [program.id]
     end
 
+    # D485: programs reuse Targets.Progress, so an unfinished goal archived
+    # with no reason must keep the program's gate closed too.
+    test "archive_program refuses when a member goal was archived unfinished",
+         %{scope: scope, user: user, column: column} do
+      program = program_fixture(user)
+      target = visible_target(user, column)
+      put_member(target, program)
+
+      [goal] = from(t in Kanban.Tasks.Task, where: t.target_id == ^target.id) |> Repo.all()
+
+      goal
+      |> Ecto.Changeset.change(status: :in_progress)
+      |> Repo.update!()
+      |> Kanban.Tasks.archive_task()
+
+      assert {:error, :not_complete} = Programs.archive_program(scope, program.id)
+      assert is_nil(Repo.reload!(program).archived_at)
+    end
+
     test "archive_program re-derives the status from goals the owner can see",
          %{scope: scope, user: user, column: column} = ctx do
       program = program_fixture(user)

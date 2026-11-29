@@ -155,6 +155,26 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
     end
   end
 
+  describe "cross-page status agreement after an unfinished goal is archived (D485)" do
+    test "every path agrees the target is not complete", %{scope: scope, target: target} do
+      [goal] = from(t in Tasks.Task, where: t.target_id == ^target.id) |> Repo.all()
+
+      assert {:ok, _} =
+               goal
+               |> Ecto.Changeset.change(status: :in_progress)
+               |> Repo.update!()
+               |> Tasks.archive_task()
+
+      boards = status_via_boards(scope, target, @on_track_day)
+      detail = status_via_target_detail(scope, target, @on_track_day)
+      agents = status_via_agents(scope, target, @on_track_day)
+
+      assert boards == detail
+      assert detail == agents
+      refute boards == :complete
+    end
+  end
+
   describe "cross-page estimate agreement (W1951)" do
     test "all three read paths read :at_risk from the same slipping estimate", ctx do
       target = slipping_target(ctx.user, ctx.doing, @slip_target_date)
