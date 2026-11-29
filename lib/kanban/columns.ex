@@ -443,9 +443,11 @@ defmodule Kanban.Columns do
   end
 
   # Column locks first, then rows, as a bulk move and a promote take them. A
-  # review locks its task row first (Kanban.Reviews.ReviewCommit) and the Done
-  # or Doing column after it, so deleting the Review column while one of its
-  # tasks is being reviewed can deadlock, and Postgres aborts one of the two.
+  # review locks its task row first (Kanban.Reviews.ReviewCommit). An approval
+  # then locks the Done column, when AgentWorkflow.mark_reviewed/3 moves the
+  # task there; a request for changes takes no column lock. So deleting the
+  # Review column while one of its tasks is being approved can deadlock, and
+  # Postgres aborts one of the two.
   defp delete_unless_depended_on(column) do
     ColumnLocks.lock_board_columns(column.board_id)
     lock_column_tasks(column)

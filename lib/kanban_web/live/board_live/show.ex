@@ -131,8 +131,8 @@ defmodule KanbanWeb.BoardLive.Show do
   # tasks in other columns depend on its tasks, the number of those and no
   # delete. confirm_delete_column deletes only the column that step stored,
   # never an id from the client, and Columns.delete_column/2 checks the
-  # dependents again. Both re-check owner access; the confirm first checks
-  # that column is still on this board, so a column or board deleted
+  # dependents again. Both events re-check owner access; the confirm first
+  # checks that column is still on this board, so a column or board deleted
   # elsewhere reports "Column not found on this board".
   def handle_event("delete_column", %{"id" => id}, socket),
     do: with_column_delete_access(socket, &ColumnActions.open_column_deletion(&1, id))
