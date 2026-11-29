@@ -2,6 +2,7 @@ defmodule Kanban.Targets.DeliveryTargetTest do
   use Kanban.DataCase
 
   import Kanban.AccountsFixtures
+  import Kanban.ProgramsFixtures
 
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
@@ -61,6 +62,33 @@ defmodule Kanban.Targets.DeliveryTargetTest do
 
       # owner_id is intentionally not castable — ownership is set server-side.
       assert get_change(changeset, :owner_id) == nil
+    end
+
+    test "changeset/2 ignores a program_id param" do
+      user = user_fixture()
+      program = program_fixture(user)
+      other = program_fixture(user)
+
+      fresh =
+        DeliveryTarget.changeset(%DeliveryTarget{}, %{
+          name: "Q3 launch",
+          target_date: ~D[2026-09-30],
+          program_id: program.id
+        })
+
+      assert fresh.valid?
+      assert get_change(fresh, :program_id) == nil
+
+      member =
+        DeliveryTarget.changeset(%DeliveryTarget{program_id: program.id}, %{
+          "name" => "Q3 launch",
+          "target_date" => "2026-09-30",
+          "program_id" => other.id
+        })
+
+      # program_id is never cast; membership is set server-side only.
+      assert get_change(member, :program_id) == nil
+      assert apply_changes(member).program_id == program.id
     end
 
     test "does not cast archived_at from params" do
@@ -226,6 +254,20 @@ defmodule Kanban.Targets.DeliveryTargetTest do
       reloaded = DeliveryTarget |> Repo.get!(target.id) |> Repo.preload(:owner)
 
       assert reloaded.owner.id == user.id
+    end
+
+    test "belongs_to :program is preloadable" do
+      user = user_fixture()
+      program = program_fixture(user)
+
+      {:ok, target} =
+        %DeliveryTarget{owner_id: user.id, program_id: program.id}
+        |> DeliveryTarget.changeset(%{name: "t", target_date: ~D[2026-09-30]})
+        |> Repo.insert()
+
+      reloaded = DeliveryTarget |> Repo.get!(target.id) |> Repo.preload(:program)
+
+      assert reloaded.program.id == program.id
     end
   end
 end
