@@ -1459,5 +1459,111 @@ msgstr "%{idle} · %{ready}"
 #, elixir-autogen, elixir-format
 msgctxt "boards_ready_empty"
 msgid "Ready is empty"
-
 msgstr "就绪为空"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_already"
+msgid "%{count} was already in Ready."
+msgid_plural "%{count} were already in Ready."
+msgstr[0] "%{count} 个已在就绪中。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_clear"
+msgid "Clear"
+msgstr "取消选择"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_conflict"
+msgid "Someone else moved a task at the same time, so nothing moved. Try again."
+msgstr "有人同时移动了一个任务，因此没有移动任何任务。请重试。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_failed"
+msgid "The tasks couldn't be moved. Try again."
+msgstr "无法移动这些任务。请重试。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_forbidden"
+msgid "You can't move tasks on this board."
+msgstr "你无法在此看板上移动任务。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_full"
+msgid "Ready has no room for these tasks under its WIP limit, so nothing moved."
+msgstr "就绪列已达 WIP 上限，放不下这些任务，因此没有移动任何任务。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_gone"
+msgid "A selected task was archived or moved to another board, so nothing moved."
+msgstr "所选任务已归档或移到其他看板，因此没有移动任何任务。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_heading"
+msgid "Choose what agents can pick up"
+msgstr "选择智能体可以领取的任务"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_move"
+msgid "Move %{count} to Ready"
+msgid_plural "Move %{count} to Ready"
+msgstr[0] "将 %{count} 个移到就绪"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_moved"
+msgid "Moved %{count} task to Ready."
+msgid_plural "Moved %{count} tasks to Ready."
+msgstr[0] "已将 %{count} 个任务移到就绪。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_moved_and_already"
+msgid "%{moved} %{already}"
+msgstr "%{moved}%{already}"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_no_ready"
+msgid "This board has no Ready column, so nothing moved."
+msgstr "此看板没有就绪列，因此没有移动任何任务。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_not_promotable"
+msgid "%{count} selected task can't move to Ready any more, so nothing moved."
+msgid_plural "%{count} selected tasks can't move to Ready any more, so nothing moved."
+msgstr[0] "所选的 %{count} 个任务已无法移到就绪，因此没有移动任何任务。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_offline"
+msgid "Moving tasks to Ready needs a connection."
+msgstr "将任务移到就绪需要网络连接。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_review"
+msgid "Review them before Done"
+msgstr "完成前先审核"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_review_detail"
+msgid "Sets needs_review on the selected tasks"
+msgstr "为所选任务设置 needs_review"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_select"
+msgid "Select %{identifier}"
+
+msgstr "选择 %{identifier}"

@@ -14,6 +14,18 @@
     "boards_idle_agents": {
       "other": "{count} 个智能体空闲"
     },
+    "boards_promote_already": {
+      "other": "{count} 个已在就绪中。"
+    },
+    "boards_promote_move": {
+      "other": "将 {count} 个移到就绪"
+    },
+    "boards_promote_moved": {
+      "other": "已将 {count} 个任务移到就绪。"
+    },
+    "boards_promote_not_promotable": {
+      "other": "所选的 {count} 个任务已无法移到就绪，因此没有移动任何任务。"
+    },
     "boards_ready_count": {
       "other": "就绪中有 {count} 个任务"
     },
@@ -124,6 +136,19 @@
     "boards_group_shared": "与你共享",
     "boards_loading": "正在加载看板",
     "boards_no_security": "无安全说明",
+    "boards_promote_clear": "取消选择",
+    "boards_promote_conflict": "有人同时移动了一个任务，因此没有移动任何任务。请重试。",
+    "boards_promote_failed": "无法移动这些任务。请重试。",
+    "boards_promote_forbidden": "你无法在此看板上移动任务。",
+    "boards_promote_full": "就绪列已达 WIP 上限，放不下这些任务，因此没有移动任何任务。",
+    "boards_promote_gone": "所选任务已归档或移到其他看板，因此没有移动任何任务。",
+    "boards_promote_heading": "选择智能体可以领取的任务",
+    "boards_promote_moved_and_already": "{moved}{already}",
+    "boards_promote_no_ready": "此看板没有就绪列，因此没有移动任何任务。",
+    "boards_promote_offline": "将任务移到就绪需要网络连接。",
+    "boards_promote_review": "完成前先审核",
+    "boards_promote_review_detail": "为所选任务设置 needs_review",
+    "boards_promote_select": "选择 {identifier}",
     "boards_read_only": "只读",
     "boards_ready_empty": "就绪为空",
     "boards_show_more": "显示更多",

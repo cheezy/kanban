@@ -18,6 +18,22 @@
       "one": "{count} agent idle",
       "other": "{count} agents idle"
     },
+    "boards_promote_already": {
+      "one": "{count} was already in Ready.",
+      "other": "{count} were already in Ready."
+    },
+    "boards_promote_move": {
+      "one": "Move {count} to Ready",
+      "other": "Move {count} to Ready"
+    },
+    "boards_promote_moved": {
+      "one": "Moved {count} task to Ready.",
+      "other": "Moved {count} tasks to Ready."
+    },
+    "boards_promote_not_promotable": {
+      "one": "{count} selected task can't move to Ready any more, so nothing moved.",
+      "other": "{count} selected tasks can't move to Ready any more, so nothing moved."
+    },
     "boards_ready_count": {
       "one": "{count} task in Ready",
       "other": "{count} tasks in Ready"
@@ -158,6 +174,19 @@
     "boards_group_shared": "Shared with you",
     "boards_loading": "Loading boards",
     "boards_no_security": "No security notes",
+    "boards_promote_clear": "Clear",
+    "boards_promote_conflict": "Someone else moved a task at the same time, so nothing moved. Try again.",
+    "boards_promote_failed": "The tasks couldn't be moved. Try again.",
+    "boards_promote_forbidden": "You can't move tasks on this board.",
+    "boards_promote_full": "Ready has no room for these tasks under its WIP limit, so nothing moved.",
+    "boards_promote_gone": "A selected task was archived or moved to another board, so nothing moved.",
+    "boards_promote_heading": "Choose what agents can pick up",
+    "boards_promote_moved_and_already": "{moved} {already}",
+    "boards_promote_no_ready": "This board has no Ready column, so nothing moved.",
+    "boards_promote_offline": "Moving tasks to Ready needs a connection.",
+    "boards_promote_review": "Review them before Done",
+    "boards_promote_review_detail": "Sets needs_review on the selected tasks",
+    "boards_promote_select": "Select {identifier}",
     "boards_read_only": "Read-only",
     "boards_ready_empty": "Ready is empty",
     "boards_show_more": "Show more",

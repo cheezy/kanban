@@ -18,6 +18,22 @@
       "one": "{count} agente ocioso",
       "other": "{count} agentes ociosos"
     },
+    "boards_promote_already": {
+      "one": "{count} já estava em Pronto.",
+      "other": "{count} já estavam em Pronto."
+    },
+    "boards_promote_move": {
+      "one": "Mover {count} para Pronto",
+      "other": "Mover {count} para Pronto"
+    },
+    "boards_promote_moved": {
+      "one": "{count} tarefa movida para Pronto.",
+      "other": "{count} tarefas movidas para Pronto."
+    },
+    "boards_promote_not_promotable": {
+      "one": "{count} tarefa selecionada não pode mais ir para Pronto, então nada foi movido.",
+      "other": "{count} tarefas selecionadas não podem mais ir para Pronto, então nada foi movido."
+    },
     "boards_ready_count": {
       "one": "{count} tarefa em Pronto",
       "other": "{count} tarefas em Pronto"
@@ -158,6 +174,19 @@
     "boards_group_shared": "Compartilhados com você",
     "boards_loading": "Carregando quadros",
     "boards_no_security": "Sem notas de segurança",
+    "boards_promote_clear": "Limpar seleção",
+    "boards_promote_conflict": "Outra pessoa moveu uma tarefa ao mesmo tempo, então nada foi movido. Tente de novo.",
+    "boards_promote_failed": "Não foi possível mover as tarefas. Tente de novo.",
+    "boards_promote_forbidden": "Você não pode mover tarefas neste quadro.",
+    "boards_promote_full": "Pronto não tem espaço para estas tarefas pelo limite de WIP, então nada foi movido.",
+    "boards_promote_gone": "Uma tarefa selecionada foi arquivada ou movida para outro quadro, então nada foi movido.",
+    "boards_promote_heading": "Escolha o que os agentes podem pegar",
+    "boards_promote_moved_and_already": "{moved} {already}",
+    "boards_promote_no_ready": "Este quadro não tem coluna Pronto, então nada foi movido.",
+    "boards_promote_offline": "Mover tarefas para Pronto exige conexão.",
+    "boards_promote_review": "Revisar antes de Concluído",
+    "boards_promote_review_detail": "Ativa needs_review nas tarefas selecionadas",
+    "boards_promote_select": "Selecionar {identifier}",
     "boards_read_only": "Somente leitura",
     "boards_ready_empty": "Pronto está vazio",
     "boards_show_more": "Mostrar mais",

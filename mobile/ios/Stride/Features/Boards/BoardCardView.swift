@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One card of a board's column (design 6.9): its identifier, priority dot
 /// and first label, its title, and its criteria, key files and security
-/// notes counted. The server's text is shown as plain text.
+/// notes counted. The server's text is shown as plain text. `BoardCardRow`
+/// puts it on its card.
 struct BoardCardView: View {
     let card: BoardCardContent
 
@@ -34,6 +35,6 @@ struct BoardCardView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("board-card-counts")
         }
-        .cardChrome(.task)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

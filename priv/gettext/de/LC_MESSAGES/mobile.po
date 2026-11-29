@@ -1493,5 +1493,115 @@ msgstr "%{idle} · %{ready}"
 #, elixir-autogen, elixir-format
 msgctxt "boards_ready_empty"
 msgid "Ready is empty"
-
 msgstr "Bereit ist leer"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_already"
+msgid "%{count} was already in Ready."
+msgid_plural "%{count} were already in Ready."
+msgstr[0] "%{count} war schon in Bereit."
+msgstr[1] "%{count} waren schon in Bereit."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_clear"
+msgid "Clear"
+msgstr "Auswahl aufheben"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_conflict"
+msgid "Someone else moved a task at the same time, so nothing moved. Try again."
+msgstr "Jemand anderes hat gleichzeitig eine Aufgabe verschoben, daher wurde nichts verschoben. Versuchen Sie es erneut."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_failed"
+msgid "The tasks couldn't be moved. Try again."
+msgstr "Die Aufgaben konnten nicht verschoben werden. Versuchen Sie es erneut."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_forbidden"
+msgid "You can't move tasks on this board."
+msgstr "Sie können auf diesem Board keine Aufgaben verschieben."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_full"
+msgid "Ready has no room for these tasks under its WIP limit, so nothing moved."
+msgstr "Bereit hat unter seinem WIP-Limit keinen Platz für diese Aufgaben, daher wurde nichts verschoben."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_gone"
+msgid "A selected task was archived or moved to another board, so nothing moved."
+msgstr "Eine ausgewählte Aufgabe wurde archiviert oder auf ein anderes Board verschoben, daher wurde nichts verschoben."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_heading"
+msgid "Choose what agents can pick up"
+msgstr "Wählen Sie, was Agenten übernehmen können"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_move"
+msgid "Move %{count} to Ready"
+msgid_plural "Move %{count} to Ready"
+msgstr[0] "%{count} nach Bereit verschieben"
+msgstr[1] "%{count} nach Bereit verschieben"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_moved"
+msgid "Moved %{count} task to Ready."
+msgid_plural "Moved %{count} tasks to Ready."
+msgstr[0] "%{count} Aufgabe nach Bereit verschoben."
+msgstr[1] "%{count} Aufgaben nach Bereit verschoben."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_moved_and_already"
+msgid "%{moved} %{already}"
+msgstr "%{moved} %{already}"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_no_ready"
+msgid "This board has no Ready column, so nothing moved."
+msgstr "Dieses Board hat keine Spalte Bereit, daher wurde nichts verschoben."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_not_promotable"
+msgid "%{count} selected task can't move to Ready any more, so nothing moved."
+msgid_plural "%{count} selected tasks can't move to Ready any more, so nothing moved."
+msgstr[0] "%{count} ausgewählte Aufgabe kann nicht mehr nach Bereit, daher wurde nichts verschoben."
+msgstr[1] "%{count} ausgewählte Aufgaben können nicht mehr nach Bereit, daher wurde nichts verschoben."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_offline"
+msgid "Moving tasks to Ready needs a connection."
+msgstr "Zum Verschieben nach Bereit ist eine Verbindung nötig."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_review"
+msgid "Review them before Done"
+msgstr "Vor Fertig prüfen"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_review_detail"
+msgid "Sets needs_review on the selected tasks"
+msgstr "Setzt needs_review für die ausgewählten Aufgaben"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_select"
+msgid "Select %{identifier}"
+
+msgstr "%{identifier} auswählen"

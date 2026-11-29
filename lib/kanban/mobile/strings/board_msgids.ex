@@ -2,7 +2,8 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
   @moduledoc """
   Lists the `mobile` strings of the Boards tab, for
   `Kanban.Mobile.Strings.Msgids`: its header and board picker, its column
-  chips and its cards (W2803). Add a string here, in the list for its part of
+  chips and its cards (W2803), and promoting Backlog cards to Ready
+  (W2804). Add a string here, in the list for its part of
   the screen, then run `MIX_ENV=test mix gettext.extract --merge` and
   translate it in every locale.
   """
@@ -10,11 +11,17 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
 
   @doc """
   The English text of the Boards tab's strings: the header and picker, the
-  columns, then the cards.
+  columns, the cards, then promoting cards to Ready and what came of it.
   """
   @spec msgids() :: [String.t() | {String.t(), String.t()}]
   def msgids do
-    Enum.concat([board_header_msgids(), board_column_msgids(), board_card_msgids()])
+    Enum.concat([
+      board_header_msgids(),
+      board_column_msgids(),
+      board_card_msgids(),
+      board_promote_msgids(),
+      board_promote_outcome_msgids()
+    ])
   end
 
   # The header, its status line and the board picker's groups.
@@ -80,6 +87,81 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
         "%{count} security note",
         "%{count} security notes"
       )
+    ]
+  end
+
+  # Choosing Backlog cards, the Review them before Done switch and the Move
+  # button (design 6.9).
+  defp board_promote_msgids do
+    [
+      dpgettext_noop("mobile", "boards_promote_heading", "Choose what agents can pick up"),
+      dpgettext_noop("mobile", "boards_promote_select", "Select %{identifier}"),
+      dpgettext_noop("mobile", "boards_promote_review", "Review them before Done"),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_review_detail",
+        "Sets needs_review on the selected tasks"
+      ),
+      dpgettext_noop("mobile", "boards_promote_clear", "Clear"),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_offline",
+        "Moving tasks to Ready needs a connection."
+      ),
+      dpngettext_noop(
+        "mobile",
+        "boards_promote_move",
+        "Move %{count} to Ready",
+        "Move %{count} to Ready"
+      )
+    ]
+  end
+
+  # What a promote did, or why it moved nothing: the server moves all of the
+  # chosen tasks or none of them.
+  defp board_promote_outcome_msgids do
+    [
+      dpngettext_noop(
+        "mobile",
+        "boards_promote_moved",
+        "Moved %{count} task to Ready.",
+        "Moved %{count} tasks to Ready."
+      ),
+      dpngettext_noop(
+        "mobile",
+        "boards_promote_already",
+        "%{count} was already in Ready.",
+        "%{count} were already in Ready."
+      ),
+      dpgettext_noop("mobile", "boards_promote_moved_and_already", "%{moved} %{already}"),
+      dpngettext_noop(
+        "mobile",
+        "boards_promote_not_promotable",
+        "%{count} selected task can't move to Ready any more, so nothing moved.",
+        "%{count} selected tasks can't move to Ready any more, so nothing moved."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_conflict",
+        "Someone else moved a task at the same time, so nothing moved. Try again."
+      ),
+      dpgettext_noop("mobile", "boards_promote_forbidden", "You can't move tasks on this board."),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_full",
+        "Ready has no room for these tasks under its WIP limit, so nothing moved."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_no_ready",
+        "This board has no Ready column, so nothing moved."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_gone",
+        "A selected task was archived or moved to another board, so nothing moved."
+      ),
+      dpgettext_noop("mobile", "boards_promote_failed", "The tasks couldn't be moved. Try again.")
     ]
   end
 end

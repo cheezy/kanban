@@ -4,14 +4,27 @@ import SwiftUI
 /// The Boards tab's first screen (design 6.9): the chosen board's header,
 /// which opens the board picker, its column chips with their counts, Done
 /// last and read-only, and the chosen column's cards. A card opens the
-/// read-only task.
+/// read-only task. On a Backlog the person may change, each card has a check
+/// that picks it, and the bar under the cards moves the picked ones to Ready.
 struct BoardsView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let model: BoardsModel
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: model.promotion.notice) { _, notice in
+                    guard let notice else { return }
+                    show(notice, with: proxy)
+                }
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(.tabBoards)
@@ -41,6 +54,13 @@ struct BoardsView: View {
             .frame(maxWidth: .infinity)
         }
         .background(ColorToken.bg.color)
+        .safeAreaInset(edge: .bottom) {
+            // At the accessibility sizes a pinned bar would cover most of the
+            // screen, so it goes at the end of the cards instead.
+            if model.showsPromoteBar, !typeSize.isAccessibilitySize {
+                promoteBar(inline: false)
+            }
+        }
         .refreshable { await model.load() }
         .toolbar(showsDetailBar ? .automatic : .hidden, for: .navigationBar)
     }
@@ -88,6 +108,13 @@ struct BoardsView: View {
                     .accessibilityIdentifier("board-done-read-only")
             }
 
+            if let notice = model.promotion.notice {
+                NoticeView(text: notice.text(in: locale), isProblem: notice.isProblem, identifier: "board-promote-notice") {
+                    model.promotion.dismissNotice()
+                }
+                .id(Self.noticeID)
+            }
+
             column
         }
     }
@@ -110,16 +137,32 @@ struct BoardsView: View {
     }
 
     private var cards: some View {
+        VStack(spacing: 10) {
+            // Above the lazy list, not in it: the iPad's audit could not find
+            // the heading there and failed it as inaccessible text (W2804).
+            if model.canPick {
+                Text(.boardsPromoteHeading)
+                    .textStyle(.label)
+                    .foregroundStyle(ColorToken.ink3.color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("board-promote-heading")
+            }
+
+            cardList
+
+            if model.showsPromoteBar, typeSize.isAccessibilitySize {
+                promoteBar(inline: true)
+            }
+        }
+    }
+
+    private var cardList: some View {
         LazyVStack(spacing: 10) {
             ForEach(model.cards) { card in
                 if let target = model.target(for: card) {
-                    NavigationLink(value: AppRoute.task(target)) {
-                        BoardCardView(card: card)
-                    }
-                    .buttonStyle(.plain)
-                    // One button that reads the card's parts in turn.
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("board-card")
+                    BoardCardRow(card: card, target: target, pick: pick(card))
                 }
             }
 
@@ -136,6 +179,44 @@ struct BoardsView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("board-cards")
+    }
+
+    private static let noticeID = "board-promote-notice"
+
+    /// Brings a promote's notice, above the cards, into view, where a person
+    /// who scrolled down to Move can see it, and reads it to VoiceOver.
+    private func show(_ notice: PromoteNotice, with proxy: ScrollViewProxy) {
+        if reduceMotion {
+            proxy.scrollTo(Self.noticeID, anchor: .top)
+        } else {
+            withAnimation { proxy.scrollTo(Self.noticeID, anchor: .top) }
+        }
+        AccessibilityNotification.Announcement(notice.text(in: locale).resolved(in: locale)).post()
+    }
+
+    private func promoteBar(inline: Bool) -> some View {
+        @Bindable var promotion = model.promotion
+        return PromoteBar(
+            needsReview: $promotion.needsReview,
+            count: promotion.count,
+            isPromoting: promotion.isPromoting,
+            canMove: model.canMove,
+            isOffline: model.isOffline,
+            inline: inline,
+            clear: { promotion.clear() }
+        ) {
+            Task { await model.promote() }
+        }
+    }
+
+    /// How the card is picked, on a Backlog whose cards can be.
+    private func pick(_ card: BoardCardContent) -> BoardCardRow.Pick? {
+        guard model.canPick else { return nil }
+
+        let promotion = model.promotion
+        return BoardCardRow.Pick(isSelected: promotion.isSelected(card.id), isEnabled: model.canToggle(card)) {
+            promotion.toggle(card.id)
+        }
     }
 }
 

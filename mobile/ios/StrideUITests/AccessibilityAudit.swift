@@ -145,11 +145,25 @@ extension XCUIAccessibilityAuditIssue {
         UIDevice.current.userInterfaceIdiom == .pad && auditType == .elementDetection && element == nil
     }
 
+    /// On an iPad at the largest text, scrolled to the end of a long Backlog,
+    /// the card cut off at the top edge has left the lazy list, so its
+    /// half-drawn text has no element, and the audit reports "potentially
+    /// inaccessible text" with no element; from the top of the screen the
+    /// same audit passes (W2804). Only that issue is ignored, and only on an
+    /// iPad, where the phones never reported it.
+    @MainActor
+    var isLazyRowPastTopEdgeOnIPad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && auditType == .elementDetection && element == nil
+    }
+
     /// The bars of buttons pinned over the bottom of a scrolled screen, and
     /// the review's problem notice, Approved toast or Changes requested toast
     /// pinned above its bar, which on a phone covers the review text scrolled
-    /// behind it (W2799, W2800).
-    private static let pinnedBars = ["review-bottom-bar", "review-problem-notice", "review-approved-toast", "review-changes-toast", "diff-bottom-bar"]
+    /// behind it (W2799, W2800), and the Boards promote bar (W2804).
+    private static let pinnedBars = [
+        "review-bottom-bar", "review-problem-notice", "review-approved-toast", "review-changes-toast", "diff-bottom-bar",
+        "board-promote-bar",
+    ]
 
     /// The pinned toasts drawn with a shadow, and how far above them it
     /// reaches: `DecisionToast`'s shadow radius, 12 points.

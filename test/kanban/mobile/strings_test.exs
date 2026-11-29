@@ -23,7 +23,7 @@ defmodule Kanban.Mobile.StringsTest do
   # (W2799) and requesting changes (W2800). So are the read-only task's title,
   # loading line, empty lines, older-comments button and gone and archived
   # notices (W2802); its five headings and "No comments yet" read as the web's.
-  # Every Boards string is the app's own (W2803): the web's plain "Ready" reads
+  # Every Boards string is the app's own (W2803, W2804): the web's plain "Ready" reads
   # as "Backlog" does in Chinese, so the columns take the board's own column
   # names instead (msgctxt "demo column").
   @app_only ~w(
@@ -73,7 +73,10 @@ defmodule Kanban.Mobile.StringsTest do
     boards_read_only boards_board_gone boards_status boards_ready_empty boards_column_backlog
     boards_column_ready boards_column_doing boards_column_review boards_column_done
     boards_column_loading boards_column_empty boards_done_read_only boards_show_more
-    boards_no_security
+    boards_no_security boards_promote_heading boards_promote_select boards_promote_review
+    boards_promote_review_detail boards_promote_clear boards_promote_offline
+    boards_promote_moved_and_already boards_promote_conflict boards_promote_forbidden
+    boards_promote_full boards_promote_no_ready boards_promote_gone boards_promote_failed
   )
 
   @plural_forms %{
@@ -181,8 +184,8 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 202
-      assert length(pot_keys(:plural)) == 34
+      assert length(pot_keys(:string)) == 215
+      assert length(pot_keys(:plural)) == 38
 
       for {locale, strings} <- built do
         assert strings["strings"] |> Map.keys() |> Enum.sort() == pot_keys(:string),

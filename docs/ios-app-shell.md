@@ -76,9 +76,33 @@ as the board's name with its status and, for a read-only board, Read-only.
 The chosen column is read with `GET /api/me/boards/:id/columns/:name`, a page
 of up to 100 cards with **Show more** for the next. A card shows its
 identifier, priority, first label, title and how many criteria, key files and
-security notes it has, and opens the read-only task. Selecting cards, the
-"Review them before Done" switch and moving them to Ready belong to a later
-task.
+security notes it has, and opens the read-only task.
+
+On the Backlog of a board the person may change, the cards sit under the
+heading "Choose what agents can pick up" and each has a check, a button of its
+own beside the card, so a tap on the card still opens the task. `BoardPromotion`
+holds the picked cards, at most 100 (as many as one promote takes), the
+**Review them before Done** switch and the promote itself; `BoardsModel`
+decides when the checks can be tapped, when the bar shows and when Move can
+be tapped. While a card is picked, `PromoteBar` shows the switch, **Clear** and
+**Move N to Ready**, pinned under the cards, or at the accessibility sizes
+stacked at the end of them. Move calls `POST /api/me/boards/:id/promote` with
+the picked ids in the column's order and `needs_review` from the switch
+(captured tasks can be promoted too, decision 6), and waits while the device
+is offline. The server moves every task or none: after a move the selection
+and the switch clear and a notice says how many moved and how many were
+already in Ready; after a refusal (a task no longer promotable, Ready's WIP
+limit, no Ready column, a conflict, no write access, a task gone) the notice
+says why and the selection stays for another try. The notice sits above the
+cards, so the screen scrolls up to it and VoiceOver reads it. Either way the
+boards and the column are asked for again, with the later pages a pick came
+from through Show more, and a picked card no longer in the column leaves the
+selection; a refresh alone lets go only of picks that left the first page.
+Choosing another board or column, or a sign-out, drops the selection, and a
+promote answer that lands after that is not shown; no other promote starts
+until it lands.
+A read-only board and the other columns show no checks; the server checks
+write access in any case.
 
 The list and each column's first page are cached, under `.boards` and
 `.boardColumn(boardID:column:)`, and read offline with the offline banner. A
@@ -274,7 +298,7 @@ shell then reads the fixtures in `mobile/shared/fixtures/`, so Now shows a badge
 of 4, Review lists three reviews, one of them too large to approve on a phone,
 and the avatar reads "Alex Example". `ReviewQueueModelTests` covers the queue's
 order, sizes, states, cache and live updates, and `ReviewModelTests` the review
-screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `ReviewUITests`
+screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `PromoteTests` covers what a promote sends, when the bar shows and Move and the checks can be tapped, the 100-card limit, offline, a read-only board, each refusal's notice, the selection kept or pruned across pages and on a refresh, and a stale answer, and `PromoteUITests` moves two tasks to Ready, audited in light and dark, picks every card, checks that a read-only board has no checks, and checks the bar at the end of the cards in German at the largest text. `ReviewUITests`
 opens a review from the queue, audits it in light and dark and opens its flagged
 file. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,

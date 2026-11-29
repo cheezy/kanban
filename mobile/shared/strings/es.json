@@ -18,6 +18,22 @@
       "one": "{count} agente inactivo",
       "other": "{count} agentes inactivos"
     },
+    "boards_promote_already": {
+      "one": "{count} ya estaba en Listo.",
+      "other": "{count} ya estaban en Listo."
+    },
+    "boards_promote_move": {
+      "one": "Mover {count} a Listo",
+      "other": "Mover {count} a Listo"
+    },
+    "boards_promote_moved": {
+      "one": "Se movió {count} tarea a Listo.",
+      "other": "Se movieron {count} tareas a Listo."
+    },
+    "boards_promote_not_promotable": {
+      "one": "{count} tarea seleccionada ya no puede pasar a Listo, así que no se movió nada.",
+      "other": "{count} tareas seleccionadas ya no pueden pasar a Listo, así que no se movió nada."
+    },
     "boards_ready_count": {
       "one": "{count} tarea en Listo",
       "other": "{count} tareas en Listo"
@@ -158,6 +174,19 @@
     "boards_group_shared": "Compartidos contigo",
     "boards_loading": "Cargando tableros",
     "boards_no_security": "Sin notas de seguridad",
+    "boards_promote_clear": "Quitar selección",
+    "boards_promote_conflict": "Otra persona movió una tarea al mismo tiempo, así que no se movió nada. Inténtalo de nuevo.",
+    "boards_promote_failed": "No se pudieron mover las tareas. Inténtalo de nuevo.",
+    "boards_promote_forbidden": "No puedes mover tareas en este tablero.",
+    "boards_promote_full": "Listo no tiene espacio para estas tareas según su límite WIP, así que no se movió nada.",
+    "boards_promote_gone": "Una tarea seleccionada se archivó o pasó a otro tablero, así que no se movió nada.",
+    "boards_promote_heading": "Elige qué pueden tomar los agentes",
+    "boards_promote_moved_and_already": "{moved} {already}",
+    "boards_promote_no_ready": "Este tablero no tiene columna Listo, así que no se movió nada.",
+    "boards_promote_offline": "Para mover tareas a Listo se necesita conexión.",
+    "boards_promote_review": "Revisarlas antes de Hecho",
+    "boards_promote_review_detail": "Activa needs_review en las tareas seleccionadas",
+    "boards_promote_select": "Seleccionar {identifier}",
     "boards_read_only": "Solo lectura",
     "boards_ready_empty": "Listo está vacío",
     "boards_show_more": "Mostrar más",

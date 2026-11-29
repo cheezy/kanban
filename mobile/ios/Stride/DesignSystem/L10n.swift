@@ -32,6 +32,36 @@ extension LocalizedStringResource {
         LocalizedStringResource("boards_idle_agents", defaultValue: "\(count, specifier: "%lld") agents idle", table: "Localizable", bundle: .main)
     }
 
+    /// "{count} were already in Ready."
+    static func boardsPromoteAlready(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_promote_already", defaultValue: "\(count, specifier: "%lld") were already in Ready.", table: "Localizable", bundle: .main)
+    }
+
+    /// "Move {count} to Ready"
+    static func boardsPromoteMove(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_promote_move", defaultValue: "Move \(count, specifier: "%lld") to Ready", table: "Localizable", bundle: .main)
+    }
+
+    /// "Moved {count} tasks to Ready."
+    static func boardsPromoteMoved(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_promote_moved", defaultValue: "Moved \(count, specifier: "%lld") tasks to Ready.", table: "Localizable", bundle: .main)
+    }
+
+    /// "{moved} {already}"
+    static func boardsPromoteMovedAndAlready(moved: String, already: String) -> LocalizedStringResource {
+        LocalizedStringResource("boards_promote_moved_and_already", defaultValue: "\(moved) \(already)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{count} selected tasks can't move to Ready any more, so nothing moved."
+    static func boardsPromoteNotPromotable(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("boards_promote_not_promotable", defaultValue: "\(count, specifier: "%lld") selected tasks can't move to Ready any more, so nothing moved.", table: "Localizable", bundle: .main)
+    }
+
+    /// "Select {identifier}"
+    static func boardsPromoteSelect(identifier: String) -> LocalizedStringResource {
+        LocalizedStringResource("boards_promote_select", defaultValue: "Select \(identifier)", table: "Localizable", bundle: .main)
+    }
+
     /// "{count} tasks in Ready"
     static func boardsReadyCount(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("boards_ready_count", defaultValue: "\(count, specifier: "%lld") tasks in Ready", table: "Localizable", bundle: .main)

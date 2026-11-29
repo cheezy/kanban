@@ -14,6 +14,18 @@
     "boards_idle_agents": {
       "other": "{count} 体のエージェントが待機中"
     },
+    "boards_promote_already": {
+      "other": "{count} 件はすでに準備完了にありました。"
+    },
+    "boards_promote_move": {
+      "other": "{count} 件を準備完了に移動"
+    },
+    "boards_promote_moved": {
+      "other": "{count} 件のタスクを準備完了に移動しました。"
+    },
+    "boards_promote_not_promotable": {
+      "other": "選択した {count} 件のタスクはもう準備完了に移動できないため、何も移動していません。"
+    },
     "boards_ready_count": {
       "other": "準備完了に {count} 件のタスク"
     },
@@ -124,6 +136,19 @@
     "boards_group_shared": "共有されたボード",
     "boards_loading": "ボードを読み込んでいます",
     "boards_no_security": "セキュリティメモなし",
+    "boards_promote_clear": "選択を解除",
+    "boards_promote_conflict": "ほかの人が同時にタスクを移動したため、何も移動していません。もう一度お試しください。",
+    "boards_promote_failed": "タスクを移動できませんでした。もう一度お試しください。",
+    "boards_promote_forbidden": "このボードではタスクを移動できません。",
+    "boards_promote_full": "準備完了の WIP 制限によりこれらのタスクを入れる余裕がないため、何も移動していません。",
+    "boards_promote_gone": "選択したタスクがアーカイブされたか別のボードに移動されたため、何も移動していません。",
+    "boards_promote_heading": "エージェントが着手できるものを選ぶ",
+    "boards_promote_moved_and_already": "{moved}{already}",
+    "boards_promote_no_ready": "このボードには準備完了の列がないため、何も移動していません。",
+    "boards_promote_offline": "タスクを準備完了に移動するには接続が必要です。",
+    "boards_promote_review": "完了の前にレビューする",
+    "boards_promote_review_detail": "選択したタスクに needs_review を設定します",
+    "boards_promote_select": "{identifier} を選択",
     "boards_read_only": "閲覧のみ",
     "boards_ready_empty": "準備完了は空です",
     "boards_show_more": "さらに表示",

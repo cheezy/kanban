@@ -51,6 +51,20 @@ same task that teaches it.
     filtered on every iOS, only on `board-column-label` (`isBoardColumnLabelClipped`,
     W2803). Try a filter after two layout attempts, not five: each costs a run.
     `mix ios.lessons` now flags a new `.lineLimit(1)`, which was the cause.
+  - The iOS 27.2 iPad's audit failed the Boards screen with "Potentially
+    inaccessible text | no element" once a label-style heading sat inside the
+    cards' `LazyVStack` (a `.contain` container with an identifier); the
+    iPhones passed. Variants of the pick circle still failed, a copy without
+    the heading passed, and moving the heading above the lazy list fixed it
+    (W2804). Bisect such an issue by removing one new view per run in the
+    scratch copy: with no element there is nothing to read off the log.
+    The same issue came back in German at the largest text once the test had
+    scrolled to the end of the Backlog. The cause was the card cut off at the top
+    edge, which the lazy list had already let go of: a dumped screenshot
+    showed it, and the same audit passed from another scroll position.
+    `isLazyRowPastTopEdgeOnIPad` ignores that issue only on an iPad. Write
+    `XCUIScreen.main.screenshot()` and the issues to the scratchpad before
+    the audit to see what it saw (W2804).
   - The iOS 26.4 iPad's contrast audit failed the Boards header's 12-point
     bold mono initials ("MO", a 14-by-16-point crop) and, in German at the
     largest text, a card's "billing" label chip, while the iOS 27.2 iPad and

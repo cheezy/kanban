@@ -90,6 +90,16 @@ same task that teaches it.
   buttons, though a `Section` heading shows as static text. Find a row by its
   label, excluding the menu's own button when the two share a name, as
   `BoardsUITests.pickerRow` does; the 0-of-5 count was the only sign (W2803).
+- `element.wait(for: \.value, toEqual: "1")` does not compile, because
+  `value` is `Any?`; wait for a switch to turn on with an
+  `XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"),
+  object: toggle)` and `XCTWaiter.wait(for:timeout:)`. A SwiftUI `Toggle` row
+  takes a tap on its thumb, so tap it at `dx: 0.95`
+  (`PromoteUITests.testMovesTwoTasksToReady`, W2804).
+- After a UI test scrolls a `LazyVStack` to its end, the top rows are gone
+  from XCUI, so `element(boundBy: 4)` of five cards fails "No matches found
+  for Element at index 4". Take the last element the query still holds,
+  `element(boundBy: query.count - 1)` (W2804).
 
 ## Snapshot tests
 

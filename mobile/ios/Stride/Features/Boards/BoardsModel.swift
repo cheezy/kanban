@@ -9,6 +9,8 @@ import StrideKit
 /// in the cache and shown with its fetch time while offline. A column the
 /// server no longer lets the person read (a 404) says the board is no longer
 /// shared, forgets the board's cached columns and asks for the list again.
+/// On a Backlog the person may change, cards can be picked and moved to Ready
+/// (`promotion`); another board or column drops the selection.
 @MainActor
 @Observable
 final class BoardsModel {
@@ -34,6 +36,8 @@ final class BoardsModel {
     private(set) var hasAnswer = false
     /// The shown column has an answer, from the server or the cache.
     private(set) var hasColumnAnswer = false
+    /// The Backlog cards picked to move to Ready.
+    let promotion = BoardPromotion()
 
     /// When the shown list and column were fetched, for the offline banner.
     private var listFetchedAt: Date?
@@ -53,6 +57,9 @@ final class BoardsModel {
     @ObservationIgnored private var shownColumnRequest = 0
     /// Bumped by `forget()`, so an answer that set out before it is dropped.
     @ObservationIgnored private var session = 0
+    /// The shown column's first page, so a reload lets go only of picks it
+    /// can tell left the column.
+    @ObservationIgnored private var firstPageIDs: Set<Int> = []
 
     init(
         api: (any StrideAPI)?,
@@ -94,6 +101,29 @@ final class BoardsModel {
     /// The chosen board's header.
     var header: BoardHeaderContent? {
         boards.first { $0.id == selectedBoardID }.map(BoardHeaderContent.init)
+    }
+
+    /// The shown cards can be picked to move to Ready: the Backlog of a board
+    /// the person may change. The server checks their access too.
+    var canPick: Bool {
+        column == .backlog && header.map { !$0.isReadOnly } == true
+    }
+
+    /// The promote bar shows: the cards can be picked and some are.
+    var showsPromoteBar: Bool {
+        canPick && promotion.count > 0
+    }
+
+    /// Move N to Ready can be tapped: a card is picked, the device is online
+    /// and no promote is on its way.
+    var canMove: Bool {
+        showsPromoteBar && !isOffline && !promotion.isPromoting
+    }
+
+    /// The card's check can be tapped: the cards can be picked, no promote
+    /// is on its way, and the card is picked or there is room for another.
+    func canToggle(_ card: BoardCardContent) -> Bool {
+        canPick && promotion.canToggle(card.id)
     }
 
     /// The read-only task a card opens, on its board.
@@ -191,6 +221,36 @@ final class BoardsModel {
         }
     }
 
+    // MARK: Promoting
+
+    /// Moves the picked cards to Ready, in the column's order (a pick from a
+    /// page no longer shown goes last), then asks for the boards and the
+    /// column again: their counts changed, and a card that someone else moved
+    /// leaves the selection.
+    func promote() async {
+        guard canMove, let api, let boardID = selectedBoardID else { return }
+
+        let shown = cards.map(\.id)
+        let ids = shown.filter(promotion.isSelected) + promotion.selected.subtracting(shown).sorted()
+        guard await promotion.promote(ids, boardID: boardID, using: api) else { return }
+
+        await load()
+        await reloadPicked()
+    }
+
+    /// Asks for the next pages while a pick is not shown, then lets go of the
+    /// picks the whole column no longer holds. A page that fails or is
+    /// overtaken leaves the picks as they are.
+    private func reloadPicked() async {
+        while let page = nextPage, !promotion.selected.isSubset(of: cards.map(\.id)) {
+            await loadMore()
+            guard nextPage != page else { return }
+        }
+        guard !columnLoadFailed, !promotion.selected.isSubset(of: cards.map(\.id)) else { return }
+
+        promotion.keep(only: Set(cards.map(\.id)))
+    }
+
     /// Drops everything shown, for a sign-out.
     func forget() {
         session += 1
@@ -259,8 +319,10 @@ final class BoardsModel {
     }
 
     private func clearColumn() {
+        promotion.reset()
         cards = []
         nextPage = nil
+        firstPageIDs = []
         hasColumnAnswer = false
         columnFetchedAt = nil
     }
@@ -300,6 +362,12 @@ final class BoardsModel {
         shownColumnRequest = request
         columnLoadFailed = !fresh
         cards = page.tasks.map(BoardCardContent.init)
+        let firstPage = Set(cards.map(\.id))
+        // A whole column shows every card left; otherwise only the cards that
+        // left the first page are known to be gone, and a pick from a later
+        // page stays until that page is asked for again.
+        promotion.drop(page.nextPage == nil ? promotion.selected.subtracting(firstPage) : firstPageIDs.subtracting(firstPage))
+        firstPageIDs = firstPage
         nextPage = page.nextPage
         hasColumnAnswer = true
         columnFetchedAt = fetchedAt
