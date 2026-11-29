@@ -1251,91 +1251,91 @@ msgctxt "review_large_size"
 msgid "%{files} and %{lines}"
 msgstr "%{files} y %{lines}"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_archived"
 msgid "This task was archived."
 msgstr "Esta tarea se archivó."
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_comments"
 msgid "Comments"
 msgstr "Comentarios"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_criteria"
 msgid "Acceptance criteria"
 msgstr "Criterios de Aceptación"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_description"
 msgid "Description"
 msgstr "Descripción"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_gone"
 msgid "This task is no longer on your boards."
 msgstr "Esta tarea ya no está en tus tableros."
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_key_files"
 msgid "Key files"
 msgstr "Archivos Clave"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_loading"
 msgid "Loading the task"
 msgstr "Cargando la tarea"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_comments"
 msgid "No comments yet"
 msgstr "Aún no hay comentarios"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_criteria"
 msgid "No acceptance criteria yet"
 msgstr "Aún no hay criterios de aceptación"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_description"
 msgid "No description"
 msgstr "Sin descripción"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_key_files"
 msgid "No key files yet"
 msgstr "Aún no hay archivos clave"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_security"
 msgid "No security considerations"
 msgstr "Sin consideraciones de seguridad"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_older_comments"
 msgid "Older comments are on the web"
 msgstr "Los comentarios anteriores están en la web"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_security"
 msgid "Security considerations"
 msgstr "Consideraciones de Seguridad"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_title"
 msgid "Task"
@@ -1918,3 +1918,33 @@ msgstr "Meta"
 msgctxt "target_work_done"
 msgid "Work done"
 msgstr "Trabajo hecho"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_gone"
+msgid "This goal is gone, or you can no longer see it."
+msgstr "Este objetivo ya no existe o ya no puedes verlo."
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_loading"
+msgid "Loading the goal"
+msgstr "Cargando el objetivo"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_part_of"
+msgid "Part of %{target}"
+msgstr "Parte de %{target}"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_task_in_column"
+msgid "In %{column} for %{time}"
+msgstr "En la columna %{column} desde hace %{time}"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_title"
+msgid "Goal"
+msgstr "Objetivo"

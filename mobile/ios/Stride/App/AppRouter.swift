@@ -108,8 +108,13 @@ final class AppRouter {
         TargetModel(targetID: targetID, api: api, cache: cache, connectivity: connectivity)
     }
 
+    /// The model for one goal's screen, on the same API and cache.
+    func goalModel(for goalID: Int) -> GoalModel {
+        GoalModel(goalID: goalID, api: api, cache: cache, connectivity: connectivity)
+    }
+
     /// Opens the Goals side of the Agents tab from its first screen, for a
-    /// target the server will not show the person.
+    /// target the server will not show the person, or a goal that is gone.
     func showGoals() {
         selectedTab = .agents
         paths[.agents] = []

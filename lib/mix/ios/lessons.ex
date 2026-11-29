@@ -226,6 +226,21 @@ defmodule Mix.Ios.Lessons do
         [:unit_test],
         "Record an issue instead; `preconditionFailure` in an injected closure crashes the test host",
         "stride-ios, Skill review (W2797)"
+      ),
+      rule(
+        "await-try",
+        ~r/\bawait\s+try\b/,
+        [:app, :kit, :unit_test, :ui_test],
+        "Write `try await`; `await try` builds with a warning",
+        "stride-ios, Skill review (W2809)"
+      ),
+      rule(
+        "expect-key-path-predicate",
+        ~r/#(expect|require)\(.*\.(allSatisfy|contains|filter|first)\((where: )?\\\./,
+        [:unit_test],
+        "Pass a closure, not a key path, to a predicate inside `#expect`: " <>
+          "`#expect(groups.allSatisfy(\\.showsEmpty))` fails to build with \"call can throw\"",
+        "stride-ios, Skill review (W2809)"
       )
     ]
   end

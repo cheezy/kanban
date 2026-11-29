@@ -143,9 +143,8 @@ the open goals they work on show as goal cards with their progress and
 status pills for how many tasks wait on the person, how many are in progress
 and **Hook failed** when a goal's after_goal hook failed. The contract has no
 after_goal message and no waiting task id, so a card has no detail line. A
-card pushes `.goal(id)`, the Goal status screen, which shows the pushed
-placeholder until it is built. Which sections show, and their headings, come
-from `AgentsModel` (`showsWorkingNow`, `showsGoals`, `goalsHeading`), and
+card pushes `.goal(id)`, the Goal screen below. Which sections show, and
+their headings, come from `AgentsModel` (`showsWorkingNow`, `showsGoals`, `goalsHeading`), and
 the pills from `GoalCardContent.pills`.
 
 The roster is cached under `.agents` and reads offline with the offline
@@ -210,6 +209,37 @@ the Agents tab (`AppRouter.showGoals()`). A failure after it never shows a
 saved copy, and a cached copy whose `owner` is false is never shown. The
 target is cached under `.target(id:)`, the last 20 opened, and reads offline
 with the offline banner; coming back online asks again.
+
+### The Goal screen
+
+A goal row on the Target screen or a goal card on Agents pushes
+`.goal(id)` (the Goals list, design section 6.19, will push it too once it
+is built), and `AppShell` shows `GoalView` for it with a `GoalModel` from
+`AppRouter.goalModel(for:)`, which asks `GET /api/me/goals/:id` (design
+section 6.18). The bar's title is the goal's identifier. The header shows the
+identifier and board ("G88 · Mobile"), the title, the agents who worked on
+it (at most three avatars, and every name in the locale's list style) beside
+its done fraction, its progress bar and "Part of" its target when it has one.
+The header is built as the Target screen's goal row is (`TargetGoalRow`), so
+its "4/9" matches that row, archived done work included.
+
+The tasks follow in five groups in the web's order, Backlog, Ready, Doing,
+Review and Done, whatever order the server sends; a column the server leaves
+out shows "Nothing in Ready.", and a status the app does not know is
+dropped (`GoalDetailContent`). Each row shows the identifier with the time in
+its column, which VoiceOver reads as "In Doing for 2 hours", the title, and
+the agent when there is one. When some of the goal's done tasks are
+archived, Done ends with "2 archived"; the archived tasks stay on the web. A
+task in Review opens its review (`.review(taskID)`) only when it needs one
+and the API says the person can review it (`reviewable`); every other task
+opens the read-only task (`GoalTaskRow.route`).
+
+A 404 (the goal was archived or deleted, even while the screen is open, or
+its board is no longer the person's) clears what shows, forgets the cached
+copy and shows that the goal is gone, with **Show Goals**. A failure after it
+never shows a saved copy. The goal is cached under `.goal(id:)`, the last 20
+opened, and reads offline with the offline banner; coming back online asks
+again.
 
 ## The review screen
 
@@ -424,7 +454,7 @@ shell then reads the fixtures in `mobile/shared/fixtures/`, so Now shows a badge
 of 4, Review lists three reviews, one of them too large to approve on a phone,
 and the avatar reads "Alex Example". `ReviewQueueModelTests` covers the queue's
 order, sizes, states, cache and live updates, and `ReviewModelTests` the review
-screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. Add `-StrideStubTarget` followed by `open`, `notOwner`, `noGoals` or `slipOnly` to open the fixtures' target on Agents once signed in (`StubTarget`): answered 404 for `notOwner`, with no goals (`FixtureAPI.targetWithNoGoals`), or at risk from its estimate alone (`FixtureAPI.targetSlippedOnly`). `TargetModelTests` covers the header, the risk box and its reasons in every locale, the progress, the goal rows, the empty line, the 404 and the owner-only rule, the cache, offline and the races, and `TargetUITests` audits the target in light and dark, opens a goal, shows the slip-only, no-goals and not-owner states, and reads German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `PromoteTests` covers what a promote sends, when the bar shows and Move and the checks can be tapped, the 100-card limit, offline, a read-only board, each refusal's notice, the selection kept or pruned across pages and on a refresh, and a stale answer, and `PromoteUITests` moves two tasks to Ready, audited in light and dark, picks every card, checks that a read-only board has no checks, and checks the bar at the end of the cards in German at the largest text. `ReviewUITests`
+screen's sections, file order, offline copy and 409 states. `LargeChangeTests` covers the large-change guard, its counts, a server refusal and the web link, and `LargeChangeUITests` opens the web review from the notice's screen and fits German at the largest text. Add `-StrideStubOpenTask` followed by `top`, `comments`, `archived`, `bare` or `gone` to open the fixtures' task on Boards once signed in (`StubOpenTask`); `bare` is a long description with every other section empty (`FixtureAPI.bareTask`). `TaskDetailModelTests` covers the task's sections, empty lines, scrolling, cache and 404, and `TaskUITests` audits an archived task and a bare one in light and dark, the gone state, and the comments in German at the largest text. Add `-StrideStubTarget` followed by `open`, `notOwner`, `noGoals` or `slipOnly` to open the fixtures' target on Agents once signed in (`StubTarget`): answered 404 for `notOwner`, with no goals (`FixtureAPI.targetWithNoGoals`), or at risk from its estimate alone (`FixtureAPI.targetSlippedOnly`). `TargetModelTests` covers the header, the risk box and its reasons in every locale, the progress, the goal rows, the empty line, the 404 and the owner-only rule, the cache, offline and the races, and `TargetUITests` audits the target in light and dark, opens a goal, shows the slip-only, no-goals and not-owner states, and reads German at the largest text. Add `-StrideStubGoal` followed by `open`, `empty`, `gone` or `rug` to open the fixtures' goal on Agents once signed in (`StubGoal`): with a task in every column (`FixtureAPI.goalWithEveryColumn`), with none (`FixtureAPI.goalWithNoTasks`), answered 404, or shown first and answered 404 after it, as when the goal is archived while its screen is open. `GoalModelTests` covers the header, the groups in the web's order, the empty and archived lines, each task's route, the 404 and the goal archived while open, the cache, offline and the races, and `GoalUITests` audits the goal in light and dark, checks the groups' order, opens a review and a read-only task, shows the empty and gone states and the goal going on a refresh, and reads German at the largest text. `BoardsModelTests` covers the picker's groups, the header and chips, the cards' counts, Show more, the empty, offline and gone states and the races, and `BoardsUITests` checks the picker, the chips, Done and a card opening its task, audited in light and dark and in German at the largest text. `PromoteTests` covers what a promote sends, when the bar shows and Move and the checks can be tapped, the 100-card limit, offline, a read-only board, each refusal's notice, the selection kept or pruned across pages and on a refresh, and a stale answer, and `PromoteUITests` moves two tasks to Ready, audited in light and dark, picks every card, checks that a read-only board has no checks, and checks the bar at the end of the cards in German at the largest text. `ReviewUITests`
 opens a review from the queue, audits it in light and dark and opens its flagged
 file. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,

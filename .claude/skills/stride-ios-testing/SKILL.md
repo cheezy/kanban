@@ -192,9 +192,23 @@ same task that teaches it.
   on Agents through `launchRoute`; `notOwner` answers every `getMyTarget`
   404 by path, and the other states edit the fixture through
   `FixtureAPI.targetWithNoGoals` and `targetSlippedOnly` (W2808).
+- `-StrideStubGoal open|empty|gone|rug` opens the Goal screen on Agents the
+  same way: `open` edits the fixture to a task in every column
+  (`FixtureAPI.goalWithEveryColumn`), `empty` to none (`goalWithNoTasks`),
+  and `gone` and `rug` answer `getMyGoal` 404 by path (W2809).
+- To show a thing going while its screen is open (Pull the Rug), a stub
+  answers the first request from the fixture and every later one 404 by path,
+  counting in an `OSAllocatedUnfairLock`, so a pull to refresh shows the gone
+  state (`StubGoal`'s `rug`, W2809). Its `gone` answers every request 404,
+  for the reason given above.
 - The fixtures hold one file diff, `lib/example/greeting.ex`, and answer it
   for every index, so a diff test reads the position from the target and the
   content from the fixture (W2797).
+- When a test edits a fixture as `[String: Any]` and writes it back with
+  `JSONSerialization`, store arrays, never a lazy view: `x.reversed()` put in
+  an `Any` is a `ReversedCollection`, and the write throws an Objective-C
+  "Invalid type in JSON write (__SwiftValue)" that Swift Testing records and
+  that takes the test host down. Wrap it, `Array(x.reversed())` (W2809).
 - `DecisionFixtures.reviewsData(editingItems:)` edits `listMyReviews`, whose
   `data` is a bare array, as `data(editingItems:)` edits `listMyDecisions`'
   `data.items` (W2795).
@@ -243,6 +257,10 @@ same task that teaches it.
   typed `let` first.
 - A broken `AsyncStream` that never ends makes a run take minutes; use a time
   limit trait on such tests.
+- Stop when the baseline does not pass: a test that fails or crashes on the
+  real code also fails under its break, so the break reads as caught. W2809's
+  baseline exited 65 on a test that crashed the host, and its web-order break
+  looked caught until the test was fixed and the break run again.
 - To run one Swift Testing test, `-only-testing:` (and `mix ios.test`) needs
   the function name with its parentheses, `StrideTests/ApproveFlowTests/requestBodies()`
   (quoted in bash). Without them xcodebuild runs "0 tests in 1 suite" and
@@ -263,6 +281,10 @@ same task that teaches it.
   yielding the wrong event, over ones that make a test wait for its time limit. A test stopped by its time limit logs `recorded an
   issue ... Time limit was exceeded` and may never print a `failed` line before
   the run ends, so a break-it parser must count that line as caught (W2791).
+- A routing test needs a fixture where only the condition it names differs:
+  W2809's "needs_review false opens the read-only task" used a task that was
+  also not reviewable, so dropping the `needsReview` check survived until the
+  test marked the task reviewable.
 - Every test a task adds or changes needs its own break-it record, including a
   test changed by a review fix and a new pair in `SharedViewAccessibilityTests`;
   W2801's round-2 review sent back seven tests that had none. A status ink is

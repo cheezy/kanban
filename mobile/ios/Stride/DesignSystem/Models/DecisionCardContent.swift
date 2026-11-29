@@ -40,13 +40,6 @@ struct DecisionCardContent: Hashable, Sendable {
     /// `width` is narrow, "2 minutes" when it is wide, for VoiceOver.
     func age(at now: Date, in locale: Locale, width: Duration.UnitsFormatStyle.UnitWidth = .narrow) -> String? {
         guard let since else { return nil }
-
-        let style = Duration.UnitsFormatStyle(
-            allowedUnits: [.days, .hours, .minutes],
-            width: width,
-            maximumUnitCount: 1
-        )
-        let waited = max(0, now.timeIntervalSince(since))
-        return Duration.seconds(waited).formatted(style.locale(locale))
+        return ElapsedTime.text(since: since, at: now, in: locale, width: width)
     }
 }

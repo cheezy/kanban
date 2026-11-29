@@ -6,7 +6,8 @@ defmodule Kanban.Mobile.Strings.Msgids do
   `Kanban.Mobile.Strings`. The Review tab's strings are in
   `Kanban.Mobile.Strings.ReviewMsgids`, the Boards tab's in
   `Kanban.Mobile.Strings.BoardMsgids` and the New task sheet's in
-  `Kanban.Mobile.Strings.CaptureMsgids`. Add a string here or there, in the list
+  `Kanban.Mobile.Strings.CaptureMsgids`; each later screen has its own
+  `*Msgids` module, listed in `screen_msgids/0`. Add a string here or there, in the list
   for its screen, then run `MIX_ENV=test mix gettext.extract --merge` and
   translate it in every locale.
   """
@@ -40,12 +41,21 @@ defmodule Kanban.Mobile.Strings.Msgids do
       now_count_msgids(),
       now_action_msgids(),
       Kanban.Mobile.Strings.ReviewMsgids.msgids(),
-      task_msgids(),
+      Kanban.Mobile.Strings.TaskMsgids.msgids(),
+      screen_msgids()
+    ])
+  end
+
+  # The strings of the screens whose lists live in their own modules, from
+  # Boards to the Goal screen, in the order the screens were built.
+  defp screen_msgids do
+    Enum.concat([
       Kanban.Mobile.Strings.BoardMsgids.msgids(),
       Kanban.Mobile.Strings.CaptureMsgids.msgids(),
       Kanban.Mobile.Strings.AgentsMsgids.msgids(),
       Kanban.Mobile.Strings.TargetsMsgids.msgids(),
-      Kanban.Mobile.Strings.TargetScreenMsgids.msgids()
+      Kanban.Mobile.Strings.TargetScreenMsgids.msgids(),
+      Kanban.Mobile.Strings.GoalScreenMsgids.msgids()
     ])
   end
 
@@ -375,28 +385,6 @@ defmodule Kanban.Mobile.Strings.Msgids do
         "now_attempt_no_output",
         "The hook's output is not shown on the phone. It can hold secrets or internal paths."
       )
-    ]
-  end
-
-  # The read-only task (W2802). Its five section headings and "No comments yet"
-  # read as the web's do; the rest are the app's own.
-  defp task_msgids do
-    [
-      dpgettext_noop("mobile", "task_title", "Task"),
-      dpgettext_noop("mobile", "task_loading", "Loading the task"),
-      dpgettext_noop("mobile", "task_description", "Description"),
-      dpgettext_noop("mobile", "task_criteria", "Acceptance criteria"),
-      dpgettext_noop("mobile", "task_key_files", "Key files"),
-      dpgettext_noop("mobile", "task_security", "Security considerations"),
-      dpgettext_noop("mobile", "task_comments", "Comments"),
-      dpgettext_noop("mobile", "task_no_description", "No description"),
-      dpgettext_noop("mobile", "task_no_criteria", "No acceptance criteria yet"),
-      dpgettext_noop("mobile", "task_no_key_files", "No key files yet"),
-      dpgettext_noop("mobile", "task_no_security", "No security considerations"),
-      dpgettext_noop("mobile", "task_no_comments", "No comments yet"),
-      dpgettext_noop("mobile", "task_older_comments", "Older comments are on the web"),
-      dpgettext_noop("mobile", "task_gone", "This task is no longer on your boards."),
-      dpgettext_noop("mobile", "task_archived", "This task was archived.")
     ]
   end
 end

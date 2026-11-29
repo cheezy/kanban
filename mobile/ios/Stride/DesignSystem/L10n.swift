@@ -132,9 +132,19 @@ extension LocalizedStringResource {
         LocalizedStringResource("goal_archived_count", defaultValue: "\(count, specifier: "%lld") archived", table: "Localizable", bundle: .main)
     }
 
+    /// "Part of {target}"
+    static func goalPartOf(target: String) -> LocalizedStringResource {
+        LocalizedStringResource("goal_part_of", defaultValue: "Part of \(target)", table: "Localizable", bundle: .main)
+    }
+
     /// "{done}/{count}"
     static func goalProgressFraction(done: Int, count: Int) -> LocalizedStringResource {
         LocalizedStringResource("goal_progress_fraction", defaultValue: "\(done, specifier: "%lld")/\(count, specifier: "%lld")", table: "Localizable", bundle: .main)
+    }
+
+    /// "In {column} for {time}"
+    static func goalTaskInColumn(column: String, time: String) -> LocalizedStringResource {
+        LocalizedStringResource("goal_task_in_column", defaultValue: "In \(column) for \(time)", table: "Localizable", bundle: .main)
     }
 
     /// "{count} waiting on you"

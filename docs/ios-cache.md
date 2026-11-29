@@ -27,6 +27,7 @@ the type it decodes to:
 | `.agents` | `GET /api/me/agents`, or the last state the `me:agents` channel sent | one |
 | `.targets` | `GET /api/me/targets`, in the server's order | one |
 | `.target(id:)` | `GET /api/me/targets/{id}`, forgotten after a 404 | the last 20 opened (`Cache.openedLimit`) |
+| `.goal(id:)` | `GET /api/me/goals/{id}`, forgotten after a 404 | the last 20 opened (`Cache.openedLimit`) |
 
 The other kinds section 11 lists, such as every goal, are added
 with the screens that show them. Add each to

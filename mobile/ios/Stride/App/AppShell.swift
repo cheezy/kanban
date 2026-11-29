@@ -156,6 +156,13 @@ struct AppShell: View {
                 router.showGoals()
             }
             .id(targetID)
+        case .goal(let goalID):
+            // Keyed by the goal, so another goal at the same depth gets a
+            // new model.
+            GoalView(model: router.goalModel(for: goalID)) {
+                router.showGoals()
+            }
+            .id(goalID)
         default:
             TabRoot(tab: tab, isPushed: true)
         }

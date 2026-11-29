@@ -8,7 +8,8 @@ extension AppRouter {
     /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone when asked
     /// (`StubLargeReview`), a task to open once signed in (`StubOpenTask`),
     /// an empty column or a board that goes (`StubBoards`), a target to open
-    /// in each of its states (`StubTarget`) and the New task sheet offline or
+    /// in each of its states (`StubTarget`), a goal to open in each of its
+    /// states (`StubGoal`) and the New task sheet offline or
     /// with its title refused (`StubCapture`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
@@ -22,20 +23,23 @@ extension AppRouter {
             let task = StubOpenTask(arguments: arguments)
             let stubBoards = StubBoards(arguments: arguments)
             let target = StubTarget(arguments: arguments)
+            let goal = StubGoal(arguments: arguments)
             let boards = (try? FixtureAPI.boardsAcrossWorkspaces) ?? [:]
             let replacements = boards
                 .merging(StubLargeReview.replacements(arguments: arguments)) { _, replacement in replacement }
                 .merging(task?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(stubBoards?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(target?.replacements ?? [:]) { _, replacement in replacement }
+                .merging(goal?.replacements ?? [:]) { _, replacement in replacement }
             let boardsAnswer = StubBoards.pathAnswer(arguments: arguments)
             let captureAnswer = StubCapture.pathAnswer(arguments: arguments)
             let targetAnswer = StubTarget.pathAnswer(arguments: arguments)
+            let goalAnswer = StubGoal.pathAnswer(arguments: arguments)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
                 answeringPath: { id, path in
-                    boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path)
+                    boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path) ?? goalAnswer(id, path)
                 }
             )
             let router = AppRouter(
@@ -45,6 +49,7 @@ extension AppRouter {
             )
             router.launchRoute = task.map { (.task($0.target), .boards) }
                 ?? target.map { _ in (.target(StubTarget.targetID), .agents) }
+                ?? goal.map { _ in (.goal(StubGoal.goalID), .agents) }
             return router
         }
         #endif

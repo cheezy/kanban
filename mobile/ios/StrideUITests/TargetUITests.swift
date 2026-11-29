@@ -42,18 +42,17 @@ final class TargetUITests: XCTestCase {
         }
     }
 
-    /// Tapping a goal pushes a screen on the Agents tab, and Back returns to
-    /// the target. The Goal status screen is not built yet, so the shell
-    /// shows its placeholder there; that the route is the goal's is
-    /// `TargetModelTests`' "tapping a goal opens Goal status".
+    /// Tapping a goal opens its Goal screen on the Agents tab, and Back
+    /// returns to the target.
     @MainActor
-    func testTappingAGoalPushesAScreenThatBackLeaves() {
+    func testTappingAGoalOpensItsGoalScreen() {
         let app = openTarget(.open)
 
         let goal = app.buttons["target-goal"].firstMatch
         app.scroll(untilHittable: goal)
         goal.tap()
-        XCTAssertTrue(goal.waitForNonExistence(timeout: 10), "the goal did not open its screen")
+        XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 15), "the goal did not open its screen")
+        XCTAssertEqual(app.staticTexts["goal-title"].label, "Ship the Stride app")
         let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to the target")
         back.tap()

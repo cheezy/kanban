@@ -62,7 +62,12 @@ defmodule Mix.Tasks.Ios.LessonsTest do
     {"sleep-in-test", @ui, ~S|sleep(2)|},
     {"sleep-in-test", @unit, ~S|Thread.sleep(forTimeInterval: 1)|},
     {"index-through-default", @unit, ~S|let first = (model.cards ?? [])[0]|},
-    {"precondition-in-test", @unit, ~S|onSend: { _ in preconditionFailure("no call") }|}
+    {"precondition-in-test", @unit, ~S|onSend: { _ in preconditionFailure("no call") }|},
+    {"await-try", @unit, ~S|await try model.load()|},
+    {"await-try", @app, ~S|let page = await try api.page()|},
+    {"expect-key-path-predicate", @unit, ~S|#expect(content.groups.allSatisfy(\.showsEmpty))|},
+    {"expect-key-path-predicate", @kit_unit,
+     ~S|let row = try #require(rows.first(where: \.isOpen))|}
   ]
 
   for {{id, path, line}, index} <- Enum.with_index(@broken) do
@@ -97,7 +102,10 @@ defmodule Mix.Tasks.Ios.LessonsTest do
     {@unit, ~S|#expect(a != b)|},
     {@unit, ~S|import Testing|},
     {@unit, ~S|try await Task.sleep(for: .milliseconds(5))|},
-    {@unit, ~S|let first = try #require(model.cards.first)|}
+    {@unit, ~S|let first = try #require(model.cards.first)|},
+    {@unit, ~S|try await model.load()|},
+    {@unit, ~S|#expect(content.groups.allSatisfy { $0.showsEmpty })|},
+    {@unit, ~S|let open = rows.filter(\.isOpen)|}
   ]
 
   for {{path, line}, index} <- Enum.with_index(@kept) do

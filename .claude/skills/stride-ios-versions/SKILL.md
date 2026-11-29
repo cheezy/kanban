@@ -226,6 +226,12 @@ same task that teaches it.
   element's middle lies inside the bar also lets through a heading half under
   the bar. Test membership instead: look for the element's label among the
   bar's descendants, as `isUnderBarsContrast` does (W2797).
+- A row scrolled up past the navigation bar sits under the status bar, above
+  the bar's frame rather than inside it, so a filter that only asks whether
+  the bar's frame meets the element misses it: the Goal screen's first
+  identifier, at y 36 over a bar from y 62, failed contrast on the iOS 27.2
+  iPhone 18 Pro after a scroll to the end. `isUnderBarsContrast` now counts
+  an element wholly above a navigation bar too (W2809).
 - An audit failure names only the kind of issue. `XCUIApplication.audit` in
   `AccessibilityAudit.swift` prints an `AUDIT-ISSUE:` line for every issue it
   does not ignore, with the element's identifier, type, frame and label, so a

@@ -1222,91 +1222,91 @@ msgctxt "review_large_size"
 msgid "%{files} and %{lines}"
 msgstr "%{files}，%{lines}"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_archived"
 msgid "This task was archived."
 msgstr "此任务已归档。"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_comments"
 msgid "Comments"
 msgstr "评论"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_criteria"
 msgid "Acceptance criteria"
 msgstr "验收标准"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_description"
 msgid "Description"
 msgstr "描述"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_gone"
 msgid "This task is no longer on your boards."
 msgstr "此任务已不在你的看板上。"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_key_files"
 msgid "Key files"
 msgstr "关键文件"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_loading"
 msgid "Loading the task"
 msgstr "正在加载任务"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_comments"
 msgid "No comments yet"
 msgstr "尚无评论"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_criteria"
 msgid "No acceptance criteria yet"
 msgstr "尚无验收标准"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_description"
 msgid "No description"
 msgstr "无描述"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_key_files"
 msgid "No key files yet"
 msgstr "尚无关键文件"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_no_security"
 msgid "No security considerations"
 msgstr "无安全注意事项"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_older_comments"
 msgid "Older comments are on the web"
 msgstr "更早的评论在网页版中"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_security"
 msgid "Security considerations"
 msgstr "安全注意事项"
 
-#: lib/kanban/mobile/strings/msgids.ex
+#: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "task_title"
 msgid "Task"
@@ -1879,3 +1879,33 @@ msgstr "交付目标"
 msgctxt "target_work_done"
 msgid "Work done"
 msgstr "已完成的工作"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_gone"
+msgid "This goal is gone, or you can no longer see it."
+msgstr "此目标已不存在，或你已无法查看。"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_loading"
+msgid "Loading the goal"
+msgstr "正在加载目标"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_part_of"
+msgid "Part of %{target}"
+msgstr "属于 %{target}"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_task_in_column"
+msgid "In %{column} for %{time}"
+msgstr "已在%{column}列中%{time}"
+
+#: lib/kanban/mobile/strings/goal_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "goal_title"
+msgid "Goal"
+msgstr "目标"

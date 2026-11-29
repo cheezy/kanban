@@ -90,6 +90,14 @@ extension CacheKey where Value == Components.Schemas.MeTargetDetail {
     }
 }
 
+extension CacheKey where Value == Components.Schemas.MeGoalDetail {
+    /// One goal on a board the person can see, with its tasks by column,
+    /// from `GET /api/me/goals/{id}`.
+    public static func goal(id: Int) -> Self {
+        Self(kind: .goal, itemID: String(id))
+    }
+}
+
 extension CacheKey where Value == Components.Schemas.MeColumnPage {
     /// The first page of one board's column, from
     /// `GET /api/me/boards/{id}/columns/{name}`, keyed by the name asked for.

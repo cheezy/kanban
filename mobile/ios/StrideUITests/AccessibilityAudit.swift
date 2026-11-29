@@ -100,7 +100,15 @@ extension XCUIAccessibilityAuditIssue {
         // it, as a review's files heading was on an iPad at the largest text
         // (W2796); the bar's own title and buttons are its descendants and
         // are still audited.
-        let underNavigationBar = app.navigationBars.allElementsBoundByIndex.contains { bar in
+        let bars = app.navigationBars.allElementsBoundByIndex
+        // Scrolled past the topmost bar to under the status bar above it,
+        // on screen and wholly in that strip: the Goal screen's first row,
+        // W2763 at y 36 above a bar from y 62, failed on the iOS 27.2 iPhone
+        // 18 Pro after a scroll to its end (W2809).
+        if let barTop = bars.map(\.frame.minY).min(), barTop > 0, frame.minY >= 0, frame.maxY <= barTop {
+            return true
+        }
+        let underNavigationBar = bars.contains { bar in
             guard bar.frame.intersects(frame) else { return false }
             guard bar.frame.contains(frame) else { return true }
 

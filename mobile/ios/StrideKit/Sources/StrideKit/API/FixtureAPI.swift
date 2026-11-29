@@ -280,6 +280,74 @@ public struct FixtureAPI: ClientTransport {
         }
     }
 
+    /// `getMyGoal` with a task in every column: one in Backlog without an
+    /// agent, one in Ready, the fixture's one in Doing, two in Review (one
+    /// the person may review, one whose review is not theirs to decide)
+    /// and one in Done, with the fixture's two archived done tasks.
+    public static var goalWithEveryColumn: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyGoal.id) { data in
+                guard
+                    let groups = data["groups"] as? [[String: Any]],
+                    let doing = groups.first(where: { $0["status"] as? String == "doing" })?["tasks"]
+                else { return }
+
+                data["agents"] = ["Claude", "Codex"]
+                data["groups"] = [
+                    ["status": "backlog", "tasks": [goalTask(4802, "W2763", "Add the goal widget", "open", agent: nil, since: "2026-11-12T09:00:00Z")]],
+                    ["status": "ready", "tasks": [goalTask(4803, "W2764", "Show the archived line", "open", agent: "Codex", since: "2026-11-21T10:00:00Z")]],
+                    ["status": "doing", "tasks": doing],
+                    ["status": "review", "tasks": [
+                        goalTask(4804, "W2765", "Route a review from the goal", "completed", agent: "Claude", since: "2026-11-21T11:30:00Z", reviewable: true),
+                        goalTask(4805, "D640", "Fix the goal header counts", "completed", agent: "Codex", since: "2026-11-21T11:40:00Z", needsReview: false),
+                    ]],
+                    ["status": "done", "tasks": [goalTask(4806, "W2761", "Add the goal contract", "completed", agent: "Claude", since: "2026-11-19T16:00:00Z")]],
+                ] as [[String: Any]]
+            }
+        }
+    }
+
+    /// `getMyGoal` for a goal with no tasks yet: every column is empty and
+    /// nothing is archived.
+    public static var goalWithNoTasks: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyGoal.id) { data in
+                guard var goal = data["goal"] as? [String: Any] else { return }
+
+                goal["counts"] = ["total": 0, "completed": 0, "doing": 0, "review": 0, "blocked": 0]
+                goal["waiting_on_you"] = 0
+                data["goal"] = goal
+                data["agents"] = [String]()
+                data["archived_done"] = 0
+                data["groups"] = ["backlog", "ready", "doing", "review", "done"].map { ["status": $0, "tasks": [[String: Any]]()] }
+            }
+        }
+    }
+
+    /// One task of `getMyGoal`'s groups.
+    private static func goalTask(
+        _ id: Int,
+        _ identifier: String,
+        _ title: String,
+        _ status: String,
+        agent: String?,
+        since: String,
+        needsReview: Bool = true,
+        reviewable: Bool = false
+    ) -> [String: Any] {
+        [
+            "id": id,
+            "identifier": identifier,
+            "title": title,
+            "type": identifier.hasPrefix("D") ? "defect" : "work",
+            "status": status,
+            "needs_review": needsReview,
+            "reviewable": reviewable,
+            "agent": agent ?? NSNull(),
+            "in_column_since": since,
+        ]
+    }
+
     /// The fixture of `operationID` with its `data` object changed by `edit`.
     private static func editing(
         _ operationID: String,

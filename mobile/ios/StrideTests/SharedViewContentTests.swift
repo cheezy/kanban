@@ -125,6 +125,21 @@ struct SharedViewContentTests {
         #expect(DecisionCardContent(kind: .review, identifier: "W1", title: "T").age(at: since, in: english) == nil)
     }
 
+    @Test("an elapsed time reads in its largest unit and the locale's words")
+    func elapsedTime() {
+        let since = Date(timeIntervalSince1970: 1_795_000_000)
+        let english = Locale(identifier: "en")
+        let german = Locale(identifier: "de")
+
+        #expect(ElapsedTime.text(since: since, at: since.addingTimeInterval(70 * 60), in: english) == "1h")
+        // The largest unit is rounded, not cut: an hour and a half reads 2h.
+        #expect(ElapsedTime.text(since: since, at: since.addingTimeInterval(90 * 60), in: english) == "2h")
+        #expect(ElapsedTime.text(since: since, at: since.addingTimeInterval(3 * 86400 + 3600), in: english) == "3d")
+        #expect(ElapsedTime.text(since: since, at: since.addingTimeInterval(7200), in: german, width: .wide) == "2 Stunden")
+        // A clock behind the server's says no time has passed.
+        #expect(ElapsedTime.text(since: since, at: since.addingTimeInterval(-3600), in: english) == "0m")
+    }
+
     @Test("a file's line counts carry their sign and the locale's grouping", arguments: [
         ("en", 3, "+3", "\u{2212}3"),
         ("en", 1234, "+1,234", "\u{2212}1,234"),

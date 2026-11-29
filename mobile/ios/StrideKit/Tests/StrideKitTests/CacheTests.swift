@@ -84,6 +84,23 @@ struct CacheTests {
         #expect(CacheKind.target.store == .whileUnlocked)
     }
 
+    @Test("stores and reads one goal with its tasks by column, kept only while unlocked")
+    func goal() async throws {
+        let cache = makeCache()
+        let goal = try await goalDetail()
+
+        let fetchedAt = try await cache.store(goal, for: .goal(id: 4790), since: cache.epoch)
+
+        let cached = try #require(try await cache.cached(.goal(id: 4790)))
+        #expect(cached.value == goal)
+        #expect(cached.value.goal.identifier == "G88")
+        #expect(cached.fetchedAt == fetchedAt)
+        #expect(try await cache.cached(.goal(id: 4791)) == nil)
+        #expect(try await cache.cached(.target(id: 4790)) == nil)
+        #expect(CacheKind.goal.limit == Cache.openedLimit)
+        #expect(CacheKind.goal.store == .whileUnlocked)
+    }
+
     @Test("a newer response replaces the older one, with its own fetch time")
     func replaces() async throws {
         let cache = makeCache()
@@ -178,6 +195,27 @@ struct CacheTests {
         #expect(try await cache.cached(.target(id: 2)) == nil)
         for id in [1] + Array(3...21) {
             #expect(try await cache.cached(.target(id: id)) != nil, "target \(id)")
+        }
+    }
+
+    @Test("only the last 20 goals opened are kept")
+    func goalLimit() async throws {
+        let cache = makeCache()
+        let goal = try await goalDetail()
+
+        for id in 1...Cache.openedLimit {
+            advanceClock(by: 1)
+            try await cache.store(goal, for: .goal(id: id), since: cache.epoch)
+        }
+        // Opening the first again makes the second the oldest.
+        advanceClock(by: 1)
+        try await cache.store(goal, for: .goal(id: 1), since: cache.epoch)
+        advanceClock(by: 1)
+        try await cache.store(goal, for: .goal(id: 21), since: cache.epoch)
+
+        #expect(try await cache.cached(.goal(id: 2)) == nil)
+        for id in [1] + Array(3...21) {
+            #expect(try await cache.cached(.goal(id: id)) != nil, "goal \(id)")
         }
     }
 
@@ -495,6 +533,10 @@ struct CacheTests {
 
     private func targetDetail() async throws -> Components.Schemas.MeTargetDetail {
         try await api.getMyTarget(path: .init(id: 3)).ok.body.json.data
+    }
+
+    private func goalDetail() async throws -> Components.Schemas.MeGoalDetail {
+        try await api.getMyGoal(path: .init(id: 4790)).ok.body.json.data
     }
 
     private func reviewFile() async throws -> Components.Schemas.ReviewFileDiff {

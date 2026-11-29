@@ -279,6 +279,16 @@ before the first review:
       test steps in `StrideUITests/StubSignIn.swift` (`launchSignedIn`,
       `openFirstReview`, `tabControl`, `scroll(untilHittable:)`), never a
       private copy per suite.
+    - Inside `#expect`, pass a predicate a closure, never a key path:
+      `#expect(groups.allSatisfy(\.showsEmpty))` failed W2809's build with
+      "call can throw, but it is not marked with 'try'". Write `try await`,
+      never `await try`, which builds with a warning. `mix ios.lessons`
+      checks both.
+    - Format an elapsed time through `ElapsedTime.text(since:at:in:width:)`
+      in `DesignSystem/Models`, which the decision cards and the Goal rows
+      share, rather than a second `Duration.UnitsFormatStyle` (W2809). It
+      rounds its one unit, so 90 minutes reads "2h", not "1h": pick a test's
+      times away from the half (70 minutes for "1h").
     - Never nest `#require` inside another `#require`: the build fails with
       "recursive expansion of macro" (inside `#expect` it compiles). Bind the
       inner value first (W2797).

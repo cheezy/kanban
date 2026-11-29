@@ -60,6 +60,13 @@ same task that teaches it.
   hit the missing `.unit` at build time: read this section before joining text.
   With two items a region's English (the app's `en_US`) reads "a and b" where
   a bare `en` reads "a, b", so a test checks each part, not the separator.
+  Where an artboard writes the names with "and" ("Claude and Codex", the Goal
+  header's agents), use `width: .standard`, which keeps the word in every
+  region (W2809).
+- A column name as a placeholder reads wrongly inside a preposition in
+  German: "Seit 2 Stunden in In Arbeit". Name the column as a column instead,
+  "Spalte %{column}, seit %{time}" and "Dans la colonne %{column} depuis
+  %{time}" (`goal_task_in_column`, W2809).
 - `mix mobile.strings` types only the `count` placeholder as an `Int`; every
   other placeholder is a `String`, even one that holds a number, so
   `.agentsBusyCount(busy:count:)` takes `busy: String`. Build that string in
@@ -198,5 +205,16 @@ same task that teaches it.
 - A percent formatted for German or French puts a no-break space (U+00A0)
   before the sign, so a test writes `"30\u{A0}%"`; a guess of U+202F or a
   plain space failed (W2808).
+- Goal (W2809) departs from `Goal.dc.html`: every row shows how long it has
+  been in its column ("9m", "1d"), Done rows too, in place of a date, since
+  `/api/me/goals/{id}` sends `in_column_since` and no done date; an agent
+  line is the agent's name alone, since the contract has no activity per
+  task; the fraction is one localized "4/9" in mono ink-2, as the Target
+  screen's goal row draws it, not a count in ink and "/9" in ink-3; and at
+  the accessibility sizes a row's time stacks under its
+  identifier and the agents' names under the avatars. The artboard's
+  as-built note lists them, with what the artboard lacks: the board after
+  the identifier, "Part of" the target, an empty column's own line, Done's
+  "N archived" and the gone state.
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.
