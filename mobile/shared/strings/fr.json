@@ -62,6 +62,10 @@
       "one": "Objectifs · {count} ouvert",
       "other": "Objectifs · {count} ouverts"
     },
+    "notify_sample_holds_up": {
+      "one": "Bloque {count} tâche",
+      "other": "Bloque {count} tâches"
+    },
     "now_agents_working": {
       "one": "{count} agent au travail",
       "other": "{count} agents au travail"
@@ -269,6 +273,22 @@
     "goals_loading": "Chargement des objectifs",
     "goals_no_target": "Sans cible",
     "info_plist_face_id_usage": "Stride utilise Face ID pour confirmer vos approbations.",
+    "notify_decisions": "Seulement quand quelque chose bloque",
+    "notify_decisions_detail": "Recommandé. Revues, tâches libérées, prises en charge expirées, hooks after-goal en échec",
+    "notify_every": "Chaque événement",
+    "notify_every_detail": "Aussi les revues et objectifs terminés, les changements de cibles et les mentions",
+    "notify_not_now": "Pas maintenant",
+    "notify_promise": "Stride n’envoie une notification que lorsque quelque chose bloque vos agents. Chacune ouvre l’app. Rien n’est approuvé depuis une notification.",
+    "notify_quiet_hours": "Heures calmes",
+    "notify_quiet_hours_detail": "De {start} à {end}, {zone}",
+    "notify_sample_claim": "La prise en charge de {identifier} a expiré",
+    "notify_sample_hook": "Échec du hook after-goal de {identifier}",
+    "notify_sample_now": "maintenant",
+    "notify_sample_review": "{identifier} est prêt pour la revue",
+    "notify_samples_label": "Trois exemples de notifications",
+    "notify_save_failed": "Vos choix n’ont pas été enregistrés. Vérifiez votre connexion et réessayez.",
+    "notify_title": "Soyez averti quand du travail vous attend",
+    "notify_turn_on": "Activer les notifications",
     "now_action_failed": "Cela n'a pas abouti. Réessayez.",
     "now_attempt_duration": "Durée",
     "now_attempt_exit_code": "Code de sortie",

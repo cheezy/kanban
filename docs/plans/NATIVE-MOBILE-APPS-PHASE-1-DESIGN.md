@@ -848,6 +848,7 @@ The web review could use the same highlighter later. That's a separate task, not
   - The Pigeon calls sit behind a behaviour, `Kanban.Push.Adapter`, so tests use a Mox double.
   - The credentials come from runtime config and secrets ([§15](#15-ci-signing-and-releases)).
 - **Dead tokens.** An APNs `410 Unregistered` or an FCM `UNREGISTERED` clears that device's push token.
+- **Refused refreshes.** A token refresh the server refuses for an expired token, a disabled account or two-factor now required clears that device's push token too, since the app signs out on the refusal (W2811).
 - **Collapsing.** iOS uses `apns-collapse-id`, and Android a tag. For a decision event both are set to the decision id, such as `review:task:4812`. For an update event they're `event_type:subject_id`, such as `goal_completed:977`. A newer push about the same thing then replaces the older one.
 - **Where a tap goes:** the route table in [§6.20](#620-routes-where-a-tap-opens).
 - **The badge** is set to the decisions count on iOS.

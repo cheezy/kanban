@@ -47,6 +47,9 @@
     "goals_open_count": {
       "other": "ゴール · オープン {count} 件"
     },
+    "notify_sample_holds_up": {
+      "other": "{count} 件のタスクを止めています"
+    },
     "now_agents_working": {
       "other": "{count} 体のエージェントが作業中"
     },
@@ -230,6 +233,22 @@
     "goals_loading": "ゴールを読み込んでいます",
     "goals_no_target": "ターゲットなし",
     "info_plist_face_id_usage": "Stride は承認の確認に Face ID を使います。",
+    "notify_decisions": "何かが止まっているときだけ",
+    "notify_decisions_detail": "おすすめ。レビュー、解放されたタスク、期限切れの担当、失敗した after-goal フック",
+    "notify_every": "すべてのイベント",
+    "notify_every_detail": "完了したレビューとゴール、ターゲットの変化、メンションも通知します",
+    "notify_not_now": "今はしない",
+    "notify_promise": "Stride が通知を送るのは、何かがエージェントを止めているときだけです。通知を開くとアプリが開きます。通知から承認されることはありません。",
+    "notify_quiet_hours": "おやすみ時間",
+    "notify_quiet_hours_detail": "{start}〜{end}、{zone}",
+    "notify_sample_claim": "{identifier} の担当期限が切れました",
+    "notify_sample_hook": "{identifier} の after-goal フックが失敗しました",
+    "notify_sample_now": "今",
+    "notify_sample_review": "{identifier} のレビュー準備ができました",
+    "notify_samples_label": "3 件の通知の例",
+    "notify_save_failed": "選択内容を保存できませんでした。接続を確認して、もう一度お試しください。",
+    "notify_title": "作業があなたを待っているときにお知らせします",
+    "notify_turn_on": "通知をオンにする",
     "now_action_failed": "完了できませんでした。もう一度お試しください。",
     "now_attempt_duration": "実行時間",
     "now_attempt_exit_code": "終了コード",

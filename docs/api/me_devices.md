@@ -100,7 +100,8 @@ registering the same token at the same moment are handled one after the other:
 both answer `200`, and the device that registered last holds the token.
 
 A token another person's device holds never moves. Signing a device out or
-revoking it clears its push token, so a signed-in device of someone else that
+revoking it clears its push token, and so does a refresh the server refuses
+([refresh refusals](post_oauth_token.md)), so a signed-in device of someone else that
 still holds it means the request is not from that install. The request answers
 `422 {"errors": {"push_token": ["has already been taken"]}}` and changes
 nothing, so nobody can take another person's pushes or send their own to that

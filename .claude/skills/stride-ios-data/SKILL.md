@@ -379,3 +379,42 @@ same task that teaches it.
   model so `forget()` reaches it; the tab's pull to refresh and offline
   banner follow the side that shows (`AgentsModel.refresh`, `sideBanner`,
   W2807).
+
+## Push registration
+
+- `PushRegistration` (StrideKit, an actor) keeps a SHA256 digest of
+  "environment:hex" in `PushTokenMemory`, never the token, and records it
+  only after a 200 whose session still matches, so `forget()` on a sign-out
+  drops an answer on its way. There is no person-initiated sign-out in the
+  app until Settings is built, so `follow(non-shell)` calls `forget()` and
+  `unregister()` waits for that screen (W2811).
+- The notification settings PUT refuses quiet hours while the server holds
+  no `time_zone` (422), so the prompt sends the device's zone only when the
+  GET answered none; the device's locale and zone otherwise travel with the
+  sign-in (W2811).
+- Format a server's "HH:MM" as a clock time in the zone itself: build the
+  date with a gregorian calendar in that zone on a day with no clock change
+  and format it with `Date.FormatStyle(date: .omitted, time: .shortened,
+  locale:, calendar:, timeZone:)`. A break that formats in UTC shows 16:30
+  for 22:00 in Kolkata. The short style drops the hour's leading zero in
+  en_GB and German ("7:00"), so expect that, not the artboard's "07:00"
+  (W2811).
+- An actor's in-flight marker cleared in a `defer` must check the epoch
+  too: after a `forget()`, a send from before it otherwise clears the marker
+  of the next sign-in's send of the same token, and a third callback sends it
+  again (`oldAnswerKeepsNewSend`, found in W2811's skill review).
+- Keep a store an actor reads and writes between its guards synchronous
+  (`PushTokenMemory` has no `async`): each `await` on it is a suspension a
+  sign-out can slip into, between the epoch check and the record. And a
+  clear such as `unregister()` must bump the epoch, then wait for every send
+  still on its way before sending its own, or an older send lands after the
+  clear and puts the token back (`unregisterAfterSend`, W2811's review).
+- The app signs out on a refused refresh and cannot clear its push token
+  then, since its tokens no longer work, so the server clears it as it
+  refuses (`Kanban.Devices.RefreshTokens`, expiry, a disabled account and
+  overdue two-factor); the device is not revoked and its refresh token is not
+  used up (W2811's review).
+- A save that must not overwrite a server value with a device default (the
+  push settings' `time_zone`) reads the settings again when no read has
+  answered, and saves nothing when that read fails too, rather than guessing
+  that the server holds none (`readAgainBeforeSave`, W2811's review).

@@ -167,6 +167,7 @@ read the operator section of Audit Log Streaming, under Organization admins.
 - [iOS Approval Signer](ios-approval-signer.md) — How the iOS app signs an approval with the Secure Enclave key, what the signing string holds, and how a changed enrolment leads to a new key through a new sign-in.
 - [iOS Live Channel](ios-live-channel.md) — How the iOS app receives live Now and Agents updates over one socket, connects again with a new single-use token, and signs out when a revoked device's token is refused.
 - [iOS Mix Tasks](ios-mix-tasks.md) — How `mix ios.test` and `mix ios.deploy` test the native iOS app and start it on a simulator or a connected device.
+- [iOS Push Registration](ios-push-registration.md) — The Turn on notifications prompt the iOS app shows once after the first sign-in, how it asks for permission and the push token, and how the token reaches only the device endpoint.
 - [iOS Sign-in](ios-sign-in.md) — How the iOS app signs a device in with PKCE and the approval key, where each part lives, and how to see the Sign in screen without a server.
 - [Responsive Audit Baseline](responsive-audit.md) — The breakpoints, test widths and layout rules every page follows.
 - [Organizing Tailwind CSS](TAILWIND_ORGANIZATION.md) — Keeping Tailwind classes readable in HEEx templates with function components.

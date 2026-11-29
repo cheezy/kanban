@@ -82,20 +82,7 @@ extension XCUIAccessibilityAuditIssue {
         // failed in dark (W2797). The bar's own buttons are still audited:
         // they are told apart by being inside the bar, not by their place,
         // since a heading half under it has its middle inside the bar too.
-        let underPinnedBar = Self.pinnedBars.contains { id in
-            let bar = app.descendants(matching: .any)[id].firstMatch
-            // A toast's shadow reaches above it over the content, which the
-            // audit read as faded: "1 minor" just above the Approved toast
-            // failed on the iOS 27.2 iPhone 18 Pro, on main too (W2801).
-            let top = bar.exists ? bar.frame.minY - (Self.shadowedBars.contains(id) ? Self.toastShadowReach : 0) : 0
-            // Behind it, not below it: the review's buttons under a notice
-            // pinned above them are still audited.
-            guard bar.exists, frame.maxY > top, frame.minY < bar.frame.maxY else { return false }
-
-            let sameLabel = NSPredicate(format: "label == %@", element.label)
-            return !bar.descendants(matching: .any).matching(sameLabel).firstMatch.exists
-        }
-        if underPinnedBar { return true }
+        if Self.pinnedBars.contains(where: { Self.isBehind(bar: $0, element: element, in: app) }) { return true }
         // Content reaching under a navigation bar, or scrolled wholly under
         // it, as a review's files heading was on an iPad at the largest text
         // (W2796); the bar's own title and buttons are its descendants and
@@ -127,22 +114,76 @@ extension XCUIAccessibilityAuditIssue {
     /// A contrast issue on a sheet's content scrolled past the sheet's edge.
     /// On an iPad a form sheet is shorter than the screen, and at the largest
     /// text the Request changes sheet's chip scrolled below it, where the
-    /// audit judged it against the dimmed screen behind the sheet (W2800).
+    /// audit judged it against the dimmed screen behind the sheet (W2800),
+    /// as the notifications prompt's title did in German (W2811).
     /// Only on an iPad, and only an element of the sheet's own scroll view
     /// that the sheet does not wholly show is ignored; the test scrolls the
     /// sheet on to its last line and audits each part there, so no row past
     /// the edge goes unaudited.
     @MainActor
     var isPastSheetEdge: Bool {
-        guard UIDevice.current.userInterfaceIdiom == .pad,
-              auditType == .contrast, let element, element.exists else { return false }
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
 
-        let sheet = XCUIApplication().scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
-        guard sheet.exists, !sheet.frame.contains(element.frame) else { return false }
+        return Self.sheetTitles.contains { isPartlyOutside(scrollViewTitled: $0) }
+    }
+
+    /// A contrast issue on an element of the scroll view that holds the text
+    /// `title`, where the scroll view does not wholly show it: scrolled past
+    /// its top or bottom edge. Ignore it only in an audit that steps through
+    /// the scroll view so each part is audited once wholly inside it, as
+    /// `NotifyUITests.auditContrast` does, where the iPhone's audit failed a
+    /// sample card half past the prompt's top edge (W2811).
+    @MainActor
+    func isPartlyOutside(scrollViewTitled title: String) -> Bool {
+        guard auditType == .contrast, let element, element.exists else { return false }
+
+        let scrollView = XCUIApplication().scrollViews.containing(.staticText, identifier: title).firstMatch
+        guard scrollView.exists, !scrollView.frame.contains(element.frame) else { return false }
 
         let sameLabel = NSPredicate(format: "label == %@", element.label)
-        return sheet.descendants(matching: .any).matching(sameLabel).firstMatch.exists
+        return scrollView.descendants(matching: .any).matching(sameLabel).firstMatch.exists
     }
+
+    /// A contrast issue on the notifications prompt's content scrolled behind
+    /// its pinned Turn on and Not now. On an iPad the form sheet is shorter
+    /// than the screen, so the choices scroll under the answers, and the audit
+    /// failed the quiet-hours label half behind them once the failed-save
+    /// notice made the bar taller (W2811). Only the bar is checked, not the
+    /// tab bar's reach that `isUnderBarsContrast` adds: on an iPhone the
+    /// prompt's own buttons sit over the shell's tab bar, and they must still
+    /// be audited.
+    @MainActor
+    var isUnderNotifyAnswers: Bool {
+        guard auditType == .contrast, let element, element.exists else { return false }
+
+        return Self.isBehind(bar: "notify-answers", element: element, in: XCUIApplication())
+    }
+
+    /// Whether `element` reaches behind the pinned bar `id` without being in
+    /// it. Behind it, not below it: the review's buttons under a notice pinned
+    /// above them are still audited. The bar's own buttons are told apart by
+    /// being inside the bar, not by their place, since a heading half under it
+    /// has its middle inside the bar too (W2797).
+    @MainActor
+    private static func isBehind(bar id: String, element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let bar = app.descendants(matching: .any)[id].firstMatch
+        guard bar.exists else { return false }
+
+        // A toast's shadow reaches above it over the content, which the
+        // audit read as faded: "1 minor" just above the Approved toast
+        // failed on the iOS 27.2 iPhone 18 Pro, on main too (W2801).
+        let top = bar.frame.minY - (shadowedBars.contains(id) ? toastShadowReach : 0)
+        let frame = element.frame
+        guard frame.maxY > top, frame.minY < bar.frame.maxY else { return false }
+
+        let sameLabel = NSPredicate(format: "label == %@", element.label)
+        return !bar.descendants(matching: .any).matching(sameLabel).firstMatch.exists
+    }
+
+    /// The titles that name a form sheet's scroll view for `isPastSheetEdge`:
+    /// the Request changes sheet's and the notifications prompt's, whose
+    /// title ran past an iPad's form sheet at the largest German text (W2811).
+    private static let sheetTitles = ["sheet-title", "notify-title"]
 
     /// On an iPad a form sheet leaves the screen behind it dimmed and out of
     /// VoiceOver's reach, and the audit reports that text as "potentially

@@ -62,6 +62,10 @@
       "one": "Objetivos · {count} abierto",
       "other": "Objetivos · {count} abiertos"
     },
+    "notify_sample_holds_up": {
+      "one": "Bloquea {count} tarea",
+      "other": "Bloquea {count} tareas"
+    },
     "now_agents_working": {
       "one": "{count} agente trabajando",
       "other": "{count} agentes trabajando"
@@ -269,6 +273,22 @@
     "goals_loading": "Cargando objetivos",
     "goals_no_target": "Sin meta",
     "info_plist_face_id_usage": "Stride usa Face ID para confirmar tus aprobaciones.",
+    "notify_decisions": "Solo cuando algo se bloquea",
+    "notify_decisions_detail": "Recomendado. Revisiones, tareas liberadas, reservas caducadas, hooks after-goal fallidos",
+    "notify_every": "Cada evento",
+    "notify_every_detail": "También revisiones y objetivos terminados, cambios en metas y menciones",
+    "notify_not_now": "Ahora no",
+    "notify_promise": "Stride solo envía una notificación cuando algo frena a tus agentes. Cada una abre la app. Nada se aprueba desde una notificación.",
+    "notify_quiet_hours": "Horas de silencio",
+    "notify_quiet_hours_detail": "De {start} a {end}, {zone}",
+    "notify_sample_claim": "La reclamación de {identifier} expiró",
+    "notify_sample_hook": "Falló el hook after-goal de {identifier}",
+    "notify_sample_now": "ahora",
+    "notify_sample_review": "{identifier} está listo para revisión",
+    "notify_samples_label": "Tres notificaciones de ejemplo",
+    "notify_save_failed": "No se guardaron tus opciones. Revisa tu conexión e inténtalo de nuevo.",
+    "notify_title": "Entérate cuando haya trabajo esperándote",
+    "notify_turn_on": "Activar notificaciones",
     "now_action_failed": "No se pudo completar. Inténtalo de nuevo.",
     "now_attempt_duration": "Duración",
     "now_attempt_exit_code": "Código de salida",

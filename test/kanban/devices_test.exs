@@ -429,6 +429,55 @@ defmodule Kanban.DevicesTest do
       assert Devices.rotate_refresh_token(other.refresh_token, at(1)) == {:error, :invalid_token}
     end
 
+    test "a refresh refused for expiry or a disabled user clears the push token only", %{
+      scope: scope
+    } do
+      {expired, idle} = device_with_tokens_fixture(scope, %{push_token: "tok-expired"}, @t0)
+
+      assert Devices.rotate_refresh_token(idle.refresh_token, days(30)) ==
+               {:error, :invalid_token}
+
+      cleared = Repo.get!(Device, expired.id)
+      assert is_nil(cleared.push_token)
+      assert is_nil(cleared.revoked_at)
+      assert cleared.updated_at == days(30)
+
+      disabled_scope = user_scope_fixture()
+
+      {disabled, issued} =
+        device_with_tokens_fixture(disabled_scope, %{push_token: "tok-disabled"}, @t0)
+
+      disable(disabled_scope.user)
+
+      assert Devices.rotate_refresh_token(issued.refresh_token, at(1)) ==
+               {:error, :invalid_token}
+
+      assert is_nil(Repo.get!(Device, disabled.id).push_token)
+      assert is_nil(token_row(issued.refresh_token).used_at)
+    end
+
+    test "a refresh that succeeds, or names an unknown or another client's token, keeps the push token",
+         %{scope: scope} do
+      {device, issued} =
+        device_with_tokens_fixture(scope, %{client_id: "stride-ios", push_token: "tok-kept"}, @t0)
+
+      for token <- [DeviceToken.generate("sdrt"), issued.access_token] do
+        assert Devices.rotate_refresh_token(token, at(1)) == {:error, :invalid_token}
+      end
+
+      assert Devices.rotate_refresh_token(issued.refresh_token, at(1),
+               client_id: "stride-android"
+             ) ==
+               {:error, :invalid_token}
+
+      assert Repo.get!(Device, device.id).push_token == "tok-kept"
+
+      assert {:ok, _rotated} =
+               Devices.rotate_refresh_token(issued.refresh_token, at(2), client_id: "stride-ios")
+
+      assert Repo.get!(Device, device.id).push_token == "tok-kept"
+    end
+
     test "an unused token presented by another client is refused and stays usable", %{
       scope: scope
     } do
@@ -1033,15 +1082,20 @@ defmodule Kanban.DevicesTest do
 
       {org, member_scope} = overdue_member_scope()
       backdate_requirement(org, days(-@overdue_since_days))
-      {member_device, overdue} = device_with_tokens_fixture(member_scope, %{}, @t0)
+
+      {member_device, overdue} =
+        device_with_tokens_fixture(member_scope, %{push_token: "tok-overdue"}, @t0)
 
       assert Devices.rotate_refresh_token(overdue.refresh_token, at(1)) ==
                {:error, :invalid_token}
 
       # Refused without being used up, and without revoking the device: the
-      # member can refresh again once two-factor is on.
+      # member can refresh again once two-factor is on. The app signed out, so
+      # the push token is cleared.
       assert is_nil(token_row(overdue.refresh_token).used_at)
-      assert is_nil(Repo.get!(Device, member_device.id).revoked_at)
+      refused = Repo.get!(Device, member_device.id)
+      assert is_nil(refused.revoked_at)
+      assert is_nil(refused.push_token)
     end
 
     test "a member still in the two-factor grace period can refresh" do

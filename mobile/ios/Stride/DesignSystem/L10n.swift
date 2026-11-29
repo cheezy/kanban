@@ -157,6 +157,31 @@ extension LocalizedStringResource {
         LocalizedStringResource("goals_open_count", defaultValue: "Goals · \(count, specifier: "%lld") open", table: "Localizable", bundle: .main)
     }
 
+    /// "{start} to {end}, {zone}"
+    static func notifyQuietHoursDetail(start: String, end: String, zone: String) -> LocalizedStringResource {
+        LocalizedStringResource("notify_quiet_hours_detail", defaultValue: "\(start) to \(end), \(zone)", table: "Localizable", bundle: .main)
+    }
+
+    /// "The claim on {identifier} expired"
+    static func notifySampleClaim(identifier: String) -> LocalizedStringResource {
+        LocalizedStringResource("notify_sample_claim", defaultValue: "The claim on \(identifier) expired", table: "Localizable", bundle: .main)
+    }
+
+    /// "Holds up {count} tasks"
+    static func notifySampleHoldsUp(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("notify_sample_holds_up", defaultValue: "Holds up \(count, specifier: "%lld") tasks", table: "Localizable", bundle: .main)
+    }
+
+    /// "The after-goal hook failed on {identifier}"
+    static func notifySampleHook(identifier: String) -> LocalizedStringResource {
+        LocalizedStringResource("notify_sample_hook", defaultValue: "The after-goal hook failed on \(identifier)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{identifier} is ready for review"
+    static func notifySampleReview(identifier: String) -> LocalizedStringResource {
+        LocalizedStringResource("notify_sample_review", defaultValue: "\(identifier) is ready for review", table: "Localizable", bundle: .main)
+    }
+
     /// "{count} agents working"
     static func nowAgentsWorking(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("now_agents_working", defaultValue: "\(count, specifier: "%lld") agents working", table: "Localizable", bundle: .main)

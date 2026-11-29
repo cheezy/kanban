@@ -1,0 +1,71 @@
+defmodule Kanban.Mobile.Strings.NotifyMsgids do
+  @moduledoc """
+  Lists the `mobile` strings of the Turn on notifications prompt, shown once
+  after the first sign-in (design section 6.2, W2811), for
+  `Kanban.Mobile.Strings.Msgids`. The three sample notifications are the
+  server's own push texts (`Kanban.Push.PayloadBuilder`), and they, "Every
+  event", "Quiet hours" and "Not now" read as the web's translations; the rest
+  are the app's own. Add a string here, then run
+  `MIX_ENV=test mix gettext.extract --merge` and translate it in every locale.
+  """
+  use Gettext, backend: KanbanWeb.Gettext
+
+  @doc "The English text of the prompt's strings."
+  @spec msgids() :: [String.t() | {String.t(), String.t()}]
+  def msgids, do: Enum.concat([sample_msgids(), choice_msgids()])
+
+  # The three sample notifications and the text above the choices.
+  defp sample_msgids do
+    [
+      dpgettext_noop("mobile", "notify_sample_review", "%{identifier} is ready for review"),
+      dpngettext_noop(
+        "mobile",
+        "notify_sample_holds_up",
+        "Holds up %{count} task",
+        "Holds up %{count} tasks"
+      ),
+      dpgettext_noop("mobile", "notify_sample_claim", "The claim on %{identifier} expired"),
+      dpgettext_noop(
+        "mobile",
+        "notify_sample_hook",
+        "The after-goal hook failed on %{identifier}"
+      ),
+      dpgettext_noop("mobile", "notify_sample_now", "now"),
+      dpgettext_noop("mobile", "notify_samples_label", "Three example notifications"),
+      dpgettext_noop("mobile", "notify_title", "Hear about it when work is waiting on you"),
+      dpgettext_noop(
+        "mobile",
+        "notify_promise",
+        "Stride only sends a notification when something holds up your agents. " <>
+          "Each one opens the app. Nothing is approved from a notification."
+      )
+    ]
+  end
+
+  # The two modes, quiet hours and the prompt's buttons.
+  defp choice_msgids do
+    [
+      dpgettext_noop("mobile", "notify_decisions", "Only when it blocks something"),
+      dpgettext_noop(
+        "mobile",
+        "notify_decisions_detail",
+        "Recommended. Reviews, released tasks, expired claims, failed goal hooks"
+      ),
+      dpgettext_noop("mobile", "notify_every", "Every event"),
+      dpgettext_noop(
+        "mobile",
+        "notify_every_detail",
+        "Also finished reviews and goals, target changes and mentions"
+      ),
+      dpgettext_noop("mobile", "notify_quiet_hours", "Quiet hours"),
+      dpgettext_noop("mobile", "notify_quiet_hours_detail", "%{start} to %{end}, %{zone}"),
+      dpgettext_noop("mobile", "notify_turn_on", "Turn on notifications"),
+      dpgettext_noop("mobile", "notify_not_now", "Not now"),
+      dpgettext_noop(
+        "mobile",
+        "notify_save_failed",
+        "Your choices weren't saved. Check your connection and try again."
+      )
+    ]
+  end
+end

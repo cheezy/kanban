@@ -23,6 +23,20 @@ struct StrideApp: App {
         return LiveChannel(api: api, store: authStore)
     }()
 
+    /// Sends the device's push token to the server. A debug build's token is
+    /// for APNs' sandbox, whose entitlement is `development`.
+    static let push: PushRegistration? = {
+        guard let api else { return nil }
+
+        #if DEBUG
+        let environment = PushRegistration.Environment.sandbox
+        #else
+        let environment = PushRegistration.Environment.production
+        #endif
+        return PushRegistration(api: api, environment: environment, memory: DefaultsPushTokenMemory())
+    }()
+
+    @UIApplicationDelegateAdaptor(StrideAppDelegate.self) private var delegate
     @State private var signIn = SignInModel.atLaunch()
     @State private var router = AppRouter.atLaunch()
 

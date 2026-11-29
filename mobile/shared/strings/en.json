@@ -62,6 +62,10 @@
       "one": "Goals · {count} open",
       "other": "Goals · {count} open"
     },
+    "notify_sample_holds_up": {
+      "one": "Holds up {count} task",
+      "other": "Holds up {count} tasks"
+    },
     "now_agents_working": {
       "one": "{count} agent working",
       "other": "{count} agents working"
@@ -269,6 +273,22 @@
     "goals_loading": "Loading goals",
     "goals_no_target": "No target",
     "info_plist_face_id_usage": "Stride uses Face ID to confirm your approvals.",
+    "notify_decisions": "Only when it blocks something",
+    "notify_decisions_detail": "Recommended. Reviews, released tasks, expired claims, failed goal hooks",
+    "notify_every": "Every event",
+    "notify_every_detail": "Also finished reviews and goals, target changes and mentions",
+    "notify_not_now": "Not now",
+    "notify_promise": "Stride only sends a notification when something holds up your agents. Each one opens the app. Nothing is approved from a notification.",
+    "notify_quiet_hours": "Quiet hours",
+    "notify_quiet_hours_detail": "{start} to {end}, {zone}",
+    "notify_sample_claim": "The claim on {identifier} expired",
+    "notify_sample_hook": "The after-goal hook failed on {identifier}",
+    "notify_sample_now": "now",
+    "notify_sample_review": "{identifier} is ready for review",
+    "notify_samples_label": "Three example notifications",
+    "notify_save_failed": "Your choices weren't saved. Check your connection and try again.",
+    "notify_title": "Hear about it when work is waiting on you",
+    "notify_turn_on": "Turn on notifications",
     "now_action_failed": "That did not go through. Try again.",
     "now_attempt_duration": "Duration",
     "now_attempt_exit_code": "Exit code",

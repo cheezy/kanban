@@ -62,6 +62,10 @@
       "one": "Ziele · {count} offen",
       "other": "Ziele · {count} offen"
     },
+    "notify_sample_holds_up": {
+      "one": "Blockiert {count} Aufgabe",
+      "other": "Blockiert {count} Aufgaben"
+    },
     "now_agents_working": {
       "one": "{count} Agent arbeitet",
       "other": "{count} Agenten arbeiten"
@@ -269,6 +273,22 @@
     "goals_loading": "Ziele werden geladen",
     "goals_no_target": "Keine Zielvorgabe",
     "info_plist_face_id_usage": "Stride bestätigt Ihre Genehmigungen mit Face ID.",
+    "notify_decisions": "Nur wenn etwas blockiert",
+    "notify_decisions_detail": "Empfohlen. Überprüfungen, freigegebene Aufgaben, abgelaufene Übernahmen, fehlgeschlagene After-Goal-Hooks",
+    "notify_every": "Jedes Ereignis",
+    "notify_every_detail": "Auch abgeschlossene Überprüfungen und Ziele, Änderungen an Zielvorgaben und Erwähnungen",
+    "notify_not_now": "Jetzt nicht",
+    "notify_promise": "Stride sendet nur dann eine Benachrichtigung, wenn etwas Ihre Agenten aufhält. Jede öffnet die App. Über eine Benachrichtigung wird nichts genehmigt.",
+    "notify_quiet_hours": "Ruhezeiten",
+    "notify_quiet_hours_detail": "{start} bis {end}, {zone}",
+    "notify_sample_claim": "Die Übernahme von {identifier} ist abgelaufen",
+    "notify_sample_hook": "Der After-Goal-Hook von {identifier} ist fehlgeschlagen",
+    "notify_sample_now": "jetzt",
+    "notify_sample_review": "{identifier} ist bereit zur Überprüfung",
+    "notify_samples_label": "Drei Beispielbenachrichtigungen",
+    "notify_save_failed": "Ihre Auswahl wurde nicht gespeichert. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "notify_title": "Erfahren Sie es, wenn Arbeit auf Sie wartet",
+    "notify_turn_on": "Benachrichtigungen aktivieren",
     "now_action_failed": "Das hat nicht geklappt. Versuche es noch einmal.",
     "now_attempt_duration": "Dauer",
     "now_attempt_exit_code": "Exit-Code",

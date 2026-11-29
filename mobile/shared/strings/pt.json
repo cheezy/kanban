@@ -62,6 +62,10 @@
       "one": "Metas · {count} aberta",
       "other": "Metas · {count} abertas"
     },
+    "notify_sample_holds_up": {
+      "one": "Bloqueia {count} tarefa",
+      "other": "Bloqueia {count} tarefas"
+    },
     "now_agents_working": {
       "one": "{count} agente trabalhando",
       "other": "{count} agentes trabalhando"
@@ -269,6 +273,22 @@
     "goals_loading": "Carregando metas",
     "goals_no_target": "Sem alvo",
     "info_plist_face_id_usage": "O Stride usa o Face ID para confirmar suas aprovações.",
+    "notify_decisions": "Só quando algo trava",
+    "notify_decisions_detail": "Recomendado. Revisões, tarefas liberadas, reservas expiradas, hooks after-goal com falha",
+    "notify_every": "Todos os eventos",
+    "notify_every_detail": "Também revisões e metas concluídas, mudanças em alvos e menções",
+    "notify_not_now": "Agora não",
+    "notify_promise": "O Stride só envia uma notificação quando algo trava seus agentes. Cada uma abre o app. Nada é aprovado por uma notificação.",
+    "notify_quiet_hours": "Horário de silêncio",
+    "notify_quiet_hours_detail": "De {start} a {end}, {zone}",
+    "notify_sample_claim": "A reivindicação de {identifier} expirou",
+    "notify_sample_hook": "O hook after-goal de {identifier} falhou",
+    "notify_sample_now": "agora",
+    "notify_sample_review": "{identifier} está pronto para revisão",
+    "notify_samples_label": "Três notificações de exemplo",
+    "notify_save_failed": "Suas escolhas não foram salvas. Verifique sua conexão e tente novamente.",
+    "notify_title": "Saiba quando houver trabalho esperando por você",
+    "notify_turn_on": "Ativar notificações",
     "now_action_failed": "Não foi possível concluir. Tente de novo.",
     "now_attempt_duration": "Duração",
     "now_attempt_exit_code": "Código de saída",

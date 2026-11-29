@@ -1933,3 +1933,106 @@ msgstr "正在加载目标"
 msgctxt "goals_no_target"
 msgid "No target"
 msgstr "无交付目标"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_decisions"
+msgid "Only when it blocks something"
+msgstr "仅在有事情被阻塞时"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_decisions_detail"
+msgid "Recommended. Reviews, released tasks, expired claims, failed goal hooks"
+msgstr "推荐。审查、被释放的任务、过期的认领、失败的 after-goal 钩子"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_every"
+msgid "Every event"
+msgstr "所有事件"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_every_detail"
+msgid "Also finished reviews and goals, target changes and mentions"
+msgstr "还包括已完成的审查和目标、交付目标的变化以及提及"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_not_now"
+msgid "Not now"
+msgstr "以后再说"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_promise"
+msgid "Stride only sends a notification when something holds up your agents. Each one opens the app. Nothing is approved from a notification."
+msgstr "只有当有事情卡住你的智能体时，Stride 才会发送通知。每条通知都会打开应用。不会通过通知批准任何内容。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_quiet_hours"
+msgid "Quiet hours"
+msgstr "免打扰时段"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_quiet_hours_detail"
+msgid "%{start} to %{end}, %{zone}"
+msgstr "%{start} 至 %{end}，%{zone}"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_claim"
+msgid "The claim on %{identifier} expired"
+msgstr "%{identifier} 的认领已过期"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_holds_up"
+msgid "Holds up %{count} task"
+msgid_plural "Holds up %{count} tasks"
+msgstr[0] "阻塞了 %{count} 个任务"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_hook"
+msgid "The after-goal hook failed on %{identifier}"
+msgstr "%{identifier} 的 after-goal 钩子执行失败"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_now"
+msgid "now"
+msgstr "现在"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_review"
+msgid "%{identifier} is ready for review"
+msgstr "%{identifier} 已可审阅"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_samples_label"
+msgid "Three example notifications"
+msgstr "三条示例通知"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_save_failed"
+msgid "Your choices weren't saved. Check your connection and try again."
+msgstr "你的选择未能保存。请检查网络连接后重试。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_title"
+msgid "Hear about it when work is waiting on you"
+msgstr "有工作在等你时，第一时间知道"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_turn_on"
+msgid "Turn on notifications"
+msgstr "开启通知"

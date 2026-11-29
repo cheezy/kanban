@@ -1972,3 +1972,107 @@ msgstr "Cargando objetivos"
 msgctxt "goals_no_target"
 msgid "No target"
 msgstr "Sin meta"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_decisions"
+msgid "Only when it blocks something"
+msgstr "Solo cuando algo se bloquea"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_decisions_detail"
+msgid "Recommended. Reviews, released tasks, expired claims, failed goal hooks"
+msgstr "Recomendado. Revisiones, tareas liberadas, reservas caducadas, hooks after-goal fallidos"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_every"
+msgid "Every event"
+msgstr "Cada evento"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_every_detail"
+msgid "Also finished reviews and goals, target changes and mentions"
+msgstr "También revisiones y objetivos terminados, cambios en metas y menciones"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_not_now"
+msgid "Not now"
+msgstr "Ahora no"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_promise"
+msgid "Stride only sends a notification when something holds up your agents. Each one opens the app. Nothing is approved from a notification."
+msgstr "Stride solo envía una notificación cuando algo frena a tus agentes. Cada una abre la app. Nada se aprueba desde una notificación."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_quiet_hours"
+msgid "Quiet hours"
+msgstr "Horas de silencio"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_quiet_hours_detail"
+msgid "%{start} to %{end}, %{zone}"
+msgstr "De %{start} a %{end}, %{zone}"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_claim"
+msgid "The claim on %{identifier} expired"
+msgstr "La reclamación de %{identifier} expiró"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_holds_up"
+msgid "Holds up %{count} task"
+msgid_plural "Holds up %{count} tasks"
+msgstr[0] "Bloquea %{count} tarea"
+msgstr[1] "Bloquea %{count} tareas"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_hook"
+msgid "The after-goal hook failed on %{identifier}"
+msgstr "Falló el hook after-goal de %{identifier}"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_now"
+msgid "now"
+msgstr "ahora"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_sample_review"
+msgid "%{identifier} is ready for review"
+msgstr "%{identifier} está listo para revisión"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_samples_label"
+msgid "Three example notifications"
+msgstr "Tres notificaciones de ejemplo"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_save_failed"
+msgid "Your choices weren't saved. Check your connection and try again."
+msgstr "No se guardaron tus opciones. Revisa tu conexión e inténtalo de nuevo."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_title"
+msgid "Hear about it when work is waiting on you"
+msgstr "Entérate cuando haya trabajo esperándote"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "notify_turn_on"
+msgid "Turn on notifications"
+msgstr "Activar notificaciones"

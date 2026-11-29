@@ -477,6 +477,15 @@ started with `-StrideStubCapture offline` shows the sheet offline, and
 `-StrideStubCapture refuse-title` has every save's title refused with the
 server's field error (`StubCapture`), which `CaptureUITests` checks on screen.
 
+## The notifications prompt
+
+The first time the shell shows after a sign-in, the router opens the Turn on
+notifications sheet (design 6.2), which closes only through its Turn on and
+Not now buttons and never shows again on that install once answered. On every
+later start with notifications allowed, the router asks iOS for the push token
+again. [iOS Push Registration](ios-push-registration.md) has the prompt, the
+token and the `-StrideStubNotify` stub.
+
 ## Seeing and testing it
 
 Start a debug build with `-StrideStubSignIn allow` and press **Sign in**: the

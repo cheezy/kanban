@@ -361,6 +361,25 @@ same task that teaches it.
   VoiceOver's reach, and the audit reports that text as "Potentially
   inaccessible text" (`.elementDetection`) with a nil element. `ShellUITests`
   ignores only that issue, only on an iPad (W2790).
+- A screen the iPhone shows as a sheet is a form sheet on an iPad, shorter
+  than the screen: the notifications prompt passed every iPhone audit, then on
+  the iOS 27.2 iPad failed contrast on "Quiet hours" half behind its pinned
+  answers (taller with the failed-save notice) and on the German title past
+  the sheet's bottom edge at the largest text. Run a new sheet's UI tests on
+  the iPad before review, name its scroll view's title in `sheetTitles` for
+  `isPastSheetEdge`, give its pinned bar an identifier and a filter of its own
+  rather than `isUnderBarsContrast`, whose tab-bar reach would skip the sheet's
+  own buttons over an iPhone's tab bar, and audit contrast a third of the
+  sheet at a time on the way down (`NotifyUITests.auditContrast`), ignoring at
+  each step text partly past the scroll view's edges
+  (`isPartlyOutside(scrollViewTitled:)`): the iPhone's audit failed a sample
+  card half past the prompt's top edge (W2811). The sheet itself clips that
+  text at its edge: only the audit's crop of the element takes in the dimmed
+  screen beyond. In a screenshot the Now screen's card title, lined up just
+  under the sheet's edge, can look like the prompt's title spilling over.
+  Crop the screenshot at full size before you call it an overflow, and add no
+  `.clipShape` for it. The method is in stride-ios-testing, under "Prove
+  clipping or overflow in pixels" (W2811).
 - The audit's Dynamic Type pass reports a sidebar row as "Text clipped" on
   every run, though the same rows at the largest size pass. `ShellUITests`
   ignores `.textClipped` on the `sidebar-tab` identifier only (W2790).

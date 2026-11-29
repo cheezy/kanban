@@ -34,6 +34,8 @@ defmodule Kanban.Mobile.StringsTest do
   # Every Boards string is the app's own (W2803, W2804): the web's plain "Ready" reads
   # as "Backlog" does in Chinese, so the columns take the board's own column
   # names instead (msgctxt "demo column").
+  # The notifications prompt's samples, "Every event", "Quiet hours" and "Not now"
+  # read as the web's; its other strings are the app's own (W2811).
   @app_only ~w(
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
     sign_in_locked_message sign_in_locked_title sign_in_network_error sign_in_note
@@ -98,6 +100,9 @@ defmodule Kanban.Mobile.StringsTest do
     target_footer target_show_goals
     goal_loading goal_gone goal_part_of goal_task_in_column
     goals_filter_label goals_no_target goals_loading goals_empty
+    notify_sample_now notify_samples_label notify_title notify_promise notify_decisions
+    notify_decisions_detail notify_every_detail notify_quiet_hours_detail notify_turn_on
+    notify_save_failed
   )
 
   @plural_forms %{
@@ -205,8 +210,8 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 275
-      assert length(pot_keys(:plural)) == 39
+      assert length(pot_keys(:string)) == 291
+      assert length(pot_keys(:plural)) == 40
 
       for {locale, strings} <- built do
         assert strings["strings"] |> Map.keys() |> Enum.sort() == pot_keys(:string),
@@ -239,7 +244,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 45, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 51, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

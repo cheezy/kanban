@@ -57,6 +57,29 @@ same task that teaches it.
 - At the largest text in German, Sign in sits below the fold on an iPhone;
   scroll a little before tapping Anmelden. The first tap after a fresh launch
   can land before the screen takes touches, so check it took (W2802).
+- **Prove clipping or overflow in pixels before you fix it.** A screenshot
+  the tool scales down hides where an edge really is, and the screen behind a
+  sheet can line up with it. On W2811 the Now screen's card title, just under
+  an iPad form sheet's edge, looked like the prompt's title spilling past it.
+  That cost a `.clipShape` that changed nothing and two rebuilds. Before you
+  change a view:
+  - Take the screenshot at full size and crop the edge:
+    `sips --cropOffset <y> <x> -c <height> <width> in.png --out crop.png`, in
+    pixels: points × the device's scale, 2 on the iPads and 3 on the
+    iPhones.
+  - If the crop still leaves doubt, draw the view's frame for one build with
+    `.overlay { Rectangle().stroke(Color.red, lineWidth: 6) } // DEBUG-GEOMETRY`
+    and compare it with the edge. Remove it, and check that
+    `grep -rn DEBUG-GEOMETRY mobile/ios` finds nothing, before any test run or
+    review.
+  - If a fix changes nothing on screen, question the diagnosis before you try
+    a second fix. Remove the first fix unless the crop shows it is needed.
+  - An audit's contrast issue on text near a sheet's edge is not proof of
+    overflow either: the audit crops the element's whole frame, dimmed screen
+    included, even where the sheet hides it (stride-ios-versions, W2811).
+  - Right after a launch the screen stays blank for several seconds. When the
+    tool says the screen "was still changing", take the screenshot again
+    before you read it.
 - To open a screen no other screen links to yet in a UI test, add a debug-only
   stub argument (`-StrideStubOpenTask top|comments|archived|bare|gone`) that sets
   `AppRouter.launchRoute`, which the router pushes once the shell first shows.
@@ -221,6 +244,23 @@ same task that teaches it.
   under test (`LiveChannel.deliveries(of:)`) rather than waiting a while and
   checking nothing arrived, which only passes slowly (W2797).
 
+- The stub sign-in counts the notifications prompt as answered unless the
+  app starts with `-StrideStubNotify grant|deny|fail`, so no other UI test
+  meets the sheet. Its settings hold no zone, so a UI test sets the device's
+  with `launchSignedIn(environment: ["TZ": "Asia/Kolkata"])` and the region
+  with `-AppleLocale en_GB` (W2811).
+- A test double for an iOS callback that the app gets through its delegate,
+  such as the push token, records each step and hands the token over in a
+  `Task` it keeps (`RecordingPushAuthorizing.registrations`), so the test
+  awaits that task instead of waiting a while (W2811).
+- `FixtureAPI` runs `onRequest`, then `hold`, then answers, then `onSend`,
+  so `onSend` records requests in the order they land and `onRequest`
+  counts those that set out. To prove a request waits for a held one, count
+  set-outs in `onRequest`, give the code under test a hundred
+  `Task.yield()`s and expect the count unchanged before opening the gate; a
+  break that stops waiting sets out within those yields
+  (`PushRegistrationTests.unregisterAfterSend`, W2811).
+
 ## Test side effects
 
 - A `FixtureAPI` status override (`statuses:` or `status:`) serves the
@@ -285,6 +325,12 @@ same task that teaches it.
   W2809's "needs_review false opens the read-only task" used a task that was
   also not reviewable, so dropping the `needsReview` check survived until the
   test marked the task reviewable.
+- A race test that holds every request deadlocks under a break that sends
+  twice: the second send waits on the same gate the test opens only after
+  it, so the run ends at the time limit, and a break-it filter that drops
+  "recorded an issue" lines shows no failed test at all. Hold only the first
+  request (a one-shot flag), so a second send fails fast, and have the
+  script print a time-limit line of its own (W2811's `sameTokenInFlight`).
 - Every test a task adds or changes needs its own break-it record, including a
   test changed by a review fix and a new pair in `SharedViewAccessibilityTests`;
   W2801's round-2 review sent back seven tests that had none. A status ink is

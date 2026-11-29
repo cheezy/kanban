@@ -47,7 +47,7 @@ defmodule Kanban.Mobile.Strings.Msgids do
   end
 
   # The strings of the screens whose lists live in their own modules, from
-  # Boards to the Goals list, in the order the screens were built.
+  # Boards to the notifications prompt, in the order the screens were built.
   defp screen_msgids do
     Enum.concat([
       Kanban.Mobile.Strings.BoardMsgids.msgids(),
@@ -56,7 +56,8 @@ defmodule Kanban.Mobile.Strings.Msgids do
       Kanban.Mobile.Strings.TargetsMsgids.msgids(),
       Kanban.Mobile.Strings.TargetScreenMsgids.msgids(),
       Kanban.Mobile.Strings.GoalScreenMsgids.msgids(),
-      Kanban.Mobile.Strings.GoalsListMsgids.msgids()
+      Kanban.Mobile.Strings.GoalsListMsgids.msgids(),
+      Kanban.Mobile.Strings.NotifyMsgids.msgids()
     ])
   end
 

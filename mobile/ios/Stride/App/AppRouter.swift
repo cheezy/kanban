@@ -42,6 +42,13 @@ final class AppRouter {
     /// The board the last new task was saved to, forgotten at sign-out.
     @ObservationIgnored private let lastCaptureBoard: LastCaptureBoard
 
+    /// Sends the device's push token; forgotten at sign-out.
+    @ObservationIgnored private let push: PushRegistration?
+    /// iOS's notification permission and push token.
+    @ObservationIgnored private let pushAuthorizer: (any PushAuthorizing)?
+    /// Whether the notifications prompt was answered on this device.
+    @ObservationIgnored private let notifyPrompt: NotifyPromptState
+
     /// The live updates, which connect again each time the app comes back.
     @ObservationIgnored private let live: LiveChannel?
 
@@ -61,9 +68,17 @@ final class AppRouter {
         cache: Cache? = nil,
         connectivity: Connectivity = .system,
         approvals: (any ApprovalSigning)? = nil,
-        lastCaptureBoard: LastCaptureBoard? = nil
+        lastCaptureBoard: LastCaptureBoard? = nil,
+        push: PushRegistration? = nil,
+        pushAuthorizer: (any PushAuthorizing)? = nil,
+        notifyPrompt: NotifyPromptState? = nil
     ) {
         self.api = api
+        self.push = push
+        self.pushAuthorizer = pushAuthorizer
+        // Unless told otherwise, a router has had its prompt answered, so
+        // only the app and the tests that ask for it show the prompt.
+        self.notifyPrompt = notifyPrompt ?? NotifyPromptState(answered: true)
         self.approvals = approvals
         self.lastCaptureBoard = lastCaptureBoard ?? LastCaptureBoard()
         self.live = live
@@ -203,12 +218,45 @@ final class AppRouter {
         sheet = .settings
     }
 
+    // MARK: Notifications
+
+    /// The model for the notifications prompt, which closes the prompt once
+    /// it is answered, unless a sign-out came first.
+    func notifyPromptModel() -> NotifyPromptModel {
+        let asked = session
+        return NotifyPromptModel(api: api, authorizer: pushAuthorizer, state: notifyPrompt) { [weak self] in
+            guard let self, asked == session, sheet == .notify else { return }
+
+            sheet = nil
+        }
+    }
+
+    /// Once the shell shows: the prompt, the first time on this device, and
+    /// otherwise a request for the push token when notifications are allowed,
+    /// as Apple asks at every launch. `PushRegistration` sends it only when
+    /// it has changed.
+    private func askForNotifications() {
+        guard notifyPrompt.isAnswered else {
+            sheet = .notify
+            return
+        }
+        guard let pushAuthorizer else { return }
+
+        let asked = session
+        Task {
+            guard await pushAuthorizer.isAuthorized(), asked == session else { return }
+
+            pushAuthorizer.registerForRemoteNotifications()
+        }
+    }
+
     // MARK: Signing in and out
 
     /// Keeps the shell only while the shell is the screen. Any other screen
     /// clears everything the person saw, so a sign-out leaves nothing behind.
     func follow(_ screen: RootScreen) {
         guard screen != .shell else {
+            askForNotifications()
             #if DEBUG
             showLaunchRoute()
             #endif
@@ -226,9 +274,14 @@ final class AppRouter {
         boards.forget()
         agents.forget()
         lastCaptureBoard.forget()
-        // The live channels drop the last person's state too.
+        // The live channels drop the last person's state too, and the next
+        // sign-in, a new device on the server, sends the push token again.
         let live = live
-        Task { await live?.forget() }
+        let push = push
+        Task {
+            await live?.forget()
+            await push?.forget()
+        }
     }
 
     /// Asks the server for the person's name, how much waits on them, the

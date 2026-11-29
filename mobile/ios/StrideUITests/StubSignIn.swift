@@ -4,11 +4,18 @@ extension XCTestCase {
     /// Launches the app with the stub sign-in, in the given language and
     /// text size, and taps Sign in, which the stub always allows. The screens
     /// after it answer from the shared fixtures. `arguments` go to the app
-    /// too, such as `-StrideStubApproval nomatch`.
+    /// too, such as `-StrideStubApproval nomatch`, and `environment` is its
+    /// environment, such as a `TZ`.
     @MainActor
-    func launchSignedIn(locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
+    func launchSignedIn(
+        locale: String = "en",
+        textSize: String? = nil,
+        arguments: [String] = [],
+        environment: [String: String] = [:]
+    ) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchEnvironment.merge(environment) { _, new in new }
         app.launchArguments = ["-StrideStubSignIn", "allow", "-AppleLanguages", "(\(locale))"]
         if let textSize {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]

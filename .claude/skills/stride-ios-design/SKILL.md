@@ -226,5 +226,16 @@ same task that teaches it.
   the note's line ("Mobile · No target"); a done goal has no "Done 12 Nov"
   date, since `/api/me/goals` has none; and Show more appears when a filter
   has another page. The artboard's as-built note lists them.
+- The notifications prompt (W2811) departs from `IosNotify.dc.html`: the
+  samples use the server's real push texts, the quiet-hours line adds the
+  zone's name with the locale's times ("22:00 to 7:00, India Standard Time"),
+  the Every event line is the server's preset, a save-failed notice was
+  added, the title is the `title` style (22) since no Swift size literals are
+  allowed, the third sample keeps full opacity for contrast, the check is SF
+  Symbols' `checkmark`, and the bottom bar is on `bg` with no line, inline at
+  the accessibility sizes. The newest sample's "now" is the `footnote` style
+  (13), since the type scale has no 12-point sans style, and each older sample
+  sits 8 points further in (`NotifySample.inset`). The Onboarding artboard's
+  as-built note lists them.
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.

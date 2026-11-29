@@ -8,6 +8,9 @@ defmodule Kanban.Devices.RefreshTokens do
   A rotation for a member overdue on their Organization's two-factor
   requirement is refused unless the device carries that Organization's
   single sign-on exemption, read again now (`Kanban.Devices.SsoExemption`).
+  A rotation refused for an expired token, a disabled user or that
+  requirement clears the device's push token, since the app signs out on a
+  refused refresh, but leaves the device and its token as they were.
 
   Both rotation and revocation lock the token's device row first and the
   token row second, the order `Kanban.Devices.Revocation` uses, so they
@@ -128,15 +131,27 @@ defmodule Kanban.Devices.RefreshTokens do
          do: {:ok, {:reuse_detected, %{revoked | user: device.user}}}
   end
 
-  defp rotate_locked(%{device: %{user: %{disabled_at: %DateTime{}}}}, _now),
-    do: {:error, :invalid_token}
+  defp rotate_locked(%{device: %{user: %{disabled_at: %DateTime{}}} = device}, now),
+    do: refuse(device, now)
 
   defp rotate_locked(%DeviceToken{} = token, now) do
     cond do
-      DateTime.compare(token.expires_at, now) != :gt -> {:error, :invalid_token}
-      two_factor_refused?(token.device, now) -> {:error, :invalid_token}
+      DateTime.compare(token.expires_at, now) != :gt -> refuse(token.device, now)
+      two_factor_refused?(token.device, now) -> refuse(token.device, now)
       true -> replace(token, now)
     end
+  end
+
+  # The app signs out when its refresh is refused, so the device's push token
+  # is cleared and nothing more is pushed to a phone that shows Sign in. The
+  # device is not revoked and the token is not used up, so a member who turns
+  # two-factor on can still refresh. Returned as {:ok, _} so that
+  # Repo.transact commits the clear.
+  defp refuse(%Device{id: id}, now) do
+    from(d in Device, where: d.id == ^id and not is_nil(d.push_token))
+    |> Repo.update_all(set: [push_token: nil, updated_at: now])
+
+    {:ok, :refused}
   end
 
   defp two_factor_refused?(%Device{user: user, sso_organization_id: sso_organization_id}, now),
@@ -177,6 +192,7 @@ defmodule Kanban.Devices.RefreshTokens do
     {:error, :reuse_detected}
   end
 
+  defp unwrap_rotation({:ok, :refused}, _opts), do: {:error, :invalid_token}
   defp unwrap_rotation(result, _opts), do: result
 
   # revoke_for_token/2 refuses an already revoked device, so every success

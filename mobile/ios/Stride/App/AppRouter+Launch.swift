@@ -10,8 +10,9 @@ extension AppRouter {
     /// an empty column or a board that goes (`StubBoards`), a target to open
     /// in each of its states (`StubTarget`), a goal to open in each of its
     /// states (`StubGoal`), the Goals list's filters, or every one empty
-    /// (`StubGoals`), and the New task sheet offline or with its title refused
-    /// (`StubCapture`).
+    /// (`StubGoals`), the New task sheet offline or with its title refused
+    /// (`StubCapture`), and the notifications prompt with each of iOS's
+    /// answers (`StubNotify`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -37,18 +38,27 @@ extension AppRouter {
             let targetAnswer = StubTarget.pathAnswer(arguments: arguments)
             let goalAnswer = StubGoal.pathAnswer(arguments: arguments)
             let goalsAnswer = StubGoals.pathAnswer(arguments: arguments)
+            let notifyAnswer = StubNotify.pathAnswer(arguments: arguments)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
                 answeringPath: { id, path in
                     boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path) ?? goalAnswer(id, path)
-                        ?? goalsAnswer(id, path)
+                        ?? goalsAnswer(id, path) ?? notifyAnswer(id, path)
                 }
             )
+            let notify = StubNotify(arguments: arguments)
+            let push = PushRegistration(api: fixtures.client, environment: .sandbox, memory: InMemoryPushTokenMemory())
             let router = AppRouter(
                 api: fixtures.client,
                 connectivity: StubCapture.connectivity(arguments: arguments),
-                approvals: StubApprovalSigning(arguments: arguments)
+                approvals: StubApprovalSigning(arguments: arguments),
+                push: push,
+                pushAuthorizer: StubPushAuthorizing(isGranted: notify?.isGranted ?? false) {
+                    // A made-up token, which the fixtures take.
+                    Task { await push.register(token: Data([0x5A, 0x7E, 0x00, 0x01])) }
+                },
+                notifyPrompt: NotifyPromptState(answered: notify == nil)
             )
             router.launchRoute = task.map { (.task($0.target), .boards) }
                 ?? target.map { _ in (.target(StubTarget.targetID), .agents) }
@@ -62,7 +72,10 @@ extension AppRouter {
             live: live,
             cache: cache,
             approvals: approvals(store: store, api: api),
-            lastCaptureBoard: LastCaptureBoard(defaults: .standard)
+            lastCaptureBoard: LastCaptureBoard(defaults: .standard),
+            push: StrideApp.push,
+            pushAuthorizer: SystemPushAuthorizing(),
+            notifyPrompt: NotifyPromptState(defaults: .standard)
         )
     }
 

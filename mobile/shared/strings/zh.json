@@ -47,6 +47,9 @@
     "goals_open_count": {
       "other": "目标 · {count} 个开放"
     },
+    "notify_sample_holds_up": {
+      "other": "阻塞了 {count} 个任务"
+    },
     "now_agents_working": {
       "other": "{count} 个智能体正在工作"
     },
@@ -230,6 +233,22 @@
     "goals_loading": "正在加载目标",
     "goals_no_target": "无交付目标",
     "info_plist_face_id_usage": "Stride 会用面容 ID 来确认你的批准。",
+    "notify_decisions": "仅在有事情被阻塞时",
+    "notify_decisions_detail": "推荐。审查、被释放的任务、过期的认领、失败的 after-goal 钩子",
+    "notify_every": "所有事件",
+    "notify_every_detail": "还包括已完成的审查和目标、交付目标的变化以及提及",
+    "notify_not_now": "以后再说",
+    "notify_promise": "只有当有事情卡住你的智能体时，Stride 才会发送通知。每条通知都会打开应用。不会通过通知批准任何内容。",
+    "notify_quiet_hours": "免打扰时段",
+    "notify_quiet_hours_detail": "{start} 至 {end}，{zone}",
+    "notify_sample_claim": "{identifier} 的认领已过期",
+    "notify_sample_hook": "{identifier} 的 after-goal 钩子执行失败",
+    "notify_sample_now": "现在",
+    "notify_sample_review": "{identifier} 已可审阅",
+    "notify_samples_label": "三条示例通知",
+    "notify_save_failed": "你的选择未能保存。请检查网络连接后重试。",
+    "notify_title": "有工作在等你时，第一时间知道",
+    "notify_turn_on": "开启通知",
     "now_action_failed": "操作未完成，请重试。",
     "now_attempt_duration": "耗时",
     "now_attempt_exit_code": "退出码",
