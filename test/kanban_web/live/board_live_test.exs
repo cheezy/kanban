@@ -5,6 +5,7 @@ defmodule KanbanWeb.BoardLiveTest do
   import Kanban.BoardsFixtures
   import Kanban.AccountsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ProgramsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
   import ExUnit.CaptureLog
@@ -306,6 +307,109 @@ defmodule KanbanWeb.BoardLiveTest do
 
       assert html =~ "data-target-card"
       assert html =~ "Refreshed Target"
+    end
+  end
+
+  describe "Programs strip" do
+    setup [:register_and_log_in_user]
+
+    # A program owned by `user` that `user` can see: a program is visible only
+    # through a member target with a goal on an accessible board, so this
+    # builds board -> column -> goal -> target -> program membership. Returns
+    # the program and the goal's open child, which a test can complete.
+    defp visible_program(user, attrs) do
+      scope = Kanban.Accounts.Scope.for_user(user)
+      column = user |> board_fixture() |> column_fixture()
+      goal = task_fixture(column, %{type: :goal})
+      child = task_fixture(column, %{parent_id: goal.id})
+      target = delivery_target_fixture(user)
+      {:ok, _goal} = Kanban.Targets.assign_goal(scope, goal, target)
+      program = program_fixture(user, attrs)
+      {:ok, _target} = Kanban.Programs.assign_target(scope, program, target)
+
+      {program, child}
+    end
+
+    test "the programs strip renders above the targets strip", %{conn: conn, user: user} do
+      {_program, _child} = visible_program(user, %{name: "Platform 2027"})
+
+      {:ok, _index_live, html} = live(conn, ~p"/boards")
+
+      assert html =~ "data-programs-strip"
+      assert html =~ "Platform 2027"
+      assert html =~ ~s(href="/programs/)
+      assert html =~ "1 target"
+      {program_pos, _} = :binary.match(html, "data-program-card")
+      {target_pos, _} = :binary.match(html, "data-target-card")
+      assert program_pos < target_pos
+    end
+
+    test "Target cards keep their 3px left border beside Program cards",
+         %{conn: conn, user: user} do
+      visible_program(user, %{name: "Platform 2027"})
+
+      {:ok, _index_live, html} = live(conn, ~p"/boards")
+
+      assert html =~ "border-left: 3px solid var(--st-"
+      assert html =~ "border-left: 5px solid var(--st-"
+    end
+
+    test "another user's programs are not shown in the strip", %{conn: conn, user: user} do
+      _board = board_fixture(user)
+      visible_program(user_fixture(), %{name: "Hidden Program"})
+
+      {:ok, _index_live, html} = live(conn, ~p"/boards")
+
+      refute html =~ "Hidden Program"
+      refute html =~ "data-programs-strip"
+    end
+
+    test "renders no programs strip when the user has no programs", %{conn: conn, user: user} do
+      _board = board_fixture(user)
+
+      {:ok, _index_live, html} = live(conn, ~p"/boards")
+
+      refute html =~ "data-programs-strip"
+      refute html =~ "data-program-card"
+    end
+
+    test "renders the New Program link exactly once, even with zero programs", %{conn: conn} do
+      {:ok, index_live, html} = live(conn, ~p"/boards")
+
+      assert has_element?(index_live, ~s(a[href="/programs/new"]), "New Program")
+      assert length(String.split(html, ~s(href="/programs/new"))) - 1 == 1
+    end
+
+    test "the 30-second refresh updates program cards", %{conn: conn, user: user} do
+      {_program, child} = visible_program(user, %{name: "Platform 2027"})
+
+      {:ok, index_live, html} = live(conn, ~p"/boards")
+      assert html =~ "0/1 (0%)"
+
+      child |> Ecto.Changeset.change(status: :completed) |> Kanban.Repo.update!()
+      visible_program(user, %{name: "Added Later"})
+
+      send(index_live.pid, :refresh_metrics)
+      html = render(index_live)
+
+      assert html =~ "1/1 (100%)"
+      assert html =~ "Added Later"
+    end
+
+    test "a program archived in another tab drops out on the next refresh",
+         %{conn: conn, user: user} do
+      {program, _child} = visible_program(user, %{name: "Archived Elsewhere"})
+
+      {:ok, index_live, html} = live(conn, ~p"/boards")
+      assert html =~ "Archived Elsewhere"
+
+      program
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now())
+      |> Kanban.Repo.update!()
+
+      send(index_live.pid, :refresh_metrics)
+
+      refute render(index_live) =~ "Archived Elsewhere"
     end
   end
 

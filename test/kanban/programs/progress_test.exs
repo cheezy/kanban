@@ -84,6 +84,36 @@ defmodule Kanban.Programs.ProgressTest do
     end
   end
 
+  describe "target count" do
+    test "each listed program carries the number of its member targets", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      member(ctx.user, program, ctx.second_column, [goal_children(1, 1)])
+
+      assert [%{target_count: 2}] = Programs.list_programs_with_status(ctx.scope, @now)
+    end
+
+    test "an archived member target still counts", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      archived = member(ctx.user, program, ctx.second_column, [goal_children(1, 1)])
+
+      archived
+      |> DeliveryTarget.archive_changeset(%{archived_at: DateTime.utc_now()})
+      |> Repo.update!()
+
+      assert [%{target_count: 2}] = Programs.list_programs_with_status(ctx.scope, @now)
+    end
+
+    test "a member target the viewer cannot see is not counted", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      member(ctx.user, program, ctx.other_column, [goal_children(1, 0)])
+
+      assert [%{target_count: 1}] = Programs.list_programs_with_status(ctx.scope, @now)
+    end
+  end
+
   describe "pooled estimate" do
     test "the estimate uses all remaining tasks times the median lead time pooled over the member targets' boards",
          ctx do

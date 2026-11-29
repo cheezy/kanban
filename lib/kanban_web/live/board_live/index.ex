@@ -2,11 +2,13 @@ defmodule KanbanWeb.BoardLive.Index do
   use KanbanWeb, :live_view
 
   alias Kanban.Boards
+  alias Kanban.Programs
   alias Kanban.Targets
   alias Kanban.Workspaces.Current
   alias KanbanWeb.BoardAccent
   alias KanbanWeb.BoardLive.BoardGroups
   alias KanbanWeb.BoardsHeader
+  alias KanbanWeb.ProgramsStrip
   alias KanbanWeb.TargetsStrip
 
   defp empty_state(assigns) do
@@ -100,12 +102,14 @@ defmodule KanbanWeb.BoardLive.Index do
     timezone = socket.assigns.timezone
     boards = load_boards(scope.user)
     targets = load_targets(scope, timezone)
+    programs = load_programs(scope, timezone)
 
     if connected?(socket), do: schedule_refresh()
 
     {:ok,
      socket
      |> assign(:nav_active, :boards)
+     |> assign(:programs, programs)
      |> assign(:targets, targets)
      |> assign_boards(boards)}
   end
@@ -129,10 +133,12 @@ defmodule KanbanWeb.BoardLive.Index do
     scope = socket.assigns.current_scope
     boards = load_boards(scope.user)
     targets = load_targets(scope, socket.assigns.timezone)
+    programs = load_programs(scope, socket.assigns.timezone)
     schedule_refresh()
 
     {:noreply,
      socket
+     |> assign(:programs, programs)
      |> assign(:targets, targets)
      |> assign_boards(boards)}
   end
@@ -203,6 +209,14 @@ defmodule KanbanWeb.BoardLive.Index do
   # status derives against is taken from this same value downstream.
   defp load_targets(scope, timezone) do
     Targets.list_targets_with_status(scope, Kanban.Timezone.local_now(timezone))
+  end
+
+  # Programs are loaded alongside the targets, on mount and on every refresh,
+  # anchored on the same viewer-local instant (D123). The context lists only
+  # programs the viewer can see, and a viewer with none costs a single list
+  # query: no member or lead-time query runs for an empty list.
+  defp load_programs(scope, timezone) do
+    Programs.list_programs_with_status(scope, Kanban.Timezone.local_now(timezone))
   end
 
   @impl true

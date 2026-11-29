@@ -4598,8 +4598,8 @@ msgstr "Cycle moy."
 
 #: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/goal_sidebar.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Complete"
 msgstr "Terminé"
@@ -7042,23 +7042,23 @@ msgid "Send confirmation link"
 msgstr "Envoyer le lien de confirmation"
 
 #: lib/kanban_web/components/delivery_health_band.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "At-risk"
 msgstr "À risque"
 
 #: lib/kanban_web/components/delivery_health_band.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Missed"
 msgstr "Non atteint"
 
 #: lib/kanban_web/components/delivery_health_band.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "On-track"
 msgstr "Dans les temps"
@@ -7720,18 +7720,20 @@ msgstr "Archivée %{age}"
 msgid "Back to archived targets"
 msgstr "Retour aux cibles archivées"
 
+#: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Est. %{date}"
 msgstr "Est. %{date}"
 
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Estimated completion"
 msgstr "Achèvement estimé"
 
+#: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Due. %{date}"
@@ -8227,6 +8229,8 @@ msgstr "nom du test prévu"
 msgid "unit / manual"
 msgstr "unit / manual"
 
+#: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Estimated completion — after the %{target_date} target"
@@ -8242,6 +8246,7 @@ msgstr "Achèvement estimé — après la date cible"
 msgid "Finishing at the current pace would land %{estimate}, after the %{target_date} target. Reduce remaining work or move the target date."
 msgstr "Au rythme actuel, l'achèvement tomberait le %{estimate}, après la date cible du %{target_date}. Réduisez le travail restant ou déplacez la date cible."
 
+#: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
@@ -17323,3 +17328,25 @@ msgstr "Mettre le message en pause"
 #, elixir-autogen, elixir-format
 msgid "Play message"
 msgstr "Reprendre le message"
+
+#: lib/kanban_web/components/programs_strip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} target"
+msgid_plural "%{count} targets"
+msgstr[0] "%{count} cible"
+msgstr[1] "%{count} cibles"
+
+#: lib/kanban_web/live/board_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "New Program"
+msgstr "Nouveau programme"
+
+#: lib/kanban_web/components/programs_strip.ex
+#, elixir-autogen, elixir-format
+msgid "Program"
+msgstr "Programme"
+
+#: lib/kanban_web/components/programs_strip.ex
+#, elixir-autogen, elixir-format
+msgid "Programs"
+msgstr "Programmes"

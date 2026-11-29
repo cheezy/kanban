@@ -4590,8 +4590,8 @@ msgstr "平均周期"
 
 #: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/goal_sidebar.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Complete"
 msgstr "已完成"
@@ -7040,23 +7040,23 @@ msgid "Send confirmation link"
 msgstr "发送确认链接"
 
 #: lib/kanban_web/components/delivery_health_band.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "At-risk"
 msgstr "有风险"
 
 #: lib/kanban_web/components/delivery_health_band.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Missed"
 msgstr "未达成"
 
 #: lib/kanban_web/components/delivery_health_band.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "On-track"
 msgstr "正常"
@@ -7711,18 +7711,20 @@ msgstr "已归档 %{age}"
 msgid "Back to archived targets"
 msgstr "返回已归档的交付目标"
 
+#: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Est. %{date}"
 msgstr "预计 %{date}"
 
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
-#: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Estimated completion"
 msgstr "预计完成"
 
+#: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Due. %{date}"
@@ -8217,6 +8219,8 @@ msgstr "计划的测试名称"
 msgid "unit / manual"
 msgstr "unit / manual"
 
+#: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
 msgid "Estimated completion — after the %{target_date} target"
@@ -8232,6 +8236,7 @@ msgstr "预计完成 — 晚于目标日期"
 msgid "Finishing at the current pace would land %{estimate}, after the %{target_date} target. Reduce remaining work or move the target date."
 msgstr "按当前进度，预计将在 %{estimate} 完成，晚于目标日期 %{target_date}。请减少剩余工作或调整目标日期。"
 
+#: lib/kanban_web/components/programs_strip.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
@@ -17277,3 +17282,24 @@ msgstr "暂停消息"
 #, elixir-autogen, elixir-format
 msgid "Play message"
 msgstr "继续消息"
+
+#: lib/kanban_web/components/programs_strip.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} target"
+msgid_plural "%{count} targets"
+msgstr[0] "%{count} 个交付目标"
+
+#: lib/kanban_web/live/board_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "New Program"
+msgstr "新建项目集"
+
+#: lib/kanban_web/components/programs_strip.ex
+#, elixir-autogen, elixir-format
+msgid "Program"
+msgstr "项目集"
+
+#: lib/kanban_web/components/programs_strip.ex
+#, elixir-autogen, elixir-format
+msgid "Programs"
+msgstr "项目集"

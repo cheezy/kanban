@@ -49,7 +49,9 @@ defmodule Kanban.Programs do
   program's progress, status and estimated completion date, pooled from the
   goals of all its visible member targets by `Kanban.Programs.Progress`. `now`
   is injected here, defaulting to `DateTime.utc_now/0`; a caller with a viewer
-  timezone passes `Kanban.Timezone.local_now/1`.
+  timezone passes `Kanban.Timezone.local_now/1`. Each `list_programs_with_status/2`
+  entry also carries `:target_count`, the number of visible member targets,
+  for the boards-page Program cards.
 
   `archive_program/2` is owner-only and re-derives the status server-side,
   archiving only a `:complete` program. `unarchive_program/2` is owner-only
@@ -66,6 +68,22 @@ defmodule Kanban.Programs do
   alias Kanban.Repo
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
+
+  @typedoc """
+  One `list_programs_with_status/2` entry: a
+  `t:Kanban.Programs.Progress.program_summary/0` plus `:target_count`, the
+  number of the program's member targets visible to the caller, archived
+  members included.
+  """
+  @type program_status_summary :: %{
+          program: Program.t(),
+          status: Targets.Status.status(),
+          completed: non_neg_integer(),
+          total: non_neg_integer(),
+          percentage: 0..100,
+          estimated_completion_date: Date.t() | nil,
+          target_count: non_neg_integer()
+        }
 
   @doc """
   Lists the active programs visible to `scope`, ordered by `target_date` then
@@ -232,15 +250,17 @@ defmodule Kanban.Programs do
   `t:Kanban.Programs.Progress.program_summary/0`, in `list_programs/1` order.
 
   Progress, status and estimate are pooled over every visible member target's
-  goals. The lead-time sample is fetched once for the whole list.
+  goals. The lead-time sample is fetched once for the whole list. Each entry
+  also carries `:target_count`, the number of visible member targets (archived
+  ones included), counted from the member rows already fetched.
   """
-  @spec list_programs_with_status(Scope.t() | nil, DateTime.t()) :: [Progress.program_summary()]
+  @spec list_programs_with_status(Scope.t() | nil, DateTime.t()) :: [program_status_summary()]
   def list_programs_with_status(scope, now \\ DateTime.utc_now()) do
     scope
     |> list_programs()
     |> Enum.map(&{&1, list_member_targets(scope, &1)})
     |> then(&Progress.summarize_programs(scope, &1, now))
-    |> Enum.map(& &1.summary)
+    |> Enum.map(&Map.put(&1.summary, :target_count, length(&1.targets)))
   end
 
   @doc """

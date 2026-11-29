@@ -67,17 +67,18 @@ defmodule KanbanWeb.TargetsStrip do
   while the three cluster dividers are unconditional). The estimate is
   de-emphasized relative to the fixed target date (italic, plus its "Est."
   label) so the committed date stays visually primary. That de-emphasis is
-  deliberately not carried by opacity — see `estimated_date_style/1`.
+  deliberately not carried by opacity — see
+  `KanbanWeb.StripCardStyle.estimated_date_style/1`.
+
+  The cluster geometry, status palette and estimate styling are shared with
+  `KanbanWeb.ProgramsStrip` through `KanbanWeb.StripCardStyle`; only
+  `card_style/1` (the 3px left border) is this card's own.
   """
   use KanbanWeb, :html
 
-  alias Kanban.Targets.Status
+  import KanbanWeb.StripCardStyle
 
-  # Gap between clusters, and between a divider and its cluster's content.
-  @cluster_gap_px 12
-  # One divider plus the gap after it: how far the cluster row is shifted left
-  # so the leading divider of each wrapped line falls outside the clipping box.
-  @cluster_offset_px @cluster_gap_px + 1
+  alias Kanban.Targets.Status
 
   @doc """
   Renders the targets strip.
@@ -235,94 +236,4 @@ defmodule KanbanWeb.TargetsStrip do
       "flex-shrink: 0; max-width: 100%;"
     ]
   end
-
-  # The clipping box. It hides only what sits left of its own edge: the
-  # leading divider (or spacer) of whichever cluster starts each line.
-  defp clip_style, do: "display: block; overflow: hidden; min-width: 0;"
-
-  defp clusters_style do
-    [
-      "display: flex; flex-wrap: wrap; align-items: center;",
-      "column-gap: #{@cluster_gap_px}px; row-gap: 4px;",
-      "margin-left: -#{@cluster_offset_px}px;"
-    ]
-  end
-
-  # A cluster never shrinks below its content, so its parts are never squeezed;
-  # it moves to the next line as a whole when it does not fit.
-  defp cluster_style do
-    "display: inline-flex; align-items: center; gap: #{@cluster_gap_px}px; flex-shrink: 0; max-width: 100%; min-width: 0;"
-  end
-
-  # Same footprint as a divider, but blank, so the name cluster lines up with
-  # the others and is shifted by the same amount.
-  defp spacer_style, do: "width: 1px; height: 15px; flex-shrink: 0;"
-
-  defp badge_style(token) do
-    [
-      "font-size: 9.5px; padding: 0 5px; border-radius: 3px;",
-      "background: var(--st-#{token}-soft); color: var(--st-#{token});",
-      "font-family: var(--font-mono); font-weight: 600;"
-    ]
-  end
-
-  # Pill-scale divider that opens each value cluster after the name (dates,
-  # estimate, badge, progress). Uses var(--ink-4) — the token app.css earmarks
-  # for separators, held to the 3:1 graphical contrast floor in both themes —
-  # because the hairline var(--line) proved invisible at pill scale (D163).
-  defp divider_style do
-    "width: 1px; height: 15px; background: var(--ink-4); flex-shrink: 0;"
-  end
-
-  # atom -> {--st-* token stem, translated label}. See the moduledoc palette.
-  defp status_badge(:complete), do: {"done", gettext("Complete")}
-  defp status_badge(:on_track), do: {"ready", gettext("On-track")}
-  defp status_badge(:at_risk), do: {"doing", gettext("At-risk")}
-  defp status_badge(:missed), do: {"blocked", gettext("Missed")}
-
-  defp format_date(%Date{} = date), do: KanbanWeb.LocalTime.format(date, :short_date)
-
-  # A slipping estimate stops being de-emphasized: it is the reason the badge
-  # beside it reads At-risk. It takes --ink-2 (a measured text-on-surface pair)
-  # at full opacity rather than a status token as body text — the contrast gate
-  # measures --st-* only against its own -soft fill, so a status token used as
-  # text on --surface would be an unvalidated pair. The amber lives in the
-  # adjacent chip instead, where the pair IS measured.
-  defp estimated_date_style(true) do
-    "font-size: 10.5px; color: var(--ink-2); font-family: var(--font-mono); font-style: italic; font-weight: 600;"
-  end
-
-  # De-emphasized by italic and the "Est." label, NOT by opacity (D213). An
-  # opacity here composites against --surface at the usage site, which the
-  # contrast gate cannot see: it measures --ink-3 on --surface (5.51:1 light)
-  # and passes the pair, while the rendered pixels sat at 3.26:1 — under the
-  # 4.5:1 floor this token carries for 10.5px text. --ink-3 at full opacity
-  # clears it in both themes (5.51:1 light, 8.14:1 dark) and stays quieter
-  # than the target name, which is --ink.
-  defp estimated_date_style(false) do
-    "font-size: 10.5px; color: var(--ink-3); font-family: var(--font-mono); font-style: italic;"
-  end
-
-  # The slip marker. Colour alone must not carry the meaning, so the state is
-  # spelled out in a translated label; the soft fill + --line border follow the
-  # chip-delineation rule in docs/dark-mode-contract.md, and
-  # --st-doing on --st-doing-soft is a gate-measured pair (9.09:1).
-  defp slip_chip_style do
-    [
-      "font-size: 9.5px; padding: 0 5px; border-radius: 3px;",
-      "background: var(--st-doing-soft); color: var(--st-doing);",
-      "border: 1px solid var(--line);",
-      "font-family: var(--font-mono); font-weight: 600; white-space: nowrap;"
-    ]
-  end
-
-  # The title is what makes the due-vs-estimate relationship legible rather than
-  # something the reader has to infer from two dates sitting next to each other.
-  defp estimated_date_title(true, %Date{} = target_date) do
-    gettext("Estimated completion — after the %{target_date} target",
-      target_date: format_date(target_date)
-    )
-  end
-
-  defp estimated_date_title(false, _target_date), do: gettext("Estimated completion")
 end
