@@ -24,7 +24,10 @@ same task that teaches it.
   limit cancelled both devices mid-suite. `mobile/ios/scripts/ui_test_shard.sh`
   deals the `*UITests.swift` suites out by their number of tests; a CI log
   sums each suite's seconds with `Test Case '-[StrideUITests.<Suite> ...]'
-  passed (n seconds)`. When a shard nears 45 minutes, raise the count in the
+  passed (n seconds)`. In run 46522128038 (2026-11-30) the iPad's runners
+  spent 14 to 27 minutes preparing the simulator and building, and its
+  second shard's UI tests ran 44 minutes without finishing, so the limit is
+  now 120 minutes. When a shard's tests near 60 minutes, raise the count in the
   `env` block and the matrix's `shard` list together; `repository_layout_test.exs`
   fails when they differ or a suite runs in no shard. A cancelled run hides the
   suites it never reached, so after one, run those on the 26.4 simulators too.

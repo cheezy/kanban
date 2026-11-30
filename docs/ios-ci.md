@@ -30,6 +30,12 @@ It runs six macOS jobs: an iPhone 17 and an iPad (A16), each in
    [ui_test_shard.sh](../mobile/ios/scripts/ui_test_shard.sh) deals out by
    suite.
 
+Each job may run 120 minutes. In run 46522128038 (2026-11-30) an iPad job
+spent 14 to 27 minutes preparing its simulator and building, and one shard's
+UI tests ran 44 minutes without finishing, so the earlier 60-minute limit
+cancelled two iPad shards. When a shard's tests near 60 minutes, raise
+`UI_TEST_SHARDS` and the matrix's `shard` list together rather than the limit.
+
 ## The simulator
 
 `prepare_simulator.sh "<device name>" <iOS version>` finds an available

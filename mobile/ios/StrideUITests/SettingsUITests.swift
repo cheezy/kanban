@@ -194,7 +194,8 @@ final class SettingsUITests: XCTestCase {
 
     // MARK: Helpers
 
-    /// Signs in through the stub and opens Settings from the avatar.
+    /// Signs in through the stub and opens Settings from the avatar, or on an
+    /// iPad from the sidebar's Settings row.
     @MainActor
     private func openSettings(
         locale: String = "en",
@@ -206,11 +207,37 @@ final class SettingsUITests: XCTestCase {
 
     @MainActor
     private func openSettings(in app: XCUIApplication, locale: String = "en") -> XCUIApplication {
-        let avatar = app.buttons[locale == "de" ? "Einstellungen" : "Settings"].firstMatch
-        XCTAssertTrue(avatar.waitForExistence(timeout: 30), "no Settings button")
-        avatar.tap()
+        let control = app.isPad
+            ? sidebarSettingsRow(in: app)
+            : app.buttons[locale == "de" ? "Einstellungen" : "Settings"].firstMatch
+        XCTAssertTrue(control.waitForExistence(timeout: 30), "no Settings button")
+        control.tap()
         XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "Settings did not open")
         return app
+    }
+
+    /// The iPad sidebar's Settings row, its last. At the largest text in
+    /// German the rows above it run past the screen's end, and the list has
+    /// not made the row yet, so this drags up the sidebar's own column until
+    /// the row can be hit; a drag down the middle would scroll the detail.
+    @MainActor
+    private func sidebarSettingsRow(in app: XCUIApplication) -> XCUIElement {
+        let row = app.buttons["sidebar-settings"]
+        let tab = app.buttons.matching(identifier: "sidebar-tab").firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 30), "no sidebar")
+
+        // Taken once: the first row leaves the list as the sidebar scrolls.
+        let x = tab.frame.midX
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<8 where !row.isHittable {
+            origin.withOffset(CGVector(dx: x, dy: app.frame.height * 0.75)).press(
+                forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: x, dy: app.frame.height * 0.3)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.3
+            )
+        }
+        return row
     }
 
     @MainActor

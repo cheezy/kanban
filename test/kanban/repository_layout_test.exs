@@ -283,6 +283,14 @@ defmodule Kanban.RepositoryLayoutTest do
       assert Enum.uniq(destinations) == [[~s("id=$SIM_UDID")]]
     end
 
+    # In run 46522128038 an iPad job spent up to 27 minutes preparing and
+    # building, and a shard's UI tests ran 44 minutes without finishing, so a
+    # 60-minute limit cancelled two shards that had no failing test.
+    test "ios.yml gives each test job 120 minutes" do
+      job = ".github/workflows/ios.yml" |> read!() |> job_body("test")
+      assert Regex.run(~r/^    timeout-minutes: (\d+)$/m, job, capture: :all_but_first) == ["120"]
+    end
+
     test "prepare_simulator.sh refuses a missing name or a version that is not one" do
       script = Path.join(@root, "mobile/ios/scripts/prepare_simulator.sh")
 

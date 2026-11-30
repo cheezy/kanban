@@ -129,6 +129,14 @@ same task that teaches it.
 - Upright, the Agents tab's columns fold the iPad's sidebar away, so a test
   that goes on to another tab calls `app.revealSidebar()` first, which taps
   the list's sidebar button once it can be hit and waits for a row (W2816).
+- On an iPad, Settings opens from the sidebar's last row (`sidebar-settings`),
+  not an avatar button. At the largest text in German the rows above it run
+  past the screen's end, so the list has not made the row yet and a wait for
+  it fails; `SettingsUITests.sidebarSettingsRow` drags up the sidebar's own
+  column, slowly, until the row can be hit. W2816 moved Settings into the
+  sidebar and left this to CI; the full suite on the iOS 26.4 iPad found it
+  (2026-11-30). A test that reaches any sidebar row at the largest text
+  needs the same.
 - `element.wait(for: \.value, toEqual: "1")` does not compile, because
   `value` is `Any?`; wait for a switch to turn on with an
   `XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"),

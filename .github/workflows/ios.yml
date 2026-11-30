@@ -95,8 +95,12 @@ jobs:
     runs-on: macos-26
     # A guard against a hung run. By 2026-11-29 the XCUITests alone ran past
     # the hour on one runner, so they are split into UI_TEST_SHARDS jobs per
-    # device; by the CI times of that day each job takes under 40 minutes.
-    timeout-minutes: 60
+    # device. In run 46522128038 (2026-11-30) an iPad job spent 14 to 27
+    # minutes preparing its simulator and building, and its UI tests ran 44
+    # minutes without finishing, so the hour cancelled two iPad shards. The
+    # limit leaves room for that; a shard whose tests near 60 minutes is a
+    # reason to raise UI_TEST_SHARDS, not this limit.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
