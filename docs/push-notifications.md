@@ -87,8 +87,9 @@ A recipient with in-app and email off but push on gets a hidden row
 
 1. checks the plan, for the recipient and for the board when there is one;
 2. checks the push switch; one turned off since the enqueue holds the push
-   with reason `:mode`. Then it checks quiet hours: a push due inside them is
-   held with reason `:quiet_hours` (see [Quiet hours](#quiet-hours) below);
+   with reason `:mode`. Then it checks quiet hours: a decision push due
+   inside them is held with reason `:quiet_hours`, and an update push waits
+   until they end (see [Quiet hours](#quiet-hours) below);
 3. for `review_requested`, `task_unclaimed`, `claim_expired` and
    `after_goal_failed`, checks that the decision is still open in
    `Kanban.Decisions`; one that is not holds the push with reason
@@ -160,10 +161,21 @@ the zone they set until they change it (`Kanban.Push.QuietHours`).
 - **Daylight saving.** A start or end the clock skips in spring resolves to
   the end of the gap. One the clock reads twice in autumn resolves to its
   first reading, so a period ends once and the repeated hour is outside it.
-- **Held, not dropped.** A push due inside quiet hours is held
-  (`reason: :quiet_hours`) and never sent later on its own, so the end of the
-  night is not a burst of pushes. The notification stays in Now. A push
-  switch turned off wins: that push is held with reason `:mode`.
+- **Decisions are held, not dropped.** A decision push (`review_requested`,
+  `task_unclaimed`, `claim_expired`, `after_goal_failed`) due inside quiet
+  hours is held (`reason: :quiet_hours`) and never sent later on its own, so
+  the end of the night is not a burst of decisions. The notification stays in
+  Now, and [the summary push](#the-summary-push) counts what still waits.
+- **Updates are sent afterwards.** An update push (`task_reviewed`,
+  `goal_completed`, `target_status_changed`, `mentioned`) due inside quiet
+  hours is not held. Its job is snoozed (Oban's `{:snooze, seconds}`) until
+  the quiet period ends, then runs every check again, so each one is sent
+  once quiet hours are over unless something since stops it: its switch
+  turned off, the plan or the board lost, or no device left. Quiet hours
+  moved later in the meantime snooze it again. Each is still one job per
+  notification, so it is sent at most once.
+- **A switch turned off wins.** That push is held with reason `:mode`, in or
+  out of quiet hours.
 
 ### The summary push
 

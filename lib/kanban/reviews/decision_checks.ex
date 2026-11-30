@@ -5,21 +5,25 @@ defmodule Kanban.Reviews.DecisionChecks do
   signed approval (`Kanban.Reviews.Approval`) and the request for changes
   (`Kanban.Reviews.RequestChanges`).
 
-  `decidable/4` runs checks 1 to 3, in this order, and stops at the first
-  that fails:
+  `decidable/5` runs checks 1 to 4, in this order, and stops at the first
+  that fails, so every decision route answers 404, then 403, then 400, then
+  409:
 
     1. **Access.** The task exists, is not archived, is on a board the person
        can see and they can write to it (the review write check). Anything
        else is `:not_found`, so no later answer reveals a task the person
        cannot review.
-    2. **State.** The review is still pending, and its `review_requested_at`
+    2. **Plan.** `:mobile_app`, for the person and then for the task's board:
+       `{:plan_required, :mobile_app}`. It comes before the body, so a
+       person whose plan does not include the app sees the upgrade answer
+       whatever they sent.
+    3. **Body.** A missing or malformed `review_requested_at`, or whatever
+       the caller's own `:body` check refuses, is `{:bad_request, message}`.
+    4. **State.** The review is still pending, and its `review_requested_at`
        matches the one sent: else `{:conflict, :already_decided, task}` or
-       `{:conflict, :resubmitted, task}` with the current task. A missing or
-       malformed `review_requested_at` is `{:bad_request, message}`.
-    3. **Plan.** `:mobile_app`, for the person and then for the task's board:
-       `{:plan_required, :mobile_app}`.
+       `{:conflict, :resubmitted, task}` with the current task.
 
-  `replayable/2` runs checks 1 and 3 alone, before a stored result is
+  `replayable/2` runs checks 1 and 2 alone, before a stored result is
   replayed for a retried request (`KanbanWeb.API.Me.Idempotent`), so a person
   who lost access or the plan since the first request is refused rather than
   answered from the store.
@@ -54,26 +58,39 @@ defmodule Kanban.Reviews.DecisionChecks do
   @type requested :: DateTime.t() | nil | :any
 
   @doc """
-  Checks 1 to 3 for task `task_id`. `mode` is `:required` when `params` must
+  Checks 1 to 4 for task `task_id`. `mode` is `:required` when `params` must
   carry `"review_requested_at"` (`nil` or `""` for a task without one), or
   `:optional` when it may be left out, which matches any stamp.
 
+  `opts` takes `:body`, a function of `params` that returns `:ok` or
+  `{:error, {:bad_request, message}}`, run in check 3 after
+  `review_requested_at`, for the rest of the caller's body.
+
   Returns `{:ok, pending_task, requested}` or `{:error, reason}`.
   """
-  @spec decidable(Scope.t(), integer(), map(), :required | :optional) ::
+  @spec decidable(Scope.t(), integer(), map(), :required | :optional, keyword()) ::
           {:ok, Task.t(), requested()} | {:error, term()}
-  def decidable(%Scope{} = scope, task_id, params, mode)
-      when is_map(params) and mode in [:required, :optional] do
-    with {:ok, task} <- fetch_decidable(scope, task_id),
-         {:ok, requested} <- requested_at(params, mode),
-         do: pending_and_planned(scope, task, requested)
+  def decidable(%Scope{} = scope, task_id, params, mode, opts \\ [])
+      when is_map(params) and mode in [:required, :optional] and is_list(opts) do
+    run_checks(scope, task_id, params, mode, opts)
   end
 
-  # Checks 2 and 3, on a task that passed check 1.
-  defp pending_and_planned(scope, task, requested) do
-    with {:ok, pending} <- check_state(scope, task, requested),
-         :ok <- check_plan(scope, pending),
+  defp run_checks(scope, task_id, params, mode, opts) do
+    with {:ok, task} <- fetch_decidable(scope, task_id),
+         :ok <- check_plan(scope, task),
+         {:ok, requested} <- check_body(params, mode, opts),
+         {:ok, pending} <- check_state(scope, task, requested),
          do: {:ok, pending, requested}
+  end
+
+  # --- 3. Body -------------------------------------------------------------------
+
+  defp check_body(params, mode, opts) do
+    body_check = Keyword.get(opts, :body, fn _params -> :ok end)
+
+    with {:ok, requested} <- requested_at(params, mode),
+         :ok <- body_check.(params),
+         do: {:ok, requested}
   end
 
   @doc """
@@ -81,7 +98,7 @@ defmodule Kanban.Reviews.DecisionChecks do
   still visible and decidable, `device` is still active (`:revoked`
   otherwise), the review is still pending with the stamp `requested`, and
   the person and the task's board still have the `:mobile_app` plan
-  (`{:plan_required, :mobile_app}` otherwise, as `decidable/4` answers).
+  (`{:plan_required, :mobile_app}` otherwise, as `decidable/5` answers).
 
   Returns `{:ok, fresh_task}` or `{:error, reason}`.
   """
@@ -114,11 +131,11 @@ defmodule Kanban.Reviews.DecisionChecks do
   def same_stamp?(_stored, _requested), do: false
 
   @doc """
-  Checks 1 and 3 alone, for replaying a stored decision: the person can still
+  Checks 1 and 2 alone, for replaying a stored decision: the person can still
   review task `task_id` and still has the `:mobile_app` plan. The state check
   is left out, since the stored decision is what decided the review.
 
-  Returns `:ok` or `{:error, reason}`, as `decidable/4` does.
+  Returns `:ok` or `{:error, reason}`, as `decidable/5` does.
   """
   @spec replayable(Scope.t(), integer()) :: :ok | {:error, term()}
   def replayable(%Scope{} = scope, task_id) do
@@ -147,8 +164,6 @@ defmodule Kanban.Reviews.DecisionChecks do
 
   defp authorize(_task, _user), do: {:error, :not_found}
 
-  # --- 2. State ------------------------------------------------------------------
-
   # `:any` means the caller sent none, so the challenge binds the task's own.
   defp requested_at(params, mode) do
     case Map.fetch(params, "review_requested_at") do
@@ -167,6 +182,8 @@ defmodule Kanban.Reviews.DecisionChecks do
     end
   end
 
+  # --- 4. State ------------------------------------------------------------------
+
   defp check_state(scope, %Task{} = task, requested) do
     case Reviews.get_pending_review(scope, task.id) do
       {:ok, pending} -> match_requested(Repo.preload(pending, :reviewed_by), requested)
@@ -182,7 +199,7 @@ defmodule Kanban.Reviews.DecisionChecks do
       else: {:error, {:conflict, :resubmitted, pending}}
   end
 
-  # --- 3. Plan -------------------------------------------------------------------
+  # --- 2. Plan -------------------------------------------------------------------
 
   defp check_plan(user_or_scope, %Task{column: %{board: board}}) do
     with :ok <- Plans.check_user(user_or_scope, :mobile_app, surface: :controller) do

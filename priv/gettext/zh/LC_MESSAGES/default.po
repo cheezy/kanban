@@ -17531,3 +17531,9 @@ msgstr "将此交付目标从其项目集中移除？"
 #, elixir-autogen, elixir-format
 msgid "Target removed from its program"
 msgstr "已将交付目标从其项目集中移除"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Device push notifications moved to another install"
+msgstr "设备的推送通知已转移到另一个安装"

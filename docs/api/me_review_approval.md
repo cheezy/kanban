@@ -26,22 +26,29 @@ A device access token, sent as `Authorization: Bearer <token>`, exactly as for
 
 ## The checks, in order
 
-Both routes run these checks in this order and answer with the first that
-fails. The challenge runs checks 1 to 4, so a phone learns that a change is too
-large before it asks for a biometric, and then checks the
+Both routes, and [request changes](me_review_request_changes.md#the-checks-in-order),
+run these checks in this order and answer with the first that fails, so all
+three answer `404`, then `403`, then `400`, then `409`, then `422`. The
+challenge runs checks 1 to 5, so a phone learns that a change is too large
+before it asks for a biometric, and then compares the
 [`review_fingerprint`](#post-apimereviewstask_idapproval_challenge) it was
-sent; the approval runs all five.
+sent with the task's; the approval runs all six.
 
 | # | Check | Refusal |
 |---|---|---|
 | 1 | The person can review the task: it exists, is not archived and is on a board they can **write** to | `404 {"error": "Not Found"}` |
-| 2 | The review is still pending, and its `review_requested_at` matches the one sent | `409 already_decided` or `409 resubmitted`, with the review's current state |
-| 3 | The plan: `mobile_app`, for the person and then the task's board | `403 plan_required` |
-| 4 | The large-change guard, for the device's class | `422 too_large_for_phone` on a phone |
-| 5 | The signature: a nonce and a signature are sent, the nonce was issued to this device for this review and is unused and unexpired, and the signature verifies against the device's approval public key | `422 signature_rejected` with a `reason` |
+| 2 | The plan: `mobile_app`, for the person and then the task's board | `403 plan_required` |
+| 3 | The body: a well-formed `review_requested_at` (on the approval), and a well-formed `review_fingerprint` (on the challenge) | `400 {"error": "Bad Request", "message": "..."}` |
+| 4 | The review is still pending, and its `review_requested_at` matches the one sent | `409 already_decided` or `409 resubmitted`, with the review's current state |
+| 5 | The large-change guard, for the device's class | `422 too_large_for_phone` on a phone |
+| 6 | The signature: a nonce and a signature are sent, the nonce was issued to this device for this review and is unused and unexpired, and the signature verifies against the device's approval public key | `422 signature_rejected` with a `reason` |
 
-The access check runs first, so a `409` body, a `403` or a `422` only ever goes
-to someone who may review the task. A task they cannot see, can only read, or
+The access check runs first, so a `403`, a `400`, a `409` body or a `422` only
+ever goes to someone who may review the task. The plan check runs next, so a
+person whose plan, or whose board's plan, does not include the app gets the
+`403 plan_required` upgrade answer for any task they may review, whatever the
+body and whatever the review's state, as on
+[GET /api/me/reviews/:task_id](me_reviews.md#plans). A task they cannot see, can only read, or
 an id that is not one all answer the same `404`, as for
 [GET /api/me/reviews/:task_id](me_reviews.md#who-can-see-a-review).
 

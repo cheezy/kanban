@@ -22,27 +22,30 @@ defmodule Kanban.Reviews.Approval do
   ## The checks, in order
 
   `approve/6` runs these checks in this order and stops at the first that
-  fails; `issue_challenge/5` runs the first four, so a phone learns that a
-  change is too large before it asks for a biometric, and then checks the
-  `review_fingerprint` it was sent: missing or malformed is
-  `{:bad_request, message}`, and one that does not match the task's is
-  `{:conflict, :edited, task}`. Checks 1 to 3 are
-  `Kanban.Reviews.DecisionChecks.decidable/4`, which the request for changes
-  (`Kanban.Reviews.RequestChanges`) runs too:
+  fails; `issue_challenge/5` runs the first five, so a phone learns that a
+  change is too large before it asks for a biometric, and then compares the
+  `review_fingerprint` it was sent with the task's: one that does not match
+  is `{:conflict, :edited, task}`. Checks 1 to 4 are
+  `Kanban.Reviews.DecisionChecks.decidable/5`, which the request for changes
+  (`Kanban.Reviews.RequestChanges`) runs too, so all three routes answer
+  404, then 403, then 400, then 409:
 
     1. **Access.** The task exists, is not archived, is on a board the person
        can see and they can write to it (the review write check). Anything
        else is `:not_found`, so no later answer reveals a task the person
        cannot review.
-    2. **State.** The review is still pending, and its `review_requested_at`
+    2. **Plan.** `:mobile_app`, for the person and then for the task's board:
+       `{:plan_required, :mobile_app}`.
+    3. **Body.** A missing or malformed `review_requested_at`, and for the
+       challenge a missing or malformed `review_fingerprint`:
+       `{:bad_request, message}`.
+    4. **State.** The review is still pending, and its `review_requested_at`
        matches the one sent: else `{:conflict, :already_decided, task}` or
        `{:conflict, :resubmitted, task}` with the current task.
-    3. **Plan.** `:mobile_app`, for the person and then for the task's board:
-       `{:plan_required, :mobile_app}`.
-    4. **Large-change guard.** `Kanban.Reviews.MobileGuard.check/2` for the
+    5. **Large-change guard.** `Kanban.Reviews.MobileGuard.check/2` for the
        device's class: `{:too_large_for_phone, size}` for a phone above the
        limit, emitting `[:kanban, :review, :phone_approval_refused]`.
-    5. **Signature.** A nonce and a signature are present
+    6. **Signature.** A nonce and a signature are present
        (`:missing`); the nonce was issued to this device for this task, this
        `review_requested_at` and this submission, with the task fields the
        review screen shows, the description and the status of each section
@@ -54,8 +57,8 @@ defmodule Kanban.Reviews.Approval do
        `{:signature_rejected, reason}`, writes `:approval_signature_rejected`
        and emits `[:kanban, :review, :approval_signature_rejected]`, with the
        reason only: never the nonce or the signature. A nonce found used
-       because the approval it signed committed after check 2 ran is a retry
-       racing that commit, not a rejection: it answers the state check 2
+       because the approval it signed committed after check 4 ran is a retry
+       racing that commit, not a rejection: it answers the state check 4
        finds now (`{:conflict, :already_decided, task}`) and records nothing.
 
   ## Committing
@@ -146,12 +149,12 @@ defmodule Kanban.Reviews.Approval do
 
   @doc """
   Issues an approval nonce on `device` for task `task_id`, after checks 1 to
-  4. `params` may carry `"review_requested_at"`: when it is present and does
+  5. `params` may carry `"review_requested_at"`: when it is present and does
   not match the task's, the answer is `{:conflict, :resubmitted, task}`.
 
   `params` must carry `"review_fingerprint"`, the value the review detail
-  returned: missing or malformed is `{:bad_request, message}`, and one that
-  does not match the task's fingerprint now is `{:conflict, :edited, task}`,
+  returned: missing or malformed is `{:bad_request, message}`, in check 3,
+  and one that does not match the task's fingerprint now is `{:conflict, :edited, task}`,
   so the nonce is bound to what the reviewer was shown, not to an edit made
   after the screen loaded.
 
@@ -164,34 +167,42 @@ defmodule Kanban.Reviews.Approval do
 
   def issue_challenge(%Scope{} = scope, %Device{} = device, task_id, params, now)
       when is_map(params) do
-    with {:ok, pending, _requested} <-
-           decidable_pending(scope, device, task_id, params, :optional),
+    with {:ok, pending} <- challengeable(scope, device, task_id, params),
          :ok <- check_shown(pending, params),
          {:ok, challenge} <- insert_challenge(device, pending, now) do
       {:ok, challenge, pending}
     end
   end
 
-  # The fingerprint the review screen was rendered with must be the task's
-  # now. It is not a secret (the review detail returns it), so a plain
-  # comparison is enough.
-  defp check_shown(%Task{} = task, %{"review_fingerprint" => shown}) do
-    cond do
-      not ApprovalChallenge.valid_fingerprint?(shown) ->
-        {:error, {:bad_request, @fingerprint_message}}
-
-      shown == ApprovalChallenge.review_fingerprint(task) ->
-        :ok
-
-      true ->
-        {:error, {:conflict, :edited, task}}
-    end
+  # Checks 1 to 5 for the challenge, whose body is the fingerprint.
+  defp challengeable(scope, device, task_id, params) do
+    with {:ok, pending, _requested} <-
+           decidable_pending(scope, device, task_id, params, :optional,
+             body: &fingerprint_shape/1
+           ),
+         do: {:ok, pending}
   end
 
-  defp check_shown(_task, _params), do: {:error, {:bad_request, @fingerprint_message}}
+  # Check 3, for the challenge: the fingerprint is there and well formed.
+  defp fingerprint_shape(%{"review_fingerprint" => shown}) do
+    if ApprovalChallenge.valid_fingerprint?(shown),
+      do: :ok,
+      else: {:error, {:bad_request, @fingerprint_message}}
+  end
+
+  defp fingerprint_shape(_params), do: {:error, {:bad_request, @fingerprint_message}}
+
+  # The fingerprint the review screen was rendered with, well formed by
+  # check 3, must be the task's now. It is not a secret (the review detail
+  # returns it), so a plain comparison is enough.
+  defp check_shown(%Task{} = task, %{"review_fingerprint" => shown}) do
+    if shown == ApprovalChallenge.review_fingerprint(task),
+      do: :ok,
+      else: {:error, {:conflict, :edited, task}}
+  end
 
   @doc """
-  Approves task `task_id` on `device` once all five checks pass (see the
+  Approves task `task_id` on `device` once all six checks pass (see the
   moduledoc). `params` holds `"review_requested_at"` (required, `nil` for a
   task without one), `"nonce"` and `"signature"`.
 
@@ -237,16 +248,17 @@ defmodule Kanban.Reviews.Approval do
     end
   end
 
-  # Checks 1 to 4, shared by the challenge and the approval: 1 to 3 are
-  # Kanban.Reviews.DecisionChecks.decidable/4.
-  defp decidable_pending(scope, device, task_id, params, mode) do
-    with {:ok, pending, requested} <- DecisionChecks.decidable(scope, task_id, params, mode),
+  # Checks 1 to 5, shared by the challenge and the approval: 1 to 4 are
+  # Kanban.Reviews.DecisionChecks.decidable/5.
+  defp decidable_pending(scope, device, task_id, params, mode, opts \\ []) do
+    with {:ok, pending, requested} <-
+           DecisionChecks.decidable(scope, task_id, params, mode, opts),
          :ok <- check_guard(pending, device) do
       {:ok, pending, requested}
     end
   end
 
-  # --- 4. Large-change guard -----------------------------------------------------
+  # --- 5. Large-change guard -----------------------------------------------------
 
   defp check_guard(%Task{} = task, %Device{device_class: device_class}) do
     size = MobileGuard.size(task)
@@ -266,7 +278,7 @@ defmodule Kanban.Reviews.Approval do
     end
   end
 
-  # --- 5. Signature --------------------------------------------------------------
+  # --- 6. Signature --------------------------------------------------------------
 
   defp approve_pending(scope, device, pending, requested, params, {now, _idempotency} = at) do
     with {:ok, challenge} <- signed_challenge(scope, device, pending, params, now),

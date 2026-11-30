@@ -67,6 +67,7 @@ person's language.
         "target_count": 2,
         "completed": 9,
         "total": 31,
+        "archived_at": null,
         "owner": true
       }
     ]
@@ -96,6 +97,8 @@ strip still shows it ([Plans](#plans)).
   goals or the targets themselves.
 - `target_count` is the number of member targets (with a goal on a board the
   plan unlocks).
+- `archived_at` is when the program was archived, or `null` while it is
+  live, so the app can mark an archived one.
 - `owner` is `true` when the person owns the program. Only the owner can open
   it with `GET /api/me/programs/:id`; everyone else reaches its targets
   through the [Targets list](me_targets.md).
@@ -120,6 +123,7 @@ strip still shows it ([Plans](#plans)).
       "target_count": 2,
       "completed": 9,
       "total": 31,
+      "archived_at": null,
       "owner": true
     },
     "targets": [
@@ -132,6 +136,7 @@ strip still shows it ([Plans](#plans)).
         "goal_count": 5,
         "completed": 6,
         "total": 20,
+        "archived_at": null,
         "owner": true
       },
       {
@@ -143,6 +148,7 @@ strip still shows it ([Plans](#plans)).
         "goal_count": 2,
         "completed": 3,
         "total": 11,
+        "archived_at": null,
         "owner": false
       }
     ]
@@ -167,7 +173,8 @@ someone else, the old owner's next read is a `404`.
   [Targets list](me_targets.md#a-target-row): its status, estimate, goal
   count, task counts and `owner`. Open an owned one with
   `GET /api/me/targets/:id`.
-- An archived program the person owns still answers `200`, as
+- An archived program the person owns still answers `200`, with its
+  `archived_at` set, as
   `/programs/:id` still shows it, and so does an owned program with no member
   target the person can see, with an empty `targets` array.
 

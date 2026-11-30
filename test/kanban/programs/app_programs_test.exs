@@ -72,7 +72,7 @@ defmodule Kanban.Programs.AppProgramsTest do
 
       # The JSON field names the row renders to are the documented contract.
       assert row |> ProgramJSON.program() |> Map.keys() |> Enum.sort() ==
-               ~w(completed estimated_completion_date id name owner status target_count target_date total)a
+               ~w(archived_at completed estimated_completion_date id name owner status target_count target_date total)a
 
       assert %{program: %{id: id}, target_count: 2, completed: 1, total: 2, owner: true} = row
       assert id == mine.id

@@ -4,9 +4,10 @@ defmodule Kanban.Reviews.RequestChanges do
   (docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md §7.5):
   `POST /api/me/reviews/:task_id/request_changes`.
 
-  It runs checks 1 to 3 of the approval, in the same order
-  (`Kanban.Reviews.DecisionChecks.decidable/4`: access, the review still
-  pending with the `review_requested_at` sent, and the `:mobile_app` plan),
+  It runs checks 1 to 4 of the approval, in the same order
+  (`Kanban.Reviews.DecisionChecks.decidable/5`: access, the `:mobile_app`
+  plan, a well-formed `review_requested_at`, and the review still pending
+  with the `review_requested_at` sent),
   and then calls `Kanban.Reviews.request_changes_review/3` with the notes,
   the device's platform as `via` and the device, which writes the
   `:review_changes_requested` audit event. There is no signature and no

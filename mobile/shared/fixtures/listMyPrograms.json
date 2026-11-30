@@ -10,6 +10,7 @@
         "target_count": 2,
         "completed": 9,
         "total": 31,
+        "archived_at": null,
         "owner": true
       },
       {
@@ -21,6 +22,7 @@
         "target_count": 1,
         "completed": 6,
         "total": 18,
+        "archived_at": null,
         "owner": false
       }
     ]

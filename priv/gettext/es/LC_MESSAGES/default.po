@@ -17623,3 +17623,9 @@ msgstr "¿Quitar esta meta de su programa?"
 #, elixir-autogen, elixir-format
 msgid "Target removed from its program"
 msgstr "Meta quitada de su programa"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Device push notifications moved to another install"
+msgstr "Notificaciones push del dispositivo trasladadas a otra instalación"

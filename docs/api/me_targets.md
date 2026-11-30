@@ -65,6 +65,7 @@ person's language.
         "goal_count": 5,
         "completed": 6,
         "total": 20,
+        "archived_at": null,
         "owner": true
       }
     ]
@@ -87,6 +88,8 @@ are left out; they stay on the web.
 - `completed` and `total` count the member goals' child tasks, never the
   goals themselves, as the boards strip counts them.
 - `goal_count` is the number of member goals (on boards the plan unlocks).
+- `archived_at` is when the target was archived, or `null` while it is
+  live, so the app can mark an archived one.
 - `owner` is `true` when the person owns the target. Only the owner can open
   it with `GET /api/me/targets/:id`; everyone else reaches its goals through
   the [Goals list](me_goals.md).
@@ -111,6 +114,7 @@ are left out; they stay on the web.
       "goal_count": 1,
       "completed": 6,
       "total": 20,
+      "archived_at": null,
       "owner": true
     },
     "goals": [
@@ -159,7 +163,8 @@ owner's next read is a `404`.
   pending reviews and whether its `after_goal` hook failed.
 - An owned target the web lists nowhere else (archived, or with no member
   goal the person can see) still answers `200`: its status and estimate come
-  from its own progress, and it has no stalled goals.
+  from its own progress, and it has no stalled goals. An archived one carries
+  its `archived_at`.
 
 ### Risk
 

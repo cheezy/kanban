@@ -12,6 +12,8 @@ defmodule KanbanWeb.API.Me.ProgramJSON do
   `status` is an enum (`on_track`, `at_risk`, `missed`, `complete`), never
   translated text, so the app draws its own words. A member target row is
   the app's Targets list row (`KanbanWeb.API.Me.TargetJSON.target/1`).
+  `archived_at` is `nil` for a live program, so the app can tell an archived
+  one it owns apart.
   """
 
   alias KanbanWeb.API.Me.TargetJSON
@@ -40,7 +42,8 @@ defmodule KanbanWeb.API.Me.ProgramJSON do
       target_count: row.target_count,
       completed: row.completed,
       total: row.total,
-      owner: row.owner
+      owner: row.owner,
+      archived_at: program.archived_at
     }
   end
 end

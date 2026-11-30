@@ -132,7 +132,7 @@ defmodule Kanban.Decisions.Sources do
   end
 
   # Approval and change requests are refused for read-only members by
-  # `Kanban.Reviews.DecisionChecks.decidable/4` (app) and by the write check
+  # `Kanban.Reviews.DecisionChecks.decidable/5` (app) and by the write check
   # in `Kanban.Reviews.ReviewCommit` (web), so only offer them where both
   # would pass. Archived tasks never reach here: the pending-review query
   # leaves them out. Approval is also refused on a phone for a change

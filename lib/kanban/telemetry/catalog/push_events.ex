@@ -15,7 +15,8 @@ defmodule Kanban.Telemetry.Catalog.PushEvents do
   `sent`, `failed` and `held` are emitted by `Kanban.Push.PushWorker`
   (W2771): `sent` once per device a push service accepted, `failed` once per
   device it did not, and `held` once per job held at send time (`:mode`,
-  `:quiet_hours` or `:resolved`). They carry the `platform` (`:ios` or
+  `:quiet_hours` or `:resolved`; an update push due in quiet hours is not
+  held but waits for them to end). They carry the `platform` (`:ios` or
   `:android`, not on `held`), the notification's `event_type` and, on
   `failed` and `held`, a bounded `reason`, which is their only tag. They
   never carry a push token, a title, a body, a target name, a user or a
@@ -79,7 +80,7 @@ defmodule Kanban.Telemetry.Catalog.PushEvents do
       measurements: [:count],
       metadata: [:event_type, :reason],
       description:
-        "A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held it) or :resolved (the decision was no longer open).",
+        "A notification push was held at send time and not sent. reason is :mode (the push switch was turned off), :quiet_hours (the recipient's quiet hours held a decision push; an update push waits for them to end and emits nothing until it is sent) or :resolved (the decision was no longer open).",
       legacy: false,
       metrics: [counter: :count],
       persist: false,

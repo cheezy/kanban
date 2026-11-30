@@ -99,20 +99,24 @@ cleared from the other device and set on this one. Two of the person's devices
 registering the same token at the same moment are handled one after the other:
 both answer `200`, and the device that registered last holds the token.
 
-A token another person's device holds never moves. Signing a device out or
-revoking it clears its push token, and so does a refresh the server refuses
-([refresh refusals](post_oauth_token.md)), so a signed-in device of someone else that
-still holds it means the request is not from that install. The request answers
-`422 {"errors": {"push_token": ["has already been taken"]}}` and changes
-nothing, so nobody can take another person's pushes or send their own to that
-person's phone.
+The install that registers a token last gets it, even when another person's
+device holds it. APNs and FCM issue a token to one app install, so the install
+registering it is the one that holds it now, and the other device is one that
+install was signed in as before: a phone handed to someone else without
+signing out, or reset and set up again. Otherwise the first person's pushes,
+with their task titles, would keep reaching a phone they no longer hold. The
+request answers `200`, the other device keeps its sign-in but its push token
+is cleared, so it gets no more pushes, and a `device_push_token_moved` event
+is written to the other person's audit log with their device, never with who
+took the token. That person can sign in on their own phone again to register
+its token.
 
 Errors:
 
 - `422` when a field is invalid: an unknown `push_environment`, a time zone the
   tz database does not know exactly as sent, a malformed locale, a value that
   is too long, one carrying a character that cannot be stored, such as a NUL
-  byte, or a push token another person's device holds. The body is `{"errors": {"<field>": ["<message>"]}}`. It never
+  byte. The body is `{"errors": {"<field>": ["<message>"]}}`. It never
   echoes the value sent.
 - `401 {"error": "Invalid access token"}` when the device was revoked while the
   request was in flight. That is the same response a revoked device's token

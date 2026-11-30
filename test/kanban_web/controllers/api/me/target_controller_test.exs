@@ -150,6 +150,7 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
                "goal_count" => 2,
                "completed" => 1,
                "total" => 3,
+               "archived_at" => nil,
                "owner" => true
              }
 
@@ -354,6 +355,22 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
                  "risk" => nil
                }
              } = ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
+    end
+
+    test "a live target carries a null archived_at and an archived one its time", ctx do
+      target = delivery_target_fixture(ctx.user)
+      path = "/api/me/targets/#{target.id}"
+
+      assert %{"data" => %{"target" => %{"archived_at" => nil}}} =
+               ctx.phone |> api_get(path) |> json_response(200)
+
+      archived_at = DateTime.utc_now()
+      target |> Ecto.Changeset.change(archived_at: archived_at) |> Repo.update!()
+
+      assert %{"data" => %{"target" => %{"archived_at" => stamp, "owner" => true}}} =
+               ctx.phone |> api_get(path) |> json_response(200)
+
+      assert {:ok, ^archived_at, 0} = DateTime.from_iso8601(stamp)
     end
 
     test "a free person gets plan_required before the target is looked up", ctx do

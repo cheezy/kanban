@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Updates to the demo page.**
 - **Viewers can open a target's page.** Someone who can access every board a target's goals are on can now open its page read-only, without the owner's edit and archive controls.
 - **The Blog link left the site header.** The header and the mobile menu no longer link to the external blog.
+- **Updates held in quiet hours arrive when they end.** A mention, a review of your task, a finished goal or a target's status change that came in during quiet hours used to be dropped. Each is now sent once quiet hours end. Decisions waiting on you still wait for the morning summary.
+- **A phone's notifications follow the account signed in last.** When a second account signs in to the Stride app on a phone the first never signed out of, the phone's notifications now go to the second account, and the first account's device stops receiving them. The first account's audit log records that its notifications moved to another install.
+- **A locked plan's decisions say why.** Approving or requesting changes on a review whose board your plan no longer covers now answers that the plan is required, as opening the review does, instead of Not found. A review you cannot see still answers Not found.
+- **Review decisions check in one order.** Asking to approve, approving and requesting changes now check, in this order, that you can see the task, that your plan covers it, that the request is well formed, that the review is still waiting, and then the notes.
+- **The app API says when a target or program was archived.** Target and program responses carry `archived_at`, empty while they are live, so the app can mark an archived one.
 
 ### Fixed
 

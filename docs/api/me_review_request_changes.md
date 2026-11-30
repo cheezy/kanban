@@ -55,15 +55,17 @@ A device access token, sent as `Authorization: Bearer <token>`, exactly as for
 
 ## The checks, in order
 
-The route runs checks 1 to 3 of
+The route runs checks 1 to 4 of
 [the approval](me_review_approval.md#the-checks-in-order), in the same order,
-and answers with the first that fails:
+then the notes, and answers with the first that fails:
 
 | # | Check | Refusal |
 |---|---|---|
 | 1 | The person can review the task: it exists, is not archived and is on a board they can **write** to | `404 {"error": "Not Found"}` |
-| 2 | The review is still pending, and its `review_requested_at` matches the one sent | `409 already_decided` or `409 resubmitted`, with the review's current state |
-| 3 | The plan: `mobile_app`, for the person and then the task's board | `403 plan_required` |
+| 2 | The plan: `mobile_app`, for the person and then the task's board | `403 plan_required` |
+| 3 | The body: a well-formed `review_requested_at` | `400 {"error": "Bad Request", "message": "..."}` |
+| 4 | The review is still pending, and its `review_requested_at` matches the one sent | `409 already_decided` or `409 resubmitted`, with the review's current state |
+| 5 | The notes | `422`, as in [Errors](#errors) |
 
 `review_requested_at` is stored to the second, and each new review round on a
 task is stamped later than the one before it, even when it starts in the same
@@ -71,8 +73,9 @@ second. So a request sent from a screen that still shows an earlier round
 always answers `409 resubmitted` and never decides work its sender has not
 seen.
 
-Missing or blank notes are checked only after these, so a `422` only ever
-goes to someone who may review the task. There is **no large-change guard**:
+So a person whose plan does not include the app gets `403 plan_required` for
+a task they may review whatever they sent, and a `422` only ever goes to
+someone who may review the task and has the plan. There is **no large-change guard**:
 a phone may ask for changes on a change of any size, as
 [GET /api/me/reviews/:task_id](me_reviews.md) promises.
 

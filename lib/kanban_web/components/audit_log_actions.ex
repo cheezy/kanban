@@ -192,6 +192,9 @@ defmodule KanbanWeb.AuditLogActions do
 
   def action_label("device_revoked"), do: pgettext("audit action", "Device revoked")
 
+  def action_label("device_push_token_moved"),
+    do: pgettext("audit action", "Device push notifications moved to another install")
+
   def action_label("feature_flag_enabled"),
     do: pgettext("audit action", "Feature flag turned on")
 

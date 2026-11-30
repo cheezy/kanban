@@ -872,7 +872,7 @@ The web review could use the same highlighter later. That's a separate task, not
   - **"Decisions only"** turns on the four decision events and turns off the four updates.
   - **"Every event"** turns on all eight.
 - **Two time zones, two jobs.** Quiet hours use only `user_push_settings.time_zone`. A device's own `time_zone` (`user_devices`, [§8](#8-database-changes)) is used only to anchor target status for that device ([§6.16](#616-targets-status-at-a-glance)).
-- **Quiet hours.** Pushes are held. When quiet hours end, the person gets **one** summary push if anything is still waiting, for example "3 things waited overnight", rather than a burst. A small Oban cron job (every 15 minutes) sends the summaries. Held pushes are never dropped ([decision 5](#24-decisions-needed), decided).
+- **Quiet hours.** Decision pushes are held. When quiet hours end, the person gets **one** summary push if anything is still waiting, for example "3 things waited overnight", rather than a burst. Update pushes due inside quiet hours are sent one by one once they end (decided 2026-11-30). A small Oban cron job (every 15 minutes) sends the summaries. Held pushes are never dropped ([decision 5](#24-decisions-needed), decided).
 - **The endpoints:** `GET/PUT /api/me/notification_settings`, which read and write the mode, the eight switches, quiet hours and the time zone. The web preferences page `/users/notifications` (`router.ex:425`) gets a Push column and the quiet-hours setting, so the two never disagree.
 
 ### 7.10 Boards, tasks, agents and capture

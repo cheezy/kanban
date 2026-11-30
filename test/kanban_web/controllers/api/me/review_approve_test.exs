@@ -805,7 +805,8 @@ defmodule KanbanWeb.API.Me.ReviewApproveRateLimitTest do
 
     # Two requests of either kind use the device's limit; the task is not
     # pending review, so each is refused without a challenge being issued.
-    assert ctx.phone |> post_json(challenge) |> json_response(409)
+    shown = %{"review_fingerprint" => String.duplicate("0", 64)}
+    assert ctx.phone |> post_json(challenge, shown) |> json_response(409)
     assert ctx.phone |> post_json(approve, %{"review_requested_at" => nil}) |> json_response(409)
 
     for path <- [challenge, approve] do
@@ -821,7 +822,7 @@ defmodule KanbanWeb.API.Me.ReviewApproveRateLimitTest do
     end
 
     # Another device of the same person is not affected.
-    assert ctx.tablet |> post_json(challenge) |> json_response(409)
+    assert ctx.tablet |> post_json(challenge, shown) |> json_response(409)
     assert Repo.aggregate(ApprovalChallenge, :count) == 0
   end
 end

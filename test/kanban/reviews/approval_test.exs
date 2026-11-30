@@ -220,7 +220,22 @@ defmodule Kanban.Reviews.ApprovalTest do
       assert {:error, :not_found} =
                Approval.approve(ctx.scope, ctx.phone, read_only.id, no_signature)
 
-      # 2. State beats the plan, the guard and the signature.
+      # 2. The plan beats the body, the state, the guard and the signature.
+      for params <- [no_signature, %{}, %{"review_requested_at" => "yesterday"}] do
+        assert {:error, {:plan_required, :mobile_app}} =
+                 Approval.approve(ctx.scope, ctx.phone, decided.id, params)
+      end
+
+      workspace = org_workspace_fixture(organization)
+      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
+
+      # 3. A missing or malformed review_requested_at beats the state.
+      for bad <- [%{}, %{"review_requested_at" => "yesterday"}, %{"review_requested_at" => 5}] do
+        assert {:error, {:bad_request, _message}} =
+                 Approval.approve(ctx.scope, ctx.phone, decided.id, bad)
+      end
+
+      # 4. State beats the guard and the signature.
       assert {:error, {:conflict, :already_decided, %{id: id}}} =
                Approval.approve(ctx.scope, ctx.phone, decided.id, no_signature)
 
@@ -231,20 +246,7 @@ defmodule Kanban.Reviews.ApprovalTest do
                  "review_requested_at" => "2026-11-18T09:31:00Z"
                })
 
-      # A missing or malformed review_requested_at is a bad request after access.
-      for bad <- [%{}, %{"review_requested_at" => "yesterday"}, %{"review_requested_at" => 5}] do
-        assert {:error, {:bad_request, _message}} =
-                 Approval.approve(ctx.scope, ctx.phone, large.id, bad)
-      end
-
-      # 3. The plan beats the guard and the signature.
-      assert {:error, {:plan_required, :mobile_app}} =
-               Approval.approve(ctx.scope, ctx.phone, large.id, no_signature)
-
-      workspace = org_workspace_fixture(organization)
-      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
-
-      # 4. The guard beats the signature.
+      # 5. The guard beats the signature.
       assert {:error, {:too_large_for_phone, %{files: 11}}} =
                Approval.approve(ctx.scope, ctx.phone, large.id, no_signature)
 
@@ -257,16 +259,31 @@ defmodule Kanban.Reviews.ApprovalTest do
       assert [%{metadata: %{"reason" => "missing"}}] = rejected_rows()
     end
 
-    test "a challenge runs checks 1 to 4 and binds the task's own stamp", ctx do
+    test "a challenge runs checks 1 to 5 and binds the task's own stamp", ctx do
       large = pending_task!(ctx.review, large_change())
 
+      # 3. A missing or malformed fingerprint is a bad request before the
+      # state and the guard.
+      for bad <- [%{}, %{"review_fingerprint" => "nope"}] do
+        assert {:error, {:bad_request, _message}} =
+                 Approval.issue_challenge(
+                   ctx.scope,
+                   ctx.phone,
+                   large.id,
+                   Map.put(bad, "review_requested_at", "2026-11-18T09:31:00Z")
+                 )
+      end
+
       assert {:error, {:too_large_for_phone, _size}} =
-               Approval.issue_challenge(ctx.scope, ctx.phone, large.id, %{})
+               Approval.issue_challenge(ctx.scope, ctx.phone, large.id, shown(large))
 
       assert {:error, {:conflict, :resubmitted, _task}} =
-               Approval.issue_challenge(ctx.scope, ctx.phone, large.id, %{
-                 "review_requested_at" => "2026-11-18T09:31:00Z"
-               })
+               Approval.issue_challenge(
+                 ctx.scope,
+                 ctx.phone,
+                 large.id,
+                 Map.put(shown(large), "review_requested_at", "2026-11-18T09:31:00Z")
+               )
 
       assert {:error, :not_found} = Approval.issue_challenge(ctx.scope, ctx.phone, -1, %{})
       assert Repo.aggregate(ApprovalChallenge, :count) == 0

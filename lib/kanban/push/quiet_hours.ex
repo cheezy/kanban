@@ -69,6 +69,20 @@ defmodule Kanban.Push.QuietHours do
   end
 
   @doc """
+  The end of the quiet period `now` is inside, in UTC and to the second, or
+  `nil` when `now` is outside quiet hours. The end itself is outside the
+  period, so a push held until then is no longer inside quiet hours.
+  """
+  @spec current_end(settings(), DateTime.t()) :: DateTime.t() | nil
+  def current_end(settings, %DateTime{} = now) do
+    settings
+    |> periods(now)
+    |> Enum.find_value(fn {start, stop} ->
+      if on_or_after?(now, start) and before?(now, stop), do: stop
+    end)
+  end
+
+  @doc """
   The end of the latest quiet period that ended at or before `now`, in UTC
   and to the second, or `nil` when `settings` hold nothing.
   """

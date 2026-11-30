@@ -24,6 +24,7 @@ defmodule Kanban.Push.PushWorkerTest do
   alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Notifications
+  alias Kanban.Notifications.PushSettings
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Push.APNs
   alias Kanban.Push.APNsMock
@@ -604,6 +605,70 @@ defmodule Kanban.Push.PushWorkerTest do
       assert :ok = perform(n)
       assert_received {:telemetry_event, @held, _, %{reason: :mode}}
     end
+
+    test "an update push due inside quiet hours waits until they end", ctx do
+      ios_device!(ctx)
+      n = notify_target_update!(ctx)
+      quiet_around_now!(ctx.owner, "Europe/London")
+
+      assert {:snooze, seconds} = perform(n)
+      # The period ends an hour from now, to the second.
+      assert seconds in 3598..3600
+      refute_received {:telemetry_event, @held, _, _}
+      refute_received {:telemetry_event, @sent, _, _}
+    end
+
+    test "a snoozed update push is sent once quiet hours are over", ctx do
+      ios_device!(ctx)
+      n = notify_target_update!(ctx)
+      quiet_around_now!(ctx.owner, "Europe/London")
+      assert {:snooze, _seconds} = perform(n)
+
+      set_quiet!(ctx.owner, quiet_hours_enabled: false)
+      expect(APNsMock, :send, fn _device, _payload -> :ok end)
+
+      assert :ok = perform(n)
+
+      assert_received {:telemetry_event, @sent, %{count: 1},
+                       %{event_type: :target_status_changed}}
+    end
+
+    test "an update push whose switch was turned off while it waited is held", ctx do
+      ios_device!(ctx)
+      n = notify_target_update!(ctx)
+      quiet_around_now!(ctx.owner, "Europe/London")
+      assert {:snooze, _seconds} = perform(n)
+
+      switch(ctx, :target_status_changed, false)
+      set_quiet!(ctx.owner, quiet_hours_enabled: false)
+
+      assert :ok = perform(n)
+      assert_received {:telemetry_event, @held, _, %{reason: :mode}}
+    end
+
+    test "every decision event is held in quiet hours and every update event waits" do
+      assert PushSettings.decision_events() ==
+               [:review_requested, :task_unclaimed, :claim_expired, :after_goal_failed]
+
+      assert PushSettings.update_events() ==
+               [:task_reviewed, :goal_completed, :target_status_changed, :mentioned]
+    end
+  end
+
+  defp notify_target_update!(ctx) do
+    switch(ctx, :target_status_changed, true)
+    unique = System.unique_integer([:positive])
+
+    {:ok, [n]} =
+      Notifications.notify(:target_status_changed, [ctx.owner], %{
+        title: "Q4 launch",
+        url_path: "/targets/#{unique}",
+        board_id: nil,
+        metadata: %{"status" => "at_risk", "target_date" => "2026-12-01"},
+        dedupe_key: "target_status:#{unique}:at_risk:1"
+      })
+
+    n
   end
 
   # Quiet hours from an hour ago to an hour from now on the clock in
@@ -625,7 +690,7 @@ defmodule Kanban.Push.PushWorkerTest do
 
   defp set_quiet!(user, set) do
     {1, _} =
-      Kanban.Notifications.PushSettings
+      PushSettings
       |> where([s], s.user_id == ^user.id)
       |> Repo.update_all(set: set)
 

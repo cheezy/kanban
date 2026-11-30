@@ -29,10 +29,13 @@ defmodule Kanban.Push.PushWorker do
     2. **the push switch** for the event type. A switch turned off since the
        enqueue holds the push (`reason: :mode`). Then **quiet hours**
        (`Kanban.Push.QuietHours`), read in the settings' time zone, never a
-       device's: a push due inside them is held (`reason: :quiet_hours`).
-       A held push is never sent later on its own; the notification stays
-       in Now, and `Kanban.Push.SummaryWorker` sends one summary when the
-       quiet period ends;
+       device's. A decision push due inside them is held
+       (`reason: :quiet_hours`) and never sent later on its own; the
+       notification stays in Now, and `Kanban.Push.SummaryWorker` sends one
+       summary when the quiet period ends. An update push (`task_reviewed`,
+       `goal_completed`, `target_status_changed`, `mentioned`) is snoozed
+       until the period ends and then runs every step again, so it is sent
+       then unless something since holds or skips it;
     3. **the decision**, for the four decision events only: one that is no
        longer open (a review approved in the meantime, a released card that
        cleared) holds the push (`reason: :resolved`);
@@ -104,6 +107,8 @@ defmodule Kanban.Push.PushWorker do
 
   require Logger
 
+  @quiet_held PushSettings.decision_events()
+
   @passed_through [
     :unregistered,
     :rate_limited,
@@ -163,23 +168,24 @@ defmodule Kanban.Push.PushWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"notification_id" => id}}) do
-    case prepare(id) do
-      {:ok, notification, context, devices} ->
-        deliver(notification, context, devices)
-
-      {:held, notification, reason} ->
-        Kanban.Telemetry.emit([:kanban, :push, :held], %{count: 1}, %{
-          event_type: notification.event_type,
-          reason: reason
-        })
-
-        :ok
-
-      {:skip, reason} ->
-        Logger.info("notification push #{id} skipped: #{reason}")
-        :ok
-    end
+    id |> prepare() |> finish(id)
   end
+
+  defp finish({:ok, notification, context, devices}, _id),
+    do: deliver(notification, context, devices)
+
+  defp finish({:held, %Notification{event_type: type}, reason}, _id) do
+    Kanban.Telemetry.emit([:kanban, :push, :held], %{count: 1}, %{
+      event_type: type,
+      reason: reason
+    })
+  end
+
+  defp finish({:skip, reason}, id) do
+    Logger.info("notification push #{id} skipped: #{reason}")
+  end
+
+  defp finish({:snooze, _seconds} = snooze, _id), do: snooze
 
   # §7.8's steps 1-3, then what step 4 builds from.
   defp prepare(id) do
@@ -258,13 +264,21 @@ defmodule Kanban.Push.PushWorker do
     cond do
       type not in PushSettings.push_events() -> {:skip, :not_pushable}
       not push_on?(n) -> {:held, n, :mode}
-      quiet?(n) -> {:held, n, :quiet_hours}
-      true -> :ok
+      true -> check_quiet_hours(n)
     end
   end
 
-  defp quiet?(%Notification{user_id: user_id}),
-    do: PushSettings |> Repo.get(user_id) |> QuietHours.inside?(DateTime.utc_now())
+  # A decision push due in quiet hours is held for the summary; an update
+  # push waits until the period ends, then runs every step again.
+  defp check_quiet_hours(%Notification{user_id: user_id, event_type: type} = n) do
+    now = DateTime.utc_now()
+
+    case PushSettings |> Repo.get(user_id) |> QuietHours.current_end(now) do
+      nil -> :ok
+      _end when type in @quiet_held -> {:held, n, :quiet_hours}
+      stop -> {:snooze, max(DateTime.diff(stop, now), 1)}
+    end
+  end
 
   defp push_on?(%Notification{user_id: user_id, event_type: type}) do
     preference =

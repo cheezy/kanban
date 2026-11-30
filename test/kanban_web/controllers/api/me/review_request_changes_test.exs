@@ -12,6 +12,7 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
+  import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.AuditLog
@@ -383,6 +384,58 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
                "feature" => "mobile_app",
                "message" => "The Stride app is available to boards in an Organization."
              }
+
+      assert undecided?(task)
+    end
+
+    test "one order on all three routes: 404, 403, 400, 409, 422", ctx do
+      task = pending_task!(ctx.review)
+      decided = pending_task!(ctx.review, %{review_status: :approved})
+      hidden = pending_task!(column_fixture(board_fixture(user_fixture()), %{name: "Review"}))
+      enforce_plans()
+
+      routes = [
+        &request_changes(ctx.phone, &1, &2),
+        &post_json(ctx.phone.token, "/api/me/reviews/#{&1}/approve", &2, nil),
+        &post_json(ctx.phone.token, "/api/me/reviews/#{&1}/approval_challenge", &2, nil)
+      ]
+
+      for route <- routes do
+        # 404 for a task the person cannot see, whatever the body.
+        assert route.(hidden.id, %{}) |> json_response(404) == %{"error" => "Not Found"}
+
+        # A person whose plan does not include the app: 403 for a task they
+        # can see, before a malformed body, a decided review or blank notes.
+        for {id, sent} <- [
+              {task.id, %{}},
+              {task.id, %{"review_requested_at" => 5}},
+              {decided.id, body("")}
+            ] do
+          assert %{"error" => "plan_required"} = route.(id, sent) |> json_response(403)
+        end
+      end
+
+      organization = organization_fixture()
+      organization_member_fixture(organization, ctx.user)
+      workspace = org_workspace_fixture(organization)
+      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
+
+      # With the plan: 400 for a malformed body before 409, 409 before 422.
+      assert %{"error" => "Bad Request"} =
+               ctx.phone
+               |> request_changes(decided.id, %{"review_requested_at" => 5, "notes" => ""})
+               |> json_response(400)
+
+      assert %{"error" => "already_decided"} =
+               ctx.phone |> request_changes(decided.id, body("")) |> json_response(409)
+
+      assert %{"errors" => %{"notes" => ["can't be blank"]}} =
+               ctx.phone |> request_changes(task.id, body("")) |> json_response(422)
+
+      assert %{"error" => "Bad Request"} =
+               ctx.phone.token
+               |> post_json("/api/me/reviews/#{decided.id}/approval_challenge", %{}, nil)
+               |> json_response(400)
 
       assert undecided?(task)
     end

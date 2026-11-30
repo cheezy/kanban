@@ -5274,6 +5274,7 @@
                         "goal_count": 5,
                         "completed": 6,
                         "total": 20,
+                        "archived_at": null,
                         "owner": true
                       }
                     ]
@@ -5372,6 +5373,7 @@
                       "goal_count": 1,
                       "completed": 6,
                       "total": 20,
+                      "archived_at": null,
                       "owner": true
                     },
                     "goals": [
@@ -5524,6 +5526,7 @@
                         "target_count": 2,
                         "completed": 9,
                         "total": 31,
+                        "archived_at": null,
                         "owner": true
                       }
                     ]
@@ -5622,6 +5625,7 @@
                       "target_count": 2,
                       "completed": 9,
                       "total": 31,
+                      "archived_at": null,
                       "owner": true
                     },
                     "targets": [
@@ -5634,6 +5638,7 @@
                         "goal_count": 5,
                         "completed": 6,
                         "total": 20,
+                        "archived_at": null,
                         "owner": true
                       },
                       {
@@ -5645,6 +5650,7 @@
                         "goal_count": 2,
                         "completed": 3,
                         "total": 11,
+                        "archived_at": null,
                         "owner": false
                       }
                     ]
@@ -11791,7 +11797,8 @@
           "goal_count",
           "completed",
           "total",
-          "owner"
+          "owner",
+          "archived_at"
         ],
         "properties": {
           "id": {
@@ -11847,6 +11854,14 @@
           "owner": {
             "type": "boolean",
             "description": "The person owns the target, so can open it with GET /api/me/targets/{id}."
+          },
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the target was archived, or null while it is live. Only an owned target's screen (GET /api/me/targets/{id}) can show an archived one; the list leaves archived targets out."
           }
         }
       },
@@ -12022,7 +12037,8 @@
           "target_count",
           "completed",
           "total",
-          "owner"
+          "owner",
+          "archived_at"
         ],
         "properties": {
           "id": {
@@ -12078,6 +12094,14 @@
           "owner": {
             "type": "boolean",
             "description": "The person owns the program, so can open it with GET /api/me/programs/{id}."
+          },
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the program was archived, or null while it is live. Only an owned program's screen (GET /api/me/programs/{id}) can show an archived one; the list leaves archived programs out."
           }
         }
       },

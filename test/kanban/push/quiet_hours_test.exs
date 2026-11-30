@@ -139,6 +139,38 @@ defmodule Kanban.Push.QuietHoursTest do
     end
   end
 
+  describe "current_end/2" do
+    test "the end of the period now is inside, or nil outside" do
+      s = settings()
+
+      assert QuietHours.current_end(s, at(~D[2026-01-14], ~T[23:30:00])) ==
+               ~U[2026-01-15 07:00:00Z]
+
+      assert QuietHours.current_end(s, at(~D[2026-01-15], ~T[06:59:59])) ==
+               ~U[2026-01-15 07:00:00Z]
+
+      assert QuietHours.current_end(s, at(~D[2026-01-15], ~T[07:00:00])) == nil
+      assert QuietHours.current_end(s, at(~D[2026-01-15], ~T[12:00:00])) == nil
+      assert QuietHours.current_end(nil, at(~D[2026-01-15], ~T[06:00:00])) == nil
+
+      off = settings(%{quiet_hours_enabled: false})
+      assert off |> QuietHours.current_end(at(~D[2026-01-15], ~T[06:00:00])) == nil
+    end
+
+    test "the end is outside the period it ends" do
+      s = settings()
+      stop = QuietHours.current_end(s, at(~D[2026-01-15], ~T[03:00:00]))
+
+      refute QuietHours.inside?(s, stop)
+    end
+
+    test "on the night the clocks go back the period ends at its first 01:30" do
+      s = settings(%{quiet_end: ~T[01:30:00]})
+
+      assert QuietHours.current_end(s, ~U[2026-10-25 00:00:00Z]) == ~U[2026-10-25 00:30:00Z]
+    end
+  end
+
   describe "last_ended/2" do
     test "the latest period end at or before now" do
       s = settings()

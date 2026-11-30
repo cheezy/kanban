@@ -873,18 +873,44 @@ defmodule Kanban.DevicesTest do
       assert is_nil(Repo.get!(Device, holder.id).push_token)
     end
 
-    test "a push token another person's device holds is refused and stays put", %{scope: scope} do
-      holder = device_fixture(user_scope_fixture(), %{push_token: "fixture-push-token-u6"}, @t0)
+    test "a push token another person's device holds moves to this install and is audited on their account",
+         %{scope: scope} do
+      holder_scope = user_scope_fixture()
+      holder = device_fixture(holder_scope, %{push_token: "fixture-push-token-u6"}, @t0)
       device = device_fixture(scope, %{locale: "en"}, @t0)
       attrs = %{"push_token" => "fixture-push-token-u6", "locale" => "de"}
 
-      assert {:error, changeset} = Devices.update_current(scope, device, attrs, at(30))
-      assert "has already been taken" in errors_on(changeset).push_token
+      assert {:ok, updated} = Devices.update_current(scope, device, attrs, at(30))
+      assert updated.push_token == "fixture-push-token-u6"
+      assert updated.locale == "de"
 
-      assert Repo.get!(Device, holder.id).push_token == "fixture-push-token-u6"
-      stored = Repo.get!(Device, device.id)
-      assert is_nil(stored.push_token)
-      assert stored.locale == "en"
+      # The other person's device keeps its sign-in but loses the token.
+      stored_holder = Repo.get!(Device, holder.id)
+      assert is_nil(stored_holder.push_token)
+      assert is_nil(stored_holder.revoked_at)
+
+      holder_user_id = holder_scope.user.id
+      holder_id = holder.id
+
+      assert [%{actor_user_id: ^holder_user_id, metadata: metadata}] =
+               AuditLog.list_events(action: :device_push_token_moved)
+
+      # Their device only: not who took the token, and not the token.
+      assert metadata == %{
+               "device_id" => holder_id,
+               "user_id" => holder_user_id,
+               "organization_id" => nil
+             }
+    end
+
+    test "a move between one person's own devices writes no audit event", %{scope: scope} do
+      device_fixture(scope, %{push_token: "fixture-push-token-u7"}, @t0)
+      device = device_fixture(scope, %{}, @t0)
+
+      assert {:ok, _updated} =
+               Devices.update_current(scope, device, %{"push_token" => "fixture-push-token-u7"})
+
+      assert AuditLog.list_events(action: :device_push_token_moved) == []
     end
 
     test "an invalid field is a changeset and moves no token", %{scope: scope} do

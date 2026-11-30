@@ -11,13 +11,15 @@ defmodule Kanban.Devices.CurrentDevice do
   moves: the other device's token is cleared and this one gets it, in one
   transaction.
 
-  A token another person's device holds never moves. Signing out or revoking
-  a device clears its push token, so a live device of someone else holding it
-  means the request is not from that install, and moving it would take that
-  person's pushes away and send this person's to their phone. The request is
-  refused as the unique index would refuse it: `push_token` "has already been
-  taken", which `PUT /api/me/devices/current` answers with `422`, and nothing
-  changes.
+  The install that registers a token last gets it, even from another
+  person's device. A push service issues a token to one app install, so the
+  install registering it is the one that holds it now, and the other device
+  is one it was signed in as before: a phone handed to someone else without
+  signing out, or reset and set up again. Its pushes would otherwise keep
+  reaching a phone its owner no longer holds. That device keeps its sign-in
+  but gets no more pushes, and `:device_push_token_moved` is written on its
+  owner's account, with their device and without the person who took the
+  token. A move between one person's own devices writes nothing.
 
   The device and every device holding the new token are locked together,
   in id order, so two devices trading a token never deadlock, and a device
@@ -37,9 +39,12 @@ defmodule Kanban.Devices.CurrentDevice do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.AuditLog
+  alias Kanban.Devices
   alias Kanban.Devices.Device
   alias Kanban.Notifications
   alias Kanban.Repo
+  alias Kanban.Telemetry.AfterCommit
 
   @doc """
   Updates the scope user's `device` with `attrs` at `now`. See
@@ -51,11 +56,14 @@ defmodule Kanban.Devices.CurrentDevice do
       when is_map(attrs) do
     token = requested_push_token(attrs, now)
 
-    Repo.transact(fn ->
-      id
-      |> lock_rows(token)
-      |> update_locked(id, attrs, now)
-      |> Notifications.ensure_push_settings_for_device()
+    # The audit event's telemetry and log line wait for the commit.
+    AfterCommit.after_commit(fn ->
+      Repo.transact(fn ->
+        id
+        |> lock_rows(token)
+        |> update_locked(id, attrs, now)
+        |> Notifications.ensure_push_settings_for_device()
+      end)
     end)
   end
 
@@ -111,37 +119,51 @@ defmodule Kanban.Devices.CurrentDevice do
   end
 
   defp apply_update(device, others, attrs, now) do
-    changeset =
-      device
-      |> Device.update_changeset(attrs, now)
-      |> refuse_foreign_push_token(device, others)
+    changeset = Device.update_changeset(device, attrs, now)
 
     if changeset.valid? do
-      release_push_token(changeset, others, now)
+      release_push_token(changeset, device, others, now)
       Repo.update(changeset)
     else
       {:error, changeset}
     end
   end
 
-  # The locked rows other than the device all hold the requested token. One
-  # belonging to another person refuses it, with the unique index's message.
-  defp refuse_foreign_push_token(changeset, %Device{user_id: user_id}, others) do
-    if Enum.any?(others, &(&1.user_id != user_id)) do
-      Ecto.Changeset.add_error(changeset, :push_token, "has already been taken",
-        constraint: :unique
-      )
-    else
-      changeset
+  # Clears the token from the other devices that hold it, which are locked,
+  # and audits each one that belongs to someone else.
+  defp release_push_token(changeset, device, others, now) do
+    case token_holders(changeset, others) do
+      [] -> :ok
+      holders -> move_from(holders, device, now)
     end
   end
 
-  # Clears the token from the other devices that hold it, which are locked.
-  defp release_push_token(changeset, others, now) do
-    with {:ok, token} when is_binary(token) <- Ecto.Changeset.fetch_change(changeset, :push_token),
-         ids when ids != [] <- for(%Device{push_token: ^token, id: id} <- others, do: id) do
-      from(d in Device, where: d.id in ^ids)
-      |> Repo.update_all(set: [push_token: nil, updated_at: now])
+  # The other devices holding the token this update sets, if it sets one.
+  defp token_holders(changeset, others) do
+    case Ecto.Changeset.fetch_change(changeset, :push_token) do
+      {:ok, token} when is_binary(token) -> Enum.filter(others, &(&1.push_token == token))
+      _no_new_token -> []
     end
+  end
+
+  defp move_from(holders, device, now) do
+    ids = Enum.map(holders, & &1.id)
+
+    from(d in Device, where: d.id in ^ids)
+    |> Repo.update_all(set: [push_token: nil, updated_at: now])
+
+    holders
+    |> Enum.reject(&(&1.user_id == device.user_id))
+    |> Enum.each(&audit_moved/1)
+  end
+
+  defp audit_moved(%Device{} = holder) do
+    owner = Repo.get!(User, holder.user_id)
+
+    AuditLog.event(:device_push_token_moved,
+      user_id: owner.id,
+      organization_id: Devices.organization_id(owner),
+      device_id: holder.id
+    )
   end
 end

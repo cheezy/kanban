@@ -39,14 +39,14 @@ defmodule KanbanWeb.API.Me.ReviewController do
       nonce, valid for 2 minutes, for this device, task and
       `review_requested_at`;
     * `POST /api/me/reviews/:task_id/approve` takes `review_requested_at`, the
-      nonce and the device's signature and, once the five checks pass in the
+      nonce and the device's signature and, once the six checks pass in the
       documented order, approves through `Kanban.Reviews.approve_review/3`.
 
   The app asks for changes in one request (W2755, design §7.5), run by
   `Kanban.Reviews.RequestChanges`:
 
     * `POST /api/me/reviews/:task_id/request_changes` takes
-      `review_requested_at` and `notes` (required) and, once checks 1 to 3
+      `review_requested_at` and `notes` (required) and, once checks 1 to 4
       of the approval pass, requests changes through
       `Kanban.Reviews.request_changes_review/3`. There is no signature and
       no large-change guard: a phone may ask for changes on any change.

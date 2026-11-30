@@ -9,6 +9,7 @@
       "goal_count": 1,
       "completed": 6,
       "total": 20,
+      "archived_at": null,
       "owner": true
     },
     "goals": [

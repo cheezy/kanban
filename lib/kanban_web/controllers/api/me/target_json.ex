@@ -13,7 +13,8 @@ defmodule KanbanWeb.API.Me.TargetJSON do
   `status` is an enum (`on_track`, `at_risk`, `missed`, `complete`), never
   translated text, so the app draws its own words. A goal row is the app's
   Goals list row (`KanbanWeb.API.Me.GoalJSON.goal/1`). A stalled agent is
-  named by its agent name, never a person's email.
+  named by its agent name, never a person's email. `archived_at` is `nil`
+  for a live target, so the app can tell an archived one it owns apart.
   """
 
   alias KanbanWeb.API.Me.GoalJSON
@@ -43,7 +44,8 @@ defmodule KanbanWeb.API.Me.TargetJSON do
       goal_count: row.goal_count,
       completed: row.completed,
       total: row.total,
-      owner: row.owner
+      owner: row.owner,
+      archived_at: target.archived_at
     }
   end
 

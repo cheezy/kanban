@@ -140,6 +140,7 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
                "target_count" => 2,
                "completed" => 1,
                "total" => 2,
+               "archived_at" => nil,
                "owner" => true
              }
 
@@ -325,10 +326,18 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
 
     test "an archived program the person owns is answered", ctx do
       {program, _target} = program_with_goal!(ctx.user, ctx.cols["Doing"])
-      program |> Ecto.Changeset.change(archived_at: DateTime.utc_now()) |> Repo.update!()
+      archived_at = DateTime.utc_now()
+      program |> Ecto.Changeset.change(archived_at: archived_at) |> Repo.update!()
 
-      assert %{"data" => %{"program" => %{"target_count" => 1}, "targets" => [_target_row]}} =
+      assert %{
+               "data" => %{
+                 "program" => %{"target_count" => 1, "archived_at" => stamp},
+                 "targets" => [%{"archived_at" => nil}]
+               }
+             } =
                ctx.phone |> api_get("/api/me/programs/#{program.id}") |> json_response(200)
+
+      assert {:ok, ^archived_at, 0} = DateTime.from_iso8601(stamp)
     end
 
     test "is sent private, no-store", ctx do

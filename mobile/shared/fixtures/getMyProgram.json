@@ -9,6 +9,7 @@
       "target_count": 2,
       "completed": 9,
       "total": 31,
+      "archived_at": null,
       "owner": true
     },
     "targets": [
@@ -21,6 +22,7 @@
         "goal_count": 5,
         "completed": 6,
         "total": 20,
+        "archived_at": null,
         "owner": true
       },
       {
@@ -32,6 +34,7 @@
         "goal_count": 2,
         "completed": 3,
         "total": 11,
+        "archived_at": null,
         "owner": false
       }
     ]

@@ -17628,3 +17628,9 @@ msgstr "Diese Zielvorgabe aus ihrem Programm entfernen?"
 #, elixir-autogen, elixir-format
 msgid "Target removed from its program"
 msgstr "Zielvorgabe aus ihrem Programm entfernt"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Device push notifications moved to another install"
+msgstr "Push-Benachrichtigungen des Geräts auf eine andere Installation verschoben"
