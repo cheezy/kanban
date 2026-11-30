@@ -294,7 +294,8 @@ XcodeGen.
 [`test/ios_elixir_checks.sh`](../test/ios_elixir_checks.sh) looks at everything
 the task branch changed since it left `main`:
 
-- When only `mobile/`, `.github/workflows/ios.yml` and the `stride-ios` skills
+- When only `mobile/`, the iOS workflows (`.github/workflows/ios.yml` and
+  `.github/workflows/ios-rerun.yml`) and the `stride-ios` skills
   (`.claude/skills/stride-ios/` and its topic skills,
   `.claude/skills/stride-ios-*/`) changed, it runs the ExUnit tests that read
   those files, such as the fixture and contract checks. Every iOS task adds its
@@ -343,7 +344,7 @@ fit the plugin's 600 s default.
   guidelines skill in the same commit.
 - [`test/kanban/ios_hook_scripts_test.exs`](../test/kanban/ios_hook_scripts_test.exs)
   runs `test/ios_elixir_checks.sh` with a stub `mix`. It fails when a test names a
-  `mobile/` path or `ios.yml` and is missing from the list in that script.
+  `mobile/` path or an iOS workflow and is missing from the list in that script.
 - To measure again, check that no other `mix test` is running, then time each
   command on its own, three times, and compare the median with 70% of the
   budget in force.

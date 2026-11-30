@@ -36,6 +36,10 @@ Each app has its own workflow, separate from the Elixir one:
 [android.yml](../.github/workflows/android.yml) on Linux. Each runs when its
 app, `shared/` or the API contract (`priv/openapi/`) changes, so a contract
 change runs both. Each workflow pins its toolchain at the top of the file.
+[ios-rerun.yml](../.github/workflows/ios-rerun.yml) reruns an `ios.yml` run
+once when every job that did not pass never got a runner, and never a job that
+started; [docs/ios-ci.md](../docs/ios-ci.md) describes both iOS workflows and
+what to do after a failed run.
 
 Each one is skipped while its project file is missing: `ios.yml` looks for
 `ios/project.yml`, which exists, so it builds and tests the app. `android.yml`

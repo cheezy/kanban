@@ -264,6 +264,50 @@ defmodule Kanban.RepositoryLayoutTest do
       assert Enum.all?(1..shards, &(ui_test_shard(&1, shards) != []))
     end
 
+    # A runner can come up with no simulator devices (CI run 46446890556), so
+    # each job finds or creates its simulator and names it by UDID, never by
+    # a name and OS that only resolve when the image already has the device.
+    test "ios.yml prepares its simulator and tests on it by UDID" do
+      workflow = read!(".github/workflows/ios.yml")
+
+      assert workflow =~
+               ~r/prepare_simulator\.sh "\$\{\{ matrix\.device \}\}" "\$SIMULATOR_OS"/
+
+      assert workflow =~ ~s(echo "SIM_UDID=$udid" >> "$GITHUB_ENV")
+
+      [before_build, _] = String.split(workflow, "\n      - name: Build\n", parts: 2)
+      assert before_build =~ "- name: Prepare the simulator"
+
+      destinations = Regex.scan(~r/-destination (.+?) \\$/m, workflow, capture: :all_but_first)
+      assert length(destinations) == 4
+      assert Enum.uniq(destinations) == [[~s("id=$SIM_UDID")]]
+    end
+
+    test "prepare_simulator.sh refuses a missing name or a version that is not one" do
+      script = Path.join(@root, "mobile/ios/scripts/prepare_simulator.sh")
+
+      for args <- [[], ["iPad (A16)"], ["", "26.5"], ["iPad (A16)", "26"], ["iPad (A16)", "x"]] do
+        {_output, status} = System.cmd("bash", [script | args], stderr_to_stdout: true)
+        assert status == 64, "prepare_simulator.sh accepted #{inspect(args)}"
+      end
+    end
+
+    # GitHub sometimes gives a macOS job no runner at all (run 46446890556).
+    # ios-rerun.yml reruns such a run once, and never a job that started, so
+    # a failing test is never retried into a pass.
+    test "ios-rerun.yml reruns only never-started jobs of the newest first attempt" do
+      rerun = read!(".github/workflows/ios-rerun.yml")
+      [_, ios_name] = Regex.run(~r/\Aname: (.+)$/m, read!(".github/workflows/ios.yml"))
+
+      assert rerun =~ ~s(workflows: [ "#{ios_name}" ])
+      assert rerun =~ "\npermissions:\n  actions: write\n  contents: read\n\njobs:"
+      assert rerun =~ "github.event.workflow_run.run_attempt == 1"
+      assert rerun =~ ~s(if [ "$newest" != "$RUN_ID" ]; then)
+      assert rerun =~ ~s(awk -F '\\t' '$3 != 0 || $4 != 0')
+      assert rerun =~ ~s(gh run rerun "$RUN_ID" --failed)
+      refute rerun =~ ~r/uses:|secrets\.|pull_request_target/
+    end
+
     test "ui_test_shard.sh refuses a shard outside 1 to the count" do
       for shard <- ["0", "4", "x"] do
         {_output, status} =

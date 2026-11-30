@@ -28,6 +28,29 @@ same task that teaches it.
   `env` block and the matrix's `shard` list together; `repository_layout_test.exs`
   fails when they differ or a suite runs in no shard. A cancelled run hides the
   suites it never reached, so after one, run those on the 26.4 simulators too.
+- CI run 46446890556 (2026-11-30, commit 06d77a11) failed three ways, none
+  of them a defect in the app:
+  - Four of the six jobs ended "cancelled" with no runner and no steps
+    ("The job was not acquired by Runner of type hosted"): GitHub had too
+    few macOS arm64 runners. `ios-rerun.yml` reruns such a run once, and
+    never a job that started.
+  - One job's `xcodebuild` listed only the placeholder destinations ("Unable
+    to find a device matching the provided destination specifier"). Each job
+    now prepares its own simulator with `mobile/ios/scripts/prepare_simulator.sh`
+    and every call names it `id=$SIM_UDID`. Locally, pass the approved UDID
+    rather than the script: the script takes the first simulator of that name,
+    which may not be an approved one.
+  - The iPad's `ShellUITests` corner test failed contrast on the Settings
+    sheet's "Updates" heading, which straddles the iPad form sheet's lower
+    edge. W2816 had already added `isPastSheetEdge` to that test, but CI built
+    the commit before it. Read the run's `headSha` (`gh run view <id> --json
+    headSha`) before you debug a CI failure.
+  An audit handler's trace in a CI log shows only the queries its filters
+  made: `isBehindFormSheet` checks the audit type first and makes none on a
+  contrast issue, so a trace with no queries does not mean the issue's
+  `auditType` was unexpected. Read the filters the test passed at that commit.
+  [docs/ios-ci.md](../../../docs/ios-ci.md) has the workflows and the steps
+  after a failed run.
 - CI's iOS 26.5 failed what the local 27.2 runs passed, on 2026-11-29:
   - After the app opened Safari, XCUI went on reporting the app's own state
     as `runningForeground` with Safari already in front: 2 to 3 seconds on

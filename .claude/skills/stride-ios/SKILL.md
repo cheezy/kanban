@@ -142,7 +142,7 @@ before the first review:
   simulator, then `bash test/ios_elixir_checks.sh`, then the task commit. It
   tests no iPad: run the iPad yourself before completing.
 - `ios_elixir_checks.sh` stays fast only while every file changed against main is
-  under `mobile/` (or is `ios.yml`, this skill or one of its topic skills,
+  under `mobile/` (or is `ios.yml` or `ios-rerun.yml`, this skill or one of its topic skills,
   `.claude/skills/stride-ios/` since W2798 and `.claude/skills/stride-ios-*/`
   since W2803) or is one of the app's string files:
   `lib/kanban/mobile/strings/msgids.ex`, a screen's

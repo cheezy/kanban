@@ -1,0 +1,71 @@
+name: iOS CI rerun
+
+# Reruns an iOS CI run once when every job that did not pass was one GitHub
+# never started. In run 46446890556 (2026-11-30) four of the six macOS jobs
+# ended "cancelled" after "The job was not acquired by Runner of type hosted
+# even after multiple attempts", while GitHub warned that macOS arm64 runners
+# were short. Such a job has no runner and no steps, so nothing of ours ran
+# and nothing of ours can fix it.
+#
+# It never reruns a job that started: a test that failed is a defect to find,
+# not a flake to retry. A run where a started job failed is left failed, with
+# its never-started jobs, until a new push. It reruns only the first attempt,
+# so a second shortage leaves the run cancelled for a person to see, and only
+# the newest iOS CI run on its branch, since a newer push supersedes it.
+#
+# workflow_run starts this from the copy on the default branch, with this
+# repository's token, also for a pull request from a fork. It checks out no
+# code and runs only gh against the run that triggered it.
+on:
+  workflow_run:
+    workflows: [ "iOS CI" ]
+    types: [ completed ]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    name: Rerun jobs no runner took
+    if: >-
+      github.event.workflow_run.run_attempt == 1 &&
+      (github.event.workflow_run.conclusion == 'failure' ||
+       github.event.workflow_run.conclusion == 'cancelled')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Rerun when only never-started jobs failed
+        run: |
+          newest="$(gh run list --workflow ios.yml --branch "$BRANCH" --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $RUN_ID is not the newest iOS CI run on $BRANCH ($newest); not rerunning."
+            exit 0
+          fi
+
+          # A job no runner took has runner id 0 and no steps.
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --paginate \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+                  | [.name, .conclusion, (.runner_id // 0), (.steps | length)] | @tsv' \
+            > "$RUNNER_TEMP/unfinished.tsv"
+          cat "$RUNNER_TEMP/unfinished.tsv"
+
+          if [ ! -s "$RUNNER_TEMP/unfinished.tsv" ]; then
+            echo "No unfinished jobs; not rerunning."
+            exit 0
+          fi
+
+          started="$(awk -F '\t' '$3 != 0 || $4 != 0' "$RUNNER_TEMP/unfinished.tsv")"
+          if [ -n "$started" ]; then
+            echo "A job that started failed; not rerunning:"
+            echo "$started"
+            exit 0
+          fi
+
+          echo "Every unfinished job never got a runner; rerunning them once."
+          gh run rerun "$RUN_ID" --failed

@@ -1144,7 +1144,7 @@ kanban/
 │   └── android/
 │       ├── CLAUDE.md  settings.gradle.kts  gradle/libs.versions.toml
 │       ├── app/  core/  feature/  widget/
-└── .github/workflows/  elixir.yml  ios.yml  android.yml
+└── .github/workflows/  elixir.yml  ios.yml  ios-rerun.yml  android.yml
 ```
 
 **Shared sources of truth.** The web app stays the source. Generators make the app copies, and a test fails when a copy is out of date, the same pattern as `test/kanban/telemetry_docs_test.exs`.
@@ -1182,7 +1182,8 @@ kanban/
 | Workflow | Runner | Runs on changes to | Jobs |
 |---|---|---|---|
 | `elixir.yml` | Linux | every push; pull requests except `mobile/**` | the existing suite, plus the new contract, fixture and generator tests |
-| `ios.yml` | macOS | `mobile/ios/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/` | generate the project, build, Swift Testing, snapshot tests, XCUITest on one iPhone and one iPad simulator |
+| `ios.yml` | macOS | `mobile/ios/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/` | generate the project, build, Swift Testing, snapshot tests, XCUITest on one iPhone and one iPad simulator, each job on a simulator it finds or creates and names by UDID |
+| `ios-rerun.yml` | Linux | an `ios.yml` run that ends failed or cancelled | rerun the run once when every job that did not pass never got a runner; never a job that started ([docs/ios-ci.md](../ios-ci.md)) |
 | `android.yml` | Linux | `mobile/android/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/` | Gradle build, ktlint, unit tests, screenshot tests, instrumented UI tests on an emulator |
 
 **Pinned toolchains.** Each app job pins its toolchain: the Xcode version, the JDK, and the Android Gradle Plugin through the version catalog.

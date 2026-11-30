@@ -167,4 +167,5 @@ Xcode, in CI too.
 The iOS hook set runs `mix ios.test` before each task commit. See
 [the iOS hook set](hook-time-budget.md#the-ios-hook-set). CI does not use these
 tasks: `.github/workflows/ios.yml` calls `xcodebuild` in separate build and test
-steps.
+steps, on a simulator it prepares and names by UDID. [iOS CI](ios-ci.md) describes
+the workflows and what to do after a failed run.

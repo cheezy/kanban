@@ -2,7 +2,7 @@
 # Runs the Phoenix checks an iOS task needs. The iOS hook set (.ios_dev.md)
 # runs it before each task commit.
 #
-# A task that changed only mobile/, .github/workflows/ios.yml and the
+# A task that changed only mobile/, the iOS workflows (ios.yml, ios-rerun.yml) and the
 # stride-ios skills (the core and its stride-ios-* topic skills) runs the
 # ExUnit tests that read those files. Nothing in the Phoenix app reads the
 # skills, which every iOS task adds its lessons to. A task that also changed
@@ -20,7 +20,7 @@ set -u
 
 cd "$(dirname "$0")/.." || exit 1
 
-# Every test file that reads mobile/ or ios.yml. The hook contract test fails
+# Every test file that reads mobile/ or an iOS workflow. The hook contract test fails
 # when a test reads them and is not listed.
 guards=(
   test/kanban/mobile
@@ -48,7 +48,7 @@ ios_only() {
 
   while IFS= read -r path; do
     case "$path" in
-      '' | mobile/* | .github/workflows/ios.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/*) ;;
+      '' | mobile/* | .github/workflows/ios.yml | .github/workflows/ios-rerun.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/*) ;;
       priv/gettext/mobile.pot | priv/gettext/*/LC_MESSAGES/mobile.po) ;;
       lib/kanban/mobile/strings/msgids.ex | lib/kanban/mobile/strings/*_msgids.ex | test/kanban/mobile/strings_test.exs)
         if [ -f "$path" ]; then string_sources+=("$path"); fi

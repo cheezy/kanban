@@ -53,7 +53,8 @@ concurrency:
 
 # Pinned toolchain. The runner image, the Xcode version, the simulator OS and
 # XcodeGen change only by editing these values. Xcode 26.6 is installed on the
-# macos-26 image with the iOS 26.5 simulators named below.
+# macos-26 image with the iOS 26.5 runtime; each job finds or creates its
+# simulator on that runtime (mobile/ios/scripts/prepare_simulator.sh).
 env:
   XCODE_VERSION: "26.6"
   SIMULATOR_OS: "26.5"
@@ -146,13 +147,25 @@ jobs:
       - name: Generate the project
         run: xcodegen generate --spec mobile/ios/project.yml
 
+      # A runner can come up with no simulator devices at all: in run
+      # 46446890556 (2026-11-30) one job's xcodebuild listed only the
+      # placeholder destinations and failed "Unable to find a device", on the
+      # same image another job tested on. The script finds the device on the
+      # pinned OS, creates it when the runner lacks it, boots it and prints
+      # its UDID, which every later xcodebuild call names.
+      - name: Prepare the simulator
+        run: |
+          udid="$(bash mobile/ios/scripts/prepare_simulator.sh "${{ matrix.device }}" "$SIMULATOR_OS")"
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl list devices booted
+
       - name: Build
         run: |
           xcodebuild build-for-testing \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
             -skipPackagePluginValidation \
-            -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${SIMULATOR_OS}" \
+            -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData"
 
       - name: Swift Testing
@@ -162,7 +175,7 @@ jobs:
             -project "$PROJECT" \
             -scheme "$SCHEME" \
             -skipPackagePluginValidation \
-            -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${SIMULATOR_OS}" \
+            -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -only-testing:StrideTests \
             -only-testing:StrideKitTests \
@@ -176,7 +189,7 @@ jobs:
             -project "$PROJECT" \
             -scheme "$SCHEME" \
             -skipPackagePluginValidation \
-            -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${SIMULATOR_OS}" \
+            -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -only-testing:StrideTests/SnapshotTests \
             -only-testing:StrideTests/SharedViewSnapshotTests
@@ -196,6 +209,6 @@ jobs:
             -project "$PROJECT" \
             -scheme "$SCHEME" \
             -skipPackagePluginValidation \
-            -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${SIMULATOR_OS}" \
+            -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             $only
