@@ -68,7 +68,7 @@ cannot be undone by a late answer.
 
 `StrideApp.cache` is the app's one cache. Only the app stores and wipes; an
 extension such as the widget may only read, and opens a fresh `Cache` for each
-read. A wipe deletes the store files, so a `Cache` kept open in another process
+read, as the widget's `GroupDecisionsReader` does ([iOS Widget](ios-widget.md)). A wipe deletes the store files, so a `Cache` kept open in another process
 would go on reading the deleted files and never see what the app stores after
 the next sign-in.
 

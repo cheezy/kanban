@@ -23,7 +23,7 @@ enum NowFilter: CaseIterable, Identifiable, Sendable {
         switch self {
         case .all: true
         case .reviews: kind == .review
-        case .problems: [.released, .claimExpired, .hookFailed].contains(kind)
+        case .problems: kind.isProblem
         case .ready: kind == .readyEmpty
         }
     }

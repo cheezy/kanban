@@ -161,6 +161,14 @@
     "targets_at_risk_count": {
       "one": "Zielvorgaben · {count} gefährdet",
       "other": "Zielvorgaben · {count} gefährdet"
+    },
+    "widget_problems": {
+      "one": "{count} Problem",
+      "other": "{count} Probleme"
+    },
+    "widget_reviews": {
+      "one": "{count} Prüfung",
+      "other": "{count} Prüfungen"
     }
   },
   "source": "priv/gettext/de/LC_MESSAGES/mobile.po",
@@ -504,6 +512,14 @@
     "verdict_section_patterns": "Muster",
     "verdict_section_pitfalls": "Fallstricke",
     "verdict_section_security_considerations": "Sicherheit",
-    "verdict_section_testing_strategy": "Tests"
+    "verdict_section_testing_strategy": "Tests",
+    "widget_counts": "{reviews} · {problems}",
+    "widget_gallery_description": "Sehen Sie, was auf Sie wartet, und öffnen Sie es.",
+    "widget_open_app": "Öffnen Sie Stride, um zu sehen, was auf Sie wartet.",
+    "widget_row": "{kind} · {holds_up}",
+    "widget_signed_out": "Melden Sie sich an, um zu sehen, was auf Sie wartet.",
+    "widget_updated": "Vor {age} aktualisiert",
+    "widget_waiting_label": "für Sie offen",
+    "widget_waiting_title": "Für Sie offen"
   }
 }

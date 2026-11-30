@@ -89,6 +89,9 @@ before the first review:
   the `.lineLimit(1)` chip label behind five failed "Text clipped" layout
   attempts. [docs/ios-mix-tasks.md](../../../docs/ios-mix-tasks.md#checking-the-lessons)
   has the options and the `// lesson-ok: <reason>` comment.
+  The comment counts only on the flagged line or the line directly above it;
+  W2815's sat two lines above, over a longer comment, and the check still
+  failed.
 - Build and test from the repository root with the mix tasks, always in the test
   environment: `MIX_ENV=test mix ios.test --simulator <UDID>` and
   `MIX_ENV=test mix ios.deploy --simulator <UDID>`. Without `MIX_ENV=test` the
@@ -193,6 +196,15 @@ before the first review:
   (requests across a minute boundary) have flaked.
 
 ## Generated files
+
+- The widget extension builds the files it shares with the app from their own
+  places: `project.yml` lists `Stride/Widget` and each design-system file the
+  widget draws with (text styles, `ColorToken`, `DecisionKind`, `ElapsedTime`,
+  `DecisionIdentifier`, `L10n.swift`) and the string, colour and image catalogs
+  in `StrideWidgets`' sources. A file the widget starts to use that is not
+  listed fails only the extension's build, so add it there in the same change;
+  `WidgetProviderTests.bundleResources` checks the catalogs reach the
+  extension (W2815).
 
 - An API field the contract writes as `anyOf` a known enum and any string
   generates a type with `.value1` (the known case) and `.value2` (the raw

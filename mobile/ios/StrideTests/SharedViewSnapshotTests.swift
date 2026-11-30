@@ -119,6 +119,86 @@ struct SharedViewSnapshotTests {
         width - 32 + 10
     }
 
+    // MARK: The widget
+
+    /// The widget's content inside its margins on the smallest phone the app
+    /// runs on, an iPhone SE: 148 points small and 321 by 148 medium, less
+    /// 16 points of margin on each side.
+    private static let smallWidget = CGSize(width: 116, height: 116)
+    private static let mediumWidget = CGSize(width: 289, height: 116)
+    /// How far from the window's corner a widget is drawn, so a face that
+    /// spills past its edges draws where the test sees it.
+    private static let widgetInset = 40
+
+    @Test(
+        "each widget face fits the smallest widget in German, at the largest text it allows and past it",
+        arguments: [
+            DecisionsWidgetSamples.waiting,
+            DecisionsWidgetSamples.stale,
+            DecisionsWidgetSamples.empty,
+            DecisionsWidgetContent.signedOut,
+            DecisionsWidgetContent.notLoaded,
+            DecisionsWidgetContent.unavailable
+        ]
+    )
+    func widgetFits(content: DecisionsWidgetContent) throws {
+        // The accessibility size draws at the widget's cap, so it must fit too.
+        for medium in [false, true] {
+            for textSize in [UIContentSizeCategory.extraExtraLarge, .accessibilityExtraExtraExtraLarge] {
+                let size = medium ? Self.mediumWidget : Self.smallWidget
+                let drawing = try Self.widget(content, medium: medium, size: size, textSize: textSize, locale: Self.german)
+                let columns = drawing.columns { $0 != drawing.corner }
+                let inset = Self.widgetInset
+
+                #expect(drawing.firstDrawnRow >= inset, "\(content.state) spills over the top")
+                #expect(drawing.lastDrawnRow < inset + Int(size.height), "\(content.state) spills over the bottom")
+                #expect((columns.first ?? inset) >= inset)
+                #expect((columns.last ?? inset) < inset + Int(size.width), "\(content.state) spills over the side")
+            }
+        }
+    }
+
+    @Test("the widget follows the light and dark appearance")
+    func widgetAppearance() throws {
+        for medium in [false, true] {
+            let size = medium ? CGSize(width: 332, height: 138) : CGSize(width: 138, height: 138)
+            let light = try Self.widget(DecisionsWidgetSamples.waiting, medium: medium, size: size, in: .light)
+            let dark = try Self.widget(DecisionsWidgetSamples.waiting, medium: medium, size: size, in: .dark)
+
+            // Dark ink on a light face, and light ink on a dark one.
+            #expect(light.darkest < 100)
+            #expect(dark.lightest > 200)
+            #expect(light.pixels != dark.pixels)
+        }
+
+        // The count on its own, since the title's ink alone would pass the
+        // checks above.
+        let lightCount = try Self.drawing(DecisionsWidgetCount(text: "4", style: .largeTitle), in: .light)
+        let darkCount = try Self.drawing(DecisionsWidgetCount(text: "4", style: .largeTitle), in: .dark)
+        #expect(lightCount.darkest < 100, "the count is not dark in light mode")
+        #expect(darkCount.lightest > 200, "the count is not light in dark mode")
+    }
+
+    private static func widget(
+        _ content: DecisionsWidgetContent,
+        medium: Bool,
+        size: CGSize,
+        in style: UIUserInterfaceStyle = .light,
+        textSize: UIContentSizeCategory = .large,
+        locale: Locale = english
+    ) throws -> Drawing {
+        let view = DecisionsWidgetFace(content: content, size: medium ? .medium : .small)
+            .frame(width: size.width, height: size.height)
+            .background(ColorToken.surface.color)
+            .padding(.leading, CGFloat(widgetInset))
+            .padding(.top, CGFloat(widgetInset))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+            .environment(\.locale, locale)
+
+        return try Drawing(of: view, in: style, textSize: textSize, width: 400, height: 260)
+    }
+
     /// The sample with the screen's 16-point margins, from the top of a window
     /// tall enough for the largest text.
     private static func drawing(

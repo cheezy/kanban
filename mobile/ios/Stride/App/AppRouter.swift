@@ -74,7 +74,8 @@ final class AppRouter {
         push: PushRegistration? = nil,
         pushAuthorizer: (any PushAuthorizing)? = nil,
         notifyPrompt: NotifyPromptState? = nil,
-        signInStore: (any SignInStoring)? = nil
+        signInStore: (any SignInStoring)? = nil,
+        reloadWidgets: @escaping @Sendable () -> Void = {}
     ) {
         self.api = api
         self.signInStore = signInStore
@@ -88,7 +89,7 @@ final class AppRouter {
         self.live = live
         self.cache = cache
         self.connectivity = connectivity
-        now = NowModel(api: api, cache: cache, live: live, connectivity: connectivity)
+        now = NowModel(api: api, cache: cache, live: live, connectivity: connectivity, reloadWidgets: reloadWidgets)
         nowActions = NowActions(api: api, now: now)
         reviews = ReviewQueueModel(api: api, cache: cache, live: live, connectivity: connectivity)
         boards = BoardsModel(api: api, cache: cache, connectivity: connectivity)

@@ -161,6 +161,14 @@
     "targets_at_risk_count": {
       "one": "Metas · {count} en riesgo",
       "other": "Metas · {count} en riesgo"
+    },
+    "widget_problems": {
+      "one": "{count} problema",
+      "other": "{count} problemas"
+    },
+    "widget_reviews": {
+      "one": "{count} revisión",
+      "other": "{count} revisiones"
     }
   },
   "source": "priv/gettext/es/LC_MESSAGES/mobile.po",
@@ -504,6 +512,14 @@
     "verdict_section_patterns": "Patrones",
     "verdict_section_pitfalls": "Errores comunes",
     "verdict_section_security_considerations": "Seguridad",
-    "verdict_section_testing_strategy": "Pruebas"
+    "verdict_section_testing_strategy": "Pruebas",
+    "widget_counts": "{reviews} · {problems}",
+    "widget_gallery_description": "Mira lo que te espera y ábrelo.",
+    "widget_open_app": "Abre Stride para ver lo que te espera.",
+    "widget_row": "{kind} · {holds_up}",
+    "widget_signed_out": "Inicia sesión para ver lo que te espera.",
+    "widget_updated": "Actualizado hace {age}",
+    "widget_waiting_label": "te esperan",
+    "widget_waiting_title": "Te esperan"
   }
 }

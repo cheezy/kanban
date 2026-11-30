@@ -120,6 +120,8 @@ defmodule Kanban.Mobile.StringsTest do
     settings_signing_out settings_follows_ios settings_not_saved settings_quiet_same_time
     settings_zone_unknown settings_plan_required settings_loading settings_load_failed settings_retry
     settings_offline_nothing settings_needs_connection
+    widget_waiting_title widget_waiting_label widget_counts widget_row widget_signed_out
+    widget_open_app widget_updated widget_gallery_description
   )
 
   @plural_forms %{
@@ -227,8 +229,8 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 340
-      assert length(pot_keys(:plural)) == 40
+      assert length(pot_keys(:string)) == 348
+      assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do
         assert strings["strings"] |> Map.keys() |> Enum.sort() == pot_keys(:string),

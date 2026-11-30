@@ -161,6 +161,14 @@
     "targets_at_risk_count": {
       "one": "Targets · {count} at risk",
       "other": "Targets · {count} at risk"
+    },
+    "widget_problems": {
+      "one": "{count} problem",
+      "other": "{count} problems"
+    },
+    "widget_reviews": {
+      "one": "{count} review",
+      "other": "{count} reviews"
     }
   },
   "source": "priv/gettext/en/LC_MESSAGES/mobile.po",
@@ -504,6 +512,14 @@
     "verdict_section_patterns": "Patterns",
     "verdict_section_pitfalls": "Pitfalls",
     "verdict_section_security_considerations": "Security",
-    "verdict_section_testing_strategy": "Testing"
+    "verdict_section_testing_strategy": "Testing",
+    "widget_counts": "{reviews} · {problems}",
+    "widget_gallery_description": "See what is waiting on you, and open it.",
+    "widget_open_app": "Open Stride to see what is waiting on you.",
+    "widget_row": "{kind} · {holds_up}",
+    "widget_signed_out": "Sign in to see what is waiting on you.",
+    "widget_updated": "Updated {age} ago",
+    "widget_waiting_label": "waiting on you",
+    "widget_waiting_title": "Waiting on you"
   }
 }

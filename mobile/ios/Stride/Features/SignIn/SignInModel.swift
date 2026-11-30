@@ -81,6 +81,7 @@ final class SignInModel {
             // A sign-out, a revoked device, or a launch that starts signed out
             // after one. A failed wipe is tried again at the next of these.
             if isSignedIn == false { try? await services?.cache?.wipe() }
+            services?.reloadWidgets()
             await show(signedIn: isSignedIn)
         }
     }

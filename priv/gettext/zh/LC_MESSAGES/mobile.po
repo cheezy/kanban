@@ -2330,3 +2330,65 @@ msgstr "Stride 无法识别该时区，因此未保存。"
 msgctxt "settings_loading"
 msgid "Loading your settings"
 msgstr "正在加载你的设置"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_counts"
+msgid "%{reviews} · %{problems}"
+msgstr "%{reviews} · %{problems}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_gallery_description"
+msgid "See what is waiting on you, and open it."
+msgstr "查看等待你处理的事项并打开。"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_open_app"
+msgid "Open Stride to see what is waiting on you."
+msgstr "打开 Stride 以查看等待你处理的事项。"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_problems"
+msgid "%{count} problem"
+msgid_plural "%{count} problems"
+msgstr[0] "%{count} 个问题"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_reviews"
+msgid "%{count} review"
+msgid_plural "%{count} reviews"
+msgstr[0] "%{count} 项审查"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_row"
+msgid "%{kind} · %{holds_up}"
+msgstr "%{kind} · %{holds_up}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_signed_out"
+msgid "Sign in to see what is waiting on you."
+msgstr "登录以查看等待你处理的事项。"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_updated"
+msgid "Updated %{age} ago"
+msgstr "%{age}前更新"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_label"
+msgid "waiting on you"
+msgstr "等待你处理"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_title"
+msgid "Waiting on you"
+msgstr "等待你处理"

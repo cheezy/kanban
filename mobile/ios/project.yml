@@ -10,8 +10,9 @@ options:
   deploymentTarget:
     iOS: "17.0"
   developmentLanguage: en
-  # The app and the widgets share Stride/Resources/Fonts; nested groups keep
-  # its files in one group, where Xcode refuses a file that is in two.
+  # The app and the widgets share Stride/Resources/Fonts, Stride/Widget and
+  # part of the design system; nested groups keep each shared file in one
+  # group, where Xcode refuses a file that is in two.
   createIntermediateGroups: true
   # Pins every Swift package, direct or not. Xcode reads the pins from inside
   # the generated project, so the committed Package.resolved is copied there.
@@ -80,12 +81,29 @@ targets:
   StrideWidgets:
     type: app-extension
     platform: iOS
+    # The widget's model and views are in Stride/Widget, which the app builds
+    # too, so its tests reach them; the rest is the part of the design system
+    # and the catalogs those views draw with.
     sources:
       - path: StrideWidgets
+      - path: Stride/Widget
       - path: Stride/Resources/Fonts
         buildPhase: resources
         excludes:
           - "*.md"
+      - path: Stride/Resources/Localizable.xcstrings
+      - path: Stride/Resources/Images.xcassets
+      - path: Stride/DesignSystem/Colors.xcassets
+      - path: Stride/DesignSystem/L10n.swift
+      - path: Stride/DesignSystem/LocalizedStringResource+Locale.swift
+      - path: Stride/DesignSystem/DesignTokens.swift
+      - path: Stride/DesignSystem/Typography.swift
+      - path: Stride/DesignSystem/StrideTextMetrics.swift
+      - path: Stride/DesignSystem/StrideTextStyleModifier.swift
+      - path: Stride/DesignSystem/Models/ColorToken.swift
+      - path: Stride/DesignSystem/Models/DecisionKind.swift
+      - path: Stride/DesignSystem/Models/ElapsedTime.swift
+      - path: Stride/DesignSystem/Views/DecisionIdentifier.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(STRIDE_BUNDLE_ID).widgets

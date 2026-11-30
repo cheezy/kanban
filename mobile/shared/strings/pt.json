@@ -161,6 +161,14 @@
     "targets_at_risk_count": {
       "one": "Alvos · {count} em risco",
       "other": "Alvos · {count} em risco"
+    },
+    "widget_problems": {
+      "one": "{count} problema",
+      "other": "{count} problemas"
+    },
+    "widget_reviews": {
+      "one": "{count} revisão",
+      "other": "{count} revisões"
     }
   },
   "source": "priv/gettext/pt/LC_MESSAGES/mobile.po",
@@ -504,6 +512,14 @@
     "verdict_section_patterns": "Padrões",
     "verdict_section_pitfalls": "Armadilhas",
     "verdict_section_security_considerations": "Segurança",
-    "verdict_section_testing_strategy": "Testes"
+    "verdict_section_testing_strategy": "Testes",
+    "widget_counts": "{reviews} · {problems}",
+    "widget_gallery_description": "Veja o que está esperando por você e abra.",
+    "widget_open_app": "Abra o Stride para ver o que está esperando por você.",
+    "widget_row": "{kind} · {holds_up}",
+    "widget_signed_out": "Entre para ver o que está esperando por você.",
+    "widget_updated": "Atualizado há {age}",
+    "widget_waiting_label": "esperando por você",
+    "widget_waiting_title": "Esperando por você"
   }
 }

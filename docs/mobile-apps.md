@@ -166,6 +166,7 @@ will be unlocked.
 - [iOS Approval Signer](ios-approval-signer.md) covers how the iOS app signs an approval.
 - [iOS App Shell](ios-app-shell.md) covers the iOS app's tabs, corner buttons and Now badge.
 - [iOS Cache](ios-cache.md) covers what the iOS app keeps for reading offline and when it is wiped.
+- [iOS Widget](ios-widget.md) covers the iOS Home Screen widget and what it reads.
 - [Push Notifications](push-notifications.md) covers the push senders and the
   settings that turn each platform on.
 - [Universal Links and App Links](universal-links.md) covers the files that

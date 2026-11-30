@@ -155,6 +155,32 @@ struct NowModelTests {
         withExtendedLifetime(container) {}
     }
 
+    @Test("a saved list reloads the widget, and a list that is not saved does not")
+    func savedListReloadsWidget() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched })
+        let reloads = OSAllocatedUnfairLock(initialState: 0)
+        let saving = NowModel(
+            api: FixtureAPI().client,
+            cache: cache,
+            now: { Self.fetched },
+            reloadWidgets: { reloads.withLock { $0 += 1 } }
+        )
+
+        await saving.load()
+
+        #expect(reloads.withLock { $0 } == 1)
+        #expect(try await cache.cached(.decisions) != nil)
+
+        let unsaved = OSAllocatedUnfairLock(initialState: 0)
+        let unsaving = NowModel(api: FixtureAPI().client, reloadWidgets: { unsaved.withLock { $0 += 1 } })
+        await unsaving.load()
+
+        #expect(unsaving.cards.count == 5)
+        #expect(unsaved.withLock { $0 } == 0)
+        withExtendedLifetime(container) {}
+    }
+
     @Test("a failed reload keeps the cards shown and marks them offline")
     func failedReloadKeeps() async {
         let isOffline = OSAllocatedUnfairLock(initialState: false)

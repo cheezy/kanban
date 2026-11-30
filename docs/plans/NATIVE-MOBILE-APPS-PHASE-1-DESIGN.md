@@ -852,7 +852,7 @@ The web review could use the same highlighter later. That's a separate task, not
 - **Collapsing.** iOS uses `apns-collapse-id`, and Android a tag. For a decision event both are set to the decision id, such as `review:task:4812`. For an update event they're `event_type:subject_id`, such as `goal_completed:977`. A newer push about the same thing then replaces the older one.
 - **Where a tap goes:** the route table in [§6.20](#620-routes-where-a-tap-opens).
 - **The badge** is set to the decisions count on iOS.
-- **The widget** is refreshed on each push: through the iOS Notification Service Extension, and on Android through `onMessageReceived` updating the Glance state.
+- **The widget** is refreshed on each push: through the iOS Notification Service Extension, and on Android through `onMessageReceived` updating the Glance state. On iOS the extension reloads the widget's timelines but fetches nothing, because an extension must not use the API client and only the app writes the cache, so the widget shows a new decision once the app has fetched the list ([iOS Widget](../ios-widget.md#when-it-updates)).
 
 ### 7.9 Notification settings for push
 

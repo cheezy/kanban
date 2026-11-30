@@ -2330,3 +2330,65 @@ msgstr "Stride はそのタイムゾーンを認識できないため、保存�
 msgctxt "settings_loading"
 msgid "Loading your settings"
 msgstr "設定を読み込んでいます"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_counts"
+msgid "%{reviews} · %{problems}"
+msgstr "%{reviews} · %{problems}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_gallery_description"
+msgid "See what is waiting on you, and open it."
+msgstr "あなた待ちの項目を確認して開けます。"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_open_app"
+msgid "Open Stride to see what is waiting on you."
+msgstr "Stride を開くと、あなた待ちの項目が表示されます。"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_problems"
+msgid "%{count} problem"
+msgid_plural "%{count} problems"
+msgstr[0] "問題 %{count} 件"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_reviews"
+msgid "%{count} review"
+msgid_plural "%{count} reviews"
+msgstr[0] "レビュー %{count} 件"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_row"
+msgid "%{kind} · %{holds_up}"
+msgstr "%{kind} · %{holds_up}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_signed_out"
+msgid "Sign in to see what is waiting on you."
+msgstr "サインインすると、あなた待ちの項目が表示されます。"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_updated"
+msgid "Updated %{age} ago"
+msgstr "%{age}前に更新"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_label"
+msgid "waiting on you"
+msgstr "あなた待ち"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_title"
+msgid "Waiting on you"
+msgstr "あなた待ち"

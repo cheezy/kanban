@@ -9,4 +9,7 @@ struct SignInServices {
     let device: DeviceDetails
     /// Wiped whenever the device is signed out, so nothing of the person stays.
     var cache: (any CacheWiping)? = nil
+    /// Called after each sign-in change, once the cache is wiped, so the
+    /// widget never shows a list a sign-out has ended.
+    var reloadWidgets: @Sendable () -> Void = {}
 }

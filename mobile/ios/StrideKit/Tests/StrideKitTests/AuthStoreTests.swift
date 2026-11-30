@@ -21,6 +21,43 @@ struct AuthStoreTests {
         store = AuthStore(accessGroup: Self.accessGroup, marker: marker, keychain: keychain)
     }
 
+    // MARK: Checking the sign-in, for the widget
+
+    @Test("isSignedIn is false with nothing stored and true once a pair is saved")
+    func isSignedIn() async throws {
+        #expect(try await store.isSignedIn() == false)
+
+        try await store.save(.example())
+
+        #expect(try await store.isSignedIn())
+    }
+
+    @Test("isSignedIn throws when the Keychain refuses the read, rather than reading as signed out")
+    func isSignedInRefused() async throws {
+        try await store.save(.example())
+        keychain.fail(.exists, with: errSecInteractionNotAllowed)
+
+        await #expect(throws: AuthStoreError.keychain(errSecInteractionNotAllowed)) {
+            try await store.isSignedIn()
+        }
+    }
+
+    @Test("isSignedIn never reads the pair: an item that is not a pair still reads as signed in")
+    func isSignedInReadsNoPair() async throws {
+        keychain.insert(ownItem(data: Data("{}".utf8)))
+        keychain.fail(.copyData, with: errSecInteractionNotAllowed)
+
+        #expect(try await store.isSignedIn())
+    }
+
+    @Test("isSignedIn is false in an install the app has not marked")
+    func isSignedInUnmarked() async throws {
+        try await store.save(.example())
+        try FileManager.default.removeItem(at: marker.url)
+
+        #expect(try await store.isSignedIn() == false)
+    }
+
     // MARK: Saving and reading
 
     @Test("saves and reads a token pair")

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Security
 import StrideKit
 import Testing
@@ -16,10 +17,18 @@ struct SignInModelTests {
         keyMaker: StubApprovalKeyMaker = StubApprovalKeyMaker(),
         unlock: ApprovalUnlock = .faceID,
         phase: SignInPhase = .signedOut(nil),
-        cache: RecordingCacheWiper? = nil
+        cache: (any CacheWiping)? = nil,
+        reloadWidgets: @escaping @Sendable () -> Void = {}
     ) -> SignInModel {
         SignInModel(
-            services: SignInServices(store: store, api: api.client, keyMaker: keyMaker, device: phone, cache: cache),
+            services: SignInServices(
+                store: store,
+                api: api.client,
+                keyMaker: keyMaker,
+                device: phone,
+                cache: cache,
+                reloadWidgets: reloadWidgets
+            ),
             unlock: unlock,
             phase: phase,
             retryDelay: .milliseconds(1)
@@ -230,6 +239,24 @@ struct SignInModelTests {
 
         await waitUntil { model.phase == .signedOut(nil) }
         #expect(await cache.wipes == 1)
+    }
+
+    @Test("each sign-in change reloads the widget, a sign-out only once the cache is wiped")
+    func signInChangesReloadWidget() async {
+        let store = MemorySignInStore(signedIn: true)
+        let log = OSAllocatedUnfairLock<[String]>(initialState: [])
+        let model = model(store: store, phase: .starting, cache: LoggingCacheWiper(log: log)) {
+            log.withLock { $0.append("reload") }
+        }
+        let task = Task { await model.observeSignIn() }
+        defer { task.cancel() }
+        await waitUntil { model.phase == .signedIn(.unlocked) }
+        #expect(log.withLock { $0 } == ["reload"])
+
+        await store.clear()
+
+        await waitUntil { model.phase == .signedOut(nil) }
+        #expect(log.withLock { $0 } == ["reload", "wipe", "reload"])
     }
 
     @Test("starting signed out wipes the cache")

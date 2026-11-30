@@ -25,7 +25,8 @@ extension SignInModel {
                 api: api,
                 keyMaker: SecureEnclaveKeyMaker(),
                 device: .current(),
-                cache: cache
+                cache: cache,
+                reloadWidgets: WidgetReload.decisions
             )
         )
     }

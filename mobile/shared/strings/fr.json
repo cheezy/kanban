@@ -161,6 +161,14 @@
     "targets_at_risk_count": {
       "one": "Cibles · {count} à risque",
       "other": "Cibles · {count} à risque"
+    },
+    "widget_problems": {
+      "one": "{count} problème",
+      "other": "{count} problèmes"
+    },
+    "widget_reviews": {
+      "one": "{count} relecture",
+      "other": "{count} relectures"
     }
   },
   "source": "priv/gettext/fr/LC_MESSAGES/mobile.po",
@@ -504,6 +512,14 @@
     "verdict_section_patterns": "Modèles",
     "verdict_section_pitfalls": "Pièges",
     "verdict_section_security_considerations": "Sécurité",
-    "verdict_section_testing_strategy": "Tests"
+    "verdict_section_testing_strategy": "Tests",
+    "widget_counts": "{reviews} · {problems}",
+    "widget_gallery_description": "Voyez ce qui vous attend et ouvrez-le.",
+    "widget_open_app": "Ouvrez Stride pour voir ce qui vous attend.",
+    "widget_row": "{kind} · {holds_up}",
+    "widget_signed_out": "Connectez-vous pour voir ce qui vous attend.",
+    "widget_updated": "Mis à jour il y a {age}",
+    "widget_waiting_label": "à traiter",
+    "widget_waiting_title": "À traiter"
   }
 }

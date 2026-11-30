@@ -121,6 +121,12 @@
     },
     "targets_at_risk_count": {
       "other": "ターゲット · リスクあり {count} 件"
+    },
+    "widget_problems": {
+      "other": "問題 {count} 件"
+    },
+    "widget_reviews": {
+      "other": "レビュー {count} 件"
     }
   },
   "source": "priv/gettext/ja/LC_MESSAGES/mobile.po",
@@ -464,6 +470,14 @@
     "verdict_section_patterns": "パターン",
     "verdict_section_pitfalls": "落とし穴",
     "verdict_section_security_considerations": "セキュリティ",
-    "verdict_section_testing_strategy": "テスト"
+    "verdict_section_testing_strategy": "テスト",
+    "widget_counts": "{reviews} · {problems}",
+    "widget_gallery_description": "あなた待ちの項目を確認して開けます。",
+    "widget_open_app": "Stride を開くと、あなた待ちの項目が表示されます。",
+    "widget_row": "{kind} · {holds_up}",
+    "widget_signed_out": "サインインすると、あなた待ちの項目が表示されます。",
+    "widget_updated": "{age}前に更新",
+    "widget_waiting_label": "あなた待ち",
+    "widget_waiting_title": "あなた待ち"
   }
 }

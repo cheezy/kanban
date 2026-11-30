@@ -31,6 +31,8 @@ final class NowModel {
     @ObservationIgnored private let live: (any LiveUpdating)?
     @ObservationIgnored private let connectivity: Connectivity
     @ObservationIgnored private let now: @Sendable () -> Date
+    /// Called after a list is saved, so the widget shows it.
+    @ObservationIgnored private let reloadWidgets: @Sendable () -> Void
 
     /// Bumped by every list shown, so an answer that set out before a newer
     /// list arrived does not replace it.
@@ -43,13 +45,15 @@ final class NowModel {
         cache: Cache? = nil,
         live: (any LiveUpdating)? = nil,
         connectivity: Connectivity = .system,
-        now: @escaping @Sendable () -> Date = { .now }
+        now: @escaping @Sendable () -> Date = { .now },
+        reloadWidgets: @escaping @Sendable () -> Void = {}
     ) {
         self.api = api
         self.cache = cache
         self.live = live
         self.connectivity = connectivity
         self.now = now
+        self.reloadWidgets = reloadWidgets
     }
 
     // MARK: What the screen shows
@@ -197,12 +201,14 @@ final class NowModel {
         lastLoadFailed = true
     }
 
-    /// Saves the list for offline use. A list that set out before a sign-out
-    /// is refused, and a cache that cannot be written only costs the offline copy.
+    /// Saves the list for offline use and for the widget, which it then
+    /// reloads. A list that set out before a sign-out is refused, and a cache
+    /// that cannot be written only costs the offline copy.
     private func keep(_ list: List, since epoch: Cache.Epoch?) async {
         guard let cache, let epoch else { return }
+        guard (try? await cache.store(list, for: .decisions, since: epoch)) != nil else { return }
 
-        _ = try? await cache.store(list, for: .decisions, since: epoch)
+        reloadWidgets()
     }
 
     private nonisolated static func fetch(using api: any StrideAPI) async -> List? {

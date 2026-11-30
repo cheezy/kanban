@@ -85,7 +85,8 @@ extension AppRouter {
             push: StrideApp.push,
             pushAuthorizer: SystemPushAuthorizing(),
             notifyPrompt: NotifyPromptState(defaults: .standard),
-            signInStore: store
+            signInStore: store,
+            reloadWidgets: WidgetReload.decisions
         )
     }
 

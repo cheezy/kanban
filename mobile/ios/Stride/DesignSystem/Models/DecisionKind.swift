@@ -18,6 +18,15 @@ enum DecisionKind: String, CaseIterable, Sendable {
         }
     }
 
+    /// Whether the kind is one of Now's problems: a task an agent let go of,
+    /// a claim that ran out, or a goal hook that failed.
+    var isProblem: Bool {
+        switch self {
+        case .released, .claimExpired, .hookFailed: true
+        case .review, .readyEmpty: false
+        }
+    }
+
     /// The kind's dot.
     var color: ColorToken {
         switch self {

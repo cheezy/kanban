@@ -2370,3 +2370,67 @@ msgstr "Stride doesn't know that time zone, so it wasn't saved."
 msgctxt "settings_loading"
 msgid "Loading your settings"
 msgstr "Loading your settings"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_counts"
+msgid "%{reviews} · %{problems}"
+msgstr "%{reviews} · %{problems}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_gallery_description"
+msgid "See what is waiting on you, and open it."
+msgstr "See what is waiting on you, and open it."
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_open_app"
+msgid "Open Stride to see what is waiting on you."
+msgstr "Open Stride to see what is waiting on you."
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_problems"
+msgid "%{count} problem"
+msgid_plural "%{count} problems"
+msgstr[0] "%{count} problem"
+msgstr[1] "%{count} problems"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_reviews"
+msgid "%{count} review"
+msgid_plural "%{count} reviews"
+msgstr[0] "%{count} review"
+msgstr[1] "%{count} reviews"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_row"
+msgid "%{kind} · %{holds_up}"
+msgstr "%{kind} · %{holds_up}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_signed_out"
+msgid "Sign in to see what is waiting on you."
+msgstr "Sign in to see what is waiting on you."
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_updated"
+msgid "Updated %{age} ago"
+msgstr "Updated %{age} ago"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_label"
+msgid "waiting on you"
+msgstr "waiting on you"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_title"
+msgid "Waiting on you"
+msgstr "Waiting on you"

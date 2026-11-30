@@ -441,4 +441,29 @@ extension LocalizedStringResource {
     static func verdictPassed(section: String) -> LocalizedStringResource {
         LocalizedStringResource("verdict_passed", defaultValue: "\(section) passed", table: "Localizable", bundle: .main)
     }
+
+    /// "{reviews} · {problems}"
+    static func widgetCounts(reviews: String, problems: String) -> LocalizedStringResource {
+        LocalizedStringResource("widget_counts", defaultValue: "\(reviews) · \(problems)", table: "Localizable", bundle: .main)
+    }
+
+    /// "{count} problems"
+    static func widgetProblems(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("widget_problems", defaultValue: "\(count, specifier: "%lld") problems", table: "Localizable", bundle: .main)
+    }
+
+    /// "{count} reviews"
+    static func widgetReviews(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("widget_reviews", defaultValue: "\(count, specifier: "%lld") reviews", table: "Localizable", bundle: .main)
+    }
+
+    /// "{kind} · {holds_up}"
+    static func widgetRow(kind: String, holdsUp: String) -> LocalizedStringResource {
+        LocalizedStringResource("widget_row", defaultValue: "\(kind) · \(holdsUp)", table: "Localizable", bundle: .main)
+    }
+
+    /// "Updated {age} ago"
+    static func widgetUpdated(age: String) -> LocalizedStringResource {
+        LocalizedStringResource("widget_updated", defaultValue: "Updated \(age) ago", table: "Localizable", bundle: .main)
+    }
 }

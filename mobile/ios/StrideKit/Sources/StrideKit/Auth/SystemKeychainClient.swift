@@ -18,6 +18,12 @@ struct SystemKeychainClient: KeychainClient {
         return (status, result as? Data)
     }
 
+    func exists(matching query: [String: Any]) -> OSStatus {
+        // No kSecReturn key, so the Keychain hands back nothing but the status.
+        let one: [String: Any] = [kSecMatchLimit as String: kSecMatchLimitOne]
+        return SecItemCopyMatching(query.merging(one) { $1 } as CFDictionary, nil)
+    }
+
     func update(_ query: [String: Any], to attributes: [String: Any]) -> OSStatus {
         SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
     }

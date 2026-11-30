@@ -266,5 +266,18 @@ same task that teaches it.
   through `@Environment(\.isEnabled)`, as `SignOutButtonStyle` does. Audit a
   screen's disabled state through a stub that reaches it
   (`-StrideStubSettings cached`) in both appearances (W2814's review).
+- The widget (W2815) departs from the Surfaces artboard: the small count is
+  the `largeTitle` style (34) at semibold with monospaced digits, since there
+  is no 40-point style, and the medium count is `title`; rows show no title;
+  the signed-out, not-loaded, unavailable, nothing-waiting and stale ("Updated
+  1d ago" in place of the small counts and the medium third row) states are
+  added; a medium row's kind and holds-up phrase is the `footnote` style (13)
+  in ink-2 after the identifier, where the artboard has 13.5 in ink, and the
+  small note is `footnote` too, where the artboard has 12, since the type
+  scale has no 12-point sans style; Dynamic Type stops at `.xxLarge`; and at
+  the larger sizes the small face drops the logo and then the note, and the
+  medium face drops rows,
+  through `ViewThatFits`, which the audit never reads on a widget. The
+  artboard's as-built note lists them.
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.

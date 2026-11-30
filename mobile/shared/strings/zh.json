@@ -121,6 +121,12 @@
     },
     "targets_at_risk_count": {
       "other": "交付目标 · {count} 个有风险"
+    },
+    "widget_problems": {
+      "other": "{count} 个问题"
+    },
+    "widget_reviews": {
+      "other": "{count} 项审查"
     }
   },
   "source": "priv/gettext/zh/LC_MESSAGES/mobile.po",
@@ -464,6 +470,14 @@
     "verdict_section_patterns": "模式",
     "verdict_section_pitfalls": "陷阱",
     "verdict_section_security_considerations": "安全",
-    "verdict_section_testing_strategy": "测试"
+    "verdict_section_testing_strategy": "测试",
+    "widget_counts": "{reviews} · {problems}",
+    "widget_gallery_description": "查看等待你处理的事项并打开。",
+    "widget_open_app": "打开 Stride 以查看等待你处理的事项。",
+    "widget_row": "{kind} · {holds_up}",
+    "widget_signed_out": "登录以查看等待你处理的事项。",
+    "widget_updated": "{age}前更新",
+    "widget_waiting_label": "等待你处理",
+    "widget_waiting_title": "等待你处理"
   }
 }

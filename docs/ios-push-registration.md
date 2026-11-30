@@ -99,7 +99,9 @@ For every visible push, which carries `mutable-content`, it calls
 `NotificationPayload.deliver`, which copies the server's content, gives it the
 category of its `kind` and the badge of `aps.badge` (the decisions count,
 where 0 clears the icon), and asks WidgetKit to reload the widget's timelines
-(design section 7.8). An unknown or missing `kind` keeps the system's default
+(design section 7.8). The widget only reads the list the app last cached, so
+a push that arrives while the app is closed shows there once the app has
+fetched the list again ([iOS Widget](ios-widget.md#when-it-updates)). An unknown or missing `kind` keeps the system's default
 category, which still only opens the app, and a missing, negative, fractional
 or Boolean count leaves the badge alone. It never changes or adds a title,
 body, subtitle or attachment, so a push sent with

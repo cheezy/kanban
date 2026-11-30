@@ -2370,3 +2370,67 @@ msgstr "O Stride não conhece esse fuso horário, então ele não foi salvo."
 msgctxt "settings_loading"
 msgid "Loading your settings"
 msgstr "Carregando suas configurações"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_counts"
+msgid "%{reviews} · %{problems}"
+msgstr "%{reviews} · %{problems}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_gallery_description"
+msgid "See what is waiting on you, and open it."
+msgstr "Veja o que está esperando por você e abra."
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_open_app"
+msgid "Open Stride to see what is waiting on you."
+msgstr "Abra o Stride para ver o que está esperando por você."
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_problems"
+msgid "%{count} problem"
+msgid_plural "%{count} problems"
+msgstr[0] "%{count} problema"
+msgstr[1] "%{count} problemas"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_reviews"
+msgid "%{count} review"
+msgid_plural "%{count} reviews"
+msgstr[0] "%{count} revisão"
+msgstr[1] "%{count} revisões"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_row"
+msgid "%{kind} · %{holds_up}"
+msgstr "%{kind} · %{holds_up}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_signed_out"
+msgid "Sign in to see what is waiting on you."
+msgstr "Entre para ver o que está esperando por você."
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_updated"
+msgid "Updated %{age} ago"
+msgstr "Atualizado há %{age}"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_label"
+msgid "waiting on you"
+msgstr "esperando por você"
+
+#: lib/kanban/mobile/strings/widget_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "widget_waiting_title"
+msgid "Waiting on you"
+msgstr "Esperando por você"

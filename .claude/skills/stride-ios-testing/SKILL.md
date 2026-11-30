@@ -311,6 +311,34 @@ same task that teaches it.
   break that stops waiting sets out within those yields
   (`PushRegistrationTests.unregisterAfterSend`, W2811).
 
+- The widget's faces are drawn by `SharedViewSnapshotTests` at the smallest
+  widget's content size (116 square, 289 by 116), inset 40 points from the
+  window's corner so a face that spills past its box draws where
+  `firstDrawnRow`, `lastDrawnRow` and the drawn columns see it; check each
+  state in German at `.xxLarge` and at the largest accessibility size. A
+  modifier applied where the test cannot draw it (the widget view's
+  `.dynamicTypeSize` cap, beside `widgetURL` and `containerBackground`) goes
+  untested: put it in a plain view the test draws (`DecisionsWidgetFace`), so
+  removing the cap fails the accessibility-size drawing (W2815).
+- `LocalizedStringResource.bundle` is get-only, so a test cannot point a
+  resource at the extension's bundle. Open the locale's `.lproj` inside it as
+  a `Bundle` and call `localizedString(forKey:value:table:)`
+  (`WidgetProviderTests.bundleResources`, W2815).
+- A parameterized test's `arguments:` array takes its type from its first
+  element, so `[Samples.waiting, .stale]` looks `.stale` up on the first
+  element's type, not on the enum holding the sample. Name each element's
+  owner in full when the samples live in another type (W2815).
+- An unlabelled trailing closure goes to the first closure parameter that can
+  take it, not the last: `NowModel(api:) { ... }` matched `now:` rather than
+  `reloadWidgets:`, and Xcode 27.2 said only "failed to produce diagnostic
+  for expression". Label a closure argument when the call has two closure
+  parameters with defaults (W2815).
+- To prove the order of two side effects in different objects (the widget
+  reload after the cache wipe), have both doubles append to one
+  `OSAllocatedUnfairLock<[String]>` log and expect the whole sequence
+  (`LoggingCacheWiper`, `SignInModelTests.signInChangesReloadWidget`);
+  counting each separately cannot show the order (W2815).
+
 ## Test side effects
 
 - A `FixtureAPI` status override (`statuses:` or `status:`) serves the
@@ -378,6 +406,15 @@ same task that teaches it.
   yielding the wrong event, over ones that make a test wait for its time limit. A test stopped by its time limit logs `recorded an
   issue ... Time limit was exceeded` and may never print a `failed` line before
   the run ends, so a break-it parser must count that line as caught (W2791).
+- A break that fails the build proves nothing about the test. A catalog the
+  code reaches through generated symbols (`.widgetWaitingTitle`,
+  `Color(.ink)`, `Image(.strideLogoTile)`) cannot leave a target without a
+  compile error, so break a value inside it instead, such as one locale's
+  text, and keep the build's guard for the rest (W2815).
+- A drawing check on a whole face misses one part in the wrong ink: with the
+  widget's count black in dark mode, its light title still passed "lightest
+  above 200". Draw the part alone in both appearances, as `widgetAppearance`
+  draws `DecisionsWidgetCount` (W2815).
 - A routing test needs a fixture where only the condition it names differs:
   W2809's "needs_review false opens the read-only task" used a task that was
   also not reviewable, so dropping the `needsReview` check survived until the

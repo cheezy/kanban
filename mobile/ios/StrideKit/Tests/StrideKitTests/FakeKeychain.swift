@@ -9,7 +9,7 @@ import os
 /// one account's.
 final class FakeKeychain: KeychainClient {
     enum Call: Hashable {
-        case add, copyData, update, delete
+        case add, copyData, exists, update, delete
     }
 
     private struct Failure {
@@ -71,6 +71,15 @@ final class FakeKeychain: KeychainClient {
             }
 
             return (errSecSuccess, item.data)
+        }
+    }
+
+    func exists(matching query: [String: Any]) -> OSStatus {
+        let wanted = KeychainItem(query)
+
+        return state.withLock { state in
+            if let failure = state.failure(of: .exists, on: wanted.account) { return failure }
+            return state.items.contains(where: wanted.matches) ? errSecSuccess : errSecItemNotFound
         }
     }
 

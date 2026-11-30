@@ -21,14 +21,16 @@ struct AuthStoreKeychainTests {
         refreshToken: "EXAMPLE-refresh-2"
     )
 
-    @Test("saves, rotates and clears the pair in the shared access group")
+    @Test("saves, rotates and clears the pair in the shared access group, and says whether one is stored")
     func roundTrip() async throws {
         defer { cleanUp() }
         let group = try #require(StrideApp.appGroup)
         let store = try makeStore(accessGroup: group.keychainAccessGroup)
 
+        #expect(try await store.isSignedIn() == false)
         try await store.save(pair)
         #expect(try await store.read() == pair)
+        #expect(try await store.isSignedIn())
 
         let item = try #require(storedAttributes())
         #expect(item[kSecAttrAccessGroup as String] as? String == group.keychainAccessGroup)
@@ -44,6 +46,7 @@ struct AuthStoreKeychainTests {
 
         try await store.clear()
         #expect(try await store.read() == nil)
+        #expect(try await store.isSignedIn() == false)
         #expect(storedAttributes() == nil)
 
         try await store.clear()

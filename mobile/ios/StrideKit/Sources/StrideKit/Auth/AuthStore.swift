@@ -7,8 +7,9 @@ import Security
 /// The pair is one Keychain item, so a reader sees either the old pair or the new
 /// one. Nothing is cached, so a process reads what another one last wrote.
 ///
-/// Only the app writes, through one store: an extension calls nothing but `read`
-/// and `signedIn`, and two writers could overwrite each other's pair. An extension
+/// Only the app writes, through one store: an extension calls nothing but `read`,
+/// `signedIn` and `isSignedIn`, and two writers could overwrite each other's
+/// pair. An extension
 /// can run before the app does, and until the app has run once in this install
 /// every read is nil.
 public actor AuthStore {
@@ -71,6 +72,19 @@ public actor AuthStore {
         else { throw .invalidPair }
 
         return stored.pair
+    }
+
+    /// Whether a pair is stored, asked of the Keychain without reading the
+    /// pair, so the token never leaves the Keychain for a caller that needs
+    /// only this.
+    func pairExists() throws(AuthStoreError) -> Bool {
+        guard marker.exists else { return false }
+
+        let status = keychain.exists(matching: itemQuery)
+        if status == errSecItemNotFound { return false }
+        try check(status)
+
+        return true
     }
 
     /// The stored pair with its sign-in, or nil when the device is signed out.
