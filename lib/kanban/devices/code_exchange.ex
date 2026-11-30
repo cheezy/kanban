@@ -25,7 +25,11 @@ defmodule Kanban.Devices.CodeExchange do
   against the same code. Steps 2 and 3, the device and its token pair all
   run in one transaction, and once it commits `:device_signed_in` is written
   and `[:kanban, :device, :signed_in]` emitted, with the platform and device
-  class only. The token pair's family is derived from the code
+  class only, and the person is emailed that a new device signed in
+  (`Kanban.Accounts.UserNotifier.deliver_new_device_notice/2`), so a
+  sign-in they did not start, such as one another app on the phone took
+  over through the app's redirect scheme, is noticed. The token pair's
+  family is derived from the code
   (`Kanban.Devices.AuthorizationCodes.family_id/1`). The device takes the
   code's `sso_organization_id`, the single sign-on mark of the web session
   that allowed it (`Kanban.Devices.SsoExemption`).
@@ -45,6 +49,7 @@ defmodule Kanban.Devices.CodeExchange do
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.UserNotifier
   alias Kanban.AuditLog
   alias Kanban.Devices
   alias Kanban.Devices.AuthorizationCodes
@@ -146,6 +151,7 @@ defmodule Kanban.Devices.CodeExchange do
   # commits.
   defp announce({:ok, {:signed_in, issued, user}}, opts) do
     audit_signed_in(issued.device, user, opts)
+    UserNotifier.deliver_new_device_notice(user, issued.device.name)
     {:ok, issued}
   end
 

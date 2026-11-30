@@ -22,6 +22,7 @@ defmodule Kanban.Devices.CodeExchangeTest do
   alias Kanban.Devices.Revocation
 
   @t0 ~U[2026-11-18 12:00:00Z]
+  @new_device_subject "A new device signed in to your Stride account"
 
   setup do
     attach_telemetry([:kanban, :device, :revoked])
@@ -62,6 +63,28 @@ defmodule Kanban.Devices.CodeExchangeTest do
 
   defp revoked_rows(user_id),
     do: AuditLog.list_events(action: "device_revoked", actor_user_id: user_id)
+
+  describe "the new-device email" do
+    test "a successful exchange emails the person that a new device signed in", %{scope: scope} do
+      code = authorization_code_fixture(scope, %{device_name: "Ada's <iPhone>"}, @t0)
+      assert {:ok, _issued} = redeem(code, 5)
+
+      assert_received {:email, %Swoosh.Email{subject: @new_device_subject} = email}
+      assert email.to == [{"", scope.user.email}]
+      assert email.html_body =~ "Ada&#39;s &lt;iPhone&gt;"
+      assert email.html_body =~ "/users/settings?section=devices"
+    end
+
+    test "a refused or replayed exchange sends no email", %{scope: scope} do
+      code = authorization_code_fixture(scope, %{}, @t0)
+
+      assert redeem(code, 5, %{code_verifier: String.duplicate("x", 43)}) ==
+               {:error, :invalid_grant}
+
+      assert redeem(code, 6) == {:error, :invalid_grant}
+      refute_received {:email, %Swoosh.Email{subject: @new_device_subject}}
+    end
+  end
 
   describe "a replayed authorization code" do
     test "is refused and revokes the device and the tokens the first exchange issued", %{

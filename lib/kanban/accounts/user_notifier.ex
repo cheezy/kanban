@@ -252,6 +252,40 @@ defmodule Kanban.Accounts.UserNotifier do
     )
   end
 
+  @doc """
+  Tells `user` that a new device, `device_name`, has just signed in to their
+  account through the Stride app, with a link to revoke it.
+
+  Sent once per new device (`Kanban.Devices.CodeExchange`). The device name is
+  whatever the sign-in request carried, so it is escaped in the body and kept
+  out of the subject.
+  """
+  def deliver_new_device_notice(user, device_name) do
+    deliver(
+      user.email,
+      "A new device signed in to your Stride account",
+      """
+      <div>
+      Hi #{escape_name(user.name)},
+
+      <p>
+      <strong>#{escape_name(device_name)}</strong> just signed in to your Stride
+      account through the Stride app.
+      </p>
+
+      <p>
+      If this was you, there is nothing to do. If it wasn't, revoke the device
+      under <a href="#{KanbanWeb.Endpoint.url()}/users/settings?section=devices">Devices</a>
+      in your settings, and change your password.
+      </p>
+
+      Thank you,<br/>
+      Team at Stride
+      </div>
+      """
+    )
+  end
+
   # The Resources guides an org-admin needs to set an Organization up. Each id
   # must be a guide in KanbanWeb.ResourcesLive.HowToData, and
   # user_notifier_test.exs checks that they are.

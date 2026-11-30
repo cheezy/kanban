@@ -221,7 +221,9 @@ The limits are in `Kanban.RateLimit` (the `:oauth_token`, `:oauth_revoke` and
 ## Audit events
 
 - `device_signed_in`, when a code is redeemed and the device created. It records
-  the device id, platform, device class and app version the app reported.
+  the device id, platform, device class and app version the app reported. The
+  person is also emailed the device's name and a link to revoke it, so a
+  sign-in they did not start is noticed.
 - `device_refresh_reuse_detected`, when reuse revokes a device. It records the
   device id.
 

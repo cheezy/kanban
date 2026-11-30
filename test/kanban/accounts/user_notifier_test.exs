@@ -293,6 +293,36 @@ defmodule Kanban.Accounts.UserNotifierTest do
     end
   end
 
+  describe "deliver_new_device_notice/2" do
+    test "names the device, links the Devices settings and says what to do" do
+      user = %User{email: "ada@example.com", name: "Ada"}
+
+      assert {:ok, email} = UserNotifier.deliver_new_device_notice(user, "Ada's iPhone")
+
+      assert email.to == [{"", "ada@example.com"}]
+      assert email.subject == "A new device signed in to your Stride account"
+      assert email.html_body =~ "Hi Ada,"
+      assert email.html_body =~ "Ada&#39;s iPhone"
+
+      assert email.html_body =~
+               ~s(href="#{KanbanWeb.Endpoint.url()}/users/settings?section=devices")
+
+      assert email.html_body =~ "change your password"
+      assert_email_sent(email)
+    end
+
+    test "escapes markup in the device name and keeps it out of the subject" do
+      user = %User{email: "ada@example.com", name: nil}
+
+      {:ok, email} =
+        UserNotifier.deliver_new_device_notice(user, "<script>x</script>\r\nBcc: x@example.com")
+
+      refute email.html_body =~ "<script>"
+      assert email.html_body =~ "&lt;script&gt;"
+      refute email.subject =~ "Bcc"
+    end
+  end
+
   describe "org-admin setup guides" do
     test "every linked guide is a Resources guide, in the order the email lists them" do
       assert UserNotifier.org_admin_guide_ids() == [

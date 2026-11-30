@@ -146,7 +146,8 @@ A limited request gets `429` with `retry-after`
 
 ## Audit events
 
-- `device_signed_in` when a code is redeemed and the device created.
+- `device_signed_in` when a code is redeemed and the device created. The
+  person is also emailed that a new device signed in, with a link to revoke it.
 - `device_refresh_reuse_detected` when a reused refresh token revokes a device.
 - `device_revoked` on every revocation, with its reason
   ([what a revocation records](me_devices.md#what-a-revocation-records)).
