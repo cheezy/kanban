@@ -17511,3 +17511,23 @@ msgstr "项目集状态"
 #, elixir-autogen, elixir-format
 msgid "Program status changed"
 msgstr "项目集状态已更改"
+
+#: lib/kanban_web/components/program_target_manage_row.ex
+#, elixir-autogen, elixir-format
+msgid "A target you can no longer see"
+msgstr "您已无法查看的交付目标"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Remove from program"
+msgstr "从项目集中移除"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Remove this target from its program?"
+msgstr "将此交付目标从其项目集中移除？"
+
+#: lib/kanban_web/live/target_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Target removed from its program"
+msgstr "已将交付目标从其项目集中移除"

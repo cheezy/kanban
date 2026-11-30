@@ -50,6 +50,24 @@
         </.link>
 
         <button
+          :if={@owner? and not is_nil(@target.program_id)}
+          type="button"
+          data-leave-program
+          phx-click="leave_program"
+          data-confirm={gettext("Remove this target from its program?")}
+          style={[
+            "display: inline-flex; align-items: center; gap: 4px;",
+            "padding: 4px 10px; border-radius: 5px;",
+            "background: transparent; border: 1px solid var(--line);",
+            "color: var(--ink-2); font-size: 11.5px; font-weight: 600;",
+            "cursor: pointer; font: inherit;"
+          ]}
+        >
+          <.icon name="hero-arrow-uturn-left" class="h-3.5 w-3.5" />
+          {gettext("Remove from program")}
+        </button>
+
+        <button
           :if={@owner? and @summary.status == :complete and not @archived?}
           type="button"
           data-archive-target

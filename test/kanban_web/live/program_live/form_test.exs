@@ -175,17 +175,30 @@ defmodule KanbanWeb.ProgramLive.FormTest do
       assert member_ids(user, program) == []
     end
 
-    test "a member the owner can no longer see is still listed and can be removed",
+    test "a member the owner can no longer see is listed without its name and can be removed",
          %{conn: conn, program: program} do
       stranger = user_fixture()
       stranger_column = stranger |> board_fixture() |> column_fixture()
 
       stranded =
-        put_member(visible_target(stranger, stranger_column, %{name: "Stranded"}), program)
+        put_member(
+          visible_target(stranger, stranger_column, %{
+            name: "Stranded",
+            target_date: ~D[2031-07-19]
+          }),
+          program
+        )
 
       {:ok, form_live, html} = live(conn, ~p"/programs/#{program}/edit")
-      assert html =~ "Stranded"
+      refute html =~ "Stranded"
+      refute html =~ "2031"
       assert has_element?(form_live, "[data-member-targets] #{row(stranded.id)}")
+
+      assert has_element?(
+               form_live,
+               "#{row(stranded.id)} [data-hidden-target]",
+               "A target you can no longer see"
+             )
 
       form_live
       |> element("[data-member-targets] #{row(stranded.id)} button", "Remove")
@@ -193,6 +206,22 @@ defmodule KanbanWeb.ProgramLive.FormTest do
 
       refute has_element?(form_live, "[data-member-targets]")
       assert is_nil(Repo.get!(DeliveryTarget, stranded.id).program_id)
+    end
+
+    test "a colleague's target on a board the owner can only read is not offered and cannot be added",
+         %{conn: conn, user: user, program: program} do
+      colleague = user_fixture()
+      board = board_fixture(colleague)
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, user, :read_only, colleague)
+      theirs = visible_target(colleague, column_fixture(board), %{name: "Not Mine To Move"})
+
+      {:ok, form_live, html} = live(conn, ~p"/programs/#{program}/edit")
+      refute html =~ "Not Mine To Move"
+
+      assert render_click(form_live, "assign_target", %{"target_id" => "#{theirs.id}"}) =~
+               "Could not add target"
+
+      assert is_nil(Repo.get!(DeliveryTarget, theirs.id).program_id)
     end
 
     test "a target in another program is shown unavailable and cannot be added",

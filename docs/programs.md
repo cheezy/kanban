@@ -15,9 +15,10 @@ A program has:
 - **a name**, required, up to 255 characters;
 - **a target date**, required: the day the whole program should be done;
 - **a description**, optional;
-- **an owner**: whoever created it. Only the owner can edit it, change its
-  targets, open its page, archive it or unarchive it, and only the owner is
-  emailed about it. Deleting the owner's account deletes the programs they
+- **an owner**: whoever created it. Only the owner can edit it, add or
+  remove its targets, open its page, archive it or unarchive it, and only the
+  owner is emailed about it. A target's own owner can also take their target
+  out of the program (see Leaving a program). Deleting the owner's account deletes the programs they
   own; their member targets stay, free to join another program.
 
 ## One level, one parent
@@ -30,9 +31,12 @@ Programs are one level deep:
   another program is refused; Stride never moves it for you. The program form
   lists such targets under **Unavailable Targets** and names the program that
   holds each one. To move a target, remove it from its program first.
-- **Any target you can see can join**, whoever owns it, as long as it is not
-  archived and is in no program. A target you can see is one with at least one
-  goal on a board you can access.
+- **A target you can change can join**, as long as it is not archived and is
+  in no program. You can change a target you own, or one with a goal on a
+  board you can edit (owner or modify access). Seeing a target is not enough:
+  someone who can only read its boards cannot add it to their program, the
+  same rule that keeps them from adding goals to a target. A target you can
+  see is one with at least one goal on a board you can access.
 - **An archived target cannot be added**, but a member that is archived later
   stays a member and keeps counting.
 
@@ -105,9 +109,18 @@ are links; anyone else sees the same card as plain text.
 
 **New Program** opens a form for the name, target date and description. Save
 the program first; then the edit form lets you add targets from
-**Available Targets** and remove them from **Member Targets**. Member Targets
-lists every member, including one whose goals you can no longer see, so you
-can always take it out.
+**Available Targets** and remove them from **Member Targets**. Available
+Targets lists only the targets you can change. Member Targets lists every
+member, including one whose goals you can no longer see, so you can always
+take it out; such a member shows as **A target you can no longer see**,
+without its name or date.
+
+### Leaving a program
+
+A target's owner can take their target out of any program, whoever owns the
+program: the target's page shows **Remove from program** while the target is
+in one. So a target can never be kept in a program its owner does not want
+it in.
 
 ### The program page
 
@@ -178,6 +191,12 @@ always the web's ([Plans](api/me_programs.md#plans)).
   target and archiving both lock the program row first
   (`Kanban.Programs.Queries.lock_program/1`), so an archive never judges a
   program complete while an unfinished target is joining it.
+- `Kanban.Programs.Membership` holds the membership rules that
+  `Kanban.Programs` delegates to: who may add a target
+  (`Kanban.Programs.Membership.changeable_target_ids/2`: the target's owner, or someone with write access
+  to one of its goals' boards), removing, `leave_program/2` for a target's
+  owner, and the owner's member list, which loads only `id` and `program_id`
+  for a member they can no longer see.
 - `Kanban.Programs.Progress` pools member goals through the target modules
   and calls `Kanban.Targets.Status.derive/4`, so a program can never be
   measured differently from a target.

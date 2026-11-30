@@ -17608,3 +17608,23 @@ msgstr "Programmstatus"
 #, elixir-autogen, elixir-format
 msgid "Program status changed"
 msgstr "Status des Programms geändert"
+
+#: lib/kanban_web/components/program_target_manage_row.ex
+#, elixir-autogen, elixir-format
+msgid "A target you can no longer see"
+msgstr "Eine Zielvorgabe, die Sie nicht mehr sehen können"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Remove from program"
+msgstr "Aus dem Programm entfernen"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Remove this target from its program?"
+msgstr "Diese Zielvorgabe aus ihrem Programm entfernen?"
+
+#: lib/kanban_web/live/target_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Target removed from its program"
+msgstr "Zielvorgabe aus ihrem Programm entfernt"

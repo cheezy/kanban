@@ -91,20 +91,47 @@ defmodule Kanban.Programs.Queries do
   end
 
   @doc """
-  Lists every member target of `program`, visible or not, ordered by
-  `target_date` then `id`. Unscoped: callers check ownership first.
+  Lists every member target of `program` for its owner: the members visible
+  to `scope` in full, ordered by `target_date` then `id`, then the members
+  they can no longer see, by `id`, with only `id` and `program_id` loaded so
+  their current name and date are never read. Callers check ownership first.
   """
-  @spec list_all_member_targets(Program.t()) :: [DeliveryTarget.t()]
-  def list_all_member_targets(%Program{id: program_id}) do
-    DeliveryTarget
-    |> where([dt], dt.program_id == ^program_id)
-    |> order_by([dt], asc: dt.target_date, asc: dt.id)
+  @spec list_owner_member_targets(Scope.t() | nil, Program.t()) :: [DeliveryTarget.t()]
+  def list_owner_member_targets(scope, %Program{} = program) do
+    visible = list_member_targets(scope, program)
+    visible_ids = Enum.map(visible, & &1.id)
+
+    hidden =
+      DeliveryTarget
+      |> where([dt], dt.program_id == ^program.id and dt.id not in ^visible_ids)
+      |> order_by([dt], asc: dt.id)
+      |> select([dt], struct(dt, [:id, :program_id]))
+      |> Repo.all()
+
+    visible ++ hidden
+  end
+
+  @doc """
+  One `{target_id, board_id}` row per goal of the targets `target_ids`,
+  archived goals included, whatever board it is on. Callers decide what the
+  boards allow; an empty list runs no query.
+  """
+  @spec list_target_goal_boards([integer()]) :: [{integer(), integer()}]
+  def list_target_goal_boards([]), do: []
+
+  def list_target_goal_boards(target_ids) when is_list(target_ids) do
+    Task
+    |> where([t], t.type == :goal and t.target_id in ^target_ids)
+    |> join(:inner, [t], c in assoc(t, :column))
+    |> select([t, c], {t.target_id, c.board_id})
+    |> distinct(true)
     |> Repo.all()
   end
 
   @doc """
   Lists the active targets visible to `scope` that are in no program, ordered
-  by `target_date` then `id`. Who owns a target does not matter.
+  by `target_date` then `id`, whoever owns them. `Kanban.Programs.Membership`
+  keeps only the ones the caller may change.
   """
   @spec list_unassigned_targets(Scope.t() | nil) :: [DeliveryTarget.t()]
   def list_unassigned_targets(scope) do

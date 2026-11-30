@@ -88,15 +88,28 @@ defmodule Kanban.Programs.ProgramTelemetry do
   a target in no program, so that no-op emits nothing.
   """
   @spec target_unassigned(result, Program.t()) :: result when result: term()
-  def target_unassigned({:ok, %DeliveryTarget{} = target} = result, %Program{} = program) do
+  def target_unassigned(result, %Program{} = program),
+    do: target_unassigned(result, program, program.owner_id)
+
+  @doc """
+  Like `target_unassigned/2`, naming `actor_user_id` as the user who removed
+  the target. `Kanban.Programs.leave_program/2` passes the target's owner,
+  who need not own the program.
+  """
+  @spec target_unassigned(result, Program.t(), integer()) :: result when result: term()
+  def target_unassigned(
+        {:ok, %DeliveryTarget{} = target} = result,
+        %Program{} = program,
+        actor_user_id
+      ) do
     Kanban.Telemetry.emit([:kanban, :program, :target_unassigned], %{count: 1}, %{
       program_id: program.id,
       target_id: target.id,
-      actor_user_id: program.owner_id
+      actor_user_id: actor_user_id
     })
 
     result
   end
 
-  def target_unassigned(result, _program), do: result
+  def target_unassigned(result, _program, _actor_user_id), do: result
 end

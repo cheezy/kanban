@@ -2,7 +2,10 @@ defmodule KanbanWeb.ProgramTargetManageRow do
   @moduledoc """
   Non-navigating row for one target on the Edit Program page.
 
-  It shows the target's name and target date, then either an action button
+  It shows the target's name and target date, or for a member the owner can
+  no longer see (one whose `name` is `nil`, see
+  `Kanban.Programs.list_removable_member_targets/2`) a placeholder and a
+  dash, then either an action button
   (Add or Remove) or, for a target that cannot be added, a note naming the
   program that already holds it. It follows the layout and tokens of
   `KanbanWeb.TargetGoalManageRow`, which serves the same purpose for goals on
@@ -47,11 +50,17 @@ defmodule KanbanWeb.ProgramTargetManageRow do
         "min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--ink);",
         "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
       ]}>
-        {@target.name}
+        <%= if @target.name do %>
+          {@target.name}
+        <% else %>
+          <span data-hidden-target style="color: var(--ink-2); font-style: italic;">
+            {gettext("A target you can no longer see")}
+          </span>
+        <% end %>
       </span>
 
       <span data-target-col="date" class="ident" style="font-size: 11px; color: var(--ink-2);">
-        {LocalTime.format(@target.target_date, :date)}
+        {if @target.target_date, do: LocalTime.format(@target.target_date, :date), else: "—"}
       </span>
 
       <span style="display: inline-flex; justify-content: flex-end;">

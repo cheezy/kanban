@@ -312,6 +312,117 @@ defmodule Kanban.ProgramsTest do
     end
   end
 
+  describe "assign_target/3 needs the right to change the target" do
+    test "someone who can only read a target's board cannot add it, and it stays free",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.other_board, user, :read_only, other_user)
+      program = program_fixture(user)
+      theirs = visible_target(other_user, ctx.other_column)
+
+      assert {:error, :not_authorized} = Programs.assign_target(scope, program, theirs)
+      assert is_nil(Repo.get!(DeliveryTarget, theirs.id).program_id)
+    end
+
+    test "someone who can write to a board one of its goals is on can add it",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.other_board, user, :modify, other_user)
+      program = program_fixture(user)
+      theirs = visible_target(other_user, ctx.other_column)
+
+      assert {:ok, %DeliveryTarget{program_id: program_id}} =
+               Programs.assign_target(scope, program, theirs)
+
+      assert program_id == program.id
+    end
+
+    test "the target's owner can add it from a board they can only read",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.other_board, user, :read_only, other_user)
+      program = program_fixture(user)
+      mine = visible_target(user, ctx.other_column)
+
+      assert {:ok, %DeliveryTarget{}} = Programs.assign_target(scope, program, mine)
+    end
+
+    test "list_assignable_targets leaves out targets the caller cannot change",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.other_board, user, :read_only, other_user)
+      program = program_fixture(user)
+      read_only_theirs = visible_target(other_user, ctx.other_column)
+      read_only_mine = visible_target(user, ctx.other_column)
+      writable_theirs = visible_target(other_user, ctx.column)
+
+      ids = scope |> Programs.list_assignable_targets(program) |> ids()
+
+      assert Enum.sort(ids) == Enum.sort([read_only_mine.id, writable_theirs.id])
+      refute read_only_theirs.id in ids
+    end
+  end
+
+  describe "leave_program/2" do
+    test "a target's owner takes it out of a program someone else owns",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      attach_telemetry([[:kanban, :program, :target_unassigned]])
+      theirs = program_fixture(other_user)
+      mine = put_member(visible_target(user, ctx.column), theirs)
+      {program_id, target_id, user_id} = {theirs.id, mine.id, user.id}
+
+      assert {:ok, %DeliveryTarget{program_id: nil}} = Programs.leave_program(scope, mine.id)
+      assert is_nil(Repo.get!(DeliveryTarget, mine.id).program_id)
+
+      assert_receive {:telemetry_event, [:kanban, :program, :target_unassigned], %{count: 1},
+                      %{program_id: ^program_id, target_id: ^target_id, actor_user_id: ^user_id}}
+    end
+
+    test "is refused for anyone but the target's owner, even the program's owner",
+         %{user: user, other_user: other_user} = ctx do
+      program = program_fixture(other_user)
+      target = put_member(visible_target(user, ctx.column), program)
+
+      assert {:error, :not_found} = Programs.leave_program(ctx.other_scope, target.id)
+      assert {:error, :not_found} = Programs.leave_program(nil, target.id)
+      assert {:error, :not_found} = Programs.leave_program(ctx.scope, -1)
+      assert Repo.get!(DeliveryTarget, target.id).program_id == program.id
+    end
+
+    test "a target in no program is returned unchanged and emits nothing",
+         %{scope: scope, user: user} = ctx do
+      attach_telemetry([[:kanban, :program, :target_unassigned]])
+      target = visible_target(user, ctx.column)
+
+      assert {:ok, %DeliveryTarget{program_id: nil}} = Programs.leave_program(scope, target.id)
+      refute_receive {:telemetry_event, [:kanban, :program, :target_unassigned], _, _}
+    end
+  end
+
+  describe "Membership.changeable_target_ids/2 and with_program_lock/2" do
+    alias Kanban.Programs.Membership
+
+    test "holds owned targets and targets on a writable board",
+         %{scope: scope, user: user, other_user: other_user} = ctx do
+      {:ok, _} = Boards.add_user_to_board(ctx.other_board, user, :read_only, other_user)
+      mine = visible_target(user, ctx.other_column)
+      writable = visible_target(other_user, ctx.column)
+      read_only = visible_target(other_user, ctx.other_column)
+      no_goal = delivery_target_fixture(other_user)
+
+      ids = Membership.changeable_target_ids(scope, [mine, writable, read_only, no_goal])
+
+      assert ids == MapSet.new([mine.id, writable.id])
+      assert Membership.changeable_target_ids(scope, []) == MapSet.new()
+      assert Membership.changeable_target_ids(nil, [mine]) == MapSet.new()
+    end
+
+    test "with_program_lock runs the function on the locked row, or is not_found",
+         %{user: user} do
+      program = program_fixture(user)
+
+      assert {:ok, id} = Membership.with_program_lock(program.id, &{:ok, &1.id})
+      assert id == program.id
+      assert {:error, :not_found} = Membership.with_program_lock(-1, &{:ok, &1})
+    end
+  end
+
   describe "unassign_target/2" do
     test "the owner removes a member target", %{scope: scope, user: user} = ctx do
       program = program_fixture(user)
@@ -433,8 +544,14 @@ defmodule Kanban.ProgramsTest do
 
       _outside = visible_target(user, ctx.column)
 
-      assert scope |> Programs.list_removable_member_targets(program) |> ids() ==
-               [sooner.id, hidden.id, later.id]
+      removable = Programs.list_removable_member_targets(scope, program)
+
+      # Seen members first, in date order; the hidden one last with only its
+      # id and program, so its current name and date are not shown.
+      assert ids(removable) == [sooner.id, later.id, hidden.id]
+      assert %DeliveryTarget{name: nil, target_date: nil} = List.last(removable)
+      assert List.last(removable).program_id == program.id
+      assert hd(removable).name == sooner.name
 
       assert Programs.list_removable_member_targets(ctx.other_scope, program) == []
       assert Programs.list_removable_member_targets(nil, program) == []

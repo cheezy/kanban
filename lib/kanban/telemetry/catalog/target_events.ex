@@ -141,7 +141,7 @@ defmodule Kanban.Telemetry.Catalog.TargetEvents do
       measurements: [:count],
       metadata: [:program_id, :target_id, :actor_user_id],
       description:
-        "A program's owner removed a target from it. program_id is the program it left; a target in no program emits nothing.",
+        "A target left a program: its program's owner removed it, or its own owner took it out. actor_user_id is whoever removed it; program_id is the program it left; a target in no program emits nothing.",
       legacy: false,
       metrics: [counter: :count],
       persist: false

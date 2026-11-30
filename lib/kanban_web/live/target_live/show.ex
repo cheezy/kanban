@@ -17,8 +17,12 @@ defmodule KanbanWeb.TargetLive.Show do
   redirected back to `/boards` with the same "Target not found" flash a
   missing id gets, so the page never reveals that the target exists.
 
+  A target in a program shows its owner a **Remove from program** button,
+  which calls `Kanban.Programs.leave_program/2`, so a target can always be
+  taken out of a program someone else owns.
+
   A non-owner reads the page only: `@owner?` (from `Kanban.Targets.owner?/2`)
-  hides the Edit link and the Archive button. Hiding them is a convenience;
+  hides the Edit link, the Archive button and the Remove from program button. Hiding them is a convenience;
   `archive_target/2` and the edit page's `get_owned_target/2` refuse a
   non-owner on their own.
 
@@ -47,6 +51,7 @@ defmodule KanbanWeb.TargetLive.Show do
   """
   use KanbanWeb, :live_view
 
+  alias Kanban.Programs
   alias Kanban.Targets
   alias KanbanWeb.TargetGoalRow
   alias KanbanWeb.TargetProgressHeader
@@ -80,6 +85,25 @@ defmodule KanbanWeb.TargetLive.Show do
       {:error, :not_complete} -> {:noreply, flash_error(socket, not_complete_message())}
       {:error, :not_found} -> {:noreply, target_not_found(socket)}
       {:error, %Ecto.Changeset{}} -> {:noreply, flash_error(socket, archive_failed_message())}
+    end
+  end
+
+  # A program owned by someone else may hold the target; its owner can always
+  # take it out. Programs.leave_program/2 re-checks target ownership, so a
+  # forged event from a viewer is refused there.
+  @impl true
+  def handle_event("leave_program", _params, socket) do
+    scope = socket.assigns.current_scope
+
+    case Programs.leave_program(scope, socket.assigns.target.id) do
+      {:ok, target} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Target removed from its program"))
+         |> assign(:target, %{socket.assigns.target | program_id: target.program_id})}
+
+      {:error, :not_found} ->
+        {:noreply, target_not_found(socket)}
     end
   end
 

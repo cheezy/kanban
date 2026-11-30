@@ -614,7 +614,7 @@ added, and may be 0.
 | `[:kanban, :program, :created]` | `program_id`, `actor_user_id` | `Kanban.Programs.create_program/2` |
 | `[:kanban, :program, :updated]` | `program_id`, `actor_user_id`, `fields` | `Kanban.Programs.update_program/3` |
 | `[:kanban, :program, :target_assigned]` | `program_id`, `target_id`, `actor_user_id` | `Kanban.Programs.assign_target/3` |
-| `[:kanban, :program, :target_unassigned]` | `program_id`, `target_id`, `actor_user_id` | `Kanban.Programs.unassign_target/2` |
+| `[:kanban, :program, :target_unassigned]` | `program_id`, `target_id`, `actor_user_id` | `Kanban.Programs.unassign_target/2`, `Kanban.Programs.leave_program/2` |
 | `[:kanban, :message, :created]` | `message_id`, `sender_user_id` | `Kanban.Messages.create_message/2` |
 | `[:kanban, :message, :deleted]` | `message_id`, `sender_user_id` | `Kanban.Messages.delete_message/1` |
 | `[:kanban, :message, :dismissed]` | `message_id`, `user_id` | `Kanban.Messages.dismiss_message/2` |
@@ -657,7 +657,8 @@ added, and may be 0.
 - **Programs have no board either.** A program is visible through its member
   targets, so no program event carries a `board_id`. Creating, editing and
   changing membership are owner-only, so `actor_user_id` is the program's
-  owner. `target_assigned` needs a target that was not already in the
+  owner, except when a target's own owner takes it out of a program
+  (`leave_program/2`), where `actor_user_id` is the target's owner. `target_assigned` needs a target that was not already in the
   program, and `target_unassigned` a target that was in one; a refused
   assign (the target is in another program) emits nothing.
 - **`created` follows `notify/3`'s own transaction.** `notify/3` is meant to
@@ -1882,7 +1883,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :program, :created]` | event | `count` | `program_id`, `actor_user_id` | A user created a program. actor_user_id is its owner. |
 | `[:kanban, :program, :updated]` | event | `count` | `program_id`, `actor_user_id`, `fields` | A program's owner changed it. fields lists the changed field names, never their values; saving no change emits nothing. |
 | `[:kanban, :program, :target_assigned]` | event | `count` | `program_id`, `target_id`, `actor_user_id` | A program's owner added a target to it. Assigning a target to the program it is already in emits nothing. |
-| `[:kanban, :program, :target_unassigned]` | event | `count` | `program_id`, `target_id`, `actor_user_id` | A program's owner removed a target from it. program_id is the program it left; a target in no program emits nothing. |
+| `[:kanban, :program, :target_unassigned]` | event | `count` | `program_id`, `target_id`, `actor_user_id` | A target left a program: its program's owner removed it, or its own owner took it out. actor_user_id is whoever removed it; program_id is the program it left; a target in no program emits nothing. |
 
 ### Domain `pubsub`
 

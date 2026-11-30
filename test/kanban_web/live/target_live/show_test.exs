@@ -397,6 +397,59 @@ defmodule KanbanWeb.TargetLive.ShowTest do
     end
   end
 
+  describe "leave_program event" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      column = user |> board_fixture() |> column_fixture()
+      target = complete_target(Scope.for_user(user), user, column)
+      program = Kanban.ProgramsFixtures.program_fixture(user_fixture(), %{name: "Their Program"})
+      target = target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+      %{target: target, program: program}
+    end
+
+    test "the target's owner removes it from someone else's program",
+         %{conn: conn, target: target} do
+      {:ok, live, html} = live(conn, ~p"/targets/#{target}")
+      assert has_element?(live, "[data-leave-program]")
+      assert html =~ "Remove this target from its program?"
+
+      html = live |> element("[data-leave-program]") |> render_click()
+
+      assert html =~ "Target removed from its program"
+      refute has_element?(live, "[data-leave-program]")
+      assert is_nil(Repo.get!(DeliveryTarget, target.id).program_id)
+    end
+
+    test "is not offered for a target in no program", %{conn: conn, user: user} do
+      column = user |> board_fixture() |> column_fixture()
+      free = complete_target(Scope.for_user(user), user, column)
+
+      {:ok, live, _html} = live(conn, ~p"/targets/#{free}")
+      refute has_element?(live, "[data-leave-program]")
+    end
+  end
+
+  describe "leave_program event — viewer" do
+    setup [:register_and_log_in_user]
+
+    test "a viewer sees no button, and a forged event leaves the target in its program",
+         %{conn: conn, user: user} do
+      %{target: target} = colleague_target(user, [:a, :b])
+      program = Kanban.ProgramsFixtures.program_fixture(user)
+      target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+
+      {:ok, live, _html} = live(conn, ~p"/targets/#{target}")
+      refute has_element?(live, "[data-leave-program]")
+
+      render_click(live, "leave_program", %{})
+
+      flash = assert_redirect(live, ~p"/boards")
+      assert flash["error"] =~ "Target not found"
+      assert Repo.get!(DeliveryTarget, target.id).program_id == program.id
+    end
+  end
+
   describe "archive_target event" do
     setup [:register_and_log_in_user]
 

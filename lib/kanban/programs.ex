@@ -25,23 +25,20 @@ defmodule Kanban.Programs do
   scoped by ownership instead of visibility, so an owner can open a program
   that has no visible member yet. Every write — `update_program/3`,
   `assign_target/3` and `unassign_target/2` — re-fetches the program through
-  it, so only the owner can change a program or its membership, and a caller
+  it, so only the owner can change a program or add to its membership, and a caller
   who is not the owner gets `{:error, :not_found}`, which does not reveal
   that the program exists.
 
   ## Membership
 
-  `assign_target/3` re-fetches the target through `Kanban.Targets.get_target/2`
-  with the caller's scope, so a caller can only add a target they can see.
-  Who owns the target does not matter. A target already in another program is
-  refused with `{:error, :already_in_program}` rather than moved; the check and
-  the write are one conditional update, so two concurrent assigns cannot both
-  succeed. An archived target cannot be added, though a member that is later
-  archived stays a member.
-
-  `unassign_target/2` needs only program ownership, so the owner can remove a
-  member they can no longer see; otherwise a target whose goals moved or whose
-  board access was lost would be stuck in the program for good.
+  The membership functions are delegated to `Kanban.Programs.Membership`,
+  which holds the rules. In short: `assign_target/3` needs the caller to own
+  the program, see the target, and own the target or have write access to a
+  board one of its goals is on, so a read-only viewer cannot pin someone
+  else's target. A target already in another program is refused rather than
+  moved, and an archived target cannot be added. `unassign_target/2` needs
+  only program ownership, so the owner can remove a member they can no longer
+  see, and `leave_program/2` lets a target's owner take it out of any program.
 
   ## Progress and archiving
 
@@ -61,6 +58,7 @@ defmodule Kanban.Programs do
   import Ecto.Query, warn: false
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Programs.Membership
   alias Kanban.Programs.Program
   alias Kanban.Programs.ProgramTelemetry
   alias Kanban.Programs.Progress
@@ -189,22 +187,20 @@ defmodule Kanban.Programs do
   @doc """
   Adds `target` to `program`.
 
-  The caller must own the program and be able to see the target; otherwise
-  the result is `{:error, :not_found}` and nothing changes. A target already
-  in another program is refused with `{:error, :already_in_program}`, and an
-  archived target with `{:error, :archived}`, matching what
-  `list_assignable_targets/2` offers. Assigning a target to the program it is
-  already in returns it unchanged, archived or not, because an archived
-  member stays a member.
+  The caller must own the program and see the target, or the result is
+  `{:error, :not_found}`. They must also be able to change the target: own it,
+  or have write access to a board one of its goals is on; otherwise the result
+  is `{:error, :not_authorized}`. A target already in another program is
+  refused with `{:error, :already_in_program}`, and an archived target with
+  `{:error, :archived}`, matching what `list_assignable_targets/2` offers.
+  Assigning a target to the program it is already in returns it unchanged,
+  archived or not, because an archived member stays a member. See
+  `Kanban.Programs.Membership`.
   """
   @spec assign_target(Scope.t() | nil, Program.t(), DeliveryTarget.t()) ::
-          {:ok, DeliveryTarget.t()} | {:error, :not_found | :already_in_program | :archived}
-  def assign_target(scope, %Program{id: program_id}, %DeliveryTarget{id: target_id}) do
-    with {:ok, program} <- get_owned_program(scope, program_id),
-         {:ok, target} <- Targets.get_target(scope, target_id) do
-      with_program_lock(program.id, &put_target(target, &1))
-    end
-  end
+          {:ok, DeliveryTarget.t()}
+          | {:error, :not_found | :not_authorized | :already_in_program | :archived}
+  defdelegate assign_target(scope, program, target), to: Membership
 
   @doc """
   Removes `target` from its program.
@@ -218,11 +214,7 @@ defmodule Kanban.Programs do
   """
   @spec unassign_target(Scope.t() | nil, DeliveryTarget.t()) ::
           {:ok, DeliveryTarget.t()} | {:error, :not_found}
-  def unassign_target(scope, %DeliveryTarget{id: target_id}) do
-    with {:ok, target} <- fetch_removable_target(scope, target_id) do
-      clear_target(scope, target)
-    end
-  end
+  defdelegate unassign_target(scope, target), to: Membership
 
   @doc """
   Removes `target` from `program`, but only while it is a member of that
@@ -234,15 +226,18 @@ defmodule Kanban.Programs do
   """
   @spec unassign_target(Scope.t() | nil, Program.t(), DeliveryTarget.t()) ::
           {:ok, DeliveryTarget.t()} | {:error, :not_found}
-  def unassign_target(scope, %Program{id: program_id}, %DeliveryTarget{id: target_id}) do
-    case fetch_removable_target(scope, target_id) do
-      {:ok, %DeliveryTarget{program_id: ^program_id} = target} when not is_nil(program_id) ->
-        clear_target(scope, target)
+  defdelegate unassign_target(scope, program, target), to: Membership
 
-      _not_a_member ->
-        {:error, :not_found}
-    end
-  end
+  @doc """
+  Takes target `target_id` out of whatever program holds it, for the
+  target's owner, whoever owns the program.
+
+  Returns `{:error, :not_found}` when the target is missing or the caller
+  does not own it. A target in no program is returned unchanged.
+  """
+  @spec leave_program(Scope.t() | nil, integer() | String.t()) ::
+          {:ok, DeliveryTarget.t()} | {:error, :not_found}
+  defdelegate leave_program(scope, target_id), to: Membership
 
   @doc """
   Lists the member targets of `program` that are visible to `scope`, archived
@@ -254,32 +249,24 @@ defmodule Kanban.Programs do
   end
 
   @doc """
-  Lists every member target of `program` for its owner, ordered by
-  `target_date` then `id`, including members the owner can no longer see
-  (their goals were moved, deleted or are on a board the owner left), so the
-  edit form can always offer to remove them. Returns `[]` when the scoped user
-  does not own the program.
+  Lists every member target of `program` for its owner, so the edit form can
+  always offer to remove one: the members they can see in full, ordered by
+  `target_date` then `id`, then the members they can no longer see (their
+  goals were moved, deleted or are on a board the owner left), by `id`, with
+  only `id` and `program_id` set and `name` and `target_date` left `nil`.
+  Returns `[]` when the scoped user does not own the program.
   """
   @spec list_removable_member_targets(Scope.t() | nil, Program.t()) :: [DeliveryTarget.t()]
-  def list_removable_member_targets(scope, %Program{id: program_id}) do
-    case get_owned_program(scope, program_id) do
-      {:ok, program} -> Queries.list_all_member_targets(program)
-      {:error, :not_found} -> []
-    end
-  end
+  defdelegate list_removable_member_targets(scope, program), to: Membership
 
   @doc """
   Lists the targets the scoped user could add to `program`: active targets
-  they can see that are in no program, whoever owns them. Returns `[]` when
-  the scoped user does not own the program.
+  they can see that are in no program and that they own or have a goal on a
+  board they can write to. Returns `[]` when the scoped user does not own the
+  program.
   """
   @spec list_assignable_targets(Scope.t() | nil, Program.t()) :: [DeliveryTarget.t()]
-  def list_assignable_targets(scope, %Program{id: program_id}) do
-    case get_owned_program(scope, program_id) do
-      {:ok, _program} -> Queries.list_unassigned_targets(scope)
-      {:error, :not_found} -> []
-    end
-  end
+  defdelegate list_assignable_targets(scope, program), to: Membership
 
   @doc """
   Lists the active targets the scoped user can see that are already in
@@ -288,12 +275,7 @@ defmodule Kanban.Programs do
   the scoped user does not own `program`.
   """
   @spec list_unavailable_targets(Scope.t() | nil, Program.t()) :: [DeliveryTarget.t()]
-  def list_unavailable_targets(scope, %Program{id: program_id}) do
-    case get_owned_program(scope, program_id) do
-      {:ok, _program} -> Queries.list_targets_in_other_programs(scope, program_id)
-      {:error, :not_found} -> []
-    end
-  end
+  defdelegate list_unavailable_targets(scope, program), to: Membership
 
   @doc """
   Lists the active programs visible to `scope`, each as a
@@ -365,7 +347,7 @@ defmodule Kanban.Programs do
           | {:error, Ecto.Changeset.t()}
   def archive_program(scope, id) do
     with {:ok, program} <- get_owned_program(scope, id) do
-      with_program_lock(program.id, &archive_owned_program(scope, &1))
+      Membership.with_program_lock(program.id, &archive_owned_program(scope, &1))
     end
   end
 
@@ -431,87 +413,6 @@ defmodule Kanban.Programs do
   `Kanban.Programs.StatusWatermark.record_observed_status/3`.
   """
   defdelegate record_observed_status(program, status, observed_at), to: StatusWatermark
-
-  defp put_target(%DeliveryTarget{program_id: program_id} = target, %Program{id: program_id}) do
-    {:ok, target}
-  end
-
-  defp put_target(%DeliveryTarget{archived_at: %DateTime{}}, %Program{}) do
-    {:error, :archived}
-  end
-
-  defp put_target(%DeliveryTarget{} = target, %Program{} = program) do
-    case Queries.put_program(target.id, program.id) do
-      nil ->
-        refused_assignment(target.id)
-
-      %DeliveryTarget{} = updated ->
-        ProgramTelemetry.target_assigned({:ok, updated}, program)
-    end
-  end
-
-  # Why put_program/2 updated no row: the target was archived, or another
-  # program took it, after it was read.
-  defp refused_assignment(target_id) do
-    case Repo.get(DeliveryTarget, target_id) do
-      %DeliveryTarget{archived_at: %DateTime{}} -> {:error, :archived}
-      _other -> {:error, :already_in_program}
-    end
-  end
-
-  # Runs `fun` on the program row locked FOR UPDATE, in one transaction, so
-  # assigning a target and archiving never interleave (see
-  # Queries.lock_program/1).
-  defp with_program_lock(program_id, fun) do
-    Repo.transact(fn ->
-      case Queries.lock_program(program_id) do
-        nil -> {:error, :not_found}
-        %Program{} = locked -> fun.(locked)
-      end
-    end)
-  end
-
-  # A target the caller can see, or else a member of a program they own: the
-  # second lets an owner remove a member that is no longer visible to them.
-  defp fetch_removable_target(scope, target_id) do
-    case Targets.get_target(scope, target_id) do
-      {:ok, target} -> {:ok, target}
-      {:error, :not_found} -> get_owned_member_target(scope, target_id)
-    end
-  end
-
-  defp get_owned_member_target(scope, target_id) do
-    case scope_user(scope) do
-      nil ->
-        {:error, :not_found}
-
-      %{id: user_id} ->
-        from(dt in DeliveryTarget,
-          join: p in Program,
-          on: p.id == dt.program_id,
-          where: dt.id == ^target_id and p.owner_id == ^user_id
-        )
-        |> Repo.one()
-        |> case do
-          nil -> {:error, :not_found}
-          %DeliveryTarget{} = target -> {:ok, target}
-        end
-    end
-  end
-
-  defp clear_target(_scope, %DeliveryTarget{program_id: nil} = target), do: {:ok, target}
-
-  defp clear_target(scope, %DeliveryTarget{} = target) do
-    with {:ok, program} <- get_owned_program(scope, target.program_id) do
-      case Queries.clear_program(target.id, program.id) do
-        nil ->
-          {:error, :not_found}
-
-        %DeliveryTarget{} = updated ->
-          ProgramTelemetry.target_unassigned({:ok, updated}, program)
-      end
-    end
-  end
 
   defp scope_user(%Scope{user: %{id: _} = user}), do: user
   defp scope_user(_), do: nil
