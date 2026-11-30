@@ -52,6 +52,19 @@ defmodule Kanban.Tasks.PositioningTest do
       assert DateTime.diff(DateTime.utc_now(), review_requested_at(task)) in 0..5
     end
 
+    test "a task back in Review in the same second gets a later stamp than its last",
+         %{doing: doing, review: review} do
+      task = task_fixture(doing)
+      ahead = DateTime.utc_now(:second) |> DateTime.add(60, :second)
+
+      Kanban.Tasks.Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [review_requested_at: ahead])
+
+      assert {:ok, _} = task |> Repo.reload!() |> Kanban.Tasks.move_task(review, 0)
+      assert review_requested_at(task) == DateTime.add(ahead, 1, :second)
+    end
+
     test "a reorder inside Review keeps the original stamp", %{doing: doing, review: review} do
       first = task_fixture(review)
       _second = task_fixture(review)

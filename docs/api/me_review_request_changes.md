@@ -65,6 +65,12 @@ and answers with the first that fails:
 | 2 | The review is still pending, and its `review_requested_at` matches the one sent | `409 already_decided` or `409 resubmitted`, with the review's current state |
 | 3 | The plan: `mobile_app`, for the person and then the task's board | `403 plan_required` |
 
+`review_requested_at` is stored to the second, and each new review round on a
+task is stamped later than the one before it, even when it starts in the same
+second. So a request sent from a screen that still shows an earlier round
+always answers `409 resubmitted` and never decides work its sender has not
+seen.
+
 Missing or blank notes are checked only after these, so a `422` only ever
 goes to someone who may review the task. There is **no large-change guard**:
 a phone may ask for changes on a change of any size, as

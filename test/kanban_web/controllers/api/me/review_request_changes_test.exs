@@ -280,6 +280,38 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
       assert nonce_count() == 0
     end
 
+    test "409 resubmitted for a stale screen when the review is re-requested in the same second",
+         ctx do
+      doing = column_fixture(ctx.board, %{name: "Doing", position: 3})
+      # A stamp ahead of the clock stands in for a round started this second.
+      now = DateTime.utc_now(:second) |> DateTime.add(60, :second)
+      task = pending_task!(ctx.review, %{review_requested_at: now})
+      stamp = DateTime.to_iso8601(now)
+      round_one = %{"review_requested_at" => stamp, "notes" => "round one: rename the module"}
+
+      assert ctx.phone |> request_changes(task.id, round_one) |> json_response(200)
+
+      # The agent turns the work around at once: out of Review and back in.
+      assert {:ok, _} = task |> Repo.reload!() |> Tasks.move_task(doing, 0)
+      assert {:ok, _} = task |> Repo.reload!() |> Tasks.move_task(ctx.review, 0)
+
+      Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [review_status: nil, reviewed_at: nil, reviewed_by_id: nil])
+
+      round_two = Repo.get!(Task, task.id)
+      assert round_two.review_requested_at == DateTime.add(now, 1, :second)
+
+      # The tablet's screen still shows round one.
+      stale = %{round_one | "notes" => "round one: stale note"}
+
+      assert %{"error" => "resubmitted"} =
+               ctx.tablet |> request_changes(task.id, stale, @key) |> json_response(409)
+
+      assert undecided?(task)
+      refute Repo.get!(Task, task.id).review_notes == "round one: stale note"
+    end
+
     test "409 already_decided once the review is decided", ctx do
       task = pending_task!(ctx.review)
       assert ctx.tablet |> request_changes(task.id, body()) |> json_response(200)

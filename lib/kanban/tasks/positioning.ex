@@ -36,6 +36,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.ReviewStamp
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
 
@@ -394,7 +395,7 @@ defmodule Kanban.Tasks.Positioning do
     updates =
       %{column_id: new_column.id, position: new_position}
       |> Map.merge(determine_status_for_column(new_column, task))
-      |> Map.merge(review_entry_updates(new_column, cross_column?))
+      |> Map.merge(review_entry_updates(new_column, task, cross_column?))
       |> stamp_if_changed(task, now)
 
     Task
@@ -412,13 +413,14 @@ defmodule Kanban.Tasks.Positioning do
   # A drag into Review from another column starts the task's review wait; a
   # reorder inside Review does not (see Kanban.Reviews.waiting_since/1). The
   # column is matched as `Kanban.Columns.named?/2` matches a name.
-  defp review_entry_updates(column, true) do
+  # The stamp only moves forward (Kanban.Tasks.ReviewStamp).
+  defp review_entry_updates(column, task, true) do
     if Columns.named?(column, "Review"),
-      do: %{review_requested_at: DateTime.utc_now(:second)},
+      do: %{review_requested_at: ReviewStamp.next(task.review_requested_at)},
       else: %{}
   end
 
-  defp review_entry_updates(_column, _cross_column?), do: %{}
+  defp review_entry_updates(_column, _task, _cross_column?), do: %{}
 
   # A same-column, same-position move rewrites the row with the values it
   # already holds; it must not look updated to an incremental sync.

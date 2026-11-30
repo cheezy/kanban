@@ -4136,7 +4136,9 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
       open_deletion(view, column)
 
-      {:ok, _} = Kanban.Boards.delete_board(board, user)
+      # Deleted before the page hears of it: Boards.delete_board/2 would send
+      # the page away (the test below), so the row is removed directly.
+      {:ok, _} = Kanban.Repo.delete(board)
 
       # The column went with its board, so the confirm reports it missing
       # rather than answering an access check for a board that is gone.
@@ -4146,6 +4148,15 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       refute html =~ "Only the board owner can delete columns"
       refute has_element?(view, "#delete-column-modal")
       assert Process.alive?(view.pid)
+    end
+
+    test "a board deleted elsewhere sends the open page away", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
+
+      {:ok, _} = Kanban.Boards.delete_board(board, user)
+
+      assert_redirect(view, ~p"/boards")
     end
 
     test "an owner whose access changed while the confirmation is open cannot confirm", %{

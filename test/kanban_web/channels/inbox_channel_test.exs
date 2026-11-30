@@ -338,6 +338,20 @@ defmodule KanbanWeb.InboxChannelTest do
       refute_receive {:telemetry_event, @built, _measurements, _metadata}, 100
     end
 
+    test "a board deleted by its owner drops its items and its topic", ctx do
+      shared_review = pending_task!(columns(ctx.shared)["Review"])
+      socket = join!(ctx.device)
+
+      assert_push "decisions", payload
+      assert "review:task:#{shared_review.id}" in item_ids(payload)
+
+      {:ok, _deleted} = Boards.delete_board(ctx.shared, ctx.owner)
+
+      assert_decisions_until(&("review:task:#{shared_review.id}" not in item_ids(&1)))
+      settle(socket)
+      refute "board:#{ctx.shared.id}" in board_topics(socket)
+    end
+
     test "a board_access_changed notification subscribes a board the person gained", ctx do
       socket = join!(ctx.device)
       assert_push "decisions", _payload

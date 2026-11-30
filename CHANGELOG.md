@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **At risk is measured on one calendar.** A target's pace now reads the day it was created in your time zone, like today, so people far east or west of UTC no longer see a new target badged At risk, or a slipping one badged On track.
 - **Names that render as nothing are refused.** A name made only of variation selectors now counts as blank, like one made only of spaces.
 - **Out-of-range input gets a form error instead of a crash.** A target date before year 1 and a target name over 255 characters are refused on the form.
+- **A request for changes from the app no longer lands on newer work.** When an agent resubmitted a review within the same second as the last round, a request for changes sent from a phone or tablet still showing the earlier round was applied to the new work. Each review round is now stamped later than the one before it, so that request is refused as resubmitted.
+- **The app forgets a deleted board at once.** When a board's owner deleted it, the Stride app's Now and Agents screens kept showing its decisions and agents until something else changed, and approving one of those reviews failed. Deleting a board now updates them straight away, and a web page open on the deleted board returns to the boards list.
 
 ## [3.3.0] - 2026-11-25
 

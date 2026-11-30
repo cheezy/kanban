@@ -392,6 +392,23 @@ defmodule KanbanWeb.AgentsChannelTest do
       refute pending?(socket)
     end
 
+    test "a board deleted by its owner drops its agents and its topics", ctx do
+      owner = user_fixture()
+      shared = ai_optimized_board_fixture(owner)
+      agent_task(columns(shared)["Doing"], %{created_by_agent: "Gemini"})
+      {:ok, _member} = Boards.add_user_to_board(shared, ctx.user, :modify, owner)
+      socket = join!(ctx.device)
+
+      assert_push "agents", payload
+      assert "Gemini" in agent_names(payload)
+
+      {:ok, _deleted} = Boards.delete_board(shared, owner)
+
+      assert_agents_until(&("Gemini" not in agent_names(&1)))
+      refute "agents:#{shared.id}" in agents_topics(socket)
+      refute "board:#{shared.id}" in board_topics(socket)
+    end
+
     test "board_access_changed re-subscribes the agents topics", ctx do
       owner = user_fixture()
       gained = ai_optimized_board_fixture(owner)

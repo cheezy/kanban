@@ -443,6 +443,27 @@ defmodule Kanban.BoardsTest do
       assert_raise Ecto.NoResultsError, fn -> Boards.get_board!(board.id, user) end
     end
 
+    test "broadcasts members_changed on the board topic once it is deleted" do
+      user = user_fixture()
+      board = board_fixture(user)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{board.id}")
+
+      assert {:ok, %Board{}} = Boards.delete_board(board, user)
+
+      board_id = board.id
+      assert_receive {Kanban.Boards, :members_changed, ^board_id}
+    end
+
+    test "a refused deletion broadcasts nothing" do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{board.id}")
+
+      assert {:error, :unauthorized} = Boards.delete_board(board, user_fixture())
+
+      refute_receive {Kanban.Boards, :members_changed, _board_id}, 50
+    end
+
     test "deleted board is removed from user's board list" do
       user = user_fixture()
       board1 = board_fixture(user, %{name: "Board 1"})

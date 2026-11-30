@@ -40,6 +40,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
+  alias Kanban.Tasks.ReviewStamp
   alias Kanban.Tasks.SecurityConsiderationsScan
   alias Kanban.Tasks.TaskTelemetry
   alias Kanban.Tasks.WorkflowSteps
@@ -275,7 +276,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
     |> Ecto.Changeset.put_change(:column_id, review_column.id)
     |> Ecto.Changeset.put_change(:position, next_position)
     |> Ecto.Changeset.put_change(:completed_by_id, user.id)
-    |> Ecto.Changeset.put_change(:review_requested_at, DateTime.utc_now(:second))
+    |> Ecto.Changeset.put_change(:review_requested_at, ReviewStamp.next(task.review_requested_at))
     |> reset_review_round()
     |> Ecto.Changeset.validate_required([
       :completion_summary,

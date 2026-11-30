@@ -292,7 +292,7 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionTest do
 
       assert recompleted.column_id == ctx.review.id
       assert is_nil(recompleted.review_status)
-      assert DateTime.diff(DateTime.utc_now(), recompleted.review_requested_at) in 0..5
+      assert DateTime.diff(DateTime.utc_now(), recompleted.review_requested_at) in -1..5
       assert is_nil(recompleted.reviewed_at)
       assert is_nil(recompleted.reviewed_by_id)
     end
@@ -325,6 +325,34 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionTest do
 
       assert DateTime.compare(recompleted.review_requested_at, long_ago) == :gt
       assert is_nil(recompleted.completed_at)
+    end
+
+    test "a resubmission in the same second as the last round is stamped after it", ctx do
+      task = create_open_task(ctx.ready, ctx.user, %{"needs_review" => true})
+      claimed = claim_for(task, ctx.user, ctx.board)
+
+      {:ok, completed, _hooks} =
+        AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      # A stamp ahead of the clock stands in for a round started this second.
+      ahead = DateTime.utc_now(:second) |> DateTime.add(60, :second)
+
+      Task
+      |> where(id: ^task.id)
+      |> Repo.update_all(set: [review_requested_at: ahead])
+
+      reviewed =
+        completed
+        |> Repo.reload!()
+        |> Repo.preload([:column])
+        |> set_review_status(:changes_requested, ctx.user)
+
+      {:ok, back_in_doing} = AgentWorkflow.mark_reviewed(reviewed, ctx.user)
+
+      {:ok, recompleted, _hooks} =
+        AgentWorkflow.complete_task(back_in_doing, ctx.user, valid_complete_params(), "Claude")
+
+      assert recompleted.review_requested_at == DateTime.add(ahead, 1, :second)
     end
 
     test "a re-completed task is listed by Reviews.list_pending_reviews/1", ctx do

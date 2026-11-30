@@ -169,6 +169,23 @@
               crash.</strong> A target date before year 1 and a target name
               over 255 characters are refused on the form.
             </li>
+            <li>
+              <strong>A request for changes from the app no longer lands on
+              newer work.</strong> When an agent resubmitted a review within
+              the same second as the last round, a request for changes sent
+              from a phone or tablet still showing the earlier round was
+              applied to the new work. Each review round is now stamped later
+              than the one before it, so that request is refused as
+              resubmitted.
+            </li>
+            <li>
+              <strong>The app forgets a deleted board at once.</strong> When a
+              board's owner deleted it, the Stride app's Now and Agents screens
+              kept showing its decisions and agents until something else
+              changed, and approving one of those reviews failed. Deleting a
+              board now updates them straight away, and a web page open on the
+              deleted board returns to the boards list.
+            </li>
           </ul>
         </div>
       </section>

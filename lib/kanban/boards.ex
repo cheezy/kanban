@@ -35,6 +35,7 @@ defmodule Kanban.Boards do
   alias Kanban.Boards.MembershipChanges
   alias Kanban.Boards.OwnershipTransfer
   alias Kanban.Plans
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.Policy
 
   @max_bigint 9_223_372_036_854_775_807
@@ -276,6 +277,12 @@ defmodule Kanban.Boards do
   @doc """
   Deletes a board. Owner-only.
 
+  Once the deletion has committed, `{Kanban.Boards, :members_changed,
+  board_id}` is broadcast on `"board:<id>"`, as every other path that ends a
+  person's access to a board does. The app's open `me:inbox` and `me:agents`
+  channels rebuild without the board, and an open board page re-reads the
+  viewer's access and leaves.
+
   ## Examples
 
       iex> delete_board(board, user)
@@ -287,10 +294,25 @@ defmodule Kanban.Boards do
       board
       |> Repo.delete()
       |> BoardTelemetry.deleted(user)
+      |> broadcast_deleted()
     else
       {:error, :unauthorized}
     end
   end
+
+  defp broadcast_deleted({:ok, %Board{id: board_id}} = result) do
+    AfterCommit.defer(fn ->
+      Phoenix.PubSub.broadcast(
+        Kanban.PubSub,
+        "board:#{board_id}",
+        {Kanban.Boards, :members_changed, board_id}
+      )
+    end)
+
+    result
+  end
+
+  defp broadcast_deleted(result), do: result
 
   @doc """
   Returns an `%Ecto.Changeset{}` for tracking board changes.

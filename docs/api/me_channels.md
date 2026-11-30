@@ -75,7 +75,8 @@ created, claimed, completed or reviewed), to each of those boards'
 membership changes, and to `board_access_changed` notifications. The
 membership change is what drops a board the person lost when no
 notification is sent, for example when an Organization admin is removed
-from the Organization or a person is deprovisioned; when the plan no
+from the Organization, a person is deprovisioned or the board's owner
+deletes the board; when the plan no
 longer includes the app after that change, the rebuild closes the channel
 instead. Other messages on the board's task topic, and other
 notifications, are ignored. A goal's counts can move without an agent
@@ -105,8 +106,8 @@ and only the boards the plan unlocks: the boards the REST bodies read. A
 board the person cannot see is never subscribed to.
 
 Every rebuild re-reads those boards first, then subscribes to the boards the
-person gained and drops the boards they lost. So being added to a board, or
-removed from one, is picked up by the rebuild the change itself triggers (a
+person gained and drops the boards they lost. So being added to a board, being
+removed from one, or the board being deleted, is picked up by the rebuild the change itself triggers (a
 `board_access_changed` notification, the board's membership change, or the
 board-access signal), and
 the removed board's changes stop reaching the channel. Every push is built
