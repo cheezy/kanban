@@ -390,19 +390,22 @@ extension XCUIAccessibilityAuditIssue {
             .contains { $0.frame.contains(frame) }
     }
 
-    /// A contrast issue on an iPad sidebar row's title or its Now count. The
-    /// titles are `ink` on the sidebar, or `stride-orange-ink` on
-    /// `stride-orange-soft` when selected, and the count is `ink` on
-    /// `surface`; `SharedViewAccessibilityTests` holds the token pairs to
-    /// 4.5:1 in both themes. The audit still fails one title or another from
-    /// run to run, on iOS 27 upright and on its side and on iOS 26 in dark,
-    /// so only these two elements are ignored, and the rest of the sidebar is
-    /// still audited.
+    /// A contrast issue on an iPad sidebar row's title (a tab's, a board's or
+    /// Settings') or its Now count. A board's row is a button whose only text
+    /// is the board's name, which merges into it, so the audit names the row
+    /// itself (`sidebar-board`); the others keep their title's identifier. The titles are `ink` on the sidebar, or
+    /// `stride-orange-ink` on `stride-orange-soft` when selected, and the
+    /// count is `ink` on `surface`; `SharedViewAccessibilityTests` holds the
+    /// token pairs to 4.5:1 in both themes. The audit still fails one title
+    /// or another from run to run, on iOS 27 upright and on its side and on
+    /// iOS 26 in dark, so only these texts are ignored, and the rest of the
+    /// sidebar, its avatar too, is still audited.
     @MainActor
     var isOnSidebarRow: Bool {
         guard auditType == .contrast, let element, element.exists else { return false }
 
-        return ["sidebar-tab-title", "sidebar-count"].contains(element.identifier)
+        return ["sidebar-tab-title", "sidebar-count", "sidebar-board", "sidebar-settings-title"]
+            .contains(element.identifier)
     }
 
     /// A contrast issue on a decision card's identifier or age: 12-point mono

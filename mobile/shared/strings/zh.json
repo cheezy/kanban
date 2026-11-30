@@ -140,6 +140,7 @@
     "agent_on_task": "{identifier} · {title}",
     "agent_stuck": "卡住",
     "agent_waiting_review": "等待审查",
+    "agents_detail_empty": "选择一个交付目标或目标，即可在此查看。",
     "agents_empty": "还没有智能体。智能体在你的看板上认领任务后会显示在这里。",
     "agents_live": "实时",
     "agents_loading": "正在加载智能体",

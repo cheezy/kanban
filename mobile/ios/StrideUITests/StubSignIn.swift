@@ -59,11 +59,40 @@ extension XCUIApplication {
 
     /// Drags the screen up from three quarters of its height to `end` until
     /// `element` can be hit, sixteen drags at most. A press and a drag moves
-    /// a set distance, where `swipeUp()` can fling past the element.
+    /// a set distance, where `swipeUp()` can fling past the element. The drag
+    /// runs down the element's own column: on an iPad the Agents tab's list
+    /// sits beside its detail, and a drag down the middle of the screen
+    /// scrolls the detail. An element not made yet drags down the middle.
     func scroll(untilHittable element: XCUIElement, to end: CGFloat = 0.25) {
+        let origin = coordinate(withNormalizedOffset: .zero)
         for _ in 0..<16 where !element.isHittable {
-            let start = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            start.press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)))
+            let x = element.exists && element.frame.width > 0 ? element.frame.midX : frame.midX
+            let start = origin.withOffset(CGVector(dx: x, dy: frame.height * 0.75))
+            // lesson-ok: the helper's drag as before; only its column changed
+            start.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: x, dy: frame.height * end)))
         }
+    }
+
+    /// Whether the app runs on an iPad, which shows the sidebar and the
+    /// Agents tab's columns.
+    var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Brings back the iPad's sidebar where the layout hid it, as the
+    /// Agents tab's three columns do upright, so a test can reach another
+    /// tab. Does nothing on a phone or while a sidebar row can be hit.
+    func revealSidebar() {
+        guard isPad else { return }
+
+        let row = descendants(matching: .any).matching(identifier: "sidebar-tab").firstMatch
+        guard !row.isHittable else { return }
+
+        let toggle = navigationBars.buttons.matching(
+            NSPredicate(format: "identifier == %@ OR label CONTAINS[c] %@ OR label CONTAINS[c] %@", "ToggleSidebar", "sidebar", "Seitenleiste")
+        ).firstMatch
+        // Tapped only once it can be hit: on CI's iPad a tap on a toggle
+        // still coming in went nowhere (see `ShellUITests`).
+        XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 10), "no button brings the sidebar back")
+        toggle.tap()
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 10), "the sidebar did not come back")
     }
 }

@@ -34,6 +34,7 @@ defmodule Kanban.Mobile.Strings.AgentsMsgids do
         "%{busy} of %{count} busy"
       ),
       dpgettext_noop("mobile", "agents_loading", "Loading agents"),
+      dpgettext_noop("mobile", "agents_detail_empty", "Pick a target or a goal to see it here."),
       dpgettext_noop(
         "mobile",
         "agents_empty",

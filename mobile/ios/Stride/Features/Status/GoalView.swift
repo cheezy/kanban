@@ -10,11 +10,16 @@ struct GoalView: View {
     @Environment(\.locale) private var locale
     @State private var model: GoalModel
 
+    /// Opens a task's row: its task or its review, pushed after this
+    /// screen, or the task as a sheet over the iPad's status detail column.
+    let open: (AppRoute) -> Void
+
     /// Opens the Goals side of the Agents tab, for a goal that is gone.
     let showGoals: () -> Void
 
-    init(model: GoalModel, showGoals: @escaping () -> Void) {
+    init(model: GoalModel, open: @escaping (AppRoute) -> Void, showGoals: @escaping () -> Void) {
         _model = State(initialValue: model)
+        self.open = open
         self.showGoals = showGoals
     }
 
@@ -54,7 +59,7 @@ struct GoalView: View {
             if let content = model.content {
                 GoalHeaderView(content: content)
                 ForEach(content.groups) { group in
-                    GoalGroupSection(group: group)
+                    GoalGroupSection(group: group, open: open)
                 }
             }
         }
@@ -78,6 +83,7 @@ private struct GoalPreview: View {
                     goalID: 4790,
                     api: FixtureAPI(replacing: replacements, statuses: statuses).client
                 ),
+                open: { _ in },
                 showGoals: {}
             )
         }

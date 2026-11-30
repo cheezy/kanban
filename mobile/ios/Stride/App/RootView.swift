@@ -40,6 +40,7 @@ struct RootView: View {
                 .ignoresSafeArea()
         case .shell:
             AppShell(router: router)
+                .narrowedLyingDownForUITests()
                 // Cancelled when the shell goes, so a route still being
                 // checked opens nothing over the Sign in screen.
                 .task(id: routes.latest?.number) {

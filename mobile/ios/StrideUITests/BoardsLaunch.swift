@@ -32,6 +32,8 @@ extension XCTestCase {
     /// from the picker that shows it (W2803).
     @MainActor
     func pickerRow(_ app: XCUIApplication, _ name: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", name, "board-picker")).firstMatch
+        app.buttons.matching(
+            NSPredicate(format: "label == %@ AND NOT (identifier IN %@)", name, ["board-picker", "sidebar-board"])
+        ).firstMatch
     }
 }

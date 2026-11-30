@@ -140,6 +140,7 @@
     "agent_on_task": "{identifier} · {title}",
     "agent_stuck": "停滞中",
     "agent_waiting_review": "レビュー待ち",
+    "agents_detail_empty": "ターゲットかゴールを選ぶと、ここに表示されます。",
     "agents_empty": "まだエージェントはいません。あなたのボードでタスクを担当すると、ここに表示されます。",
     "agents_live": "ライブ",
     "agents_loading": "エージェントを読み込み中",

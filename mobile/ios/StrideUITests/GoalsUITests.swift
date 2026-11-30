@@ -53,7 +53,8 @@ final class GoalsUITests: XCTestCase {
     }
 
     /// Tapping a goal opens its Goal status screen on the Agents tab, and
-    /// Back returns to the list with its filter.
+    /// Back returns to the list with its filter; on an iPad the goal opens
+    /// beside the list.
     @MainActor
     func testTappingAGoalOpensGoalStatus() {
         let app = openGoals()
@@ -63,6 +64,13 @@ final class GoalsUITests: XCTestCase {
         goal.tap()
         XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 15), "the goal did not open its screen")
         XCTAssertEqual(app.staticTexts["goal-title"].label, "Ship the Stride app")
+        if app.isPad {
+            // Beside the sidebar the goal fills the detail, and the list
+            // stays beside it with its filter.
+            XCTAssertTrue(app.descendants(matching: .any)["goals-rows"].exists, "the list went")
+            XCTAssertTrue(filter(app, "Open").isSelected, "the filter changed")
+            return
+        }
         let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to the goals")
         back.tap()

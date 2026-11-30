@@ -10,6 +10,9 @@ struct TargetsView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let model: TargetsModel
+    /// Opens a row's target: pushed on a phone, and in the detail
+    /// column beside the list on an iPad (`AppRouter.selectStatus`).
+    let open: (AppRoute) -> Void
 
     var body: some View {
         switch model.state {
@@ -81,7 +84,9 @@ struct TargetsView: View {
     @ViewBuilder
     private func rowView(_ row: TargetRow) -> some View {
         if let route = row.route {
-            NavigationLink(value: route) {
+            Button {
+                open(route)
+            } label: {
                 TargetRowView(row: row)
             }
             .buttonStyle(.plain)
@@ -109,7 +114,7 @@ private struct TargetsPreview: View {
 
     var body: some View {
         NavigationStack {
-            AgentsView(model: model)
+            AgentsView(model: model, open: { _ in })
         }
         .task { await model.targets.load() }
     }

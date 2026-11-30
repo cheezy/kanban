@@ -181,6 +181,25 @@ final class AppRouter {
         }
     }
 
+    /// Opens a target or goal picked in the Agents tab's list, in place of
+    /// what was open: on a phone it is pushed over the list, and on an iPad
+    /// it fills the detail column beside it.
+    func selectStatus(_ route: AppRoute) {
+        paths[.agents] = [route]
+    }
+
+    /// Opens `boardID` on the Boards tab's first screen, on the column it
+    /// shows when it is the board already shown, or else on Backlog.
+    func openBoard(_ boardID: Int) {
+        selectedTab = .boards
+        paths[.boards] = []
+        let column = boardID == boards.selectedBoardID ? boards.column : .backlog
+        guard boards.select(boardID: boardID, column: column) else { return }
+
+        let boards = boards
+        Task { await boards.loadColumn() }
+    }
+
     /// Pushes `route` onto `tab`'s stack without leaving the selected tab.
     func push(_ route: AppRoute, on tab: AppTab) {
         paths[tab].append(route)

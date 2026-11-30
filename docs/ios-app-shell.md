@@ -2,8 +2,9 @@
 
 This document is for contributors who work on the native iOS and iPadOS app in
 `mobile/ios`. It describes the shell the app shows once a device is signed in:
-the four tabs, the corner buttons, the Now badge and how the shell chooses
-between a tab bar and a sidebar. How the device gets signed in is in
+the four tabs, the corner buttons, the Now badge, how the shell chooses
+between a tab bar and a sidebar, and the iPad's list and detail columns on
+the Agents tab. How the device gets signed in is in
 [iOS Sign-in](ios-sign-in.md).
 
 ## Which screen fills the window
@@ -28,8 +29,18 @@ the person on screen, and an answer that set out before the sign-out is dropped.
 The shell has four tabs: **Now**, **Review**, **Boards** and **Agents**. In a
 compact width, as on a phone or an iPad in a narrow split view, they sit in a
 tab bar. In a regular width they are the rows of a `NavigationSplitView`
-sidebar. Each tab has its own `NavigationStack`, whose path `AppRouter` keeps
-per tab:
+sidebar (design 5.4 and the TabletReview artboard). `ShellLayout` makes the
+choice from the horizontal size class, not the device: only `.regular` gets
+the sidebar, so an iPad in Slide Over, a narrow split view or a narrow Stage
+Manager window gets the tab bar, as does a width the system has not reported
+yet. `SidebarContent` lists the sidebar's rows: Now with its badge, Review,
+Boards with each of the person's boards under it in the board picker's
+order, and Agents, then Settings at the end. A board's row opens that board
+on the Boards tab (`AppRouter.openBoard(_:)`) and is the row selected while
+the board shows; two boards with one name stay apart by their ids. Each tab
+has its own `NavigationStack`, whose path `AppRouter` keeps per tab, and
+both layouts read the same paths, so a rotation or a window resize that
+changes the size class keeps every tab's screens:
 
 - Switching tabs keeps each tab's stack.
 - Selecting the tab already selected takes it back to its first screen.
@@ -156,6 +167,44 @@ replaces it, and an answer or a live state that set out before a sign-out is
 neither shown nor kept. The shell observes the model while it is shown,
 `refresh()` loads it, and `follow(_:)` forgets it.
 
+### On an iPad: the list and the detail
+
+Beside the sidebar, the Agents tab is two columns (`StatusSplitView`): the
+list, with the switch and the side that shows, and a detail column. A goal
+card, a target row or a Goals row fills the detail instead of pushing
+(`AppRouter.selectStatus(_:)`), and until one is picked the detail says to
+pick a target or a goal (`StatusDetailPlaceholder`). What the detail's screen
+opens, a goal from a target or a review, is pushed in the detail column, and a
+read-only task opens as a sheet over it (`TaskSheetView`, with **Close** and a
+title in its content). The columns are a reading of the Agents tab's stack,
+`paths[.agents]` (`StatusColumns`): its first route, when it is a target or a
+goal, is the selection, the routes after it are the detail's stack, and a
+task last is the sheet. Closing the sheet or going back in the detail writes
+the stack back, so a phone and an iPad share one selection, a change of size
+class keeps it, and a sign-out clears it with the other stacks.
+
+The columns follow the window's shape (`ShellLayout.statusColumns(for:)`):
+the split view is built only once the Agents tab has laid out and knows it,
+starts from it, and takes it again whenever the iPad turns:
+upright, the list and the detail side by side
+(`NavigationSplitViewVisibility.doubleColumn`), with the sidebar folded
+behind the list's sidebar button; lying down, all three columns (`.all`).
+On an upright iPad (A16) `.automatic` showed the detail alone, and a
+visibility set once kept the sidebar hidden after a turn on some runs.
+When the window changes shape while the split view is being set up, as an
+iPad turning as the app opens does, the split view's first report of its
+columns is out of date and it shows that report whatever the binding holds;
+`StatusColumnVisibility` takes the report and applies the window's shape
+again in the next update. Only a first report of the columns the split view
+started with counts as out of date, so where iOS sends no such report the
+person's first tap of the sidebar button stands, as every later report does
+until the iPad turns again. The
+list shows its navigation bar only while the sidebar is not beside it
+(`ShellLayout.showsListBar(_:)`). The list draws no selected row: the detail's own title
+says what is picked. The layout changes only where things stand: the
+detail reads the same models with the same access rules as the phone's pushed
+screens.
+
 ### Targets
 
 The Targets side, `TargetsView`, renders `AgentsModel.targets`, a
@@ -263,7 +312,9 @@ the agent when there is one. When some of the goal's done tasks are
 archived, Done ends with "2 archived"; the archived tasks stay on the web. A
 task in Review opens its review (`.review(taskID)`) only when it needs one
 and the API says the person can review it (`reviewable`); every other task
-opens the read-only task (`GoalTaskRow.route`).
+opens the read-only task (`GoalTaskRow.route`). On an iPad, where the goal
+fills the Agents tab's detail column, the task opens as a sheet over it and
+**Close** returns to the goal.
 
 A 404 (the goal was archived or deleted, even while the screen is open, or
 its board is no longer the person's) clears what shows, forgets the cached
@@ -416,7 +467,8 @@ opened, and shows the cached copy with the offline banner while offline; it
 asks again when the connection comes back. A 404 means the task is no longer
 on the person's boards: the screen says so, offers the task's page on the web
 and drops the cached copy, so it never reopens offline. A Boards card, a Goal
-screen's task row, a push and a link open it. A target opened from a review
+screen's task row, a push and a link open it; opened from the iPad's Agents
+detail column it is a sheet (`TaskSheetView`). A target opened from a review
 push whose review was already decided sets `alreadyDecided`, and the screen
 says so above the spec (`TaskDecidedNotice`, "Already decided").
 
@@ -484,8 +536,9 @@ once the person is signed in.
 ## The corner buttons and the badge
 
 **New task** and the person's avatar, which opens **Settings**, sit in the top
-corner of Now on a phone and above the sidebar's tabs on an iPad, where every
-tab can reach them. They are a row in the screen, above the large title, rather
+corner of Now on a phone. On an iPad **New task** sits above the sidebar's
+rows, and the avatar is the last row, **Settings**, as the TabletReview
+artboard draws it, so every tab can reach both. On a phone they are a row in the screen, above the large title, rather
 than navigation bar items, because bar items do not grow with the text size.
 Each tab's first screen hides the navigation bar; the screens pushed after it
 show theirs, with the back button (`TabRoot(tab:isPushed:)`, until each route's
@@ -565,5 +618,18 @@ audits it in light and dark and in German at the largest text, and pages with
 Next file and a swipe. Add `-StrideStubOpenURL` followed by an address to hand it to the app at launch, as iOS hands over a universal link (`StubOpenURL`). `RouteResolverTests` covers each push event, each web path, the paths that stay in the browser, a decided review, a cleared card, the non-owner's target, archived, gone and unreachable tasks and goals, a board outside the person's boards and the offline fallbacks; `RouteOpeningTests` covers where the router opens each destination, Now's focus, the sheets, a sign-out during the check, the inbox and the notification delegate; and `RouteUITests` opens a review and a mention's comments from a link. `AppRouterTests` covers the screen
 choice, the stacks and the badge, and `ShellUITests` opens every tab in light
 and dark, the two sheets and the German tab names at the largest text size,
-auditing each for accessibility, and hides the iPad's sidebar and brings it
-back.
+auditing each for accessibility, hides the iPad's sidebar and brings it
+back, on the Agents tab's columns too, and checks the sidebar's board rows
+and its Settings row. `SplitLayoutTests` covers the size-class choice, which
+tab gets the columns, the bars' rules, the columns for the window's shape,
+an out-of-date first report giving way to it while a first tap stands, and a selection kept across a
+size change; `StatusColumnsTests` covers reading the Agents stack as a selection,
+a detail stack and a sheet; `SidebarContentTests` covers the rows, the
+selected row and what each row opens; and `StatusColumnsUITests`, on an iPad
+only, opens a goal beside the list in light and dark, a task as a sheet over
+it, turns the iPad with the goal kept, shows all three columns on an iPad
+already lying down, and keeps an open task across a change of width. A debug build started with `-StrideStubNarrowLyingDown` lays the
+shell out in a compact width while the window is wider than tall
+(`StubNarrowLyingDown`), so that test turns the iPad to move from the sidebar
+to the tab bar and back, as Slide Over or a narrow Stage Manager window does,
+which XCUI cannot do.

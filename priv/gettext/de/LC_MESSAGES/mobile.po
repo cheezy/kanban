@@ -2434,3 +2434,9 @@ msgstr "für Sie offen"
 msgctxt "widget_waiting_title"
 msgid "Waiting on you"
 msgstr "Für Sie offen"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_detail_empty"
+msgid "Pick a target or a goal to see it here."
+msgstr "Wählen Sie eine Zielvorgabe oder ein Ziel, um sie hier zu sehen."

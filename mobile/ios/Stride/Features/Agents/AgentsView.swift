@@ -11,6 +11,9 @@ struct AgentsView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let model: AgentsModel
+    /// Opens a goal card's goal, or a target or goal on the other sides: pushed on a phone, and in the detail
+    /// column beside the list on an iPad (`AppRouter.selectStatus`).
+    let open: (AppRoute) -> Void
 
     var body: some View {
         ScrollView {
@@ -52,9 +55,9 @@ struct AgentsView: View {
         case .agents:
             agents
         case .targets:
-            TargetsView(model: model.targets)
+            TargetsView(model: model.targets, open: open)
         case .goals:
-            GoalsView(model: model.goalList)
+            GoalsView(model: model.goalList, open: open)
         }
     }
 
@@ -108,7 +111,9 @@ struct AgentsView: View {
 
             VStack(spacing: 12) {
                 ForEach(model.goals) { goal in
-                    NavigationLink(value: goal.route) {
+                    Button {
+                        open(goal.route)
+                    } label: {
                         GoalCard(content: goal.card)
                     }
                     .buttonStyle(.plain)
@@ -159,7 +164,7 @@ private struct AgentsPreview: View {
 
     var body: some View {
         NavigationStack {
-            AgentsView(model: model)
+            AgentsView(model: model, open: { _ in })
         }
         .task { await model.load() }
     }

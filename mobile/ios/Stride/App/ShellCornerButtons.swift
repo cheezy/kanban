@@ -1,12 +1,15 @@
 import SwiftUI
 
 /// New task and the person's avatar, which opens Settings: the row above a
-/// tab's title on a phone, and above the sidebar's tabs on an iPad. They sit
-/// in the screen rather than the navigation bar, so they grow with the text.
+/// tab's title on a phone, and above the sidebar's tabs on an iPad, where
+/// the sidebar's last row holds the avatar and Settings instead. They sit in
+/// the screen rather than the navigation bar, so they grow with the text.
 struct ShellCornerButtons: View {
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 36
 
     let router: AppRouter
+    /// False above the iPad's sidebar, whose Settings row has the avatar.
+    var showsAvatar = true
 
     var body: some View {
         HStack(spacing: 10) {
@@ -20,11 +23,13 @@ struct ShellCornerButtons: View {
             }
             .accessibilityLabel(Text(.shellNewTask))
 
-            Button(action: router.showSettings) {
-                AgentAvatar(router.person ?? AgentAvatarContent(name: "", isPerson: true))
-                    .touchTarget()
+            if showsAvatar {
+                Button(action: router.showSettings) {
+                    AgentAvatar(router.person ?? AgentAvatarContent(name: "", isPerson: true))
+                        .touchTarget()
+                }
+                .accessibilityLabel(Text(.shellSettings))
             }
-            .accessibilityLabel(Text(.shellSettings))
         }
         .buttonStyle(.plain)
     }

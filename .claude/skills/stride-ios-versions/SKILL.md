@@ -479,3 +479,29 @@ same task that teaches it.
 - A key path cannot use `Dictionary`'s `subscript(_:default:)`, so
   `$model.paths[tab, default: []]` does not compile; give the state a type with
   a plain subscript, as `TabPaths` does (W2790).
+- A three-column `NavigationSplitView` started at `.automatic` showed the
+  detail column alone on an upright iPad (A16, iOS 27.2), with the sidebar
+  and the list hidden; `.doubleColumn` with `.navigationSplitViewStyle(.balanced)`
+  shows the list beside the detail upright. A visibility set once at
+  `.doubleColumn` showed all three lying down on one iPad run and kept the
+  sidebar hidden on the next, so `StatusSplitView` sets it from the window's
+  shape with `onGeometryChange` (`ShellLayout.statusColumns(for:)`). A UI
+  test that turns the iPad and launches at once gets an upright window
+  first: the split view is built at `.doubleColumn`, the shape turns to
+  `.all`, and 12 ms later the split view reports the `.doubleColumn` it
+  started with and shows it. Ignoring that report left the binding at `.all`
+  while the screen showed two columns, since an unchanged value is never
+  pushed again; `StatusColumnVisibility` takes the report and applies the
+  shape in the next update, only when the first write is the columns it
+  started with, so a first tap on an iOS that sends no report stands. A timestamped log the app wrote to the
+  scratchpad (the simulator writes host paths) found the order (W2816). `NavigationSplitViewVisibility.automatic == .detailOnly`
+  is true, since its equality compares the kind, so never test a rule on
+  `.automatic` against `.detailOnly` as two cases (W2816).
+- A `Button` whose label is only text merges the text into the button, so
+  the text's `accessibilityIdentifier` is lost and the audit reports the
+  whole button under the button's identifier; wrapping the text in an
+  `HStack` with a `Spacer` did not change that. The tab and Settings rows,
+  whose labels hold a `Label` or an avatar beside the text, kept their
+  title's identifier. So the iPad's board rows failed contrast as
+  `sidebar-board`, which `isOnSidebarRow` now names. Read the `AUDIT-ISSUE`
+  line's `id` and `type` (9 is a button) before writing a filter (W2816).

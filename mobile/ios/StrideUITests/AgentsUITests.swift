@@ -106,13 +106,24 @@ final class AgentsUITests: XCTestCase {
             NSPredicate(format: "identifier == %@ OR label == %@", "BackButton", "Agents")
         ).firstMatch
         other.tap()
-        // A push would bring a Back button within the wait; none comes.
+        // A push would bring a Back button within the wait; none comes. On
+        // an iPad the detail beside the list stays empty.
         XCTAssertFalse(back.waitForExistence(timeout: 3), "tapping the other target opened a screen")
         XCTAssertTrue(app.descendants(matching: .any)["targets-rows"].exists, "tapping the other target left Targets")
+        if app.isPad {
+            XCTAssertTrue(app.staticTexts["status-detail-empty"].exists, "tapping the other target filled the detail")
+        }
 
         let owned = app.buttons["targets-row-owned"]
         app.scroll(untilHittable: owned)
         owned.tap()
+        if app.isPad {
+            // Beside the sidebar the target fills the detail, and the list
+            // stays beside it.
+            XCTAssertTrue(app.staticTexts["target-name"].waitForExistence(timeout: 10), "the owned target did not open")
+            XCTAssertTrue(app.descendants(matching: .any)["targets-rows"].exists, "the list went")
+            return
+        }
         XCTAssertTrue(
             app.descendants(matching: .any)["targets-rows"].waitForNonExistence(timeout: 10),
             "the owned target did not open"
@@ -147,7 +158,8 @@ final class AgentsUITests: XCTestCase {
     }
 
     /// Tapping a goal opens its Goal status screen, pushed on the Agents tab
-    /// with a way back.
+    /// with a way back on a phone, and in the detail beside the list on an
+    /// iPad.
     @MainActor
     func testAGoalOpensItsStatusScreen() throws {
         let app = openAgents()
@@ -155,6 +167,11 @@ final class AgentsUITests: XCTestCase {
         let goal = app.buttons["agents-goal"].firstMatch
         app.scroll(untilHittable: goal)
         goal.tap()
+        if app.isPad {
+            XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 15), "the goal did not open beside the list")
+            XCTAssertTrue(app.descendants(matching: .any)["agent-row"].firstMatch.exists, "the list went")
+            return
+        }
         XCTAssertTrue(
             app.descendants(matching: .any)["agent-row"].waitForNonExistence(timeout: 10),
             "the goal did not open its screen"

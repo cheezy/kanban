@@ -73,7 +73,7 @@ final class GoalUITests: XCTestCase {
             task.tap()
             XCTAssertTrue(app.staticTexts["task-name"].waitForExistence(timeout: 15), "\(identifier) did not open the task")
             XCTAssertFalse(app.staticTexts["review-title"].exists, "\(identifier) opened a review")
-            back(app)
+            closeTask(app)
             XCTAssertTrue(app.staticTexts["goal-identifier"].waitForExistence(timeout: 10), "Back did not return to the goal")
         }
     }
@@ -119,8 +119,11 @@ final class GoalUITests: XCTestCase {
         let title = app.staticTexts["goal-title"]
         let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         // To near the bottom of the screen: on the iPad (A16) a 400-point
-        // pull, quick or slow, never started the refresh (W2809).
-        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        // pull, quick or slow, never started the refresh (W2809). Straight
+        // down the title's column, which on an iPad is the detail beside the
+        // list.
+        // lesson-ok: a pull to refresh, with no audit after it
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: app.frame.height * 0.95 - title.frame.midY)))
         XCTAssertTrue(app.staticTexts["goal-gone"].waitForExistence(timeout: 15), "the refresh did not show the goal gone")
         XCTAssertFalse(title.exists, "the goal's title stays")
         XCTAssertFalse(app.buttons["goal-task"].exists, "a task stays")
@@ -170,17 +173,30 @@ final class GoalUITests: XCTestCase {
         back.tap()
     }
 
+    /// Leaves a task opened from the goal: Back on a phone, where it is
+    /// pushed, or Close on an iPad, where it is a sheet over the goal.
+    @MainActor
+    private func closeTask(_ app: XCUIApplication) {
+        guard app.isPad else { return back(app) }
+
+        let close = app.buttons["task-sheet-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the task is not a sheet with Close")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "Close did not close the task")
+    }
+
     /// The element of any kind marked `identifier`.
     @MainActor
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    /// The iPad's sidebar rows, the content under the bars and the
-    /// identifier line iOS 26 misjudges, as the other screens' tests ignore
-    /// them.
+    /// The iPad's sidebar rows and the list's Goals count beside the goal,
+    /// the content under the bars and the identifier line iOS 26 misjudges,
+    /// as the other screens' tests ignore them.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSidebarRow || issue.isOnStatusTextMisjudgedOnIOS26
+        issue.isUnderBarsContrast || issue.isOnSidebarRow || issue.isOnSegmentCount
+            || issue.isOnStatusTextMisjudgedOnIOS26
     }
 }

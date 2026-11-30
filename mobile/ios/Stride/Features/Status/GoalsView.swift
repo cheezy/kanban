@@ -8,6 +8,9 @@ import SwiftUI
 /// sits inside the tab's scroll view, whose pull to refresh asks again.
 struct GoalsView: View {
     let model: GoalsModel
+    /// Opens a row's goal: pushed on a phone, and in the detail
+    /// column beside the list on an iPad (`AppRouter.selectStatus`).
+    let open: (AppRoute) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -52,7 +55,9 @@ struct GoalsView: View {
                     if index > 0 {
                         Divider().overlay(ColorToken.line.color)
                     }
-                    NavigationLink(value: row.route) {
+                    Button {
+                        open(row.route)
+                    } label: {
                         GoalsRowView(row: row)
                     }
                     .buttonStyle(.plain)
@@ -94,7 +99,7 @@ private struct GoalsPreview: View {
 
     var body: some View {
         NavigationStack {
-            AgentsView(model: model)
+            AgentsView(model: model, open: { _ in })
         }
         .task { await model.goalList.load() }
     }

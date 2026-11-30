@@ -36,6 +36,50 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(wait(for: toggle, hittable: true), "no button brings the sidebar back")
         toggle.tap()
         XCTAssertTrue(wait(for: now, hittable: true), "the sidebar did not come back")
+
+        // Upright, the Agents tab's list and detail fold the sidebar behind
+        // the list's button, which brings it back.
+        let orientation = XCUIDevice.shared.orientation
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
+        XCUIDevice.shared.orientation = .portrait
+        app.tabControl("Agents").tap()
+        XCTAssertTrue(app.staticTexts["status-detail-empty"].waitForExistence(timeout: 15), "the Agents tab shows no detail")
+        XCTAssertTrue(wait(for: now, hittable: false), "the Agents tab kept the sidebar out")
+        app.revealSidebar()
+        XCTAssertTrue(now.isHittable, "the list's button did not bring the sidebar back")
+    }
+
+    /// On an iPad the sidebar lists the person's boards under Boards in the
+    /// picker's order, a board's row opens that board and is the row
+    /// selected, and the Settings row opens Settings.
+    @MainActor
+    func testSidebarListsTheBoardsAndSettings() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "only an iPad has the sidebar")
+        let app = launchSignedIn()
+
+        let boards = app.buttons.matching(identifier: "sidebar-board")
+        XCTAssertTrue(boards.firstMatch.waitForExistence(timeout: 30), "no board rows")
+        XCTAssertEqual(
+            boards.allElementsBoundByIndex.map(\.label),
+            ["Mobile", "Stride Development", "Sales", "My board", "Partner launch"]
+        )
+
+        let sales = boards.matching(NSPredicate(format: "label == %@", "Sales")).firstMatch
+        sales.tap()
+        let picker = app.buttons["board-picker"].firstMatch
+        XCTAssertTrue(picker.wait(for: \.label, toEqual: "Sales", timeout: 10), "the row did not open Sales")
+        XCTAssertTrue(sales.isSelected, "the shown board's row is not selected")
+        XCTAssertFalse(app.tabControl("Boards").isSelected, "the Boards row is selected beside the board's")
+        try app.auditAccessibility { $0.isOnLazyCard || self.ignoringSidebarContrast($0) }
+
+        let settings = app.buttons["sidebar-settings"]
+        XCTAssertTrue(settings.exists, "no Settings row")
+        settings.tap()
+        let heading = app.staticTexts["sheet-title"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10), "the Settings row did not open Settings")
+        XCTAssertEqual(heading.label, "Settings")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(heading.waitForNonExistence(timeout: 10))
     }
 
     @MainActor
@@ -54,8 +98,10 @@ final class ShellUITests: XCTestCase {
             XCTAssertTrue(heading.waitForExistence(timeout: 10))
             XCTAssertEqual(heading.label, title)
             // On an iPad the shell, dimmed behind the form sheet, is out of
-            // VoiceOver's reach.
-            try app.auditAccessibility { issue in issue.isBehindFormSheet }
+            // VoiceOver's reach, and the Settings sheet's lower rows run past
+            // its edge, where the audit judged "Review recorded" against the
+            // dimmed screen; `SettingsUITests` audits each row wholly inside.
+            try app.auditAccessibility { issue in issue.isBehindFormSheet || issue.isPastSheetEdge }
             app.buttons[close].firstMatch.tap()
             XCTAssertTrue(heading.waitForNonExistence(timeout: 10))
         }
@@ -66,6 +112,7 @@ final class ShellUITests: XCTestCase {
         let app = launchSignedIn(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
 
         for tab in ["Jetzt", "Überprüfung", "Boards", "Agenten"] {
+            app.revealSidebar()
             let control = app.tabControl(tab)
             XCTAssertTrue(control.waitForExistence(timeout: 30), "no \(tab) tab")
             control.tap()
@@ -83,6 +130,8 @@ final class ShellUITests: XCTestCase {
     @MainActor
     private func openEachTab(_ app: XCUIApplication) throws {
         for tab in Self.tabs {
+            // The Agents tab's columns can hide the sidebar.
+            app.revealSidebar()
             let control = app.tabControl(tab)
             XCTAssertTrue(control.waitForExistence(timeout: 30), "no \(tab) tab")
             control.tap()

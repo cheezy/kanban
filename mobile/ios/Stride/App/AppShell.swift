@@ -2,9 +2,12 @@ import StrideKit
 import SwiftUI
 
 /// The signed-in app: a tab bar in a compact width, and a sidebar in a regular
-/// one, so an iPad in a narrow split view gets the phone's tab bar. New task
-/// and the avatar sit in the top corner of Now on a phone, and above the
-/// sidebar's tabs on an iPad, where every tab can reach them.
+/// one (design 5.4), so an iPad in a narrow split view, Slide Over or a narrow
+/// Stage Manager window gets the phone's tab bar. Beside the sidebar the
+/// Agents tab is a list and a detail, with a task as a sheet over the detail.
+/// New task and the avatar sit in the top corner of Now on a phone; on an iPad
+/// New task sits above the sidebar's rows, where every tab can reach it, and
+/// the person's avatar is the sidebar's Settings row.
 struct AppShell: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -14,12 +17,11 @@ struct AppShell: View {
 
     var body: some View {
         Group {
-            // Only a regular width gets the sidebar; a compact or unknown
-            // width gets the tabs.
-            if sizeClass == .regular {
-                sidebar
-            } else {
+            switch ShellLayout(sizeClass: sizeClass) {
+            case .tabs:
                 tabs
+            case .sidebar:
+                sidebarLayout
             }
         }
         .tint(ColorToken.strideOrangeInk.color)
@@ -61,65 +63,57 @@ struct AppShell: View {
         }
     }
 
-    private var sidebar: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            List(AppTab.allCases, rowContent: sidebarRow)
-            .safeAreaInset(edge: .top) {
-                ShellCornerButtons(router: router)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.horizontal, 16)
+    /// The Agents tab as three columns, every other tab as two. Status
+    /// selection lives in the Agents tab's path, so it survives a change of
+    /// width: the tab bar shows it as pushed screens.
+    @ViewBuilder
+    private var sidebarLayout: some View {
+        if ShellLayout.sidebar.showsStatusColumns(on: router.selectedTab) {
+            StatusSplitView {
+                sidebar
+            } list: {
+                AgentsView(model: router.agents, open: router.selectStatus)
+            } detail: {
+                statusDetail
             }
-            .navigationTitle(Text(.signInTitle))
-        } detail: {
-            // Once the sidebar is hidden, the button that brings it back is in
-            // the detail column's bar, which shows only then.
-            stack(for: router.selectedTab, showsCornerButtons: false)
-                .id(router.selectedTab)
-                .environment(\.showsDetailBar, columns == .detailOnly)
+        } else {
+            NavigationSplitView(columnVisibility: $columns) {
+                sidebar
+            } detail: {
+                // Once the sidebar is hidden, the button that brings it back
+                // is in the detail column's bar, which shows only then.
+                stack(for: router.selectedTab, showsCornerButtons: false)
+                    .id(router.selectedTab)
+                    .environment(\.showsDetailBar, ShellLayout.sidebar.showsDetailBar(columns))
+            }
         }
     }
 
-    /// A sidebar row is a button that draws its own selection, as the design
-    /// does: stride-orange-ink on stride-orange-soft, which reaches 4.5:1 in
-    /// both themes. The list's own selection fills the row with the tint and
-    /// draws white text on it when the sidebar has focus, which fails in dark,
-    /// where the tint is light. The count is a pill of ink on surface, and
-    /// VoiceOver reads it as the tab's value, as it reads a badge, rather than
-    /// as an element after it.
-    private func sidebarRow(_ tab: AppTab) -> some View {
-        let count = router.badge(for: tab)
-        let isSelected = tab == router.selectedTab
-        return Button {
-            router.select(tab)
-        } label: {
-            HStack {
-                Label(tab.title, systemImage: tab.systemImage)
-                    .accessibilityIdentifier("sidebar-tab-title")
-                Spacer()
-                if count > 0 {
-                    Text(count, format: .number)
-                        .textStyle(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(ColorToken.ink.color)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(ColorToken.surface.color, in: Capsule())
-                        .accessibilityHidden(true)
-                        .accessibilityIdentifier("sidebar-count")
+    private var sidebar: some View {
+        ShellSidebar(content: router.sidebar, open: router.open) {
+            ShellCornerButtons(router: router, showsAvatar: false)
+        }
+    }
+
+    /// The target or goal picked in the list, the screens opened from it, and
+    /// a task as a sheet over them.
+    private var statusDetail: some View {
+        NavigationStack(path: $router.statusColumns.detailPath) {
+            Group {
+                if let selection = router.statusColumns.selection {
+                    destination(for: selection, on: .agents)
+                } else {
+                    StatusDetailPlaceholder()
                 }
             }
-            .contentShape(Rectangle())
+            .navigationDestination(for: AppRoute.self) { route in
+                destination(for: route, on: .agents)
+            }
         }
-        .buttonStyle(.plain)
-        .foregroundStyle((isSelected ? ColorToken.strideOrangeInk : ColorToken.ink).color)
-        .listRowBackground(
-            RoundedRectangle(cornerRadius: DesignTokens.Radius.lg)
-                .fill(isSelected ? ColorToken.strideOrangeSoft.color : .clear)
-                .padding(.horizontal, 10)
-        )
-        .accessibilityValue(count > 0 ? Text(count, format: .number) : Text(verbatim: ""))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("sidebar-tab")
+        .sheet(item: $router.statusColumns.sheetTask) { target in
+            TaskSheetView(model: router.taskModel(for: target))
+                .id(target)
+        }
     }
 
     private func stack(for tab: AppTab, showsCornerButtons: Bool) -> some View {
@@ -161,7 +155,7 @@ struct AppShell: View {
         case .goal(let goalID):
             // Keyed by the goal, so another goal at the same depth gets a
             // new model.
-            GoalView(model: router.goalModel(for: goalID)) {
+            GoalView(model: router.goalModel(for: goalID), open: { router.push($0, on: tab) }) {
                 router.showGoals()
             }
             .id(goalID)
@@ -180,7 +174,7 @@ struct AppShell: View {
         case .boards:
             BoardsView(model: router.boards)
         case .agents:
-            AgentsView(model: router.agents)
+            AgentsView(model: router.agents) { router.push($0, on: .agents) }
         }
     }
 

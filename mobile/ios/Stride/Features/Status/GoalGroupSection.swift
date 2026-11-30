@@ -8,6 +8,8 @@ struct GoalGroupSection: View {
     @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 8
 
     let group: GoalTaskGroup
+    /// Opens a row's task or review.
+    let open: (AppRoute) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -65,7 +67,9 @@ struct GoalGroupSection: View {
                 if index > 0 {
                     Divider().overlay(ColorToken.line.color)
                 }
-                NavigationLink(value: row.route) {
+                Button {
+                    open(row.route)
+                } label: {
                     GoalTaskRowView(row: row)
                 }
                 .buttonStyle(.plain)

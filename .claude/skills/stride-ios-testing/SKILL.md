@@ -119,6 +119,16 @@ same task that teaches it.
   buttons, though a `Section` heading shows as static text. Find a row by its
   label, excluding the menu's own button when the two share a name, as
   `BoardsUITests.pickerRow` does; the 0-of-5 count was the only sign (W2803).
+  The iPad sidebar's board rows (`sidebar-board`) share the boards' names,
+  so `pickerRow` leaves out that identifier too; any new control named after
+  a board needs the same exclusion (W2816).
+- On an iPad the Agents tab is a list column beside a detail column, so a drag
+  down the middle of the screen scrolls the detail. `scroll(untilHittable:)`
+  drags down the element's own column, and down the middle only while the
+  element does not exist yet (W2816).
+- Upright, the Agents tab's columns fold the iPad's sidebar away, so a test
+  that goes on to another tab calls `app.revealSidebar()` first, which taps
+  the list's sidebar button once it can be hit and waits for a row (W2816).
 - `element.wait(for: \.value, toEqual: "1")` does not compile, because
   `value` is `Any?`; wait for a switch to turn on with an
   `XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"),
@@ -520,3 +530,10 @@ that keep costing time. What held up, and how it applies here:
   that turning them off changes callback timing and hides bugs
   (jessesquires.com, 2021). Neither is tried here; try `layer.speed` behind a
   debug launch argument only if a test keeps failing on an animation.
+- XCUI cannot open Slide Over or resize a Stage Manager window, so a UI
+  test cannot change an iPad's size class by itself. Start the app with
+  `-StrideStubNarrowLyingDown`, which makes the width compact while the
+  window is wider than tall, and turn the iPad to move between the sidebar
+  and the tab bar (`StatusColumnsUITests.testATaskSheetSurvivesTheTabBar`,
+  W2816). A unit test over `AppRouter` cannot show what SwiftUI writes back
+  to a binding when the view that presents a sheet goes away.

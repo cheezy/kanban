@@ -2434,3 +2434,9 @@ msgstr "esperando por você"
 msgctxt "widget_waiting_title"
 msgid "Waiting on you"
 msgstr "Esperando por você"
+
+#: lib/kanban/mobile/strings/agents_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "agents_detail_empty"
+msgid "Pick a target or a goal to see it here."
+msgstr "Escolha um alvo ou uma meta para vê-lo aqui."

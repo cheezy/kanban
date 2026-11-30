@@ -96,7 +96,7 @@ defmodule Kanban.Mobile.StringsTest do
     capture_saved capture_forbidden capture_board_gone capture_no_backlog capture_backlog_full
     capture_plan_required capture_failed
     agents_live agents_side_agents agents_side_targets agents_side_goals agents_working_now
-    agents_loading agents_empty agent_chip_doing
+    agents_loading agents_detail_empty agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity
     targets_due targets_due_estimate targets_owner_only targets_footer targets_status_unknown
@@ -229,7 +229,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 348
+      assert length(pot_keys(:string)) == 349
       assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do
