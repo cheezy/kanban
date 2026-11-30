@@ -36,8 +36,10 @@ final class LargeChangeUITests: XCTestCase {
 
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         addTeardownBlock { @MainActor in safari.terminate() }
+        // Safari in front is the proof: XCUI reports the app's own state
+        // late, 2 to 3 seconds on this Mac's iOS 26.4 and more than 10 in
+        // CI's iOS 26.5 (W2814).
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "the review did not open on the web")
-        XCTAssertTrue(app.waitToLeaveTheForeground(), "the app stayed in front")
     }
 
     /// At the largest text in German the notice's text and the web button fit

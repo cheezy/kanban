@@ -72,8 +72,11 @@ iOS hands the token to `StrideAppDelegate`, which passes it to
   as it refuses, so no push reaches a phone that is signed out; a revoked
   device gets no push either. `unregister()` clears the token on the server
   with an empty one, after any send still on its way has landed; the Settings
-  screen's sign-out will call it before signing out, once that screen is
-  built.
+  sheet's Sign out of this device calls it before it revokes the device
+  ([iOS Settings](ios-settings.md)). That sign-out then has iOS drop the
+  token too (`PushAuthorizing.unregisterForRemoteNotifications()`), whatever
+  the server answered and offline, so a push the server still holds the
+  token for is never shown; the next sign-in asks iOS for a token again.
 - **Secrets.** Never log, print or snapshot the token; the tests use made-up
   bytes.
 
@@ -131,8 +134,8 @@ changed token, the next start, a failed send, `forget`, `unregister` and the
 races. `NotifyPromptModelTests` cover the preselected preset and quiet hours
 in half-hour zones, German, a 12-hour locale, what Turn on asks and sends with
 permission given and refused, a failed save, one save at a time, the prompt
-showing once, the token asked for again on a later start, the sign-out and an
-answer from before one. `NotificationPayloadTests` in StrideKit cover a
+showing once, the token asked for again on a later start, the sign-out, a token asked for
+again after Sign out of this device and an answer from before one. `NotificationPayloadTests` in StrideKit cover a
 category for every event with Open only, the badge from the count, an unknown
 or missing kind, a missing or malformed count, the text left as sent and the
 quiet-hours summary; `PendingDeliveryTests` the one delivery when the time

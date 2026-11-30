@@ -17,20 +17,139 @@ extension XCUIApplication {
         skipping skipped: XCUIAccessibilityAuditType = [],
         _ issueHandler: ((XCUIAccessibilityAuditIssue) throws -> Bool)? = nil
     ) throws {
-        try audit(.contrast, issueHandler)
-        try audit(.all.subtracting(.contrast).subtracting(skipped), issueHandler)
+        try auditAccessibility(skipping: skipped, retryingTimeout: true, issueHandler)
     }
 
-    /// One audit, run a second time only when the first ran out of time
-    /// (code -56), which reports nothing about the screen. A long screen at
-    /// the largest text sometimes overran on one call or another (W2796); an
-    /// issue the audit finds still fails at once. Each issue not ignored is
+    @MainActor
+    private func auditAccessibility(
+        skipping skipped: XCUIAccessibilityAuditType,
+        retryingTimeout: Bool,
+        _ issueHandler: ((XCUIAccessibilityAuditIssue) throws -> Bool)?
+    ) throws {
+        try audit(.contrast, retryingTimeout: retryingTimeout, issueHandler)
+        try audit(.all.subtracting(.contrast).subtracting(skipped), retryingTimeout: retryingTimeout, issueHandler)
+    }
+
+    /// Scrolls the scroll view that holds the text `title` down a third of
+    /// its height at a time, auditing after each step, until `end` shows
+    /// wholly inside it, so every part is audited once wholly inside it and
+    /// a contrast issue on text partly past its edges (`isPartlyOutside`)
+    /// is ignored at each step (W2811). Each drag is slow and held before
+    /// the lift, so it stops within a few points of the same place on every
+    /// run (up to 10 on an iPad's form sheet), and a step whose audit runs
+    /// out of time moves on (`auditMovingOn`), since the contrast audit
+    /// never finishes at some stops (W2814). An audit that
+    /// reports an issue on text the scroll view's edge cuts scrolls back to
+    /// show that text, so after each audit the scroll view is dragged back
+    /// to where the step stopped (`scroll(_:returning:to:)`). It stops when
+    /// a step moves `end` less than a point, and after 40 steps, so a screen
+    /// that never reaches `end` fails the test rather than running past the
+    /// run's time limit; Settings in German at the largest text, 7,500
+    /// points long, takes 26 on an iPhone 18 Pro. `skipping` leaves out by
+    /// default the checks that resize text or judge text cut by an edge.
+    @MainActor
+    func auditScrolling(
+        downTo end: XCUIElement,
+        inScrollViewTitled title: String,
+        skipping skipped: XCUIAccessibilityAuditType = [.dynamicType, .textClipped],
+        ignoring ignored: @escaping (XCUIAccessibilityAuditIssue) -> Bool
+    ) throws {
+        let scrollView = scrollViews.containing(.staticText, identifier: title).firstMatch
+        XCTAssertTrue(scrollView.exists, "no scroll view holds \(title)")
+        var steps = 0
+        while steps < 40, !scrollView.frame.contains(end.frame) {
+            steps += 1
+            let before = end.frame.minY
+            drag(scrollView, to: 0.37)
+            guard before - end.frame.minY >= 1 else { break }
+            let stop = try auditMovingOn(scrollView, end: end, skipping: skipped) { issue in
+                ignored(issue) || issue.isPartlyOutside(scrollViewTitled: title)
+            }
+            scroll(scrollView, returning: end, to: stop)
+        }
+        XCTAssertTrue(
+            scrollView.frame.contains(end.frame),
+            "the end of the scroll view that holds \(title) cannot be scrolled wholly into view"
+        )
+    }
+
+    /// Audits the scroll view where it stopped and returns where that was,
+    /// `end`'s top. When the audit runs out of time (code -56), it drags on
+    /// a tenth of the scroll view's height and audits there instead, up to
+    /// three times, never again at the same place: on the iPad's Settings
+    /// sheet (iOS 27.2) the contrast audit ran out of time at about one stop
+    /// in thirty, on every try at that stop, and passed in half a second at
+    /// stops a few points away. The stops that hang have nothing in common
+    /// that the frames show: no text within two points of the screen's or
+    /// the sheet's edges, and the same elements cut by the edges as at
+    /// stops that pass. A move of a tenth keeps every step within two
+    /// thirds of the scroll view of the last, so all of it is still audited
+    /// (W2814).
+    @MainActor
+    private func auditMovingOn(
+        _ scrollView: XCUIElement,
+        end: XCUIElement,
+        skipping skipped: XCUIAccessibilityAuditType,
+        _ issueHandler: @escaping (XCUIAccessibilityAuditIssue) throws -> Bool
+    ) throws -> CGFloat {
+        var moves = 0
+        while true {
+            let stop = end.frame.minY
+            do {
+                try auditAccessibility(skipping: skipped, retryingTimeout: false, issueHandler)
+                return stop
+            } catch let error as NSError where error.isAuditTimeout && moves < 3 {
+                moves += 1
+                drag(scrollView, to: 0.6)
+            }
+        }
+    }
+
+    /// Drags `scrollView` until `end` is back at `stop` or above it. The
+    /// audit scrolls back to show the text of an issue it reports where the
+    /// scroll view's edge cuts it: on Capture's sheet in German at the
+    /// largest text, every audit put the sheet back at its top to show the
+    /// Board label (iPhone 18 Pro, iOS 27.2), so the steps never got past
+    /// the first (W2814). The last drag is only as long as what is left, and
+    /// a drag that moves `end` less than a point ends it.
+    @MainActor
+    private func scroll(_ scrollView: XCUIElement, returning end: XCUIElement, to stop: CGFloat) {
+        var drags = 0
+        while drags < 40, end.frame.minY - stop >= 1 {
+            drags += 1
+            let before = end.frame.minY
+            drag(scrollView, to: max(0.37, 0.7 - (before - stop) / scrollView.frame.height))
+            guard before - end.frame.minY >= 1 else { return }
+        }
+    }
+
+    /// Drags `scrollView` up from 70% of its height to `end`, near its
+    /// leading edge, clear of the switches and fields, slowly and held
+    /// before the lift, so it stops where the drag ends rather than coasting
+    /// on as a flick does (W2814).
+    @MainActor
+    private func drag(_ scrollView: XCUIElement, to end: CGFloat) {
+        scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7)).press(
+            forDuration: 0.05,
+            thenDragTo: scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: end)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.6
+        )
+    }
+
+    /// One audit, run a second time when `retryingTimeout` and the first ran
+    /// out of time (code -56), which reports nothing about the screen. A long
+    /// screen at the largest text sometimes overran on one call or another
+    /// (W2796); an issue the audit finds still fails at once. A stepped audit
+    /// passes false and moves on instead, since there the same stop runs out
+    /// of time on every try (`auditMovingOn`, W2814). Each issue not ignored is
     /// also printed with its element, since the failure itself names only
     /// the kind of issue, so a failing run says what failed without a
     /// second run to find it (W2800).
     @MainActor
     private func audit(
         _ types: XCUIAccessibilityAuditType,
+        retryingTimeout: Bool,
         _ issueHandler: ((XCUIAccessibilityAuditIssue) throws -> Bool)?
     ) throws {
         let reporting: (XCUIAccessibilityAuditIssue) throws -> Bool = { issue in
@@ -40,7 +159,7 @@ extension XCUIApplication {
         }
         do {
             try performAccessibilityAudit(for: types, reporting)
-        } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+        } catch let error as NSError where retryingTimeout && error.isAuditTimeout {
             try performAccessibilityAudit(for: types, reporting)
         }
     }
@@ -131,7 +250,7 @@ extension XCUIAccessibilityAuditIssue {
     /// `title`, where the scroll view does not wholly show it: scrolled past
     /// its top or bottom edge. Ignore it only in an audit that steps through
     /// the scroll view so each part is audited once wholly inside it, as
-    /// `NotifyUITests.auditContrast` does, where the iPhone's audit failed a
+    /// `auditScrolling` does, where the iPhone's audit failed a
     /// sample card half past the prompt's top edge (W2811).
     @MainActor
     func isPartlyOutside(scrollViewTitled title: String) -> Bool {
@@ -549,5 +668,13 @@ extension XCUIAccessibilityAuditIssue {
 
             return list.frame.contains(frame) && frame.minY >= first.frame.maxY
         }
+    }
+}
+
+extension NSError {
+    /// Whether an accessibility audit ran out of time (code -56), which
+    /// reports nothing about the screen.
+    var isAuditTimeout: Bool {
+        domain == "com.apple.xcode.xctest.accessibilityAudit" && code == -56
     }
 }

@@ -13,7 +13,12 @@ final class UpdateRequiredUITests: XCTestCase {
         try app.auditAccessibility()
 
         link.tap()
-        XCTAssertTrue(app.waitToLeaveTheForeground(timeout: 30), "The link opens outside the app")
+        // A simulator has no App Store, so the link opens in Safari, whose
+        // coming to the front proves the link left the app; XCUI reports
+        // the app's own state late (W2814).
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        addTeardownBlock { @MainActor in safari.terminate() }
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "The link opens outside the app")
     }
 
     @MainActor

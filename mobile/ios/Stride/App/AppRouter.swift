@@ -48,6 +48,8 @@ final class AppRouter {
     @ObservationIgnored private let pushAuthorizer: (any PushAuthorizing)?
     /// Whether the notifications prompt was answered on this device.
     @ObservationIgnored private let notifyPrompt: NotifyPromptState
+    /// The Keychain's sign-in, which Sign out of this device clears.
+    @ObservationIgnored private let signInStore: (any SignInStoring)?
 
     /// The live updates, which connect again each time the app comes back.
     @ObservationIgnored private let live: LiveChannel?
@@ -71,9 +73,11 @@ final class AppRouter {
         lastCaptureBoard: LastCaptureBoard? = nil,
         push: PushRegistration? = nil,
         pushAuthorizer: (any PushAuthorizing)? = nil,
-        notifyPrompt: NotifyPromptState? = nil
+        notifyPrompt: NotifyPromptState? = nil,
+        signInStore: (any SignInStoring)? = nil
     ) {
         self.api = api
+        self.signInStore = signInStore
         self.push = push
         self.pushAuthorizer = pushAuthorizer
         // Unless told otherwise, a router has had its prompt answered, so
@@ -269,6 +273,17 @@ final class AppRouter {
 
     func showSettings() {
         sheet = .settings
+    }
+
+    /// The model for the Settings sheet, whose Sign out clears the push
+    /// token, revokes the device and wipes the cache and the Keychain.
+    func settingsModel() -> SettingsModel {
+        SettingsModel(
+            api: api,
+            cache: cache,
+            connectivity: connectivity,
+            signOut: DeviceSignOut(api: api, push: push, authorizer: pushAuthorizer, cache: cache, store: signInStore)
+        )
     }
 
     // MARK: Notifications

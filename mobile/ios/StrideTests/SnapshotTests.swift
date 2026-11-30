@@ -181,8 +181,8 @@ struct SnapshotTests {
         #expect(largest.drawnWidth <= 586, "drawn width \(largest.drawnWidth)")
     }
 
-    /// A review screen's tile or file row in a phone's column, at the top
-    /// left of the drawing.
+    /// A part of a screen, such as a review screen's tile or a Settings
+    /// row, in a phone's column, at the top left of the drawing.
     private static func reviewPart(_ view: some View, textSize: UIContentSizeCategory) throws -> Drawing {
         let column = view
             .padding(16)
@@ -292,5 +292,92 @@ struct SnapshotTests {
             )
         }
         _ = await sending.value
+    }
+
+    /// Orange or orange ink, which only a switch's track or a mode's check
+    /// draws in the Settings rows below.
+    private static func isWarm(_ pixel: [UInt8]) -> Bool {
+        Int(pixel[0]) - Int(pixel[2]) > 100
+    }
+
+    /// The near-black ink of a row's title.
+    private static func isInk(_ pixel: [UInt8]) -> Bool {
+        pixel.allSatisfy { $0 < 90 }
+    }
+
+    @Test("a Settings switch goes under its text at the accessibility sizes")
+    func settingsSwitchStacks() throws {
+        let row = SettingsSwitchRow(
+            title: Text(verbatim: "Aufgabe zurückgegeben"),
+            detail: nil,
+            dot: nil,
+            isOn: .constant(true),
+            identifier: "settings-switch"
+        )
+        let normal = try Self.reviewPart(row, textSize: .large)
+        let largest = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+        let normalTitle = try #require(normal.rows(where: Self.isInk).last)
+        let normalSwitch = try #require(normal.rows(where: Self.isWarm).first)
+        let largestTitle = try #require(largest.rows(where: Self.isInk).last)
+        let largestSwitch = try #require(largest.rows(where: Self.isWarm).first)
+
+        // Beside the text, the track starts above the title's last row; at
+        // the largest text, where "zurückgegeben" broke mid-word beside it,
+        // it starts below.
+        #expect(normalSwitch < normalTitle)
+        #expect(largestSwitch > largestTitle, "switch from row \(largestSwitch), title to row \(largestTitle)")
+    }
+
+    @Test("a chosen Settings mode puts its check above its text at the accessibility sizes")
+    func settingsModeStacks() throws {
+        let row = SettingsModeRow(
+            title: Text(verbatim: "Benutzerdefiniert"),
+            detail: Text(verbatim: "Ihre Schalter unten folgen keiner Voreinstellung"),
+            isSelected: true,
+            choose: nil
+        )
+        let normal = try Self.reviewPart(row, textSize: .large)
+        let largest = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+        let normalTitle = try #require(normal.rows(where: Self.isInk).first)
+        let normalCheck = try #require(normal.rows(where: Self.isWarm).last)
+        let largestTitle = try #require(largest.rows(where: Self.isInk).first)
+        let largestCheck = try #require(largest.rows(where: Self.isWarm).last)
+
+        // Beside the text, the check ends below the title's first row; at
+        // the largest text, where "Benutzerdefiniert" broke mid-word beside
+        // it, it ends above.
+        #expect(normalCheck > normalTitle)
+        #expect(largestCheck < largestTitle, "check to row \(largestCheck), title from row \(largestTitle)")
+    }
+
+    /// The light grey of a time picker's pill.
+    private static func isPill(_ pixel: [UInt8]) -> Bool {
+        let low = pixel.min() ?? 0
+        let high = pixel.max() ?? 0
+
+        return low >= 200 && high <= 248 && high - low <= 6
+    }
+
+    @Test("a quiet hours time goes under its name at the accessibility sizes")
+    func settingsTimeStacks() throws {
+        let row = SettingsTimeRow(
+            title: "Beginn",
+            date: .constant(Date(timeIntervalSince1970: 79_200)),
+            zone: try #require(TimeZone(identifier: "UTC")),
+            identifier: "settings-time"
+        )
+        let normal = try Self.reviewPart(row, textSize: .large)
+        let largest = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+        // A pill's column holds more grey than the anti-aliased edge of a
+        // letter's stem beside it: about 34 points of pill against 12 of
+        // stem at the normal size, and 76 against 26 at the largest.
+        let normalPill = try #require(normal.columns(where: Self.isPill, atLeast: 20).first)
+        let largestPill = try #require(largest.columns(where: Self.isPill, atLeast: 45).first)
+
+        // Beside the name, the pill sits at the row's trailing end; at the
+        // largest text, where "Beginn" broke mid-word beside it, it goes
+        // under the name, at the row's leading end.
+        #expect(normalPill > normal.width / 2, "pill from column \(normalPill) of \(normal.width)")
+        #expect(largestPill < largest.width / 4, "pill from column \(largestPill) of \(largest.width)")
     }
 }

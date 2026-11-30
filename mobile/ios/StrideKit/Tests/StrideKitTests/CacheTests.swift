@@ -120,6 +120,23 @@ struct CacheTests {
         #expect(CacheKind.goals.store == .whileUnlocked)
     }
 
+    @Test("stores the notification settings and the person apart, kept only while unlocked")
+    func settings() async throws {
+        let cache = makeCache()
+        let settings = try await api.getMyNotificationSettings().ok.body.json.data
+        let me = try await api.getMe().ok.body.json.data
+
+        let fetchedAt = try await cache.store(settings, for: .notificationSettings, since: cache.epoch)
+        try await cache.store(me, for: .me, since: cache.epoch)
+
+        let cached = try #require(try await cache.cached(.notificationSettings))
+        #expect(cached.value == settings)
+        #expect(cached.fetchedAt == fetchedAt)
+        #expect(try await cache.cached(.me)?.value == me)
+        #expect(CacheKind.settings.limit == nil)
+        #expect(CacheKind.settings.store == .whileUnlocked)
+    }
+
     @Test("a newer response replaces the older one, with its own fetch time")
     func replaces() async throws {
         let cache = makeCache()

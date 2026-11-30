@@ -490,9 +490,9 @@ Each tab's first screen hides the navigation bar; the screens pushed after it
 show theirs, with the back button (`TabRoot(tab:isPushed:)`, until each route's
 own screen is built). On an iPad the first screen shows its empty bar only while the
 sidebar is hidden, because the button that brings the sidebar back is then in
-that bar. Each corner button is a 44-point target. **Settings** opens a sheet
-with a **Close** button and the sheet's title until its own screen is built;
-both are in the sheet's content for the same reason, and because the audit
+that bar. Each corner button is a 44-point target. **Settings** opens the
+Settings sheet ([iOS Settings](ios-settings.md)), whose **Close** button and
+title are in the sheet's content for the same reason, and because the audit
 fails the contrast of a glass bar button. **New task** opens the capture sheet
 (`CaptureView`), described below. The avatar shows the person's initials from `GET /api/me`, and VoiceOver
 reads it as Settings.

@@ -18,4 +18,8 @@ struct SystemPushAuthorizing: PushAuthorizing {
     func registerForRemoteNotifications() {
         UIApplication.shared.registerForRemoteNotifications()
     }
+
+    func unregisterForRemoteNotifications() {
+        UIApplication.shared.unregisterForRemoteNotifications()
+    }
 }

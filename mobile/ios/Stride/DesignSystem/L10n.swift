@@ -382,6 +382,21 @@ extension LocalizedStringResource {
         LocalizedStringResource("review_queue_files", defaultValue: "\(count, specifier: "%lld") files", table: "Localizable", bundle: .main)
     }
 
+    /// "Signed in {date}"
+    static func settingsSignedIn(date: String) -> LocalizedStringResource {
+        LocalizedStringResource("settings_signed_in", defaultValue: "Signed in \(date)", table: "Localizable", bundle: .main)
+    }
+
+    /// "Signed in {date} · your admin can sign it out"
+    static func settingsSignedInAdmin(date: String) -> LocalizedStringResource {
+        LocalizedStringResource("settings_signed_in_admin", defaultValue: "Signed in \(date) · your admin can sign it out", table: "Localizable", bundle: .main)
+    }
+
+    /// "No time zone matches “{query}”"
+    static func settingsTimeZoneNone(query: String) -> LocalizedStringResource {
+        LocalizedStringResource("settings_time_zone_none", defaultValue: "No time zone matches “\(query)”", table: "Localizable", bundle: .main)
+    }
+
     /// "{count} goals"
     static func targetGoalCount(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("target_goal_count", defaultValue: "\(count, specifier: "%lld") goals", table: "Localizable", bundle: .main)

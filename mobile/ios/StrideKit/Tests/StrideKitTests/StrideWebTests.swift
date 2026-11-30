@@ -61,6 +61,15 @@ struct StrideWebTests {
         #expect(url.query() == "web=1")
     }
 
+    @Test("the web devices page opens the Devices section of the settings on the Stride server")
+    func devices() {
+        let url = StrideWeb.devices
+
+        #expect(StrideWeb.isStridePage(url))
+        #expect(url.path() == "/users/settings")
+        #expect(url.query() == "section=devices")
+    }
+
     @Test("a Stride page the app has no screen for is marked to stay on the web, once")
     func onWeb() throws {
         let page = try #require(URL(string: "https://www.stridelikeaboss.com/boards/12/settings?tab=hooks"))

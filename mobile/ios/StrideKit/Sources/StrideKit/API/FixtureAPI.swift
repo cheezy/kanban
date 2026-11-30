@@ -67,6 +67,13 @@ public struct FixtureAPI: ClientTransport {
         self.hold = hold
     }
 
+    /// The `getMyNotificationSettings` fixture's settings, for a stand-in
+    /// server that takes changes (the app's `SettingsFixtureServer`).
+    public static func notificationSettings() throws -> Components.Schemas.NotificationSettings {
+        let data = try fixture(named: Operations.GetMyNotificationSettings.id)
+        return try JSONDecoder().decode(Components.Schemas.NotificationSettingsResponse.self, from: data).data
+    }
+
     /// `getMe` for a person whose plan does not include the app.
     public static var lockedPlan: [String: Data] {
         get throws {

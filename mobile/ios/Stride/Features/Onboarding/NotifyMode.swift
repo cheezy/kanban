@@ -15,6 +15,22 @@ enum NotifyMode: CaseIterable, Sendable {
         self = stored == "every" ? .every : .decisions
     }
 
+    /// The mode whose preset `switches` are, or nil when they follow neither.
+    init?(matching switches: PushSwitchSet) {
+        guard let mode = Self.allCases.first(where: { $0.preset == switches }) else { return nil }
+
+        self = mode
+    }
+
+    /// The switches the mode sets (design 7.9): the four decisions, and for
+    /// Every event the four updates too.
+    var preset: PushSwitchSet {
+        switch self {
+        case .decisions: PushSwitchSet(on: PushEvent.decisions)
+        case .every: PushSwitchSet(on: PushEvent.allCases)
+        }
+    }
+
     var title: LocalizedStringResource {
         switch self {
         case .decisions: .notifyDecisions

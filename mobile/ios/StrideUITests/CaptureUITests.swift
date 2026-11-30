@@ -112,16 +112,12 @@ final class CaptureUITests: XCTestCase {
         XCTAssertEqual(cancel.frame.height, save.frame.height, accuracy: 1, "Cancel's label wraps")
         try app.auditAccessibility { issue in issue.isBehindFormSheet || issue.isPastSheetEdge }
 
-        // What lies past an iPad sheet's edge is audited once scrolled into
-        // view, down to the dictation hint, the form's last line.
-        let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+        // Each part below is audited once scrolled wholly into view, down
+        // to the dictation hint, the form's last line. One flick to the end
+        // once stopped with the type label half under the sheet's top edge
+        // on an iPhone, where nothing ignores it (W2814).
         let dictate = app.descendants(matching: .any)["capture-dictate"].firstMatch
-        for _ in 0..<8 where !sheet.frame.contains(dictate.frame) {
-            let start = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.9))
-            start.press(forDuration: 0.05, thenDragTo: sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3)))
-        }
-        XCTAssertTrue(sheet.frame.contains(dictate.frame), "the dictation hint was not scrolled into view")
-        try app.auditAccessibility(skipping: .dynamicType) { issue in
+        try app.auditScrolling(downTo: dictate, inScrollViewTitled: "sheet-title", skipping: .dynamicType) { issue in
             issue.isBehindFormSheet || issue.isPastSheetEdge
         }
     }

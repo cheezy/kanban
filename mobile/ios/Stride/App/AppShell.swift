@@ -37,15 +37,14 @@ struct AppShell: View {
         }
     }
 
-    /// New task's own sheet, the notifications prompt, or the corner sheet
-    /// still to be built.
+    /// New task's sheet, Settings, or the notifications prompt.
     @ViewBuilder
     private func sheet(_ sheet: ShellSheet) -> some View {
         switch sheet {
         case .newTask:
             CaptureView(model: router.captureModel(), saved: router.captureSaved)
         case .settings:
-            ShellSheetView(sheet: sheet)
+            SettingsView(model: router.settingsModel())
         case .notify:
             NotifyPromptView(model: router.notifyPromptModel())
         }

@@ -257,12 +257,21 @@ defmodule Mix.Ios.Lessons do
         "stride-ios, Skill review (W2813)"
       ),
       rule(
-        "wait-for-running-background",
-        ~r/\.wait\(for:\s*\.runningBackground\b/,
+        "wait-for-app-to-leave",
+        ~r/\.wait\(for:\s*\.runningBackground|State\.runningForeground\.rawValue/,
         [:ui_test],
-        "The app can go on to `runningBackgroundSuspended` before the wait sees it; " <>
-          "use `app.waitToLeaveTheForeground()`",
-        "stride-ios-versions, CI's iOS 26.5 (W2813)"
+        "XCUI reports the app's own state late once it opens another app " <>
+          "(more than 10 seconds in CI's iOS 26.5); wait for the other app instead, " <>
+          "as `safari.wait(for: .runningForeground, timeout: 30)`",
+        "stride-ios-versions, CI's iOS 26.5 (W2813, W2814)"
+      ),
+      rule(
+        "flick-before-audit",
+        ~r/\.press\(forDuration:[^\n]*thenDragTo:(?![^\n]*withVelocity)/,
+        [:ui_test],
+        "A drag with no `withVelocity:` coasts to a different stop each run, so an audit hang (-56) " <>
+          "comes and goes; drag with `withVelocity: .slow, thenHoldForDuration: 0.6`",
+        "stride-ios-versions (W2814)"
       )
     ]
   end

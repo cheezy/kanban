@@ -29,6 +29,8 @@ the type it decodes to:
 | `.target(id:)` | `GET /api/me/targets/{id}`, forgotten after a 404 | the last 20 opened (`Cache.openedLimit`) |
 | `.goal(id:)` | `GET /api/me/goals/{id}`, forgotten after a 404 | the last 20 opened (`Cache.openedLimit`) |
 | `.goals(filter:)` | the first page of `GET /api/me/goals` for one filter of the Goals list | one for each of the three filters |
+| `.notificationSettings` | `GET /api/me/notification_settings`, or the settings a save answered | one |
+| `.me` | `GET /api/me`, for the Settings sheet's person and device | one |
 
 The other kinds section 11 lists are added
 with the screens that show them. Add each to
@@ -110,7 +112,8 @@ review already on its way, so the answer cannot store it again (W2799).
 
 `wipe()` deletes every row, then the `Cache/` folder, and moves `epoch` on.
 `SignInModel` calls it each time the stored sign-in says signed out: on a
-sign-out, when the server refuses the device (`AuthStore` clears the pair and
+sign-out (Settings' Sign out of this device also wipes it first, even when
+the server cannot be reached, as [iOS Settings](ios-settings.md) says), when the server refuses the device (`AuthStore` clears the pair and
 says signed out), and at a launch that starts signed out. A person who signs in
 after another therefore starts with an empty cache. A failed wipe is tried again
 at the next of these.

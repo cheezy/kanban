@@ -6,7 +6,8 @@ import UIKit
 @MainActor
 struct Drawing {
     let pixels: [UInt8]
-    private let width: Int
+    /// The bitmap's width, one pixel to a point.
+    let width: Int
     private let height: Int
 
     init(
@@ -113,6 +114,21 @@ struct Drawing {
         }
 
         return zip([false] + inked, inked).count { !$0 && $1 }
+    }
+
+    /// The rows that hold at least `count` pixels `matches` picks by their
+    /// red, green and blue, from the top down, such as the rows a switch's
+    /// orange track spans; a count above one passes over the edges of text
+    /// drawn in a shape's colour (W2814).
+    func rows(where matches: ([UInt8]) -> Bool, atLeast count: Int = 1) -> [Int] {
+        (0..<height).filter { row in (0..<width).count { matches(pixel(x: $0, y: row)) } >= count }
+    }
+
+    /// The columns that hold at least `count` pixels `matches` picks, from
+    /// the left, such as where a time picker's pill starts across a row
+    /// (W2814).
+    func columns(where matches: ([UInt8]) -> Bool, atLeast count: Int = 1) -> [Int] {
+        (0..<width).filter { column in (0..<height).count { matches(pixel(x: column, y: $0)) } >= count }
     }
 
     private var greens: [UInt8] {

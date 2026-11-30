@@ -27,23 +27,31 @@ final class HeardRequests: Sendable {
         state.withLock { $0.filter { $0.operation == operation }.map(\.body) }
     }
 
-    /// A fixture server that tells this what it hears.
+    /// A fixture server that tells this what it hears. `answering` and
+    /// `onRequest` are `FixtureAPI`'s, for a stand-in server such as
+    /// `SettingsFixtureServer` that answers from what it was sent.
     func fixtures(
         replacing replacements: [String: Data] = [:],
         statuses: [String: Int] = [:],
+        unreachable: Set<String> = [],
         isOffline: @escaping @Sendable () -> Bool = { false },
         onSend: @escaping @Sendable (String, Data?) -> Void = { _, _ in },
+        answering: @escaping @Sendable (String) -> Data? = { _ in nil },
         status: @escaping @Sendable (String) -> Int? = { _ in nil },
+        onRequest: @escaping @Sendable (String, Data?) -> Void = { _, _ in },
         hold: @escaping @Sendable (String) async -> Void = { _ in }
     ) -> FixtureAPI {
         FixtureAPI(
             replacing: replacements,
             statuses: statuses,
+            unreachable: unreachable,
             isOffline: isOffline,
             onSend: onSend,
+            answering: answering,
             status: status,
             onRequest: { id, headers, body in
                 self.hear(id, key: headers.first { $0.name.canonicalName == "idempotency-key" }?.value, body: body)
+                onRequest(id, body)
             },
             hold: hold
         )

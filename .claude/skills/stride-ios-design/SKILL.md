@@ -155,6 +155,10 @@ same task that teaches it.
   which falls to about 2.6:1 on the dark theme's light ink. The app and the
   artboard use `surface`, semibold and underlined, and
   `SharedViewAccessibilityTests` holds `surface` on `ink` to 4.5:1 (W2799).
+- Give every text field `.inputChrome()` (`DesignSystem/Views/InputChrome.swift`):
+  surface with a `line-input` border, which reaches the 3:1 a form control
+  needs. W2814's Time zone search first drew its border in `line-2`, a
+  decorative line, until the skill review caught it.
 - A notice two screens show lives in `DesignSystem/Views/NoticeView.swift`;
   Now's `NowNoticeView` wraps it, and Review's approve problem uses it (W2799).
 - The tokens have no diff or syntax colours: the web's `--stride-diff-*`
@@ -240,5 +244,27 @@ same task that teaches it.
   (13), since the type scale has no 12-point sans style, and each older sample
   sits 8 points further in (`NotifySample.inset`). The Onboarding artboard's
   as-built note lists them.
+- Settings (W2814) departs from `Settings.dc.html` on iOS: a sheet with Close
+  and a centred title, not a pushed screen with a back to Now, on `bg` with
+  `surface` groups; the account line names the Organization only, since
+  `GET /api/me` has no plan name; the presets are checkmark rows with the
+  prompt's lines, plus a Custom line when the switches follow neither; the
+  four update events get switches of their own (Decisions and Updates,
+  eight in all; the Updates dot colours are the app's choice); quiet hours
+  is its own group with no moon, its line naming the zone with the locale's
+  times, and Starts, Ends and a searchable Time zone row while it is on; the
+  system settings link is always enabled; the device's date is the locale's
+  abbreviated date with the year, with "your admin can sign it out" only for
+  a member who is not the Organization's admin; and a link to the web's
+  device list follows Sign out, which asks in a confirmation dialog. The
+  Settings artboard's iOS branch draws this and its as-built note lists the
+  undrawn states; the Android branch stays as designed.
+- `.buttonStyle(.plain)` fades a disabled button's label, which took a
+  Settings row's `ink-3` line below 4.5:1 offline ("Contrast nearly
+  passed"). Give a row button a style that never fades
+  (`SettingsRowButtonStyle`) and draw a disabled row's text in `ink-3`
+  through `@Environment(\.isEnabled)`, as `SignOutButtonStyle` does. Audit a
+  screen's disabled state through a stub that reaches it
+  (`-StrideStubSettings cached`) in both appearances (W2814's review).
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.

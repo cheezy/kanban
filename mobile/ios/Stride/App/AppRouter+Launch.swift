@@ -11,8 +11,10 @@ extension AppRouter {
     /// in each of its states (`StubTarget`), a goal to open in each of its
     /// states (`StubGoal`), the Goals list's filters, or every one empty
     /// (`StubGoals`), the New task sheet offline or with its title refused
-    /// (`StubCapture`), and the notifications prompt with each of iOS's
-    /// answers (`StubNotify`).
+    /// (`StubCapture`), the notifications prompt with each of iOS's
+    /// answers (`StubNotify`), and the Settings sheet's failed, offline and
+    /// plan states (`StubSettings`), its changes kept by a stand-in server
+    /// (`SettingsFixtureServer`) and its Sign out clearing the stub's store.
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -39,26 +41,33 @@ extension AppRouter {
             let goalAnswer = StubGoal.pathAnswer(arguments: arguments)
             let goalsAnswer = StubGoals.pathAnswer(arguments: arguments)
             let notifyAnswer = StubNotify.pathAnswer(arguments: arguments)
+            let settingsAnswer = StubSettings.pathAnswer(arguments: arguments)
+            let settings = (try? FixtureAPI.notificationSettings()).map(SettingsFixtureServer.init)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
+                unreachable: StubSettings.unreachable(arguments: arguments),
+                answering: { id in settings?.answer(id) },
                 answeringPath: { id, path in
                     boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path) ?? goalAnswer(id, path)
-                        ?? goalsAnswer(id, path) ?? notifyAnswer(id, path)
-                }
+                        ?? goalsAnswer(id, path) ?? notifyAnswer(id, path) ?? settingsAnswer(id, path)
+                },
+                onRequest: { id, _, body in settings?.receive(id, body: body) }
             )
             let notify = StubNotify(arguments: arguments)
             let push = PushRegistration(api: fixtures.client, environment: .sandbox, memory: InMemoryPushTokenMemory())
             let router = AppRouter(
                 api: fixtures.client,
-                connectivity: StubCapture.connectivity(arguments: arguments),
+                connectivity: StubSettings.isOffline(arguments: arguments)
+                    ? .offline : StubCapture.connectivity(arguments: arguments),
                 approvals: StubApprovalSigning(arguments: arguments),
                 push: push,
                 pushAuthorizer: StubPushAuthorizing(isGranted: notify?.isGranted ?? false) {
                     // A made-up token, which the fixtures take.
                     Task { await push.register(token: Data([0x5A, 0x7E, 0x00, 0x01])) }
                 },
-                notifyPrompt: NotifyPromptState(answered: notify == nil)
+                notifyPrompt: NotifyPromptState(answered: notify == nil),
+                signInStore: StubSignIn.store
             )
             router.launchRoute = task.map { (.task($0.target), .boards) }
                 ?? target.map { _ in (.target(StubTarget.targetID), .agents) }
@@ -75,7 +84,8 @@ extension AppRouter {
             lastCaptureBoard: LastCaptureBoard(defaults: .standard),
             push: StrideApp.push,
             pushAuthorizer: SystemPushAuthorizing(),
-            notifyPrompt: NotifyPromptState(defaults: .standard)
+            notifyPrompt: NotifyPromptState(defaults: .standard),
+            signInStore: store
         )
     }
 

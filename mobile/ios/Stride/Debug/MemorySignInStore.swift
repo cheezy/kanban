@@ -8,6 +8,8 @@ actor MemorySignInStore: SignInStoring {
     private var observers: [AsyncStream<Bool>.Continuation] = []
     private(set) var saved: [TokenPair] = []
     private(set) var savedKeys: [ApprovalKey] = []
+    /// How often the sign-in was cleared.
+    private(set) var clears = 0
 
     /// With a `refusal`, every call throws it, as the Keychain does before the
     /// first unlock.
@@ -34,6 +36,7 @@ actor MemorySignInStore: SignInStoring {
     }
 
     func clear() {
+        clears += 1
         publish(false)
     }
 

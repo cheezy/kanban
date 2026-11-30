@@ -2048,3 +2048,285 @@ msgstr "打开"
 msgctxt "notify_action_open_review"
 msgid "Open review"
 msgstr "打开审查"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_cancel"
+msgid "Cancel"
+msgstr "取消"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_custom"
+msgid "Custom"
+msgstr "自定义"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_custom_detail"
+msgid "Your switches below follow neither preset"
+msgstr "下方的开关不符合任何预设"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_decisions"
+msgid "Decisions"
+msgstr "需要决定"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_after_goal_failed"
+msgid "Goal hook failed"
+msgstr "目标钩子执行失败"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_after_goal_failed_detail"
+msgid "The after_goal hook did not finish"
+msgstr "after_goal 钩子未完成"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_claim_expired"
+msgid "Claim expired"
+msgstr "认领已过期"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_claim_expired_detail"
+msgid "An agent held a task for 60 min with no update"
+msgstr "智能体占用一项任务 60 分钟没有更新"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_goal_completed"
+msgid "Goal completed"
+msgstr "目标已完成"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_goal_completed_detail"
+msgid "Every task in one of your goals is done"
+msgstr "你的某个目标中的所有任务都已完成"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_mentioned"
+msgid "Mentioned"
+msgstr "被提及"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_mentioned_detail"
+msgid "Someone mentioned you in a comment"
+msgstr "有人在评论中提及了你"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_review_requested"
+msgid "Review requested"
+msgstr "已请求审阅"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_review_requested_detail"
+msgid "An agent finished a task that needs you"
+msgstr "智能体完成了一项需要你处理的任务"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_target_status_changed"
+msgid "Target status changed"
+msgstr "目标状态已更改"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_target_status_changed_detail"
+msgid "A target you own is at risk or missed its date"
+msgstr "你负责的某个目标有风险或已错过日期"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_reviewed"
+msgid "Review recorded"
+msgstr "审阅已记录"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_reviewed_detail"
+msgid "A reviewer approved your task or asked for changes"
+msgstr "审阅者批准了你的任务或要求修改"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_unclaimed"
+msgid "Task released"
+msgstr "任务已退回"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_unclaimed_detail"
+msgid "An agent gave a task back with a reason"
+msgstr "智能体退回了一项任务并说明了原因"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_follows_ios"
+msgid "Language and light or dark follow your iOS settings."
+msgstr "语言和浅色或深色模式跟随你的 iOS 设置。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_load_failed"
+msgid "Your settings couldn't be loaded."
+msgstr "无法加载你的设置。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_manage_devices"
+msgid "Manage your other devices on the web"
+msgstr "在网页上管理你的其他设备"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_needs_connection"
+msgid "Changing these needs a connection."
+msgstr "更改这些设置需要网络连接。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_not_saved"
+msgid "That change wasn't saved. Check your connection and try again."
+msgstr "该更改未保存。请检查网络连接后重试。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_notify_me"
+msgid "Notify me"
+msgstr "通知我"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_offline_nothing"
+msgid "You're offline, and no settings are saved on this device yet."
+msgstr "你处于离线状态，此设备上还没有保存任何设置。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_plan_required"
+msgid "Notification settings are part of the Organization plan."
+msgstr "通知设置属于组织套餐的功能。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_quiet_ends"
+msgid "Ends"
+msgstr "结束"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_quiet_same_time"
+msgid "Quiet hours can't start and end at the same time, so that change wasn't saved."
+msgstr "免打扰时段的开始和结束时间不能相同，因此该更改未保存。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_quiet_starts"
+msgid "Starts"
+msgstr "开始"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_retry"
+msgid "Try again"
+msgstr "重试"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out"
+msgid "Sign out of this device"
+msgstr "在此设备上退出登录"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out_confirm"
+msgid "Sign out"
+msgstr "退出登录"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out_message"
+msgid "You'll need to sign in again to use Stride here, and this device stops getting notifications."
+msgstr "你需要重新登录才能在这里使用 Stride，并且此设备将不再收到通知。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out_title"
+msgid "Sign out of this device?"
+msgstr "要在此设备上退出登录吗？"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_signed_in"
+msgid "Signed in %{date}"
+msgstr "%{date} 登录"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_signed_in_admin"
+msgid "Signed in %{date} · your admin can sign it out"
+msgstr "%{date} 登录 · 你的管理员可以将其退出登录"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_signing_out"
+msgid "Signing out…"
+msgstr "正在退出登录…"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_system_sounds"
+msgid "Sounds and banners in iOS Settings"
+msgstr "在 iOS 设置中管理声音和横幅"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_this_device"
+msgid "This device"
+msgstr "此设备"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_zone"
+msgid "Time zone"
+msgstr "时区"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_zone_none"
+msgid "No time zone matches “%{query}”"
+msgstr "没有与“%{query}”匹配的时区"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_zone_search"
+msgid "Search time zones"
+msgstr "搜索时区"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_updates"
+msgid "Updates"
+msgstr "动态"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_zone_unknown"
+msgid "Stride doesn't know that time zone, so it wasn't saved."
+msgstr "Stride 无法识别该时区，因此未保存。"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_loading"
+msgid "Loading your settings"
+msgstr "正在加载你的设置"

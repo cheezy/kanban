@@ -8,6 +8,12 @@ import Foundation
 public enum StrideWeb {
     public static let signUp = StrideClient.serverURL.appending(path: "users/register")
     public static let pricing = StrideClient.serverURL.appending(path: "pricing")
+    /// The Devices section of the web's settings, where the person signs out
+    /// their other devices. The associated domains claim no settings page, so
+    /// it needs no `web=1`.
+    public static let devices = StrideClient.serverURL
+        .appending(path: "users/settings")
+        .appending(queryItems: [URLQueryItem(name: "section", value: "devices")])
 
     /// The web's Review page with the task `taskID` selected, where a change
     /// too large to approve on a phone is approved.

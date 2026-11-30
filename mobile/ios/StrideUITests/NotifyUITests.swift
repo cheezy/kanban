@@ -100,7 +100,7 @@ final class NotifyUITests: XCTestCase {
         let notNow = app.buttons["notify-not-now"]
         // The first audit's clipped-text and Dynamic Type checks already
         // scrolled the whole screen; these check contrast on the way down.
-        try auditContrast(downTo: notNow, in: app)
+        try app.auditScrolling(downTo: notNow, inScrollViewTitled: "notify-title") { self.ignoringKnownIssues($0) }
         XCTAssertTrue(notNow.isHittable, "Jetzt nicht cannot be reached")
         XCTAssertEqual(notNow.label, "Jetzt nicht")
         XCTAssertTrue(app.buttons["notify-turn-on"].label.contains("Benachrichtigungen aktivieren"))
@@ -125,27 +125,6 @@ final class NotifyUITests: XCTestCase {
         let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments, environment: environment)
         XCTAssertTrue(app.staticTexts["notify-title"].waitForExistence(timeout: 30), "the prompt did not show")
         return app
-    }
-
-    /// Scrolls the prompt down a third of its height at a time, auditing
-    /// contrast after each step, until `end` can be hit. On an iPad the form
-    /// sheet is shorter than the screen, and `isPastSheetEdge` ignores text
-    /// the sheet does not wholly show, so each part must be audited once
-    /// wholly inside it: a step shorter than the sheet makes sure of that for
-    /// every part shorter than two thirds of it, on every device, so text
-    /// partly past the prompt's top or bottom edge is ignored at each step
-    /// (W2811).
-    @MainActor
-    private func auditContrast(downTo end: XCUIElement, in app: XCUIApplication) throws {
-        let prompt = app.scrollViews.containing(.staticText, identifier: "notify-title").firstMatch
-        XCTAssertTrue(prompt.exists, "no scrolling prompt")
-        for _ in 0..<24 where !end.isHittable {
-            let start = prompt.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-            start.press(forDuration: 0.05, thenDragTo: prompt.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.37)))
-            try app.auditAccessibility(skipping: [.dynamicType, .textClipped]) { issue in
-                self.ignoringKnownIssues(issue) || issue.isPartlyOutside(scrollViewTitled: "notify-title")
-            }
-        }
     }
 
     /// The screen dimmed behind an iPad's form sheet, as the other sheets'

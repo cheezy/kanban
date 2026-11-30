@@ -44,20 +44,6 @@ extension XCTestCase {
 }
 
 extension XCUIApplication {
-    /// Whether the app leaves the foreground within `timeout`, for the
-    /// background in either state. `wait(for: .runningBackground)` waits
-    /// for that one state, and the app can go on to
-    /// `runningBackgroundSuspended` before the wait sees it: on iOS 26.5 in
-    /// CI for the iPhone 17 and the iPad, and on the iOS 27.2 iPad (W2813).
-    @MainActor
-    func waitToLeaveTheForeground(timeout: TimeInterval = 10) -> Bool {
-        let left = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),
-            object: self
-        )
-        return XCTWaiter().wait(for: [left], timeout: timeout) == .completed
-    }
-
     /// A tab by the start of its label, which may carry a badge: the tab bar
     /// item on a phone, and on an iPad the sidebar row, a button the shell
     /// marks `sidebar-tab`.

@@ -43,8 +43,8 @@ final class ShellUITests: XCTestCase {
         let app = launchSignedIn()
         app.tabControl("Now").tap()
 
-        // New task's own sheet closes with Cancel; Settings is still the
-        // placeholder, which closes with Close.
+        // New task's sheet closes with Cancel and Settings with Close;
+        // `SettingsUITests` covers what Settings shows.
         for (button, title, close) in [("New task", "New task", "Cancel"), ("Settings", "Settings", "Close")] {
             let control = app.buttons[button].firstMatch
             XCTAssertTrue(control.waitForExistence(timeout: 30), "no \(button) button")

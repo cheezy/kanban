@@ -2088,3 +2088,285 @@ msgstr "Ouvrir"
 msgctxt "notify_action_open_review"
 msgid "Open review"
 msgstr "Ouvrir la relecture"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_cancel"
+msgid "Cancel"
+msgstr "Annuler"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_custom"
+msgid "Custom"
+msgstr "Personnalisé"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_custom_detail"
+msgid "Your switches below follow neither preset"
+msgstr "Vos interrupteurs ci-dessous ne suivent aucun préréglage"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_decisions"
+msgid "Decisions"
+msgstr "Décisions"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_after_goal_failed"
+msgid "Goal hook failed"
+msgstr "Échec du hook de l’objectif"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_after_goal_failed_detail"
+msgid "The after_goal hook did not finish"
+msgstr "Le hook after_goal ne s’est pas terminé"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_claim_expired"
+msgid "Claim expired"
+msgstr "Prise en charge expirée"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_claim_expired_detail"
+msgid "An agent held a task for 60 min with no update"
+msgstr "Un agent a gardé une tâche 60 min sans mise à jour"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_goal_completed"
+msgid "Goal completed"
+msgstr "Objectif terminé"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_goal_completed_detail"
+msgid "Every task in one of your goals is done"
+msgstr "Toutes les tâches d’un de vos objectifs sont terminées"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_mentioned"
+msgid "Mentioned"
+msgstr "Mention"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_mentioned_detail"
+msgid "Someone mentioned you in a comment"
+msgstr "Quelqu’un vous a mentionné dans un commentaire"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_review_requested"
+msgid "Review requested"
+msgstr "Revue demandée"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_review_requested_detail"
+msgid "An agent finished a task that needs you"
+msgstr "Un agent a terminé une tâche qui a besoin de vous"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_target_status_changed"
+msgid "Target status changed"
+msgstr "Le statut de la cible a changé"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_target_status_changed_detail"
+msgid "A target you own is at risk or missed its date"
+msgstr "Une de vos cibles est menacée ou a manqué sa date"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_reviewed"
+msgid "Review recorded"
+msgstr "Revue enregistrée"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_reviewed_detail"
+msgid "A reviewer approved your task or asked for changes"
+msgstr "Un relecteur a approuvé votre tâche ou demandé des modifications"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_unclaimed"
+msgid "Task released"
+msgstr "Tâche rendue"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_event_task_unclaimed_detail"
+msgid "An agent gave a task back with a reason"
+msgstr "Un agent a rendu une tâche en donnant une raison"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_follows_ios"
+msgid "Language and light or dark follow your iOS settings."
+msgstr "La langue et le mode clair ou sombre suivent vos réglages iOS."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_load_failed"
+msgid "Your settings couldn't be loaded."
+msgstr "Vos paramètres n’ont pas pu être chargés."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_manage_devices"
+msgid "Manage your other devices on the web"
+msgstr "Gérer vos autres appareils sur le web"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_needs_connection"
+msgid "Changing these needs a connection."
+msgstr "Ces modifications nécessitent une connexion."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_not_saved"
+msgid "That change wasn't saved. Check your connection and try again."
+msgstr "Cette modification n’a pas été enregistrée. Vérifiez votre connexion et réessayez."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_notify_me"
+msgid "Notify me"
+msgstr "M'avertir pour"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_offline_nothing"
+msgid "You're offline, and no settings are saved on this device yet."
+msgstr "Vous êtes hors ligne et aucun paramètre n’est encore enregistré sur cet appareil."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_plan_required"
+msgid "Notification settings are part of the Organization plan."
+msgstr "Les réglages de notifications font partie de l’offre Organisation."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_quiet_ends"
+msgid "Ends"
+msgstr "Fin"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_quiet_same_time"
+msgid "Quiet hours can't start and end at the same time, so that change wasn't saved."
+msgstr "Les heures calmes ne peuvent pas commencer et finir à la même heure, donc cette modification n’a pas été enregistrée."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_quiet_starts"
+msgid "Starts"
+msgstr "Début"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_retry"
+msgid "Try again"
+msgstr "Réessayer"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out"
+msgid "Sign out of this device"
+msgstr "Se déconnecter de cet appareil"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out_confirm"
+msgid "Sign out"
+msgstr "Se déconnecter"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out_message"
+msgid "You'll need to sign in again to use Stride here, and this device stops getting notifications."
+msgstr "Vous devrez vous reconnecter pour utiliser Stride ici, et cet appareil ne recevra plus de notifications."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_sign_out_title"
+msgid "Sign out of this device?"
+msgstr "Se déconnecter de cet appareil ?"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_signed_in"
+msgid "Signed in %{date}"
+msgstr "Connecté le %{date}"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_signed_in_admin"
+msgid "Signed in %{date} · your admin can sign it out"
+msgstr "Connecté le %{date} · votre administrateur peut le déconnecter"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_signing_out"
+msgid "Signing out…"
+msgstr "Déconnexion…"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_system_sounds"
+msgid "Sounds and banners in iOS Settings"
+msgstr "Sons et bannières dans les Réglages d’iOS"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_this_device"
+msgid "This device"
+msgstr "Cet appareil"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_zone"
+msgid "Time zone"
+msgstr "Fuseau horaire"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_zone_none"
+msgid "No time zone matches “%{query}”"
+msgstr "Aucun fuseau horaire ne correspond à « %{query} »"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_zone_search"
+msgid "Search time zones"
+msgstr "Rechercher un fuseau horaire"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_updates"
+msgid "Updates"
+msgstr "Mises à jour"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_zone_unknown"
+msgid "Stride doesn't know that time zone, so it wasn't saved."
+msgstr "Stride ne connaît pas ce fuseau horaire, donc il n’a pas été enregistré."
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_loading"
+msgid "Loading your settings"
+msgstr "Chargement de vos paramètres"

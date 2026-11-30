@@ -155,6 +155,28 @@ same task that teaches it.
   sit side by side, two when they stack. Use it to test a layout that must
   stack at the accessibility sizes; the accessibility audit does not report
   a word broken mid-line (W2796).
+- A row with no filled shape (a `Toggle`, a `DatePicker`, a check beside
+  text) is tested with `rows(where:atLeast:)`, which finds the rows holding a
+  colour: the switch's orange track starts above the title's ink side by
+  side and below it once stacked (`SnapshotTests.settingsSwitchStacks`,
+  W2814). Compare rows only where the control stays shorter than the text
+  beside it: a time picker centred beside a name that wraps to two lines
+  also starts below the name's first ink, so the first time-row test passed
+  with the stacking removed. `columns(where:atLeast:)` tests where the pill
+  starts across the row instead, past the middle beside the name and in the
+  leading quarter under it (`settingsTimeStacks`). `Drawing` is one pixel to
+  a point, and the anti-aliased edge of a large letter's stem is a column of
+  light grey as tall as the stem, so set `atLeast` above the stem's height
+  at that size: at 20 the "B" of "Beginn" passed for the pill at the largest
+  text. When a break passes, dump the drawings to PNG before changing the
+  test again. Stack such a control under
+  its text at the accessibility sizes with `.labelsHidden()` on the control
+  and `.accessibilityHidden(true)` on the visible copy of its label, so
+  VoiceOver still reads the label on the control. W2814's audit passed
+  Settings in German at the largest text while a switch broke
+  "zurückgegeben", the check "Benutzerdefiniert" and a time picker
+  "Beginn" mid-word: page through the whole screen in screenshots at that
+  size before completing.
 - `darkest(in:)` reads one band of rows, such as a button's line, to tell
   enabled ink from disabled; a view's top line starts at `firstDrawnRow`
   (`replyCancelWaitsWhileSending`, W2797).
@@ -256,6 +278,27 @@ same task that teaches it.
   meets the sheet. Its settings hold no zone, so a UI test sets the device's
   with `launchSignedIn(environment: ["TZ": "Asia/Kolkata"])` and the region
   with `-AppleLocale en_GB` (W2811).
+- `-StrideStubSettings fail|offline|cached|plan` shows the Settings sheet's
+  failed, offline-with-nothing-saved, offline-with-its-settings and plan
+  states (`cached` starts offline with the read answered, which shows as a
+  cached copy does), and the stub sign-in
+  answers the settings from `SettingsFixtureServer`, which keeps each saved
+  change, so a UI test can close the sheet and find the change again. On an
+  iPad a `confirmationDialog` is a popover with no Cancel button; close it
+  with `app.otherElements["PopoverDismissRegion"]` (`SettingsUITests`,
+  W2814).
+- An offline stub must make the reads fail as well as pass
+  `Connectivity.offline` to the router: the fixtures still answer, so the
+  screen loads and its nothing-saved state never shows. `offline` fails the
+  settings and the person with `FixtureAPI(unreachable:)`
+  (`StubSettings.unreachable(arguments:)`, W2814).
+- `FixtureAPI(answering:)` wins over `replacing:`, so a test that answers
+  from a stand-in server and replaces one body for a 422 or a 403 still gets
+  the server's 200 body under that status, which fails to decode and reads
+  as a plain failure. Answer `replacing[id] ?? server.answer(id)`, and keep a
+  refused save from reaching the stand-in server (`SettingsModelTests.model`,
+  W2814). A `PlanRequired` body needs `error`, `feature` and `message`, or it
+  fails to decode the same way.
 - A test double for an iOS callback that the app gets through its delegate,
   such as the push token, records each step and hands the token over in a
   `Task` it keeps (`RecordingPushAuthorizing.registrations`), so the test
@@ -278,8 +321,9 @@ same task that teaches it.
 - `AuthStoreKeychainTests` removes the app's install marker, which signs the
   simulator's app out.
 - `UpdateRequiredUITests` taps the App Store link; a simulator has no App Store,
-  so Safari stays open with "address is invalid". Close it and relaunch the app
-  if the user's panel shows it.
+  so Safari opens with "address is invalid". The test waits for Safari and
+  terminates it in a teardown block since W2814; before that it stayed open,
+  so close it and relaunch the app if the user's panel still shows it.
 - `LargeChangeUITests` opens the web review in Safari. It waits for
   `XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")` to run in the
   foreground and terminates it in a teardown block, so no Safari is left over

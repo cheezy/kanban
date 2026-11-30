@@ -28,20 +28,24 @@ enum CacheKind: String, Sendable, CaseIterable {
     /// The first page of the Goals list on the Agents tab, one entry for
     /// each of its three filters.
     case goals
+    /// The Settings sheet's notification settings and the person's own
+    /// details, one entry of each.
+    case settings
 
     /// How many entries of the kind are kept, or nil when the kind has a fixed
     /// number of entries (one, or one per filter) or goes with its parent.
     var limit: Int? {
         switch self {
         case .review, .task, .boardColumn, .target, .goal: Cache.openedLimit
-        case .decisions, .reviewQueue, .reviewFile, .boards, .agents, .targets, .goals: nil
+        case .decisions, .reviewQueue, .reviewFile, .boards, .agents, .targets, .goals, .settings: nil
         }
     }
 
     var store: CacheStore {
         switch self {
         case .decisions: .afterFirstUnlock
-        case .reviewQueue, .review, .reviewFile, .task, .boards, .boardColumn, .agents, .targets, .target, .goal, .goals:
+        case .reviewQueue, .review, .reviewFile, .task, .boards, .boardColumn, .agents, .targets, .target, .goal, .goals,
+            .settings:
             .whileUnlocked
         }
     }

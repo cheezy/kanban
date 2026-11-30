@@ -82,6 +82,12 @@ final class NotifyPromptModel {
         return detail.resolved(in: locale)
     }
 
+    /// "22:00" as the clock reads it in `locale`, such as "10:00 PM", in
+    /// `zone`; the server's form is kept when it cannot be read.
+    private func clockTime(_ time: String, in locale: Locale) -> String {
+        ClockTime(server: time)?.text(in: locale, zone: zone) ?? time
+    }
+
     // MARK: Answers
 
     /// Reads the person's settings, so the prompt shows their quiet hours and
@@ -163,22 +169,5 @@ final class NotifyPromptModel {
         guard case .ok = try? await api.updateMyNotificationSettings(body: .json(update)) else { return false }
 
         return true
-    }
-
-    /// "22:00" as the clock reads it in `locale`, such as "10:00 PM", on a
-    /// day in `zone` with no change of clocks. The server's form is kept when
-    /// it cannot be read.
-    private func clockTime(_ time: String, in locale: Locale) -> String {
-        let parts = time.split(separator: ":").compactMap { Int($0) }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        guard
-            let hour = parts.first,
-            let minute = parts.dropFirst().first,
-            let date = calendar.date(from: DateComponents(year: 2001, month: 1, day: 15, hour: hour, minute: minute))
-        else { return time }
-
-        let style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: zone)
-        return date.formatted(style)
     }
 }

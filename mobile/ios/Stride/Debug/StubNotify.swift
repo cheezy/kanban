@@ -51,12 +51,14 @@ nonisolated enum StubNotify: String {
 @MainActor
 struct StubPushAuthorizing: PushAuthorizing {
     let isGranted: Bool
-    let register: @MainActor () -> Void
+    let register: @MainActor @Sendable () -> Void
 
     func requestAuthorization() async -> Bool { isGranted }
 
     func isAuthorized() async -> Bool { isGranted }
 
     func registerForRemoteNotifications() { register() }
+
+    func unregisterForRemoteNotifications() {}
 }
 #endif

@@ -145,6 +145,12 @@ same task that teaches it.
   from a main-actor model is: no re-forget after a store is needed there. An
   actor runs its jobs by priority, not strictly in the order sent, so calls
   from tasks of different priorities need a re-check after the store.
+- Drop work on its way by bumping a session counter that the sending loop
+  checks after every `await`, never by only clearing its queue: when the
+  action that dropped it can fail (a sign-out the Keychain refuses), the late
+  answer then `removeFirst()`s a newer change, or an empty queue, which
+  crashes. `SettingsModel.dropPending()` bumps `sendSession`, and
+  `changeAfterRefusedSignOut` holds a save across a refused sign-out (W2814).
 - A model that keeps several lists apart (the Goals filters) keeps its
   in-flight state apart too: one `isLoadingMore` for every filter let a slow
   Show more on Open hold up Show more on Done. `GoalsModel.loadingMore` is a
@@ -274,7 +280,10 @@ same task that teaches it.
 - A ternary that picks a label, a hint or a disabled state from model fields
   is a decision, and the review counts it as logic in the view: expose the
   result from the model (`dismissLabel`, `saveHint`, `canPickBoard`,
-  `boardValue`) and unit-test it (W2805's review, as W2802's).
+  `boardValue`) and unit-test it (W2805's review, as W2802's). So is a
+  comparison passed to a row (`isSelected: model.chosenMode == mode`) and a
+  URL built from a UIKit constant (`openNotificationSettingsURLString`):
+  `SettingsModel.isChosen(_:)` and `systemSettingsURL` (W2814's review).
 - To show a screen offline in a UI test, start the stub sign-in with a
   stub that passes `Connectivity.offline` to the `AppRouter`
   (`-StrideStubCapture offline`, W2805); StrideKit's `Connectivity` has no
@@ -391,9 +400,10 @@ same task that teaches it.
 - `PushRegistration` (StrideKit, an actor) keeps a SHA256 digest of
   "environment:hex" in `PushTokenMemory`, never the token, and records it
   only after a 200 whose session still matches, so `forget()` on a sign-out
-  drops an answer on its way. There is no person-initiated sign-out in the
-  app until Settings is built, so `follow(non-shell)` calls `forget()` and
-  `unregister()` waits for that screen (W2811).
+  drops an answer on its way. `follow(non-shell)` calls `forget()` on every
+  sign-out, and Settings' Sign out of this device calls `unregister()`
+  before it revokes the device, while the device's token still works
+  (W2811, W2814).
 - The notification settings PUT refuses quiet hours while the server holds
   no `time_zone` (422), so the prompt sends the device's zone only when the
   GET answered none; the device's locale and zone otherwise travel with the
@@ -448,3 +458,35 @@ same task that teaches it.
   after the check's `await`, so a check that outlives a sign-out opens nothing;
   `RouteOpeningTests.routeAfterSignOut` holds the check with a semaphore in
   `isOffline` (W2813).
+
+## Settings and sign-out
+
+- `SettingsModel` sends one `PUT /api/me/notification_settings` at a time,
+  each built against the server's last answer, and shows that answer with
+  the changes still on their way applied (`SettingsChange.applied(to:)`), so two
+  quick taps never undo each other and a refused change goes back alone. A
+  mode change sends the mode with all eight of its preset's switches, since
+  the server changes no switch when the mode is the one it holds (W2814).
+- Quiet hours are clock times in the zone the server holds, so a picker reads
+  and writes them in that zone (`.environment(\.timeZone, zone)` on the
+  `DatePicker`, `ClockTime(date:in:)`), never the phone's. The server's 422
+  for a start equal to its end is on `quiet_end`, and a zone's on
+  `time_zone` (W2814).
+- `DeviceSignOut` runs `unregister()`, the revoke, `Cache.wipe()` and
+  `AuthStore.clear()` in that order and runs the local steps whatever the
+  server calls do; offline it skips the server calls, which would only wait
+  for a timeout. Only a refused Keychain clear keeps the person signed in, so
+  the sheet lets them try again. Test that path with a store whose `clear()`
+  throws (`StrideTests/Support/RefusingSignInStore.swift`): the stub's
+  `MemorySignInStore` refusal applies to saves, not to clears (W2814).
+- Clearing the push token on the server is not enough for a sign-out: the
+  clear and the revoke can both fail, and offline neither is sent, so the
+  server keeps the token and the service extension would still show its
+  pushes. `DeviceSignOut` has iOS drop the token through
+  `PushAuthorizing.unregisterForRemoteNotifications()` whatever the server
+  answered; the next sign-in's `registerForRemoteNotifications()` gets a
+  token again, which `PushRegistration` sends because `forget()` dropped its
+  digest. Test each server answer (taken, the revoke refused, both refused)
+  and offline, and the next sign-in at the router
+  (`NotifyPromptModelTests.signOutThenSignIn`, W2814's review).
+

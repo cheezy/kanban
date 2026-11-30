@@ -425,6 +425,41 @@ struct NotifyPromptModelTests {
         #expect(memory.digest() == nil)
     }
 
+    @Test("Sign out has iOS drop the token, and the next sign-in asks for one again")
+    func signOutThenSignIn() async throws {
+        let heard = HeardRequests()
+        let api = heard.fixtures().client
+        let push = PushRegistration(api: api, environment: .sandbox, memory: RecordingPushTokenMemory())
+        let authorizer = RecordingPushAuthorizing(isGranted: true, push: push)
+        let router = AppRouter(
+            api: api,
+            push: push,
+            pushAuthorizer: authorizer,
+            notifyPrompt: NotifyPromptState(answered: true),
+            signInStore: MemorySignInStore(signedIn: true)
+        )
+        router.follow(.shell)
+        await waitUntil { authorizer.registrations.count == 1 }
+        let first = try #require(authorizer.registrations.first)
+        #expect(await first.value)
+
+        await router.settingsModel().signOut()
+        #expect(authorizer.steps == [.check, .register, .unregister])
+        router.follow(.signIn)
+        router.follow(.shell)
+        await waitUntil { authorizer.registrations.count == 2 }
+        let second = try #require(authorizer.registrations.last)
+
+        // The forgotten token goes to the server again for the new device.
+        #expect(await second.value)
+        #expect(authorizer.steps == [.check, .register, .unregister, .check, .register])
+        let tokens = heard.bodies(of: Self.deviceID).map { body in
+            body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["push_token"] as? String
+        }
+        // The made-up token, never a real one.
+        #expect(tokens == ["c0ffee01", "", "c0ffee01"])
+    }
+
     @Test("an answer from before a sign-out leaves the next prompt open")
     func answerAfterSignOut() async throws {
         let gate = RequestGate()

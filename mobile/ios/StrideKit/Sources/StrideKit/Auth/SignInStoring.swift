@@ -5,6 +5,9 @@ public protocol SignInStoring: Sendable {
 
     /// Stores the pair and the approval key of a new sign-in.
     func save(_ pair: TokenPair, approvalKey: ApprovalKey) async throws(AuthStoreError)
+
+    /// Removes the pair and the approval key, which signs the device out.
+    func clear() async throws(AuthStoreError)
 }
 
 extension AuthStore: SignInStoring {}

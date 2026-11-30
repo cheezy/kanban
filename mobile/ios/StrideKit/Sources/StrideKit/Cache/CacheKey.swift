@@ -113,3 +113,13 @@ extension CacheKey where Value == Components.Schemas.MeGoalList {
         Self(kind: .goals, itemID: filter.rawValue)
     }
 }
+
+extension CacheKey where Value == Components.Schemas.NotificationSettings {
+    /// The person's push settings, from `GET /api/me/notification_settings`.
+    public static var notificationSettings: Self { Self(kind: .settings, itemID: "notifications") }
+}
+
+extension CacheKey where Value == Components.Schemas.Me {
+    /// The person, their Organization and this device, from `GET /api/me`.
+    public static var me: Self { Self(kind: .settings, itemID: "me") }
+}

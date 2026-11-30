@@ -70,8 +70,11 @@ defmodule Mix.Tasks.Ios.LessonsTest do
      ~S|let row = try #require(rows.first(where: \.isOpen))|},
     {"mutex-before-ios-18", @unit, ~S|let sent = Mutex<[String]>([])|},
     {"mutex-before-ios-18", @kit, ~S|import Synchronization|},
-    {"wait-for-running-background", @ui,
-     ~S|XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))|}
+    {"wait-for-app-to-leave", @ui,
+     ~S|XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))|},
+    {"wait-for-app-to-leave", @ui,
+     ~S|predicate: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),|},
+    {"flick-before-audit", @ui, ~S|start.press(forDuration: 0.05, thenDragTo: end)|}
   ]
 
   for {{id, path, line}, index} <- Enum.with_index(@broken) do
@@ -112,7 +115,9 @@ defmodule Mix.Tasks.Ios.LessonsTest do
     {@unit, ~S|let open = rows.filter(\.isOpen)|},
     {@unit, ~S|let asked = OSAllocatedUnfairLock(initialState: false)|},
     {@app, ~S|let lock = MutexBox(value: 0)|},
-    {@ui, ~S|XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30))|}
+    {@ui, ~S|XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30))|},
+    {@ui,
+     ~S|start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.6)|}
   ]
 
   for {{path, line}, index} <- Enum.with_index(@kept) do

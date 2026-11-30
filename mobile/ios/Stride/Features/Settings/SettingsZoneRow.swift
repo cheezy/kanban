@@ -1,0 +1,25 @@
+import SwiftUI
+
+/// The zone quiet hours follow, which opens the Time zone list.
+struct SettingsZoneRow: View {
+    let zoneName: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                SettingsRowText(title: Text(.settingsTimeZone), detail: Text(verbatim: zoneName))
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(ColorToken.ink3.color)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SettingsRowButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings-zone")
+    }
+}

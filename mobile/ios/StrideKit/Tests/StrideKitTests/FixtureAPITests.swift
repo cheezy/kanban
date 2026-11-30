@@ -6,6 +6,13 @@ import Testing
 @testable import StrideKit
 
 struct FixtureAPITests {
+    @Test("the notification settings fixture reads as the client reads the operation")
+    func notificationSettings() async throws {
+        let read = try await FixtureAPI().client.getMyNotificationSettings().ok.body.json.data
+
+        #expect(try FixtureAPI.notificationSettings() == read)
+    }
+
     @Test("answers the operations that have no body")
     func noContent() async throws {
         let api = FixtureAPI().client

@@ -37,7 +37,9 @@ defmodule Kanban.Mobile.StringsTest do
   # The notifications prompt's samples, "Every event", "Quiet hours" and "Not now"
   # read as the web's; its other strings are the app's own (W2811), as are
   # the notifications' actions, whose "Open" is the verb where the web's is the
-  # Open status (W2812).
+  # Open status (W2812). Settings' headings, switches, links and notices are the
+  # app's own too; its "Notify me", "Custom", quiet hours' rows, the web's event
+  # names, "Sign out" and "Cancel" read as the web's (W2814).
   @app_only ~w(
     notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
@@ -106,6 +108,18 @@ defmodule Kanban.Mobile.StringsTest do
     notify_sample_now notify_samples_label notify_title notify_promise notify_decisions
     notify_decisions_detail notify_every_detail notify_quiet_hours_detail notify_turn_on
     notify_save_failed
+    settings_decisions settings_updates settings_custom_detail settings_time_zone_search
+    settings_time_zone_none settings_event_task_unclaimed settings_event_claim_expired
+    settings_event_after_goal_failed settings_event_task_reviewed settings_event_mentioned
+    settings_event_review_requested_detail settings_event_task_unclaimed_detail
+    settings_event_claim_expired_detail settings_event_after_goal_failed_detail
+    settings_event_task_reviewed_detail settings_event_goal_completed_detail
+    settings_event_target_status_changed_detail settings_event_mentioned_detail
+    settings_system_sounds settings_this_device settings_signed_in settings_signed_in_admin
+    settings_manage_devices settings_sign_out settings_sign_out_title settings_sign_out_message
+    settings_signing_out settings_follows_ios settings_not_saved settings_quiet_same_time
+    settings_zone_unknown settings_plan_required settings_loading settings_load_failed settings_retry
+    settings_offline_nothing settings_needs_connection
   )
 
   @plural_forms %{
@@ -213,7 +227,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 293
+      assert length(pot_keys(:string)) == 340
       assert length(pot_keys(:plural)) == 40
 
       for {locale, strings} <- built do
@@ -247,7 +261,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 51, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 61, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

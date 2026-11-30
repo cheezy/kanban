@@ -12,6 +12,7 @@ final class RecordingPushAuthorizing: PushAuthorizing {
         case ask
         case check
         case register
+        case unregister
     }
 
     /// A made-up token, never a real one.
@@ -43,5 +44,9 @@ final class RecordingPushAuthorizing: PushAuthorizing {
         guard let push else { return }
 
         registrations.append(Task { await push.register(token: Self.token) })
+    }
+
+    func unregisterForRemoteNotifications() {
+        steps.append(.unregister)
     }
 }
