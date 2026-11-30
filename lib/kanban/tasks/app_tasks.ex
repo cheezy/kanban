@@ -89,13 +89,14 @@ defmodule Kanban.Tasks.AppTasks do
   @doc """
   Like `get_task_for_app/2`, for a goal: a task with `id` that is not a goal
   is `{:error, :not_found}` too, so the app's goal routes never answer for a
-  work or defect task.
+  work or defect task. An archived goal is `{:error, :not_found}` as well:
+  the app's goal list leaves archived goals out, so its goal reads do too.
   """
   @spec get_goal_for_app(Scope.t() | nil, term()) ::
           {:ok, Task.t(), Board.t()} | {:error, :not_found}
   def get_goal_for_app(scope, id) do
     case get_task_for_app(scope, id) do
-      {:ok, %Task{type: :goal} = goal, board} -> {:ok, goal, board}
+      {:ok, %Task{type: :goal, archived_at: nil} = goal, board} -> {:ok, goal, board}
       _not_a_goal -> {:error, :not_found}
     end
   end

@@ -147,6 +147,15 @@ defmodule Kanban.Tasks.AppTasksTest do
       assert Tasks.get_goal_for_app(stranger, goal.id) == {:error, :not_found}
       assert Tasks.get_goal_for_app(nil, goal.id) == {:error, :not_found}
     end
+
+    test "an archived goal is :not_found", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+
+      archived =
+        goal |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second)) |> Repo.update!()
+
+      assert Tasks.get_goal_for_app(ctx.scope, archived.id) == {:error, :not_found}
+    end
   end
 
   describe "capture_task/3" do

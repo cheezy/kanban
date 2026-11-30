@@ -315,6 +315,15 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert get_resp_header(conn, "cache-control") == ["private, no-store"]
     end
 
+    test "an archived goal's after_goal answers 404", ctx do
+      goal = failed_goal!(ctx.cols["Backlog"])
+      goal |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second)) |> Repo.update!()
+
+      assert ctx.phone
+             |> api_get("/api/me/goals/#{goal.id}/after_goal")
+             |> json_response(404) == %{"error" => "Not Found"}
+    end
+
     test "after_goal output only when the web shows it", ctx do
       goal = failed_goal!(ctx.cols["Backlog"])
       assert goal.after_goal_result["output"] =~ "boom"

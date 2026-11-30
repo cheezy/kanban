@@ -253,6 +253,28 @@ defmodule KanbanWeb.OAuthTokenControllerTest do
       |> assert_oauth_error("invalid_grant")
     end
 
+    test "a refresh in the sign-in's last hour gets an access token that ends with it", %{
+      conn: conn,
+      scope: scope
+    } do
+      now = DateTime.utc_now(:second)
+      signed_in_at = now |> DateTime.add(-90, :day) |> DateTime.add(600, :second)
+      device = device_fixture(scope, %{}, signed_in_at)
+      {:ok, issued} = Devices.issue_tokens(device, DateTime.add(now, -60, :second))
+
+      assert %{"expires_in" => expires_in, "access_token" => access_token} =
+               conn
+               |> post(~p"/oauth/token", refresh_params(issued.refresh_token))
+               |> json_response(200)
+
+      assert expires_in in 590..600
+
+      expires_at =
+        Repo.get_by!(DeviceToken, token_hash: DeviceToken.hash_token(access_token)).expires_at
+
+      assert DateTime.compare(expires_at, DateTime.add(signed_in_at, 90, :day)) != :gt
+    end
+
     test "the rotated refresh token works once more", %{conn: conn, scope: scope} do
       {_device, issued} = device_with_tokens_fixture(scope)
 

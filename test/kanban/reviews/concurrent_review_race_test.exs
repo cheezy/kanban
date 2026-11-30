@@ -19,6 +19,11 @@ defmodule Kanban.Reviews.ConcurrentReviewRaceTest do
   committed while the approval waits on the row lock refuses it with
   `{:plan_required, :mobile_app}`.
 
+  And it proves that a phone's approval and a tablet's request for changes,
+  sent at once in either order, decide the review once: the one that takes
+  the lock first wins, the other is refused as already decided, and one
+  decision audit row is written.
+
   ## Running
 
   These tests carry `@moduletag :review_race`, which `test/test_helper.exs`
@@ -53,6 +58,7 @@ defmodule Kanban.Reviews.ConcurrentReviewRaceTest do
   alias Kanban.Reviews
   alias Kanban.Reviews.Approval
   alias Kanban.Reviews.ApprovalChallenge
+  alias Kanban.Reviews.RequestChanges
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
 
@@ -219,6 +225,87 @@ defmodule Kanban.Reviews.ConcurrentReviewRaceTest do
     assert {:error, {:plan_required, :mobile_app}} = Elixir.Task.await(approval, @deadline_ms)
     assert Repo.get!(Task, task.id).review_status in [nil, :pending]
     assert Repo.get!(ApprovalChallenge, challenge.id).used_at == nil
+  end
+
+  for first <- [:approve, :request_changes] do
+    test "a phone's approval and a tablet's request for changes at once, #{first} first",
+         %{user: user, task: task} do
+      scope = Scope.for_user(user)
+      {phone, approve_params, task} = signed_approval(scope, task)
+      tablet = device_fixture(scope, %{device_class: :tablet})
+
+      change_params = %{
+        "review_requested_at" => Approval.stamp(task.review_requested_at),
+        "notes" => "Handle the empty list."
+      }
+
+      racers = %{
+        approve: fn -> Approval.approve(scope, phone, task.id, approve_params) end,
+        request_changes: fn ->
+          RequestChanges.request_changes(scope, tablet, task.id, change_params)
+        end
+      }
+
+      order = [unquote(first), List.first([:approve, :request_changes] -- [unquote(first)])]
+
+      {:ok, started} =
+        Repo.transaction(fn ->
+          Repo.one!(from(t in Task, where: t.id == ^task.id, lock: "FOR UPDATE", select: t.id))
+
+          order
+          |> Enum.with_index(1)
+          |> Enum.map(fn {name, waiting} ->
+            racer =
+              Elixir.Task.async(fn ->
+                :ok = Sandbox.checkout(Repo, sandbox: false)
+                racers[name].()
+              end)
+
+            await_blocked_on_lock(waiting)
+            {name, racer}
+          end)
+        end)
+
+      results =
+        Map.new(started, fn {name, racer} -> {name, Elixir.Task.await(racer, @deadline_ms)} end)
+
+      [winner, loser] = order
+
+      assert {:ok, _decided} = results[winner]
+      assert {:error, {:conflict, :already_decided, _task}} = results[loser]
+
+      expected = if winner == :approve, do: :approved, else: :changes_requested
+      assert Repo.get!(Task, task.id).review_status == expected
+
+      decisions =
+        [:review_approved, :review_changes_requested]
+        |> Enum.flat_map(&AuditLog.list_events([action: &1], order: :asc))
+        |> Enum.filter(&(&1.metadata["task_id"] == task.id))
+
+      assert [_one] = decisions
+    end
+  end
+
+  defp signed_approval(scope, task) do
+    key = approval_keypair_fixture()
+    phone = device_fixture(scope, %{device_class: :phone, approval_public_key: key.public_key})
+    requested_at = DateTime.utc_now() |> DateTime.truncate(:second)
+    task = task |> Ecto.Changeset.change(review_requested_at: requested_at) |> Repo.update!()
+
+    shown = %{"review_fingerprint" => ApprovalChallenge.review_fingerprint(task)}
+    {:ok, challenge, _task} = Approval.issue_challenge(scope, phone, task.id, shown)
+
+    params = %{
+      "review_requested_at" => Approval.stamp(requested_at),
+      "nonce" => challenge.nonce,
+      "signature" =>
+        sign_approval(
+          key.private_key,
+          Approval.signing_string(challenge.nonce, task.id, requested_at)
+        )
+    }
+
+    {phone, params, task}
   end
 
   defp approve(user, task) do

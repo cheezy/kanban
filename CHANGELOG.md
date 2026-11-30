@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Out-of-range input gets a form error instead of a crash.** A target date before year 1 and a target name over 255 characters are refused on the form.
 - **A request for changes from the app no longer lands on newer work.** When an agent resubmitted a review within the same second as the last round, a request for changes sent from a phone or tablet still showing the earlier round was applied to the new work. Each review round is now stamped later than the one before it, so that request is refused as resubmitted.
 - **The app forgets a deleted board at once.** When a board's owner deleted it, the Stride app's Now and Agents screens kept showing its decisions and agents until something else changed, and approving one of those reviews failed. Deleting a board now updates them straight away, and a web page open on the deleted board returns to the boards list.
+- **An app sign-in ends exactly on time.** A device's sign-in lasts 90 days, but an access token issued in its last hour still worked for up to an hour after it ended. That token now expires when the sign-in does.
+- **The app no longer shows an archived goal as open.** Opening an archived goal from a notification or a saved link showed it as a live, open goal, though the Goals list leaves archived goals out. The app now gets the same Not found it gets for any goal that has gone.
 
 ## [3.3.0] - 2026-11-25
 

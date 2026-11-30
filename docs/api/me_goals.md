@@ -66,7 +66,11 @@ Every goal on every board the person can see, across all their workspaces:
 a board they are a member of, or one their Organization admin role gives
 them. The board list is worked out on the server and never taken from the
 request. Archived goals are left out; they stay on the web, as archived
-tasks do. Goals are newest first, 100 to a page.
+tasks do, and [one goal's read](#get-apimegoalsid) answers `404` for them.
+Goals are newest first, 100 to a page. Pages are read by offset, so a goal
+added, archived, completed or moved in or out of the filter between two page
+reads can shift a goal onto the page already read or past it. When `total`
+changes between pages, read the list again from page 1.
 
 ### Parameters
 
@@ -196,7 +200,8 @@ web.
 ### Check order
 
 1. the person's plan (`403 plan_required`);
-2. the goal: a goal on a board the person holds access to (`404`);
+2. the goal: a goal that is not archived, on a board the person holds access
+   to (`404`);
 3. the board's plan (`403 plan_required`).
 
 ## Telemetry
@@ -217,8 +222,8 @@ A refused read emits nothing.
   request was in flight.
 - `403` with the [`plan_required` body](me_reviews.md#plans).
 - `404 {"error": "Not Found"}` for a goal on a board the person holds no
-  access to, an id that names a work or defect task or no task at all, or an
-  id that is not a positive integer.
+  access to, an archived goal, an id that names a work or defect task or no
+  task at all, or an id that is not a positive integer.
 - `422 {"errors": {"filter": ["is invalid"]}}` for an unknown `filter`.
 - `426` for an app version below the platform's minimum and `429` after too
   many failed authentications from one address, as for

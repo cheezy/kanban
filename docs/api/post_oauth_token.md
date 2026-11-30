@@ -158,8 +158,9 @@ So does every response to an `/oauth` path, other than the browser's
 ```
 
 The access token lasts one hour. The refresh token expires 30 days after it was
-issued, and never later than 90 days after the device signed in, so a device
-signs in again at least every 90 days.
+issued. Neither lasts past 90 days after the device signed in, so a device
+signs in again at least every 90 days, and an access token issued in the last
+hour before then has a shorter `expires_in`.
 
 `POST /oauth/revoke` answers `{}` for any well-formed request, whether or not the
 token named a live device (RFC 7009 §2.2), so it cannot be used to test tokens.

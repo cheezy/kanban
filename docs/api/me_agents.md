@@ -161,7 +161,8 @@ web.
 ### Check order
 
 1. the person's plan (`403 plan_required`);
-2. the goal: a goal on a board the person holds access to (`404`);
+2. the goal: a goal that is not archived, on a board the person holds access
+   to (`404`);
 3. the board's plan (`403 plan_required`).
 
 ## Errors
@@ -173,5 +174,5 @@ web.
   request was in flight.
 - `403` with the [`plan_required` body](me_reviews.md#plans).
 - `404 {"error": "Not Found"}` for a goal on a board the person holds no
-  access to, an id that names a work or defect task or no task at all, or an
-  id that is not a positive integer.
+  access to, an archived goal, an id that names a work or defect task or no
+  task at all, or an id that is not a positive integer.

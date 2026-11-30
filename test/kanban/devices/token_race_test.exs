@@ -5,6 +5,8 @@ defmodule Kanban.Devices.TokenRaceTest do
     * a revocation of a device against a rotation of its refresh token, by
       the person (`revoke_device/4`) and by the app signing out
       (`revoke_by_refresh_token/3`), in both orders and at random;
+    * two rotations of one refresh token, as a retried refresh sends it:
+      one rotates, and the other is refused as reuse and revokes the device;
     * a replay of an authorization code against its first exchange, from
       the same and from the other client;
     * an exchange of an authorization code, and the issue of one, against a
@@ -117,6 +119,39 @@ defmodule Kanban.Devices.TokenRaceTest do
 
         assert_revoked_and_dead(device, results)
         assert_order(unquote(first), results)
+      end
+    end
+  end
+
+  describe "two rotations of one refresh token" do
+    test "in a forced order, the first rotates and the second revokes the device as reuse",
+         %{scope: scope} do
+      {device, issued} = DevicesFixtures.device_with_tokens_fixture(scope)
+      rotate = fn -> Devices.rotate_refresh_token(issued.refresh_token) end
+
+      results = forced_race(device.id, first: rotate, second: rotate)
+
+      assert {:ok, %{refresh_token: _}} = results[:first]
+      assert results[:second] == {:error, :reuse_detected}
+      assert_revoked_and_dead(device, rotation: results[:first])
+    end
+
+    test "at random, #{@random_rounds} rounds, exactly one rotates and the device is revoked",
+         %{scope: scope} do
+      for _round <- 1..@random_rounds do
+        {device, issued} = DevicesFixtures.device_with_tokens_fixture(scope)
+        rotate = fn -> Devices.rotate_refresh_token(issued.refresh_token) end
+
+        results =
+          [a: rotate, b: rotate]
+          |> Enum.map(fn {name, fun} -> {name, start_racer(fun)} end)
+          |> await_racers()
+
+        {rotated, refused} = Enum.split_with(results, &match?({_, {:ok, _}}, &1))
+
+        assert [{_name, {:ok, _} = pair}] = rotated
+        assert [{_other, {:error, :reuse_detected}}] = refused
+        assert_revoked_and_dead(device, rotation: pair)
       end
     end
   end

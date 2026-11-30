@@ -116,7 +116,7 @@ to an app that did not start it.
 | Token | Prefix | Lifetime |
 |---|---|---|
 | Authorization code | `sdac_` | 60 seconds, one use |
-| Access token | `sdat_` | 1 hour |
+| Access token | `sdat_` | 1 hour, never past 90 days from sign-in |
 | Refresh token | `sdrt_` | 30 days from issue, never past 90 days from sign-in; one use, replaced on every refresh |
 
 A device therefore signs in again after 30 days unused, and at least every 90

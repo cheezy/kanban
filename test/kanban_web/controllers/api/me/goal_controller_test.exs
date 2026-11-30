@@ -337,6 +337,19 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
       assert [%{"reviewable" => false}] = Enum.find(groups, &(&1["status"] == "review"))["tasks"]
     end
 
+    test "an archived goal answers 404, as the list leaves it out", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      _child = task_fixture(ctx.cols["Backlog"], %{parent_id: goal.id})
+      assert ctx.phone |> api_get("/api/me/goals/#{goal.id}") |> json_response(200)
+
+      archive!(goal)
+
+      assert ctx.phone |> api_get("/api/me/goals/#{goal.id}") |> json_response(404) == @not_found
+
+      listed = ctx.phone |> api_get("/api/me/goals") |> json_response(200)
+      refute Enum.any?(listed["data"]["goals"], &(&1["id"] == goal.id))
+    end
+
     test "a goal on an unseen board answers 404", ctx do
       stranger_goal =
         task_fixture(columns(ai_optimized_board_fixture(user_fixture()))["Backlog"], %{
