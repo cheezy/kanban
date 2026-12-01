@@ -132,6 +132,32 @@ defmodule KanbanWeb.CoreComponentsTest do
     refute icon_class =~ "opacity-"
   end
 
+  describe "flash/1 auto_dismiss" do
+    test "an info flash auto-dismisses by default" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <CoreComponents.flash kind={:info}>Saved</CoreComponents.flash>
+        """)
+
+      assert html =~ ~s(phx-hook="AutoDismissFlash")
+    end
+
+    test "auto_dismiss={false} keeps an info flash up" do
+      assigns = %{}
+
+      html =
+        rendered_to_string(~H"""
+        <CoreComponents.flash kind={:info} auto_dismiss={false}>Waiting</CoreComponents.flash>
+        """)
+
+      assert html =~ "Waiting"
+      assert html =~ "background: var(--flash-info-bg)"
+      refute html =~ "phx-hook"
+    end
+  end
+
   describe "auto_dismiss_hook/1" do
     test "names the hook only for info" do
       assert CoreComponents.auto_dismiss_hook(:info) == "AutoDismissFlash"

@@ -226,15 +226,18 @@ defmodule KanbanWeb.Layouts do
         <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
       </.flash>
 
+      <%!-- The server turned down a reconnect, usually just after the tab or
+            computer wakes; LiveView keeps retrying, so this reads as a wait
+            notice (info, not auto-dismissed) rather than an error. --%>
       <.flash
         id="server-error"
-        kind={:error}
-        title={gettext("Something went wrong!")}
+        kind={:info}
+        auto_dismiss={false}
         phx-disconnected={show(".phx-server-error #server-error") |> JS.remove_attribute("hidden")}
         phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
-        {gettext("Attempting to reconnect")}
+        {gettext("Please wait while we re-connect")}
         <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
       </.flash>
     </div>

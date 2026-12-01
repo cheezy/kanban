@@ -20,6 +20,27 @@ defmodule KanbanWeb.LayoutsTest do
 
   defp scope_for(user), do: Scope.for_user(user)
 
+  describe "flash_group/1 — reconnect notice" do
+    test "the server-error notice is a wait notice, not an error, and stays up" do
+      assigns = %{}
+
+      doc =
+        ~H"""
+        <Layouts.flash_group flash={%{}} />
+        """
+        |> rendered_to_string()
+        |> LazyHTML.from_fragment()
+
+      notice = LazyHTML.query(doc, "#server-error")
+      html = LazyHTML.to_html(notice)
+
+      assert html =~ "Please wait while we re-connect"
+      refute html =~ "Something went wrong"
+      assert html =~ "background: var(--flash-info-bg)"
+      refute html =~ "phx-hook"
+    end
+  end
+
   describe "side_nav/1 — Agents entry" do
     test "renders an Agents link pointing to /agents when outside any board" do
       user = user_fixture()

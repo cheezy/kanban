@@ -43,6 +43,11 @@ defmodule KanbanWeb.CoreComponents do
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
   attr :kind, :atom, values: [:info, :error], doc: "used for styling and flash lookup"
+
+  attr :auto_dismiss, :boolean,
+    default: true,
+    doc: "false keeps an info notice up until hidden, such as the reconnect notice"
+
   attr :rest, :global, doc: "the arbitrary HTML attributes to add to the flash container"
 
   slot :inner_block, doc: "the optional inner block that renders the flash message"
@@ -54,7 +59,7 @@ defmodule KanbanWeb.CoreComponents do
     <div
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
-      phx-hook={auto_dismiss_hook(@kind)}
+      phx-hook={@auto_dismiss && auto_dismiss_hook(@kind)}
       phx-click={
         JS.push("lv:clear-flash", value: %{key: @kind})
         |> hide("##{@id}")

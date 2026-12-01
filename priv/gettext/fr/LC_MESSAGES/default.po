@@ -27,11 +27,6 @@ msgstr "Tentative de reconnexion"
 
 #: lib/kanban_web/components/layouts.ex
 #, elixir-autogen, elixir-format
-msgid "Something went wrong!"
-msgstr "Quelque chose s'est mal passé !"
-
-#: lib/kanban_web/components/layouts.ex
-#, elixir-autogen, elixir-format
 msgid "We can't find the internet"
 msgstr "Impossible de trouver Internet"
 
@@ -17599,3 +17594,8 @@ msgstr "Rejoignez la communauté Stride"
 #, elixir-autogen, elixir-format
 msgid "Join the Stride community on Slack"
 msgstr "Rejoindre la communauté Stride sur Slack"
+
+#: lib/kanban_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Please wait while we re-connect"
+msgstr "Veuillez patienter pendant la reconnexion"

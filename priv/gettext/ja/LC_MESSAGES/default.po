@@ -27,11 +27,6 @@ msgstr "再接続を試みています"
 
 #: lib/kanban_web/components/layouts.ex
 #, elixir-autogen, elixir-format
-msgid "Something went wrong!"
-msgstr "エラーが発生しました"
-
-#: lib/kanban_web/components/layouts.ex
-#, elixir-autogen, elixir-format
 msgid "We can't find the internet"
 msgstr "インターネットに接続できません"
 
@@ -17549,3 +17544,8 @@ msgstr "Stride コミュニティに参加する"
 #, elixir-autogen, elixir-format
 msgid "Join the Stride community on Slack"
 msgstr "Slack の Stride コミュニティに参加する"
+
+#: lib/kanban_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Please wait while we re-connect"
+msgstr "再接続しています。しばらくお待ちください"
