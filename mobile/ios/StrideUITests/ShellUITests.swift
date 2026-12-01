@@ -27,15 +27,15 @@ final class ShellUITests: XCTestCase {
         let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "sidebar")).firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "no button hides the sidebar")
         toggle.tap()
-        XCTAssertTrue(wait(for: now, hittable: false), "the sidebar did not hide")
+        XCTAssertTrue(now.wait(for: \.isHittable, toEqual: false, timeout: 10), "the sidebar did not hide")
 
         // The sidebar's own toggle goes away with it and the detail column's
         // comes in, and on the iPad in CI (iOS 26.5) a tap before the new
         // one could be hit went to the old one, and the sidebar stayed
         // hidden. So wait until a toggle can be tapped.
-        XCTAssertTrue(wait(for: toggle, hittable: true), "no button brings the sidebar back")
+        XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 10), "no button brings the sidebar back")
         toggle.tap()
-        XCTAssertTrue(wait(for: now, hittable: true), "the sidebar did not come back")
+        XCTAssertTrue(now.wait(for: \.isHittable, toEqual: true, timeout: 10), "the sidebar did not come back")
 
         // Upright, the Agents tab's list and detail fold the sidebar behind
         // the list's button, which brings it back.
@@ -44,7 +44,7 @@ final class ShellUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.tabControl("Agents").tap()
         XCTAssertTrue(app.staticTexts["status-detail-empty"].waitForExistence(timeout: 15), "the Agents tab shows no detail")
-        XCTAssertTrue(wait(for: now, hittable: false), "the Agents tab kept the sidebar out")
+        XCTAssertTrue(now.wait(for: \.isHittable, toEqual: false, timeout: 10), "the Agents tab kept the sidebar out")
         app.revealSidebar()
         XCTAssertTrue(now.isHittable, "the list's button did not bring the sidebar back")
     }
@@ -121,7 +121,7 @@ final class ShellUITests: XCTestCase {
             // lazy Now cards are audited too: at the largest size the audit
             // has no larger text to push them off the screen with.
             try app.auditAccessibility {
-                $0.isNowFilterLabelClippedBeforeIOS26 || $0.isBoardColumnLabelClipped || self.ignoringSidebarContrast($0)
+                $0.isNowFilterLabelClipped || $0.isBoardColumnLabelClipped || self.ignoringSidebarContrast($0)
             }
         }
     }
@@ -155,14 +155,5 @@ final class ShellUITests: XCTestCase {
     private func ignoringSidebarContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnCardMonoText || issue.isOnSidebarRow
             || issue.isOnBoardsSmallTextOnIPad || issue.isOnStatusTextMisjudgedOnIOS26
-    }
-
-    @MainActor
-    private func wait(for element: XCUIElement, hittable: Bool) -> Bool {
-        let expectation = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isHittable == %@", NSNumber(value: hittable)),
-            object: element
-        )
-        return XCTWaiter().wait(for: [expectation], timeout: 10) == .completed
     }
 }

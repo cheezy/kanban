@@ -26,13 +26,9 @@ final class NowUITests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 10), "no Open review button")
         open.tap()
 
-        // The pushed screen has a bar with a way back to Now.
-        // Matched by name rather than position: on an iPad the bar's first
-        // button can be the sidebar toggle. iOS 26 and later call it
-        // "BackButton"; iOS 17 and 18 give it no identifier, only the label
-        // "Back" (W2797).
-        let isBack = NSPredicate(format: "identifier == %@ OR label == %@", "BackButton", "Back")
-        let back = app.navigationBars.buttons.matching(isBack).firstMatch
+        // The pushed screen has a way back to Now (`backButton`, W2797,
+        // W2972).
+        let back = app.backButton()
         XCTAssertTrue(back.waitForExistence(timeout: 10), "no back button on the pushed screen")
         XCTAssertFalse(open.isHittable, "the Now card is still in front")
     }

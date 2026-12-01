@@ -30,6 +30,27 @@ extension XCTestCase {
         return app
     }
 
+    /// Whether `element`'s label becomes `label` within `timeout` seconds,
+    /// as a file screen's position does after paging.
+    func waitFor(_ element: XCUIElement, label: String, timeout: TimeInterval = 10) -> Bool {
+        let matches = NSPredicate(format: "label == %@", label)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)], timeout: timeout) == .completed
+    }
+
+    /// Whether `element`'s label comes to contain `text` within `timeout`
+    /// seconds, as a row's does once a choice is saved.
+    func waitFor(_ element: XCUIElement, labelContaining text: String, timeout: TimeInterval = 10) -> Bool {
+        let matches = NSPredicate(format: "label CONTAINS %@", text)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)], timeout: timeout) == .completed
+    }
+
+    /// Whether `element`'s value becomes `value` within `timeout` seconds,
+    /// as a field's text does.
+    func waitFor(_ element: XCUIElement, value: String, timeout: TimeInterval = 15) -> Bool {
+        let matches = NSPredicate(format: "value == %@", value)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)], timeout: timeout) == .completed
+    }
+
     /// Opens the Review tab and the first review in its queue.
     @MainActor
     func openFirstReview(_ app: XCUIApplication, locale: String = "en") {
@@ -46,15 +67,55 @@ extension XCTestCase {
 extension XCUIApplication {
     /// A tab by the start of its label, which may carry a badge: the tab bar
     /// item on a phone, and on an iPad the sidebar row, a button the shell
-    /// marks `sidebar-tab`.
+    /// marks `sidebar-tab`. A phone showing the sidebar, as an unfolded
+    /// iPhone Duo's inner display does or a phone turned on its side with
+    /// `-StrideStubWideLyingDown`, gets the sidebar row too (W2972). The
+    /// iPhone Duo's outer display draws the tabs as a column of icon buttons
+    /// down its right edge with no tab bar element around them (W2972), so
+    /// where there is neither the tab is the button whose label starts with
+    /// the tab's name and whose identifier is the tab's SF Symbol: the label
+    /// alone also matches the Now filter's "Reviews" and the Boards column
+    /// chips. It picks among them only once the shell shows one of them,
+    /// waiting up to 30 seconds, since a call just after sign-in can come
+    /// while the app still shows its blank checking screen.
     @MainActor
     func tabControl(_ label: String) -> XCUIElement {
+        let shell = NSPredicate(
+            format: "elementType == %lu OR identifier == %@ OR identifier IN %@",
+            XCUIElement.ElementType.tabBar.rawValue, "sidebar-tab", Self.tabSymbols
+        )
+        _ = descendants(matching: .any).matching(shell).firstMatch.waitForExistence(timeout: 30)
         let starts = NSPredicate(format: "label BEGINSWITH %@", label)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            let row = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "identifier == %@", "sidebar-tab"), starts])
-            return descendants(matching: .any).matching(row).firstMatch
+        let row = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "identifier == %@", "sidebar-tab"), starts])
+        let sidebarRow = descendants(matching: .any).matching(row).firstMatch
+        if UIDevice.current.userInterfaceIdiom == .pad || sidebarRow.exists {
+            return sidebarRow
         }
-        return tabBars.buttons.matching(starts).firstMatch
+        if tabBars.firstMatch.exists {
+            return tabBars.buttons.matching(starts).firstMatch
+        }
+        let column = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "identifier IN %@", Self.tabSymbols), starts])
+        return buttons.matching(column).firstMatch
+    }
+
+    /// The SF Symbols of the four tabs, which name their buttons where the
+    /// tabs are not in a tab bar (`AppTab.systemImage`).
+    static let tabSymbols = ["tray", "checkmark.seal", "rectangle.split.3x1", "cpu"]
+
+    /// A pushed screen's back button. iOS 26 and later name it
+    /// "BackButton", and it is looked for anywhere in the app: on the iPhone
+    /// Duo's outer display it sits in the right-edge column above the tabs,
+    /// outside the navigation bar (W2972). iOS 17 and 18 give it no
+    /// identifier, only the label "Back" or the title of the screen below,
+    /// `previous`, and there it is in the navigation bar; matched by name,
+    /// since on an iPad the bar's first button can be the sidebar toggle
+    /// (W2797).
+    func backButton(previous: String = "Back") -> XCUIElement {
+        if #available(iOS 26, *) {
+            return buttons.matching(identifier: "BackButton").firstMatch
+        }
+        let named = NSPredicate(format: "identifier == %@ OR label == %@ OR label == %@", "BackButton", "Back", previous)
+        return navigationBars.buttons.matching(named).firstMatch
     }
 
     /// Drags the screen up from three quarters of its height to `end` until
@@ -63,14 +124,38 @@ extension XCUIApplication {
     /// runs down the element's own column: on an iPad the Agents tab's list
     /// sits beside its detail, and a drag down the middle of the screen
     /// scrolls the detail. An element not made yet drags down the middle.
-    func scroll(untilHittable element: XCUIElement, to end: CGFloat = 0.25) {
+    /// `isHittable` is true for an element under a bar pinned over the
+    /// list, so with `clearOf` the drags go on until the element ends above
+    /// that bar: on the iPhone Duo's short outer display Promote's W2716
+    /// sat under the Move bar, hittable, and its tap went to the bar (W2972).
+    func scroll(untilHittable element: XCUIElement, to end: CGFloat = 0.25, clearOf cover: XCUIElement? = nil) {
         let origin = coordinate(withNormalizedOffset: .zero)
-        for _ in 0..<16 where !element.isHittable {
+        for _ in 0..<16 where !element.isHittable || element.isCovered(by: cover) {
             let x = element.exists && element.frame.width > 0 ? element.frame.midX : frame.midX
             let start = origin.withOffset(CGVector(dx: x, dy: frame.height * 0.75))
             // lesson-ok: the helper's drag as before; only its column changed
             start.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: x, dy: frame.height * end)))
         }
+    }
+
+    /// The labels of every element `query` finds from where the screen is
+    /// to its end. A lazy list makes only the rows that fit, so a short
+    /// screen, such as the iPhone Duo's outer display, never holds them all
+    /// at once (W2972). Drags up until a drag finds nothing new, sixteen
+    /// drags at most, and leaves the screen there: a drag back down at the
+    /// top would pull to refresh.
+    func labels(scrollingThrough query: XCUIElementQuery) -> Set<String> {
+        var labels = Set(query.allElementsBoundByIndex.map(\.label))
+        let origin = coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: frame.midX, dy: frame.height * 0.7))
+        let end = origin.withOffset(CGVector(dx: frame.midX, dy: frame.height * 0.3))
+        for _ in 0..<16 {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.6)
+            let more = labels.union(query.allElementsBoundByIndex.map(\.label))
+            guard more.count > labels.count else { break }
+            labels = more
+        }
+        return labels
     }
 
     /// Whether the app runs on an iPad, which shows the sidebar and the
@@ -94,5 +179,14 @@ extension XCUIApplication {
         XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 10), "no button brings the sidebar back")
         toggle.tap()
         XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 10), "the sidebar did not come back")
+    }
+}
+
+extension XCUIElement {
+    /// Whether this element reaches down onto `cover`, a bar pinned over
+    /// the list; false when there is no such bar on the screen.
+    func isCovered(by cover: XCUIElement?) -> Bool {
+        guard let cover, cover.exists else { return false }
+        return frame.maxY > cover.frame.minY
     }
 }

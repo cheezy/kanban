@@ -18,7 +18,7 @@ final class CaptureUITests: XCTestCase {
         XCTAssertFalse(save.isEnabled, "Save is on without a title")
         let board = app.descendants(matching: .any)["capture-board-name"].firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 10), "no board shown")
-        XCTAssertTrue(waitForLabel(board, "Mobile"), "the sheet did not open on Mobile")
+        XCTAssertTrue(waitFor(board, label: "Mobile"), "the sheet did not open on Mobile")
 
         // The picker offers the boards the person can change, and not the
         // read-only Partner launch; choosing Mobile again closes it.
@@ -28,7 +28,7 @@ final class CaptureUITests: XCTestCase {
         XCTAssertTrue(pickerRow(app, "Sales").exists, "Sales is not offered")
         XCTAssertFalse(pickerRow(app, "Partner launch").exists, "the read-only board is offered")
         mobile.tap()
-        XCTAssertTrue(waitForLabel(board, "Mobile"), "choosing Mobile changed the board")
+        XCTAssertTrue(waitFor(board, label: "Mobile"), "choosing Mobile changed the board")
 
         let title = app.textFields["capture-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "no title field")
@@ -129,11 +129,5 @@ final class CaptureUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 30), "no \(label) button")
         button.tap()
         XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet did not open")
-    }
-
-    @MainActor
-    private func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
-        let matches = NSPredicate(format: "label == %@", label)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)], timeout: 10) == .completed
     }
 }

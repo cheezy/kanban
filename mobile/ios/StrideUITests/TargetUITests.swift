@@ -53,7 +53,7 @@ final class TargetUITests: XCTestCase {
         goal.tap()
         XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 15), "the goal did not open its screen")
         XCTAssertEqual(app.staticTexts["goal-title"].label, "Ship the Stride app")
-        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        let back = app.backButton()
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to the target")
         back.tap()
         XCTAssertTrue(app.buttons["target-goal"].firstMatch.waitForExistence(timeout: 10), "Back did not return to the target")

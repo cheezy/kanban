@@ -20,8 +20,10 @@ final class PromoteUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["board-promote-heading"].exists, "no heading over the Backlog")
             XCTAssertFalse(app.buttons["board-promote-move"].exists, "Move shows with nothing picked")
 
+            // Not counted here: the iPhone Duo's outer display holds four of
+            // the five at once (W2972). BoardsUITests counts the cards while
+            // scrolling, and picking every card below makes "Move 5".
             let picks = app.buttons.matching(identifier: "board-card-pick")
-            XCTAssertEqual(picks.count, 5)
             XCTAssertEqual(picks.element(boundBy: 0).label, "Select D431")
             picks.element(boundBy: 0).tap()
             picks.element(boundBy: 1).tap()
@@ -33,11 +35,14 @@ final class PromoteUITests: XCTestCase {
             XCTAssertTrue(move.isEnabled, "Move cannot be tapped")
             try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard }
             guard next == appearance else {
-                // Every card, the last ones scrolled to past the bar.
+                // Every card, the last ones scrolled to past the bar, and
+                // clear of it: one under the bar is still hittable (W2972).
+                let bar = app.descendants(matching: .any)["board-promote-bar"].firstMatch
                 for identifier in ["W2715", "W2716", "W2720"] {
                     let pick = picks.matching(NSPredicate(format: "label == %@", "Select \(identifier)")).firstMatch
-                    app.scroll(untilHittable: pick)
+                    app.scroll(untilHittable: pick, clearOf: bar)
                     pick.tap()
+                    XCTAssertTrue(pick.wait(for: \.isSelected, toEqual: true, timeout: 5), "\(identifier) is not picked")
                 }
                 XCTAssertTrue(move.wait(for: \.label, toEqual: "Move 5 to Ready", timeout: 5), "not every card is picked")
                 continue

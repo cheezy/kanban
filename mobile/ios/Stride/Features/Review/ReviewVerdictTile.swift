@@ -20,9 +20,10 @@ struct ReviewVerdictTile: View {
             Image(systemName: tile.verdict.state.symbol)
                 .fontWeight(.bold)
                 .accessibilityHidden(true)
-            Text(tile.verdict.section.name)
-                .textStyle(.callout)
-                .fontWeight(.medium)
+            // Hyphenated, since "Acceptance" broke mid-word in a half-open
+            // iPhone Duo's narrow tile; kept to its width, so the count
+            // follows the name (W2972).
+            HyphenatingText(text: tile.verdict.section.name.resolved(in: locale), style: .callout, fillsWidth: false)
                 .fixedSize(horizontal: false, vertical: true)
             if let criteria = tile.criteria {
                 Text(criteria.text)

@@ -1,7 +1,11 @@
 import SwiftUI
 
-/// A row that opens a page outside the sheet: iOS Settings or the web.
+/// A row that opens a page outside the sheet: iOS Settings or the web. Its
+/// title breaks a word too wide for the row with a hyphen
+/// (`HyphenatingText`): beside the arrow, German "Einstellungen" broke
+/// mid-word on the iPhone Duo's outer display at the largest text (W2972).
 struct SettingsLinkRow: View {
+    @Environment(\.locale) private var locale
     let title: LocalizedStringResource
     let url: URL
     let identifier: String
@@ -9,11 +13,9 @@ struct SettingsLinkRow: View {
     var body: some View {
         Link(destination: url) {
             HStack(spacing: 8) {
-                Text(title)
-                    .textStyle(.body)
+                HyphenatingText(text: title.resolved(in: locale), style: .body)
                     .foregroundStyle(ColorToken.strideOrangeInk.color)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.forward")
                     .foregroundStyle(ColorToken.strideOrangeInk.color)
                     .accessibilityHidden(true)

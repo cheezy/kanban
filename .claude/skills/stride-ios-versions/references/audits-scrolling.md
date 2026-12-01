@@ -64,7 +64,10 @@ Auditing long and scrolled screens: where to stop, how to drag, and the -56 time
   did a `mix ios.test` run that its `timeout 900` killed in the middle of a
   UI test: the next run failed the same way until the restart. Keep a run
   to suites that finish well inside 900 seconds; the Settings UI suite
-  alone takes about 330 on the iPhone 18 Pro.
+  alone takes about 330 on the iPhone 18 Pro. On the iOS 27.2 iPad it
+  takes about 545, and ShellUITests' each-tab test alone about 270, so
+  the two suites in one run reached the limit with three Shell tests
+  still to go: run them on an iPad in separate runs (W2972).
 - `performAccessibilityAudit` reaches every element of a scrolled screen by
   itself, scrolling as it goes, and leaves the screen near the top, so an audit
   after each scroll step undoes the step. At the largest text, repeating the

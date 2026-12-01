@@ -86,11 +86,7 @@ enum StrideTextStyle: CaseIterable, Sendable {
     func metrics(at textSize: UIContentSizeCategory) -> StrideTextMetrics {
         let traits = UITraitCollection(preferredContentSizeCategory: textSize)
         let pointSize = UIFontMetrics(forTextStyle: uiTextStyle).scaledValue(for: size, compatibleWith: traits)
-        let descriptor = UIFontDescriptor(fontAttributes: [
-            .family: family,
-            .traits: [UIFontDescriptor.TraitKey.weight: uiWeight],
-        ])
-        let uiFont = UIFont(descriptor: descriptor, size: pointSize)
+        let uiFont = uiFont(ofSize: pointSize)
 
         return StrideTextMetrics(
             pointSize: pointSize,
@@ -98,6 +94,41 @@ enum StrideTextStyle: CaseIterable, Sendable {
             tracking: pointSize * letterSpacingEm,
             lineSpacing: max(0, pointSize * lineHeight - uiFont.lineHeight)
         )
+    }
+
+    /// The width of `text` in the style at a text size, letter spacing
+    /// included, as `HyphenatingText` measures a word against its line: in
+    /// capitals for an upper-case style such as a card section's heading,
+    /// since upper-casing can lengthen a word ("ß" becomes "SS").
+    func width(of text: String, at textSize: UIContentSizeCategory) -> Double {
+        measurer(at: textSize)(text)
+    }
+
+    /// A function giving the width of a text in the style at a text size, as
+    /// `width(of:at:)` does, that builds the font once for every text it
+    /// measures: `HyphenatingText` measures each word of every row it shows.
+    func measurer(at textSize: UIContentSizeCategory) -> (String) -> Double {
+        let metrics = metrics(at: textSize)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: uiFont(ofSize: metrics.pointSize),
+            .kern: metrics.tracking,
+        ]
+        let upperCases = self.isUppercase
+
+        return { text in
+            let shown = upperCases ? text.uppercased() : text
+
+            return Double(NSAttributedString(string: shown, attributes: attributes).size().width)
+        }
+    }
+
+    private func uiFont(ofSize pointSize: CGFloat) -> UIFont {
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .family: family,
+            .traits: [UIFontDescriptor.TraitKey.weight: uiWeight],
+        ])
+
+        return UIFont(descriptor: descriptor, size: pointSize)
     }
 
     private var uiTextStyle: UIFont.TextStyle {

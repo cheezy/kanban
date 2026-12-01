@@ -10,7 +10,7 @@ struct SettingsModeRow: View {
     /// The check's side, which grows with the text so the larger glyph
     /// stays inside it rather than reaching into the title.
     @ScaledMetric(relativeTo: .body) private var checkSide: CGFloat = 22
-    let title: Text
+    let title: String
     let detail: Text
     let isSelected: Bool
     /// Nil for the Custom line, which is not a choice.

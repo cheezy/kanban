@@ -83,11 +83,13 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Give the model every decision, even a one-line Bool, and test it; a system callback in a view only hands its value to a model (W2802, W2813).
 - Put a layout decision over the data in a computed property on the content value, with a unit test (W2797).
 - Pass a subview the values and closures it uses, never the whole view model (W2797).
+- Measure text (`UIFont`, `NSAttributedString.size()`) in an `onGeometryChange` or `onChange` action into `@State`, never in `body`, which runs on every pass: `HyphenatingText` measured every word of every time zone row (W2972 review).
 - Check the data version and the request counter in a failure handler, and the counter after every `await` in a reload, the cache store too (W2797).
 - Disable a sending sheet's Cancel button while it sends, not only the swipe to dismiss.
 - Disable a button whose action is not built yet; never give it an empty closure (W2797).
 - Join translated sentences through one catalog string with placeholders, never `joined(separator: " ")` (W2797).
 - Pick the expanded layout with `sizeClass == .regular`.
+- Take a screen's model that holds what the person typed, chose or paged to from the router (`ScreenModels`, kept per tab and route), never `@State` built in the view: a fold of an iPhone Duo, a narrow iPad window or a split view swaps the tab bar for the sidebar and builds every screen again (W2972). Keep a model only while its route is on the stack: `keep(_:)` runs only when a stack changes, so a model stored for a route off it would never go (W2972 review).
 - Keep one type per file; put a shared view in `DesignSystem/Views` under a neutral name and reuse it, such as `DecisionIdentifier` (W2797).
 - Use `Array(x.enumerated())` with `id: \.offset` in a `ForEach` over values that can repeat (W2797).
 - Format an elapsed time through `ElapsedTime.text(since:at:in:width:)`, and pick test times away from the half (W2809).

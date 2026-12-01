@@ -102,9 +102,7 @@ final class AgentsUITests: XCTestCase {
 
         let other = app.descendants(matching: .any)["targets-row"]
         app.scroll(untilHittable: other)
-        let back = app.navigationBars.buttons.matching(
-            NSPredicate(format: "identifier == %@ OR label == %@", "BackButton", "Agents")
-        ).firstMatch
+        let back = app.backButton(previous: "Agents")
         other.tap()
         // A push would bring a Back button within the wait; none comes. On
         // an iPad the detail beside the list stays empty.
@@ -176,9 +174,7 @@ final class AgentsUITests: XCTestCase {
             app.descendants(matching: .any)["agent-row"].waitForNonExistence(timeout: 10),
             "the goal did not open its screen"
         )
-        let back = app.navigationBars.buttons.matching(
-            NSPredicate(format: "identifier == %@ OR label == %@", "BackButton", "Agents")
-        ).firstMatch
+        let back = app.backButton(previous: "Agents")
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to Agents")
         back.tap()
         XCTAssertTrue(app.buttons["agents-goal"].firstMatch.waitForExistence(timeout: 10), "Back did not return to Agents")

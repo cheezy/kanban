@@ -137,3 +137,34 @@ The contrast audit's misjudgements on iOS 26 and 27, on the iPad and the iPhone 
   Crop the screenshot at full size before you call it an overflow, and add no
   `.clipShape` for it. The method is in stride-ios-testing, under "Prove
   clipping or overflow in pixels" (W2811).
+- The iPhone Duo's outer display (466 by 678 points, iOS 27.2) has no tab
+  bar along its bottom; the tabs are a column down its right edge. So the end
+  of a scrolled screen runs to the bottom edge under the home indicator, where
+  `isUnderBarsContrast`'s tab-bar reach never applied, and the audit failed
+  text the edge cut: a Now card's Reply button in `ShellUITests`, the Goals
+  list's "1 wartet auf Sie", the read-only task's "Older comments are on the
+  web" and the offline Settings sheet's last switch, each with only its top
+  few points on the screen. In the Request changes sheet at the largest German
+  text it failed the review's "blockiert W102" pill behind the sheet, which a
+  shorter screen leaves showing above the sheet, all but its last ten points
+  above the top edge. `isCutByScreenEdge` in `AccessibilityAudit.swift`
+  excuses a contrast issue on an element that reaches past the window's top
+  or bottom edge, and `isUnderBarsContrast` now uses it for the top edge too;
+  the sheet tests, whose filters were iPad-only, add it. Each such element is
+  audited wholly on the screen once scrolled to, by the same test or another
+  (W2972).
+- The home indicator is drawn over a phone's bottom 34 points, where a tab
+  bar usually covers the content. The offline Settings sheet's last switch
+  line, "A target you own is at risk or missed its date", ended a point
+  above the Duo's bottom edge with the indicator across "its date", and the
+  audit failed its contrast. `isCutByScreenEdge` counts text that ends in
+  that strip (`homeIndicatorReach`) as cut by the edge (W2972).
+- The first version excused that strip on every phone, and through
+  `isUnderBarsContrast` it reached Now, Shell, Review, Boards, Diff and the
+  sheets on the iPhone 17 and 18 Pro, where a tab bar or a pinned bar covers
+  the strip and text ending there deserves its audit. The
+  `stride-ios-reviewer` agent flagged it as wider than its evidence. The
+  strip now counts only in a window of the outer display's 466 by 678 points
+  (`duoOuterDisplay`); a cut by the window's top or bottom edge still counts
+  on every device, since half-drawn text is faded everywhere. Scope an excuse
+  to the device the evidence came from (W2972).

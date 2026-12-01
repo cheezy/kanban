@@ -37,7 +37,11 @@ and `SettingsView` shows it, top to bottom:
 
 At the accessibility text sizes a chosen mode's check goes above its text,
 and each switch and time picker under its name, which keeps its VoiceOver
-label: beside them, German words broke mid-word on an iPhone.
+label: beside them, German words broke mid-word on an iPhone. A row's title,
+and a link row's, breaks a word wider than its line with a hyphen
+(`HyphenatingText`): SwiftUI hyphenates only the system font, never Geist, so
+on the iPhone Duo's outer display at the largest text "Benutzerdefiniert"
+broke as "Benutzerdefinie" and "rt" with its line to itself.
 
 ## Saving a change
 

@@ -40,7 +40,19 @@ on the Boards tab (`AppRouter.openBoard(_:)`) and is the row selected while
 the board shows; two boards with one name stay apart by their ids. Each tab
 has its own `NavigationStack`, whose path `AppRouter` keeps per tab, and
 both layouts read the same paths, so a rotation or a window resize that
-changes the size class keeps every tab's screens:
+changes the size class keeps every tab's screens. The iPhone Duo folds
+between the two: its small outer display (466 by 678 points) is compact, where
+iOS 27.1 and later draw the tab bar as a column of icon buttons down the
+right edge, and its large inner display is regular, so unfolding it moves the
+shell from the tabs to the sidebar. Such a change builds every screen under the
+switch again, so the review and file screens take their models from the router
+(`reviewModel(for:on:)` and `diffModel(for:on:)`), which keeps each in
+`ScreenModels` by its tab and route while the route is on that tab's stack.
+A fold keeps a Request changes draft open and the file a diff screen paged to;
+a route that leaves its stack drops its model, so opening it again starts
+afresh, and a model asked for while its route is not on the stack is made
+but never kept. The sheets the router holds sit outside the switch and stay open:
+
 
 - Switching tabs keeps each tab's stack.
 - Selecting the tab already selected takes it back to its first screen.
@@ -632,4 +644,13 @@ already lying down, and keeps an open task across a change of width. A debug bui
 shell out in a compact width while the window is wider than tall
 (`StubNarrowLyingDown`), so that test turns the iPad to move from the sidebar
 to the tab bar and back, as Slide Over or a narrow Stage Manager window does,
-which XCUI cannot do.
+which XCUI cannot do. `-StrideStubWideLyingDown` does the opposite on a phone,
+laying it out in a regular width while it lies on its side, so `FoldUITests`
+turns an iPhone to move from the tab bar to the sidebar and back, as folding an
+iPhone Duo does, and checks that a Request changes draft and a paged file
+stay. An iPad upright is already regular, so there `FoldUITests` launches with
+`-StrideStubNarrowLyingDown` and the turn moves it from the sidebar to the tab
+bar and back. `ScreenModelsTests` covers the kept models: the same model for a screen
+built again, one per tab, a new one after the route leaves its stack or Next
+replaces the review, none kept for a route off its stack, and none after a
+sign-out.

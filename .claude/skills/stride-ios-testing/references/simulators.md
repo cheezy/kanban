@@ -77,3 +77,44 @@ The approved simulators, how to look at the app with `xcrun simctl`, booting, wh
   `AppRouter.launchRoute`, which the router pushes once the shell first shows.
   Never push it in `atLaunch`: `follow(.signIn)` clears every path, so a route
   pushed at launch is gone before the user signs in (W2802).
+
+## The iPhone Duo (W2972)
+
+- The Duo simulator (`36216F0B-E373-43FB-AD2D-7B865897C011`) has two
+  displays. Its outer display is 466 by 678 points and compact, so the shell
+  shows its tabs; it is the one lit while the device is closed. Its inner
+  display is regular, so the shell shows the sidebar. A plain
+  `simctl io screenshot` fails on it; name the display: `--display=1` for the
+  outer one and `--display=3` for the inner one.
+- Neither `simctl` nor XCUI can fold it: `XCUIDevice` has orientation,
+  appearance and location only. The Claude simulator tool's `set_posture`
+  (`closed`, `half_open`, `open`) and `posture` are the one way, so use that
+  tool for the fold alone and simctl for everything else.
+- A UI test cannot fold, so `FoldUITests` turns an iPhone with
+  `-StrideStubWideLyingDown`, which gives the shell a regular width while the
+  window is wider than tall (`StubNarrowLyingDown(lyingDownClass:)`), and the
+  turn moves it between the tab bar and the sidebar as a fold does. Check the
+  real fold by hand with `set_posture` as well. The Duo's outer display does
+  not turn: after `XCUIDevice.shared.orientation = .landscapeLeft` its window
+  stayed 466 by 678 points and no sidebar showed, so `turnOnSide` skips the
+  test when no sidebar shows and the window is still taller than wide, and
+  fails it when the window turned with no sidebar (W2972).
+- An iPad upright is already regular, so the wide stub changes nothing there
+  and the turn back would wait for a sidebar that never goes. `FoldUITests`
+  launches an iPad with `-StrideStubNarrowLyingDown` instead, so the same turn
+  moves it from the sidebar to the tab bar and back: the screens are built
+  again either way (the stride-ios-reviewer caught it, W2972).
+- In a UI test on the Duo, `UIDevice.current.userInterfaceIdiom` is `.phone`
+  on both displays, so `isPad` takes the phone branch even while the inner
+  display shows the sidebar.
+
+## One run at a time on a device (W2972)
+
+A `mix ios.test` run naming unit and UI tests prints Swift Testing's
+"Test run with 29 tests in 2 suites failed" line before xcodebuild starts the
+UI tests. W2972 took that line for the end of the run and started a second run
+on the same iPhone 18 Pro; its build and install replaced the app under the
+first run's `testReadsInGermanAtTheLargestText`, which failed after 92 seconds
+with "Lost connection to the application". Wait for the background task's
+notification, or for `** TEST SUCCEEDED **` / `** TEST FAILED **`, before the
+next run on that device.

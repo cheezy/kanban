@@ -30,19 +30,19 @@ the checklist; the stories behind each line are in the reference files below.
 **UI tests across versions**
 - After the app opens another app, wait for that app (`safari.wait(for: .runningForeground, timeout: 30)`) and terminate it in a teardown block; never wait on the app's own state (W2813, W2814) `lesson:wait-for-app-to-leave`
 - On the iPad, wait until the sidebar toggle `isHittable` before a second tap on it (`ShellUITests`, 2026-11-29).
-- Match a back button by the identifier `BackButton` or the label "Back"; on an iPad `navigationBars.buttons.firstMatch` can be the sidebar toggle (W2796, W2797).
-- Find a tab by the start of its label, never its identifier, which is the SF Symbol name (W2790).
-- Find a sidebar row with `app.cells.staticTexts` and a phone's tab with `app.tabBars.buttons` (W2790).
+- Find a pushed screen's back button with `app.backButton(previous:)`: from iOS 26 the identifier `BackButton` anywhere in the app, since the iPhone Duo's outer display draws it in the right-edge column above the tabs, outside the navigation bar; on iOS 17 and 18 the label in `navigationBars`, where an iPad's first button can be the sidebar toggle (W2796, W2797, W2972).
+- Find a tab with `app.tabControl(_:)`, by the start of its label: a phone's tab bar item, an iPad's `sidebar-tab` row, or on the iPhone Duo's outer display, which has no `tabBars` element, the button in the right-edge column whose identifier is the tab's SF Symbol (W2790, W2972).
+- Expect `userInterfaceIdiom == .phone` on both of the Duo's displays, so `isPad` takes the phone branch beside its sidebar (W2972).
 - Find a SwiftUI `Link` as a link or a button: iOS 26 reports some as buttons (commit 7975ed01).
 - On "Lost connection to the application", read the newest `Stride-*.ips` in `~/Library/Logs/DiagnosticReports` first (W2797).
 - Trust only a full `mix ios.test` run, not `xcodebuild build-for-testing` (W2793).
 - Rerun `SignInUITests` alone before blaming the change for its iPad flake (W2792).
 - Open the app and take a screenshot to check which way up the simulator is before a UI test run (W2793).
-- After three -56 timeouts or a `mix ios.test` killed mid-test, `simctl shutdown` and `boot` the simulator; keep a run well inside 900 seconds (W2814).
+- After three -56 timeouts or a `mix ios.test` killed mid-test, `simctl shutdown` and `boot` the simulator; keep a run well inside 900 seconds (W2814); on an iPad run SettingsUITests and ShellUITests apart (W2972).
 - Run a task's UI tests on the iPhone 18 Pro too; when one fails there, run main's copy before blaming the change (W2801).
 
 **Scrolling and auditing**
-- Before auditing an element you scrolled to, scroll until the window's frame contains its frame, not just until it is hittable (W2801).
+- Before auditing an element you scrolled to, or tapping a point inside a tall one, scroll until the window's frame contains its frame, not just until it is hittable: a 450-point German Settings row was hittable with its switch below the screen (W2801, W2972).
 - Audit a long screen once at the top, scroll to the end, then audit again skipping `.dynamicType` and `.textClipped` (W2796, W2801).
 - Audit the end of a long largest-text screen with its last row in view, not scrolled to the bottom, and check a footer by its label (W2807).
 - Drag from 75% to 10% of the height with `withVelocity: .slow, thenHoldForDuration: 0.6`, never a drag with no velocity or `swipeUp()` before an audit (W2796, W2814) `lesson:flick-before-audit`
@@ -64,6 +64,7 @@ the checklist; the stories behind each line are in the reference files below.
 - Name each notice on its own view; a `.contain` container around one `.contain` child takes over the child's identifier (W2799).
 - Test whether an element belongs to a pinned bar by its label among the bar's descendants, not by its midpoint (W2797).
 - Count an element wholly above a navigation bar as under the bars (W2809).
+- Excuse contrast on text the window's top or bottom edge cuts, or that ends in the home indicator's 34-point strip, with `isCutByScreenEdge`: the iPhone Duo's outer display has no tab bar to cover a screen's end, and a shorter screen shows the screen behind a sheet above it (W2972). Excuse the strip only in a window the outer display's size (`duoOuterDisplay`): scope an audit excuse to the device whose run proved it, never to every phone (W2972 review).
 - Match a count inside a tile by frame containment in the tile (W2796).
 - Pair a filter that skips text under a pinned bar with a largest-text test that audits while scrolling; at accessibility sizes stack the bar's buttons at the end of the content (W2796).
 - For a new sheet: run its UI tests on the iPad, name its title in `sheetTitles`, give its pinned bar an identifier and a filter of its own, and audit with `auditScrolling` (W2811).
@@ -83,6 +84,8 @@ the checklist; the stories behind each line are in the reference files below.
 - Keep a label-style heading out of a lazy list's `.contain` container; bisect a "no element" issue by removing one new view per run (W2804).
 - Write `XCUIScreen.main.screenshot()` and the issues to the scratchpad before an audit to see what it saw (W2804).
 - Audit a sheet before tapping its field, and never focus a sheet's field when it opens (W2800, W2803).
+- Never hide from VoiceOver a control's label drawn beside or above it: the audit reports "potentially inaccessible text" with no element at some scroll stops. Make the whole row a switch with `.accessibilityRepresentation` (`SettingsSwitchRow`); for a `DatePicker` leave the drawn label visible (`SettingsTimeRow`), since its representation keeps a frame of its own; prove either with a stop-by-stop sweep (W2972).
+- Expect a Boards column chip's and a Goals filter's medium-weight Geist label to be failed as clipped on any device, and their filters apply on every iOS; the Now filter's label is failed only before iOS 26 and on the iPhone Duo's outer display, and its filter applies only there (W2797, W2803, W2810, W2972).
 
 **Finding what failed**
 - Grep the log for `AUDIT-ISSUE` before running again; read its `id` and `type` (9 is a button) before writing a filter (W2800, W2816).

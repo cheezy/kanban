@@ -308,7 +308,7 @@ struct SnapshotTests {
     @Test("a Settings switch goes under its text at the accessibility sizes")
     func settingsSwitchStacks() throws {
         let row = SettingsSwitchRow(
-            title: Text(verbatim: "Aufgabe zurückgegeben"),
+            title: "Aufgabe zurückgegeben",
             detail: nil,
             dot: nil,
             isOn: .constant(true),
@@ -328,10 +328,35 @@ struct SnapshotTests {
         #expect(largestSwitch > largestTitle, "switch from row \(largestSwitch), title to row \(largestTitle)")
     }
 
+    @Test("a Settings switch's dot goes above its text at the accessibility sizes")
+    func settingsSwitchDotStacks() throws {
+        // Off, so the track is grey and the dot is the only warm ink.
+        let row = SettingsSwitchRow(
+            title: "Aufgabe zurückgegeben",
+            detail: nil,
+            dot: .stDoing,
+            isOn: .constant(false),
+            identifier: "settings-switch"
+        )
+        let normal = try Self.reviewPart(row, textSize: .large)
+        let largest = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+        let normalTitle = try #require(normal.rows(where: Self.isInk).first)
+        let normalDot = try #require(normal.rows(where: Self.isWarm).last)
+        let largestTitle = try #require(largest.rows(where: Self.isInk).first)
+        let largestDot = try #require(largest.rows(where: Self.isWarm).last)
+
+        // Beside the text, the dot sits on the title's first line and ends
+        // below its top; at the largest text, where "zurückgegeben" broke
+        // mid-word beside it on the iPhone Duo's outer display, it ends
+        // above the title (W2972).
+        #expect(normalDot > normalTitle)
+        #expect(largestDot < largestTitle, "dot to row \(largestDot), title from row \(largestTitle)")
+    }
+
     @Test("a chosen Settings mode puts its check above its text at the accessibility sizes")
     func settingsModeStacks() throws {
         let row = SettingsModeRow(
-            title: Text(verbatim: "Benutzerdefiniert"),
+            title: "Benutzerdefiniert",
             detail: Text(verbatim: "Ihre Schalter unten folgen keiner Voreinstellung"),
             isSelected: true,
             choose: nil
@@ -348,6 +373,135 @@ struct SnapshotTests {
         // it, it ends above.
         #expect(normalCheck > normalTitle)
         #expect(largestCheck < largestTitle, "check to row \(largestCheck), title from row \(largestTitle)")
+    }
+
+    @Test("a Settings row's title breaks a word too wide for it with a hyphen")
+    func settingsTitleHyphenates() throws {
+        // Narrower than the word at the largest text, as the iPhone Duo's
+        // outer display left "Benutzerdefiniert" (W2972). Without the soft
+        // hyphens the line runs out mid-word and ends in a letter; with them
+        // it breaks at a syllable and ends in a hyphen, a bar far shorter
+        // than any letter's stem.
+        let text = SettingsRowText(title: "Benutzerdefiniert", detail: nil)
+            .frame(width: 270, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(text, textSize: .accessibilityExtraExtraExtraLarge)
+        let lines = Self.bands(drawing.rows(where: Self.isInk))
+
+        #expect(lines.count == 2, "lines \(lines)")
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isInk)
+    }
+
+    @Test("a card section's heading breaks a word too wide for it with a hyphen")
+    func cardHeadingHyphenates() throws {
+        // "AKZEPTANZKRITERIEN" broke mid-word on the iPhone Duo's outer
+        // display at the largest text (W2972).
+        let section = CardSection(title: .taskCriteria, identifier: "task-criteria") { EmptyView() }
+            .frame(width: 270, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(section, textSize: .accessibilityExtraExtraExtraLarge)
+
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isHeadingInk)
+    }
+
+    @Test("a verdict tile's name breaks a word too wide for it with a hyphen")
+    func verdictTileHyphenates() throws {
+        // "Acceptance" broke mid-word in a half-open iPhone Duo's narrow
+        // tile at the normal text size (W2972).
+        let tile = ReviewVerdictTile(
+            tile: ReviewTile(verdict: Verdict(section: .acceptanceCriteria, state: .passed), note: nil, criteria: nil)
+        )
+        .frame(width: 115, alignment: .leading)
+        .environment(\.locale, Locale(identifier: "en"))
+        let drawing = try Self.reviewPart(tile, textSize: .large)
+        // The mark sits centred across the name's two lines and would join
+        // them into one, so read only the name's columns, which start after
+        // the first gap wider than a letter's: the drawing is at one pixel a
+        // point, the mark is 8 points from the name, letters 1 or 2 apart.
+        let inked = drawing.columns(where: Self.isTileInk)
+        let nameStart = try #require(zip(inked, inked.dropFirst()).first { $1 - $0 > 5 }?.1)
+
+        // At the normal text size a p's tail ends about 4 rows above the next
+        // line's t, and "Acceptance" has no i whose dot needs a wider gap.
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isTileInk, inColumns: nameStart..<drawing.width, lineGap: 2)
+    }
+
+    @Test("a verdict tile's count follows its name rather than the tile's end")
+    func verdictTileCountFollowsName() throws {
+        let tile = ReviewVerdictTile(
+            tile: ReviewTile(
+                verdict: Verdict(section: .acceptanceCriteria, state: .passed),
+                note: nil,
+                criteria: ReviewCriteriaCount(met: 4, count: 4)
+            )
+        )
+        .environment(\.locale, Locale(identifier: "en"))
+        let drawing = try Self.reviewPart(tile, textSize: .large)
+        let line = try #require(Self.bands(drawing.rows(where: Self.isTileInk)).first)
+        let columns = drawing.columns(where: Self.isTileInk, in: line)
+        let gaps = zip(columns, columns.dropFirst()).map { $1 - $0 }
+        let widest = try #require(gaps.max())
+
+        // The mark, the name and the count are 8 points apart; a name that
+        // took the tile's width would push the count to its end.
+        #expect(widest < drawing.width / 8, "widest gap \(widest) of \(drawing.width)")
+    }
+
+    /// Whether the drawing's first line of text ends in a hyphen: one short
+    /// bar near the middle of the line's height, where a letter's last
+    /// column runs taller (a stem), sits at the top (a T's bar) or holds
+    /// three bars (an E).
+    private static func expectFirstLineEndsInAHyphen(
+        _ drawing: Drawing,
+        where isInk: ([UInt8]) -> Bool,
+        inColumns columns: Range<Int>? = nil,
+        lineGap: Int = 12,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let lines = bands(drawing.rows(where: isInk, inColumns: columns ?? 0..<drawing.width), joiningGapsUpTo: lineGap)
+        let first = try #require(lines.first, sourceLocation: sourceLocation)
+        let end = try #require(drawing.columns(where: isInk, in: first).last, sourceLocation: sourceLocation)
+        // Two columns in from the edge, past its anti-aliasing.
+        let mark = drawing.rows(where: isInk, in: first, column: end - 2)
+        let top = try #require(mark.first, sourceLocation: sourceLocation)
+        let bottom = try #require(mark.last, sourceLocation: sourceLocation)
+        let middle = Double(top + bottom) / 2 - Double(first.lowerBound)
+        let height = Double(first.count)
+
+        #expect(lines.count >= 2, "lines \(lines)", sourceLocation: sourceLocation)
+        #expect((1...10).contains(mark.count), "the first line ends in a mark \(mark.count) rows tall", sourceLocation: sourceLocation)
+        // A bar, where an n's stem runs two thirds of the line at the normal
+        // size, and one bar, where an E's end is three.
+        #expect(mark.count * 4 <= first.count, "a mark \(mark.count) rows tall on a line of \(first.count)", sourceLocation: sourceLocation)
+        #expect(bottom - top + 1 == mark.count, "the first line ends in marks at rows \(mark)", sourceLocation: sourceLocation)
+        #expect(
+            (0.25...0.75).contains(middle / height),
+            "the mark sits \(middle) rows down a line \(height) rows tall",
+            sourceLocation: sourceLocation
+        )
+    }
+
+    /// The grey of a card section's heading on the card.
+    private static func isHeadingInk(_ pixel: [UInt8]) -> Bool {
+        pixel.allSatisfy { $0 < 170 }
+    }
+
+    /// A verdict tile's ink, far darker than its fill.
+    private static func isTileInk(_ pixel: [UInt8]) -> Bool {
+        pixel.reduce(0) { $0 + Int($1) } < 360
+    }
+
+    /// Runs of rows, one to a line of text: a gap of up to `gap` rows, 12 by
+    /// default, such as the one under an i's dot at the largest text, stays
+    /// inside a line. At the normal size lines can sit closer than that.
+    private static func bands(_ rows: [Int], joiningGapsUpTo gap: Int = 12) -> [Range<Int>] {
+        rows.reduce(into: []) { bands, row in
+            if let last = bands.last, row - last.upperBound <= gap {
+                bands[bands.count - 1] = last.lowerBound..<row + 1
+            } else {
+                bands.append(row..<row + 1)
+            }
+        }
     }
 
     /// The light grey of a time picker's pill.

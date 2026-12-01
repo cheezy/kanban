@@ -26,11 +26,13 @@ final class BoardsUITests: XCTestCase {
             XCTAssertEqual(chip(app, "Backlog").value as? String, "2")
             XCTAssertEqual(chip(app, "Ready").value as? String, "3")
             XCTAssertTrue(chip(app, "Backlog").isSelected, "Backlog is not the chosen column")
-            XCTAssertEqual(app.buttons.matching(identifier: "board-card").count, 5)
             // The audit's larger text pushes the cards after the first off
             // the screen, and the lazy list lets go of them, as in
             // ShellUITests; the German test audits them at the largest size.
             try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard }
+            // Counted while scrolling: the iPhone Duo's outer display holds
+            // four at once (W2972).
+            XCTAssertEqual(app.labels(scrollingThrough: app.buttons.matching(identifier: "board-card")).count, 5)
         }
     }
 

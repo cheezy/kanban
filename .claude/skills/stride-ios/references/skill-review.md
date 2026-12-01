@@ -86,3 +86,67 @@ Every finding the earlier skill reviews made, kept verbatim; the hand review it 
       `onSend`, then pick in `answering` and `status`) and assert the number
       of calls. In W2797 the "409 for a path the new list lacks" test passed
       with a fallback to the first file until it did this.
+    - The `stride-ios-reviewer` agent's findings on W2972, all fixed in the
+      task: (1) `isCutByScreenEdge` excused the home indicator's 34-point
+      strip on every phone, though only the iPhone Duo's outer display, with
+      no tab bar over it, proved it; now only in a window of its 466 by 678
+      points (`duoOuterDisplay`). (2) `HyphenatingText` measured every word
+      with a new `UIFont` in `body` on every pass, under the time zone
+      picker's hundreds of rows; it now marks the text in its
+      `onGeometryChange` and `onChange` actions into `@State`. (3) A measured
+      width is a `Double`, not a `CGFloat`. (4) `ScreenModels` kept a model
+      asked for while its route was off the stack, where nothing would drop
+      it; it now keeps one only while `paths[tab]` holds the route. (5) A
+      test's precondition (`paged != 1`) is a `try #require`, not an
+      `#expect`. (6) "Next replaces the review" asserted only that the old
+      route went; it now requires the queue loaded and checks the next review
+      is on top with a model of its own. (7) The break characters are one
+      parameterized test over "-", U+2010 and "/". (8) The lying-down stub's
+      precedence with both arguments has a case. (9) A suite keeps no private
+      `isPad` or wait helper beside `StubSignIn.swift`'s. A second round, after the hyphenation fix (D487, folded into W2972), found:
+      (10) `upperCaseStyleMeasuresCapitals` compared `width(of:)` only with
+      itself, so a constant would pass; it now also checks seven letters
+      measure wider than six. (11) A doc comment said mono capitals run
+      wider; they do not, but upper-casing can lengthen a word ("ß" to
+      "SS"). (12) `width(of:at:)` built two fonts for every word measured;
+      `measurer(at:)` builds one for a whole `mark()`. (13) A doc line ran
+      long. (14) `Drawing`'s new row filter took a column range under the
+      `in:` label the others use for a row range; it is `inColumns:`.
+      (15) Two more private wait helpers, in `SettingsUITests` and
+      `ShellUITests`, moved to `StubSignIn.swift` or XCUI's own
+      `wait(for:toEqual:timeout:)`: check every changed suite for them, not
+      only the one a finding names. A third round, run because the skill
+      gate counts no reviewer run from before a compaction, found:
+      (16) `FoldUITests.waitForLayout` skipped an iPad whose sidebar failed
+      to come back after the turn upright, where the window is always
+      taller than wide; only a phone may skip. (17) `settingsTitleHyphenates`
+      kept its own 1-to-8-row check, which an r's arm passes; it now calls
+      `expectFirstLineEndsInAHyphen` like the card and tile tests. When a
+      shared check is made stricter, move every test that checked the same
+      thing by hand onto it. (18) Finding 14 was fixed in `Drawing` but not
+      in the helper that calls it: `expectFirstLineEndsInAHyphen` still took
+      its column range as `in:`. Grep the whole diff for a renamed label.
+      (19) A doc line in `backButton(previous:)` ran to 102 characters;
+      finding 13 had fixed a different one. Its re-review found: (20)
+      `FoldUITests` never checked the upright layout, so on a display
+      already regular upright the turn's check passed with no change; it
+      now checks the upright layout and skips a phone already showing the
+      sidebar. Check the starting state of any test that proves a change.
+      (21) The German Settings test's comment said only the iPhone Duo's
+      outer display marks its titles, so its label checks looked unable to
+      fail elsewhere. The W2972 break-it showed they fail on the iPhone 18
+      Pro too, and the comment now names the devices. A comment that says
+      where a check can fail must match the break-it record. Round four
+      found: (22) the skip that finding 20 added could not be reached:
+      `launchUpright` waited for `tabControl("Review")` first, and on a
+      phone `tabControl` looked only in the tab bar and the Duo's column,
+      never at a `sidebar-tab` row, so a phone already showing the sidebar
+      failed there. `tabControl` now returns the sidebar row whenever one
+      shows. Trace a new skip or guard back through every helper the test
+      calls before it. Round five found: (23) that fix still chose its
+      branch from `.exists` when called, before the caller's wait, while
+      the app could still show its blank checking screen after sign-in;
+      `tabControl` now waits for a tab bar, a sidebar row or a tab-symbol
+      button before choosing. A helper that branches on what the screen
+      shows waits for the screen first. (24) A test comment claimed the
+      iPad's fold test sends both stub arguments; none does.

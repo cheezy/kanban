@@ -20,7 +20,7 @@ Installing and running the iOS 17.5 and 18.6 simulators, and the first runs on t
     it is whole ("Prüfungen" in the Now filter, German, largest text). Regular
     weight passes; stacking, lifting the line limit and the scale factor, and
     passing the weight in the font did not. The variable font is the likely
-    cause. It is filtered before iOS 26 only (`isNowFilterLabelClippedBeforeIOS26`).
+    cause. It was filtered before iOS 26 only, until the iPhone Duo's outer display failed it on iOS 27.2 too; it is now filtered on every iOS (`isNowFilterLabelClipped`, W2972).
   - The iOS 27.2 iPad's audit also failed the Boards chip "Überprüfung"
     (German, largest text) as "may be clipped at larger Dynamic Type sizes"
     with the whole word on screen. Letting it wrap, stacking the count under

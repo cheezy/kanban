@@ -10,8 +10,14 @@ import StrideKit
 final class AppRouter {
     private(set) var selectedTab: AppTab = .now
 
-    /// Each tab's stack, kept while another tab is selected.
-    var paths = TabPaths()
+    /// Each tab's stack, kept while another tab is selected. A screen that
+    /// leaves its stack drops the model `screenModels` kept for it.
+    var paths = TabPaths() {
+        didSet { screenModels.keep(paths) }
+    }
+
+    /// The review and file screens' models, kept across a fold.
+    @ObservationIgnored private(set) var screenModels = ScreenModels()
 
     var sheet: ShellSheet?
 
@@ -96,11 +102,14 @@ final class AppRouter {
         agents = AgentsModel(api: api, cache: cache, live: live, connectivity: connectivity)
     }
 
-    /// The model for one review's screen, which reads the same API and cache
-    /// as the queue.
-    func reviewModel(for taskID: Int) -> ReviewModel {
-        let flow = api.flatMap { api in approvals.map { ApproveFlow(api: api, signer: $0) } }
-        return ReviewModel(taskID: taskID, api: api, cache: cache, connectivity: connectivity, approvals: flow)
+    /// The model for one review's screen on `tab`, which reads the same API
+    /// and cache as the queue. The screen keeps it while the review is on
+    /// the tab's stack, so a fold keeps a Request changes draft.
+    func reviewModel(for taskID: Int, on tab: AppTab) -> ReviewModel {
+        screenModels.review(taskID, on: tab, in: paths) {
+            let flow = api.flatMap { api in approvals.map { ApproveFlow(api: api, signer: $0) } }
+            return ReviewModel(taskID: taskID, api: api, cache: cache, connectivity: connectivity, approvals: flow)
+        }
     }
 
     /// After an approval on `tab`: replaces the review `taskID` with the next
@@ -151,9 +160,13 @@ final class AppRouter {
         agents.side = side
     }
 
-    /// The model for one review file's screen, on the same API and cache.
-    func diffModel(for target: ReviewFileTarget) -> DiffModel {
-        DiffModel(target: target, api: api, cache: cache, connectivity: connectivity)
+    /// The model for one review file's screen on `tab`, on the same API and
+    /// cache. The screen keeps it while the file is on the tab's stack, so a
+    /// fold keeps the file it paged to.
+    func diffModel(for target: ReviewFileTarget, on tab: AppTab) -> DiffModel {
+        screenModels.file(target, on: tab, in: paths) {
+            DiffModel(target: target, api: api, cache: cache, connectivity: connectivity)
+        }
     }
 
     /// The model for the New task sheet, on the same API and cache, which

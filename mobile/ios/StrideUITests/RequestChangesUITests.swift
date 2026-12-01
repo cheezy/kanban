@@ -143,10 +143,11 @@ final class RequestChangesUITests: XCTestCase {
     }
 
     /// The sheet's known issues: the iPad's dimmed screen behind it, its
-    /// content scrolled past its edge, and the card text behind it.
+    /// content scrolled past its edge, the card text behind it, and the
+    /// screen behind it showing above the iPhone Duo's top edge (W2972).
     @MainActor
     private func ignoringSheetIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isBehindFormSheet || issue.isPastSheetEdge || issue.isOnCardMonoText
+        issue.isBehindFormSheet || issue.isPastSheetEdge || issue.isOnCardMonoText || issue.isCutByScreenEdge
     }
 
     /// The review screen's known issues, as `ReviewUITests` ignores them.

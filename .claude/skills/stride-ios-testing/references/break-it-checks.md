@@ -101,3 +101,23 @@ How to run deliberate breaks in a scratch copy, script them, read their results,
   the audit failed its mono identifier and fraction as "Dynamic Type font
   sizes are partially unsupported" (W2810). Only the Now, Review and Boards
   card lists stay lazy, with the `isOnLazyCard` filter.
+- A UI test that a stacked Settings row is the switch first checked only the
+  switch's identifier, its label and that a tap turned it. With the row's
+  `.accessibilityRepresentation` removed, the identifier on the stack passed
+  to the drawn `Toggle`, whose label is the same text, and the break passed.
+  What tells the two apart is the frame: the row's switch is about 450 points
+  tall at the largest German text, the drawn one 31, so
+  `testASwitchRowIsTheSwitchAtTheLargestText` asserts a height over 100. The
+  same row was hittable while its switch was below the screen, so the test
+  drags until the window holds the whole row before tapping the switch at its
+  foot (W2972).
+
+## A guard no test can fail (W2972)
+
+`Hyphenation.marked` returned early when
+`CFStringIsHyphenationAvailableForLocale` said a locale had no rules. With
+that check removed, `leavesJapaneseAlone` still passed: for Japanese,
+`CFStringGetHyphenationLocationBeforeIndex` finds no point, so the text came
+back unmarked anyway. The check was a shortcut with no behaviour of its own,
+so it was removed and the test kept for the behaviour; the break list then
+had one break per remaining guard, each caught.

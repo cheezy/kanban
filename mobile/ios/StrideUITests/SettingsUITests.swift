@@ -22,6 +22,69 @@ final class SettingsUITests: XCTestCase {
                 self.ignoringKnownIssues($0)
             }
         XCTAssertEqual(signOut.label, "Von diesem Gerät abmelden")
+        // VoiceOver reads a title without the soft hyphens that let a word
+        // too wide for its row break. "Benutzerdefiniert" holds one on the
+        // iPhone 18 Pro too, where reading the drawn text failed the first
+        // check, and both hold one on the iPhone Duo's outer display; a
+        // device that marks neither cannot fail these (W2972).
+        let custom = app.descendants(matching: .any)["settings-custom"]
+        let sounds = app.descendants(matching: .any)["settings-system-sounds"]
+        XCTAssertTrue(custom.label.hasPrefix("Benutzerdefiniert"), custom.label.debugDescription)
+        XCTAssertEqual(sounds.label, "Töne und Banner in den iOS-Einstellungen", sounds.label.debugDescription)
+    }
+
+    /// At the largest text a switch row stacks its switch under its text, and
+    /// the whole row is the switch to VoiceOver: it reads the German title
+    /// and turns when its switch is tapped (W2972). The audit finds the
+    /// text with no element at only some scroll stops when the row is not
+    /// the switch, so this asserts it directly.
+    @MainActor
+    func testASwitchRowIsTheSwitchAtTheLargestText() {
+        let app = openSettings(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+
+        let reviewed = app.switches["settings-switch-task_reviewed"]
+        XCTAssertTrue(reviewed.waitForExistence(timeout: 10), "the row has no switch")
+        XCTAssertTrue(reviewed.label.hasPrefix("Überprüfung erfasst"), "the switch does not read its title: \(reviewed.label)")
+        // The row is about 450 points tall and starts some 3,500 points down
+        // the sheet, so its middle can be hit while the switch at its foot is
+        // still below the sheet: drag by what is left of it below the sheet's
+        // scroll view, at most 60% of its height a time, until the scroll view
+        // holds the whole row. A slow, held drag stops where it is let go.
+        // The drags and the measure are the part of the sheet's scroll view
+        // inside the window: an iPad's form sheet is shorter than the
+        // screen, and a drag from 80% down the window landed on the dimmed
+        // screen below it, while a phone's scroll view reaches below the
+        // window, where a tap turns nothing (W2972).
+        let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+        XCTAssertTrue(sheet.exists, "no Settings sheet")
+        let shown = sheet.frame.intersection(app.windows.firstMatch.frame)
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: shown.minX + shown.width * 0.4, dy: shown.minY + shown.height * 0.8))
+        for _ in 0..<12 where !shown.contains(reviewed.frame) {
+            let distance = min(max(reviewed.frame.maxY - shown.maxY + 60, 60), shown.height * 0.6)
+            start.press(
+                forDuration: 0.05,
+                thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.6
+            )
+        }
+        XCTAssertTrue(
+            shown.contains(reviewed.frame),
+            "the row never came wholly into view: \(reviewed.frame) in the shown sheet's \(shown)"
+        )
+        // The switch's frame is the whole row with its text, not a switch
+        // alone, about 31 points tall: with the row's representation gone the
+        // drawn switch kept the identifier and the label, and only its frame
+        // told the two apart (W2972).
+        XCTAssertGreaterThan(reviewed.frame.height, 100, "the switch is not the whole row: \(reviewed.frame)")
+        let before = reviewed.value as? String
+        // The drawn switch sits at the row's leading edge under the text;
+        // the row's middle is the text, which does not turn it.
+        reviewed.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 25, dy: reviewed.frame.height - 15))
+            .tap()
+        XCTAssertTrue(waitFor(reviewed, value: before == "1" ? "0" : "1", timeout: 10), "the row's switch did not turn: \(reviewed.frame) in the shown sheet's \(shown)")
     }
 
     /// The sheet shows the person, the presets with Custom chosen, the
@@ -61,13 +124,13 @@ final class SettingsUITests: XCTestCase {
         let app = openSettings()
 
         app.buttons.matching(identifier: "settings-mode").element(boundBy: 1).tap()
-        XCTAssertTrue(wait(for: app.switches["settings-switch-task_reviewed"], value: "1"), "Every event left a switch off")
+        XCTAssertTrue(waitFor(app.switches["settings-switch-task_reviewed"], value: "1", timeout: 10), "Every event left a switch off")
         XCTAssertFalse(app.descendants(matching: .any)["settings-custom"].exists, "Custom shows for a preset")
 
         let reviewed = app.switches["settings-switch-task_reviewed"]
         app.scroll(untilHittable: reviewed)
         reviewed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertTrue(wait(for: reviewed, value: "0"), "the switch did not turn off")
+        XCTAssertTrue(waitFor(reviewed, value: "0", timeout: 10), "the switch did not turn off")
         XCTAssertTrue(app.descendants(matching: .any)["settings-custom"].waitForExistence(timeout: 10), "no Custom line")
 
         closeSettings(app)
@@ -96,7 +159,7 @@ final class SettingsUITests: XCTestCase {
         row.tap()
 
         XCTAssertTrue(app.staticTexts["zone-title"].waitForNonExistence(timeout: 10), "the zone list stayed")
-        XCTAssertTrue(wait(for: zone, labelContaining: "Central European Time"), zone.label)
+        XCTAssertTrue(waitFor(zone, labelContaining: "Central European Time"), zone.label)
     }
 
     /// A search that matches nothing says so.
@@ -269,22 +332,11 @@ final class SettingsUITests: XCTestCase {
         }
     }
 
-    @MainActor
-    private func wait(for element: XCUIElement, value: String) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
-        return XCTWaiter.wait(for: [expectation], timeout: 10) == .completed
-    }
-
-    @MainActor
-    private func wait(for element: XCUIElement, labelContaining text: String) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)
-        return XCTWaiter.wait(for: [expectation], timeout: 10) == .completed
-    }
-
     /// The shell dimmed behind an iPad's form sheet, and on an iPad, whose
-    /// form sheet is shorter than the screen, text past the sheet's edge.
+    /// form sheet is shorter than the screen, text past the sheet's edge,
+    /// and text cut by the screen's edge (`isCutByScreenEdge`, W2972).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isBehindFormSheet || issue.isPastSheetEdge
+        issue.isBehindFormSheet || issue.isPastSheetEdge || issue.isCutByScreenEdge
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 /// show their parts.
 struct CardSection<Accessory: View, Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     let title: LocalizedStringResource
     let identifier: String
@@ -41,9 +42,10 @@ struct CardSection<Accessory: View, Content: View>: View {
         .accessibilityIdentifier(identifier)
     }
 
+    /// Hyphenated, since a German heading such as "AKZEPTANZKRITERIEN"
+    /// broke mid-word on the iPhone Duo's outer display (W2972).
     private var heading: some View {
-        Text(title)
-            .textStyle(.label)
+        HyphenatingText(text: title.resolved(in: locale), style: .label)
             .foregroundStyle(ColorToken.ink3.color)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)

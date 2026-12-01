@@ -63,3 +63,39 @@ Gesture recognizers inside scroll views, and how UI tests drag, find menu rows, 
   from XCUI, so `element(boundBy: 4)` of five cards fails "No matches found
   for Element at index 4". Take the last element the query still holds,
   `element(boundBy: query.count - 1)` (W2804).
+- `isHittable` is true for an element under a bar pinned over the list. On
+  the iPhone Duo's short outer display Promote scrolled to W2716 with
+  `scroll(untilHittable:)`, which stopped at once because W2716 counted as
+  hittable, and tapped it: the run's hierarchy put W2716's check at y 559,
+  inside `board-promote-bar` (y 528.7 to 678), so the tap went to the bar
+  and nothing was picked (W2972). A first guess, that the list still slid
+  after a quick drag, made the helper's drags slow and held; that changed
+  nothing, and the run after it showed the check under the bar, so the
+  slow drag was taken out. Pass the bar as `clearOf:`, which drags on until
+  the element ends above it, and assert each card `isSelected` after its
+  tap, so a missed pick names the card.
+- After Back on a phone, wait for the pushed screen to go
+  (`task-name` `waitForNonExistence`) before tapping the screen below: the
+  goal's identifier exists while Back still slides, and on the iPhone Duo a
+  tap on the next goal task then opened nothing (`GoalUITests.closeTask`,
+  W2972).
+- Eight slow drags of 30% of the screen each did not bring German Settings'
+  "Überprüfung erfasst" row into view at the largest text on the iPhone 18
+  Pro: the row starts about 3,535 points down the sheet, each drag moved it
+  252 points, and the loop ended with the row at y 1,517, so the tap at its
+  foot hit nothing and the test failed on "did not turn". A per-drag frame
+  log in a scratch copy showed it (the log first sat in a `defer`, which an
+  XCTest failure with `continueAfterFailure` off skips, so write a probe's
+  log before the assertion). Drag by `frame.maxY - window.maxY` plus a
+  margin, at most 60% of the screen, until the window contains the frame,
+  then assert it (`SettingsUITests.testASwitchRowIsTheSwitchAtTheLargestText`,
+  W2972). That loop then failed on the iPad: it dragged from 80% down the
+  window and measured against the window, but an iPad's Settings sheet is a
+  form sheet shorter than the screen, so the drags began on the dimmed screen
+  below it and nothing scrolled. Drag from inside the sheet's scroll view
+  (`app.scrollViews.containing(.staticText, identifier: "sheet-title")`) and
+  measure against its frame (W2972). That then failed on the iPhone 18 Pro
+  ("switch did not turn"): a phone's sheet scroll view reaches below the
+  window, so its frame held the row while the row's foot was off the screen
+  and the tap hit nothing. Measure against the scroll view's frame
+  intersected with the window's (`shown`), which is right on both (W2972).

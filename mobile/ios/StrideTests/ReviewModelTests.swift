@@ -446,7 +446,7 @@ struct ReviewModelTests {
     @Test("the router opens a review from the queue with its own model")
     func routerModel() {
         let router = AppRouter(api: FixtureAPI().client)
-        let model = router.reviewModel(for: 4818)
+        let model = router.reviewModel(for: 4818, on: .review)
 
         #expect(model.taskID == 4818)
         #expect(model.state == .loading)

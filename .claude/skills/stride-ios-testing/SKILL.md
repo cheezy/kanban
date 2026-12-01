@@ -23,7 +23,7 @@ the stories and measurements behind each line.
 - Leave the iPhone 17 27.2 in English at the normal text size when done.
 - Boot with `xcrun simctl bootstatus <UDID> -b` before a run; a hang on "Invalid connectionUUID" is a CoreSimulator boot hang.
 - Keep test simulators booted between suites and after the task; keep `simctl shutdown` out of every script, break-its included (W2802).
-- Run tests on one device at a time.
+- Run tests on one device at a time, and one run per device: start the next only after the last run's task notification. Swift Testing's "Test run with N tests" line ends only the unit half; the UI tests follow, and a second run's install kills their app ("Lost connection to the application") (W2972).
 - When a verification step names an iPhone 16, use the approved iPhone 17 and iPad (A16) and say so in the completion notes.
 - Check every changed screen on iPad and iPhone: upright and on its side, light and dark, largest text, German, narrow split view; check scrolling on a phone.
 - At the largest German text, scroll to Anmelden before tapping it, and check the first tap after a launch took (W2802).
@@ -32,6 +32,8 @@ the stories and measurements behind each line.
 - When a fix changes nothing on screen, question the diagnosis before a second fix, and remove the first unless the crop needs it (W2811).
 - Never take an audit contrast issue near a sheet's edge as proof of overflow (W2811).
 - Take the screenshot again when the tool says the screen "was still changing".
+- On the iPhone Duo, screenshot one display with `xcrun simctl io <UDID> screenshot --display=1` (outer, lit while closed) or `--display=3` (inner); fold it only with the simulator tool's `set_posture`, which simctl and XCUI lack (W2972).
+- Test a fold in a UI test by turning a phone with `-StrideStubWideLyingDown`, which lays it out in a regular width on its side, and an iPad, already regular upright, with `-StrideStubNarrowLyingDown` (`FoldUITests`, W2972). The Duo's outer display does not turn, so the test skips there when no sidebar shows and the window stays tall; a turned window with no sidebar still fails (W2972).
 - Open an unlinked screen with a debug stub argument that sets `AppRouter.launchRoute`; never push it in `atLaunch` (W2802).
 
 **Gestures**
@@ -42,7 +44,10 @@ the stories and measurements behind each line.
 - Debug a recognizer with `NSLog` in a scratch copy, read through `xcrun simctl spawn <UDID> log show`; xcodebuild's log is the runner's (W2797).
 - Find a `Menu` row by its label, leaving out the menu's own button and `sidebar-board` rows (`BoardsUITests.pickerRow`) (W2803, W2816).
 - On an iPad, scroll down the element's own column (`scroll(untilHittable:)`), and call `app.revealSidebar()` before leaving the Agents tab (W2816).
+- Pass a pinned bar to `scroll(untilHittable:clearOf:)`: an element under the bar still counts as hittable, and the tap goes to the bar (Promote on the Duo, W2972); assert each picked card `isSelected` right after its tap.
+- After Back on a phone, wait for the pushed screen's element to go before tapping the screen below; a tap while Back slides opens nothing (`GoalUITests.closeTask`, W2972).
 - Reach a sidebar row at the largest text by dragging the sidebar's column slowly until it can be hit (`sidebarSettingsRow`) (W2816).
+- Bring a far-down element into view by dragging, inside its own scroll view, what is left of it below that scroll view, capped at 60% of its height, until the part of the scroll view the window shows holds it, and assert that; never a fixed count of fixed drags, never the window alone (an iPad form sheet is shorter than the screen) and never the scroll view alone (a phone's sheet reaches below the window) (`testASwitchRowIsTheSwitchAtTheLargestText`, W2972).
 - Wait for a switch with `XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object:)`; tap a `Toggle` at `dx: 0.95` (W2804).
 - After scrolling a `LazyVStack` to its end, take `element(boundBy: query.count - 1)` (W2804).
 
@@ -53,9 +58,10 @@ the stories and measurements behind each line.
 - Give a part a test samples at fixed points `.ignoresSafeArea()` (W2797).
 - Test stacking with `inkBands(x:y:)` in a filled shape (W2796), else `rows`/`columns(where:atLeast:)` with `atLeast` above a stem's height (W2814).
 - When a break passes a drawing test, dump the drawings to PNG before changing the test again (W2814).
-- Stack a control under its text at accessibility sizes with `.labelsHidden()` and `.accessibilityHidden(true)` on the visible label (W2814).
+- Stack a control under its text at accessibility sizes with `.labelsHidden()`; never hide the drawn text alone: make the row the control with `.accessibilityRepresentation` (a switch) or leave the text visible to VoiceOver (a picker) (W2814, W2972).
 - Page through the whole screen in German at the largest text before completing; the audit misses mid-word breaks (W2814).
 - Tell enabled ink from disabled with `darkest(in:)` on one band of rows (W2797).
+- Tell how text broke by splitting its ink rows into lines with gaps of up to 12 rows kept inside a line (an i's dot), then counting the ink rows at a line's last column with `rows(where:in:column:)`: a hyphen is one short bar, an E's end three. Never guess the break point; SwiftUI takes the last soft hyphen that fits. Read only the text's columns (`rows(where:inColumns:)`) when an icon beside it is centred across its lines, or the icon joins the lines into one (`verdictTileHyphenates`, W2972).
 - Draw German with `.environment(\.locale, Locale(identifier: "de"))`; `Drawing` takes no locale.
 - Put drawing tests in `SnapshotTests` or `SharedViewSnapshotTests`, or update `ios.yml` and `mobile/ios/CLAUDE.md` (W2789).
 - Keep `SmokeUITests` to sign in, each tab, a review and no audit; give a new tab a row in its `tabs` list.
@@ -111,6 +117,8 @@ the stories and measurements behind each line.
 - Give a changed assertion a state that can fail it before its break-it (W2810).
 - A fixture can pass for a reason other than the one its test names: the gate's here-document fixture hid its claim line in a quoted string, so the test passed with `strip_heredocs` removed until a bare line was added (W2971).
 - Assert what the model hands the view, never a call the test makes itself (W2810).
+- When a guard's break passes its test because the code below it already gives the same answer, remove the guard rather than write a test for a shortcut: `Hyphenation`'s locale check was redundant, since Core Foundation finds no break point in Japanese (W2972).
+- Prove a row is its control by the element's frame: with `SettingsSwitchRow`'s `.accessibilityRepresentation` removed, the drawn switch kept the row's identifier and label and the test still passed, until it asserted the switch spans the row (W2972).
 - Count asks in `answeringPath:` knowing it runs after `hold:` and the offline check (W2810).
 - Use an eager `VStack` for a list in a tab's scroll view; only the Now, Review and Boards card lists stay lazy (W2810).
 

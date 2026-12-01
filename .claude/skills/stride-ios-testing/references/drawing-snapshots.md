@@ -27,6 +27,38 @@ How the `Drawing` snapshot tests work, their pixel helpers, the suites CI runs, 
   sit side by side, two when they stack. Use it to test a layout that must
   stack at the accessibility sizes; the accessibility audit does not report
   a word broken mid-line (W2796).
+- To tell where a line of text broke, split the title's ink rows into lines
+  (`SnapshotTests.bands`, which keeps a gap of up to 12 rows inside a line,
+  since an i's dot otherwise counts as a line of its own), find a line's
+  last ink column with `columns(where:in:)`, and count the ink rows two
+  columns in from it with `rows(where:in:column:)`: a hyphen is a bar a few
+  rows tall, a letter's stem is not (`settingsTitleHyphenates`, W2972).
+  Do not guess where the break falls from a line's width: the first version
+  expected "Benutzer-" and "definiert" and asserted a wide second line, but
+  the system marks every syllable ("Be-nut-zer-de-fi-niert") and SwiftUI
+  takes the last one that fits, so the second line was "niert", 80 points.
+  Read the marks the code produces before writing the expectation.
+- A verdict tile's check mark sits centred across the name's two lines, so
+  its ink joined them into one band and `verdictTileHyphenates` saw one
+  line. Find the name's first column after the first gap wider than a
+  letter's (more than 5 columns: `reviewPart` draws at one pixel a point,
+  the mark is 8 points from the name, letters 1 or 2 apart), and split only
+  those columns into lines (`rows(where:inColumns:)`, W2972).
+- The first hyphen check took an upper-case E for a hyphen: two columns in
+  from its end an E holds three short bars, about as many rows as a hyphen,
+  centred on the line, so `cardHeadingHyphenates` passed with the heading
+  back to plain `Text`. Require the mark to be one unbroken bar
+  (`bottom - top + 1 == mark.count`) (W2972).
+- The 12-row gap `bands` keeps inside a line suits the largest text. At the
+  normal size a "p"'s tail ends about 4 rows above the next line's "t", so
+  the tile's two lines joined into one band until `verdictTileHyphenates`
+  passed `joiningGapsUpTo: 2`. When a drawing test miscounts lines, draw the
+  view to a PNG (`ImageRenderer` at scale 4 in a scratch test) before
+  changing the view: the tile was already right (W2972).
+- At the normal size the "1 to 10 rows" check let an "n" through: its stem
+  is about 8 rows at one pixel a point, so `verdictTileHyphenates` passed
+  with the name back to plain `Text` ("Acceptan"). Hold the mark to a
+  quarter of its line's height (`mark.count * 4 <= line.count`) (W2972).
 - A row with no filled shape (a `Toggle`, a `DatePicker`, a check beside
   text) is tested with `rows(where:atLeast:)`, which finds the rows holding a
   colour: the switch's orange track starts above the title's ink side by
@@ -42,9 +74,13 @@ How the `Drawing` snapshot tests work, their pixel helpers, the suites CI runs, 
   at that size: at 20 the "B" of "Beginn" passed for the pill at the largest
   text. When a break passes, dump the drawings to PNG before changing the
   test again. Stack such a control under
-  its text at the accessibility sizes with `.labelsHidden()` on the control
-  and `.accessibilityHidden(true)` on the visible copy of its label, so
-  VoiceOver still reads the label on the control. W2814's audit passed
+  its text at the accessibility sizes with `.labelsHidden()` on the control,
+  so VoiceOver still reads the label on the control. Never hide the drawn
+  copy of the label alone: the audit then finds it with no element at some
+  scroll stops (W2972, stride-ios-versions' `audits-other-checks.md`). Make
+  the row the control with `.accessibilityRepresentation`, as
+  `SettingsSwitchRow` does, or leave the drawn label visible to VoiceOver,
+  as `SettingsTimeRow` does. W2814's audit passed
   Settings in German at the largest text while a switch broke
   "zurückgegeben", the check "Benutzerdefiniert" and a time picker
   "Beginn" mid-word: page through the whole screen in screenshots at that

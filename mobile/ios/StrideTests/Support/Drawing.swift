@@ -124,11 +124,37 @@ struct Drawing {
         (0..<height).filter { row in (0..<width).count { matches(pixel(x: $0, y: row)) } >= count }
     }
 
+    /// The rows that hold a pixel `matches` picks within `columns`, from the
+    /// top, such as a tile's name beside a mark centred across its lines
+    /// (W2972).
+    func rows(where matches: ([UInt8]) -> Bool, inColumns columns: Range<Int>) -> [Int] {
+        let clamped = columns.clamped(to: 0..<width)
+
+        return (0..<height).filter { row in clamped.contains { matches(pixel(x: $0, y: row)) } }
+    }
+
     /// The columns that hold at least `count` pixels `matches` picks, from
     /// the left, such as where a time picker's pill starts across a row
     /// (W2814).
     func columns(where matches: ([UInt8]) -> Bool, atLeast count: Int = 1) -> [Int] {
         (0..<width).filter { column in (0..<height).count { matches(pixel(x: column, y: $0)) } >= count }
+    }
+
+    /// The columns that hold a pixel `matches` picks within `rows`, such as
+    /// one line of text, from the left (W2972).
+    func columns(where matches: ([UInt8]) -> Bool, in rows: Range<Int>) -> [Int] {
+        let clamped = rows.clamped(to: 0..<height)
+
+        return (0..<width).filter { column in clamped.contains { matches(pixel(x: column, y: $0)) } }
+    }
+
+    /// The rows within `rows` where the pixel in `column` is one `matches`
+    /// picks, from the top, such as how tall the last mark on a line of text
+    /// is: a hyphen is a short bar, a letter's stem is not (W2972).
+    func rows(where matches: ([UInt8]) -> Bool, in rows: Range<Int>, column: Int) -> [Int] {
+        guard (0..<width).contains(column) else { return [] }
+
+        return rows.clamped(to: 0..<height).filter { matches(pixel(x: column, y: $0)) }
     }
 
     private var greens: [UInt8] {

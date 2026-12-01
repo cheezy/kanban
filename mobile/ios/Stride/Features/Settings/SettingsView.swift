@@ -152,13 +152,13 @@ struct SettingsView: View {
         SettingsGroup(.settingsNotifyMe, identifier: "settings-notify-me") {
             ForEach(Array(NotifyMode.allCases.enumerated()), id: \.offset) { index, mode in
                 if index > 0 { SettingsDivider() }
-                SettingsModeRow(title: Text(mode.title), detail: Text(mode.detail), isSelected: model.isChosen(mode)) {
+                SettingsModeRow(title: mode.title.resolved(in: locale), detail: Text(mode.detail), isSelected: model.isChosen(mode)) {
                     model.choose(mode)
                 }
             }
             if model.showsCustom {
                 SettingsDivider()
-                SettingsModeRow(title: Text(.settingsCustom), detail: Text(.settingsCustomDetail), isSelected: true, choose: nil)
+                SettingsModeRow(title: LocalizedStringResource.settingsCustom.resolved(in: locale), detail: Text(.settingsCustomDetail), isSelected: true, choose: nil)
             }
         }
         .disabled(!model.canChange)
@@ -173,7 +173,7 @@ struct SettingsView: View {
             ForEach(Array(events.enumerated()), id: \.offset) { index, event in
                 if index > 0 { SettingsDivider() }
                 SettingsSwitchRow(
-                    title: Text(event.title),
+                    title: event.title.resolved(in: locale),
                     detail: Text(event.detail),
                     dot: event.dot,
                     isOn: $model.switches[dynamicMember: \.[event]],
@@ -187,7 +187,7 @@ struct SettingsView: View {
     private var quietHours: some View {
         SettingsGroup(identifier: "settings-quiet-hours") {
             SettingsSwitchRow(
-                title: Text(.notifyQuietHours),
+                title: LocalizedStringResource.notifyQuietHours.resolved(in: locale),
                 detail: model.quietHoursDetail(in: locale).map { Text(verbatim: $0) },
                 dot: nil,
                 isOn: $model.quietHoursOn,

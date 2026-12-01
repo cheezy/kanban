@@ -113,12 +113,6 @@ final class DiffUITests: XCTestCase {
     }
 
     @MainActor
-    private func waitFor(_ element: XCUIElement, label: String) -> Bool {
-        let matches = NSPredicate(format: "label == %@", label)
-        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)], timeout: 10) == .completed
-    }
-
-    @MainActor
     private func openFile(locale: String = "en", textSize: String? = nil) -> XCUIApplication {
         let app = launchSignedIn(locale: locale, textSize: textSize)
         openFirstReview(app, locale: locale)

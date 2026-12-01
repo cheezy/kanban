@@ -432,7 +432,7 @@ struct DiffModelTests {
     @Test("the router opens a file with its own model")
     func routerModel() {
         let router = AppRouter(api: FixtureAPI().client)
-        let model = router.diffModel(for: DiffFixtures.target(index: 1))
+        let model = router.diffModel(for: DiffFixtures.target(index: 1), on: .review)
 
         #expect(model.target.index == 1)
         #expect(model.state == .loading)

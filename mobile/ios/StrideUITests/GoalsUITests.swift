@@ -71,7 +71,7 @@ final class GoalsUITests: XCTestCase {
             XCTAssertTrue(filter(app, "Open").isSelected, "the filter changed")
             return
         }
-        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        let back = app.backButton()
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to the goals")
         back.tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-rows"].waitForExistence(timeout: 10), "Back did not return to the goals")

@@ -184,8 +184,9 @@ extension XCUIApplication {
 extension XCUIAccessibilityAuditIssue {
     /// A contrast issue on an element scrolled under the tab bar (or, on
     /// iOS 26, within `tabBarEdgeReach` above it), under the
-    /// navigation bar, under a pinned bottom bar or past the top edge, where iOS fades the content on
-    /// purpose: the element reaches under either bar or above the screen, or
+    /// navigation bar, under a pinned bottom bar or past the screen's top or
+    /// bottom edge (`isCutByScreenEdge`), where iOS fades the content on
+    /// purpose: the element reaches under either bar or off the screen, or
     /// it is a Now card that cannot be hit because the bars cover it. The same
     /// element passes once it is scrolled into view. A review heading faded
     /// under the navigation bar failed this way at the largest text (W2796).
@@ -196,7 +197,7 @@ extension XCUIAccessibilityAuditIssue {
         let app = XCUIApplication()
         let frame = element.frame
         let tabBar = app.tabBars.firstMatch
-        if frame.minY < 0 || (tabBar.exists && frame.maxY > tabBar.frame.minY - Self.tabBarEdgeReach) { return true }
+        if isCutByScreenEdge || (tabBar.exists && frame.maxY > tabBar.frame.minY - Self.tabBarEdgeReach) { return true }
         // A review's files heading half under the review's pinned buttons
         // failed in dark (W2797). The bar's own buttons are still audited:
         // they are told apart by being inside the bar, not by their place,
@@ -229,6 +230,43 @@ extension XCUIAccessibilityAuditIssue {
             return list.exists && list.frame.intersects(frame)
         }
     }
+
+    /// A contrast issue on an element the window's top or bottom edge cuts,
+    /// where it is half drawn and faded under the status bar or the home
+    /// indicator. The iPhone Duo's outer display has no tab bar along its
+    /// bottom to cover the end of a screen (W2972): at 466 by 678 points the
+    /// audit failed a Now card's Reply button, the Goals list's "1 wartet
+    /// auf Sie", the read-only task's "Older comments are on the web" and the
+    /// offline Settings sheet's last switch, each with its top a few points
+    /// above the bottom edge and the rest below it, and the Request changes
+    /// sheet's German largest text a review pill of the screen behind the
+    /// sheet, all but its last ten points above the top edge. Text that ends
+    /// in the strip the home indicator is drawn over counts too: the offline
+    /// Settings sheet's "A target you own is at risk or missed its date"
+    /// ended a point above the Duo's bottom edge with the indicator across
+    /// its last line. Each is audited wholly on the screen once scrolled to,
+    /// by the same test or another. The strip is excused only in a window
+    /// the size of the Duo's outer display, the one window with no tab bar
+    /// over it that the evidence comes from: on every other phone a tab bar
+    /// or a pinned bar covers the strip, and text ending there is audited.
+    @MainActor
+    var isCutByScreenEdge: Bool {
+        guard auditType == .contrast, let element, element.exists else { return false }
+
+        let frame = element.frame
+        let window = XCUIApplication().windows.firstMatch.frame
+        let reach = window.size == Self.duoOuterDisplay ? Self.homeIndicatorReach : 0
+        return frame.minY < window.minY || frame.maxY > window.maxY - reach
+    }
+
+    /// The height of the strip along a phone's bottom edge that the home
+    /// indicator is drawn over, the bottom safe-area inset of a Face ID
+    /// iPhone.
+    static let homeIndicatorReach: CGFloat = 34
+
+    /// The iPhone Duo's outer display in points, which does not turn: the
+    /// only window whose home indicator strip `isCutByScreenEdge` excuses.
+    static let duoOuterDisplay = CGSize(width: 466, height: 678)
 
     /// A contrast issue on a sheet's content scrolled past the sheet's edge.
     /// On an iPad a form sheet is shorter than the screen, and at the largest
@@ -571,13 +609,19 @@ extension XCUIAccessibilityAuditIssue {
     /// whole word showed with room to spare, and it still failed it with the
     /// segments' label and count stacked, with no line limit and no scale
     /// factor, and with the weight passed in the font; at the regular weight
-    /// it passed, and iOS 26 and 27 pass it at the medium weight (W2797).
-    /// Only before iOS 26 and only on that label; its count and the rest of
-    /// the screen are still audited.
+    /// it passed, and iOS 26 and 27 pass it at the medium weight on the
+    /// iPhones and the iPad (W2797). The iOS 27.2 iPhone Duo's outer display
+    /// failed it too, with "Prüfungen 1" whole on its line of the stacked
+    /// bar in the run's screenshot (W2972), so from iOS 26 it applies only in
+    /// a window the outer display's size: an audit excuse stays scoped to the
+    /// devices whose runs proved it. Only that issue and only that label; its
+    /// count and the rest of the screen are still audited.
     @MainActor
-    var isNowFilterLabelClippedBeforeIOS26: Bool {
-        guard #unavailable(iOS 26) else { return false }
+    var isNowFilterLabelClipped: Bool {
         guard auditType == .textClipped, let element, element.exists else { return false }
+        if #available(iOS 26, *), XCUIApplication().windows.firstMatch.frame.size != Self.duoOuterDisplay {
+            return false
+        }
 
         return element.identifier == "now-filter-label"
     }

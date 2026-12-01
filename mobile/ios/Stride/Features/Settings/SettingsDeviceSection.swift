@@ -17,7 +17,7 @@ struct SettingsDeviceSection: View {
         SettingsGroup(.settingsThisDevice, identifier: "settings-this-device") {
             if let account {
                 SettingsRowText(
-                    title: Text(verbatim: account.deviceName),
+                    title: account.deviceName,
                     detail: Text(verbatim: account.signedInLine(in: locale, zone: timeZone))
                 )
                 .padding(.horizontal, 16)

@@ -7,6 +7,15 @@ The tab bar, the iPad sidebar and the split views: how XCUI sees them and the Sw
 - On an iPad `app.navigationBars.buttons.firstMatch` can be the sidebar
   toggle, not Back. Match the back button by `identifier == 'BackButton'` or
   its label (W2796).
+- On the iPhone Duo's outer display (iOS 27.2) a pushed screen keeps its
+  `NavigationBar` along the top, with the title, but draws the back button
+  in the right-edge column above the tabs, a 38-point `BackButton` inside a
+  `Toolbar` element, not inside the bar. Seven tests that waited for
+  `navigationBars.buttons.matching(identifier: "BackButton")` failed with
+  "no way back" (the xcresult's UI hierarchy showed where it was). `XCUIApplication.backButton(previous:)`
+  in `StubSignIn.swift` looks for `BackButton` among all the app's buttons
+  from iOS 26, and keeps the label match inside `navigationBars` for iOS 17
+  and 18 (W2972).
 - The iPad (A16) shows the split view's sidebar upright and on its side, and
   iOS 27's audit fails the contrast of one sidebar row title or another from
   run to run (the Now row with its count on its side, the Review row upright),
@@ -91,3 +100,20 @@ The tab bar, the iPad sidebar and the split views: how XCUI sees them and the Sw
   title's identifier. So the iPad's board rows failed contrast as
   `sidebar-board`, which `isOnSidebarRow` now names. Read the `AUDIT-ISSUE`
   line's `id` and `type` (9 is a button) before writing a filter (W2816).
+- On iOS 27.2 the iPhone Duo's outer display (466 by 678 points, compact)
+  draws the `TabView` as a column of icon-only buttons down the right edge, at
+  about x 394 to 442, beside the status bar, which is on the right too. There
+  is no `tabBars` element, so `app.tabBars.buttons` finds nothing and every
+  test that opened a tab failed with "no Agents tab". Each button's identifier
+  is its SF Symbol, its label the tab's name, with the badge in its value.
+  `tabControl` falls back, where there is no tab bar, to the button whose
+  identifier is one of the tabs' symbols and whose label starts with the
+  name: the label alone also matches the Now filter's "Reviews" and the Boards
+  column chips (W2972).
+- Unfolding the Duo, like turning an iPad in a narrow window, swaps the tab bar
+  for the sidebar, and SwiftUI builds every screen under the switch again, so
+  a model made in a view's `@State` starts afresh. The review screen lost a
+  Request changes draft and the file screen went back to the file it opened
+  on. The router now keeps those models in `ScreenModels` by tab and route
+  while the route is on its tab's stack, and `paths`' `didSet` drops the rest
+  (W2972).

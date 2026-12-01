@@ -134,12 +134,12 @@ struct AppShell: View {
             // Keyed by the task, so Next, which replaces this route with
             // another review at the same depth, gets a new model rather than
             // keeping this one's state.
-            ReviewView(model: router.reviewModel(for: taskID)) {
+            ReviewView(model: router.reviewModel(for: taskID, on: tab)) {
                 router.openNextReview(after: taskID, on: tab)
             }
             .id(taskID)
         case .reviewFile(let target):
-            DiffView(model: router.diffModel(for: target))
+            DiffView(model: router.diffModel(for: target, on: tab))
         case .task(let target):
             // Keyed by the target, so another task at the same depth gets a
             // new model.

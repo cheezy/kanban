@@ -93,3 +93,39 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   artboard's as-built note lists them.
 - The Sign in and Update required screens still use system colours and fonts;
   move a screen to the tokens when a task next changes it.
+- On the iPhone Duo's outer display the Settings sheet is narrower than on an
+  iPhone, since the tab column takes the right edge, and at the largest German
+  text "Aufgabe zurückgegeben" broke mid-word as "zurückgegebe n" beside the
+  event's status dot, though the switch already went under the text (W2814).
+  `SettingsSwitchRow` now puts the dot above the text too at the accessibility
+  sizes (an `AnyLayout` of a `VStackLayout`), so the text has the row's whole
+  width; `SnapshotTests.settingsSwitchDotStacks` draws it. The audit reported
+  only "Potentially inaccessible text" with no element, so read the
+  screenshot (W2972).
+- Paging all of German Settings there at the largest text found two more
+  breaks with no hyphen: "Benutzerdefinie" and "rt" in the Custom row, whose
+  check already went above the text, and "Einstellunge" and "n" beside a link
+  row's arrow. A word wider than the whole line cannot be fixed by stacking.
+  A scratch `ImageRenderer` probe drew the word in six ways: SwiftUI
+  hyphenated it ("Benutzer-definiert") in the system font, with or without
+  `tracking`, and never in Geist, through `Font.custom`, a `UIFont` or
+  `typesettingLanguage`, nor in the system's monospaced design; a soft hyphen
+  (U+00AD) broke Geist with a hyphen. `HyphenatingText` (shared view) puts
+  soft hyphens, at the points `CFStringGetHyphenationLocationBeforeIndex`
+  gives for the locale, only into words wider than its measured width, so a
+  word that fits still moves whole to the next line, and keeps the plain text
+  as its VoiceOver label. `SettingsRowText` and `SettingsLinkRow` show their
+  titles through it; `SnapshotTests.settingsTitleHyphenates` and
+  `HyphenationTests` test it (W2972).
+- The same check found "AKZEPTANZKRITE" and "RIEN" in the upper-case card
+  section headings on the Duo's outer display, and "Acceptan" and "ce" in a
+  half-open Duo's verdict tile at the normal text size (D487, fixed in
+  W2972). `CardSection` shows its heading and `ReviewVerdictTile` its name
+  through `HyphenatingText`. The label style draws capitals, so
+  `width(of:at:)` measures the upper-cased word ("Straße" is measured as
+  "STRASSE"). The tile's name uses `fillsWidth: false`, so the "4/4" count
+  sits right after it rather than at the tile's end; a word too wide still
+  fills the line it overruns, so the width it reports is that line's and the
+  marks settle. `cardHeadingHyphenates`, `verdictTileHyphenates`,
+  `verdictTileCountFollowsName` and `upperCaseStyleMeasuresCapitals` test
+  it. The tile layout on the artboard is unchanged.

@@ -2,13 +2,14 @@ import SwiftUI
 
 /// The zone quiet hours follow, which opens the Time zone list.
 struct SettingsZoneRow: View {
+    @Environment(\.locale) private var locale
     let zoneName: String
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             HStack(spacing: 8) {
-                SettingsRowText(title: Text(.settingsTimeZone), detail: Text(verbatim: zoneName))
+                SettingsRowText(title: LocalizedStringResource.settingsTimeZone.resolved(in: locale), detail: Text(verbatim: zoneName))
                 Image(systemName: "chevron.right")
                     .foregroundStyle(ColorToken.ink3.color)
                     .accessibilityHidden(true)

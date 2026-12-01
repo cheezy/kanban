@@ -79,6 +79,8 @@ stories behind each line.
 - Never give a row button that can be disabled `.buttonStyle(.plain)`; use a style that never fades and draw the disabled text in `ink-3` through `@Environment(\.isEnabled)` (W2814)
 - Audit a screen's disabled state through a stub that reaches it, in both appearances (W2814)
 - Put tiles one to a row at the accessibility sizes, and read German by eye: the audit misses words broken mid-word (W2800, W2807)
+- Show a title that can hold a word wider than its line through `HyphenatingText`: SwiftUI hyphenates only the system font, never Geist, so such a word breaks mid-word with no hyphen, even alone on its line, as card section headings and the verdict tile's name do. Give it `fillsWidth: false` where something follows the text, such as the tile's count, and measure an upper-case style in capitals, which run wider (`StrideTextStyle.width(of:at:)`) (W2972).
+- At the accessibility sizes stack a row's dot or icon above its text, not only its control: German broke mid-word beside a Settings dot on the iPhone Duo's narrower outer display (W2972)
 - Draw a target's risk box only from the structured `risk` data, never from text (W2808)
 - Stop a widget's Dynamic Type at `.xxLarge` and let it drop content through `ViewThatFits` at large sizes, since the audit never reads a widget (W2815)
 - Move the Sign in and Update required screens to the tokens when a task next changes them

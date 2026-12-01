@@ -168,16 +168,24 @@ final class GoalUITests: XCTestCase {
 
     @MainActor
     private func back(_ app: XCUIApplication) {
-        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        // Before iOS 26 Back is named by the goal's bar title, "G88".
+        let back = app.backButton(previous: "G88")
         XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to the goal")
         back.tap()
     }
 
     /// Leaves a task opened from the goal: Back on a phone, where it is
-    /// pushed, or Close on an iPad, where it is a sheet over the goal.
+    /// pushed, or Close on an iPad, where it is a sheet over the goal. On a
+    /// phone it waits for the task to go: the goal's identifier shows while
+    /// Back still slides, and on the iPhone Duo a tap on the next row then
+    /// opened nothing (W2972).
     @MainActor
     private func closeTask(_ app: XCUIApplication) {
-        guard app.isPad else { return back(app) }
+        guard app.isPad else {
+            back(app)
+            XCTAssertTrue(app.staticTexts["task-name"].waitForNonExistence(timeout: 10), "Back did not close the task")
+            return
+        }
 
         let close = app.buttons["task-sheet-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5), "the task is not a sheet with Close")
