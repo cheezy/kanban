@@ -2,7 +2,7 @@
 title: 'My AI Development Environment'
 date: '2026-02-13T07:26:00-05:00'
 draft: false
-tags: ["AI", "Agile", "Continuous Delivery", "elixir"]
+tags: ["AI", "Agile", "Continuous Delivery", "Elixir"]
 author: cheezy
 slug: 'my-dev-environment'
 description: "Many people who say AI writes bad code use the wrong tools, or tools left unconfigured. I describe my AI development environment and how I set it up and use it."
