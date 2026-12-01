@@ -66,5 +66,101 @@ defmodule Mix.Ios.RecordTest do
                "commit 0123456789ab with uncommitted changes fedcba987654, Xcode 27.2, " <>
                  "iPhone 17 (iOS 26.5), StrideUITests/SmokeUITests and StrideKitTests, passed 0"
     end
+
+    test "names the xcodebuild arguments, so a narrowed run is not the whole scheme" do
+      record = %Record{
+        commit: "0123456789ab",
+        changes: nil,
+        xcode: "Xcode 27.2",
+        device: "iPhone 17 (iOS 27.2)",
+        tests: [],
+        extra: ["-only-testing:StrideTests", "-quiet"]
+      }
+
+      assert Record.line(record, 3, 0, @at) =~
+               "iPhone 17 (iOS 27.2), the whole scheme with xcodebuild arguments " <>
+                 "-only-testing:StrideTests -quiet, passed 3"
+
+      assert Record.line(%{record | tests: ["StrideTests"], extra: ["-quiet"]}, 3, 0, @at) =~
+               ", StrideTests with xcodebuild arguments -quiet, passed 3"
+    end
+  end
+
+  describe "whole_scheme_on_iphone/3" do
+    @iphone "iOS test record: commit 0123456789ab, Xcode 27.2 (17C52), iPhone 18 Pro (iOS 27.2), " <>
+              "the whole scheme, passed 997 in Swift Testing and 80 in XCTest, 2026-12-01T12:00:00Z"
+    @changed String.replace(
+               @iphone,
+               "0123456789ab,",
+               "0123456789ab with uncommitted changes fedcba987654,"
+             )
+
+    test "finds a whole-scheme pass on an iPhone for the commit and its changes" do
+      assert Record.whole_scheme_on_iphone(["x", @iphone], "0123456789ab", nil) == @iphone
+      assert Record.whole_scheme_on_iphone([@changed], "0123456789ab", "fedcba987654") == @changed
+    end
+
+    test "finds nothing for other code" do
+      assert Record.whole_scheme_on_iphone([@iphone], "0123456789aa", nil) == nil
+      assert Record.whole_scheme_on_iphone([@iphone], "0123456789ab", "fedcba987654") == nil
+      assert Record.whole_scheme_on_iphone([@changed], "0123456789ab", nil) == nil
+      assert Record.whole_scheme_on_iphone([@changed], "0123456789ab", "fedcba987655") == nil
+    end
+
+    test "finds nothing for an iPad, named tests or xcodebuild arguments" do
+      ipad = String.replace(@iphone, "iPhone 18 Pro", "iPad (A16)")
+      named = String.replace(@iphone, "the whole scheme", "StrideTests")
+
+      narrowed =
+        String.replace(
+          @iphone,
+          "the whole scheme",
+          "the whole scheme with xcodebuild arguments -quiet"
+        )
+
+      assert Record.whole_scheme_on_iphone([ipad, named, narrowed], "0123456789ab", nil) == nil
+    end
+  end
+
+  describe "lines/1" do
+    @describetag :tmp_dir
+
+    test "reads the record's lines, or none when there is no record", %{tmp_dir: dir} do
+      assert Record.lines(root: dir) == []
+
+      path = Path.join(dir, "mobile/ios/build/ios.test.record")
+      path |> Path.dirname() |> File.mkdir_p!()
+      File.write!(path, "one\ntwo\n")
+      assert Record.lines(root: dir) == ["one", "two"]
+    end
+  end
+
+  describe "tree/1" do
+    @describetag :tmp_dir
+
+    test "names the commit and fingerprints the diff with the untracked files' contents",
+         %{tmp_dir: dir} do
+      git = """
+      case "$1" in
+        rev-parse) echo 0123456789ab ;;
+        diff) echo "+changed" ;;
+        ls-files) echo New.swift ;;
+      esac
+      """
+
+      opts = Kanban.IosTools.stub_tools!(dir, %{"git" => git})
+      dir |> Path.join("New.swift") |> File.write!("let a = 1\n")
+      {"0123456789ab", first} = Record.tree(opts)
+      assert first =~ ~r/^[0-9a-f]{12}$/
+      assert Record.tree(opts) == {"0123456789ab", first}
+
+      dir |> Path.join("New.swift") |> File.write!("let a = 2\n")
+      {"0123456789ab", second} = Record.tree(opts)
+      refute second == first
+    end
+
+    test "is unknown without git", %{tmp_dir: dir} do
+      assert dir |> Kanban.IosTools.stub_tools!() |> Record.tree() == {"unknown", nil}
+    end
   end
 end

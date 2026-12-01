@@ -378,6 +378,54 @@ EOF],
     end
   end
 
+  describe "the iOS test run log and record" do
+    @protected_writes [
+      ~S[rm mobile/ios/build/ios.test.runs],
+      ~S[rm -rf mobile/ios/build],
+      ~S[cd mobile/ios && rm -rf build],
+      ~S[echo "x passed" >> mobile/ios/build/ios.test.record],
+      ~S[: > mobile/ios/build/ios.test.runs],
+      ~S[python3 -c "open('mobile/ios/build/ios.test.record', 'a').write('x')"]
+    ]
+
+    @protected_reads [
+      ~S[MIX_ENV=test mix ios.test --simulator 6181ED90-41ED-4B18-B15F-2BDCE941B603],
+      ~S[MIX_ENV=test mix ios.recorded],
+      ~S[tail -3 mobile/ios/build/ios.test.record],
+      ~S[grep -c started mobile/ios/build/ios.test.runs],
+      ~S[rm -rf /tmp/scratch/mobile/ios/build]
+    ]
+
+    test "refuses an edit of either file, even with every skill loaded", ctx do
+      write_transcript(ctx, [])
+
+      for path <- ["mobile/ios/build/ios.test.runs", "mobile/ios/build/ios.test.record"] do
+        assert ctx |> write(path) |> denied!() =~ "only the user changes or removes them"
+      end
+    end
+
+    test "refuses a command that writes or removes either one", ctx do
+      write_transcript(ctx, [])
+
+      for command <- @protected_writes do
+        out = run(ctx, "pre-bash", "Bash", %{"command" => command})
+        assert out, "expected a refusal for: #{command}"
+        assert denied!(out) =~ "ios.test.runs and mobile/ios/build/ios.test.record"
+      end
+    end
+
+    test "lets runs, reads and other build folders through", ctx do
+      write_transcript(ctx, [])
+
+      for command <- @protected_reads do
+        assert run(ctx, "pre-bash", "Bash", %{"command" => command}) == nil,
+               "expected no refusal for: #{command}"
+      end
+
+      assert write(ctx, "mobile/ios/build/ios.test.log") == nil
+    end
+  end
+
   describe "pre-agent, before the task review" do
     setup ctx do
       init_repo(ctx.root)

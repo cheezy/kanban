@@ -22,7 +22,7 @@ tests are therefore split by what gives the same answer everywhere:
 | Where | When | What runs | Blocks |
 |---|---|---|---|
 | `ios.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build for iPhone and iPad, Swift Testing, the drawing suites and `SmokeUITests` | the pull request |
-| `mix ios.test` in `after_doing` | each Stride task, before its commit | the whole `Stride` scheme on this Mac, every UI suite with its audits | the task's completion |
+| `mix ios.test`, checked by `mix ios.recorded` in `after_doing` | each Stride task, before its completion | the whole `Stride` scheme on an iPhone on this Mac, every UI suite with its audits | the task's completion |
 | `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with its audits, in `UI_TEST_SHARDS` shards per device | nothing: a red run is a report to look into |
 
 [SmokeUITests](../mobile/ios/StrideUITests/SmokeUITests.swift) signs in with
@@ -40,12 +40,28 @@ iOS test record: commit 0123456789ab with uncommitted changes fedcba987654, Xcod
 ```
 
 The commit is `HEAD` when the run began, and the fingerprint is the first 12
-hex digits of the SHA-256 of `git diff HEAD` and the untracked files' names,
-so it names the exact tree the tests ran on. The line is also appended to
-`mobile/ios/build/ios.test.record`, which git ignores. In the iOS hook set the
-`after_doing` result carries the line to the task's completion, so a reviewer
-can see that the full suite passed on the change, on which Xcode and which
-simulator. `Mix.Ios.Record` builds it.
+hex digits of the SHA-256 of `git diff HEAD` and the untracked files' names
+and contents, so it names the exact tree the tests ran on. Arguments passed on
+to `xcodebuild` after `--` are named too (`the whole scheme with xcodebuild
+arguments ...`), so a narrowed run never reads as the whole scheme. The line is
+also appended to `mobile/ios/build/ios.test.record`, which git ignores.
+`Mix.Ios.Record` builds it.
+
+The whole suite takes longer than Claude Code's 900-second hook limit, and a
+killed hook does not block the completion it guards: on W2797 and W2817 a task
+went to Done untested and uncommitted. So the iOS `after_doing` no longer runs
+the suite. It runs `mix ios.recorded`, which passes only when the record holds
+a passing run of the whole scheme, with no `xcodebuild` arguments, on an
+iPhone, for the commit and changes as they are now, and prints that line, so
+the `after_doing` result still carries it to the task's completion. Run
+`MIX_ENV=test mix ios.test --simulator <iPhone UDID>` yourself, in the
+background, on the finished code, and send the completion after it passes.
+
+`mix ios.test` also refuses a run that would repeat one already made: the same
+code on the same simulator, with the same tests and arguments, after a pass or
+a failure, or after two runs that ended without a result. It logs each run in
+`mobile/ios/build/ios.test.runs` (`Mix.Ios.Runs`). The skill gate refuses an
+agent's edit or removal of the record and the log; only the user clears them.
 
 ## What a run does
 

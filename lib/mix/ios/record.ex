@@ -11,8 +11,12 @@ defmodule Mix.Ios.Record do
   the change and where.
 
   A change is named by a fingerprint: the first 12 hex digits of the SHA-256 of
-  `git diff HEAD` and the names of the untracked files. Without git the commit
-  reads `unknown`.
+  `git diff HEAD` and the names and contents of the untracked files. Without git
+  the commit reads `unknown`.
+
+  `mix ios.recorded` reads the file back: the iOS `after_doing` hook passes only
+  when a line records a passing run of the whole scheme on an iPhone for the
+  commit and changes as they are now.
   """
 
   alias Mix.Ios
@@ -21,22 +25,24 @@ defmodule Mix.Ios.Record do
   @file_path "mobile/ios/build/ios.test.record"
 
   @enforce_keys [:commit, :changes, :xcode, :device, :tests]
-  defstruct @enforce_keys
+  defstruct @enforce_keys ++ [extra: []]
 
   @type t :: %__MODULE__{
           commit: String.t(),
           changes: String.t() | nil,
           xcode: String.t(),
           device: String.t(),
-          tests: [String.t()]
+          tests: [String.t()],
+          extra: [String.t()]
         }
 
   @doc """
   What is about to be tested, read before the run so the record names the
-  tree the tests ran on. `only` is the tests named, `[]` for the whole scheme.
+  tree the tests ran on. `only` is the tests named, `[]` for the whole scheme,
+  and `extra` the arguments passed on to `xcodebuild`.
   """
-  @spec collect(Simulator.t(), [String.t()], keyword()) :: t()
-  def collect(simulator, only, opts) do
+  @spec collect(Simulator.t(), [String.t()], [String.t()], keyword()) :: t()
+  def collect(simulator, only, extra, opts) do
     {commit, changes} = tree(opts)
 
     %__MODULE__{
@@ -44,7 +50,8 @@ defmodule Mix.Ios.Record do
       changes: changes,
       xcode: xcode(opts),
       device: Simulator.label(simulator),
-      tests: only
+      tests: only,
+      extra: extra
     }
   end
 
@@ -52,7 +59,7 @@ defmodule Mix.Ios.Record do
   @spec line(t(), non_neg_integer(), non_neg_integer(), DateTime.t()) :: String.t()
   def line(%__MODULE__{} = record, swift_tests, xctests, at) do
     "iOS test record: commit #{record.commit}#{changes(record.changes)}, " <>
-      "#{record.xcode}, #{record.device}, #{tests(record.tests)}, " <>
+      "#{record.xcode}, #{record.device}, #{tests(record.tests, record.extra)}, " <>
       "passed #{swift_tests} in Swift Testing and #{xctests} in XCTest, " <>
       (at |> DateTime.truncate(:second) |> DateTime.to_iso8601())
   end
@@ -96,13 +103,59 @@ defmodule Mix.Ios.Record do
     |> binary_part(0, 12)
   end
 
-  defp tree(opts) do
+  @doc """
+  The commit and the fingerprint of the uncommitted changes in the checkout as
+  it is now, or `{"unknown", nil}` without git.
+  """
+  @spec tree(keyword()) :: {String.t(), String.t() | nil}
+  def tree(opts) do
     with {:ok, head} <- git(["rev-parse", "--short=12", "HEAD"], opts),
          {:ok, diff} <- git(["diff", "HEAD", "--binary", "--no-color", "--no-ext-diff"], opts),
          {:ok, untracked} <- git(["ls-files", "--others", "--exclude-standard"], opts) do
-      {String.trim(head), fingerprint(diff, untracked)}
+      {String.trim(head), fingerprint(diff, with_contents(untracked, opts))}
     else
       :error -> {"unknown", nil}
+    end
+  end
+
+  @doc """
+  The line in `lines` that records a passing run of the whole scheme, with no
+  `xcodebuild` arguments, on an iPhone, for `commit` and `changes`, or `nil`.
+  """
+  @spec whole_scheme_on_iphone([String.t()], String.t(), String.t() | nil) :: String.t() | nil
+  def whole_scheme_on_iphone(lines, commit, changes) do
+    Enum.find(lines, &(whole_scheme_on_iphone?(&1) and records_tree?(&1, commit, changes)))
+  end
+
+  @doc "The lines of `mobile/ios/build/ios.test.record`, `[]` when there is none."
+  @spec lines(keyword()) :: [String.t()]
+  def lines(opts) do
+    case opts |> Ios.root() |> Path.join(@file_path) |> File.read() do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, _} -> []
+    end
+  end
+
+  defp whole_scheme_on_iphone?(line),
+    do: line =~ ~r/^iOS test record: [^,]+, [^,]+, iPhone [^,]+, the whole scheme, passed /
+
+  defp records_tree?(line, commit, changes),
+    do: String.starts_with?(line, "iOS test record: commit #{commit}#{changes(changes)}, ")
+
+  # Each untracked file's name and the SHA-256 of its contents, so an edit to a
+  # new file is a new change.
+  defp with_contents(untracked, opts) do
+    root = Ios.root(opts)
+
+    untracked
+    |> String.split("\n", trim: true)
+    |> Enum.map_join("\n", &[&1, 0, contents_hash(Path.join(root, &1))])
+  end
+
+  defp contents_hash(path) do
+    case File.read(path) do
+      {:ok, contents} -> :sha256 |> :crypto.hash(contents) |> Base.encode16(case: :lower)
+      {:error, _} -> ""
     end
   end
 
@@ -125,6 +178,9 @@ defmodule Mix.Ios.Record do
   defp changes(nil), do: ""
   defp changes(fingerprint), do: " with uncommitted changes #{fingerprint}"
 
-  defp tests([]), do: "the whole scheme"
-  defp tests(only), do: Enum.join(only, " and ")
+  defp tests([], []), do: "the whole scheme"
+  defp tests(only, []), do: Enum.join(only, " and ")
+
+  defp tests(only, extra),
+    do: "#{tests(only, [])} with xcodebuild arguments #{Enum.join(extra, " ")}"
 end

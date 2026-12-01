@@ -143,6 +143,17 @@ the exempt `docs/README.md` was refused because a `mix test` of three test
 files was chained after it with `&&` (W2971). Run the tests as a call of
 their own.
 
+### The iOS test record and run log
+
+`mobile/ios/build/ios.test.record` (the passing runs of `mix ios.test`) and
+`mobile/ios/build/ios.test.runs` (every run, which `mix ios.test` reads to
+refuse a repeat) are refused to every `Edit`, `Write` and `Bash` write,
+whatever skills are loaded, and so is removing `mobile/ios/build` with them:
+the iOS `after_doing` hook trusts the record, and the repeat refusal trusts
+the log ([iOS CI](ios-ci.md#the-local-gates-record)). Only the user changes or
+clears them. A script that writes another file but names either path is
+refused too, as above; edit that file with the `Edit` tool (W2817).
+
 ## The review gate
 
 A dispatch of `stride:task-reviewer` is refused until both of these hold:

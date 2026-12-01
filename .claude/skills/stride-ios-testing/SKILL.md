@@ -24,6 +24,10 @@ the stories and measurements behind each line.
 - Boot with `xcrun simctl bootstatus <UDID> -b` before a run; a hang on "Invalid connectionUUID" is a CoreSimulator boot hang.
 - Keep test simulators booted between suites and after the task; keep `simctl shutdown` out of every script, break-its included (W2802).
 - Run tests on one device at a time, and one run per device: start the next only after the last run's task notification. Swift Testing's "Test run with N tests" line ends only the unit half; the UI tests follow, and a second run's install kills their app ("Lost connection to the application") (W2972).
+- Fix on the iPhone 18 Pro, even an iPad-only failure: reproduce it on the iPad once, fix it on the iPhone where it shows, and keep the iPad for one pass at the end. W2817 spent 14 runs of 4 to 7 minutes on the iPad (W2817).
+- Fix every failure a run shows before the next run; `mix ios.test` refuses a run with no change since a pass or a failure on that simulator (W2817).
+- After two failed runs of one test, stop and read its xcresult screenshots and `AUDIT-ISSUE` lines before a third: W2817's flick test failed four runs and its web-button test five, one guess per run (W2817).
+- After the last change, run no changed-suite check: the one run left is the whole scheme on the iPhone, whose record `after_doing` checks with `mix ios.recorded`. Only a change aimed at the iPad gets its own iPad pass first. W2817's runs 20 to 26 repeated what `after_doing` ran next (W2817).
 - When a verification step names an iPhone 16, use the approved iPhone 17 and iPad (A16) and say so in the completion notes.
 - Check every changed screen on iPad and iPhone: upright and on its side, light and dark, largest text, German, narrow split view; check scrolling on a phone.
 - At the largest German text, scroll to Anmelden before tapping it, and check the first tap after a launch took (W2802).
@@ -41,13 +45,14 @@ the stories and measurements behind each line.
 - Measure a representable pan's swipe from touch-down (`touch.location(in: nil)`), never from `translation(in:)` (W2812).
 - Never return true from `shouldRecognizeSimultaneouslyWith` for every recognizer; break-check each delegate method you add (W2797).
 - Test a flick with `press(forDuration: 0, thenDragTo:, withVelocity: XCUIGestureVelocity(5000), thenHoldForDuration: 0)` and measure how far a header moved (W2797).
+- Check that a gesture starts on an element with a point in the window's frame, never `XCUICoordinate.screenPoint`: it stays in the upright screen's coordinates while an iPad lies on its side, so the code under the flick failed `frame.contains` (W2817).
 - Debug a recognizer with `NSLog` in a scratch copy, read through `xcrun simctl spawn <UDID> log show`; xcodebuild's log is the runner's (W2797).
 - Find a `Menu` row by its label, leaving out the menu's own button and `sidebar-board` rows (`BoardsUITests.pickerRow`) (W2803, W2816).
 - On an iPad, scroll down the element's own column (`scroll(untilHittable:)`), and call `app.revealSidebar()` before leaving the Agents tab (W2816).
 - Pass a pinned bar to `scroll(untilHittable:clearOf:)`: an element under the bar still counts as hittable, and the tap goes to the bar (Promote on the Duo, W2972); assert each picked card `isSelected` right after its tap.
 - After Back on a phone, wait for the pushed screen's element to go before tapping the screen below; a tap while Back slides opens nothing (`GoalUITests.closeTask`, W2972).
 - Reach a sidebar row at the largest text by dragging the sidebar's column slowly until it can be hit (`sidebarSettingsRow`) (W2816).
-- Bring a far-down element into view by dragging, inside its own scroll view, what is left of it below that scroll view, capped at 60% of its height, until the part of the scroll view the window shows holds it, and assert that; never a fixed count of fixed drags, never the window alone (an iPad form sheet is shorter than the screen) and never the scroll view alone (a phone's sheet reaches below the window) (`testASwitchRowIsTheSwitchAtTheLargestText`, W2972).
+- Bring a far-down element into view by dragging, inside its own scroll view, what is left of it below that scroll view, plus 44 points, since a drag of a few points never scrolls (W2817), capped at 60% of its height, until the part of the scroll view the window shows holds it, and assert that; never a fixed count of fixed drags, never the window alone (an iPad form sheet is shorter than the screen) and never the scroll view alone (a phone's sheet reaches below the window) (`testASwitchRowIsTheSwitchAtTheLargestText`, W2972).
 - Wait for a switch with `XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object:)`; tap a `Toggle` at `dx: 0.95` (W2804).
 - After scrolling a `LazyVStack` to its end, take `element(boundBy: query.count - 1)` (W2804).
 

@@ -7,9 +7,11 @@ How the iOS hook mode runs, what the Elixir checks cost, and how earlier tasks l
 - `./ios_dev.sh` switches the Stride hooks to the iOS set and `./stride_dev.sh`
   switches back. In iOS mode `.stride.md` shows as modified; that is expected,
   so never commit or "fix" it.
-- In iOS mode `after_doing` runs `MIX_ENV=test mix ios.test` on the iPhone
-  simulator, then `bash test/ios_elixir_checks.sh`, then the task commit. It
-  tests no iPad: run the iPad yourself before completing.
+- In iOS mode `after_doing` runs `MIX_ENV=test mix ios.recorded`, which passes
+  only when `mix ios.test` already passed the whole scheme on an iPhone for the
+  code as it is now, then `bash test/ios_elixir_checks.sh`, then the task
+  commit (W2817; before, it ran `mix ios.test` itself and overran the hook
+  limit). It tests no iPad: run the iPad yourself before completing.
 - `ios_elixir_checks.sh` stays fast only while every file changed against main is
   under `mobile/` (or is `ios.yml` or `ios-rerun.yml`, this skill or one of its topic skills,
   `.claude/skills/stride-ios/` since W2798 and `.claude/skills/stride-ios-*/`
@@ -68,3 +70,17 @@ How the iOS hook mode runs, what the Elixir checks cost, and how earlier tasks l
   the hook's seed before changing anything. `inbox_channel_test.exs:315` (an
   unexpected telemetry message) and `forwarded_headers_rate_limit_test.exs:63`
   (requests across a minute boundary) have flaked.
+
+## Run after_doing yourself before the completion (W2817)
+
+On W2817 the completion call went out at 18:21:56 and came back at 18:37:04,
+about 908 seconds later: Claude Code killed the hook that runs `after_doing`
+at its 900-second limit, and a killed hook does not block the call. The task
+went to Done with nothing committed while the suite had not finished, and
+`before_review` deleted the task branch. W2797 had shown the same on
+2026-11-29. Since then `after_doing` runs `mix ios.recorded`, which checks
+for the record line of a whole-scheme pass on an iPhone for the code as it is
+now, instead of running the suite, and `mix ios.test` refuses a run that
+repeats one already made on the same code and simulator (docs/ios-ci.md). Run
+the whole suite yourself once on the finished code, in the background, and
+send the completion after it passes.

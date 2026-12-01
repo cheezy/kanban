@@ -30,7 +30,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Put no side project inside a task (W2803).
 
 **Tests and runs**
-- Follow the leaner plan: changed suites on the iOS 27.2 iPhone 18 Pro while working, one pass on the iOS 27.2 iPad before completing, the hook's `mix ios.test` record line in the completion; leave iOS 26 to CI (W2803).
+- Follow the leaner plan: changed suites on the iOS 27.2 iPhone 18 Pro while working, one pass on the iOS 27.2 iPad before completing, one whole-scheme `mix ios.test` on the iPhone on the finished code, whose record line `after_doing` checks; leave iOS 26 to CI (W2803).
 - Write the largest-text UI test first (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`), before any audit filter (W2796).
 - Keep each audit filter to one container, named by an identifier, with its measured pair in a comment (W2796).
 - Break-it the unit tests the task adds or changes, in one batch; skip UI-test break-its (W2803).
@@ -45,7 +45,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Pass a full UDID, never a simulator name.
 - Script a file edit with `python3 -I`, never `ruby -e` (W2813).
 - After a hand `xcodegen` or `xcodebuild` run, add `-skipPackagePluginValidation` to every building `xcodebuild` call.
-- Wrap long runs in `timeout 900`, run those over two minutes in the background, and run one simulator at a time.
+- Run anything over two minutes in the background, one simulator at a time; wrap a run of a few suites in `timeout 900`, never the whole scheme, which takes longer (W2817).
 - For a sweep, build once (`build-for-testing`), then `test-without-building` per device, touched tests first, stop at the first failure, and fix every failure a run shows before the next run (W2800).
 - Search logs for `\x{2718}` or `✘ Test "` and for `\.swift:[0-9]+:[0-9]+: error:`, never for `: error:` (W2798).
 - After changing `mobile/shared/`, run `MIX_ENV=test mix mobile.strings`, `mobile.tokens` and `mobile.api`, then both `test/kanban/mobile/` and `test/mix/tasks/mobile/`.
@@ -59,6 +59,8 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Ask before overriding another dependency's cap in `mix.exs` (W2797).
 - Keep scratch copies and notes in the session scratchpad: `after_doing` commits with `git add -A`.
 - Build every required completion field before the first send; after a 422, fix the payload and resend from main (W2794).
+- Run the whole scheme yourself once on the finished code, on the iPhone, in the background (`MIX_ENV=test mix ios.test --simulator <UDID>`), and send the completion only after it passes: `after_doing` runs `mix ios.recorded`, which refuses the completion unless the record holds that pass for the code as it is now. When the hook ran the suite itself it overran the 900-second limit, and the killed hook let W2797 and W2817 through untested (W2817).
+- Expect `mix ios.test` to refuse a run with no change since a pass or a failure on that simulator: change the code or move on. Never edit or remove the record or the run log under `mobile/ios/build/`; only the user clears them (W2817).
 - After every completion, check `git log -1` and `git status`; if the commit is missing, run `bash test/ios_elixir_checks.sh`, commit with the hook's command, then finish `after_goal` (W2797, W2798).
 - Rerun a failing test outside `mobile/` alone with the hook's seed before changing anything; it may be a known flake.
 - Give a new `docs/*.md` its `docs/README.md` entry in the same change, and run `test/kanban/docs_index_test.exs` and `docs_relative_links_test.exs` before any commit made outside the hooks: `docs/ios-ci.md` reached main without one and turned the Elixir CI red (c040045c, W2971).
@@ -84,6 +86,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Put a layout decision over the data in a computed property on the content value, with a unit test (W2797).
 - Pass a subview the values and closures it uses, never the whole view model (W2797).
 - Measure text (`UIFont`, `NSAttributedString.size()`) in an `onGeometryChange` or `onChange` action into `@State`, never in `body`, which runs on every pass: `HyphenatingText` measured every word of every time zone row (W2972 review).
+- Measure a column's width for a layout choice on a frame with zero minimums (`.frame(minWidth: 0, maxWidth: .infinity)`): a frame with only `maxWidth` grows to content wider than the column, and a width that picks the content then grows it without end; the iPad review workspace hung in layout (W2817).
 - Check the data version and the request counter in a failure handler, and the counter after every `await` in a reload, the cache store too (W2797).
 - Disable a sending sheet's Cancel button while it sends, not only the swipe to dismiss.
 - Disable a button whose action is not built yet; never give it an empty closure (W2797).

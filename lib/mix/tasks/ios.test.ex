@@ -17,7 +17,13 @@ defmodule Mix.Tasks.Ios.Test do
   uncommitted changes tested, the Xcode, the simulator and the counts, and is
   appended to `mobile/ios/build/ios.test.record` (`Mix.Ios.Record`). The full
   UI suite and its audits are this Mac's gate, not CI's, and that line is the
-  evidence that it ran.
+  evidence that it ran. `mix ios.recorded`, which the iOS `after_doing` hook
+  runs, passes only when such a line records the whole scheme passing on an
+  iPhone for the code as it is now.
+
+  It refuses a run that would repeat one already made: the same code on the
+  same simulator with the same tests and arguments, which passed or failed
+  before (`Mix.Ios.Runs`). Change the code, or move on.
 
   ## Usage
 
@@ -44,6 +50,7 @@ defmodule Mix.Tasks.Ios.Test do
   alias Mix.Ios.Lessons
   alias Mix.Ios.Output
   alias Mix.Ios.Record
+  alias Mix.Ios.Runs
   alias Mix.Ios.Simulator
 
   @switches [simulator: :string, verbose: :boolean]
@@ -65,18 +72,24 @@ defmodule Mix.Tasks.Ios.Test do
     Ios.generate_project!(opts)
 
     simulator = Simulator.from_flags!(flags, opts)
-    record = Record.collect(simulator, only, opts)
+    record = Record.collect(simulator, only, extra, opts)
 
     simulator
-    |> run_tests(only, extra, flags, opts)
+    |> run_tests(record, flags, opts)
     |> report(only)
     |> write_record(record, opts)
   end
 
-  defp run_tests(simulator, only, extra, flags, opts) do
+  # Refuses the run when it would repeat one already made, and logs how it
+  # ended (`Mix.Ios.Runs`).
+  defp run_tests(simulator, record, flags, opts) do
+    key = Runs.key(record, simulator.udid)
+    Runs.start!(key, opts)
+
     simulator
-    |> command(Enum.map(only, &"-only-testing:#{&1}") ++ extra)
+    |> command(Enum.map(record.tests, &"-only-testing:#{&1}") ++ record.extra)
     |> Output.xcodebuild(@log, flags[:verbose] || false, opts)
+    |> tap(&Runs.finish!(key, result(&1, record.tests), opts))
   end
 
   defp command(simulator, extra) do
@@ -113,6 +126,17 @@ defmodule Mix.Tasks.Ios.Test do
     |> Record.line(output.swift_tests, output.xctests, DateTime.utc_now())
     |> Record.write!(opts)
   end
+
+  @doc """
+  How a run ended, for `Mix.Ios.Runs`: `:passed`, `:failed` when a test failed
+  or none ran, or `:unfinished` when `xcodebuild` failed with no test failure
+  to show, as after a crash or a lost simulator.
+  """
+  @spec result({Output.t(), non_neg_integer()}, [String.t()]) :: Runs.result()
+  def result({output, 0}, only), do: if(ran?(output, only), do: :passed, else: :failed)
+
+  def result({output, _status}, _only),
+    do: if(Output.failures(output) == [], do: :unfinished, else: :failed)
 
   # The UI tests alone do not count as a run of the whole scheme.
   defp ran?(output, []), do: output.swift_tests > 0

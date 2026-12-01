@@ -479,12 +479,34 @@ def new_text(tool_input):
     return "\n".join(p for p in parts if isinstance(p, str))
 
 
+# mix ios.test's log of runs and its record of passes. The rerun refusal and the
+# iOS after_doing check (mix ios.recorded) read them, so only the user changes
+# or removes them.
+PROTECTED = ("mobile/ios/build/ios.test.runs", "mobile/ios/build/ios.test.record")
+PROTECTED_REASON = (
+    "Skill gate: mobile/ios/build/ios.test.runs and mobile/ios/build/ios.test.record are "
+    "mix ios.test's log of runs and its record of passes. The rerun refusal and the iOS "
+    "after_doing check read them, so only the user changes or removes them. Change the code "
+    "and run the tests, or ask the user. " + DOC + " explains it."
+)
+
+
+def protected(rel):
+    """Whether the path is one of PROTECTED or a folder holding one."""
+    if not rel:
+        return False
+    folder = rel.rstrip("/") + "/"
+    return any(p == rel or p.startswith(folder) for p in PROTECTED)
+
+
 def pre_write(root, data):
     tool_input = data.get("tool_input") or {}
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     rel = rel_path(root, path, data.get("cwd"))
     if rel is None:
         return None
+    if protected(rel):
+        return deny(PROTECTED_REASON)
     cfg = load_map(root)
     text = read_text(os.path.join(root, rel)) + "\n" + new_text(tool_input)
     reason, note = missing_for(root, data, cfg, [(rel, text)])
@@ -605,6 +627,11 @@ def bash_targets(command, cwd):
 
 def pre_bash(root, data):
     command = (data.get("tool_input") or {}).get("command") or ""
+    cwd = data.get("cwd") or root
+    if re.search(r"ios\.test\.|build", command):
+        written, maybe = bash_targets(command, cwd)
+        if any(protected(rel_path(root, p, cwd)) for p in written + maybe):
+            return deny(PROTECTED_REASON + " (Bash write)")
     if not re.search(r"mobile/ios|lib/|test/|config/|priv/|assets/|\.exs?\b|\.heex\b|\.swift\b|\.xcstrings\b|mix\.exs", command):
         return None
     cwd = data.get("cwd") or root

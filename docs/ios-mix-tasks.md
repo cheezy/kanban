@@ -7,6 +7,7 @@ Both need a Mac with Xcode and XcodeGen.
 | Task | What it does |
 |---|---|
 | `mix ios.test` | Runs the `Stride` scheme's tests on a simulator and shows each result as it arrives |
+| `mix ios.recorded` | Passes only when a whole-scheme `mix ios.test` run passed on an iPhone for the code as it is now |
 | `mix ios.deploy` | Builds the app, installs it and starts it on a simulator or a connected device |
 | `mix ios.lessons` | Checks the Swift a branch adds against the lessons in the `stride-ios` skills, in seconds |
 
@@ -50,7 +51,14 @@ changes it tested, the Xcode, the simulator, the tests asked for and how many
 passed. It is also appended to `mobile/ios/build/ios.test.record`. CI's pull
 request gate runs no accessibility audit, so this line is the evidence that
 the audited UI suites passed on the change; [iOS CI](ios-ci.md#the-local-gates-record)
-has the format.
+has the format. `mix ios.recorded` checks that the record holds a passing run
+of the whole scheme on an iPhone for the code as it is now, and prints it.
+
+`mix ios.test` refuses a run that would repeat one already made: the same code
+on the same simulator, with the same tests and `xcodebuild` arguments, after a
+pass or a failure, or after two runs that ended without a result. Change the
+code, or move on. Each run is logged in `mobile/ios/build/ios.test.runs`, and
+only the user clears that log.
 
 ## Checking the lessons
 
@@ -180,7 +188,8 @@ The tests use stub tools from
 [`test/support/ios_tools.ex`](../test/support/ios_tools.ex), so they run without
 Xcode, in CI too.
 
-The iOS hook set runs `mix ios.test` before each task commit. See
+The iOS hook set runs `mix ios.recorded` before each task commit, which needs a
+whole-scheme `mix ios.test` pass on an iPhone for the code as it is. See
 [the iOS hook set](hook-time-budget.md#the-ios-hook-set). CI does not use these
 tasks: `.github/workflows/ios.yml` calls `xcodebuild` in separate build and test
 steps, on a simulator it prepares and names by UDID. CI's pull request gate runs
