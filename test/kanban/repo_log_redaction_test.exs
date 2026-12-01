@@ -357,11 +357,12 @@ defmodule Kanban.RepoLogRedactionTest do
         |> Ecto.Changeset.change(secret: nil)
         |> Ecto.Changeset.add_error(:user_id, "can't be blank")
 
-      message = raise_invalid(fn -> Repo.insert!(changeset) end) |> Exception.message()
-      applied = section(message, "Applied changes", "Params")
+      error = raise_invalid(fn -> Repo.insert!(changeset) end)
 
-      assert applied =~ "secret: nil"
-      refute applied =~ @mark
+      # The redactor keeps a nil change nil; only Ecto's own changeset inspect
+      # masks the redact: true field in the message.
+      assert error.changeset.changes == %{secret: nil}
+      refute section(Exception.message(error), "Params", "Changeset") =~ @mark
     end
 
     test "non-encrypted errors are unchanged" do
@@ -372,8 +373,8 @@ defmodule Kanban.RepoLogRedactionTest do
 
       assert error.changeset.changes == changeset.changes
       assert error.changeset.params == changeset.params
-      assert section(message, "Applied changes", "Params") =~ name
       assert section(message, "Params", "Changeset") =~ name
+      assert message |> String.split("Changeset") |> List.last() =~ name
     end
 
     # Ecto.ConstraintError prints only constraint names, and StaleEntryError

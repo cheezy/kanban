@@ -979,8 +979,8 @@ defmodule KanbanWeb.MetricsLive.LeadTimeTest do
 
       {:ok, _view, html} = live(conn, ~p"/boards/#{board}/metrics/lead-time")
 
-      # Should display formatted date (e.g., "Feb 07, 2026")
-      assert html =~ ~r/\w{3} \d{2}, \d{4}/
+      # Should display formatted date (e.g., "Feb 7, 2026"; the day is unpadded)
+      assert html =~ ~r/\w{3} \d{1,2}, \d{4}/
     end
 
     test "handles tasks with very short lead times (minutes)", %{

@@ -3,11 +3,14 @@ defmodule Kanban.Repo.ChangesetRedactor do
   Keeps the plaintext of encrypted fields out of `Ecto.InvalidChangesetError`
   messages.
 
-  `Ecto.InvalidChangesetError.message/1` (ecto 3.14) prints a changeset's
-  "Applied changes" and "Params" with `inspect/2` on plain maps, so
-  `redact: true` does not reach them: an invalid changeset for a schema with
-  an encrypted field put the decrypted secret in the message, and from there
-  into logs, error trackers and test output, in every environment.
+  Up to ecto 3.14, `Ecto.InvalidChangesetError.message/1` printed a
+  changeset's "Applied changes" and "Params" with `inspect/2` on plain maps,
+  so `redact: true` did not reach them: an invalid changeset for a schema
+  with an encrypted field put the decrypted secret in the message, and from
+  there into logs, error trackers and test output, in every environment.
+  Ecto 3.15 dropped "Applied changes" and redacts `redact: true` fields in
+  "Params", but it still finds them only by that declaration, and the
+  exception struct itself still holds the plaintext.
 
   `Kanban.Repo` therefore rescues the error its bang functions (`insert!/2`,
   `update!/2`, `insert_or_update!/2`, `delete!/2`) raise and re-raises it, with
