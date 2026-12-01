@@ -2464,3 +2464,21 @@ msgstr "Not met"
 msgctxt "review_workspace_pick"
 msgid "Pick a review to see its spec beside its diff."
 msgstr "Pick a review to see its spec beside its diff."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next"
+msgid "Next review"
+msgstr "Next review"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next_previous"
+msgid "Next and previous review"
+msgstr "Next and previous review"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_previous"
+msgid "Previous review"
+msgstr "Previous review"

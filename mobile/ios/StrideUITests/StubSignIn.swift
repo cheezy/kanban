@@ -30,6 +30,46 @@ extension XCTestCase {
         return app
     }
 
+    /// Launches the app signed in on an iPad lying down, where the review
+    /// queue shows beside the review workspace, and turns it back after the
+    /// test. Every review is a large change a tablet may approve unless
+    /// `arguments` say otherwise. Skips on a phone, for `reason`.
+    @MainActor
+    func launchOnIPadLyingDown(
+        _ reason: String,
+        locale: String = "en",
+        textSize: String? = nil,
+        arguments: [String] = ["-StrideStubReviewWorkspace", "large"]
+    ) throws -> XCUIApplication {
+        try turnIPadOnItsSide(reason)
+        return launchSignedIn(locale: locale, textSize: textSize, arguments: arguments)
+    }
+
+    /// Skips the test for `reason` unless it runs on an iPad, then lays the
+    /// iPad on its side until the test ends.
+    @MainActor
+    func turnIPadOnItsSide(_ reason: String) throws {
+        try XCTSkipUnless(XCUIApplication().isPad, reason)
+        layOnItsSide()
+    }
+
+    /// Turns the device on its side, and back upright when the test ends.
+    @MainActor
+    func layOnItsSide() {
+        let orientation = XCUIDevice.shared.orientation
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    /// Opens the New task sheet from the button named `label`.
+    @MainActor
+    func openNewTask(_ app: XCUIApplication, label: String = "New task") {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "no \(label) button")
+        button.tap()
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet did not open")
+    }
+
     /// Whether `element`'s label becomes `label` within `timeout` seconds,
     /// as a file screen's position does after paging.
     func waitFor(_ element: XCUIElement, label: String, timeout: TimeInterval = 10) -> Bool {
@@ -42,6 +82,17 @@ extension XCTestCase {
     func waitFor(_ element: XCUIElement, labelContaining text: String, timeout: TimeInterval = 10) -> Bool {
         let matches = NSPredicate(format: "label CONTAINS %@", text)
         return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: element)], timeout: timeout) == .completed
+    }
+
+    /// Whether `element`'s label comes to pass `matches` within `timeout`
+    /// seconds, as a file's place does once F shows another file.
+    func waitFor(_ element: XCUIElement, labelPasses matches: @escaping (String) -> Bool, timeout: TimeInterval = 10) -> Bool {
+        let changed = NSPredicate { object, _ in
+            guard let element = object as? XCUIElement else { return false }
+
+            return matches(element.label)
+        }
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: changed, object: element)], timeout: timeout) == .completed
     }
 
     /// Whether `element`'s value becomes `value` within `timeout` seconds,
@@ -61,6 +112,19 @@ extension XCTestCase {
         let row = app.buttons["review-open"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no review in the queue")
         row.tap()
+    }
+
+    /// Opens the shown review's flagged file on the file screen, which a
+    /// compact window pushes over the review.
+    @MainActor
+    func openFlaggedFile(_ app: XCUIApplication) {
+        let flagged = app.descendants(matching: .any)["review-file-flagged"].firstMatch
+        XCTAssertTrue(flagged.waitForExistence(timeout: 10), "no flagged file")
+        // The review's pinned bar would take a tap on a row under it.
+        app.scroll(untilHittable: flagged, clearOf: app.descendants(matching: .any)["review-bottom-bar"].firstMatch)
+        flagged.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["diff-code"].firstMatch.waitForExistence(timeout: 10), "the file did not open")
     }
 }
 

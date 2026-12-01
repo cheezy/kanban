@@ -66,5 +66,8 @@ struct StrideApp: App {
                     try? await Self.authStore?.clearItemsFromPreviousInstall()
                 }
         }
+        .commands {
+            ReviewCommands()
+        }
     }
 }

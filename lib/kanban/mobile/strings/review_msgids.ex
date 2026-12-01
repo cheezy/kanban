@@ -279,7 +279,10 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
         "mobile",
         "review_approve_biometric",
         "Approve still asks for Face ID or Touch ID."
-      )
+      ),
+      dpgettext_noop("mobile", "review_shortcut_next", "Next review"),
+      dpgettext_noop("mobile", "review_shortcut_previous", "Previous review"),
+      dpgettext_noop("mobile", "review_shortcut_next_previous", "Next and previous review")
     ]
   end
 end

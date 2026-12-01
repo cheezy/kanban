@@ -66,3 +66,22 @@ that keep costing time. What held up, and how it applies here:
   and the tab bar (`StatusColumnsUITests.testATaskSheetSurvivesTheTabBar`,
   W2816). A unit test over `AppRouter` cannot show what SwiftUI writes back
   to a binding when the view that presents a sheet goes away.
+
+## A sheet's Cancel lost while it slid in (W2818)
+
+`KeyboardShortcutUITests.testASheetOverTheAppTurnsTheKeysOff` opens New task
+over the iPad's review workspace, presses J and taps Cancel. Run alone on the
+iPad (A16) it passed in 25 seconds; in the whole suite, straight after
+`testAApprovesAsTheButtonDoes`, it failed with "Cancel did not close New
+task". `openNewTask` waits only for the sheet's title, which a form sheet
+shows while it is still sliding in, and the test pressed J and tapped Cancel
+at once. The test now waits for Cancel to be hittable before pressing
+anything, and checks that J did not reach the title field (an empty field
+reports its placeholder as its value, so it checks only that the value is not
+"j").
+
+The same iPad pass ran ReviewCommandsTests with the Capture, Diff,
+KeyboardShortcut and ReviewWorkspace UI suites under `timeout 900` and was
+killed inside ReviewWorkspaceUITests; the killed run's xcresult had no
+`Info.plist`, so `xcresulttool` could not read its screenshots. Keep an iPad
+run to three UI suites or fewer.

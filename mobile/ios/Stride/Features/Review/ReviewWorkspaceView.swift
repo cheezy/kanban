@@ -19,9 +19,12 @@ struct ReviewWorkspaceView: View {
 
     /// Selects the next review in the queue, after a decision.
     private let next: () -> Void
+    /// J and K through the queue, and whether a sheet covers the app.
+    private let keys: ReviewQueueKeys
 
-    init(model: ReviewWorkspaceModel, next: @escaping () -> Void) {
+    init(model: ReviewWorkspaceModel, keys: ReviewQueueKeys = .unqueued, next: @escaping () -> Void) {
         _model = State(initialValue: model)
+        self.keys = keys
         self.next = next
     }
 
@@ -41,6 +44,10 @@ struct ReviewWorkspaceView: View {
                     spec
                 } diff: {
                     diff
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    ReviewShortcutFooter()
+                        .background(ColorToken.bg.color)
                 }
             case .stacked:
                 ReviewWorkspaceStacked(refresh: model.load) {
@@ -70,6 +77,12 @@ struct ReviewWorkspaceView: View {
         // from its first file.
         .task(id: model.filesVersion) { await model.showFirstFile() }
         .task(id: model.diff.map(ObjectIdentifier.init)) { await model.diff?.observe() }
+        .focusedSceneValue(\.reviewShortcuts, shortcuts)
+    }
+
+    /// J, K, F, A and R for this review, A through the button's own path.
+    private var shortcuts: ReviewShortcuts? {
+        model.shortcuts(keys: keys, approve: approve)
     }
 
     /// The one column's parts: the header, the spec, then the file, with
@@ -88,6 +101,7 @@ struct ReviewWorkspaceView: View {
                 stackedBar
             }
             diff
+            ReviewShortcutFooter()
         } else {
             ReviewStateView(state: model.review.state)
         }

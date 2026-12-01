@@ -15,9 +15,12 @@ struct ReviewView: View {
 
     /// Opens the next review in the queue, after a decision.
     private let next: () -> Void
+    /// J and K through the queue, and whether a sheet covers the app.
+    private let keys: ReviewQueueKeys
 
-    init(model: ReviewModel, next: @escaping () -> Void = {}) {
+    init(model: ReviewModel, keys: ReviewQueueKeys = .unqueued, next: @escaping () -> Void = {}) {
         _model = State(initialValue: model)
+        self.keys = keys
         self.next = next
     }
 
@@ -56,6 +59,12 @@ struct ReviewView: View {
         .refreshable { await model.load() }
         .task { await model.load() }
         .task { await model.observe() }
+        .focusedSceneValue(\.reviewShortcuts, shortcuts)
+    }
+
+    /// J, K, A and R for this review, A through the button's own path.
+    private var shortcuts: ReviewShortcuts? {
+        model.shortcuts(keys: keys, approve: approve)
     }
 
     /// Where the buttons go: pinned, or after the files at the

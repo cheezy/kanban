@@ -52,3 +52,51 @@ before the first review:
   (`pgrep -x Stride`) showed `ReviewWorkspaceView.body` and `FlowLayout`
   being laid out again and again. With `minWidth: 0` the frame is always
   the column's width.
+
+
+## W2818: keyboard shortcuts
+
+The review shortcuts (J, K, F, A, R) are a `CommandMenu` in `ReviewCommands`,
+which reads `ReviewShortcuts` through `@FocusedValue`. The shown review screen
+sets it with `.focusedSceneValue`, so the menu acts on that screen and greys
+out a shortcut that cannot act. Every shortcut is off while Request changes or
+a sheet over the app is open, so "j" typed in the note stays in the note. A
+goes through the view's own `approve()`, so it asks for Face ID as the button
+does. J and K replace the shown review on its tab's stack through
+`AppRouter.moveReview`, and stop at the queue's ends.
+
+`ReviewQueueKeys.unqueued` was first a `static let` of a struct that holds a
+closure. Swift 6 refused it (`#MutableGlobalVariable`), and the first
+changed-suite run spent its build on the error. It is a computed
+`static var` now.
+
+## A focused value that never settled (W2818)
+
+The review screens hand the ⌘ menu their shortcuts through
+`.focusedSceneValue(\.reviewShortcuts, shortcuts)`. `ReviewShortcuts` holds a
+`perform` closure, and the screen built a new one on every pass of its body.
+SwiftUI compares a non-`Equatable` value by its bytes, so the closure's new
+context made every value differ from the last: each pass changed the focused
+value, the change drew the screen again, and the main thread never went idle.
+The phone's R test waited 290 seconds for `review-title` and failed with
+"Timed out while evaluating UI query". `sample` on the running app showed the
+main thread inside `ReviewView.body` again and again under
+`_UIHostingView.layoutSubviews`. Making `ReviewShortcuts` and
+`ReviewQueueKeys` `Equatable` on what they show (which keys are on, the
+neighbours, the sheet and cover flags), ignoring their closures, stopped it.
+A unit test (`ReviewCommandsTests.equalByState`) pins the equality.
+
+## A shortcut missing on a pushed screen (W2818 review)
+
+F showed the next file only in the iPad's workspace, where the file sits
+beside the spec. On a phone the review lists its files as rows and pushes
+the file screen (`DiffView`) over the review; the covered review hands the
+menu nil, and the file screen set no focused value, so F did nothing on
+any iPhone with a hardware keyboard. The task reviewer caught it, not the
+tests, which only asserted that F on the phone's review screen does
+nothing. The file screen now hands the menu its own `ReviewShortcuts`
+(`DiffModel.shortcuts(keys:)`, F on, J, K, A and R off), nil while the
+router says the file is covered (`AppRouter.reviewFileKeys(for:on:)`), and
+`KeyboardShortcutUITests.testFShowsTheNextFileOnTheFileScreen` presses F there, on a phone and on an iPad laid out compact. When
+a shortcut acts on something more than one screen shows, list each screen
+and give each its focused value and a test.

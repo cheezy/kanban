@@ -48,6 +48,8 @@ the stories and measurements behind each line.
 - Check that a gesture starts on an element with a point in the window's frame, never `XCUICoordinate.screenPoint`: it stays in the upright screen's coordinates while an iPad lies on its side, so the code under the flick failed `frame.contains` (W2817).
 - Debug a recognizer with `NSLog` in a scratch copy, read through `xcrun simctl spawn <UDID> log show`; xcodebuild's log is the runner's (W2797).
 - Find a `Menu` row by its label, leaving out the menu's own button and `sidebar-board` rows (`BoardsUITests.pickerRow`) (W2803, W2816).
+- Press a hardware-keyboard shortcut in a UI test with `app.typeKey("j", modifierFlags: [])`. Prove J and K on the iPad by the queue row's `isSelected`, since the stub answers every task with the same review and its title never changes (`KeyboardShortcutUITests`, W2818).
+- Prove a file page by `diff-position` ("2 of 3"), never `diff-path`: the stub answers every file with the same diff, so a path check passes only in the gap while the next file loads (`KeyboardShortcutUITests`, W2818 review).
 - On an iPad, scroll down the element's own column (`scroll(untilHittable:)`), and call `app.revealSidebar()` before leaving the Agents tab (W2816).
 - Pass a pinned bar to `scroll(untilHittable:clearOf:)`: an element under the bar still counts as hittable, and the tap goes to the bar (Promote on the Duo, W2972); assert each picked card `isSelected` right after its tap.
 - After Back on a phone, wait for the pushed screen's element to go before tapping the screen below; a tap while Back slides opens nothing (`GoalUITests.closeTask`, W2972).
@@ -68,6 +70,7 @@ the stories and measurements behind each line.
 - Tell enabled ink from disabled with `darkest(in:)` on one band of rows (W2797).
 - Tell how text broke by splitting its ink rows into lines with gaps of up to 12 rows kept inside a line (an i's dot), then counting the ink rows at a line's last column with `rows(where:in:column:)`: a hyphen is one short bar, an E's end three. Never guess the break point; SwiftUI takes the last soft hyphen that fits. Read only the text's columns (`rows(where:inColumns:)`) when an icon beside it is centred across its lines, or the icon joins the lines into one (`verdictTileHyphenates`, W2972).
 - Draw German with `.environment(\.locale, Locale(identifier: "de"))`; `Drawing` takes no locale.
+- Give a new helper in an `XCTestCase` or `XCUIElement` extension a first argument label no other helper of that name uses: Objective-C names a method by its labels, not its types, so `waitFor(_:label:timeout:)` taking a closure clashed with the one taking a `String` and the run failed to build (`waitFor(_:labelPasses:)`, W2818).
 - Put drawing tests in `SnapshotTests` or `SharedViewSnapshotTests`, or update `ios.yml` and `mobile/ios/CLAUDE.md` (W2789).
 - Keep `SmokeUITests` to sign in, each tab, a review and no audit; give a new tab a row in its `tabs` list.
 - Draw a component padded, with a width, top-aligned, and a tall `height:` under 2730; allow 5 points of card shadow; match German times loosely.
@@ -135,6 +138,8 @@ the stories and measurements behind each line.
 - When a probe will not reproduce a flake, stall the suspect step with a short sleep in a scratch copy (W2812).
 - Wait on conditions (`waitForExistence`, predicate expectations), never on time (`GoalsUITests.waitForRows`).
 - Leave animations on; try `layer.speed` behind a debug argument only if a test keeps failing on an animation.
+- After opening a sheet, wait until its button `isHittable` before a key or a tap: an iPad form sheet's title shows while it still slides in, and a Cancel tapped then was lost in the whole suite though the test passed alone (`testASheetOverTheAppTurnsTheKeysOff`, W2818).
+- On the iPad, give each `timeout 900` run at most three UI suites: ReviewCommandsTests and four UI suites (Capture, Diff, KeyboardShortcut, ReviewWorkspace) ran past 900 seconds and the killed run left an unreadable xcresult (W2818).
 - Change an iPad's size class in a UI test with `-StrideStubNarrowLyingDown` and a turn (W2816).
 
 ## References

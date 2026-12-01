@@ -120,3 +120,33 @@ short and every later 10-point drag moved nothing, since a drag that short
 never passes the scroll view's touch slop. Each drag is now what is left plus
 44 points, still capped at 60% of the scroll view, and the test asserts the
 code reached the middle.
+
+
+## Hardware-keyboard shortcuts (W2818)
+
+`KeyboardShortcutUITests` presses keys with
+`app.typeKey("r", modifierFlags: [])`. The stub answers every review with the
+same body, so after J the review's title and files are unchanged. The test
+waits for the next queue row's `isSelected` instead, which only the iPad shows
+beside the review. It also types "j" and "r" into the Request changes note and
+checks that the note holds "jr" and the sheet stays open.
+
+## A helper's name clashed in Objective-C (W2818)
+
+`StubSignIn.swift` already had `waitFor(_:label:timeout:)` taking a `String`.
+A second one taking a `(String) -> Bool` closure compiles as Swift overloads,
+but an `XCTestCase` extension method is exposed to Objective-C, where both are
+`waitFor:label:timeout:`, and the build failed with "conflicts with previous
+declaration with the same Objective-C selector". The changed-suite run spent
+its build on it. The closure version is `waitFor(_:labelPasses:timeout:)`.
+
+## A page proved by the wrong label (W2818 review)
+
+Both F tests first waited for `diff-path` to read something else after F.
+The stub answers every file of a review with the one `getMyReviewFile`
+fixture, `-StrideStubReviewWorkspace large` included, so the path never
+changes: the check passed only while the header was gone between files, and
+would have passed with F doing nothing at all. The stride-ios-reviewer
+caught it. Both tests now wait for `diff-position` to move ("1 of 3" to
+"2 of 3" on the file screen, any other place in the workspace), as
+`DiffUITests` and `FoldUITests` already did.

@@ -121,13 +121,4 @@ final class CaptureUITests: XCTestCase {
             issue.isBehindFormSheet || issue.isPastSheetEdge
         }
     }
-
-    /// Opens the sheet from the top corner button of the Now tab.
-    @MainActor
-    private func openNewTask(_ app: XCUIApplication, label: String) {
-        let button = app.buttons[label].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 30), "no \(label) button")
-        button.tap()
-        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet did not open")
-    }
 }

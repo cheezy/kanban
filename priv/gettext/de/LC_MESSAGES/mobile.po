@@ -2464,3 +2464,21 @@ msgstr "Nicht erfüllt"
 msgctxt "review_workspace_pick"
 msgid "Pick a review to see its spec beside its diff."
 msgstr "Wählen Sie eine Überprüfung, um ihre Vorgaben neben ihrem Diff zu sehen."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next"
+msgid "Next review"
+msgstr "Nächste Überprüfung"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next_previous"
+msgid "Next and previous review"
+msgstr "Nächste und vorherige Überprüfung"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_previous"
+msgid "Previous review"
+msgstr "Vorherige Überprüfung"

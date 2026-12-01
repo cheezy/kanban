@@ -2464,3 +2464,21 @@ msgstr "Não cumprido"
 msgctxt "review_workspace_pick"
 msgid "Pick a review to see its spec beside its diff."
 msgstr "Escolha uma revisão para ver a especificação ao lado do diff."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next"
+msgid "Next review"
+msgstr "Próxima revisão"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next_previous"
+msgid "Next and previous review"
+msgstr "Revisão seguinte e anterior"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_previous"
+msgid "Previous review"
+msgstr "Revisão anterior"

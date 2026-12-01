@@ -14,11 +14,7 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// picked with its toast, and upright the spec and the file stack.
     @MainActor
     func testApprovesALargeChangeOnIPad() throws {
-        try XCTSkipUnless(XCUIApplication().isPad, "only an iPad lets a tablet approve a large change")
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let app = launchSignedIn(arguments: ["-StrideStubReviewWorkspace", "large"])
+        let app = try launchOnIPadLyingDown("only an iPad lets a tablet approve a large change")
         let tab = app.tabControl("Review")
         XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Review tab")
         tab.tap()
@@ -70,11 +66,10 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// row there picked nothing, which is left to a follow-up (W2817).
     @MainActor
     func testALargeChangeThisDeviceMayNotApproveShowsTheNotice() throws {
-        try XCTSkipUnless(XCUIApplication().isPad, "a queue row tapped on a phone laid out regular picks nothing yet")
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let app = launchSignedIn(arguments: ["-StrideStubLargeReview"])
+        let app = try launchOnIPadLyingDown(
+            "a queue row tapped on a phone laid out regular picks nothing yet",
+            arguments: ["-StrideStubLargeReview"]
+        )
         let tab = app.tabControl("Review")
         XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Review tab")
         tab.tap()
@@ -95,14 +90,9 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// audit never reads a screen still changing colour (W2796).
     @MainActor
     func testAuditsTheWorkspaceInBothAppearances() throws {
-        try XCTSkipUnless(XCUIApplication().isPad, "only an iPad shows the review workspace upright and lying down")
-        let orientation = XCUIDevice.shared.orientation
+        try turnIPadOnItsSide("only an iPad shows the review workspace upright and lying down")
         let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in
-            XCUIDevice.shared.orientation = orientation
-            XCUIDevice.shared.appearance = appearance
-        }
-        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
             let app = launchSignedIn(arguments: ["-StrideStubReviewWorkspace", "large"])
@@ -115,17 +105,13 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// In German at the largest text, lying down, the workspace stacks its
     /// parts in one column and its buttons follow the spec, one above the
     /// other; the column is audited at the top and at each step down to the
-    /// buttons.
+    /// buttons, then on down to the shortcut footer at its end.
     @MainActor
     func testFitsTheLargestTextInGerman() throws {
-        try XCTSkipUnless(XCUIApplication().isPad, "only an iPad shows the review workspace")
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let app = launchSignedIn(
+        let app = try launchOnIPadLyingDown(
+            "only an iPad shows the review workspace",
             locale: "de",
-            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
-            arguments: ["-StrideStubReviewWorkspace", "large"]
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL"
         )
         openFirstReview(app, locale: "de")
         XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 15), "the review did not open")
@@ -137,6 +123,10 @@ final class ReviewWorkspaceUITests: XCTestCase {
         XCTAssertTrue(bar.exists, "the buttons are not stacked after the spec")
         try app.auditScrolling(downTo: bar, inScrollViewTitled: "review-title", ignoring: ignoringKnownIssues)
         XCTAssertLessThanOrEqual(spec.frame.maxY, bar.frame.minY, "the buttons do not follow the spec")
+
+        let footer = app.anyElement("review-shortcuts")
+        XCTAssertTrue(footer.exists, "no shortcut footer at the column's end")
+        try app.auditScrolling(downTo: footer, inScrollViewTitled: "review-title", ignoring: ignoringKnownIssues)
     }
 
     /// With nothing waiting, the detail says the queue is empty rather than

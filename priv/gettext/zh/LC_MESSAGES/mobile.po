@@ -2422,3 +2422,21 @@ msgstr "未达成"
 msgctxt "review_workspace_pick"
 msgid "Pick a review to see its spec beside its diff."
 msgstr "选择一个审查，即可并排查看其规格和差异。"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next"
+msgid "Next review"
+msgstr "下一个审核"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_next_previous"
+msgid "Next and previous review"
+msgstr "下一个和上一个审核"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_shortcut_previous"
+msgid "Previous review"
+msgstr "上一个审核"

@@ -5,14 +5,17 @@ import SwiftUI
 /// with each reviewer note under its line, and Back to verdicts and Next
 /// file. A horizontal swipe on the diff pages between the files too, and VoiceOver has
 /// Next file and Previous file as actions, so nothing rests on the swipe.
+/// F on a hardware keyboard shows the next file, as Next file does.
 /// The server's text is shown as plain text, never run or linked.
 struct DiffView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var model: DiffModel
+    private let keys: ReviewFileKeys
 
-    init(model: DiffModel) {
+    init(model: DiffModel, keys: ReviewFileKeys = .shown) {
         _model = State(initialValue: model)
+        self.keys = keys
     }
 
     var body: some View {
@@ -55,6 +58,7 @@ struct DiffView: View {
                 Button { page(.previous) } label: { Text(.diffPreviousFile) }
             }
         }
+        .focusedSceneValue(\.reviewShortcuts, model.shortcuts(keys: keys))
         .refreshable { await model.load() }
         .task { await model.load() }
         .task { await model.observe() }

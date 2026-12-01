@@ -140,19 +140,11 @@ final class DiffUITests: XCTestCase {
     private func openFile(locale: String = "en", textSize: String? = nil) -> XCUIApplication {
         let isPad = XCUIApplication().isPad
         if isPad {
-            let orientation = XCUIDevice.shared.orientation
-            addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-            XCUIDevice.shared.orientation = .landscapeLeft
+            layOnItsSide()
         }
         let app = launchSignedIn(locale: locale, textSize: textSize, arguments: isPad ? ["-StrideStubNarrowLyingDown"] : [])
         openFirstReview(app, locale: locale)
-
-        let flagged = app.descendants(matching: .any)["review-file-flagged"].firstMatch
-        XCTAssertTrue(flagged.waitForExistence(timeout: 10), "no flagged file")
-        app.scroll(untilHittable: flagged)
-        flagged.tap()
-
-        XCTAssertTrue(app.descendants(matching: .any)["diff-code"].firstMatch.waitForExistence(timeout: 10), "the file did not open")
+        openFlaggedFile(app)
         return app
     }
 }
