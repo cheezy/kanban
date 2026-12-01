@@ -69,11 +69,12 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
   @agents_and_planning_ids [
     "watching-your-agents",
     "your-work-across-boards",
-    "planning-with-targets"
+    "planning-with-targets",
+    "planning-with-programs"
   ]
 
-  # The Agents page, My Work, target and goal screens. The `**` reaches
-  # agents_live/components/, where the intervention dialogs live.
+  # The Agents page, My Work, target, program and goal screens. The `**`
+  # reaches agents_live/components/, where the intervention dialogs live.
   @agents_and_planning_sources [
                                  "lib/kanban_web/components/side_nav.ex",
                                  "lib/kanban_web/live/agents_live.ex",
@@ -87,13 +88,18 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                                  "lib/kanban_web/live/board_live/index.html.heex",
                                  "lib/kanban_web/components/targets_strip.ex",
                                  "lib/kanban_web/components/target_progress_header.ex",
+                                 "lib/kanban_web/components/programs_strip.ex",
+                                 "lib/kanban_web/components/program_progress_header.ex",
+                                 "lib/kanban_web/components/program_target_row.ex",
+                                 "lib/kanban_web/components/program_target_manage_row.ex",
                                  "lib/kanban_web/live/goal_live/show.ex",
                                  "lib/kanban_web/components/goal_sidebar.ex",
                                  "lib/kanban_web/components/goal_progress_header.ex",
                                  "lib/kanban_web/components/task_activity_log.ex"
                                ] ++
                                  Path.wildcard("lib/kanban_web/live/agents_live/**/*.ex") ++
-                                 Path.wildcard("lib/kanban_web/live/target_live/*.{ex,heex}")
+                                 Path.wildcard("lib/kanban_web/live/target_live/*.{ex,heex}") ++
+                                 Path.wildcard("lib/kanban_web/live/program_live/*.{ex,heex}")
 
   @task_details_ids [
     "reading-a-tasks-details",
@@ -1817,8 +1823,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
   end
 
   describe "total guide count" do
-    test "has all 50 guides" do
-      assert length(HowToData.all_how_tos()) == 50
+    test "has all 51 guides" do
+      assert length(HowToData.all_how_tos()) == 51
     end
 
     test "every guide id is unique across the area modules" do
@@ -2842,19 +2848,24 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
     test "the agents and planning guides exist with their tags and steps" do
       expected = [
-        {"watching-your-agents", "Watching Your Agents", ["ai-agents", "monitoring"], 9},
-        {"your-work-across-boards", "Your Work Across Boards", ["planning", "workflow"], 5},
-        {"planning-with-targets", "Planning With Targets", ["planning", "workflow"], 9}
+        {"watching-your-agents", "Watching Your Agents", ["ai-agents", "monitoring"], 9,
+         ~D[2026-10-24]},
+        {"your-work-across-boards", "Your Work Across Boards", ["planning", "workflow"], 5,
+         ~D[2026-10-24]},
+        {"planning-with-targets", "Planning With Targets", ["planning", "workflow"], 9,
+         ~D[2026-10-24]},
+        {"planning-with-programs", "Planning With Programs", ["planning", "workflow"], 10,
+         ~D[2026-12-01]}
       ]
 
       assert Enum.map(KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning.how_tos(), & &1.id) ==
                @agents_and_planning_ids
 
-      for {id, title, tags, min_steps} <- expected do
+      for {id, title, tags, min_steps, created_at} <- expected do
         assert {:ok, guide} = HowToData.get_how_to(id)
         assert guide.title == title
         assert guide.tags == tags
-        assert guide.created_at == ~D[2026-10-24]
+        assert guide.created_at == created_at
         assert length(guide.steps) >= min_steps, "#{id} lost steps"
 
         for tag <-
@@ -2864,13 +2875,19 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       end
     end
 
-    test "the agents guide ends the ai-agents chain and the planning pair stands alone" do
+    test "the agents guide ends the ai-agents chain and the planning chain stands alone" do
       {:ok, watching} = HowToData.get_how_to("watching-your-agents")
       {prev, next} = HowToData.get_navigation(watching)
       assert prev.id == "writing-tasks-for-ai"
       assert next == nil
 
-      chain = [nil, "your-work-across-boards", "planning-with-targets", nil]
+      chain = [
+        nil,
+        "your-work-across-boards",
+        "planning-with-targets",
+        "planning-with-programs",
+        nil
+      ]
 
       for [prev, id, next] <- Enum.chunk_every(chain, 3, 1, :discard) do
         {:ok, guide} = HowToData.get_how_to(id)
@@ -3058,6 +3075,72 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                "You do not have permission to modify tasks on this board"
 
       assert planning =~ "Clicking one opens it for editing, which needs owner or modify access."
+    end
+
+    test "the program facts match the code" do
+      programs = agents_and_planning_content(["planning-with-programs"])
+      form = File.read!("lib/kanban_web/live/program_live/form.ex")
+      queries = File.read!("lib/kanban/programs/queries.ex")
+
+      assert File.read!("lib/kanban/programs/program.ex") =~
+               "validate_required([:name, :target_date])"
+
+      assert programs =~ "**Name** and **Target Date** are required"
+
+      # Create and Save both open the program's page; targets are managed only
+      # on the edit form.
+      assert length(Regex.scan(~r/push_navigate\(to: program_path\(program\)\)/, form)) == 2
+      assert programs =~ "Click **Create Program**. Stride opens the program's page."
+      assert programs =~ "**Save Program**, which takes you back to the program's page"
+
+      assert File.read!("lib/kanban_web/live/program_live/form.html.heex") =~
+               "<%= if @live_action == :edit do %>"
+
+      assert programs =~ "To add targets, click **Edit Program**."
+
+      # Only unarchived targets in no program can join, and only with write access.
+      assert queries =~ "where([dt], is_nil(dt.program_id) and is_nil(dt.archived_at))"
+      assert programs =~ "aren't archived and aren't in a program yet"
+      assert File.read!("lib/kanban/programs/membership.ex") =~ "@write_access [:owner, :modify]"
+
+      assert programs =~
+               "a board where you have owner or modify access. Read-only access isn't enough."
+
+      # The page is the owner's alone; other people's strip cards are plain text.
+      assert File.read!("lib/kanban_web/live/program_live/show.ex") =~
+               "Programs.get_owned_program(scope, program_id)"
+
+      assert programs =~ "Only the program's owner can open its page."
+
+      assert File.read!("lib/kanban_web/components/programs_strip.ex") =~
+               "defp owner_href(_program, _viewer_id), do: nil"
+
+      assert programs =~ "For anyone else the card is plain text."
+
+      # A program is measured exactly like a target.
+      assert File.read!("lib/kanban/programs/progress.ex") =~
+               "Status.derive(program, progress, today)"
+
+      assert File.read!("lib/kanban/targets/status.ex") =~ "@lag_threshold 0.15"
+      assert programs =~ "by more than 15 points"
+
+      assert File.read!("lib/kanban_web/live/program_live/show.html.heex") =~
+               ":if={@summary.status == :complete and not @archived?}"
+
+      assert programs =~ "Once a program is **Complete**, its owner sees **Archive program**"
+
+      assert File.read!("lib/kanban_web/live/target_live/show.html.heex") =~
+               ":if={@owner? and not is_nil(@target.program_id)}"
+
+      assert programs =~ "its page shows them **Remove from program**"
+
+      assert File.read!("config/config.exs") =~
+               ~s|{"17 * * * *", Kanban.Notifications.TargetStatusWorker}|
+
+      assert File.read!("lib/kanban/notifications/target_status_worker.ex") =~
+               "Programs are swept the same way, after targets"
+
+      assert programs =~ "Stride checks every active program once an hour."
     end
 
     test "the guides claim no plan gate and avoid the public goal-page case" do

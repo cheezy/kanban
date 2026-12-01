@@ -609,7 +609,8 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
       images = %{
         "watching-your-agents" => [2, 3, 4, 5],
         "your-work-across-boards" => [2],
-        "planning-with-targets" => [1, 2, 3, 5, 9]
+        "planning-with-targets" => [1, 2, 3, 5, 9],
+        "planning-with-programs" => [1, 2, 3, 6, 9]
       }
 
       for {id, steps} <- images do
@@ -630,6 +631,14 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
 
       {:ok, _view, my_work} = live(conn, ~p"/resources/your-work-across-boards")
       assert my_work =~ ~s(href="/resources/planning-with-targets")
+
+      # Targets and programs link to each other.
+      {:ok, _view, targets} = live(conn, ~p"/resources/planning-with-targets")
+      assert targets =~ ~s(href="/resources/planning-with-programs")
+
+      {:ok, _view, programs} = live(conn, ~p"/resources/planning-with-programs")
+      assert programs =~ ~s(href="/resources/planning-with-targets")
+      assert programs =~ ~s(href="/resources/staying-informed-with-notifications")
     end
 
     test "renders each boards guide with its links and screenshots", %{conn: conn} do

@@ -1,7 +1,8 @@
 defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
   @moduledoc """
   Guides for keeping track of work across boards: the Agents page, My Work,
-  and planning with delivery targets and goal pages.
+  planning with delivery targets and goal pages, and grouping targets into
+  programs.
 
   One of the data modules `KanbanWeb.ResourcesLive.HowToData` concatenates,
   in order, into the Resources catalog. It sits after
@@ -9,12 +10,15 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
 
   - `watching-your-agents` leads with `ai-agents`, so it ends that chain:
     writing tasks for AI → watching your agents.
-  - The other two lead with `planning`, a tag only they carry, so they form
-    a pair: your work across boards → planning with targets.
+  - The other three lead with `planning`, a tag only they carry, so they
+    form a chain of their own: your work across boards → planning with
+    targets → planning with programs.
 
   The guides follow `AgentsLive` and its components, `MyWorkLive`, the
-  `TargetLive` LiveViews and `GoalLive.Show`. `Kanban.Tasks.Interventions`,
-  `Kanban.Tasks.MyWork` and `Kanban.Targets` are the rules behind them.
+  `TargetLive` and `ProgramLive` LiveViews and `GoalLive.Show`.
+  `Kanban.Tasks.Interventions`, `Kanban.Tasks.MyWork`, `Kanban.Targets` and
+  `Kanban.Programs` are the rules behind them; `docs/programs.md` describes
+  programs in full.
   """
 
   @doc "The guides in this group, in display order."
@@ -151,7 +155,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "What a Target Is",
             content:
-              "A delivery target groups goals toward a date. Its goals can come from several boards, and the target doesn't belong to any one board.\n\nTargets live on the **Boards** page. **New Target** and **Archived targets** are in the header, and the **Targets** strip shows the targets you can see, with their date, estimate, status and progress. You see a target through its goals on the boards you belong to.",
+              "A delivery target groups goals toward a date. Its goals can come from several boards, and the target doesn't belong to any one board.\n\nTargets live on the **Boards** page. **New Target** and **Archived targets** are in the header, and the **Targets** strip shows the targets you can see, with their date, estimate, status and progress. You see a target through its goals on the boards you belong to.\n\nTo give several targets one shared date and status, put them in a program, as [Planning With Programs](/resources/planning-with-programs) explains.",
             image: "/images/resources/guides/planning-with-targets-step-1.png",
             image_width: 1179,
             image_height: 160
@@ -181,7 +185,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "The Target Page",
             content:
-              "Click a target in the strip to open its page. It shows the date and status, the estimated completion date, and a bar of the goals' tasks by **Backlog**, **Ready**, **Doing**, **Review** and **Done**. Under **Goals**, each goal shows its own progress, and clicking it opens the goal page.\n\nThe owner can always open a target's page. A colleague can open it too when they can reach every board its goals are on, and reads it only: they see no **Edit target** or **Archive target**. Anyone missing one of those boards sees **Target not found**, even though the target is in their strip.",
+              "Click a target in the strip to open its page. It shows the date and status, the estimated completion date, and a bar of the goals' tasks by **Backlog**, **Ready**, **Doing**, **Review** and **Done**. Under **Goals**, each goal shows its own progress, and clicking it opens the goal page.\n\nThe owner can always open a target's page. A colleague can open it too when they can reach every board its goals are on, and reads it only: they see no **Edit target** or **Archive target**. Anyone missing one of those boards sees **Target not found**, even though the target is in their strip.\n\nWhen the target is in a program, its owner also sees **Remove from program**.",
             image: "/images/resources/guides/planning-with-targets-step-5.png",
             image_width: 1194,
             image_height: 328
@@ -211,6 +215,88 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
             image: "/images/resources/guides/planning-with-targets-step-9.png",
             image_width: 1219,
             image_height: 666
+          }
+        ]
+      },
+      %{
+        id: "planning-with-programs",
+        title: "Planning With Programs",
+        description:
+          "Group delivery targets that have to land together under one program, with one date, one status and one estimate for the whole effort.",
+        tags: ["planning", "workflow"],
+        content_type: "guide",
+        reading_time: 6,
+        created_at: ~D[2026-12-01],
+        steps: [
+          %{
+            title: "What a Program Is",
+            content:
+              "A program groups delivery targets the way a target groups goals. Use one when several targets have to land together, such as a launch that needs a web release and two mobile releases, and you want one date and one status for all of it. [Planning With Targets](/resources/planning-with-targets) explains targets.\n\nA program holds targets and nothing else. It has no goals or tasks of its own, and programs never contain other programs. Everything it shows comes from its targets' goals, counted together.\n\nPrograms live on the **Boards** page. **New Program** and **Archived programs** are in the header, and when you can see a program, a **Programs** strip appears above the **Targets** strip.",
+            image: "/images/resources/guides/planning-with-programs-step-1.png",
+            image_width: 1195,
+            image_height: 238
+          },
+          %{
+            title: "Creating a Program",
+            content:
+              "Click **New Program**. **Name** and **Target Date** are required, and **Description** is optional. Anyone signed in can create a program, and the person who creates it is its owner.\n\nClick **Create Program**. Stride opens the program's page. To add targets, click **Edit Program**.",
+            image: "/images/resources/guides/planning-with-programs-step-2.png",
+            image_width: 911,
+            image_height: 594
+          },
+          %{
+            title: "Adding Targets",
+            content:
+              "The edit page lists **Member Targets**, **Available Targets** and, when there are any, **Unavailable Targets**. Click **Add** to put a target in the program, or **Remove** to take it out.\n\nAvailable targets are targets you can change that aren't archived and aren't in a program yet. You can change a target you own, or one with a goal on a board where you have owner or modify access. Read-only access isn't enough.\n\nA target is in one program at a time. Unavailable targets are already in another program, which the list names, and Stride never moves a target for you: it has to be removed from that program first.\n\nA member you can no longer see shows as **A target you can no longer see**, so you can still remove it. A member that's archived after it joins stays in the program and keeps counting.",
+            image: "/images/resources/guides/planning-with-programs-step-3.png",
+            image_width: 1174,
+            image_height: 652
+          },
+          %{
+            title: "Editing a Program",
+            content:
+              "Click **Edit Program** on the program's page, change its details, and click **Save Program**, which takes you back to the program's page. Only the program's owner can edit it. Anyone else sees **Only the program owner can edit this program**.",
+            image: nil
+          },
+          %{
+            title: "The Programs Strip",
+            content:
+              "Each card in the **Programs** strip shows the program's name, its target date, its estimated completion, its status, how many of its targets you can see, and a progress bar. The soonest target date comes first.\n\nYour own programs are always in the strip, even one with no targets yet. The strip also shows programs other people own when you can see one of their targets, but only the owner's cards open the program's page. For anyone else the card is plain text.",
+            image: nil
+          },
+          %{
+            title: "The Program Page",
+            content:
+              "Click your program in the strip to open its page. It shows the program's date and status, its estimated completion and how much of its work is complete. Under **Targets**, each member target has a row with its own date, status and progress, and clicking it opens the target's page.\n\nOnly the program's owner can open its page. Anyone else sees **Program not found**.",
+            image: "/images/resources/guides/planning-with-programs-step-6.png",
+            image_width: 1230,
+            image_height: 557
+          },
+          %{
+            title: "Progress and Status",
+            content:
+              "A program's numbers pool every goal of every member target, as if they were one big target. Progress counts the completed tasks under those goals out of all of them. The estimate multiplies the tasks still to do by how long tasks have been taking on those boards. There's no estimate when nothing is left to do, or when those boards have no completed tasks to learn from yet.\n\nOnly goals on boards you can access are counted, so two people can see different numbers for the same program.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the share of work done trails the share of time gone by more than 15 points, or the estimated completion is after the date. An estimate after the date is marked **Slipped**.\n- **On-track**: anything else, including a program with no goals.\n\nThese are the same rules a target uses, measured from the day the program was created to its own target date. So two targets that each look fine can still add up to an at-risk program.",
+            image: nil
+          },
+          %{
+            title: "Taking a Target Out of a Program",
+            content:
+              "The program's owner removes a target from the edit page. A target's own owner can also take it out of any program, whoever owns the program: while the target is in one, its page shows them **Remove from program**. So a target is never kept in a program its owner doesn't want it in.",
+            image: nil
+          },
+          %{
+            title: "Archiving a Finished Program",
+            content:
+              "Once a program is **Complete**, its owner sees **Archive program** on its page. Confirm, and the program leaves the Boards page. Only a complete program can be archived.\n\n**Archived programs** in the Boards header lists them, newest first. Click **Unarchive** to bring one back to the Boards page. The owner can do this at any time. The list also shows colleagues' archived programs when you can see one of their targets, but only the owner can open or unarchive them. When there are none, the page says **No archived programs.**",
+            image: "/images/resources/guides/planning-with-programs-step-9.png",
+            image_width: 1230,
+            image_height: 314
+          },
+          %{
+            title: "Program Status Emails",
+            content:
+              "Stride checks every active program once an hour. When one of yours becomes **At-risk** or **Missed**, you get a **Program status changed** email that links to the program's page. Nothing is sent when a program gets back on track, and an unchanged status never emails twice. The owners of its member targets aren't told.\n\nThe email is on by default. Turn it off with **Program status** in your notification settings, as [Staying Informed With Notifications](/resources/staying-informed-with-notifications) explains. While paid plans apply, only an owner with paid access gets it.",
+            image: nil
           }
         ]
       }
