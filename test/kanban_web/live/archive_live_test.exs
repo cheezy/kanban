@@ -1825,6 +1825,27 @@ defmodule KanbanWeb.ArchiveLiveTest do
       refute has_element?(view, archive_row_selector(archived))
     end
 
+    test "archive old in one tab updates the other tab and the board page, reloading the acting tab once",
+         %{conn: conn, board: board, column: column} do
+      old = column |> task_fixture(%{title: "Old finished work"}) |> complete_task!(days_ago(45))
+
+      {:ok, acting_tab, _} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, other_tab, _} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, board_view, board_html} = live(conn, ~p"/boards/#{board}")
+      assert board_html =~ "Old finished work"
+
+      loads =
+        count_archive_loads(acting_tab.pid, fn ->
+          render_click(acting_tab, "bulk_archive_old")
+          render(acting_tab)
+        end)
+
+      assert loads == 1
+      assert has_element?(acting_tab, archive_row_selector(old))
+      assert has_element?(other_tab, archive_row_selector(old))
+      refute render(board_view) =~ "Old finished work"
+    end
+
     test "two archive tabs and the board page all follow a task being archived",
          %{conn: conn, board: board, column: column} do
       task = task_fixture(column, %{title: "Finished by an agent"})

@@ -237,6 +237,11 @@ defmodule Kanban.Tasks.Archiving do
   boards are never touched. Tasks whose `completed_at` is `nil` are
   also skipped (their age is unknown), as are tasks already archived
   or whose `status` is not `:completed`.
+
+  When it archives at least one task, `{Kanban.Tasks, :tasks_bulk_archived,
+  board_id}` is broadcast on the board's `"board:<id>"` topic so other open
+  board, goal and archive views reload. It goes to every subscriber but the
+  calling process, which already has the result.
   """
   def bulk_archive_completed_tasks_older_than(board_id, cutoff_days \\ 30)
       when is_integer(cutoff_days) and cutoff_days >= 0 do
@@ -261,8 +266,20 @@ defmodule Kanban.Tasks.Archiving do
       )
 
     emit_bulk_archive_telemetry(count, board_id)
+    broadcast_bulk_archive(count, board_id)
 
     {:ok, count}
+  end
+
+  defp broadcast_bulk_archive(0, _board_id), do: :ok
+
+  defp broadcast_bulk_archive(_count, board_id) do
+    Phoenix.PubSub.broadcast_from(
+      Kanban.PubSub,
+      self(),
+      "board:#{board_id}",
+      {Kanban.Tasks, :tasks_bulk_archived, board_id}
+    )
   end
 
   defp emit_bulk_archive_telemetry(count, board_id) do

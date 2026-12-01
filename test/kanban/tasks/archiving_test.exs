@@ -417,6 +417,27 @@ defmodule Kanban.Tasks.ArchivingTest do
       assert Repo.get!(Task, task.id).archived_at != nil
     end
 
+    test "tells the board's other subscribers, not the caller, when it archives tasks",
+         %{board: board, column: column} do
+      listen_to_board(board.id)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{board.id}")
+      completed_task(column, 45 * 86_400)
+
+      assert {:ok, 1} = Archiving.bulk_archive_completed_tasks_older_than(board.id)
+
+      board_id = board.id
+      assert_receive {:listener_got, {Kanban.Tasks, :tasks_bulk_archived, ^board_id}}
+      refute_received {Kanban.Tasks, :tasks_bulk_archived, _}
+    end
+
+    test "broadcasts nothing when no task is old enough", %{board: board, column: column} do
+      listen_to_board(board.id)
+      completed_task(column, 5 * 86_400)
+
+      assert {:ok, 0} = Archiving.bulk_archive_completed_tasks_older_than(board.id)
+      refute_receive {:listener_got, {Kanban.Tasks, :tasks_bulk_archived, _}}, 100
+    end
+
     test "rejects a negative cutoff_days with FunctionClauseError", %{board: board} do
       assert_raise FunctionClauseError, fn ->
         # apply/3 keeps the deliberately-invalid argument opaque to the Elixir
@@ -425,6 +446,28 @@ defmodule Kanban.Tasks.ArchivingTest do
         apply(Archiving, :bulk_archive_completed_tasks_older_than, [board.id, -1])
       end
     end
+  end
+
+  # Another process on the board topic, forwarding what it hears: the caller
+  # of a bulk archive is left out of its broadcast.
+  defp listen_to_board(board_id) do
+    parent = self()
+
+    spawn_link(fn ->
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{board_id}")
+      send(parent, :listening)
+      forward_to(parent)
+    end)
+
+    assert_receive :listening
+  end
+
+  defp forward_to(parent) do
+    receive do
+      msg -> send(parent, {:listener_got, msg})
+    end
+
+    forward_to(parent)
   end
 
   defp completed_task(column, seconds_ago) do

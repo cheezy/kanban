@@ -18,7 +18,7 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
   line depends on the board's plan (a board move changes it), and for the same
   reason makes the open task's Attachments section, its comment thread and an
   open task form re-read the plan. A column
-  change re-renders every column. A deleted task that is open in the task view
+  change re-renders every column, and a bulk archive reloads the cards. A deleted task that is open in the task view
   or an edit form closes it, with a flash when the delete came from elsewhere. Comment changes go straight to the open
   comment thread, and refresh the Attachments section too, since a deleted
   comment takes its files with it. Attachment changes refresh the open task's Attachments
@@ -85,6 +85,10 @@ defmodule KanbanWeb.BoardLive.BoardEvents do
   # it would keep showing a task whose files and actions are all gone.
   def handle({Kanban.Tasks, :task_deleted, task}, socket),
     do: socket |> close_deleted_task(task) |> reload_unless_skipped()
+
+  # An "archive old" run from the archive page takes its tasks off the board.
+  def handle({Kanban.Tasks, :tasks_bulk_archived, _board_id}, socket),
+    do: BoardState.reload_board_data(socket)
 
   def handle({Kanban.Tasks, event, _task}, socket)
       when event in [:task_updated, :task_status_changed, :task_reviewed],

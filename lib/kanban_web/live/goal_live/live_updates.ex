@@ -11,7 +11,8 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
   scheduled 100 ms after the first and every event that arrives while it
   is pending is absorbed by it.
 
-  A column change reloads too, since the sections are grouped by column name.
+  A column change reloads too, since the sections are grouped by column name,
+  and so does a bulk archive on the board, which may take any of the children.
   A membership change re-reads the viewer's access straight away; a viewer it
   removed is unsubscribed and sent back to `/boards`. The goal being deleted
   sends the viewer to the board with a flash. Every other message on the
@@ -59,6 +60,10 @@ defmodule KanbanWeb.GoalLive.LiveUpdates do
 
   def handle({Kanban.Tasks, :task_deleted, %{id: id}}, %{assigns: %{goal: %{id: id}}} = socket),
     do: goal_deleted(socket)
+
+  # A bulk archive names only the board, so any of the goal's children may be in it.
+  def handle({Kanban.Tasks, :tasks_bulk_archived, _board_id}, socket),
+    do: schedule_refresh(socket)
 
   def handle({Kanban.Tasks, _event, task}, socket), do: refresh_if_affected(socket, task)
 

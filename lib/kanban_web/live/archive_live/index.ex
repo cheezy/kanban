@@ -227,8 +227,8 @@ defmodule KanbanWeb.ArchiveLive.Index do
   def handle_info({Kanban.Attachments, :attachment_changed, _payload}, socket),
     do: {:noreply, assign_attachments(socket)}
 
-  # Membership or column changes can take the viewer's rights away or remove
-  # archived rows with their column (D486).
+  # Membership changes can take the viewer's rights away; a column delete
+  # removes archived rows and a bulk archive elsewhere adds them (D486).
   def handle_info({Kanban.Boards, :members_changed, _board_id}, socket) do
     case Access.refresh(socket) do
       %{assigns: %{user_access: nil}} = socket -> {:noreply, leave_board(socket)}
@@ -236,8 +236,12 @@ defmodule KanbanWeb.ArchiveLive.Index do
     end
   end
 
-  def handle_info({Kanban.Columns, :columns_changed, _board_id}, socket),
-    do: {:noreply, schedule_reload(socket)}
+  def handle_info({source, event, _board_id}, socket)
+      when {source, event} in [
+             {Kanban.Columns, :columns_changed},
+             {Kanban.Tasks, :tasks_bulk_archived}
+           ],
+      do: {:noreply, schedule_reload(socket)}
 
   # Deleting a comment deletes its files through the database cascade, with
   # no attachment broadcast of its own, and the file count here includes
@@ -411,13 +415,9 @@ defmodule KanbanWeb.ArchiveLive.Index do
      |> reload()}
   end
 
-  defp bulk_archive_flash(0) do
-    gettext("No completed tasks older than 30 days were found.")
-  end
+  defp bulk_archive_flash(0), do: gettext("No completed tasks older than 30 days were found.")
 
-  defp bulk_archive_flash(1) do
-    gettext("Archived 1 completed task older than 30 days.")
-  end
+  defp bulk_archive_flash(1), do: gettext("Archived 1 completed task older than 30 days.")
 
   defp bulk_archive_flash(count) do
     gettext("Archived %{count} completed tasks older than 30 days.", count: count)

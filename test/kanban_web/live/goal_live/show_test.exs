@@ -1132,6 +1132,21 @@ defmodule KanbanWeb.GoalLive.ShowTest do
       assert html =~ "This goal has no children yet."
     end
 
+    test "an \"archive old\" run on the board reloads the page", ctx do
+      {:ok, view, _html} = live(ctx.conn, goal_path(ctx))
+      trace_refreshes(view)
+
+      completed_at = DateTime.utc_now() |> DateTime.add(-45, :day) |> DateTime.truncate(:second)
+
+      from(t in Kanban.Tasks.Task, where: t.id == ^ctx.child.id)
+      |> Kanban.Repo.update_all(set: [status: :completed, completed_at: completed_at])
+
+      assert {:ok, 1} = Tasks.bulk_archive_completed_tasks_older_than(ctx.board.id)
+
+      html = await_refresh(view)
+      assert html =~ "This goal has no children yet."
+    end
+
     test "a child moved to another goal leaves this goal's page", ctx do
       {:ok, %{goal: other_goal}} =
         Tasks.create_goal_with_tasks(
