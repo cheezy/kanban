@@ -23,20 +23,13 @@ defmodule Kanban.FeatureFlagsTest do
 
   defp on_for?(user), do: user |> Scope.for_user() |> FeatureFlags.enabled?(@flag)
 
-  test "flags/0 registers :mobile_app_preview, :blog, :google_ads_conversion and :slack_community, all off by default" do
-    assert FeatureFlags.flags() == [
-             :mobile_app_preview,
-             :blog,
-             :google_ads_conversion,
-             :slack_community
-           ]
+  test "flags/0 registers :mobile_app_preview, :blog and :google_ads_conversion, all off by default" do
+    assert FeatureFlags.flags() == [:mobile_app_preview, :blog, :google_ads_conversion]
 
     assert FeatureFlags.state(@flag) == :off
     refute FeatureFlags.enabled?(nil, @flag)
     assert FeatureFlags.state(:google_ads_conversion) == :off
     refute FeatureFlags.enabled?(nil, :google_ads_conversion)
-    assert FeatureFlags.state(:slack_community) == :off
-    refute FeatureFlags.enabled?(nil, :slack_community)
   end
 
   test "enabled?/2 is false for a user when the flag has no gates" do

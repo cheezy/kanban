@@ -1,9 +1,9 @@
 defmodule KanbanWeb.UserLive.ConfirmationSlackTest do
   @moduledoc """
   The "Join the Stride community" step on the confirmation page (W2973). It
-  needs a valid invite link in the application environment and the
-  `:slack_community` flag, both global, so this module is not async (the
-  rest of the page's tests are, in `confirmation_test.exs`).
+  needs a valid invite link in the application environment, which is
+  global, so this module is not async (the rest of the page's tests are, in
+  `confirmation_test.exs`).
   """
   use KanbanWeb.ConnCase, async: false
 
@@ -11,9 +11,7 @@ defmodule KanbanWeb.UserLive.ConfirmationSlackTest do
   import Kanban.AccountsFixtures
 
   alias Kanban.Accounts
-  alias Kanban.FeatureFlags
 
-  @flag :slack_community
   @url "https://join.slack.com/t/example/shared_invite/zt-test"
   @link ~s{a#slack-community-link[href="#{@url}"][target="_blank"][rel="noopener noreferrer"]}
 
@@ -52,10 +50,9 @@ defmodule KanbanWeb.UserLive.ConfirmationSlackTest do
     lv
   end
 
-  test "confirmed page renders the Slack call to action with the configured href, target=_blank and rel=noopener noreferrer when configured and flagged on",
+  test "confirmed page renders the Slack call to action with the configured href, target=_blank and rel=noopener noreferrer when configured",
        %{conn: conn, user: user} do
     configure(@url)
-    FeatureFlags.enable_for_everyone(@flag)
 
     lv = confirmed_view(conn, user)
 
@@ -70,7 +67,6 @@ defmodule KanbanWeb.UserLive.ConfirmationSlackTest do
 
   test "the call to action is translated", %{conn: conn, user: user} do
     configure(@url)
-    FeatureFlags.enable_for_everyone(@flag)
 
     conn = conn |> init_test_session(%{}) |> Plug.Conn.put_session(:locale, "de")
     lv = confirmed_view_with_locale(conn, user)
@@ -89,7 +85,6 @@ defmodule KanbanWeb.UserLive.ConfirmationSlackTest do
       ] do
     test "the #{locale} call to action can wrap on a phone-width screen", %{conn: conn} do
       configure(@url)
-      FeatureFlags.enable_for_everyone(@flag)
 
       conn = conn |> init_test_session(%{}) |> Plug.Conn.put_session(:locale, unquote(locale))
       {:ok, lv, _html} = live(conn, confirmation_path(unconfirmed_user_fixture()))
@@ -107,8 +102,6 @@ defmodule KanbanWeb.UserLive.ConfirmationSlackTest do
   end
 
   test "confirmed page omits the call to action when the URL is unset", %{conn: conn, user: user} do
-    FeatureFlags.enable_for_everyone(@flag)
-
     lv = confirmed_view(conn, user)
 
     refute has_element?(lv, "#slack-community-link")
@@ -120,25 +113,14 @@ defmodule KanbanWeb.UserLive.ConfirmationSlackTest do
     user: user
   } do
     configure("http://join.slack.com/t/example/shared_invite/zt-test")
-    FeatureFlags.enable_for_everyone(@flag)
 
     lv = confirmed_view(conn, user)
 
     refute has_element?(lv, "#slack-community-link")
-  end
-
-  test "confirmed page omits the call to action when the flag is off", %{conn: conn, user: user} do
-    configure(@url)
-
-    lv = confirmed_view(conn, user)
-
-    refute has_element?(lv, "#slack-community-link")
-    refute render(lv) =~ "Join the Stride community"
   end
 
   test "the unconfirmed state never shows the call to action", %{conn: conn, user: user} do
     configure(@url)
-    FeatureFlags.enable_for_everyone(@flag)
 
     # The disconnected render is the "Confirming your account…" state.
     html = conn |> get(confirmation_path(user)) |> html_response(200)

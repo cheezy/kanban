@@ -358,17 +358,20 @@ end
 # End of the Google Ads block (test/kanban_web/google_ads_runtime_config_test.exs
 # cuts out and runs everything from its first comment line to this one)
 
-# Slack community (W2973): STRIDE_SLACK_INVITE_URL is Slack's shareable
-# invite link for the Stride community. KanbanWeb.SlackCommunity reads it,
-# and the confirmation page shows it only when it is an https slack.com link
-# AND the :slack_community feature flag is on. Rotate it by regenerating the
-# link in Slack and updating the variable (docs/slack-community.md). The
-# value is trimmed and a blank one counts as unset. A malformed value never
-# stops the boot: it only hides the link.
+# Slack community (W2973): the shareable invite link for the Stride
+# community's Slack workspace. KanbanWeb.SlackCommunity reads it, and the
+# confirmation page shows it whenever it is an https slack.com link. It
+# defaults to the workspace's current link; STRIDE_SLACK_INVITE_URL replaces
+# it, so a regenerated link can go live without a code change
+# (docs/slack-community.md). The variable is trimmed and a blank one counts
+# as unset. A malformed value never stops the boot: it only hides the link.
+default_slack_invite_url =
+  "https://join.slack.com/t/letstangoca/shared_invite/zt-4ir87jf0m-Dh2Nw9XIHasXwJ6tUb7JjQ"
+
 slack_invite_url =
   case System.get_env("STRIDE_SLACK_INVITE_URL") do
-    nil -> nil
-    value -> if String.trim(value) == "", do: nil, else: String.trim(value)
+    nil -> default_slack_invite_url
+    value -> if String.trim(value) == "", do: default_slack_invite_url, else: String.trim(value)
   end
 
 config :kanban, :slack_community, invite_url: slack_invite_url

@@ -1,22 +1,19 @@
 defmodule KanbanWeb.SlackCommunity do
   @moduledoc """
-  The Stride community on Slack (W2973): the invite link and the gate for the
-  "Join the Stride community" step on the account confirmation page.
+  The Stride community on Slack (W2973): the invite link for the "Join the
+  Stride community" step on the account confirmation page.
 
   The link is Slack's shareable invite link for the workspace. It is
   configured by `config :kanban, :slack_community, invite_url: ...`, which
-  `config/runtime.exs` sets from `STRIDE_SLACK_INVITE_URL`, so it can be
-  rotated (deactivated and regenerated in Slack) without a deploy. Stride
+  `config/runtime.exs` sets to the Stride workspace's link, or to
+  `STRIDE_SLACK_INVITE_URL` when that is set, so it can be rotated
+  (deactivated and regenerated in Slack) without a code change. Stride
   never sends an invite itself: Slack's invite API needs Enterprise Grid, so
   the person enters their email on Slack's own page.
 
-  The step shows only when the link is configured and the `:slack_community`
-  feature flag is on for the visitor's scope. `docs/slack-community.md` has
-  the setup and rotation steps.
+  The step shows whenever the link is valid. `docs/slack-community.md` has
+  the rotation steps.
   """
-
-  alias Kanban.Accounts.Scope
-  alias Kanban.FeatureFlags
 
   # The link is rendered into an href, so it admits no whitespace, quote,
   # angle bracket or backslash.
@@ -58,14 +55,4 @@ defmodule KanbanWeb.SlackCommunity do
        do: Regex.match?(@slack_host, String.downcase(host))
 
   defp slack_link?(_uri), do: false
-
-  @doc """
-  Whether the Slack community step is on for `scope`: the invite link is
-  configured and the `:slack_community` flag is on for the scope. A `nil`
-  scope, or one with no user (a signed-out visitor), sees only the flag's
-  everyone gate.
-  """
-  @spec enabled?(Scope.t() | nil) :: boolean()
-  def enabled?(scope),
-    do: invite_url() != nil and FeatureFlags.enabled?(scope, :slack_community)
 end

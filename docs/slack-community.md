@@ -3,7 +3,7 @@
 This document is for anyone who sets up, rotates or changes the invite to the
 Stride community on Slack. The community lives in the Tango Slack workspace.
 Right after a person confirms their account, the confirmation page
-(`/users/confirm/:token`, `KanbanWeb.UserLive.Confirmation`) can show a
+(`/users/confirm/:token`, `KanbanWeb.UserLive.Confirmation`) shows a
 seventh Getting started step, **Join the Stride community**, with a
 **Join the Stride community on Slack** link.
 
@@ -20,10 +20,11 @@ you can change, not like a secret that protects data.
 
 ## Configuration
 
-`config/runtime.exs` reads `STRIDE_SLACK_INVITE_URL` into
-`config :kanban, :slack_community, invite_url: ...`. The value is trimmed, and
-a blank or unset one turns the step off. A malformed value never stops the
-boot.
+`config/runtime.exs` sets `config :kanban, :slack_community, invite_url: ...`
+to the workspace's current invite link, so the step is live on every deploy
+with nothing to configure. When `STRIDE_SLACK_INVITE_URL` is set, its trimmed
+value replaces that default; a blank or unset variable keeps the default. A
+malformed value never stops the boot.
 
 `KanbanWeb.SlackCommunity.invite_url/0` checks the value again every time the
 page renders and returns it only when it is an `https` link on `slack.com` or
@@ -31,15 +32,9 @@ one of its subdomains, on the default port, with no user name in it and no
 whitespace, quote or angle bracket. Anything else hides the step, so a bad
 value can never become a `javascript:` or look-alike phishing link.
 
-The step shows only when both hold:
-
-- `STRIDE_SLACK_INVITE_URL` passes that check, and
-- the `:slack_community` feature flag is on for the visitor. Most visitors to
-  the page are signed out, so in practice only the flag's everyone gate
-  applies. [Feature Flags](feature-flags.md) covers switching a flag on
-  `/admin/feature-flags`.
-
-The page reads both when it mounts, so a change shows on the next load.
+The step shows whenever the link passes that check. It is not behind a
+feature flag. The page reads the link when it mounts, so a change shows on
+the next load.
 
 ## Rotating the link
 
@@ -47,9 +42,11 @@ The page reads both when it mounts, so a change shows on the next load.
 2. Set `STRIDE_SLACK_INVITE_URL` to the new link in the production
    environment.
 3. Restart the app. No deploy is needed.
+4. Replace the default link in `config/runtime.exs` and its test,
+   `test/kanban_web/slack_community_runtime_config_test.exs`, so the next
+   deploy keeps working once the variable is removed.
 
 Until step 2 is done, the page shows the old link, which Slack now refuses.
-Turning the `:slack_community` flag off hides the step at once.
 
 ## What the link never leaks
 
@@ -60,12 +57,13 @@ The step adds no request, analytics event or log line.
 
 ## Tests
 
-- `test/kanban_web/slack_community_test.exs` covers the link check and the
-  flag gate.
+- `test/kanban_web/slack_community_test.exs` covers the link check.
+- `test/kanban_web/slack_community_runtime_config_test.exs` covers the
+  default link and the variable that replaces it.
 - `test/kanban_web/live/user_live/confirmation_slack_test.exs` covers the
-  step on the page: shown with a valid link and the flag on, hidden when the
-  link is unset or invalid, when the flag is off, and in the
-  "Confirming your account…" state.
+  step on the page: shown with a valid link, hidden when the link is unset or
+  invalid, and in the "Confirming your account…" state.
 
-Both use the fake link `https://join.slack.com/t/example/shared_invite/zt-test`.
-Never put the real invite link in source, config or tests.
+The page and link-check tests use the fake link
+`https://join.slack.com/t/example/shared_invite/zt-test`. Only the default in
+`config/runtime.exs` and its runtime config test hold the real link.

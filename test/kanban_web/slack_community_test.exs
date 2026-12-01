@@ -1,22 +1,16 @@
 defmodule KanbanWeb.SlackCommunityTest do
   @moduledoc """
   The Slack community invite link (W2973): `invite_url/0` re-validates the
-  application environment and `enabled?/1` needs both a valid link and the
-  `:slack_community` flag.
+  application environment.
 
   The link is configured with a fake value through the application
   environment, so the module is not async; every test restores the
   environment it found.
   """
-  use Kanban.DataCase, async: false
+  use ExUnit.Case, async: false
 
-  import Kanban.AccountsFixtures
-
-  alias Kanban.Accounts.Scope
-  alias Kanban.FeatureFlags
   alias KanbanWeb.SlackCommunity
 
-  @flag :slack_community
   @url "https://join.slack.com/t/example/shared_invite/zt-test"
 
   setup do
@@ -98,40 +92,6 @@ defmodule KanbanWeb.SlackCommunityTest do
 
       Application.put_env(:kanban, :slack_community, %{invite_url: @url})
       assert SlackCommunity.invite_url() == nil
-    end
-  end
-
-  describe "enabled?/1" do
-    test "is false when the flag is off even with a valid URL" do
-      configure(@url)
-      refute SlackCommunity.enabled?(nil)
-    end
-
-    test "is false when the flag is on but no valid URL is configured" do
-      FeatureFlags.enable_for_everyone(@flag)
-      refute SlackCommunity.enabled?(nil)
-
-      configure("http://join.slack.com/t/example")
-      refute SlackCommunity.enabled?(nil)
-    end
-
-    test "is true for a signed-out visitor when the flag is on for everyone" do
-      configure(@url)
-      FeatureFlags.enable_for_everyone(@flag)
-
-      assert SlackCommunity.enabled?(nil)
-      assert SlackCommunity.enabled?(%Scope{user: nil})
-    end
-
-    test "follows a per-user gate for a signed-in scope" do
-      configure(@url)
-      user = user_fixture()
-      other = user_fixture()
-      FeatureFlags.enable_for_user(@flag, user)
-
-      assert user |> Scope.for_user() |> SlackCommunity.enabled?()
-      refute other |> Scope.for_user() |> SlackCommunity.enabled?()
-      refute SlackCommunity.enabled?(nil)
     end
   end
 end

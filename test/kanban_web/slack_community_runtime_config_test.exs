@@ -10,6 +10,7 @@ defmodule KanbanWeb.SlackCommunityRuntimeConfigTest do
   @finish "# End of the Slack community block"
   @name "STRIDE_SLACK_INVITE_URL"
   @url "https://join.slack.com/t/example/shared_invite/zt-test"
+  @default "https://join.slack.com/t/letstangoca/shared_invite/zt-4ir87jf0m-Dh2Nw9XIHasXwJ6tUb7JjQ"
 
   setup do
     saved = System.get_env(@name)
@@ -48,13 +49,27 @@ defmodule KanbanWeb.SlackCommunityRuntimeConfigTest do
     assert @runtime |> File.read!() |> String.split(@start) |> length() == 2
   end
 
-  test "an unset variable configures no link", %{path: path} do
-    assert invite_url(path) == nil
+  test "an unset variable configures the Stride workspace's link", %{path: path} do
+    assert invite_url(path) == @default
   end
 
   test "a blank variable counts as unset", %{path: path} do
     System.put_env(@name, "   ")
-    assert invite_url(path) == nil
+    assert invite_url(path) == @default
+  end
+
+  test "the default link passes the module's own check" do
+    saved = Application.fetch_env(:kanban, :slack_community)
+
+    on_exit(fn ->
+      case saved do
+        {:ok, value} -> Application.put_env(:kanban, :slack_community, value)
+        :error -> Application.delete_env(:kanban, :slack_community)
+      end
+    end)
+
+    Application.put_env(:kanban, :slack_community, invite_url: @default)
+    assert KanbanWeb.SlackCommunity.invite_url() == @default
   end
 
   test "a set variable is trimmed into the config", %{path: path} do

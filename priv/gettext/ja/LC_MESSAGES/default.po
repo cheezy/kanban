@@ -17549,13 +17549,3 @@ msgstr "Stride コミュニティに参加する"
 #, elixir-autogen, elixir-format
 msgid "Join the Stride community on Slack"
 msgstr "Slack の Stride コミュニティに参加する"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows a Join the Stride community on Slack step on the account confirmation page. Needs STRIDE_SLACK_INVITE_URL to be set."
-msgstr "アカウント確認ページに「Slack の Stride コミュニティに参加する」ステップを表示します。STRIDE_SLACK_INVITE_URL の設定が必要です。"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Slack community invite"
-msgstr "Slack コミュニティへの招待"

@@ -17622,13 +17622,3 @@ msgstr "Participe da comunidade Stride"
 #, elixir-autogen, elixir-format
 msgid "Join the Stride community on Slack"
 msgstr "Participe da comunidade Stride no Slack"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows a Join the Stride community on Slack step on the account confirmation page. Needs STRIDE_SLACK_INVITE_URL to be set."
-msgstr "Mostra uma etapa “Participe da comunidade Stride no Slack” na página de confirmação da conta. Requer que STRIDE_SLACK_INVITE_URL esteja definida."
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Slack community invite"
-msgstr "Convite para a comunidade no Slack"

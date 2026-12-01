@@ -181,14 +181,9 @@ defmodule KanbanWeb.UserLive.Confirmation do
        token: token,
        confirmed: false,
        selected_agent: "claude_code",
-       slack_invite_url: slack_invite_url(socket.assigns[:current_scope])
+       slack_invite_url: SlackCommunity.invite_url()
      )}
   end
-
-  # The Slack community step (W2973) shows only when the invite link is
-  # configured and the :slack_community flag is on for the visitor.
-  defp slack_invite_url(scope),
-    do: if(SlackCommunity.enabled?(scope), do: SlackCommunity.invite_url())
 
   @impl true
   def handle_event("select_agent", %{"agent" => key}, socket) do
