@@ -1624,7 +1624,7 @@ msgstr "このトークンを取り消してもよろしいですか?"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Copy"
@@ -1788,7 +1788,7 @@ msgstr "閉じる"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Copied!"
@@ -1924,7 +1924,7 @@ msgid "mix test"
 msgstr "mix test"
 
 #: lib/kanban_web/live/board_live/show.html.heex
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to copy"
 msgstr "コピーに失敗しました"
@@ -7747,12 +7747,12 @@ msgstr "完了予定"
 msgid "Due. %{date}"
 msgstr "期限 %{date}"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Coding agents"
 msgstr "コーディングエージェント"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Ideation plugin (recommended)"
 msgstr "アイデア出しプラグイン（推奨）"
@@ -7762,17 +7762,17 @@ msgstr "アイデア出しプラグイン（推奨）"
 msgid "Install the Stride plugin"
 msgstr "Strideプラグインをインストールする"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Installs from its own repository — no marketplace."
 msgstr "独自のリポジトリからインストールされます（マーケットプレイスなし）。"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Installs through the Stride marketplace."
 msgstr "Strideマーケットプレイス経由でインストールされます。"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "No separate ideation plugin yet."
 msgstr "専用のアイデア出しプラグインはまだありません。"
@@ -7782,22 +7782,22 @@ msgstr "専用のアイデア出しプラグインはまだありません。"
 msgid "Pick your coding agent, then run its install command to add the Stride plugin:"
 msgstr "コーディングエージェントを選び、そのインストールコマンドを実行してStrideプラグインを追加します："
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "View in the marketplace"
 msgstr "マーケットプレイスで見る"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "View the ideation plugin"
 msgstr "アイデア出しプラグインを見る"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "View the plugin repository"
 msgstr "プラグインのリポジトリを見る"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Workflow plugin"
 msgstr "ワークフロープラグイン"
@@ -17534,3 +17534,28 @@ msgstr "ターゲットをプログラムから外しました"
 msgctxt "audit action"
 msgid "Device push notifications moved to another install"
 msgstr "デバイスのプッシュ通知が別のインストールに移動しました"
+
+#: lib/kanban_web/live/user_live/confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Ask questions, share feedback and learn from other teams in the Stride community."
+msgstr "Stride コミュニティで質問したり、フィードバックを共有したり、他のチームから学んだりできます。"
+
+#: lib/kanban_web/live/user_live/confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Join the Stride community"
+msgstr "Stride コミュニティに参加する"
+
+#: lib/kanban_web/live/user_live/confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Join the Stride community on Slack"
+msgstr "Slack の Stride コミュニティに参加する"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Shows a Join the Stride community on Slack step on the account confirmation page. Needs STRIDE_SLACK_INVITE_URL to be set."
+msgstr "アカウント確認ページに「Slack の Stride コミュニティに参加する」ステップを表示します。STRIDE_SLACK_INVITE_URL の設定が必要です。"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Slack community invite"
+msgstr "Slack コミュニティへの招待"

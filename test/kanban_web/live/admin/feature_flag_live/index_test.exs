@@ -143,6 +143,20 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
       assert has_element?(view, "#flag-google_ads_conversion-state", "Off")
     end
 
+    test "lists the Slack community flag, off, with its label and description", %{conn: conn} do
+      {:ok, view, _html} = live(conn, @path)
+
+      assert has_element?(view, "#flag-slack_community h2", "Slack community invite")
+
+      assert has_element?(
+               view,
+               "#flag-slack_community p",
+               "Shows a Join the Stride community on Slack step on the account confirmation page"
+             )
+
+      assert has_element?(view, "#flag-slack_community-state", "Off")
+    end
+
     test "a flag with no gates shows the translated empty state", %{conn: conn} do
       {:ok, view, _html} = live(conn, @path)
 

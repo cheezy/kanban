@@ -358,6 +358,24 @@ end
 # End of the Google Ads block (test/kanban_web/google_ads_runtime_config_test.exs
 # cuts out and runs everything from its first comment line to this one)
 
+# Slack community (W2973): STRIDE_SLACK_INVITE_URL is Slack's shareable
+# invite link for the Stride community. KanbanWeb.SlackCommunity reads it,
+# and the confirmation page shows it only when it is an https slack.com link
+# AND the :slack_community feature flag is on. Rotate it by regenerating the
+# link in Slack and updating the variable (docs/slack-community.md). The
+# value is trimmed and a blank one counts as unset. A malformed value never
+# stops the boot: it only hides the link.
+slack_invite_url =
+  case System.get_env("STRIDE_SLACK_INVITE_URL") do
+    nil -> nil
+    value -> if String.trim(value) == "", do: nil, else: String.trim(value)
+  end
+
+config :kanban, :slack_community, invite_url: slack_invite_url
+
+# End of the Slack community block (test/kanban_web/slack_community_runtime_config_test.exs
+# cuts out and runs everything from its first comment line to this one)
+
 # Where workspace export archives are written (W2222). Set only when
 # EXPORT_DIR is, so config/test.exs keeps its own directory. Without it,
 # Kanban.Workspaces.Export.export_dir/0 uses the system temp directory.

@@ -1624,7 +1624,7 @@ msgstr "确定要撤销此 token 吗?"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Copy"
@@ -1788,7 +1788,7 @@ msgstr "关闭"
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
 msgid "Copied!"
@@ -1924,7 +1924,7 @@ msgid "mix test"
 msgstr "mix test"
 
 #: lib/kanban_web/live/board_live/show.html.heex
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to copy"
 msgstr "复制失败"
@@ -7750,12 +7750,12 @@ msgstr "预计完成"
 msgid "Due. %{date}"
 msgstr "截止 %{date}"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Coding agents"
 msgstr "编码代理"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Ideation plugin (recommended)"
 msgstr "构思插件（推荐）"
@@ -7765,17 +7765,17 @@ msgstr "构思插件（推荐）"
 msgid "Install the Stride plugin"
 msgstr "安装 Stride 插件"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Installs from its own repository — no marketplace."
 msgstr "从其自有仓库安装 — 无应用市场。"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Installs through the Stride marketplace."
 msgstr "通过 Stride 应用市场安装。"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "No separate ideation plugin yet."
 msgstr "暂无独立的构思插件。"
@@ -7785,22 +7785,22 @@ msgstr "暂无独立的构思插件。"
 msgid "Pick your coding agent, then run its install command to add the Stride plugin:"
 msgstr "选择您的编码代理，然后运行其安装命令以添加 Stride 插件："
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "View in the marketplace"
 msgstr "在应用市场中查看"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "View the ideation plugin"
 msgstr "查看构思插件"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "View the plugin repository"
 msgstr "查看插件仓库"
 
-#: lib/kanban_web/live/user_live/confirmation.ex
+#: lib/kanban_web/live/user_live/confirmation_components.ex
 #, elixir-autogen, elixir-format
 msgid "Workflow plugin"
 msgstr "工作流插件"
@@ -17537,3 +17537,28 @@ msgstr "已将交付目标从其项目集中移除"
 msgctxt "audit action"
 msgid "Device push notifications moved to another install"
 msgstr "设备的推送通知已转移到另一个安装"
+
+#: lib/kanban_web/live/user_live/confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Ask questions, share feedback and learn from other teams in the Stride community."
+msgstr "在 Stride 社区中提问、分享反馈，并向其他团队学习。"
+
+#: lib/kanban_web/live/user_live/confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Join the Stride community"
+msgstr "加入 Stride 社区"
+
+#: lib/kanban_web/live/user_live/confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Join the Stride community on Slack"
+msgstr "加入 Slack 上的 Stride 社区"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Shows a Join the Stride community on Slack step on the account confirmation page. Needs STRIDE_SLACK_INVITE_URL to be set."
+msgstr "在账户确认页面显示“加入 Slack 上的 Stride 社区”步骤。需要设置 STRIDE_SLACK_INVITE_URL。"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Slack community invite"
+msgstr "Slack 社区邀请"

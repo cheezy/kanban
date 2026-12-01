@@ -238,6 +238,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
   defp flag_label(:mobile_app_preview), do: gettext("Mobile app preview")
   defp flag_label(:blog), do: gettext("Blog (experiment)")
   defp flag_label(:google_ads_conversion), do: gettext("Google Ads conversion tracking")
+  defp flag_label(:slack_community), do: gettext("Slack community invite")
 
   defp flag_description(:mobile_app_preview),
     do:
@@ -255,6 +256,12 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
     do:
       gettext(
         "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set."
+      )
+
+  defp flag_description(:slack_community),
+    do:
+      gettext(
+        "Shows a Join the Stride community on Slack step on the account confirmation page. Needs STRIDE_SLACK_INVITE_URL to be set."
       )
 
   defp state_label(%{everyone?: true}), do: gettext("On for everyone")
