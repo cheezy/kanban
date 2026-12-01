@@ -285,7 +285,7 @@ Some things are still pinned, so adding a post or an author fails
 - `@post_count` in `test/kanban_web/blog_test.exs` is the number of published
   posts. Add one for each post you add.
 - The pinned sample in `@sample`, in the same file, names the newest post and
-  the oldest. If the new post is newer than `tw-retreat-response` or older
+  the oldest. If the new post is newer than `why-the-stride-workflow-works` or older
   than `hello-world-again`, update the `hd` and `List.last` assertions in the
   newest-first test, and add the post to `@sample` if it should be pinned.
 - The `posts_by_tag/1` test pins the posts tagged `Agile`, `Elixir` and

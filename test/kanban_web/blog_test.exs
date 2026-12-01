@@ -28,9 +28,11 @@ defmodule KanbanWeb.BlogTest do
   # The catalog grows as posts are copied over, so these tests check what must
   # hold for every post, plus a pinned count and a small pinned sample, rather
   # than an exact list. docs/blog.md says what to change when adding a post.
-  @post_count 45
+  @post_count 74
 
   @sample [
+    {"why-the-stride-workflow-works", "Why the Stride Workflow works so well",
+     ~U[2026-11-22 16:11:00Z]},
     {"tw-retreat-response", "The future of software engineering: My Thoughts - Part 1",
      ~U[2026-03-18 17:47:00Z]},
     {"how-much", "How Much Should I Spend?", ~U[2026-02-05 12:39:01Z]},
@@ -63,7 +65,7 @@ defmodule KanbanWeb.BlogTest do
       dates = Enum.map(posts, & &1.date)
 
       assert Enum.sort(dates, {:desc, DateTime}) == dates
-      assert hd(posts).slug == "tw-retreat-response"
+      assert hd(posts).slug == "why-the-stride-workflow-works"
       assert List.last(posts).slug == "hello-world-again"
 
       for {slug, title, date} <- @sample do
@@ -183,9 +185,11 @@ defmodule KanbanWeb.BlogTest do
                Enum.sort(~w(
                  adopting-ai-driven-development agile-and-ai ai-tensions
                  does-programming-language-matter getting-started-with-stride how-much
-                 metrics my-dev-environment new-skills stride-active-guidence
+                 metrics monorepo-for-agents my-dev-environment new-skills scaling-the-new-team
+                 stride-active-guidence
                  stride-enhanced-workflow stride-has-skills stride-next stride-workflow
                  the-new-team using-stride-to-enhance-stride what-is-a-task what-is-stride
+                 why-the-stride-workflow-works
                ))
 
       assert "elixir" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) |> Enum.sort() ==

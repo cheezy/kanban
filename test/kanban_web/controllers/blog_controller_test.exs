@@ -15,7 +15,7 @@ defmodule KanbanWeb.BlogControllerTest do
   # A pinned sample in index order (newest, how-much, then the AI Kanban
   # series' newest and oldest parts) for the per-path checks; the tests that
   # must cover every post loop over Blog.posts() instead.
-  @sample_slugs ~w(tw-retreat-response how-much ai-kanban-part16 ai-kanban-part1)
+  @sample_slugs ~w(why-the-stride-workflow-works tw-retreat-response how-much ai-kanban-part16 ai-kanban-part1)
   @paths ["/blog", "/blog/authors/cheezy" | Enum.map(@sample_slugs, &("/blog/" <> &1))]
   @noindex ["noindex, nofollow"]
 
