@@ -11,7 +11,11 @@ Installing and running the iOS 17.5 and 18.6 simulators, and the first runs on t
 - The first runs on iOS 17.5 and 18.6 (W2797) failed four tests from earlier
   tasks, each a real difference from iOS 26 and 27, now fixed:
   - A pushed screen's back button is `BackButton` only from iOS 26; on 17 and
-    18 it has no identifier and the label "Back". Match either.
+    18 it has no identifier, and its label is the previous screen's bar title
+    when that screen has one, "Back" only when it has none. Match either, and
+    pass the title as `backButton(previous:)`: W2972's GoalUITests used the
+    default "Back", and both tests that go Back from a task failed on the iOS
+    17.5 iPhone 15 ("no way back to the goal") until they passed "G88".
   - iOS 18's audit fails a `NavigationLink` row whose content is its own
     `.accessibilityElement(children: .contain)` with an identifier and no
     label ("Element has no description"). Give a linked card no container of
