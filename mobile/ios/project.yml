@@ -175,7 +175,10 @@ schemes:
       config: Debug
       targets:
         - StrideTests
-        - StrideUITests
+        # Its suites run on clones of the simulator at once; mix ios.test
+        # sets the workers, and ios.yml turns it off.
+        - name: StrideUITests
+          parallelizable: true
         - package: StrideKit/StrideKitTests
     archive:
       config: Release

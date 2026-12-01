@@ -262,6 +262,9 @@ jobs:
           echo "$only"
           # The suite names hold no spaces, so $only splits into one
           # -only-testing argument per suite.
+          # The scheme marks StrideUITests parallelizable for this Mac's
+          # mix ios.test; a runner keeps to one simulator, as its shards
+          # assume.
           # shellcheck disable=SC2086
           xcodebuild test-without-building \
             -project "$PROJECT" \
@@ -270,6 +273,7 @@ jobs:
             -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/results/ui-tests.xcresult" \
+            -parallel-testing-enabled NO \
             $only
 
       # A failed or timed-out job keeps its result bundles for a week, so an

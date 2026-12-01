@@ -26,7 +26,8 @@ defmodule Mix.Tasks.Ios.TestTest do
              "xcrun simctl list devices available -j",
              "xcodebuild -version",
              "xcodebuild test -project mobile/ios/Stride.xcodeproj -scheme Stride " <>
-               "-skipPackagePluginValidation -destination platform=iOS Simulator,id=NEW-17"
+               "-skipPackagePluginValidation -destination platform=iOS Simulator,id=NEW-17 " <>
+               "-parallel-testing-worker-count 2"
            ]
 
     assert_received {:mix_shell, :info, ["Testing on iPhone 17 (iOS 27.2)"]}

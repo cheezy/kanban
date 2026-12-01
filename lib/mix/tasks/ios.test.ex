@@ -56,6 +56,13 @@ defmodule Mix.Tasks.Ios.Test do
   @switches [simulator: :string, verbose: :boolean]
   @log "mobile/ios/build/ios.test.log"
 
+  # The scheme runs StrideUITests in parallel (`parallelizable` in
+  # project.yml), on clones of the simulator. Two clones to start with on
+  # this Mac's 16 GB; Xcode would otherwise start one per core. It is part of
+  # every run, not one of the run's own arguments, so a run with it is still
+  # the whole scheme for `mix ios.recorded`.
+  @workers ["-parallel-testing-worker-count", "2"]
+
   @impl Mix.Task
   def run(args), do: test(args, [])
 
@@ -94,7 +101,7 @@ defmodule Mix.Tasks.Ios.Test do
 
   defp command(simulator, extra) do
     Mix.shell().info("Testing on #{Simulator.label(simulator)}")
-    Ios.xcodebuild_args(["test"], Simulator.destination(simulator), extra)
+    Ios.xcodebuild_args(["test"], Simulator.destination(simulator), @workers ++ extra)
   end
 
   defp report({output, 0}, only) do

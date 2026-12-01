@@ -179,13 +179,29 @@ defmodule Kanban.RepositoryLayoutTest do
         )
 
       listed =
-        ~r/^        - (.+)$/m |> Regex.scan(targets, capture: :all_but_first) |> List.flatten()
+        ~r/^        - (?:name: )?(.+)$/m
+        |> Regex.scan(targets, capture: :all_but_first)
+        |> List.flatten()
 
       assert Enum.sort(listed) == [
                "StrideTests",
                "StrideUITests",
                "package: StrideKit/StrideKitTests"
              ]
+    end
+
+    # mix ios.test runs the UI suites on clones of this Mac's simulator; a CI
+    # runner keeps to one simulator, as its shards assume.
+    test "the scheme runs StrideUITests in parallel, and ios.yml turns it off" do
+      assert read!("mobile/ios/project.yml") =~
+               ~r/^        - name: StrideUITests\n          parallelizable: true$/m
+
+      ui_tests =
+        ~r/- name: XCUITest.*?\$only\n/s
+        |> Regex.run(read!(".github/workflows/ios.yml"))
+        |> List.first()
+
+      assert ui_tests =~ "-parallel-testing-enabled NO"
     end
 
     test "the bundled fonts match the hashes in their README" do
