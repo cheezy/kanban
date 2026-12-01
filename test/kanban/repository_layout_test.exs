@@ -291,6 +291,22 @@ defmodule Kanban.RepositoryLayoutTest do
       assert Regex.run(~r/^    timeout-minutes: (\d+)$/m, job, capture: :all_but_first) == ["120"]
     end
 
+    # Two audit failures in run 46522128038 passed on this Mac's iOS 26.5 iPad,
+    # and CI kept nothing to show which text its audit judged.
+    test "ios.yml keeps every test step's result bundle when a job fails" do
+      workflow = read!(".github/workflows/ios.yml")
+      runs = Regex.scan(~r/xcodebuild test-without-building \\\n((?:            .*\n?)+)/, workflow)
+      assert length(runs) == 3
+
+      for [_, args] <- runs do
+        assert args =~ ~r{-resultBundlePath "\$RUNNER_TEMP/results/[a-z-]+\.xcresult"}
+      end
+
+      [_, keep] = String.split(workflow, "- name: Keep the test results\n", parts: 2)
+      assert keep =~ "if: failure() || cancelled()"
+      assert keep =~ "path: ${{ runner.temp }}/results"
+    end
+
     test "prepare_simulator.sh refuses a missing name or a version that is not one" do
       script = Path.join(@root, "mobile/ios/scripts/prepare_simulator.sh")
 

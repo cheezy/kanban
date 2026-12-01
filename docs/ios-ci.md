@@ -92,7 +92,11 @@ it.
    runner shortage: `ios-rerun.yml` reruns it, and nothing needs fixing.
 2. For a started job, read its log
    (`gh run view <run id> --log-failed`). An audit failure prints an
-   `AUDIT-ISSUE` line that names the element.
+   `AUDIT-ISSUE` line that names the element. A failed or timed-out job also
+   keeps its result bundles for a week as the artifact
+   `results-<device>-shard-<n>`: download it with
+   `gh run download <run id> -n "<artifact name>"` and read the element
+   screenshots with `xcrun xcresulttool export attachments`.
 3. Reproduce it on this Mac's iOS 26.4 simulators. The iPad (A16) and iPhone 17
    on 26.4 are the closest to CI's 26.5. Check which commit the run built
    (`headSha`) first: a later commit may already change the failing test.
