@@ -307,6 +307,15 @@ defmodule Kanban.RepositoryLayoutTest do
       assert keep =~ "path: ${{ runner.temp }}/results"
     end
 
+    # A failed download of XcodeGen ended a job of run 46535374721 before it
+    # built anything; a retried download is checked against its hash.
+    test "ios.yml retries the XcodeGen download and checks its hash" do
+      [_, step] = String.split(read!(".github/workflows/ios.yml"), "- name: Install XcodeGen\n", parts: 2)
+      [curl | _] = String.split(step, "shasum", parts: 2)
+      assert curl =~ "curl -fsSL --retry 5 --retry-all-errors"
+      assert step =~ ~s(echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -)
+    end
+
     test "prepare_simulator.sh refuses a missing name or a version that is not one" do
       script = Path.join(@root, "mobile/ios/scripts/prepare_simulator.sh")
 

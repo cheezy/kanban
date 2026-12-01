@@ -140,9 +140,12 @@ jobs:
           echo "DEVELOPER_DIR=/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer" >> "$GITHUB_ENV"
           "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer/usr/bin/xcodebuild" -version
 
+      # GitHub's release download failed one job of run 46535374721 with an
+      # HTTP 618 before anything was built, so curl tries it five more times.
+      # The checksum still decides whether the download is used.
       - name: Install XcodeGen
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/xcodegen.zip" \
             "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
           echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
