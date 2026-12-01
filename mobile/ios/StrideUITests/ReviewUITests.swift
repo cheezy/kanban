@@ -152,7 +152,8 @@ final class ReviewUITests: XCTestCase {
 
     /// The short mono identifier and the content under the bars, as the Now
     /// and Shell tests ignore them, the acceptance tile's mono count, the
-    /// elements iOS 26 misjudges, and text under the review's bottom bar;
+    /// elements iOS 26 misjudges, the iPad review workspace's (W2817), and
+    /// text under the review's bottom bar;
     /// the rest is audited.
     @MainActor
     private func ignoringKnownContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
@@ -164,7 +165,7 @@ final class ReviewUITests: XCTestCase {
     @MainActor
     private func ignoringKnownIssuesWithoutBar(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isUnderBarsContrast || issue.isOnCardMonoText || issue.isOnSidebarRow || issue.isOnCriteriaTile
-            || issue.isOnReviewContrastMisjudgedOnIOS26
+            || issue.isOnReviewContrastMisjudgedOnIOS26 || issue.isKnownOnReviewWorkspace
     }
 
     @MainActor

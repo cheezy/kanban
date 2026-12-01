@@ -119,6 +119,16 @@ final class DiffModel {
         let next = files[(place + step + files.count) % files.count]
         guard let index = next.index else { return }
 
+        await show(index: index)
+    }
+
+    /// Shows the file at `index` in the stored diffs, as the iPad workspace
+    /// does when a file is picked beside the spec. A file the list lacks or
+    /// that has no stored diff is not shown, and the file shown already stays
+    /// as it is.
+    func show(index: Int) async {
+        guard index != target.index, openable.contains(where: { $0.index == index }) else { return }
+
         target = ReviewFileTarget(taskID: target.taskID, index: index, filesVersion: target.filesVersion, files: target.files)
         content = nil
         fetchedAt = nil

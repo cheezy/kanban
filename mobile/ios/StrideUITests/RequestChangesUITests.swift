@@ -150,10 +150,12 @@ final class RequestChangesUITests: XCTestCase {
         issue.isBehindFormSheet || issue.isPastSheetEdge || issue.isOnCardMonoText || issue.isCutByScreenEdge
     }
 
-    /// The review screen's known issues, as `ReviewUITests` ignores them.
+    /// The review screen's known issues, as `ReviewUITests` ignores them,
+    /// and the iPad review workspace's (W2817).
     @MainActor
     private func ignoringKnownContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isUnderBarsContrast || issue.isOnCardMonoText || issue.isOnSidebarRow || issue.isOnCriteriaTile
             || issue.isOnReviewContrastMisjudgedOnIOS26 || issue.isUnderReviewBottomBar
+            || issue.isKnownOnReviewWorkspace
     }
 }

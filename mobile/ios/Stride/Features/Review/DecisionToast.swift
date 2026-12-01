@@ -12,6 +12,11 @@ struct DecisionToast: View {
     let message: LocalizedStringResource
     let kind: DecisionToastKind
     let next: () -> Void
+    /// Whether the toast floats over the screen, pinned above the phone's
+    /// buttons, and so casts a shadow. The iPad workspace shows it in line
+    /// under the header, where the shadow's glow, light in dark mode, lay
+    /// behind the agent line above and failed its contrast (W2817).
+    var floats = true
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DesignTokens.Radius.xl)
@@ -48,12 +53,16 @@ struct DecisionToast: View {
         .background {
             // On the shape alone, so the shadow is not drawn under the text.
             shape.fill(ColorToken.ink.color)
-                .shadow(color: ColorToken.ink.color.opacity(0.18), radius: 12, y: 4)
+                .shadow(color: shadowColor, radius: 12, y: 4)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(kind.toastIdentifier)
         .onAppear {
             AccessibilityNotification.Announcement(message.resolved(in: locale)).post()
         }
+    }
+
+    private var shadowColor: Color {
+        ColorToken.ink.color.opacity(DecisionToastShadow.opacity(floats: floats))
     }
 }

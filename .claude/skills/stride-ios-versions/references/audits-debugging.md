@@ -48,3 +48,11 @@ How to see which element an audit failed and run UI tests so the result can be t
   `issue.detailedDescription` and `issue.element?.debugDescription` in the
   handler; `mix ios.test` filters prints, so read them in
   `mobile/ios/build/ios.test.log` (W2790).
+- A UI test that taps and then waits minutes on "Wait for ... to idle",
+  ending in "Failed to get matching snapshots: Timed out while evaluating UI
+  query", has an app whose main thread never rests. The simulator's app is a
+  Mac process, so `sample $(pgrep -x Stride) 3 -file <scratch>/sample.txt`
+  taken while the test hangs shows where. In W2817 the app's frames were all
+  `ReviewWorkspaceView.body` and `FlowLayout`, a width read with
+  `onGeometryChange` feeding the layout it measured (see `stride-ios`'s
+  working-a-task reference). Stop the run and boot the simulator again after.

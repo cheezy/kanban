@@ -10,7 +10,7 @@ extension DeviceDetails {
 
         return DeviceDetails(
             name: device.name,
-            deviceClass: device.userInterfaceIdiom == .pad ? .tablet : .phone,
+            deviceClass: deviceClass(for: device.userInterfaceIdiom),
             model: modelIdentifier(),
             osVersion: device.systemVersion,
             appVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -18,6 +18,15 @@ extension DeviceDetails {
             locale: bundle.preferredLocalizations.first,
             timeZone: TimeZone.current.identifier
         )
+    }
+
+    /// The class the server records for a device of `idiom`: an iPad is a
+    /// tablet, and every other device a phone. The server lets a tablet
+    /// approve a change too large for a phone (`approvable_here`), so this
+    /// follows the device, never the window: a large iPhone on its side has
+    /// a regular width too, and an iPad in a narrow window is still a tablet.
+    nonisolated static func deviceClass(for idiom: UIUserInterfaceIdiom) -> DeviceClass {
+        idiom == .pad ? .tablet : .phone
     }
 
     /// Such as `iPhone17,1`: the hardware, where `UIDevice.model` says only

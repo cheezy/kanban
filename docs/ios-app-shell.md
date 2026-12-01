@@ -374,6 +374,56 @@ version. A file with a stored diff pushes `.reviewFile(ReviewFileTarget)`,
 which carries the task, the file's index, the list's `files_version` and the
 review's files, flagged first, so the diff screen can page through them.
 
+### On an iPad: the review workspace
+
+Beside the sidebar, the Review tab is the TabletReview artboard's two
+columns (`StatusSplitView` with `SplitColumnWidth.reviewQueue`, a 300-point
+queue): the queue, and the review workspace (`ReviewWorkspaceView`). A queue
+row selects its review in the workspace instead of pushing it
+(`AppRouter.selectReview(_:)`), and the row shows it is selected with a bar in
+`stride-orange-ink` on its leading edge and the `.isSelected` trait. Until a
+review is picked, the workspace asks for one (`review-workspace-pick`), and
+once the queue is empty it says so instead (`review-workspace-empty`); which
+it shows is `AppRouter.reviewDetail`. As with the Agents tab, the selection is
+a reading of the tab's one stack, `paths[.review]` (`ReviewColumns`): its first
+`.review(taskID)` is the selection and the routes after it are pushed in the
+detail column, so a phone and an iPad share it and a change of width keeps it.
+
+The workspace's model (`ReviewWorkspaceModel`, from
+`AppRouter.reviewWorkspaceModel(for:)` and kept in `ScreenModels` like the
+review screen's) holds the review screen's own `ReviewModel`, so the
+decisions, a Request changes draft, Approve with Face ID or Touch ID and the
+server's `approvable_here` rule are the phone's, and a `DiffModel` for the
+file shown. The header (`ReviewHeader`) sits across the top with Request
+changes and Approve beside it (`ReviewBarPlacement.header`); under it the
+spec (`SpecPane`) and the file (`DiffScreenContent`) sit side by side, 0.85
+to 1.15, each scrolling on its own. The spec is the phone's sections with
+each acceptance criterion as a line after the summary
+(`ReviewContent.specSections`, `ReviewCriteriaSection`): a check, a cross or
+a dash in the verdict's ink, with VoiceOver reading the criterion and its
+status as the value. The file shown starts at the first one with a stored
+diff, flagged first (`ReviewWorkspaceModel.firstFile`); a file row selects
+its file beside the spec rather than pushing it, and is marked selected. A
+new file list, after a reload or a live update, starts again from its first
+file, and a reload with the same list keeps the file picked. Below the spec,
+while Approve shows, a line says Approve still asks for Face ID or Touch ID.
+Where the detail column is narrower than 560 points, as on an upright iPad,
+and at the accessibility text sizes, the header, the buttons, the spec and
+the file stack in one scrolling column instead (`ReviewWorkspaceLayout`). At
+those sizes the buttons stack too and come after the spec, as the phone's
+come after the files (`ReviewBarPlacement.followsSpec`). Side by side, a
+spec column narrower than 320 points, which is every iPad but the widest,
+shows the verdict tiles one to a row
+(`ReviewWorkspaceLayout.tilesInOneColumn`), so their names do not break into
+syllables. The column's width is measured on a frame with zero minimums, so
+content wider than the column never widens the frame it is measured on. The
+inline Approved and Changes requested toasts cast no shadow
+(`DecisionToast(floats: false)`). An iPad shows a file on its own screen only
+in a compact window, where the Review tab is the phone's. After a decision the decided review
+stays picked with its toast, and **Next** picks the next review in the queue.
+The design's keyboard shortcuts (J, K, F, A and R) and their hints are not
+built yet.
+
 ## A change too large for a phone
 
 Only the server decides whether this device may approve a review: the app
@@ -395,7 +445,9 @@ afresh. A 403 is not the guard: it says the person may no longer approve.
 The web's Review page selects the task its `task` parameter names when that
 task waits on the person, and the oldest otherwise. Start a debug build with
 `-StrideStubSignIn allow -StrideStubLargeReview` to have every review answer as
-one no phone may approve.
+one no phone may approve. Add `-StrideStubReviewWorkspace large` instead to have every review
+answer as a 14-file change a tablet may approve (`FixtureAPI.largeReviewOnTablet`),
+or `-StrideStubReviewWorkspace empty` for an empty queue (`StubReviewWorkspace`).
 
 ## Requesting changes
 
@@ -640,7 +692,16 @@ a detail stack and a sheet; `SidebarContentTests` covers the rows, the
 selected row and what each row opens; and `StatusColumnsUITests`, on an iPad
 only, opens a goal beside the list in light and dark, a task as a sheet over
 it, turns the iPad with the goal kept, shows all three columns on an iPad
-already lying down, and keeps an open task across a change of width. A debug build started with `-StrideStubNarrowLyingDown` lays the
+already lying down, and keeps an open task across a change of width. `ReviewWorkspaceTests` covers
+the review workspace: the selection and its stack, the spec and the first
+file, a file picked in the spec, a 14-file review a tablet may approve, the
+decided review kept picked, the empty detail and the layout's widths; and
+`ReviewWorkspaceUITests` approves a large change beside the queue on an iPad
+lying down, audited, turns the iPad to stack the spec and the file, audits the
+workspace in both appearances and in German at the largest text, where the
+buttons follow the spec, shows the empty queue's detail, and shows a large
+change no device may approve (`-StrideStubLargeReview`) with the large-change
+notice and the web's Approve. It runs on an iPad only. A debug build started with `-StrideStubNarrowLyingDown` lays the
 shell out in a compact width while the window is wider than tall
 (`StubNarrowLyingDown`), so that test turns the iPad to move from the sidebar
 to the tab bar and back, as Slide Over or a narrow Stage Manager window does,
@@ -650,7 +711,9 @@ turns an iPhone to move from the tab bar to the sidebar and back, as folding an
 iPhone Duo does, and checks that a Request changes draft and a paged file
 stay. An iPad upright is already regular, so there `FoldUITests` launches with
 `-StrideStubNarrowLyingDown` and the turn moves it from the sidebar to the tab
-bar and back. `ScreenModelsTests` covers the kept models: the same model for a screen
+bar and back. A file screen keeps its page there too: the iPad opens it on
+its side, where the stub lays it out compact, and turns upright, where the file
+screen sits over the workspace. `ScreenModelsTests` covers the kept models: the same model for a screen
 built again, one per tab, a new one after the route leaves its stack or Next
 replaces the review, none kept for a route off its stack, and none after a
 sign-out.

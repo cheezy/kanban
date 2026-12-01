@@ -41,3 +41,14 @@ before the first review:
 - **Plan for the claim's hour.** A medium screen with UI tests on four
   simulators takes longer; the completion still counts after the claim
   expires, but say so in the notes.
+- **A measured width must not feed back (W2817).** The iPad review
+  workspace read its column's width with `onGeometryChange` on a
+  `.frame(maxWidth: .infinity)` and picked side by side or stacked from it,
+  with the spec's width a share of it. A frame without a minimum takes the
+  child's width when the child is wider, so the side-by-side header widened
+  the frame, the spec widened with the new width, and SwiftUI laid out
+  forever: the UI test's tap on a review never saw the app idle, and every
+  query then timed out. `sample` on the simulator's app process
+  (`pgrep -x Stride`) showed `ReviewWorkspaceView.body` and `FlowLayout`
+  being laid out again and again. With `minWidth: 0` the frame is always
+  the column's width.

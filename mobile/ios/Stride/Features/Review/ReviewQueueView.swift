@@ -3,11 +3,17 @@ import SwiftUI
 
 /// The Review tab's first screen: the reviews waiting on the person, in the
 /// server's order, each with what it holds up, its verdicts and its size.
-/// A row opens its review.
+/// A row opens its review: pushed over the queue, or, given `select`, in the
+/// iPad workspace beside it, where the review shown is marked selected.
 struct ReviewQueueView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
 
     let model: ReviewQueueModel
+    /// The task whose review the workspace shows.
+    var selectedID: Int?
+    /// Shows a review in the workspace beside the queue, in place of pushing
+    /// its screen.
+    var select: ((Int) -> Void)?
 
     var body: some View {
         ScrollView {
@@ -48,7 +54,16 @@ struct ReviewQueueView: View {
                     // One container per row, so the lazy stack sees one view
                     // whether or not the row opens.
                     VStack(spacing: 0) {
-                        if let taskID = row.taskID {
+                        if let taskID = row.taskID, let select {
+                            let isSelected = row.isSelected(by: selectedID)
+                            Button { select(taskID) } label: {
+                                ReviewQueueRowView(row: row, isSelected: isSelected)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
+                            .accessibilitySelected(isSelected)
+                            .accessibilityIdentifier("review-open")
+                        } else if let taskID = row.taskID {
                             NavigationLink(value: AppRoute.review(taskID)) {
                                 ReviewQueueRowView(row: row)
                             }

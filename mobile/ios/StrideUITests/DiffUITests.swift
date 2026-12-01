@@ -75,9 +75,28 @@ final class DiffUITests: XCTestCase {
         let code = app.descendants(matching: .any)["diff-code"].firstMatch
         let position = app.staticTexts["diff-position"]
         let window = app.windows.firstMatch.frame
+        // Lying down, as an iPad opens the file screen, the largest text's
+        // header fills the 820-point window, so slow drags inside the
+        // screen's scroll view first bring the code up to the window's
+        // middle, each as long as what is left and 44 points more, since a
+        // drag of a few points never scrolls, capped at 60% of the scroll
+        // view (W2817).
+        let scrollView = app.scrollViews.containing(.any, identifier: "diff-code").firstMatch
+        XCTAssertTrue(scrollView.exists, "no scroll view holds the code")
+        for _ in 0..<8 where code.frame.minY > window.midY {
+            let left = min(code.frame.minY - window.midY + 44, scrollView.frame.height * 0.6)
+            let from = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            let to = from.withOffset(CGVector(dx: 0, dy: -left))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6)
+        }
+        XCTAssertLessThanOrEqual(code.frame.minY, window.midY, "the code was not brought up to the window's middle")
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-        XCTAssertTrue(code.frame.contains(start.screenPoint), "the flick does not start on the code")
+        // In the window's frame, not `start.screenPoint`, which stays in the
+        // upright screen's coordinates while an iPad lies on its side, as it
+        // does to open the file screen (W2817).
+        let startPoint = CGPoint(x: window.minX + window.width * 0.5, y: window.minY + window.height * 0.75)
+        XCTAssertTrue(code.frame.contains(startPoint), "the flick does not start on the code")
         let before = position.frame.minY
 
         start.press(forDuration: 0, thenDragTo: end, withVelocity: XCUIGestureVelocity(5000), thenHoldForDuration: 0)
@@ -112,9 +131,20 @@ final class DiffUITests: XCTestCase {
             || issue.isOnDiffLineOnIPad || issue.isOnReviewContrastMisjudgedOnIOS26
     }
 
+    /// Opens the flagged file on its own screen. An iPad shows a review's
+    /// files beside its spec in a regular window (`ReviewWorkspaceUITests`,
+    /// W2817) and this screen only in a compact one, so on an iPad the test
+    /// lays it on its side with `-StrideStubNarrowLyingDown`, which lays the
+    /// shell out compact there, and turns it back after.
     @MainActor
     private func openFile(locale: String = "en", textSize: String? = nil) -> XCUIApplication {
-        let app = launchSignedIn(locale: locale, textSize: textSize)
+        let isPad = XCUIApplication().isPad
+        if isPad {
+            let orientation = XCUIDevice.shared.orientation
+            addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
+            XCUIDevice.shared.orientation = .landscapeLeft
+        }
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: isPad ? ["-StrideStubNarrowLyingDown"] : [])
         openFirstReview(app, locale: locale)
 
         let flagged = app.descendants(matching: .any)["review-file-flagged"].firstMatch

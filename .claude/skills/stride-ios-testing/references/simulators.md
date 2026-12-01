@@ -118,3 +118,17 @@ first run's `testReadsInGermanAtTheLargestText`, which failed after 92 seconds
 with "Lost connection to the application". Wait for the background task's
 notification, or for `** TEST SUCCEEDED **` / `** TEST FAILED **`, before the
 next run on that device.
+
+## Runs that bought nothing (W2817)
+
+W2817, the iPad review workspace, was sized at about an hour and took more
+than four, with 26 test runs. Fourteen were iPad runs of 4 to 7 minutes, each
+fixing one failure: `ReviewUITests` over four runs, `DiffUITests`' fast flick
+over four in a row, `LargeChangeUITests`' web button over five in a row, and
+two runs (ipad9 and ipad10) with the same result and no change between them.
+Review fixes made after the passes reopened two failures and needed runs 20
+to 26, the last three of which repeated what `after_doing` ran next. The rules
+the checklist now carries: fix on the iPhone and keep the iPad for one pass,
+fix every failure a run shows before the next, stop after two failed runs of
+one test to read its xcresult, and leave the last check to `after_doing`'s
+lines.

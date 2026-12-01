@@ -39,7 +39,8 @@ defmodule Kanban.Mobile.StringsTest do
   # the notifications' actions, whose "Open" is the verb where the web's is the
   # Open status (W2812). Settings' headings, switches, links and notices are the
   # app's own too; its "Notify me", "Custom", quiet hours' rows, the web's event
-  # names, "Sign out" and "Cancel" read as the web's (W2814).
+  # names, "Sign out" and "Cancel" read as the web's (W2814). The iPad review
+  # workspace's empty detail and its note under Approve are the app's own (W2817).
   @app_only ~w(
     notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
@@ -122,6 +123,7 @@ defmodule Kanban.Mobile.StringsTest do
     settings_offline_nothing settings_needs_connection
     widget_waiting_title widget_waiting_label widget_counts widget_row widget_signed_out
     widget_open_app widget_updated widget_gallery_description
+    review_workspace_pick review_approve_biometric
   )
 
   @plural_forms %{
@@ -229,7 +231,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 349
+      assert length(pot_keys(:string)) == 353
       assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do
@@ -263,7 +265,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 61, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 63, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

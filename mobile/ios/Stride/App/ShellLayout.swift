@@ -22,6 +22,13 @@ enum ShellLayout: Equatable, Sendable {
         self == .sidebar && tab == .agents
     }
 
+    /// Whether `tab` shows as the review queue beside the review workspace,
+    /// the spec beside the diff (design TabletReview): only the Review tab,
+    /// and only beside a sidebar.
+    func showsReviewColumns(on tab: AppTab) -> Bool {
+        self == .sidebar && tab == .review
+    }
+
     /// Whether a two-column tab's first screen shows its navigation bar:
     /// only while the sidebar is hidden, since the bar then holds the button
     /// that brings it back. Elsewhere the bar would sit over the screen's

@@ -37,9 +37,16 @@ final class FoldUITests: XCTestCase {
     }
 
     /// The file screen still shows the file it paged to after each change.
+    /// A phone opens it upright and turns on its side. An iPad upright shows
+    /// a file beside the spec in the review workspace, so it opens the file's
+    /// own screen on its side, where the stub lays it out compact, and turns
+    /// upright, where the file screen sits over the workspace (W2817).
     @MainActor
     func testAFileKeepsItsPageThroughAFold() throws {
         let app = try launchUpright()
+        if app.isPad {
+            try turnOnSide(app)
+        }
         openFirstReview(app)
         let flagged = app.descendants(matching: .any)["review-file-flagged"].firstMatch
         XCTAssertTrue(flagged.waitForExistence(timeout: 10), "no flagged file")
@@ -51,10 +58,15 @@ final class FoldUITests: XCTestCase {
         app.buttons["diff-next"].tap()
         XCTAssertTrue(waitFor(position, label: "2 of 3"), "Next file did not show the second file")
 
-        try turnOnSide(app)
-        XCTAssertTrue(waitFor(position, label: "2 of 3"), "the file screen went back to its first file: \(position.label)")
-
-        try turnUpright(app)
+        if app.isPad {
+            try turnUpright(app)
+            XCTAssertTrue(waitFor(position, label: "2 of 3"), "the file screen went back to its first file: \(position.label)")
+            try turnOnSide(app)
+        } else {
+            try turnOnSide(app)
+            XCTAssertTrue(waitFor(position, label: "2 of 3"), "the file screen went back to its first file: \(position.label)")
+            try turnUpright(app)
+        }
         XCTAssertTrue(waitFor(position, label: "2 of 3"), "the file screen went back to its first file: \(position.label)")
     }
 
@@ -98,20 +110,33 @@ final class FoldUITests: XCTestCase {
     /// not show and the window is still taller than wide, the display did
     /// not turn, and the test is skipped: the iPhone Duo's outer display
     /// kept its 466 by 678 points after the turn (W2972). A window that
-    /// turned with no sidebar fails.
+    /// turned with no sidebar fails. On an iPad's Review tab upright the
+    /// sidebar folds behind the queue's button, so there the review
+    /// workspace's spec, which only the regular shell shows, counts as the
+    /// sidebar, and so, with a file screen pushed over the spec, does the
+    /// file's place shown with no tab bar. An iPad's compact shell must
+    /// also show its tab bar, since a pushed file screen hides the spec
+    /// whichever shell is up (W2817).
     @MainActor
     private func waitForLayout(in app: XCUIApplication, sidebar: Bool) throws {
-        let row = app.descendants(matching: .any).matching(identifier: "sidebar-tab").firstMatch
+        let regularOnly = NSPredicate(format: "identifier IN %@", ["sidebar-tab", "review-workspace-spec"])
+        let row = app.descendants(matching: .any).matching(regularOnly).firstMatch
+        let tabBar = app.tabBars.firstMatch
         guard sidebar else {
             XCTAssertTrue(row.waitForNonExistence(timeout: 15), "the shell kept the sidebar")
+            if app.isPad { XCTAssertTrue(tabBar.waitForExistence(timeout: 15), "the iPad's shell did not show its tab bar") }
             return
         }
-        guard row.waitForExistence(timeout: 15) else {
-            let window = app.windows.firstMatch.frame
-            // An iPad's shell is regular upright, so only a phone may skip.
-            try XCTSkipIf(!app.isPad && window.width < window.height, "this display does not turn, so the stub cannot widen the shell")
-            XCTFail("the shell did not show the sidebar")
-            return
+        let position = app.anyElement("diff-position")
+        let regular = NSPredicate { _, _ in
+            row.exists || (app.isPad && position.exists && !tabBar.exists)
         }
+        let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: regular, object: nil)], timeout: 15)
+        guard shown != .completed else { return }
+
+        let window = app.windows.firstMatch.frame
+        // An iPad's shell is regular upright, so only a phone may skip.
+        try XCTSkipIf(!app.isPad && window.width < window.height, "this display does not turn, so the stub cannot widen the shell")
+        XCTFail("the shell did not show the sidebar")
     }
 }

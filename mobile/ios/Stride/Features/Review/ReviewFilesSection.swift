@@ -1,8 +1,14 @@
 import SwiftUI
 
-/// "Files · N", flagged first. A file with a stored diff opens it.
+/// "Files · N", flagged first. A file with a stored diff opens it: on its
+/// own screen, or, given `select`, beside the spec in the iPad workspace,
+/// where the file shown is marked selected.
 struct ReviewFilesSection: View {
     let content: ReviewContent
+    /// The index of the file the workspace shows.
+    var selectedIndex: Int?
+    /// Shows a file beside the spec, in place of pushing its screen.
+    var select: ((ReviewFileTarget) -> Void)?
 
     var body: some View {
         CardSection(title: .reviewFiles(count: content.files.count), identifier: "review-files") {
@@ -17,14 +23,7 @@ struct ReviewFilesSection: View {
             // Dynamic Type audit pushes off the screen.
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(content.files) { file in
-                    if let target = content.fileTarget(for: file) {
-                        NavigationLink(value: AppRoute.reviewFile(target)) {
-                            ReviewFileRowView(file: file)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        ReviewFileRowView(file: file)
-                    }
+                    row(file, target: content.fileTarget(for: file))
                     if file.id != content.files.last?.id {
                         Divider().overlay(ColorToken.line.color)
                     }
@@ -32,6 +31,27 @@ struct ReviewFilesSection: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("review-file-rows")
+        }
+    }
+
+    /// A file's row: a button beside the spec, a link to its own screen, or
+    /// plain text for a file with no stored diff.
+    @ViewBuilder
+    private func row(_ file: ReviewFileRow, target: ReviewFileTarget?) -> some View {
+        if let target, let select {
+            let isShown = file.isShown(at: selectedIndex)
+            Button { select(target) } label: {
+                ReviewFileRowView(file: file, isSelected: isShown)
+            }
+            .buttonStyle(.plain)
+            .accessibilitySelected(isShown)
+        } else if let target {
+            NavigationLink(value: AppRoute.reviewFile(target)) {
+                ReviewFileRowView(file: file)
+            }
+            .buttonStyle(.plain)
+        } else {
+            ReviewFileRowView(file: file)
         }
     }
 }

@@ -21,6 +21,12 @@ struct ReviewContent: Hashable, Sendable {
     let summary: String?
     /// The four tiles, in their fixed order, each with its note when it failed.
     let tiles: [ReviewTile]
+    /// Each acceptance criterion with the reviewer's status, in the server's
+    /// order, which the iPad workspace's spec pane lists (W2817).
+    let criteria: [ReviewCriterionLine]
+    /// How many criteria the reviewer marked met, or nil when it gave no
+    /// status for any.
+    let criteriaCount: ReviewCriteriaCount?
     /// The `pitfalls` verdict, which "Tests and checks" shows.
     let pitfalls: Verdict?
     /// Every failed verdict with a note, pitfalls included, in the sections'
@@ -75,6 +81,17 @@ struct ReviewContent: Hashable, Sendable {
         if !tiles.isEmpty { sections.append(.verdicts) }
         sections.append(.checks)
         if !files.isEmpty { sections.append(.files) }
+        return sections
+    }
+
+    /// The iPad workspace's spec pane (design TabletReview): the phone's
+    /// sections with each acceptance criterion as a line after the summary,
+    /// when the review has any.
+    var specSections: [ReviewSectionKind] {
+        guard !criteria.isEmpty else { return sections }
+
+        var sections = sections
+        sections.insert(.criteria, at: summary == nil ? 0 : 1)
         return sections
     }
 
@@ -161,6 +178,8 @@ extension ReviewContent {
         goal = task.goal.map { "\($0.identifier) \($0.title)" }
         summary = detail.summary
         let criteria = ReviewCriteriaCount(detail.acceptanceCriteria)
+        self.criteria = detail.acceptanceCriteria.compactMap(ReviewCriterionLine.init)
+        criteriaCount = criteria
         tiles = Self.tileSections.compactMap { section in
             verdicts[section].map {
                 ReviewTile(

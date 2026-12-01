@@ -491,6 +491,69 @@ extension XCUIAccessibilityAuditIssue {
             .allElementsBoundByIndex.contains { $0.frame.contains(frame) }
     }
 
+    /// A contrast issue on the file's place, "1 of 14", in the iPad review
+    /// workspace's file beside the spec: short mono text in `ink-3` on `bg`,
+    /// which `SharedViewAccessibilityTests` holds to 4.5:1. The audit failed
+    /// it in dark mode on the iOS 27.2 iPad, though its element screenshot
+    /// measures 8.76:1, (173, 174, 177) on (12, 13, 15) (W2817). Only on an
+    /// iPad, only `diff-position`, and only inside `review-workspace-diff`;
+    /// the file screen's own `diff-position` is still audited.
+    @MainActor
+    var isOnWorkspaceFilePosition: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
+        guard auditType == .contrast, let element, element.exists, element.identifier == "diff-position" else {
+            return false
+        }
+
+        let diff = XCUIApplication().descendants(matching: .any)["review-workspace-diff"].firstMatch
+        return diff.exists && diff.frame.contains(element.frame)
+    }
+
+    /// A Dynamic Type issue on the iPad sidebar's Settings row while the
+    /// window lies on its side. There the row is the last of the sidebar's
+    /// lazy list, near the bottom of an 820-point window (its avatar's "AE"
+    /// at y 634.75 on the iOS 27.2 iPad (A16)), and the audit's larger text
+    /// pushes it out of the list, which lets go of it, as `isOnLazyCard`
+    /// says of the cards (W2817). Only on an iPad, only lying down, only
+    /// Dynamic Type and only inside `sidebar-settings`: `ShellUITests`
+    /// audits the row in full upright and at the largest text.
+    @MainActor
+    var isOnSidebarSettingsLyingDown: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
+        guard auditType == .dynamicType, let element, element.exists else { return false }
+
+        let app = XCUIApplication()
+        let window = app.windows.firstMatch.frame
+        guard window.width > window.height else { return false }
+
+        let row = app.descendants(matching: .any)["sidebar-settings"].firstMatch
+        return row.exists && row.frame.contains(element.frame)
+    }
+
+    /// The iPad review workspace's known issues, which every suite that
+    /// opens a review on an iPad meets, since the workspace shows the file
+    /// beside the spec and, lying down, the queue and the sidebar beside it:
+    /// the file's place and lines, the queue rows after the first and the
+    /// sidebar's Settings row (W2817). Each is scoped to the iPad, and the
+    /// queue's and the sidebar's to an iPad lying down, where the runs met
+    /// them; a phone gets none of them.
+    @MainActor
+    var isKnownOnReviewWorkspace: Bool {
+        isOnWorkspaceFilePosition || isOnDiffLineOnIPad || isOnLazyCardLyingDown || isOnSidebarSettingsLyingDown
+    }
+
+    /// A Dynamic Type issue on a lazy list's later rows (`isOnLazyCard`) on
+    /// an iPad lying down, where the review workspace shows its queue beside
+    /// the spec and the audit's larger text pushes the last rows out of the
+    /// queue's lazy list (W2817). Upright, and on a phone, they are audited.
+    @MainActor
+    var isOnLazyCardLyingDown: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
+
+        let window = XCUIApplication().windows.firstMatch.frame
+        return window.width > window.height && isOnLazyCard
+    }
+
     /// A contrast issue on the review screen's acceptance tile, whose
     /// criteria count, such as "2/2", is 12-point mono `st-done` on
     /// `st-done-soft`. `SharedViewAccessibilityTests` holds every verdict's

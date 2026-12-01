@@ -2398,3 +2398,27 @@ msgstr "あなた待ち"
 msgctxt "agents_detail_empty"
 msgid "Pick a target or a goal to see it here."
 msgstr "ターゲットかゴールを選ぶと、ここに表示されます。"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_biometric"
+msgid "Approve still asks for Face ID or Touch ID."
+msgstr "承認には引き続き Face ID または Touch ID が必要です。"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_criterion_met"
+msgid "Met"
+msgstr "達成"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_criterion_not_met"
+msgid "Not met"
+msgstr "未達成"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_workspace_pick"
+msgid "Pick a review to see its spec beside its diff."
+msgstr "レビューを選ぶと、仕様と差分が並んで表示されます。"

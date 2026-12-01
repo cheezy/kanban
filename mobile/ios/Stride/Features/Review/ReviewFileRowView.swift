@@ -6,6 +6,10 @@ struct ReviewFileRowView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let file: ReviewFileRow
+    /// The file the iPad workspace shows beside the spec, marked with an
+    /// orange bar at its leading edge, as the queue marks its selected row;
+    /// a bar, not a fill, keeps every ink on the card's own surface.
+    var isSelected = false
 
     var body: some View {
         // At the accessibility sizes the path takes the full width, with the
@@ -22,6 +26,12 @@ struct ReviewFileRowView: View {
         }
         .padding(.vertical, stacked ? 8 : 0)
         .frame(minHeight: 44)
+        .padding(.leading, SelectionBar.contentInset(isSelected: isSelected))
+        .overlay(alignment: .leading) {
+            if isSelected {
+                SelectionBar()
+            }
+        }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: file.reading(in: locale)))

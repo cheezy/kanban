@@ -4,7 +4,8 @@ import SwiftUI
 /// The signed-in app: a tab bar in a compact width, and a sidebar in a regular
 /// one (design 5.4), so an iPad in a narrow split view, Slide Over or a narrow
 /// Stage Manager window gets the phone's tab bar. Beside the sidebar the
-/// Agents tab is a list and a detail, with a task as a sheet over the detail.
+/// Agents tab is a list and a detail, with a task as a sheet over the detail,
+/// and the Review tab is the queue beside the review workspace.
 /// New task and the avatar sit in the top corner of Now on a phone; on an iPad
 /// New task sits above the sidebar's rows, where every tab can reach it, and
 /// the person's avatar is the sidebar's Settings row.
@@ -76,6 +77,14 @@ struct AppShell: View {
             } detail: {
                 statusDetail
             }
+        } else if ShellLayout.sidebar.showsReviewColumns(on: router.selectedTab) {
+            StatusSplitView(listWidth: .reviewQueue) {
+                sidebar
+            } list: {
+                ReviewQueueView(model: router.reviews, selectedID: router.reviewColumns.selection, select: router.selectReview)
+            } detail: {
+                reviewDetail
+            }
         } else {
             NavigationSplitView(columnVisibility: $columns) {
                 sidebar
@@ -113,6 +122,33 @@ struct AppShell: View {
         .sheet(item: $router.statusColumns.sheetTask) { target in
             TaskSheetView(model: router.taskModel(for: target))
                 .id(target)
+        }
+    }
+
+    /// The review picked in the queue, with its spec beside its diff, and
+    /// the screens opened from it; a prompt to pick one until then.
+    private var reviewDetail: some View {
+        NavigationStack(path: $router.reviewColumns.detailPath) {
+            Group {
+                switch router.reviewDetail {
+                case .review(let taskID):
+                    // Keyed by the task, so Next, which picks another review,
+                    // gets a new workspace rather than keeping this one's.
+                    ReviewWorkspaceView(model: router.reviewWorkspaceModel(for: taskID)) {
+                        router.openNextReview(after: taskID, on: .review)
+                    }
+                    .id(taskID)
+                case .pick:
+                    ReviewWorkspacePlaceholder(message: .reviewWorkspacePick, identifier: "review-workspace-pick")
+                case .empty:
+                    EmptyStateView(message: .reviewQueueEmpty, identifier: "review-workspace-empty")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(ColorToken.bg.color)
+                }
+            }
+            .navigationDestination(for: AppRoute.self) { route in
+                destination(for: route, on: .review)
+            }
         }
     }
 

@@ -10,8 +10,16 @@
 @MainActor
 struct ScreenModels {
     private struct Key: Hashable {
+        /// A route's screen, or the iPad review workspace built on the same
+        /// route, which keeps a model of its own beside the review screen's.
+        enum Kind: Hashable {
+            case screen
+            case workspace
+        }
+
         let tab: AppTab
         let route: AppRoute
+        var kind = Kind.screen
     }
 
     private var models: [Key: AnyObject] = [:]
@@ -29,6 +37,13 @@ struct ScreenModels {
     /// pages to others.
     mutating func file(_ target: ReviewFileTarget, on tab: AppTab, in paths: TabPaths, make: () -> DiffModel) -> DiffModel {
         model(for: Key(tab: tab, route: .reviewFile(target)), in: paths, make: make)
+    }
+
+    /// The iPad review workspace's model for `taskID`, made by `make` the
+    /// first time, and kept only while the review is selected on the Review
+    /// tab's stack in `paths`, so turning the iPad keeps the file it shows.
+    mutating func workspace(_ taskID: Int, in paths: TabPaths, make: () -> ReviewWorkspaceModel) -> ReviewWorkspaceModel {
+        model(for: Key(tab: .review, route: .review(taskID), kind: .workspace), in: paths, make: make)
     }
 
     /// Drops the models whose routes are no longer on their tab's stack.

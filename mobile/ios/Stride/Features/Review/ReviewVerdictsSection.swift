@@ -6,6 +6,16 @@ struct ReviewVerdictsSection: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     let content: ReviewContent
+    /// One tile to a row whatever the text size, for a narrow column such
+    /// as the iPad workspace's spec beside a file.
+    var inOneColumn = false
+
+    /// Whether the tiles go one to a row: in a column too narrow for two,
+    /// and at the accessibility text sizes, where two side by side would
+    /// split their words (W2817).
+    nonisolated static func tilesInOneColumn(narrowColumn: Bool, isAccessibilitySize: Bool) -> Bool {
+        narrowColumn || isAccessibilitySize
+    }
 
     var body: some View {
         CardSection(title: .reviewVerdicts, identifier: "review-verdicts") {
@@ -16,7 +26,7 @@ struct ReviewVerdictsSection: View {
         } content: {
             // Four tiles at most, so an eager layout: a lazy grid let go of a
             // tile while the text grew, and the audit read it as cut off.
-            if typeSize.isAccessibilitySize {
+            if Self.tilesInOneColumn(narrowColumn: inOneColumn, isAccessibilitySize: typeSize.isAccessibilitySize) {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(content.tiles, id: \.self) { ReviewVerdictTile(tile: $0) }
                 }

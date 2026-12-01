@@ -14,6 +14,12 @@ struct ReviewQueueRow: Identifiable, Hashable, Sendable {
     let files: Int?
     let sizeLabel: ReviewSizeLabel?
 
+    /// Whether this is the review the iPad workspace shows beside the
+    /// queue, the one for `selectedID`; a row with no task never is (W2817).
+    func isSelected(by selectedID: Int?) -> Bool {
+        taskID != nil && taskID == selectedID
+    }
+
     /// Nil for an item that is not a review.
     init?(_ item: Item) {
         guard item.kind.value1.flatMap({ DecisionKind(rawValue: $0.rawValue) }) == .review else { return nil }

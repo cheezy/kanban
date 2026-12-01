@@ -168,3 +168,10 @@ The contrast audit's misjudgements on iOS 26 and 27, on the iPad and the iPhone 
   (`duoOuterDisplay`); a cut by the window's top or bottom edge still counts
   on every device, since half-drawn text is faded everywhere. Scope an excuse
   to the device the evidence came from (W2972).
+- On the iPad the review workspace shows the Approved toast inline under the
+  header rather than floating over the screen. Its shadow, `ink` at 0.18
+  with a 12-point radius, is near white in dark mode, and it spread a light
+  glow behind the review's details line above the toast; the audit failed
+  that line's contrast ("Claude · 1 hr, 35 mins · G11 …", `id=-`, type 48).
+  `DecisionToast` takes `floats`, and the workspace passes `false`, which
+  draws no shadow. A floating toast keeps it (W2817).

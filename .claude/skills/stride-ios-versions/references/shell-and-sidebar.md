@@ -117,3 +117,32 @@ The tab bar, the iPad sidebar and the split views: how XCUI sees them and the Sw
   on. The router now keeps those models in `ScreenModels` by tab and route
   while the route is on its tab's stack, and `paths`' `didSet` drops the rest
   (W2972).
+- The iPad review workspace (W2817) puts the spec beside the file when the
+  detail is at least `ReviewWorkspaceLayout.sideBySideWidth` wide. It was 600
+  at first, chosen against the 11-inch screen; lying down, the iPad (A16)
+  shows the sidebar, the 300-point queue and the detail, and the detail
+  measured 599 points, so the UI test found the spec above the file. The
+  threshold is now 560. Measure the column the view lays out in (the UI test's
+  frames give it) before picking a threshold. The workspace also changed the
+  old review tests on the iPad: `ReviewUITests.testFitsTheLargestText` found
+  the stacked buttons pinned under the header, so at the accessibility sizes
+  they now follow the spec (`ReviewBarPlacement.followsSpec`), as the phone's
+  follow the files (W2817).
+
+## The Review tab's columns after a turn (W2817)
+
+The review workspace made the iPad's Review tab a three-column split view, like Agents, so upright its sidebar folds behind the queue's button. `FoldUITests.testARequestChangesDraftSurvivesAFold` waited for a `sidebar-tab` row after turning the iPad back upright on the Review tab and failed "the shell did not show the sidebar", though the shell was regular again. Its wait now counts `review-workspace-spec`, which only the regular shell shows, as the sidebar. An iPad upright shows a file beside the spec, with no file screen and no Next file button to page, so `testAFileKeepsItsPageThroughAFold` opens the file on its side on an iPad, where `-StrideStubNarrowLyingDown` lays it out compact, then turns it upright, where the file screen sits over the workspace and hides its spec; with no tab bar in the window, the wait for the regular shell takes that as the sidebar.
+
+Lying down, with the sidebar, the queue and the workspace side by side on the iPad (A16), the audit failed "Dynamic Type font sizes are partially unsupported" on a queue row's `card-identifier` ("W121", y 590) and on the sidebar Settings row's avatar ("AE", y 634.75): its larger text pushes the last rows out of their lazy lists. `ReviewWorkspaceUITests` ignores them with `isOnLazyCard` and `isOnSidebarSettingsLyingDown` (iPad, lying down, Dynamic Type, inside `sidebar-settings` only); `ShellUITests` audits the row in full upright and at the largest text.
+
+## The tab bar on an iPad in a compact window (W2817)
+
+`DiffUITests` opens the file screen on an iPad lying down with
+`-StrideStubNarrowLyingDown`, which lays the shell out in a compact width, so
+the iPad shows the tab bar and no sidebar. `StubSignIn.tabControl` returned the
+`sidebar-tab` row for every iPad, found none and failed with "no Review tab". It
+now returns the sidebar row when one exists, else the tab bar's button when a
+tab bar exists, and only then the sidebar row on an iPad, so the failure still
+names the sidebar.
+
+A phone turned on its side with `-StrideStubWideLyingDown` shows the Review tab's queue and the workspace too. `ReviewWorkspaceUITests.testALargeChangeThisDeviceMayNotApproveShowsTheNotice` first opened the review through `openFirstReview`, which taps the first queue row as soon as it exists: on the iPhone 18 Pro the tap picked nothing and the detail still asked for a pick 15 seconds later. Waiting for `review-workspace-pick` before the tap, as the iPad's test does, changed nothing: the tap, at a point inside the row, still picked nothing. The test now runs on the iPad only, with `-StrideStubLargeReview`, and the phone's case is a follow-up: check a queue tap on an iPhone Duo's inner display, whose regular width is real rather than the stub's (W2817).

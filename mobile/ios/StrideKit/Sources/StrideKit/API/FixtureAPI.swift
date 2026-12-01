@@ -85,21 +85,46 @@ public struct FixtureAPI: ClientTransport {
     /// and 652 changed lines, over the phone's limits. The fixture's three
     /// files gain eleven more, so the file list agrees with the size.
     public static var largeReview: [String: Data] {
-        get throws {
-            try editing(Operations.GetMyReview.id) { data in
-                data["approvable_here"] = false
-                data["approvable_here_reason"] = "too_large_for_phone"
-                let files = data["files"] as? [[String: Any]] ?? []
-                data["files"] = files + largeReviewFiles(from: files.count)
-                data["size"] = [
-                    "files": 14,
-                    "files_unknown": false,
-                    "changed_lines": 652,
-                    "truncated": false,
-                    "large_change": true,
-                ] as [String: Any]
+        get throws { try largeReview(approvableHere: false, reason: "too_large_for_phone") }
+    }
+
+    /// `largeReview` as the server answers a tablet: the same fourteen files
+    /// and 652 changed lines, which a tablet may approve (W2817).
+    public static var largeReviewOnTablet: [String: Data] {
+        get throws { try largeReview(approvableHere: true, reason: nil) }
+    }
+
+    /// The large review, which this device may approve or not, for `reason`.
+    private static func largeReview(approvableHere: Bool, reason: String?) throws -> [String: Data] {
+        try editing(Operations.GetMyReview.id) { data in
+            data["approvable_here"] = approvableHere
+            if let reason {
+                data["approvable_here_reason"] = reason
+            } else {
+                data["approvable_here_reason"] = NSNull()
             }
+            let files = data["files"] as? [[String: Any]] ?? []
+            data["files"] = files + largeReviewFiles(from: files.count)
+            data["size"] = largeReviewSize
         }
+    }
+
+    /// `listMyReviews` with nothing waiting for review, for the empty queue
+    /// and the iPad workspace's empty detail (W2817).
+    public static var emptyReviewQueue: [String: Data] {
+        [Operations.ListMyReviews.id: Data(#"{"data": []}"#.utf8)]
+    }
+
+    /// The size of `largeReview` and `largeReviewOnTablet`, its file rows
+    /// summing to its changed lines.
+    private static var largeReviewSize: [String: Any] {
+        [
+            "files": 14,
+            "files_unknown": false,
+            "changed_lines": 652,
+            "truncated": false,
+            "large_change": true,
+        ]
     }
 
     /// `getMyTask` for a task archived since it was opened, with older

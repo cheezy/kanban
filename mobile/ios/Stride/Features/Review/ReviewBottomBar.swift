@@ -6,20 +6,21 @@ import SwiftUI
 /// device is online and nothing is on its way (`ReviewModel.canApprove`), and
 /// Request changes likewise (`ReviewModel.canRequestChanges`), which opens
 /// its sheet. Pinned under the review side by
-/// side, or, `inline`, stacked at the end of the scrolled review.
+/// side, stacked at the end of the scrolled review, or side by side in the
+/// iPad workspace's header (`ReviewBarPlacement`).
 struct ReviewBottomBar: View {
     let canApprove: Bool
     let canRequestChanges: Bool
     let isApproving: Bool
     let approvableHere: Bool
     let canOpenOnWeb: Bool
-    var inline = false
+    var placement = ReviewBarPlacement.pinned
     let requestChanges: () -> Void
     let approve: () -> Void
     let openOnWeb: () -> Void
 
     var body: some View {
-        let layout = inline ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let layout = placement.isSideBySide ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))
         layout {
             Button(action: requestChanges) { Text(.reviewRequestChanges) }
                 .buttonStyle(.stride)
@@ -42,9 +43,9 @@ struct ReviewBottomBar: View {
                 .accessibilityIdentifier("review-approve-elsewhere")
             }
         }
-        .modifier(PinnedBar(isPinned: !inline))
+        .modifier(PinnedBar(isPinned: placement.isPinned))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("review-bottom-bar")
+        .accessibilityIdentifier(placement.identifier)
     }
 
     /// Face ID's glyph, or a spinner while the approval is on its way.

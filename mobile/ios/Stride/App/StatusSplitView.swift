@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// The iPad's Agents tab (design 5.4): the sidebar, then the list of agents,
-/// targets or goals, then the target or goal picked in it. The list and the
+/// targets or goals, then the target or goal picked in it; and the Review
+/// tab (design TabletReview): the sidebar, the queue, then the review picked
+/// in it. The list and the
 /// detail sit side by side, and the sidebar comes over them from the list's
 /// button, so both keep a readable width upright.
 struct StatusSplitView<Sidebar: View, ListContent: View, Detail: View>: View {
@@ -11,11 +13,18 @@ struct StatusSplitView<Sidebar: View, ListContent: View, Detail: View>: View {
     /// from a guess it would report back while being set up.
     @State private var shape: NavigationSplitViewVisibility?
 
+    let listWidth: SplitColumnWidth
     let sidebar: Sidebar
     let list: ListContent
     let detail: Detail
 
-    init(@ViewBuilder sidebar: () -> Sidebar, @ViewBuilder list: () -> ListContent, @ViewBuilder detail: () -> Detail) {
+    init(
+        listWidth: SplitColumnWidth = .status,
+        @ViewBuilder sidebar: () -> Sidebar,
+        @ViewBuilder list: () -> ListContent,
+        @ViewBuilder detail: () -> Detail
+    ) {
+        self.listWidth = listWidth
         self.sidebar = sidebar()
         self.list = list()
         self.detail = detail()
@@ -24,7 +33,7 @@ struct StatusSplitView<Sidebar: View, ListContent: View, Detail: View>: View {
     var body: some View {
         Group {
             if let shape {
-                Columns(shape: shape, sidebar: sidebar, list: list, detail: detail)
+                Columns(shape: shape, listWidth: listWidth, sidebar: sidebar, list: list, detail: detail)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -41,14 +50,16 @@ struct StatusSplitView<Sidebar: View, ListContent: View, Detail: View>: View {
     /// start, each time the Agents tab is opened.
     private struct Columns: View {
         let shape: NavigationSplitViewVisibility
+        let listWidth: SplitColumnWidth
         let sidebar: Sidebar
         let list: ListContent
         let detail: Detail
 
         @State private var visibility: StatusColumnVisibility
 
-        init(shape: NavigationSplitViewVisibility, sidebar: Sidebar, list: ListContent, detail: Detail) {
+        init(shape: NavigationSplitViewVisibility, listWidth: SplitColumnWidth, sidebar: Sidebar, list: ListContent, detail: Detail) {
             self.shape = shape
+            self.listWidth = listWidth
             self.sidebar = sidebar
             self.list = list
             self.detail = detail
@@ -65,7 +76,7 @@ struct StatusSplitView<Sidebar: View, ListContent: View, Detail: View>: View {
                 // brings it back is in the list's bar, so the bar shows.
                 list
                     .environment(\.showsDetailBar, ShellLayout.sidebar.showsListBar(visibility.columns))
-                    .navigationSplitViewColumnWidth(min: 320, ideal: 375, max: 420)
+                    .navigationSplitViewColumnWidth(min: listWidth.min, ideal: listWidth.ideal, max: listWidth.max)
             } detail: {
                 detail
             }

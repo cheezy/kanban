@@ -5,6 +5,8 @@ import SwiftUI
 /// The server's text is shown as plain text.
 struct ReviewQueueRowView: View {
     let row: ReviewQueueRow
+    /// The review the iPad workspace shows beside the queue (W2817).
+    var isSelected = false
 
     private var content: DecisionCardContent { row.content }
 
@@ -62,5 +64,10 @@ struct ReviewQueueRowView: View {
         // parts read as one button. iOS 18's audit reported an identified
         // container with no label as missing a description (W2797).
         .cardChrome()
+        .overlay(alignment: .leading) {
+            if isSelected {
+                SelectionBar().padding(.leading, 4)
+            }
+        }
     }
 }

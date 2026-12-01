@@ -31,7 +31,7 @@ the checklist; the stories behind each line are in the reference files below.
 - After the app opens another app, wait for that app (`safari.wait(for: .runningForeground, timeout: 30)`) and terminate it in a teardown block; never wait on the app's own state (W2813, W2814) `lesson:wait-for-app-to-leave`
 - On the iPad, wait until the sidebar toggle `isHittable` before a second tap on it (`ShellUITests`, 2026-11-29).
 - Find a pushed screen's back button with `app.backButton(previous:)`: from iOS 26 the identifier `BackButton` anywhere in the app, since the iPhone Duo's outer display draws it in the right-edge column above the tabs, outside the navigation bar; on iOS 17 and 18 the label in `navigationBars`, where an iPad's first button can be the sidebar toggle. There the label is the previous screen's bar title, not "Back", so always pass `previous:` (the goal's "G88"): GoalUITests' Back failed on the iOS 17.5 iPhone with the default (W2796, W2797, W2972).
-- Find a tab with `app.tabControl(_:)`, by the start of its label: a phone's tab bar item, an iPad's `sidebar-tab` row, or on the iPhone Duo's outer display, which has no `tabBars` element, the button in the right-edge column whose identifier is the tab's SF Symbol (W2790, W2972).
+- Find a tab with `app.tabControl(_:)`, by the start of its label: a phone's tab bar item, an iPad's `sidebar-tab` row, or on the iPhone Duo's outer display, which has no `tabBars` element, the button in the right-edge column whose identifier is the tab's SF Symbol (W2790, W2972); an iPad in a compact window (`-StrideStubNarrowLyingDown`) shows a tab bar, so `tabControl` takes it before the sidebar row (W2817).
 - Expect `userInterfaceIdiom == .phone` on both of the Duo's displays, so `isPad` takes the phone branch beside its sidebar (W2972).
 - Find a SwiftUI `Link` as a link or a button: iOS 26 reports some as buttons (commit 7975ed01).
 - On "Lost connection to the application", read the newest `Stride-*.ips` in `~/Library/Logs/DiagnosticReports` first (W2797).
@@ -59,6 +59,7 @@ the checklist; the stories behind each line are in the reference files below.
 - Draw a decorative marker as a shape, never a lone `Text("•")` (W2802).
 - Merge a decorative glyph into a neighbouring text; `.accessibilityHidden` does not take it out of the audit (W2793, W2797).
 - Put `.shadow` on the background shape only, never on a whole card (W2793).
+- Give a toast drawn inline, not floating, no shadow: in dark mode its ink-coloured shadow glows light behind the text above it, and the audit failed that text's contrast against the glow (`DecisionToast(floats: false)`, W2817).
 - Put a sheet's Close button in the sheet's content, not in a text bar button on the glass (W2790).
 - Wrap a notice pinned above a bar in its own `.contain` element with an identifier, add it to `pinnedBars`, and excuse only text behind it (W2799).
 - Name each notice on its own view; a `.contain` container around one `.contain` child takes over the child's identifier (W2799).
@@ -90,6 +91,7 @@ the checklist; the stories behind each line are in the reference files below.
 **Finding what failed**
 - Grep the log for `AUDIT-ISSUE` before running again; read its `id` and `type` (9 is a button) before writing a filter (W2800, W2816).
 - Dump every issue the handler sees in one run rather than fixing one per run (W2797).
+- When a UI test logs "App event loop idle notification not received" and its queries time out, `sample` the app (`sample $(pgrep -x Stride) 3 -file <scratch>`) while it hangs and read the app frames on the main thread: it found a layout loop (W2817).
 - Export a failure's element screenshot with `xcrun xcresulttool export attachments`, and export a run you keep before the next run removes it (W2790, W2797).
 - Write a scratch test's dumped issues to a scratchpad file; `print` does not reach the log (W2790, W2793).
 - Dump the issues' identifiers in a scratch copy before writing an ignore, rather than guessing from the screenshot (W2793).
@@ -103,6 +105,11 @@ the checklist; the stories behind each line are in the reference files below.
 - Use `.signedIn(.checking)` for a drawing that needs the blank screen (W2790).
 - Give state that a key path subscripts a type with a plain subscript, as `TabPaths` does (W2790).
 - Set a three-column split view's visibility from the window's shape (`onGeometryChange`), and never test `.automatic` and `.detailOnly` as two cases (W2816).
+- Check a width threshold against the real detail column, not the screen: an iPad (A16) lying down with the sidebar and the review queue beside it leaves the detail 599 points, so a 600-point side-by-side threshold stacked there (W2817).
+- Run every UI suite that reaches a screen on the iPad when the iPad shows that screen differently: the review workspace put the old review tests' Approve bar and toast in new places (W2817).
+- Expect an iPad's Review tab upright to fold its sidebar behind the queue's button, as Agents does: a test that waits for `sidebar-tab` after a turn there waits forever; `FoldUITests` counts the workspace's spec as the regular shell (W2817).
+- Lying down, expect the audit's larger text to push the last rows of a lazy list (the review queue, the sidebar's Settings row) out of it, as a Dynamic Type issue; `isOnLazyCard` and `isOnSidebarSettingsLyingDown` cover them (W2817).
+- Expect a queue row tapped on a phone laid out regular by `-StrideStubWideLyingDown` to pick nothing on the iPhone 18 Pro, even after the workspace's `review-workspace-pick` shows; `ReviewWorkspaceUITests` runs its large-change case on the iPad until that is fixed (W2817).
 - Expect a `Button` whose label is only text to report under the button's identifier, not the text's (W2816).
 
 ## References

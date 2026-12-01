@@ -23,7 +23,8 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
       review_approve_msgids(),
       review_changes_msgids(),
       diff_screen_msgids(),
-      diff_label_msgids()
+      diff_label_msgids(),
+      review_workspace_msgids()
     ])
   end
 
@@ -260,6 +261,25 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
       dpgettext_noop("mobile", "diff_note_security", "Security reviewer"),
       dpgettext_noop("mobile", "diff_note_reviewer", "Reviewer"),
       dpgettext_noop("mobile", "diff_note", "%{reviewer}: %{note}")
+    ]
+  end
+
+  # The iPad's review workspace: its empty detail, each acceptance
+  # criterion's status and the note under Approve (W2817).
+  defp review_workspace_msgids do
+    [
+      dpgettext_noop(
+        "mobile",
+        "review_workspace_pick",
+        "Pick a review to see its spec beside its diff."
+      ),
+      dpgettext_noop("mobile", "review_criterion_met", "Met"),
+      dpgettext_noop("mobile", "review_criterion_not_met", "Not met"),
+      dpgettext_noop(
+        "mobile",
+        "review_approve_biometric",
+        "Approve still asks for Face ID or Touch ID."
+      )
     ]
   end
 end

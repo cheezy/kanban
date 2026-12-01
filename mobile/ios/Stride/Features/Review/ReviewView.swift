@@ -32,8 +32,8 @@ struct ReviewView: View {
                 // At the accessibility text sizes a pinned bar would cover
                 // half the screen and split its words, so the buttons follow
                 // the files instead.
-                if typeSize.isAccessibilitySize {
-                    decisions(inline: true)
+                if placement.followsSpec {
+                    decisions
                 }
             }
             .padding(.horizontal, 16)
@@ -46,8 +46,8 @@ struct ReviewView: View {
         .navigationTitle(Text(.tabReview))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            if !typeSize.isAccessibilitySize {
-                decisions(inline: false)
+            if placement.isPinned {
+                decisions
             }
         }
         .sheet(item: $model.changesSheet) { sheet in
@@ -58,9 +58,15 @@ struct ReviewView: View {
         .task { await model.observe() }
     }
 
+    /// Where the buttons go: pinned, or after the files at the
+    /// accessibility text sizes.
+    private var placement: ReviewBarPlacement {
+        ReviewBarPlacement(phoneAt: typeSize.isAccessibilitySize)
+    }
+
     /// What a decision came to, above the buttons, and the buttons.
     @ViewBuilder
-    private func decisions(inline: Bool) -> some View {
+    private var decisions: some View {
         if model.state == .review, model.content != nil {
             VStack(spacing: 0) {
                 VStack(spacing: 8) {
@@ -82,16 +88,16 @@ struct ReviewView: View {
                     }
                 }
                 // Over the pinned bar, in its readable column.
-                .padding(.horizontal, inline ? 0 : 12)
+                .padding(.horizontal, placement.noticeInset)
                 .padding(.bottom, model.showsDecisionNotice ? 8 : 0)
-                .frame(maxWidth: inline ? .infinity : 640)
+                .frame(maxWidth: placement.noticeMaxWidth)
                 ReviewBottomBar(
                     canApprove: model.canApprove,
                     canRequestChanges: model.canRequestChanges,
                     isApproving: model.isApproving,
                     approvableHere: model.approvableHere,
                     canOpenOnWeb: model.canOpenOnWeb,
-                    inline: inline,
+                    placement: placement,
                     requestChanges: model.openRequestChanges,
                     approve: approve,
                     openOnWeb: openOnWeb
@@ -112,19 +118,12 @@ struct ReviewView: View {
 
     @ViewBuilder
     private var content: some View {
-        switch model.state {
-        case .loading:
-            LoadingSkeleton(label: .reviewLoading, cardHeight: 96, identifier: "review-loading")
-        case .nothingSaved:
-            NothingSavedView(message: .nowOfflineNothing, identifier: "review-nothing-saved")
-        case .unavailable:
-            EmptyStateView(message: .reviewUnavailable, identifier: "review-unavailable")
-        case .review:
-            if let content = model.content {
-                ReviewSections(content: content, conflict: model.conflict, largeChange: model.largeChange) {
-                    Task { await model.reload() }
-                }
+        if model.state == .review, let content = model.content {
+            ReviewSections(content: content, conflict: model.conflict, largeChange: model.largeChange) {
+                Task { await model.reload() }
             }
+        } else {
+            ReviewStateView(state: model.state)
         }
     }
 }

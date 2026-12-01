@@ -44,6 +44,8 @@ checklist below every time; open a reference file when its topic comes up.
 - Re-check after a store when cache calls come from tasks of different priorities (W2808).
 - Drop work on its way by bumping a session counter checked after every `await`, never by only clearing a queue (W2814).
 - Keep in-flight state per list when a model keeps several lists (W2810).
+- After a 409 gives a diff a newer file list than the spec shows, find a file picked in the spec by its path, and only while the spec still shows the list the diff was picked from; a list the diff never saw starts a new diff (`ReviewWorkspaceModel.select`, W2817).
+- Record what a pick came from before its `await`, never after: a new list that lands while the file loads would be written over by the old one, and the next reload of the new list would drop the file (`newListWhileAFileLoads`, W2817 review).
 
 **Live updates**
 - Build a new `Socket` for each connect with a fresh token and let the library reconnect nothing (W2792).

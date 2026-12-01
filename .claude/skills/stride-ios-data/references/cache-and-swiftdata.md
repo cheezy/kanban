@@ -57,3 +57,23 @@ The offline cache, SwiftData on iOS 17, routes and in-flight state that earlier 
   in-flight state apart too: one `isLoadingMore` for every filter let a slow
   Show more on Open hold up Show more on Done. `GoalsModel.loadingMore` is a
   set of filters, and `isLoadingMore` reads the chosen one's (W2810).
+
+## A file picked across two file lists (W2817)
+
+The iPad review workspace shows the spec's file list beside a `DiffModel`.
+After a 409 the diff takes the review's new list before the spec reloads, so
+a file picked in the spec carries an older `filesVersion` than the diff's and
+its index can point at another file. `ReviewWorkspaceModel` remembers the list
+the diff was picked from (`pickedFrom`): while the spec still shows that list,
+a pick is found in the diff's list by its path; a pick from a list the diff
+never saw, such as a newer one after a reload, starts a new diff. The first
+version found every pick by path, and "a file of another list starts a new
+diff model" failed.
+
+The stride-ios-reviewer then found that `select` wrote `pickedFrom` after
+`await diff.show(index:)`. A live update that brought a new list during that
+await replaced the diff and noted the new list, and the old pick's answer then
+wrote the old version over it, so the next reload of the new list started
+again from its first file. `select` now notes the list before it awaits, and
+`newListWhileAFileLoads` holds the picked file's request with a `RequestGate`
+while the new list lands.

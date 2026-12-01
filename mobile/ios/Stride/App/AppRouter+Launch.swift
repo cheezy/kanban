@@ -6,7 +6,8 @@ extension AppRouter {
     /// through the stub, which has no server to ask and keeps nothing in the
     /// cache, with boards across two workspaces, Personal and a shared one
     /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone when asked
-    /// (`StubLargeReview`), a task to open once signed in (`StubOpenTask`),
+    /// (`StubLargeReview`), or one a tablet may approve, or no review at all
+    /// (`StubReviewWorkspace`), a task to open once signed in (`StubOpenTask`),
     /// an empty column or a board that goes (`StubBoards`), a target to open
     /// in each of its states (`StubTarget`), a goal to open in each of its
     /// states (`StubGoal`), the Goals list's filters, or every one empty
@@ -31,6 +32,7 @@ extension AppRouter {
             let boards = (try? FixtureAPI.boardsAcrossWorkspaces) ?? [:]
             let replacements = boards
                 .merging(StubLargeReview.replacements(arguments: arguments)) { _, replacement in replacement }
+                .merging(StubReviewWorkspace.replacements(arguments: arguments)) { _, replacement in replacement }
                 .merging(task?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(stubBoards?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(target?.replacements ?? [:]) { _, replacement in replacement }

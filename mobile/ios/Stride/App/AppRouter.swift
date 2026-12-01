@@ -127,6 +127,20 @@ final class AppRouter {
         Task { await reviews.load() }
     }
 
+    /// The iPad review workspace's model for `taskID`: the review screen's
+    /// own model, so a change of width keeps a Request changes draft, and the
+    /// files it shows beside the spec, on the same API and cache. The
+    /// workspace keeps it while the review is selected (W2817).
+    func reviewWorkspaceModel(for taskID: Int) -> ReviewWorkspaceModel {
+        let review = reviewModel(for: taskID, on: .review)
+        let (api, cache, connectivity) = (api, cache, connectivity)
+        return screenModels.workspace(taskID, in: paths) {
+            ReviewWorkspaceModel(review: review) { target in
+                DiffModel(target: target, api: api, cache: cache, connectivity: connectivity)
+            }
+        }
+    }
+
     /// The model for one read-only task's screen, on the same API and cache.
     func taskModel(for target: TaskTarget) -> TaskDetailModel {
         TaskDetailModel(target: target, api: api, cache: cache, connectivity: connectivity)

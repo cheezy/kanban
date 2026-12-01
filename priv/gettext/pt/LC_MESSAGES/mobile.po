@@ -2440,3 +2440,27 @@ msgstr "Esperando por você"
 msgctxt "agents_detail_empty"
 msgid "Pick a target or a goal to see it here."
 msgstr "Escolha um alvo ou uma meta para vê-lo aqui."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_approve_biometric"
+msgid "Approve still asks for Face ID or Touch ID."
+msgstr "Aprovar continua pedindo Face ID ou Touch ID."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_criterion_met"
+msgid "Met"
+msgstr "Cumprido"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_criterion_not_met"
+msgid "Not met"
+msgstr "Não cumprido"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_workspace_pick"
+msgid "Pick a review to see its spec beside its diff."
+msgstr "Escolha uma revisão para ver a especificação ao lado do diff."

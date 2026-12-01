@@ -67,11 +67,13 @@ extension XCTestCase {
 extension XCUIApplication {
     /// A tab by the start of its label, which may carry a badge: the tab bar
     /// item on a phone, and on an iPad the sidebar row, a button the shell
-    /// marks `sidebar-tab`. A phone showing the sidebar, as an unfolded
-    /// iPhone Duo's inner display does or a phone turned on its side with
-    /// `-StrideStubWideLyingDown`, gets the sidebar row too (W2972). The
-    /// iPhone Duo's outer display draws the tabs as a column of icon buttons
-    /// down its right edge with no tab bar element around them (W2972), so
+    /// marks `sidebar-tab`, unless the iPad shows the tab bar, as it does in
+    /// a compact window (`-StrideStubNarrowLyingDown`, W2817). A phone
+    /// showing the sidebar, as an unfolded iPhone Duo's inner display does
+    /// or a phone turned on its side with `-StrideStubWideLyingDown`
+    /// does, gets the sidebar row too (W2972). The iPhone Duo's outer
+    /// display draws the tabs as a column of icon buttons down its right
+    /// edge with no tab bar element around them (W2972), so
     /// where there is neither the tab is the button whose label starts with
     /// the tab's name and whose identifier is the tab's SF Symbol: the label
     /// alone also matches the Now filter's "Reviews" and the Boards column
@@ -88,11 +90,14 @@ extension XCUIApplication {
         let starts = NSPredicate(format: "label BEGINSWITH %@", label)
         let row = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "identifier == %@", "sidebar-tab"), starts])
         let sidebarRow = descendants(matching: .any).matching(row).firstMatch
-        if UIDevice.current.userInterfaceIdiom == .pad || sidebarRow.exists {
+        if sidebarRow.exists {
             return sidebarRow
         }
         if tabBars.firstMatch.exists {
             return tabBars.buttons.matching(starts).firstMatch
+        }
+        if isPad {
+            return sidebarRow
         }
         let column = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "identifier IN %@", Self.tabSymbols), starts])
         return buttons.matching(column).firstMatch
@@ -161,6 +166,11 @@ extension XCUIApplication {
     /// Whether the app runs on an iPad, which shows the sidebar and the
     /// Agents tab's columns.
     var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// The first element of any kind marked `identifier`.
+    func anyElement(_ identifier: String) -> XCUIElement {
+        descendants(matching: .any)[identifier].firstMatch
+    }
 
     /// Brings back the iPad's sidebar where the layout hid it, as the
     /// Agents tab's three columns do upright, so a test can reach another

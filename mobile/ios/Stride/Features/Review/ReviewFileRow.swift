@@ -15,6 +15,12 @@ struct ReviewFileRow: Hashable, Sendable, Identifiable {
     /// A file with a stored diff opens it.
     var opens: Bool { index != nil }
 
+    /// Whether this is the file the iPad workspace shows beside the spec,
+    /// the one at `shownIndex`; a file with no stored diff never is (W2817).
+    func isShown(at shownIndex: Int?) -> Bool {
+        index != nil && index == shownIndex
+    }
+
     /// What VoiceOver reads for the row: flagged or not, the file's name in
     /// its folder, and its added and removed lines in words, so it neither
     /// reads a bare path nor "plus 120".

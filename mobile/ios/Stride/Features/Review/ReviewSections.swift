@@ -18,18 +18,7 @@ struct ReviewSections: View {
                 ReviewLargeNotice(size: largeChange)
             }
             ForEach(content.sections, id: \.self) { section in
-                switch section {
-                case .summary:
-                    CardSection(title: .reviewSummary, identifier: "review-summary") {
-                        Text(verbatim: content.summary ?? "")
-                            .textStyle(.body)
-                            .foregroundStyle(ColorToken.ink2.color)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                case .verdicts: ReviewVerdictsSection(content: content)
-                case .checks: ReviewChecksSection(content: content)
-                case .files: ReviewFilesSection(content: content)
-                }
+                ReviewSectionView(section: section, content: content)
             }
         }
     }

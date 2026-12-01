@@ -99,3 +99,24 @@ Gesture recognizers inside scroll views, and how UI tests drag, find menu rows, 
   window, so its frame held the row while the row's foot was off the screen
   and the tap hit nothing. Measure against the scroll view's frame
   intersected with the window's (`shown`), which is right on both (W2972).
+
+## A point on the screen while an iPad lies on its side (W2817)
+
+`DiffUITests.testAFastFlickOnTheCodeScrolls` opens the file screen on an iPad
+lying down. Its check that the flick starts on the code compared
+`start.screenPoint` with the code's frame and failed, though the run's video
+showed the code under the start point. `screenPoint` stays in the upright
+screen's coordinates; element frames are in the window's, which lies on its
+side. The test now builds the point from the window's frame
+(`window.minX + window.width * 0.5`, `window.minY + window.height * 0.75`),
+which matches the normalized coordinate the flick uses.
+
+## A drag of a few points never scrolls (W2817)
+
+`DiffUITests.testAFastFlickOnTheCodeScrolls` brought the code up to the
+window's middle on an iPad lying down with drags as long as what was left of
+the code below the middle. On the iPhone 18 Pro the code stopped 10 points
+short and every later 10-point drag moved nothing, since a drag that short
+never passes the scroll view's touch slop. Each drag is now what is left plus
+44 points, still capped at 60% of the scroll view, and the test asserts the
+code reached the middle.
