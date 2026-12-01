@@ -63,9 +63,10 @@ before the first review:
 - **Follow the leaner test plan** (the user chose it on 2026-11-28, after
   W2803 took hours): while working, run only the changed suites on the iOS 27.2
   iPhone 18 Pro; before completing, one pass of them on the iOS 27.2 iPad; the
-  hook then runs the iPhone. Leave iOS 26 to CI's 26.5 run rather than chasing
-  the 26.4 audit's misjudgements locally; a CI failure there becomes its own
-  small task. Break-its cover the unit tests a task adds or changes, in one
+  hook then runs the iPhone, and its `mix ios.test` record line goes into the
+  completion. Leave iOS 26 to CI rather than chasing the 26.4 audit's
+  misjudgements locally: CI's pull request gate runs no audit, and a failure
+  only in its nightly `full` suite becomes its own small task. Break-its cover the unit tests a task adds or changes, in one
   batch; skip UI-test break-its. Put no side project inside a task.
 - **Check each `behaviour_test_matrix` row against its test**: the named test
   must assert that behaviour itself. Round 3 found a test named for the

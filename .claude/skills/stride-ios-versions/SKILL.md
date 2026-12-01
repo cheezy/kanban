@@ -18,8 +18,18 @@ same task that teaches it.
   plan (the user's choice, 2026-11-28) iOS 26 is left to CI; run the 26.4
   simulators only to reproduce a CI failure. Run the iOS 17.5 and 18.6
   iPhones when a change adds an `#available` branch or an API newer than iOS 17.
-- CI splits the XCUITests into `UI_TEST_SHARDS` (3) jobs per device, six
-  macOS jobs in all: by 2026-11-29 the 80 UI tests took 20 to 220 seconds
+- Since 2026-11-30 CI's pull request gate runs no audit: the `gate` suite
+  builds and runs Swift Testing, the drawing suites and `SmokeUITests` on
+  both devices, and the audited UI suites run nightly in the `full` suite,
+  which blocks nothing, and in `after_doing`'s `mix ios.test`, whose record
+  line names the commit, Xcode and simulator (docs/ios-ci.md). Run 46543489767
+  and its predecessors failed Dynamic Type audits on the Diff header and the
+  Now filter and timed out waiting for the Agents list on CI's Xcode 26.6,
+  while this Mac's iOS 26.5 iPad passed them even under full CPU load. So a
+  nightly audit failure that does not reproduce here is a difference of CI's
+  Xcode: record it here, never add a test retry for it.
+- In the `full` suite CI splits the XCUITests into `UI_TEST_SHARDS` (3) jobs
+  per device, six macOS jobs in all: by 2026-11-29 the 80 UI tests took 20 to 220 seconds
   each on CI's runners, about an hour per device, and the job's 60-minute
   limit cancelled both devices mid-suite. `mobile/ios/scripts/ui_test_shard.sh`
   deals the `*UITests.swift` suites out by their number of tests; a CI log
@@ -28,8 +38,8 @@ same task that teaches it.
   spent 14 to 27 minutes preparing the simulator and building, and its
   second shard's UI tests ran 44 minutes without finishing, so the limit is
   now 120 minutes. When a shard's tests near 60 minutes, raise the count in the
-  `env` block and the matrix's `shard` list together; `repository_layout_test.exs`
-  fails when they differ or a suite runs in no shard. A cancelled run hides the
+  `env` block; the project job builds the matrix's shard list from it, and
+  `repository_layout_test.exs` fails when a suite runs in no shard. A cancelled run hides the
   suites it never reached, so after one, run those on the 26.4 simulators too.
 - CI run 46446890556 (2026-11-30, commit 06d77a11) failed three ways, none
   of them a defect in the app:

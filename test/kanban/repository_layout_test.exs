@@ -235,22 +235,24 @@ defmodule Kanban.RepositoryLayoutTest do
       end
     end
 
-    # The XCUITests run in UI_TEST_SHARDS jobs per device, each running the
-    # suites mobile/ios/scripts/ui_test_shard.sh deals it, since together they
-    # ran past the job's hour on one runner. A suite in no shard, or a shard
-    # missing from the matrix, would go untested with every job green.
+    # In the full suite the XCUITests run in UI_TEST_SHARDS jobs per device,
+    # each running the suites mobile/ios/scripts/ui_test_shard.sh deals it,
+    # since together they ran past the job's hour on one runner. A suite in no
+    # shard, or a shard missing from the matrix, would go untested with every
+    # job green.
     test "ios.yml's UI test shards run every UI test suite exactly once" do
       workflow = read!(".github/workflows/ios.yml")
       [count] = Regex.run(~r/^  UI_TEST_SHARDS: "(\d+)"$/m, workflow, capture: :all_but_first)
       shards = String.to_integer(count)
 
-      [listed] =
-        Regex.run(~r/^        shard: \[ ([\d, ]+) \]$/m, workflow, capture: :all_but_first)
+      assert workflow =~ ~s{echo "shards=[$(seq -s , 1 "$UI_TEST_SHARDS")]" >> "$GITHUB_OUTPUT"}
+      assert workflow =~ "        shard: ${{ fromJSON(needs.project.outputs.shards) }}\n"
 
-      assert listed |> String.split(", ") |> Enum.map(&String.to_integer/1) ==
-               Enum.to_list(1..shards)
+      assert workflow =~
+               ~s{only="$(bash mobile/ios/scripts/ui_test_shard.sh "$SHARD" "$UI_TEST_SHARDS")"}
 
-      assert workflow =~ ~r/ui_test_shard\.sh "\$\{\{ matrix\.shard \}\}" "\$UI_TEST_SHARDS"/
+      assert workflow =~
+               "if [ \"$SUITE\" = \"full\" ]; then expected=$((2 * UI_TEST_SHARDS)); else expected=2; fi"
 
       dealt = Enum.flat_map(1..shards, &ui_test_shard(&1, shards))
 
@@ -262,6 +264,46 @@ defmodule Kanban.RepositoryLayoutTest do
 
       assert Enum.sort(dealt) == Enum.sort(suites)
       assert Enum.all?(1..shards, &(ui_test_shard(&1, shards) != []))
+    end
+
+    # The pull request gate runs only what answers the same on every Xcode:
+    # the audits judged differently on CI's Xcode 26.6 than on this
+    # repository's Macs, so the full UI suite with its audits runs nightly and
+    # in each change's after_doing hook instead (docs/ios-ci.md).
+    test "ios.yml gates a change on the smoke UI suite and runs every suite nightly" do
+      workflow = read!(".github/workflows/ios.yml")
+
+      assert workflow =~ ~r/^  schedule:\n    - cron: "[^"]+"$/m
+
+      assert workflow =~
+               ~r/^      suite:\n(?:        .*\n)*        options: \[ "gate", "full" \]\n        default: "gate"$/m
+
+      [_, pick] = String.split(workflow, "      - name: Pick the suite\n", parts: 2)
+      assert pick =~ ~s(if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then)
+      assert pick =~ ~s(echo "shards=[0]" >> "$GITHUB_OUTPUT")
+
+      [_, ui] = String.split(workflow, "      - name: XCUITest", parts: 2)
+
+      assert ui =~
+               ~s(if [ "$SUITE" = "gate" ]; then\n            only="-only-testing:StrideUITests/SmokeUITests")
+
+      assert workflow =~
+               "      - name: Swift Testing\n        if: matrix.device == 'iPhone 17' && matrix.shard <= 1\n"
+
+      assert workflow =~ "      - name: Snapshot tests\n        if: matrix.shard <= 1\n"
+    end
+
+    # The gate's UI check must not audit: an audit is what CI's Xcode judged
+    # differently. Every other suite audits, here and nightly.
+    test "SmokeUITests signs in and opens each tab without an audit" do
+      smoke = read!("mobile/ios/StrideUITests/SmokeUITests.swift")
+      assert smoke =~ "launchSignedIn()"
+
+      for tab <- ["Now", "Review", "Boards", "Agents"] do
+        assert smoke =~ ~s{("#{tab}", "}
+      end
+
+      refute smoke =~ ~r/\.(auditAccessibility|performAccessibilityAudit|auditScrolling)\(/
     end
 
     # A runner can come up with no simulator devices (CI run 46446890556), so
@@ -295,7 +337,10 @@ defmodule Kanban.RepositoryLayoutTest do
     # and CI kept nothing to show which text its audit judged.
     test "ios.yml keeps every test step's result bundle when a job fails" do
       workflow = read!(".github/workflows/ios.yml")
-      runs = Regex.scan(~r/xcodebuild test-without-building \\\n((?:            .*\n?)+)/, workflow)
+
+      runs =
+        Regex.scan(~r/xcodebuild test-without-building \\\n((?:            .*\n?)+)/, workflow)
+
       assert length(runs) == 3
 
       for [_, args] <- runs do
@@ -310,7 +355,11 @@ defmodule Kanban.RepositoryLayoutTest do
     # A failed download of XcodeGen ended a job of run 46535374721 before it
     # built anything; a retried download is checked against its hash.
     test "ios.yml retries the XcodeGen download and checks its hash" do
-      [_, step] = String.split(read!(".github/workflows/ios.yml"), "- name: Install XcodeGen\n", parts: 2)
+      [_, step] =
+        ".github/workflows/ios.yml"
+        |> read!()
+        |> String.split("- name: Install XcodeGen\n", parts: 2)
+
       [curl | _] = String.split(step, "shasum", parts: 2)
       assert curl =~ "curl -fsSL --retry 5 --retry-all-errors"
       assert step =~ ~s(echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -)

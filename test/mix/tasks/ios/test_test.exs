@@ -24,6 +24,7 @@ defmodule Mix.Tasks.Ios.TestTest do
     assert calls(dir) == [
              "xcodegen generate --quiet --spec mobile/ios/project.yml",
              "xcrun simctl list devices available -j",
+             "xcodebuild -version",
              "xcodebuild test -project mobile/ios/Stride.xcodeproj -scheme Stride " <>
                "-skipPackagePluginValidation -destination platform=iOS Simulator,id=NEW-17"
            ]
@@ -33,8 +34,54 @@ defmodule Mix.Tasks.Ios.TestTest do
 
     assert_received {:mix_shell, :info, ["iOS tests passed: 12 in Swift Testing, 1 in XCTest"]}
 
+    assert_received {:mix_shell, :info,
+                     ["iOS test record: commit unknown, Xcode unknown, " <> rest]}
+
+    assert rest =~
+             ~r/^iPhone 17 \(iOS 27\.2\), the whole scheme, passed 12 in Swift Testing and 1 in XCTest, \d{4}-/
+
     assert dir |> Path.join(@log) |> File.read!() =~ "cd /x\n"
     refute_received {:mix_shell, :info, ["cd /x"]}
+  end
+
+  test "records the commit, the changes, the Xcode and the tests it passed", %{tmp_dir: dir} do
+    git = """
+    case "$1" in
+      rev-parse) echo 0123456789ab ;;
+      diff) [ "$2" = HEAD ] && echo "+changed" ;;
+    esac
+    """
+
+    xcodebuild = """
+    if [ "$1" = -version ]; then printf 'Xcode 27.2\nBuild version 17C52\n'; exit 0; fi
+    echo '✔ Test run with 3 tests in 1 suite passed'
+    """
+
+    opts = stub_tools!(dir, %{"git" => git, "xcodebuild" => xcodebuild})
+    assert @task.test(["StrideTests" | @simulator], opts) == :ok
+
+    fingerprint = Mix.Ios.Record.fingerprint("+changed\n", "")
+
+    assert_received {:mix_shell, :info,
+                     ["iOS test record: commit 0123456789ab with uncommitted changes " <> rest]}
+
+    assert rest =~
+             "#{fingerprint}, Xcode 27.2 (17C52), iPhone 17 (iOS 27.2), StrideTests, " <>
+               "passed 3 in Swift Testing and 0 in XCTest, "
+
+    assert [line] =
+             dir
+             |> Path.join("mobile/ios/build/ios.test.record")
+             |> File.read!()
+             |> String.split("\n", trim: true)
+
+    assert line =~ "commit 0123456789ab with uncommitted changes #{fingerprint}"
+  end
+
+  test "writes no record when the tests fail", %{tmp_dir: dir} do
+    opts = stub_tools!(dir, %{"xcodebuild" => "exit 65"})
+    assert_raise Mix.Error, fn -> @task.test(@simulator, opts) end
+    refute dir |> Path.join("mobile/ios/build/ios.test.record") |> File.exists?()
   end
 
   test "prints everything with --verbose", %{tmp_dir: dir} do

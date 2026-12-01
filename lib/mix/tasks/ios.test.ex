@@ -13,6 +13,12 @@ defmodule Mix.Tasks.Ios.Test do
   also when no Swift Testing test ran, so a scheme that lost its tests does not
   pass. It needs a Mac with Xcode and XcodeGen.
 
+  A passing run ends with a record line, which names the commit and any
+  uncommitted changes tested, the Xcode, the simulator and the counts, and is
+  appended to `mobile/ios/build/ios.test.record` (`Mix.Ios.Record`). The full
+  UI suite and its audits are this Mac's gate, not CI's, and that line is the
+  evidence that it ran.
+
   ## Usage
 
       mix ios.test
@@ -37,6 +43,7 @@ defmodule Mix.Tasks.Ios.Test do
   alias Mix.Ios
   alias Mix.Ios.Lessons
   alias Mix.Ios.Output
+  alias Mix.Ios.Record
   alias Mix.Ios.Simulator
 
   @switches [simulator: :string, verbose: :boolean]
@@ -57,11 +64,19 @@ defmodule Mix.Tasks.Ios.Test do
     Lessons.check!(opts)
     Ios.generate_project!(opts)
 
-    flags
-    |> Simulator.from_flags!(opts)
+    simulator = Simulator.from_flags!(flags, opts)
+    record = Record.collect(simulator, only, opts)
+
+    simulator
+    |> run_tests(only, extra, flags, opts)
+    |> report(only)
+    |> write_record(record, opts)
+  end
+
+  defp run_tests(simulator, only, extra, flags, opts) do
+    simulator
     |> command(Enum.map(only, &"-only-testing:#{&1}") ++ extra)
     |> Output.xcodebuild(@log, flags[:verbose] || false, opts)
-    |> report(only)
   end
 
   defp command(simulator, extra) do
@@ -75,6 +90,8 @@ defmodule Mix.Tasks.Ios.Test do
         :green,
         "iOS tests passed: #{output.swift_tests} in Swift Testing, #{output.xctests} in XCTest"
       ])
+
+      output
     else
       Mix.raise("xcodebuild passed but ran no #{missing(only)} tests. The output is in #{@log}")
     end
@@ -89,6 +106,12 @@ defmodule Mix.Tasks.Ios.Test do
     output |> Output.failures() |> Enum.each(&shell.info([:red, &1]))
 
     Mix.raise("The iOS tests failed (xcodebuild exited #{status}). All the output is in #{@log}")
+  end
+
+  defp write_record(output, record, opts) do
+    record
+    |> Record.line(output.swift_tests, output.xctests, DateTime.utc_now())
+    |> Record.write!(opts)
   end
 
   # The UI tests alone do not count as a run of the whole scheme.

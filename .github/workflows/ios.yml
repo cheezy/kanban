@@ -1,7 +1,24 @@
 name: iOS CI
 
 # Builds and tests the iOS and iPadOS app in mobile/ios (design:
-# docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md, section 15.1). It runs on
+# docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md, section 15.1).
+#
+# It runs in one of two suites (docs/ios-ci.md):
+#
+#   gate  A push or pull request. One job per device builds the app and runs
+#         what gives the same answer on every Xcode: Swift Testing, the
+#         drawing tests and SmokeUITests, which signs in and opens each tab
+#         with no accessibility audit. The audits judge differently between
+#         CI's Xcode and this repository's Macs, so they are not a gate here.
+#   full  The nightly schedule, or a manual run with suite "full". Every UI
+#         suite and its audits, split into UI_TEST_SHARDS jobs per device. It
+#         blocks nothing: a failure is reported as a red run to look into.
+#
+# The full UI suite and its audits gate each change on the Mac that makes it:
+# mix ios.test runs them in the Stride after_doing hook and prints a record
+# line (commit, Xcode, simulator, counts) that the task's completion carries.
+#
+# It runs on
 # changes to the app, to the files both apps share and to the API contract,
 # so a contract change starts this workflow and android.yml together. The
 # Elixir workflow is independent of it: neither waits on the other.
@@ -39,7 +56,16 @@ on:
       - "priv/openapi/**"
       - ".github/workflows/ios.yml"
       - "!mobile/**/*.md"
+  # GitHub runs a schedule from the default branch only.
+  schedule:
+    - cron: "17 7 * * *"
   workflow_dispatch:
+    inputs:
+      suite:
+        description: "gate (build, unit, drawing and smoke tests) or full (every UI suite and audit)"
+        type: choice
+        options: [ "gate", "full" ]
+        default: "gate"
 
 permissions:
   contents: read
@@ -60,8 +86,8 @@ env:
   SIMULATOR_OS: "26.5"
   XCODEGEN_VERSION: "2.47.0"
   XCODEGEN_SHA256: "6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd"
-  # The number of jobs per device that the XCUITests are split into. The
-  # test job's matrix lists the same shards.
+  # The number of jobs per device that the full suite's XCUITests are split
+  # into. The project job builds the matrix's shard list from it.
   UI_TEST_SHARDS: "3"
   PROJECT: mobile/ios/Stride.xcodeproj
   SCHEME: Stride
@@ -73,6 +99,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       present: ${{ steps.check.outputs.present }}
+      suite: ${{ steps.suite.outputs.suite }}
+      shards: ${{ steps.suite.outputs.shards }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,8 +116,26 @@ jobs:
             echo "mobile/ios/project.yml not found; the iOS jobs are skipped."
           fi
 
+      # The gate is one job per device, shard 0, which runs SmokeUITests. The
+      # full suite is shards 1 to UI_TEST_SHARDS, which deal out every suite.
+      - name: Pick the suite
+        id: suite
+        env:
+          EVENT: ${{ github.event_name }}
+          SUITE: ${{ inputs.suite }}
+        run: |
+          if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then
+            echo "suite=full" >> "$GITHUB_OUTPUT"
+            echo "shards=[$(seq -s , 1 "$UI_TEST_SHARDS")]" >> "$GITHUB_OUTPUT"
+            echo "The full suite, in $UI_TEST_SHARDS shards per device."
+          else
+            echo "suite=gate" >> "$GITHUB_OUTPUT"
+            echo "shards=[0]" >> "$GITHUB_OUTPUT"
+            echo "The gate: build, Swift Testing, drawing and smoke tests."
+          fi
+
   test:
-    name: Build and test (${{ matrix.device }}, shard ${{ matrix.shard }})
+    name: Build and test (${{ matrix.device }}, ${{ needs.project.outputs.suite }} ${{ matrix.shard }})
     needs: project
     if: needs.project.outputs.present == 'true'
     runs-on: macos-26
@@ -105,28 +151,27 @@ jobs:
       fail-fast: false
       matrix:
         device: [ "iPhone 17", "iPad (A16)" ]
-        # Keep this list 1 to UI_TEST_SHARDS; the first step checks it.
-        shard: [ 1, 2, 3 ]
-        include:
-          # Swift Testing runs once, in the iPhone's first shard: the app's
-          # StrideTests and the StrideKit package's StrideKitTests. The
-          # snapshot suites (SnapshotTests and SharedViewSnapshotTests) run in
-          # each device's first shard. Each shard runs its part of
-          # StrideUITests, which mobile/ios/scripts/ui_test_shard.sh deals
-          # out from the suites' file names.
-          - device: iPhone 17
-            shard: 1
-            unit_tests: true
-          - shard: 1
-            snapshots: true
+        # [0] for the gate, [1, ..., UI_TEST_SHARDS] for the full suite.
+        # Swift Testing (the app's StrideTests and the StrideKit package's
+        # StrideKitTests) runs once, in the iPhone's first job. The drawing
+        # suites (SnapshotTests and SharedViewSnapshotTests) run in each
+        # device's first job. The XCUITest step runs SmokeUITests in the gate,
+        # and in the full suite the part of StrideUITests that
+        # mobile/ios/scripts/ui_test_shard.sh deals to the shard.
+        shard: ${{ fromJSON(needs.project.outputs.shards) }}
+
+    env:
+      SUITE: ${{ needs.project.outputs.suite }}
+      SHARD: ${{ matrix.shard }}
 
     steps:
-      # Two devices times UI_TEST_SHARDS jobs. A shard missing from the
-      # matrix would leave its suites untested with every job green.
+      # Two devices, times UI_TEST_SHARDS in the full suite. A shard missing
+      # from the matrix would leave its suites untested with every job green.
       - name: Check the shards
         run: |
-          if [ "${{ strategy.job-total }}" != "$((2 * UI_TEST_SHARDS))" ]; then
-            echo "The matrix has ${{ strategy.job-total }} jobs; UI_TEST_SHARDS=$UI_TEST_SHARDS needs $((2 * UI_TEST_SHARDS))."
+          if [ "$SUITE" = "full" ]; then expected=$((2 * UI_TEST_SHARDS)); else expected=2; fi
+          if [ "${{ strategy.job-total }}" != "$expected" ]; then
+            echo "The matrix has ${{ strategy.job-total }} jobs; the $SUITE suite needs $expected."
             exit 1
           fi
 
@@ -176,7 +221,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData"
 
       - name: Swift Testing
-        if: matrix.unit_tests
+        if: matrix.device == 'iPhone 17' && matrix.shard <= 1
         run: |
           xcodebuild test-without-building \
             -project "$PROJECT" \
@@ -191,7 +236,7 @@ jobs:
             -skip-testing:StrideTests/SharedViewSnapshotTests
 
       - name: Snapshot tests
-        if: matrix.snapshots
+        if: matrix.shard <= 1
         run: |
           xcodebuild test-without-building \
             -project "$PROJECT" \
@@ -203,11 +248,15 @@ jobs:
             -only-testing:StrideTests/SnapshotTests \
             -only-testing:StrideTests/SharedViewSnapshotTests
 
-      - name: XCUITest (shard ${{ matrix.shard }} of ${{ env.UI_TEST_SHARDS }})
+      - name: XCUITest (${{ env.SUITE }} ${{ matrix.shard }})
         run: |
-          only="$(bash mobile/ios/scripts/ui_test_shard.sh "${{ matrix.shard }}" "$UI_TEST_SHARDS")"
+          if [ "$SUITE" = "gate" ]; then
+            only="-only-testing:StrideUITests/SmokeUITests"
+          else
+            only="$(bash mobile/ios/scripts/ui_test_shard.sh "$SHARD" "$UI_TEST_SHARDS")"
+          fi
           if [ -z "$only" ]; then
-            echo "Shard ${{ matrix.shard }} has no UI test suites."
+            echo "Shard $SHARD has no UI test suites."
             exit 1
           fi
           echo "$only"
@@ -230,7 +279,7 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: results-${{ matrix.device }}-shard-${{ matrix.shard }}
+          name: results-${{ matrix.device }}-${{ needs.project.outputs.suite }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/results
           retention-days: 7
           if-no-files-found: ignore

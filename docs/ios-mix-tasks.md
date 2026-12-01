@@ -45,6 +45,13 @@ on the screen. It fails when:
 
 `--verbose` prints every line of `xcodebuild` output instead.
 
+A run that passes ends with a record line: the commit and any uncommitted
+changes it tested, the Xcode, the simulator, the tests asked for and how many
+passed. It is also appended to `mobile/ios/build/ios.test.record`. CI's pull
+request gate runs no accessibility audit, so this line is the evidence that
+the audited UI suites passed on the change; [iOS CI](ios-ci.md#the-local-gates-record)
+has the format.
+
 ## Checking the lessons
 
 ```bash
@@ -155,6 +162,11 @@ stopped with it. It does not go on running in the background.
   picks the simulator from what `xcrun simctl` lists.
 - `Mix.Ios.Lessons` ([`lib/mix/ios/lessons.ex`](../lib/mix/ios/lessons.ex))
   holds the lessons, reads the added lines from `git diff -U0` and checks them.
+- `Mix.Ios.Record` ([`lib/mix/ios/record.ex`](../lib/mix/ios/record.ex))
+  builds the record line a passing `mix ios.test` prints and appends to
+  `mobile/ios/build/ios.test.record`: the commit and a fingerprint of the
+  uncommitted changes, the Xcode, the simulator, the tests asked for and the
+  counts. [iOS CI](ios-ci.md#the-local-gates-record) says why.
 - `Mix.Ios.Output` ([`lib/mix/ios/output.ex`](../lib/mix/ios/output.ex)) decides
   which lines to show, counts the tests and keeps the failures. Change
   `classify/1` when a new Xcode words its output differently, and add the line to
@@ -167,5 +179,7 @@ Xcode, in CI too.
 The iOS hook set runs `mix ios.test` before each task commit. See
 [the iOS hook set](hook-time-budget.md#the-ios-hook-set). CI does not use these
 tasks: `.github/workflows/ios.yml` calls `xcodebuild` in separate build and test
-steps, on a simulator it prepares and names by UDID. [iOS CI](ios-ci.md) describes
+steps, on a simulator it prepares and names by UDID. CI's pull request gate runs
+no accessibility audit, so the full UI suite that `mix ios.test` runs here is
+the audits' gate, and its record line is the evidence. [iOS CI](ios-ci.md) describes
 the workflows and what to do after a failed run.

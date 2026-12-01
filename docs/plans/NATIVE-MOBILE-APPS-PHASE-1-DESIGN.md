@@ -1182,11 +1182,13 @@ kanban/
 | Workflow | Runner | Runs on changes to | Jobs |
 |---|---|---|---|
 | `elixir.yml` | Linux | every push; pull requests except `mobile/**` | the existing suite, plus the new contract, fixture and generator tests |
-| `ios.yml` | macOS | `mobile/ios/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/` | generate the project, build, Swift Testing, snapshot tests, XCUITest on one iPhone and one iPad simulator, each job on a simulator it finds or creates and names by UDID |
+| `ios.yml` | macOS | `mobile/ios/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/`; nightly on main | on one iPhone and one iPad simulator, each found or created and named by UDID: the `gate` suite (pushes and pull requests) generates the project, builds, and runs Swift Testing, the snapshot tests and `SmokeUITests`, with no accessibility audit; the nightly `full` suite runs every XCUITest suite with its audits and blocks nothing ([docs/ios-ci.md](../ios-ci.md#where-each-test-is-a-gate)) |
 | `ios-rerun.yml` | Linux | an `ios.yml` run that ends failed or cancelled | rerun the run once when every job that did not pass never got a runner; never a job that started ([docs/ios-ci.md](../ios-ci.md)) |
 | `android.yml` | Linux | `mobile/android/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/` | Gradle build, ktlint, unit tests, screenshot tests, instrumented UI tests on an emulator |
 
 **Pinned toolchains.** Each app job pins its toolchain: the Xcode version, the JDK, and the Android Gradle Plugin through the version catalog.
+
+**Where the iOS audits gate.** The accessibility audits judged differently on CI's pinned Xcode than on the Macs the app is built on (2026-11-30), so they gate each change through `mix ios.test` in the iOS `after_doing` hook, which prints a record line of the commit, Xcode, simulator and counts, and not through CI's pull request gate.
 
 ### 15.2 Signing and secrets
 
