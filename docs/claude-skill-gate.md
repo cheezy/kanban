@@ -137,7 +137,11 @@ Because every path-like word of a writing script is a possible target, a
 script that writes this doc but mentions a Swift path is refused until the
 Swift skills are loaded, as one was while this section was written (W2971).
 Edit a mapped file with the `Edit` or `Write` tool, which the gate checks by
-its one path, and keep scripted edits for files the map exempts.
+its one path, and keep scripted edits for files the map exempts. The possible
+targets come from the whole command, not only the script: a script that edits
+the exempt `docs/README.md` was refused because a `mix test` of three test
+files was chained after it with `&&` (W2971). Run the tests as a call of
+their own.
 
 ## The review gate
 
