@@ -44,7 +44,12 @@ How the iOS hook mode runs, what the Elixir checks cost, and how earlier tasks l
   the task commit is made, merged into main and its branch deleted. Fix the
   payload and send it again from main; build every required field (the
   reviewer's integers, `actual_files_changed` from the commit range) before the
-  first send (W2794).
+  first send (W2794). Every `workflow_steps` entry needs `name`, `dispatched`
+  and `duration_ms` (or `reason` when skipped); take the durations from the
+  subagent transcripts' first and last timestamps and the hook results.
+  W2971's first send left them out and was refused. The second send's
+  `before_review` then fails with "not something we can merge", because the
+  first send already merged the branch and deleted it; that failure is harmless.
 - `after_doing` has an 890-second budget (the plugin's clamp, set in
   `.claude/settings.local.json`), and an overrun is a kill, not a refusal: the
   complete call goes through and the task is Done with nothing committed. On
