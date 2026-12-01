@@ -1,7 +1,7 @@
 ---
+title: 'Building the Learning Management System - Initial Requirements'
 date: '2026-02-25T11:22:00-05:00'
 draft: false
-title: 'Building the Learning Management System - Initial Requirements'
 tags: ["AI", "Continuous Delivery"]
 author: cheezy
 slug: 'lms1'

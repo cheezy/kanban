@@ -1,14 +1,14 @@
 ---
+title: 'Stride Has New Skills'
 date: '2026-02-19T13:01:01-05:00'
 draft: false
-title: 'Stride Has New Skills'
-tags: ["AI", "Agile", "Continuous Delivery"]
+tags: ["AI", "Agile", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'new-skills'
 description: "Agents using an API make the same mistakes over and over because they work from memory. How new Claude Code skills in Stride give them reference material."
 ---
 
-When you build an API designed for AI agents, you quickly discover something humbling: agents make the same mistakes over and over. Not because they're incapable, but because they're working from memory instead of reference material. I spent a few days experimenting and ultimately fixing this in Stride, and the results surprised me.
+When you build an API designed for AI agents, you quickly discover something humbling: agents make the same mistakes over and over. Not because they're incapable, but because they're working from memory instead of reference material. I spent a few days experimenting and ultimately fixing this in [Stride](https://www.stridelikeaboss.com), and the results surprised me.
 
 ## The Problem
 

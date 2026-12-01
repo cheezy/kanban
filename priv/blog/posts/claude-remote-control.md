@@ -1,7 +1,7 @@
 ---
+title: 'Claude Remote Control'
 date: '2026-02-28T13:47:00-05:00'
 draft: false
-title: 'Claude Remote Control'
 tags: ["AI"]
 author: cheezy
 slug: 'claude-remote-control'

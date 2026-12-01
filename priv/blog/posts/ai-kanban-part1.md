@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 1'
 date: '2025-09-28T09:52:02-04:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 1'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part1'
@@ -321,4 +321,4 @@ When you are finished installing all of the mcp servers restart Claude Code and 
 
 What have we done so far? We have added a few dependencies and some configuration to our project to make testing, code quality, and security easier to verify. We have added a dependency that will make it easier to update our AGENTS.md file going forward. We have added some of our development standards to the AGENTS.md file. Finally we have installed several MCP servers. We are now ready to build the application.
 
-[Continue on to part two](/post/ai-kanban-part2)
+[Continue on to part two](/post/ai-kanban-part2/)

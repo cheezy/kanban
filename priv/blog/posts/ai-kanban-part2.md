@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 2'
 date: '2025-10-01T09:52:02-04:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 2'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part2'
@@ -340,4 +340,4 @@ tasks
 - Ensure proper authorization (users can only access their own boards)
 ```
 
-[Continue on to part three](/post/ai-kanban-part3)
+[Continue on to part three](/post/ai-kanban-part3/)

@@ -1,14 +1,14 @@
 ---
+title: 'What is Stride?'
 date: '2026-02-02T09:19:27-05:00'
 draft: false
-title: 'What is Stride?'
-tags: ["AI", "Agile", "Continuous Delivery"]
+tags: ["AI", "Agile", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'what-is-stride'
 description: "Stride is a smart kanban board where teams and AI agents collaborate to build software. A tour of the board and the features that set Stride apart from others."
 ---
 
-At its most basic level, [Stride](https://stridelikeaboss.com) is a _smart_ kanban board where teams and AI agents can collaborate to build software. There are several tools available now that provide this basic capability, but Stride differentiates itself in several important and meaningful ways. This post will cover those differentiators while walking you through a Stride AI Optimized board explaining what the team and AI agents do at each step.
+At its most basic level, [Stride](https://www.stridelikeaboss.com) is a _smart_ kanban board where teams and AI agents can collaborate to build software. There are several tools available now that provide this basic capability, but Stride differentiates itself in several important and meaningful ways. This post will cover those differentiators while walking you through a Stride AI Optimized board explaining what the team and AI agents do at each step.
 
 ![Stride AI Optimized Board](/img/stride-board.png)
 

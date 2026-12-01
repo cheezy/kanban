@@ -1,7 +1,7 @@
 ---
+title: 'What Impact Will AI Have On Outsourcing?'
 date: '2026-03-02T10:47:00-05:00'
 draft: false
-title: 'What Impact Will AI Have On Outsourcing?'
 tags: ["AI", "Continuous Delivery"]
 author: cheezy
 slug: 'ai-impact-outsourcing'

@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 12'
 date: '2025-11-12T15:22:47-05:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 12'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part12'
@@ -60,4 +60,4 @@ If you add a new column to a board it always adds the column to the end of the b
 
 ![Drag and drop columns](/img/drag_and_drop_columns.png)
 
-[Continue on to part thirteen](/post/ai-kanban-part13)
+[Continue on to part thirteen](/post/ai-kanban-part13/)

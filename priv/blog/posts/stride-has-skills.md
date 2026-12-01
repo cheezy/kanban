@@ -1,11 +1,11 @@
 ---
+title: 'Stride Has Skills'
 date: '2026-01-09T07:08:31-05:00'
 draft: false
-title: 'Stride Has Skills'
-tags: ["AI", "Agile", "Continuous Delivery"]
+tags: ["AI", "Agile", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'stride-has-skills'
-description: "Stride now ships Claude Code Skills: instructions that activate at critical points in an agent's workflow to enforce best practices and prevent costly mistakes."
+description: "Stride adds Claude Code Skills for claiming, completing and creating tasks and goals. What they do, how to install them and the mistakes they prevent."
 ---
 
 I am excited to announce a major enhancement to Stride's AI agent workflow: **Claude Code Skills**. These skills enforce best practices and prevent common mistakes that waste hours of development time.
@@ -186,7 +186,7 @@ Ready to boost your agent productivity? Install the skills and start experiencin
 3. Start a new Claude Code session
 4. Watch the skills activate automatically
 
-For detailed documentation on each skill, see the [onboarding endpoint](https://www.stridelikeaboss.com/api/agent/onboarding) or visit our [getting started guide](https://www.stridelikeaboss.com/docs/GETTING-STARTED-WITH-AI.md).
+For detailed documentation on each skill, see the [onboarding endpoint](https://www.stridelikeaboss.com/api/agent/onboarding) or visit our [getting started guide](https://www.stridelikeaboss.com/docs/getting-started-with-ai).
 
 ## Not using Claude Code?
 

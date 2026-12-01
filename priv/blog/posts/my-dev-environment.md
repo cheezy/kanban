@@ -1,8 +1,8 @@
 ---
+title: 'My AI Development Environment'
 date: '2026-02-13T07:26:00-05:00'
 draft: false
-title: 'My AI Development Environment'
-tags: ["AI", "Agile", "Continuous Delivery", "Elixir"]
+tags: ["AI", "Agile", "Continuous Delivery", "elixir"]
 author: cheezy
 slug: 'my-dev-environment'
 description: "Many people who say AI writes bad code use the wrong tools, or tools left unconfigured. I describe my AI development environment and how I set it up and use it."
@@ -104,7 +104,7 @@ There are a few MCP servers that I have configured. They are [hexdocs](https://h
 
 #### Project Specific Claude Code Configuration
 
-The majority of the Claude Code configuration is project specific. Since these can vary slightly from project to project, I will be reviewing the configuration I use while developing the [Stride](https://StrideLikeABoss.com) application. Let's start with the most generic and move toward the more specific.
+The majority of the Claude Code configuration is project specific. Since these can vary slightly from project to project, I will be reviewing the configuration I use while developing the [Stride](https://www.stridelikeaboss.com) application. Let's start with the most generic and move toward the more specific.
 
 ##### .claude-code/settings.json
 

@@ -1,11 +1,11 @@
 ---
+title: 'Using Stride and Claude Code to Enhance Stride'
 date: '2026-01-14T10:24:27-05:00'
 draft: false
-title: 'Using Stride and Claude Code to Enhance Stride'
-tags: ["AI", "Agile", "Continuous Delivery"]
+tags: ["AI", "Agile", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'using-stride-to-enhance-stride'
-description: "A series of videos showing Stride and Claude Code used to add a Resources section to the Stride UI, through the whole lifecycle from brainstorm to done."
+description: "Watch a Stride feature go through its whole lifecycle with Claude Code: brainstorming, building the backlog, implementing it and looking at the results."
 ---
 
 In this post I will be using Stride and Claude Code to add a _Resources_ section to the Stride UI. Through a series of videos you will see me go through the entire lifecycle of adding this feature to Stride.
@@ -63,4 +63,4 @@ It also points to a few things that I have blogged about before:
 
 ## What happened Next?
 
-I deployed this change to production. You can go see it now at [Stride](https://StrideLikeABoss.ca). I am now in the process of going over everything created during the sessions. I'm adding images to some of the guides and enhancing the descriptions. I would expect a Product Owner would do this on a team.
+I deployed this change to production. You can go see it now at [Stride](https://www.stridelikeaboss.com). I am now in the process of going over everything created during the sessions. I'm adding images to some of the guides and enhancing the descriptions. I would expect a Product Owner would do this on a team.

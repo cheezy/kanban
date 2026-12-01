@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 11'
 date: '2025-11-12T12:22:22-05:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 11'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part11'
@@ -58,4 +58,4 @@ When A users logs into the system they are directed to their boards. But if they
 
 There is some more cleanup I plan to do before moving on to Task 7. Stay tuned for more fun.
 
-[Continue on to part twelve](/post/ai-kanban-part12)
+[Continue on to part twelve](/post/ai-kanban-part12/)

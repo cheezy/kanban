@@ -1,14 +1,14 @@
 ---
+title: 'Closing the Loop: How We Added Traceability to Stride'
 date: '2026-03-17T14:52:00-04:00'
 draft: false
-title: 'Closing the Loop: How We Added Traceability to Stride'
-tags: ["AI", "Continuous Delivery"]
+tags: ["AI", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'review-report'
 description: "How we added traceability to Stride: the review_report feature keeps the task-reviewer's findings on the task, so a review no longer vanishes with the agent."
 ---
 
-When AI agents review code, their findings shouldn't vanish into the ether. That was the driving insight behind the `review_report` feature we shipped in [Stride](https://stridelikeaboss.com) v1.25 and the [Stride plugin](https://github.com/cheezy/stride) v1.4 this week. Here's the story of what we built, why it matters, and how all the pieces fit together.
+When AI agents review code, their findings shouldn't vanish into the ether. That was the driving insight behind the `review_report` feature we shipped in [Stride](https://www.stridelikeaboss.com) v1.25 and the [Stride plugin](https://github.com/cheezy/stride) v1.4 this week. Here's the story of what we built, why it matters, and how all the pieces fit together.
 
 ## The Problem
 

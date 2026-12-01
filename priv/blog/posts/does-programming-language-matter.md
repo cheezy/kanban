@@ -1,7 +1,7 @@
 ---
+title: 'Does Programming Language Matter?'
 date: '2026-01-13T10:11:02-05:00'
 draft: false
-title: 'Does Programming Language Matter?'
 tags: ["AI", "Agile", "Continuous Delivery"]
 author: cheezy
 slug: 'does-programming-language-matter'

@@ -1,7 +1,7 @@
 ---
+title: 'The New Team'
 date: '2026-02-23T09:56:00-05:00'
 draft: false
-title: 'The New Team'
 tags: ["AI", "Agile", "Continuous Delivery"]
 author: cheezy
 slug: 'the-new-team'
@@ -88,11 +88,7 @@ In order to demonstrate how this will work in practice, I will be building a new
 
 | Post | Duration | Involved Roles |
 |:--------:|:--------:|:-----------:|
-| [Creating the Requirements](/post/lms1) | ~ 30 Min | PO and Devs |
-| [Requirements to Backlog](/post/lms2) | < 15 Min | PO and Devs |
-| [Initial Development](/post/lms3) | < 4 Hours | Devs |
-| Review and Refinement Session | 1 hour | PO and Devs |
-| Next Planning Session | 30 Min | PO and Devs |
-| Next Development | 3 Hours | Devs |
-
+| [Creating the Requirements](/post/lms1/) | ~ 30 Min | PO and Devs |
+| [Requirements to Backlog](/post/lms2/) | < 15 Min | PO and Devs |
+| [Initial Development](/post/lms3/) | < 4 Hours | Devs |
 

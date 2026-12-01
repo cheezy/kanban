@@ -1,11 +1,11 @@
 ---
+title: 'Adopting AI Driven Development'
 date: '2026-01-12T10:23:45-05:00'
 draft: false
-title: 'Adopting AI Driven Development'
 tags: ["AI", "Agile", "Continuous Delivery"]
 author: cheezy
 slug: 'adopting-ai-driven-development'
-description: "How one client adopted AI-driven development and succeeded: what we changed in the team, the tools and the process, and why I think the approach worked so well."
+description: "How one organization adopted AI-driven development: the workshop, the first weeks of the experiment, and the testing and backlog constraints that followed."
 ---
 
 ## Sharing what worked
@@ -135,7 +135,7 @@ In the end they did not follow any of these suggestions. Over time they realized
 
 #### 2. Merge conflicts were greater as the Agent was producing the code faster and refactoring and cleaning up the code in the process
 
-The code merging was a problem that we did not resolved. During our investigation we realized that an Agent can fairly accurately estimate what files they will need to change before they make the change. We started adding this information to the tasks and manually tried to manage this risk by selecting tasks that would avoid conflicts. I baked this knowledge into Stride. When an Agent asks Stride what task they can work on next, Stride will not give them a task if another Agent is working on a task that will touch the same files.
+The code merging was a problem that we did not resolved. During our investigation we realized that an Agent can fairly accurately estimate what files they will need to change before they make the change. We started adding this information to the tasks and manually tried to manage this risk by selecting tasks that would avoid conflicts. I baked this knowledge into [Stride](https://www.stridelikeaboss.com). When an Agent asks Stride what task they can work on next, Stride will not give them a task if another Agent is working on a task that will touch the same files.
 
 ## Conclusion
 

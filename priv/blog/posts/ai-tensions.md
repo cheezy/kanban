@@ -1,11 +1,11 @@
 ---
+title: 'Tensions with AI'
 date: '2025-12-15T06:38:22-05:00'
 draft: false
-title: 'Tensions with AI'
 tags: ["AI", "Agile", "Continuous Delivery"]
 author: cheezy
 slug: 'ai-tensions'
-description: "When a traditional Agile team brings in AI-driven development, tensions appear in testing, reviews and planning. The pattern I have seen, and how to ease it."
+description: "Bringing AI-driven development into a traditional Agile organization creates three tensions: testing, development and requirements. Can they be solved?"
 ---
 
 ## Bringing AI into your organization

@@ -1,8 +1,8 @@
 ---
+title: 'Getting Started with Stride'
 date: '2026-01-05T09:03:25-05:00'
 draft: false
-title: 'Getting Started with Stride'
-tags: ["AI", "Agile", "Continuous Delivery"]
+tags: ["AI", "Agile", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'getting-started-with-stride'
 description: "A series of videos that takes you through getting started with Stride, from initial setup to working with your AI agent to build an initial backlog of tasks."
@@ -20,7 +20,7 @@ After you've registered with the system you will want to create your first AI Op
 
 {{< youtube oHZWbYg_JnY >}}
 
-As mentioned in the Video, there are two levels of items on a Stride board - Goals and Tasks. There are also two types of Tasks - Work and Defect. Selecting a goal will show you the list of Tasks and what column each is in.
+As mentioned in the Video, there are two levels of items on a [Stride](https://www.stridelikeaboss.com) board - Goals and Tasks. There are also two types of Tasks - Work and Defect. Selecting a goal will show you the list of Tasks and what column each is in.
 
 ![Goal](/img/goal.png)
 

@@ -1,8 +1,8 @@
 ---
+title: 'What is a task?'
 date: '2026-01-14T10:24:27-05:00'
 draft: false
-title: 'What is a task?'
-tags: ["AI", "Agile", "Continuous Delivery"]
+tags: ["AI", "Agile", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'what-is-a-task'
 description: "How should requirements be written so both people and AI agents understand them? How my plans grew into the task format Stride uses to help agents succeed."

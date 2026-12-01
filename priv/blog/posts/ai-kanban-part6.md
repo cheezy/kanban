@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 6'
 date: '2025-10-24T10:41:11-04:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 6'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part6'
@@ -54,4 +54,4 @@ And here is what an empty board looks like at this time:
 
 ![Empty board](/img/empty_board.png)
 
-[Continue on to part seven](/post/ai-kanban-part7)
+[Continue on to part seven](/post/ai-kanban-part7/)

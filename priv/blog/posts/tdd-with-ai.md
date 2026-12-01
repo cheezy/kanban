@@ -1,7 +1,7 @@
 ---
+title: "TDD With AI"
 date: '2025-09-30T09:52:02-04:00'
 draft: false
-title: "TDD With AI"
 tags: ["AI", "TDD"]
 author: cheezy
 slug: 'tdd-with-ai'

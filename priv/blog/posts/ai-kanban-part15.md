@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 15'
 date: '2025-11-30T15:21:44-05:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 15'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part15'
@@ -72,4 +72,4 @@ I think the solution TideWave came up with is very elegant.
 
 There are still many small tasks left to complete to get this application to a place where I can release it to the public. Stay tuned to see what remains.
 
-[Continue on to part sixteen](/post/ai-kanban-part16)
+[Continue on to part sixteen](/post/ai-kanban-part16/)

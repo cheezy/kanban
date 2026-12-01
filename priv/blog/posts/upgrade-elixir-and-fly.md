@@ -1,7 +1,7 @@
 ---
+title: 'Upgrade Elixir and Fly.io to use Elixir 1.19'
 date: '2025-11-07T15:41:11-05:00'
 draft: false
-title: 'Upgrade Elixir and Fly.io to use Elixir 1.19'
 tags: ["Elixir", "Fly.io", "Pipeline"]
 author: cheezy
 slug: 'upgrade-elixir-and-fly'

@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 7'
 date: '2025-10-26T14:53:21-04:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 7'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part7'
@@ -36,4 +36,4 @@ But for those of you who can't wait, here's a picture of an example board with c
 
 ![Image of board with columns](/img/columns.png)
 
-[Continue on to part eight](/post/ai-kanban-part8)
+[Continue on to part eight](/post/ai-kanban-part8/)

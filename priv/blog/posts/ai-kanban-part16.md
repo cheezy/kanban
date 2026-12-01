@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 16'
 date: '2025-12-17T08:23:02-05:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 16'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part16'
@@ -68,7 +68,7 @@ Do not worry about this being the end of the series. See the What's Next section
 
 ### Version 1.0
 
-We are live. We named the application Stride and have the URL <https://StrideLikeABoss.com>. Please check out the application and let me know if you find any issues. There wil be a lot of updates to the application over the coming weeks.
+We are live. We named the application Stride and have the URL [https://StrideLikeABoss.com](https://www.stridelikeaboss.com). Please check out the application and let me know if you find any issues. There wil be a lot of updates to the application over the coming weeks.
 
 ## What's next?
 

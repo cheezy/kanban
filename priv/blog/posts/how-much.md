@@ -1,7 +1,7 @@
 ---
+title: 'How Much Should I Spend?'
 date: '2026-02-05T07:39:01-05:00'
 draft: false
-title: 'How Much Should I Spend?'
 tags: ["AI", "Agile", "Continuous Delivery"]
 author: cheezy
 slug: 'how-much'

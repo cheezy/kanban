@@ -1,7 +1,7 @@
 ---
+title: "Hello world (again eh)!"
 date: '2025-09-26T07:43:32-04:00'
 draft: false
-title: "Hello world (again eh)!"
 tags: ["AI", "Continuous Delivery", "Elixir"]
 author: cheezy
 slug: 'hello-world-again'

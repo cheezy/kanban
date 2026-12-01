@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 14'
 date: '2025-11-28T15:15:03-05:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 14'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part14'
@@ -44,4 +44,4 @@ Finally, I also asked TideWave to update the language toggle to make it a dropdo
 
 ![Top level links](/img/root_links.png)
 
-[Continue on to part fifteen](/post/ai-kanban-part15)
+[Continue on to part fifteen](/post/ai-kanban-part15/)

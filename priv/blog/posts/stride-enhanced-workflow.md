@@ -1,8 +1,8 @@
 ---
+title: 'Strides New Enhanced Workflow'
 date: '2026-03-13T09:47:00-04:00'
 draft: false
-title: 'Strides New Enhanced Workflow'
-tags: ["AI", "Agile", "Continuous Delivery"]
+tags: ["AI", "Agile", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'stride-enhanced-workflow'
 description: "A walk through the enhancements made to the Stride workflow over the past two weeks, and how they show a way to direct an AI agent to perform tasks repeatably."

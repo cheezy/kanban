@@ -1,14 +1,14 @@
 ---
+title: 'Teaching AI Agents to Look Before They Leap'
 date: '2026-03-11T14:13:00-04:00'
 draft: false
-title: 'Teaching AI Agents to Look Before They Leap'
-tags: ["AI", "Continuous Delivery"]
+tags: ["AI", "Continuous Delivery", "Stride"]
 author: cheezy
 slug: 'stride-plugin-update'
 description: "Version 1.1 of the Stride Claude Code plugin adds subagent orchestration: the agent dispatches specialised subagents to explore and review during a task."
 ---
 
-The Stride Claude Code plugin just shipped version 1.1, and the headline feature is **subagent orchestration** — the ability for an AI agent to dispatch specialized sub-agents at key points in the task lifecycle. Instead of one agent doing everything sequentially, the primary agent now coordinates a team: an explorer that reads the codebase before coding starts, and a reviewer that checks the work before tests run.
+The [Stride](https://www.stridelikeaboss.com) Claude Code plugin just shipped version 1.1, and the headline feature is **subagent orchestration** — the ability for an AI agent to dispatch specialized sub-agents at key points in the task lifecycle. Instead of one agent doing everything sequentially, the primary agent now coordinates a team: an explorer that reads the codebase before coding starts, and a reviewer that checks the work before tests run.
 
 This post covers what changed and how it works.
 

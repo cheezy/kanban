@@ -1,7 +1,7 @@
 ---
+title: 'Building a LiveView app using AI - Part 3'
 date: '2025-10-05T11:18:02-04:00'
 draft: false
-title: 'Building a LiveView app using AI - Part 3'
 tags: ["AI", "Elixir", "Phoenix", "LiveView"]
 author: cheezy
 slug: 'ai-kanban-part3'
@@ -14,4 +14,4 @@ In Part 3 of this series we are finally ready to allow Claude Code to wite some 
 
 {{< youtube iIQ1tR9Ppto >}}
 
-[Continue on to part four](/post/ai-kanban-part4)
+[Continue on to part four](/post/ai-kanban-part4/)
