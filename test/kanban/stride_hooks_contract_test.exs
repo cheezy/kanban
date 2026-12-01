@@ -175,11 +175,14 @@ defmodule Kanban.StrideHooksContractTest do
   end
 
   describe "the iOS hook set" do
-    test "runs the iOS tests and the Elixir checks before the task commit" do
+    test "checks the recorded iOS run and runs the Elixir checks before the task commit" do
       lines = section("after_doing", @ios_dev_md)
       commit = index_of(lines, "git commit")
 
-      assert index_of(lines, "MIX_ENV=test mix ios.test") < commit
+      # The hook checks the record of a whole-suite run instead of running
+      # the suite, which overran the 900-second hook limit (W2817).
+      assert index_of(lines, "MIX_ENV=test mix ios.recorded") < commit
+      refute Enum.any?(lines, &(&1 =~ "mix ios.test"))
       assert index_of(lines, "bash test/ios_elixir_checks.sh") < commit
     end
 
