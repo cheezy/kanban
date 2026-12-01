@@ -15,7 +15,9 @@ defmodule KanbanWeb.ArchiveLive.Index do
 
   Filter changes re-derive `:rows` from `:all_rows` in memory rather
   than re-querying — mirrors the filter-tab pattern in
-  `KanbanWeb.AgentsLive`.
+  `KanbanWeb.AgentsLive`. A task broadcast reloads the rows only when
+  `KanbanWeb.ArchiveLive.Reload` says it can show here, and a burst of them is
+  coalesced into one reload.
   """
   use KanbanWeb, :live_view
 
@@ -26,7 +28,9 @@ defmodule KanbanWeb.ArchiveLive.Index do
   alias Kanban.Boards
   alias Kanban.Plans
   alias Kanban.Tasks
+  alias KanbanWeb.ArchiveLive.Access
   alias KanbanWeb.ArchiveLive.Filters
+  alias KanbanWeb.ArchiveLive.Reload
   alias KanbanWeb.IdParams
 
   @impl true
@@ -164,6 +168,8 @@ defmodule KanbanWeb.ArchiveLive.Index do
 
   @impl true
   def handle_event("bulk_archive_old", _params, socket) do
+    socket = Access.refresh(socket)
+
     if socket.assigns.can_modify do
       perform_bulk_archive(socket)
     else
@@ -178,6 +184,8 @@ defmodule KanbanWeb.ArchiveLive.Index do
 
   @impl true
   def handle_event("unarchive", %{"id" => id}, socket) do
+    socket = Access.refresh(socket)
+
     socket
     |> authorize_modify_for_archived(id)
     |> case do
@@ -188,6 +196,8 @@ defmodule KanbanWeb.ArchiveLive.Index do
 
   @impl true
   def handle_event("delete", %{"id" => id}, socket) do
+    socket = Access.refresh(socket)
+
     socket
     |> authorize_modify_for_archived(id)
     |> case do
@@ -198,14 +208,36 @@ defmodule KanbanWeb.ArchiveLive.Index do
 
   # --- PubSub --------------------------------------------------------------
 
+  # Only a change that can show here reloads the page, and a burst of them
+  # reloads it once (KanbanWeb.ArchiveLive.Reload, D486).
   @impl true
-  def handle_info({Kanban.Tasks, event, _task}, socket)
+  def handle_info({Kanban.Tasks, event, task}, socket)
       when event in [:task_updated, :task_deleted] do
-    {:noreply, reload(socket)}
+    if Reload.relevant?(socket.assigns.all_rows, task, event) do
+      {:noreply, schedule_reload(socket)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info(:reload_archive, socket) do
+    {:noreply, socket |> assign(:reload_timer, nil) |> reload()}
   end
 
   def handle_info({Kanban.Attachments, :attachment_changed, _payload}, socket),
     do: {:noreply, assign_attachments(socket)}
+
+  # Membership or column changes can take the viewer's rights away or remove
+  # archived rows with their column (D486).
+  def handle_info({Kanban.Boards, :members_changed, _board_id}, socket) do
+    case Access.refresh(socket) do
+      %{assigns: %{user_access: nil}} = socket -> {:noreply, leave_board(socket)}
+      socket -> {:noreply, close_menu(socket)}
+    end
+  end
+
+  def handle_info({Kanban.Columns, :columns_changed, _board_id}, socket),
+    do: {:noreply, schedule_reload(socket)}
 
   # Deleting a comment deletes its files through the database cascade, with
   # no attachment broadcast of its own, and the file count here includes
@@ -219,7 +251,6 @@ defmodule KanbanWeb.ArchiveLive.Index do
   # --- State ---------------------------------------------------------------
 
   defp assign_archive_state(socket, board, user) do
-    user_access = Boards.get_user_access(board.id, user.id)
     subscribe_to_board_updates(socket, board.id)
 
     all_rows = load_rows(board.id)
@@ -228,15 +259,14 @@ defmodule KanbanWeb.ArchiveLive.Index do
     socket
     |> assign(:page_title, "Stride · Archive")
     |> assign(:board, board)
-    |> assign(:user_access, user_access)
-    |> assign(:can_modify, user_access in [:owner, :modify])
-    |> assign(:is_owner, user_access == :owner)
+    |> Access.assign_access(Boards.get_user_access(board.id, user.id))
     |> assign_default_filters()
     |> assign(:all_rows, all_rows)
     |> assign(:rows, all_rows)
     |> assign(:stats, stats)
     |> assign(:menu_open_for, nil)
     |> assign(:collapsed_goal_groups, MapSet.new())
+    |> assign(:reload_timer, nil)
     |> assign_attachments()
   end
 
@@ -256,15 +286,30 @@ defmodule KanbanWeb.ArchiveLive.Index do
   end
 
   defp reload(socket) do
-    board_id = socket.assigns.board.id
-    all_rows = load_rows(board_id)
+    case Access.refresh(socket) do
+      %{assigns: %{user_access: nil}} = socket ->
+        leave_board(socket)
 
-    socket
-    |> assign(:all_rows, all_rows)
-    |> recompute_rows()
-    |> assign(:stats, load_stats(board_id))
-    |> assign_attachments()
-    |> close_menu()
+      socket ->
+        socket
+        |> assign(:all_rows, load_rows(socket.assigns.board.id))
+        |> recompute_rows()
+        |> assign(:stats, load_stats(socket.assigns.board.id))
+        |> assign_attachments()
+        |> close_menu()
+    end
+  end
+
+  defp leave_board(socket) do
+    socket |> put_flash(:error, gettext("Board not found")) |> push_navigate(to: ~p"/boards")
+  end
+
+  defp schedule_reload(socket) do
+    case Reload.plan(socket.assigns.reload_timer) do
+      :pending -> socket
+      :now -> reload(socket)
+      {:later, timer} -> assign(socket, :reload_timer, timer)
+    end
   end
 
   # The files of every archived task, read once for the board. Checking the
@@ -309,40 +354,6 @@ defmodule KanbanWeb.ArchiveLive.Index do
   end
 
   defp close_menu(socket), do: assign(socket, :menu_open_for, nil)
-
-  # --- Counts for the filter chips -----------------------------------------
-
-  defp counts_for(all_rows) do
-    base = %{all: length(all_rows)}
-
-    Filters.valid_reasons()
-    |> Enum.reduce(base, fn reason, acc ->
-      count = Enum.count(all_rows, &Filters.reason_matches?(&1, reason))
-      Map.put(acc, reason, count)
-    end)
-  end
-
-  # --- Assignees for the filter dropdown -----------------------------------
-
-  # Derive the distinct present assignees from the already-loaded, board-scoped
-  # @all_rows — no Ecto query in the LiveView (AGENTS.md). Returns plain
-  # %{id, name} maps sorted by name so the dropdown order is deterministic. The
-  # match?/2 filter drops both nil and any (defensively) unloaded association.
-  defp assignees_for(all_rows) do
-    all_rows
-    |> Enum.map(& &1.assigned_to)
-    |> Enum.filter(&match?(%{id: _}, &1))
-    |> Enum.uniq_by(& &1.id)
-    |> Enum.map(fn user -> %{id: user.id, name: assignee_name(user)} end)
-    |> Enum.sort_by(&String.downcase(&1.name))
-  end
-
-  defp has_unassigned?(all_rows), do: Enum.any?(all_rows, &is_nil(&1.assigned_to))
-
-  # Mirrors ArchiveRow.user_name/1: name -> email -> "?".
-  defp assignee_name(%{name: name}) when is_binary(name) and name != "", do: name
-  defp assignee_name(%{email: email}) when is_binary(email), do: email
-  defp assignee_name(_), do: "?"
 
   # --- Goal grouping for the table body ------------------------------------
 

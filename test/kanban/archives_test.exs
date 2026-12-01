@@ -165,7 +165,7 @@ defmodule Kanban.ArchivesTest do
       assert ids == [newer.id, older.id]
     end
 
-    test "preloads :column, :assigned_to, :archived_by, :duplicate_of, :parent",
+    test "loads :column, :assigned_to, :archived_by, :duplicate_of and :parent",
          %{column: column, user: user} do
       canonical = task_fixture(column)
 
@@ -185,6 +185,240 @@ defmodule Kanban.ArchivesTest do
       # :parent is loaded but nil here (no parent goal); the assoc should
       # NOT be %Ecto.Association.NotLoaded{}.
       refute match?(%Ecto.Association.NotLoaded{}, task.parent)
+    end
+  end
+
+  describe "list_archived_for_board/1 — slim rows (D486)" do
+    # Production-sized payloads: a completed task carries tens of KB here.
+    defp make_heavy!(task) do
+      big = String.duplicate("x", 20_000)
+
+      Kanban.Tasks.Task
+      |> Ecto.Query.where([t], t.id == ^task.id)
+      |> Repo.update_all(
+        set: [
+          description: big,
+          review_report: big,
+          reviewer_result: %{"report" => big},
+          explorer_result: %{"summary" => big},
+          changed_files: [%{"path" => "lib/a.ex", "diff" => big}],
+          workflow_steps: [%{"name" => "explorer", "dispatched" => true}]
+        ]
+      )
+
+      task
+    end
+
+    # Counts repo queries run by the calling process or by a process it
+    # started (Ecto's parallel preload tasks carry it in $callers).
+    defp count_queries(fun) do
+      ref = :counters.new(1, [])
+      owner = self()
+      handler_id = "d486-qc-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, _metadata, _config ->
+          if self() == owner or owner in Process.get(:"$callers", []),
+            do: :counters.add(ref, 1, 1)
+        end,
+        nil
+      )
+
+      try do
+        fun.()
+      after
+        :telemetry.detach(handler_id)
+      end
+
+      :counters.get(ref, 1)
+    end
+
+    test "list_archived_for_board/1 returns the row fields and leaves the heavy fields unloaded",
+         %{column: column, user: user} do
+      goal = column |> task_fixture(%{type: :goal, title: "Ship it"}) |> make_heavy!()
+
+      task =
+        column
+        |> archived_task!(%{
+          title: "Archived row",
+          archive_reason: :completed,
+          parent_id: goal.id,
+          assigned_to_id: user.id,
+          archived_by_id: user.id
+        })
+        |> mark_completed!()
+        |> make_heavy!()
+
+      Kanban.Tasks.Task
+      |> Ecto.Query.where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [time_spent_minutes: 42])
+
+      [row] = Archives.list_archived_for_board(column.board_id)
+
+      assert row.id == task.id
+      assert row.identifier == task.identifier
+      assert row.title == "Archived row"
+      assert row.type == task.type
+      assert row.status == :completed
+      assert %DateTime{} = row.completed_at
+      assert %DateTime{} = row.archived_at
+      assert row.archive_reason == :completed
+      assert row.time_spent_minutes == 42
+      assert row.parent_id == goal.id
+      assert %NaiveDateTime{} = row.inserted_at
+      assert %Kanban.Accounts.User{id: user_id, email: email} = row.assigned_to
+      assert user_id == user.id and email == user.email
+      assert %Kanban.Accounts.User{id: ^user_id} = row.archived_by
+      assert %Kanban.Columns.Column{name: name} = row.column
+      assert name == column.name
+
+      assert row.reviewer_result == nil
+      assert row.review_report == nil
+      assert row.explorer_result == nil
+      assert row.description == nil
+      assert row.changed_files == []
+      assert row.workflow_steps == []
+    end
+
+    test "list_archived_for_board/1 loads the goal as a %Task{} with id, identifier and title only",
+         %{column: column} do
+      goal = column |> task_fixture(%{type: :goal, title: "Ship it"}) |> make_heavy!()
+      canonical = column |> task_fixture(%{title: "Canonical"}) |> make_heavy!()
+
+      archived_task!(column, %{
+        parent_id: goal.id,
+        archive_reason: :duplicate,
+        duplicate_of_id: canonical.id
+      })
+
+      [row] = Archives.list_archived_for_board(column.board_id)
+
+      assert %Kanban.Tasks.Task{id: goal_id, identifier: goal_identifier, title: "Ship it"} =
+               row.parent
+
+      assert goal_id == goal.id and goal_identifier == goal.identifier
+      assert %NaiveDateTime{} = row.parent.inserted_at
+      assert row.parent.description == nil
+      assert row.parent.review_report == nil
+      assert row.parent.changed_files == []
+
+      assert %Kanban.Tasks.Task{identifier: dup_identifier, title: "Canonical"} = row.duplicate_of
+      assert dup_identifier == canonical.identifier
+      assert row.duplicate_of.description == nil
+      assert row.duplicate_of.reviewer_result == nil
+    end
+
+    test "list_archived_for_board/1 runs a bounded number of queries",
+         %{column: column, user: user} do
+      other_user = user_fixture()
+      archived_task!(column, %{archive_reason: :completed})
+
+      one_row = count_queries(fn -> Archives.list_archived_for_board(column.board_id) end)
+
+      goal = task_fixture(column, %{type: :goal})
+      canonical = task_fixture(column)
+
+      for assignee <- [user, other_user], _ <- 1..3 do
+        archived_task!(column, %{
+          parent_id: goal.id,
+          assigned_to_id: assignee.id,
+          archived_by_id: other_user.id,
+          archive_reason: :duplicate,
+          duplicate_of_id: canonical.id
+        })
+      end
+
+      many_rows = count_queries(fn -> Archives.list_archived_for_board(column.board_id) end)
+
+      assert one_row == 1
+      assert many_rows == 1
+      assert length(Archives.list_archived_for_board(column.board_id)) == 7
+    end
+
+    test "list_archived_for_board/1 still scopes to the board", %{column: column} do
+      own = archived_task!(column, %{archive_reason: :completed})
+
+      other_column = column_fixture(board_fixture(user_fixture()))
+      other_goal = task_fixture(other_column, %{type: :goal})
+      _foreign = archived_task!(other_column, %{parent_id: other_goal.id})
+
+      assert [row] = Archives.list_archived_for_board(column.board_id)
+      assert row.id == own.id
+      assert row.parent == nil
+    end
+
+    test "a goal or duplicate on another board is never shown or exported",
+         %{column: column} do
+      other_column = column_fixture(board_fixture(user_fixture()))
+      foreign_goal = task_fixture(other_column, %{title: "Foreign goal", type: :goal})
+      foreign_dup = task_fixture(other_column, %{title: "Foreign duplicate"})
+      own = archived_task!(column, %{archive_reason: :completed})
+
+      # No user-facing path links across boards; write the links directly.
+      Kanban.Tasks.Task
+      |> Ecto.Query.where([t], t.id == ^own.id)
+      |> Repo.update_all(set: [parent_id: foreign_goal.id, duplicate_of_id: foreign_dup.id])
+
+      assert [row] = Archives.list_archived_for_board(column.board_id)
+      assert row.id == own.id
+      assert row.parent == nil
+      assert row.duplicate_of == nil
+
+      csv = Archives.export_csv_for_board(column.board_id)
+      refute csv =~ "Foreign goal"
+      refute csv =~ foreign_goal.identifier
+    end
+
+    test "list_archived_for_board/1 returns [] for a board with no archived tasks",
+         %{column: column} do
+      _live = task_fixture(column)
+
+      assert Archives.list_archived_for_board(column.board_id) == []
+      assert count_queries(fn -> Archives.list_archived_for_board(column.board_id) end) == 1
+    end
+
+    test "rows keep nil associations for a missing assignee, archiver, goal or duplicate",
+         %{column: column} do
+      archived_task!(column, %{archive_reason: :completed})
+
+      [row] = Archives.list_archived_for_board(column.board_id)
+
+      assert row.assigned_to == nil
+      assert row.archived_by == nil
+      assert row.parent == nil
+      assert row.duplicate_of == nil
+    end
+
+    test "export_csv_for_board/1 output is unchanged", %{column: column, user: user} do
+      goal = task_fixture(column, %{type: :goal, title: "=SUM(A1)"})
+
+      archived_task!(column, %{
+        title: "+formula title",
+        parent_id: goal.id,
+        assigned_to_id: user.id,
+        archived_by_id: user.id,
+        archive_reason: :wontdo,
+        archive_note: "not now"
+      })
+
+      column |> archived_task!(%{title: "Plain, \"quoted\""}) |> mark_completed!()
+
+      # The full rows the export read before D486, built the old way.
+      full_rows =
+        Kanban.Tasks.Task
+        |> Ecto.Query.join(:inner, [t], c in assoc(t, :column))
+        |> Ecto.Query.where([t, c], c.board_id == ^column.board_id and not is_nil(t.archived_at))
+        |> Ecto.Query.order_by([t], desc: t.archived_at, desc: t.id)
+        |> Repo.all()
+        |> Repo.preload([:column, :assigned_to, :archived_by, :duplicate_of, :parent])
+
+      csv = Archives.export_csv_for_board(column.board_id)
+
+      assert csv == Archives.build_csv(full_rows)
+      assert csv =~ "'+formula title"
+      assert csv =~ "'=SUM(A1)"
     end
   end
 

@@ -1535,6 +1535,313 @@ defmodule KanbanWeb.ArchiveLiveTest do
     end
   end
 
+  describe "targeted, debounced reload (D486)" do
+    setup [:register_and_log_in_user, :create_board_with_column]
+
+    # The archive list load is the one query with the board-scoped goal join.
+    defp count_archive_loads(pid, fun) do
+      ref = :counters.new(1, [])
+      handler_id = "d486-lv-#{System.unique_integer([:positive])}"
+
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :repo, :query],
+        fn _event, _measurements, metadata, _config ->
+          if self() == pid and is_binary(metadata[:query]) and
+               metadata.query =~ "IN (SELECT id FROM columns WHERE board_id" do
+            :counters.add(ref, 1, 1)
+          end
+        end,
+        nil
+      )
+
+      try do
+        fun.()
+      after
+        :telemetry.detach(handler_id)
+      end
+
+      :counters.get(ref, 1)
+    end
+
+    defp with_debounce(ms) do
+      previous = Application.get_env(:kanban, :archive_reload_debounce_ms)
+      Application.put_env(:kanban, :archive_reload_debounce_ms, ms)
+      on_exit(fn -> Application.put_env(:kanban, :archive_reload_debounce_ms, previous) end)
+    end
+
+    test "the archive page renders identifiers, titles, assignees, goals and filter counts from the slim rows",
+         %{conn: conn, board: board, column: column} do
+      ada = user_fixture(%{name: "Ada Lovelace"})
+      goal = task_fixture(column, %{title: "Launch Goal", type: :goal})
+
+      child =
+        task_fixture(column, %{title: "Slim child", parent_id: goal.id, assigned_to_id: ada.id})
+
+      {:ok, _} = Tasks.archive_task(child, %{archive_reason: :completed})
+
+      {:ok, _} =
+        column
+        |> task_fixture(%{title: "Dropped idea"})
+        |> Tasks.archive_task(%{archive_reason: :wontdo, archive_note: "Out of scope for v2"})
+
+      {:ok, view, html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert html =~ "Out of scope for v2"
+      assert has_element?(view, archive_row_selector(child))
+      assert html =~ child.identifier
+      assert html =~ "Slim child"
+      assert html =~ "Ada Lovelace"
+      assert html =~ goal.identifier
+      assert html =~ "Launch Goal"
+      assert has_element?(view, ~s([data-archive-goal-group-key="#{goal_group_key(goal)}"]))
+    end
+
+    test "a task update for a task that is neither archived nor in the list does not reload the archive",
+         %{conn: conn, board: board, column: column} do
+      archived = task_fixture(column, %{title: "Archived one"})
+      {:ok, archived} = Tasks.archive_task(archived)
+      unrelated = task_fixture(column, %{title: "Live board task"})
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      before = render(view)
+
+      loads =
+        count_archive_loads(view.pid, fn ->
+          {:ok, _} = Tasks.update_task(unrelated, %{title: "Renamed live task"})
+          render(view)
+        end)
+
+      assert loads == 0
+      assert render(view) == before
+
+      # The same path does reload for a listed task, so the 0 above is real.
+      assert count_archive_loads(view.pid, fn ->
+               {:ok, _} = Tasks.update_task(archived, %{title: "Archived renamed"})
+               render(view)
+             end) == 1
+
+      assert render(view) =~ "Archived renamed"
+    end
+
+    test "a change to a listed row's goal reloads the archive",
+         %{conn: conn, board: board, column: column} do
+      goal = task_fixture(column, %{title: "Old goal name", type: :goal})
+      child = task_fixture(column, %{title: "Child", parent_id: goal.id})
+      {:ok, _} = Tasks.archive_task(child, %{archive_reason: :completed})
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, _} = Tasks.update_task(goal, %{title: "New goal name"})
+
+      assert render(view) =~ "New goal name"
+    end
+
+    test "archiving a task adds it and unarchiving or deleting one removes it",
+         %{conn: conn, board: board, column: column} do
+      first = task_fixture(column, %{title: "First archived"})
+      second = task_fixture(column, %{title: "Second archived"})
+      later = task_fixture(column, %{title: "Archived later"})
+      {:ok, first} = Tasks.archive_task(first)
+      {:ok, second} = Tasks.archive_task(second)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      refute render(view) =~ "Archived later"
+
+      {:ok, _} = Tasks.archive_task(later)
+      assert render(view) =~ "Archived later"
+
+      {:ok, _} = Tasks.unarchive_task(first)
+      refute has_element?(view, archive_row_selector(first))
+
+      {:ok, _} = Tasks.delete_task(second)
+      refute has_element?(view, archive_row_selector(second))
+      assert render(view) =~ "Archived later"
+    end
+
+    test "a burst of task updates causes one reload",
+         %{conn: conn, board: board, column: column} do
+      # A debounce far longer than the test, flushed by hand: no sleeping.
+      with_debounce(60_000)
+      task = task_fixture(column, %{title: "Bursty"})
+      {:ok, archived} = Tasks.archive_task(task)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      loads =
+        count_archive_loads(view.pid, fn ->
+          for _ <- 1..3, do: send(view.pid, {Kanban.Tasks, :task_updated, archived})
+          render(view)
+          # Nothing has reloaded yet: the burst waits for the debounce.
+          assert count_archive_loads(view.pid, fn -> render(view) end) == 0
+          assert :sys.get_state(view.pid).socket.assigns.reload_timer
+          send(view.pid, :reload_archive)
+          render(view)
+        end)
+
+      assert loads == 1
+      refute :sys.get_state(view.pid).socket.assigns.reload_timer
+    end
+
+    test "filters, search and the collapse state survive a debounced reload",
+         %{conn: conn, board: board, column: column} do
+      with_debounce(60_000)
+      goal = task_fixture(column, %{title: "Launch Goal", type: :goal})
+      child = task_fixture(column, %{title: "Launch child", parent_id: goal.id})
+      other = task_fixture(column, %{title: "Write docs"})
+      {:ok, _} = Tasks.archive_task(goal)
+      {:ok, child} = Tasks.archive_task(child)
+      {:ok, _} = Tasks.archive_task(other)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      render_hook(view, "search_archive", %{"query" => "launch"})
+      toggle_goal_group(view, goal_group_key(goal))
+      refute has_element?(view, archive_row_selector(child))
+
+      {:ok, _} = Tasks.update_task(child, %{title: "Launch child renamed"})
+      send(view.pid, :reload_archive)
+      html = render(view)
+
+      assert html =~ "Launch Goal"
+      refute html =~ "Write docs"
+      # The goal group stays collapsed, so the renamed child is still hidden.
+      refute has_element?(view, archive_row_selector(child))
+      toggle_goal_group(view, goal_group_key(goal))
+      assert render(view) =~ "Launch child renamed"
+    end
+
+    test "a pending reload after the board is deleted sends the viewer to the board list",
+         %{conn: conn, board: board, column: column, user: user} do
+      with_debounce(60_000)
+      task = task_fixture(column, %{title: "Doomed"})
+      {:ok, archived} = Tasks.archive_task(task)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      send(view.pid, {Kanban.Tasks, :task_updated, archived})
+      {:ok, _} = Kanban.Boards.delete_board(board, user)
+      send(view.pid, :reload_archive)
+
+      assert_redirect(view, ~p"/boards")
+    end
+
+    test "a viewer removed from the board while a reload is pending is sent to the board list",
+         %{conn: conn, user: user} do
+      with_debounce(60_000)
+      owner = user_fixture()
+      board = board_fixture(owner)
+      column = column_fixture(board, %{name: "Shared"})
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, user, :modify, owner)
+
+      {:ok, archived} =
+        column |> task_fixture(%{title: "Shared archived"}) |> Tasks.archive_task()
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      send(view.pid, {Kanban.Tasks, :task_updated, archived})
+      {:ok, _} = Kanban.Boards.remove_user_from_board(board, user, owner)
+      send(view.pid, :reload_archive)
+
+      assert_redirect(view, ~p"/boards")
+    end
+
+    test "a member downgraded to read-only while the page is open cannot unarchive or delete",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      column = column_fixture(board, %{name: "Shared"})
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, user, :modify, owner)
+      {:ok, archived} = column |> task_fixture(%{title: "Kept archived"}) |> Tasks.archive_task()
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, _} = Kanban.Boards.update_user_access(board, user, :read_only, owner)
+
+      assert render_click(view, "unarchive", %{"id" => archived.id}) =~
+               "You do not have permission"
+
+      assert render_click(view, "delete", %{"id" => archived.id}) =~
+               "You do not have permission"
+
+      assert Tasks.get_archived_task_for_board(archived.id, board.id)
+    end
+
+    test "a downgrade with no task event makes the row menu read-only",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      column = column_fixture(board, %{name: "Shared"})
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, user, :modify, owner)
+      {:ok, archived} = column |> task_fixture(%{title: "Menu row"}) |> Tasks.archive_task()
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      render_click(view, "open_archive_menu", %{"id" => archived.id})
+      assert has_element?(view, "[data-archive-menu-restore]")
+
+      {:ok, _} = Kanban.Boards.update_user_access(board, user, :read_only, owner)
+      render_click(view, "open_archive_menu", %{"id" => archived.id})
+
+      assert has_element?(view, "[data-archive-menu-read-only]")
+      refute has_element?(view, "[data-archive-menu-restore]")
+      refute has_element?(view, "[data-archive-menu-delete]")
+    end
+
+    test "a viewer removed from the board with no reload pending is sent to the board list",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      _column = column_fixture(board, %{name: "Shared"})
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, user, :modify, owner)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, _} = Kanban.Boards.remove_user_from_board(board, user, owner)
+
+      assert_redirect(view, ~p"/boards")
+    end
+
+    test "deleting a column removes its archived rows from an open archive",
+         %{conn: conn, board: board, column: column, user: user} do
+      doomed = column_fixture(board, %{name: "Doomed column"})
+      {:ok, gone} = doomed |> task_fixture(%{title: "In doomed column"}) |> Tasks.archive_task()
+      {:ok, kept} = column |> task_fixture(%{title: "In kept column"}) |> Tasks.archive_task()
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      assert has_element?(view, archive_row_selector(gone))
+
+      {:ok, _} = Kanban.Columns.delete_column(doomed, user)
+
+      refute has_element?(view, archive_row_selector(gone))
+      assert has_element?(view, archive_row_selector(kept))
+    end
+
+    test "deleting a task from the archive reloads the acting view once",
+         %{conn: conn, board: board, column: column} do
+      {:ok, archived} = column |> task_fixture(%{title: "Delete me"}) |> Tasks.archive_task()
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      loads =
+        count_archive_loads(view.pid, fn ->
+          render_click(view, "delete", %{"id" => archived.id})
+          render(view)
+        end)
+
+      assert loads == 1
+      refute has_element?(view, archive_row_selector(archived))
+    end
+
+    test "two archive tabs and the board page all follow a task being archived",
+         %{conn: conn, board: board, column: column} do
+      task = task_fixture(column, %{title: "Finished by an agent"})
+
+      {:ok, first_tab, _} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, second_tab, _} = live(conn, ~p"/boards/#{board}/archive")
+      {:ok, board_view, board_html} = live(conn, ~p"/boards/#{board}")
+      assert board_html =~ "Finished by an agent"
+
+      {:ok, archived} = Tasks.archive_task(task, %{archive_reason: :completed})
+
+      assert has_element?(first_tab, archive_row_selector(archived))
+      assert has_element?(second_tab, archive_row_selector(archived))
+      refute render(board_view) =~ "Finished by an agent"
+    end
+  end
+
   defp create_board_with_column(%{user: user}) do
     board = board_fixture(user)
     column = column_fixture(board, %{name: "Test Column"})

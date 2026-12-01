@@ -8,6 +8,10 @@ config :kanban, :env, :test
 # which would otherwise spray Postgrex disconnect errors into the log.
 config :kanban, :board_index_refresh_ms, 0
 
+# The Archive page reloads at once on a relevant task broadcast in tests
+# instead of after its debounce, so a render right after a change sees it.
+config :kanban, :archive_reload_debounce_ms, 0
+
 # The /demo replay (KanbanWeb.DemoBoardLive) arms no timer in tests; they send
 # its ticks themselves, so a replay never advances on its own mid-assertion.
 config :kanban, :demo_board_tick_ms, 0

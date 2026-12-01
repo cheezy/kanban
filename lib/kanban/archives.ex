@@ -64,12 +64,45 @@ defmodule Kanban.Archives do
     |> Repo.all()
   end
 
-  @doc """
-  Board-scoped variant of `list_archived/1` used by `KanbanWeb.ArchiveLive`.
+  # The fields the archive page, its filters, the goal grouping and the CSV
+  # export read, and nothing else. A completed task can carry tens of KB of
+  # reviewer_result, review_report and changed_files, so loading whole rows
+  # made a large board's archive time out (D486). Fields left out come back
+  # as struct defaults, so every field effective_reason/1, the grouping and
+  # the filters read must stay listed here.
+  @row_fields [
+    :id,
+    :identifier,
+    :title,
+    :type,
+    :status,
+    :parent_id,
+    :column_id,
+    :assigned_to_id,
+    :archived_by_id,
+    :duplicate_of_id,
+    :inserted_at,
+    :completed_at,
+    :time_spent_minutes,
+    :archived_at,
+    :archive_reason,
+    :archive_note
+  ]
+  @user_fields [:id, :name, :email]
+  @related_task_fields [:id, :identifier, :title, :type, :inserted_at]
 
-  Preloads everything `KanbanWeb.ArchiveRow` reads —
-  `:column`, `:assigned_to`, `:archived_by`, `:duplicate_of`, `:parent`
-  — so the LiveView never has to touch Ecto / `Repo.preload` directly.
+  @doc """
+  Board-scoped variant of `list_archived/1` used by `KanbanWeb.ArchiveLive`
+  and the archive CSV export.
+
+  Returns `%Task{}` structs holding only the fields `KanbanWeb.ArchiveRow`,
+  the archive filters, `Kanban.Tasks.group_rows_by_goal/1` and
+  `build_csv/1` read, with slim `:column`, `:assigned_to`, `:archived_by`,
+  `:duplicate_of` and `:parent` associations — so the LiveView never has to
+  touch Ecto / `Repo.preload` directly. Heavy fields such as
+  `reviewer_result`, `review_report`, `changed_files` and `description`
+  are never loaded, and everything comes back in one joined query whatever
+  the row count.
 
   Results are ordered newest first.
   """
@@ -78,8 +111,43 @@ defmodule Kanban.Archives do
     Task
     |> archived_query()
     |> where([_t, column: c], c.board_id == ^board_id)
-    |> order_by([t], desc: t.archived_at)
-    |> preload([:column, :assigned_to, :archived_by, :duplicate_of, :parent])
+    |> join(:left, [t], a in assoc(t, :assigned_to), as: :assigned_to)
+    |> join(:left, [t], ab in assoc(t, :archived_by), as: :archived_by)
+    # A goal or duplicate on another board is left out, never shown (D486).
+    |> join(:left, [t], d in Task,
+      on:
+        d.id == t.duplicate_of_id and
+          fragment("? IN (SELECT id FROM columns WHERE board_id = ?)", d.column_id, ^board_id),
+      as: :duplicate_of
+    )
+    |> join(:left, [t], p in Task,
+      on:
+        p.id == t.parent_id and
+          fragment("? IN (SELECT id FROM columns WHERE board_id = ?)", p.column_id, ^board_id),
+      as: :parent
+    )
+    |> order_by([t], desc: t.archived_at, desc: t.id)
+    |> preload([column: c, assigned_to: a, archived_by: ab, duplicate_of: d, parent: p],
+      column: c,
+      assigned_to: a,
+      archived_by: ab,
+      duplicate_of: d,
+      parent: p
+    )
+    |> select(
+      [t],
+      struct(
+        t,
+        ^(@row_fields ++
+            [
+              column: [:id, :name, :board_id],
+              assigned_to: @user_fields,
+              archived_by: @user_fields,
+              duplicate_of: @related_task_fields,
+              parent: @related_task_fields
+            ])
+      )
+    )
     |> Repo.all()
   end
 
@@ -89,7 +157,8 @@ defmodule Kanban.Archives do
   @doc """
   Builds a CSV export (RFC-4180) of every archived task on the given board.
 
-  Reuses `list_archived_for_board/1` so the rows carry the same preloads.
+  Reuses `list_archived_for_board/1`, so the export reads the same slim
+  rows as the Archive page.
   The first line is a header row; one data row follows per archived task
   with the columns: Identifier, Title, Type, Goal (parent title),
   Assignee, Archive Reason, Archived At, Archived By.

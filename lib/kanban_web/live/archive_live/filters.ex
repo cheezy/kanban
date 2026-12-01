@@ -20,6 +20,43 @@ defmodule KanbanWeb.ArchiveLive.Filters do
   @spec valid_reasons() :: [atom()]
   def valid_reasons, do: @valid_reasons
 
+  # --- Chip counts and the assignee dropdown -------------------------------
+
+  @doc """
+  The count behind each reason chip: `:all` plus one entry per
+  `valid_reasons/0` reason, counted over the unfiltered rows.
+  """
+  @spec counts([map()]) :: %{atom() => non_neg_integer()}
+  def counts(all_rows) do
+    Enum.reduce(@valid_reasons, %{all: length(all_rows)}, fn reason, acc ->
+      Map.put(acc, reason, Enum.count(all_rows, &reason_matches?(&1, reason)))
+    end)
+  end
+
+  @doc """
+  The distinct assignees of the already-loaded, board-scoped rows, as plain
+  `%{id, name}` maps sorted by name so the dropdown order is deterministic.
+  Rows with no assignee (or an unloaded association) are skipped.
+  """
+  @spec assignees([map()]) :: [%{id: integer(), name: String.t()}]
+  def assignees(all_rows) do
+    all_rows
+    |> Enum.map(& &1.assigned_to)
+    |> Enum.filter(&match?(%{id: _}, &1))
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.map(fn user -> %{id: user.id, name: assignee_name(user)} end)
+    |> Enum.sort_by(&String.downcase(&1.name))
+  end
+
+  @doc "True when any row has no assignee."
+  @spec has_unassigned?([map()]) :: boolean()
+  def has_unassigned?(all_rows), do: Enum.any?(all_rows, &is_nil(&1.assigned_to))
+
+  # Mirrors ArchiveRow.user_name/1: name -> email -> "?".
+  defp assignee_name(%{name: name}) when is_binary(name) and name != "", do: name
+  defp assignee_name(%{email: email}) when is_binary(email), do: email
+  defp assignee_name(_), do: "?"
+
   # --- Row filters ----------------------------------------------------------
 
   @doc """

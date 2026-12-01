@@ -10,6 +10,42 @@ defmodule KanbanWeb.ArchiveLive.FiltersTest do
 
   defp task(attrs), do: struct(%Task{title: "Task"}, attrs)
 
+  describe "counts/1" do
+    test "counts all rows and each reason over the unfiltered rows" do
+      rows = [
+        %Task{archive_reason: :completed},
+        %Task{archive_reason: nil, completed_at: ~U[2026-01-01 00:00:00Z]},
+        %Task{archive_reason: :wontdo}
+      ]
+
+      assert Filters.counts(rows) == %{all: 3, completed: 2}
+      assert Filters.counts([]) == %{all: 0, completed: 0}
+    end
+  end
+
+  describe "assignees/1 and has_unassigned?/1" do
+    test "lists distinct assignees sorted by name, falling back to email" do
+      ada = %{id: 1, name: "ada", email: "a@example.com"}
+      zed = %{id: 2, name: nil, email: "Zed@example.com"}
+
+      rows = [
+        %Task{assigned_to: zed},
+        %Task{assigned_to: ada},
+        %Task{assigned_to: ada},
+        %Task{assigned_to: nil}
+      ]
+
+      assert Filters.assignees(rows) == [
+               %{id: 1, name: "ada"},
+               %{id: 2, name: "Zed@example.com"}
+             ]
+
+      assert Filters.has_unassigned?(rows)
+      refute Filters.has_unassigned?([%Task{assigned_to: ada}])
+      assert Filters.assignees([]) == []
+    end
+  end
+
   describe "apply_reason/2" do
     test ":all returns every row" do
       rows = [task(archive_reason: :completed), task(archive_reason: :cancelled)]

@@ -2800,7 +2800,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert archive =~ "completed more than 30 days ago, whichever column it's in"
 
       # Restore and Delete forever: owner and modify.
-      assert index =~ "assign(:can_modify, user_access in [:owner, :modify])"
+      assert File.read!("lib/kanban_web/live/archive_live/access.ex") =~
+               "assign(:can_modify, user_access in [:owner, :modify])"
+
       assert row =~ ~s|gettext("Restore")|
       assert row =~ ~s|gettext("Delete forever")|
       assert archive =~ "The board's owner and members with modify access see both."
