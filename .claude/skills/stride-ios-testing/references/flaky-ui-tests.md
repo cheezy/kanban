@@ -1,0 +1,68 @@
+# Stride iOS testing: flaky UI tests and audit misjudgements
+
+What others do about flaky UI tests and accessibility audit misjudgements, and how it applies here.
+
+## Flaky UI tests and audit misjudgements: what others do
+
+The user asked on 2026-11-29 (W2810) for a web search on the UI-test reruns
+that keep costing time. What held up, and how it applies here:
+
+- **Prove a misjudgement from the screenshot before filtering it.** Apple's
+  forums have reports like ours with no answer from Apple: a `Text` that
+  wraps on an iPhone still fails "Dynamic Type font sizes are unsupported"
+  on an iPad, with the recording showing no clipping
+  (developer.apple.com/forums/thread/758261). Every failed audit in an
+  xcresult keeps an app screenshot and an element screenshot:
+  `xcrun xcresulttool export attachments --path <run>.xcresult --output-path
+  <dir>`, then read `manifest.json` for the test's `App Screenshot` and
+  `Element Screenshot` files and look at them. W2810 settled the Goals
+  filter's "Text clipped" in one look this way, instead of another layout
+  attempt.
+- **Filter by element and issue type, never by type alone.** WWDC23's
+  "Perform accessibility audits for your app" (session 10035) filters on the
+  element and the audit type together, and others warn that a broad filter
+  hides the next real regression. Ours already do this; keep each one to an
+  identifier and one audit type, with the measured evidence in its comment.
+  Never ignore an issue that has no element, apart from the documented form
+  sheet one.
+- **Audit only a settled screen.** The audit reads only what is on screen
+  when it is called, so call it after the screen's last change, as the
+  relaunch-per-appearance rule does. A lazy list is not settled under the
+  audit: its larger text lets go of rows (see the W2810 note in break-it-checks.md).
+- **Find a flake in one run, not across sweeps.** To learn whether a
+  failure is a flake, run that one test repeatedly on one simulator:
+  `xcodebuild test-without-building ... -only-testing:<test>
+  -test-iterations 10 -run-tests-until-failure
+  -test-repetition-relaunch-enabled YES`. A report on Apple's forums says
+  Xcode 26.2 did not retry UI tests with `test-without-building`, so check
+  the iteration count in the log rather than trusting the flag. Never call a
+  test fixed because `-retry-tests-on-failure` passes it on a second try:
+  root-cause it, as the user asks.
+- **A flake can be the app's bug: stall the suspect to prove it.**
+  `DiffUITests` "testNextFileAndASwipePageThroughTheFiles" failed once in
+  W2812's full iPhone run (`DiffUITests.swift:59`) and passed 20 of 20 in the
+  iteration probe, idle and with every core busy. Logs from a scratch copy
+  showed the pan's recognizer made on the touch itself; a `usleep(150_000)`
+  where it is made then failed 3 of 3 runs, with the full swipe measured at 31
+  points. So a busy main thread at touch-down drops a person's swipe too. The
+  fix measures from touch-down (Gestures, in gestures.md); the same stall then passed.
+  When a probe will not reproduce a flake, add a short sleep at the step you
+  suspect in a scratch copy rather than iterating longer.
+- **Wait on conditions, never on time.** Wait for an element, a value or a
+  count with `waitForExistence` or an `XCTNSPredicateExpectation`, and wait
+  for an element to go away the same way (`exists == false`); never assert
+  right after a tap that starts an animation. `GoalsUITests.waitForRows` is
+  the pattern.
+- **Animations (not adopted).** Some teams turn UIKit animations off with a
+  launch argument (`UIView.setAnimationsEnabled(false)`), which may not reach
+  SwiftUI; others speed them up with the window's `layer.speed`, warning
+  that turning them off changes callback timing and hides bugs
+  (jessesquires.com, 2021). Neither is tried here; try `layer.speed` behind a
+  debug launch argument only if a test keeps failing on an animation.
+- XCUI cannot open Slide Over or resize a Stage Manager window, so a UI
+  test cannot change an iPad's size class by itself. Start the app with
+  `-StrideStubNarrowLyingDown`, which makes the width compact while the
+  window is wider than tall, and turn the iPad to move between the sidebar
+  and the tab bar (`StatusColumnsUITests.testATaskSheetSurvivesTheTabBar`,
+  W2816). A unit test over `AppRouter` cannot show what SwiftUI writes back
+  to a binding when the view that presents a sheet goes away.

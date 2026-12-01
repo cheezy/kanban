@@ -84,7 +84,11 @@ The lessons are the rules in `Mix.Ios.Lessons`
 ([`lib/mix/ios/lessons.ex`](../lib/mix/ios/lessons.ex)). When a task adds a
 lesson to a skill that a pattern can catch, add a rule there in the same task,
 with a line that breaks it and a line that keeps it in
-`test/mix/tasks/ios/lessons_test.exs`.
+`test/mix/tasks/ios/lessons_test.exs`. Tag the rule's id as `lesson:<id>` in
+the "Before you write" checklist of the skill named in its `lesson` text, so
+the lesson is read before the code is written as well as checked after. The
+same test fails when a rule has no tag, a tag names no rule, or the `lesson`
+text names a different skill.
 
 ## Starting the app
 

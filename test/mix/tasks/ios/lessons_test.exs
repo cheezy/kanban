@@ -13,6 +13,7 @@ defmodule Mix.Tasks.Ios.LessonsTest do
   @unit "mobile/ios/StrideTests/BoardsModelTests.swift"
   @kit_unit "mobile/ios/StrideKit/Tests/StrideKitTests/CacheTests.swift"
   @ui "mobile/ios/StrideUITests/BoardsUITests.swift"
+  @skills ~w(stride-ios stride-ios-testing stride-ios-versions stride-ios-design stride-ios-data)
 
   setup do
     previous_shell = Mix.shell()
@@ -206,6 +207,25 @@ defmodule Mix.Tasks.Ios.LessonsTest do
         assert rule.scopes != [] and Enum.all?(rule.scopes, &(&1 in scopes()))
       end
     end
+
+    test "every lesson is tagged in one stride-ios checklist, and every tag names a lesson" do
+      tags =
+        for skill <- @skills,
+            [_, id] <- Regex.scan(~r/`lesson:([a-z0-9-]+)`/, File.read!(skill_file(skill))),
+            do: {id, skill}
+
+      ids = Enum.map(Lessons.rules(), & &1.id)
+
+      assert tags |> Enum.map(&elem(&1, 0)) |> Enum.sort() == Enum.sort(ids),
+             "tag each lesson once as `lesson:<id>` in a stride-ios SKILL.md checklist"
+
+      for rule <- Lessons.rules() do
+        {_, skill} = List.keyfind(tags, rule.id, 0)
+
+        assert String.starts_with?(rule.lesson, skill <> ","),
+               "#{rule.id}'s source names #{skill}"
+      end
+    end
   end
 
   describe "added_lines/1" do
@@ -332,6 +352,9 @@ defmodule Mix.Tasks.Ios.LessonsTest do
     do: path |> Lessons.check_file(source, wanted) |> Enum.map(& &1.line)
 
   defp scopes, do: [:app, :kit, :unit_test, :ui_test]
+
+  # The checked-in skill, never a worktree's copy under .claude/worktrees/.
+  defp skill_file(skill), do: Path.expand("../../../../.claude/skills/#{skill}/SKILL.md", __DIR__)
 
   defp write!(dir, path, source) do
     path = Path.join(dir, path)

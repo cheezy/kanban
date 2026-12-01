@@ -1,0 +1,59 @@
+# Stride iOS data: cache and SwiftData
+
+The offline cache, SwiftData on iOS 17, routes and in-flight state that earlier tasks settled.
+
+## Cache and SwiftData
+
+- StrideKit's `Cache` (W2791) keeps JSON payloads in one generic SwiftData
+  entity rather than typed models, so an API change needs no migration; a
+  payload a build cannot decode reads as nil and is deleted.
+  [docs/ios-cache.md](../../../../docs/ios-cache.md) has the design.
+- The app supports iOS 17, so `#Unique`, `#Index`, `ModelContainer.deleteAllData()`,
+  `Mutex` and AsyncSequence primary associated types are out without
+  `#available`; run the iOS 17.5 iPhone to check the branch that lacks them.
+- `ModelContainer` is Sendable and a `ModelContext` is not: open a fresh context
+  inside each synchronous actor method and never let it or a model leave. A plain
+  actor is used instead of `@ModelActor`, which on iOS 17 runs on the main queue
+  when made there.
+- Keep `AsyncStream` tests deterministic with `.bufferingNewest(1)`: a source
+  that yields several states before the reader starts delivers only the last,
+  so drive each change after the reader has taken the previous one. The same
+  buffer hides a missing de-duplication: a repeat reported just before a change
+  is overwritten either way. Report the repeat alone while the reader waits and
+  the change a moment later (W2791's break-it run caught a test that missed this).
+- A docs edit is outside `mobile/`, so a task that adds `docs/ios-*.md` runs the
+  whole Elixir suite in `after_doing` (see Hook modes in `stride-ios`).
+- A child entry is stored only while its parent is cached: `.reviewFile`
+  needs `.review(taskID:)`, or `store` throws `parentNotCached`. So a model
+  that refreshes the parent (after a 409) stores it before the child, and an
+  offline test loads the parent first. Storing the parent under a new
+  generation drops its other generations' children (W2797).
+
+- `ReviewContent` is declared `Hashable`, as the review's other value types
+  are, so a value type added to it must be `Hashable` too, not just
+  `Equatable`; the build fails on `ReviewContent` itself, not on the new type
+  (W2801). No route carries it: `AppRoute`'s cases carry a `TaskTarget`
+  (`task`), a review's numeric task id (`review`), a goal's numeric id
+  (`goal`, since W2806, as `GET /api/me/agents` gives it), a target's
+  numeric id (`target`, since W2807, for an owned target only, which W2808's
+  Target screen shows), a `ReviewFileTarget` (`reviewFile`) or a board id and
+  optional column (`board`).
+- `GET /api/me/targets/:id` answers 404 to anyone but the owner. A 404, or an
+  answer whose `owner` is false, clears what shows and forgets
+  `.target(id:)`; a later failure never shows a saved copy, and a cached copy
+  whose `owner` is false is never shown (`TargetModel`, W2808). The `Cache`
+  actor's methods are synchronous, so a store sent before a later answer's
+  forget runs first when both are sent at the same priority, as every call
+  from a main-actor model is: no re-forget after a store is needed there. An
+  actor runs its jobs by priority, not strictly in the order sent, so calls
+  from tasks of different priorities need a re-check after the store.
+- Drop work on its way by bumping a session counter that the sending loop
+  checks after every `await`, never by only clearing its queue: when the
+  action that dropped it can fail (a sign-out the Keychain refuses), the late
+  answer then `removeFirst()`s a newer change, or an empty queue, which
+  crashes. `SettingsModel.dropPending()` bumps `sendSession`, and
+  `changeAfterRefusedSignOut` holds a save across a refused sign-out (W2814).
+- A model that keeps several lists apart (the Goals filters) keeps its
+  in-flight state apart too: one `isLoadingMore` for every filter let a slow
+  Show more on Open hold up Show more on Done. `GoalsModel.loadingMore` is a
+  set of filters, and `isLoadingMore` reads the chosen one's (W2810).

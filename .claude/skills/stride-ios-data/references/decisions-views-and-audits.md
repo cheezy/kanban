@@ -1,0 +1,83 @@
+# Stride iOS data: decisions, views and audits
+
+Logic kept out of views, sheets, navigation identity and the accessibility audit fixes from the decision screens (the second half of the old Decisions section).
+
+## Decisions
+
+- A ternary that picks a label, a hint or a disabled state from model fields
+  is a decision, and the review counts it as logic in the view: expose the
+  result from the model (`dismissLabel`, `saveHint`, `canPickBoard`,
+  `boardValue`) and unit-test it (W2805's review, as W2802's). So is a
+  comparison passed to a row (`isSelected: model.chosenMode == mode`) and a
+  URL built from a UIKit constant (`openNotificationSettingsURLString`):
+  `SettingsModel.isChosen(_:)` and `systemSettingsURL` (W2814's review).
+- To show a screen offline in a UI test, start the stub sign-in with a
+  stub that passes `Connectivity.offline` to the `AppRouter`
+  (`-StrideStubCapture offline`, W2805); StrideKit's `Connectivity` has no
+  other public way to fake the connection.
+- A `NavigationStack` destination that replaces the last route with another
+  of the same case at the same depth (Review's Next) keeps the old view's
+  identity, so its `State(initialValue:)` model and everything shown from it
+  stay. Key such a destination with `.id(<route's id>)`; a unit test of the
+  router's path cannot see this, only a UI test can (W2799).
+- Present a sheet that a model owns with `.sheet(item: $model.changesSheet)`
+  on the `@State` model, the sheet's model `Identifiable` through a stored
+  `UUID`; the Cancel button's `dismiss()` sets the item to nil, and the model
+  closes it on success by setting it to nil itself (W2800).
+- Before adding a pair to `SharedViewAccessibilityTests.textPairs`, check
+  that it is not there already: ink3 and ink2 on surface are listed, and the
+  diff loop pairs every highlight ink, strideOrangeInk among them, with
+  surface on a context line (W2800).
+- Never show a disabled control with `.opacity`: the audit fails its faded
+  text (a sheet's Send at 0.4 did on the iPad). Draw it in `ink3`, as the
+  design's `.btn[disabled]` does (W2800).
+- `.buttonStyle(.plain)` fades a disabled label by itself, so an `ink3`
+  foreground still fails the audit there (ink3 on surface is 5.49:1 in light
+  and 8.16:1 in dark before the fade). Give a text button that can be off
+  `NavButtonStyle` (a sheet's Cancel and Send) or `ChipButtonStyle` (a chip);
+  both read `isEnabled` and draw ink3 without fading.
+  `SharedViewSnapshotTests.disabledButtonsReadInInk3` pins it (W2800).
+- An iPad's form sheet is 660 points high in an 1180-point screen, so at
+  the largest text a sheet's lower content scrolls past its edge, and the
+  audit judges it against the dimmed screen behind and fails its contrast.
+  Ignore it with `isPastSheetEdge`, which applies on an iPad only, then drag
+  the sheet in its side margin (a text field covering the middle scrolls on
+  its own) until each later part, down to the last line, is inside the
+  sheet's frame, and audit at each stop, so no row past the edge goes
+  unaudited; any sheet audit on an iPad also needs `isBehindFormSheet`
+  (W2800). Gate every device-specific filter to its idiom, or it hides the
+  same issue on the phones, where nothing explains it.
+- Never put `.lineLimit(1)` on server text a person must read, such as a
+  task title: the Dynamic Type audit grows it and reports "Text clipped".
+  An iPad's wider sheet hid it, and both iPhones (27.2 and 26.4) failed.
+  Let it wrap with `.fixedSize(horizontal: false, vertical: true)` and stack
+  it under its identifier at the accessibility sizes through `AnyLayout`
+  (W2800, `RequestChangesSheet.task`).
+- Two nav buttons sharing a row can break a word on an iPhone at the largest
+  text even where the iPad fits them: German "Abbrechen" beside "Senden"
+  split as "Abbrech / en" on the iPhone 18 Pro at AX XXXL, and the audit did
+  not catch it. At the accessibility sizes give each button its own line,
+  and pin it in the UI test by asserting the buttons are stacked and their
+  heights match, since a broken word adds a line (W2800). Look at every
+  sheet on a phone in German at the largest size, not only on the iPad.
+- Fix an audit failure in the app rather than filtering it, even one that
+  is older than the task, and even one in system UI the app brought up. A
+  sheet that focused its field on opening brought the keyboard up, and the
+  iOS 26.4 audit on an iPad failed the empty slots of its suggestion bar
+  ("Element has no description", type Other, 172x49, in
+  `SystemInputAssistantView`); the fix was to stop focusing the field, which
+  the design never drew and which also spares VoiceOver a jump into the
+  editor. The Review queue's "3 waiting" failed contrast there on main too,
+  in ink-3 and still in ink-2 (11:1), while the Now header's "4 waiting on
+  you · 3 tasks held up", in the same style and place, passed: the iOS 26
+  iPad audit misjudges a very short run of thin glyphs. A brighter ink did
+  not fix it; the Now header's longer string "3 waiting on you" did, and the
+  two headers now read alike (W2800). Compare a failing text with a passing
+  one in the same style before changing its colour.
+- To find such a failure's element, print each unignored issue and dump
+  `XCUIApplication().debugDescription` at the first one, in the scratch copy;
+  an element with no identifier is found by its frame in the dump.
+- The audit's failure says only "Contrast failed", with no element. To find
+  it, wrap the issue handler in the scratch copy's `AccessibilityAudit.swift`
+  to print each unignored issue's `element?.identifier`, label and frame,
+  and run that one test there (W2800).

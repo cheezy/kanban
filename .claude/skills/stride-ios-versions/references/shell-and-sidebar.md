@@ -1,0 +1,93 @@
+# Stride iOS versions: tabs, sidebar and split view
+
+The tab bar, the iPad sidebar and the split views: how XCUI sees them and the SwiftUI quirks behind them.
+
+## Versions
+
+- On an iPad `app.navigationBars.buttons.firstMatch` can be the sidebar
+  toggle, not Back. Match the back button by `identifier == 'BackButton'` or
+  its label (W2796).
+- The iPad (A16) shows the split view's sidebar upright and on its side, and
+  iOS 27's audit fails the contrast of one sidebar row title or another from
+  run to run (the Now row with its count on its side, the Review row upright),
+  as iOS 26 did in dark; `isOnSidebarRow` ignores only the titles and the
+  count, whose token pairs a unit test holds. An `.accessibilityHidden` text
+  still shows in XCUI's tree and in audit issues. Dump the issues'
+  identifiers in a scratch copy before writing an ignore, rather than
+  guessing from the element screenshot (W2793).
+- An iPadOS sidebar `List(selection:)` sometimes fills the selected row with
+  the tint and draws white text on it, and other times greys it, so the audit
+  passes one run and fails the next. In dark the tint `stride-orange-ink` is
+  light, and white on it is about 1.6:1. Draw the selection yourself, as the
+  design's `.side a.on` does: rows as plain buttons, `stride-orange-ink` on a
+  `stride-orange-soft` row background, and the `.isSelected` trait (W2790).
+- On iOS 26 and 27 a tab bar item reports its SF Symbol name ("tray") as its
+  identifier, so find a tab by its label, matching the start because Now's label
+  may carry the badge (W2790).
+- A `NavigationSplitView` sidebar row is a `Cell` with no label; its text is a
+  child `StaticText` (with the badge as its value). Find it with
+  `app.cells.staticTexts`, and a phone's tab with `app.tabBars.buttons`
+  (W2790).
+- In a sidebar, a list `.badge` fails the contrast audit on the selected row
+  (faint as standard, white on red with `.badgeProminence(.increased)`). On a
+  row that is not selected the audit also fails any count drawn in it (black on
+  grey, and an ink-on-surface pill alike), and the row's own `StaticText`, whose
+  frame is the whole cell; a longer settle changed nothing, and
+  `.accessibilityHidden` does not keep the count out of the audit. `AppShell`
+  draws an ink-on-surface pill (`sidebar-count`), gives the tab's label the
+  count as its `accessibilityValue`, and `ShellUITests.ignoringSidebarIssue`
+  ignores contrast only on that pill and on the `sidebar-tab` row with a
+  value, selected or not: on iOS 27.2 the selected Now row fails too. On iOS
+  26.4 in dark the audit also fails a plain unselected row (white on near
+  black) below the selected one, though 27.2 passes it and a 2-second settle
+  changed nothing, so that ignore checks `UIDevice.current.systemVersion` and
+  `XCUIDevice.shared.appearance`. CI runs iOS 26, so run a new UI audit on the
+  26.4 simulators in both appearances (W2790).
+- While a split view's detail column shows its navigation bar, the contrast
+  audit fails the sidebar's selected row even without a count. But hiding the
+  detail bar always leaves no way back once the sidebar toggle hides the
+  sidebar, since the toggle then lives in that bar. `AppShell` binds
+  `columnVisibility` (start it at `.all`: `.automatic` starts an upright iPad
+  with the sidebar hidden) and shows the detail bar (`showsDetailBar`) only
+  while it is `.detailOnly` (W2790). Combining the row with `.accessibilityElement(children:
+  .combine)` moved the "text clipped" report to an element without the
+  identifier (W2790).
+- The audit's Dynamic Type pass reports a sidebar row as "Text clipped" on
+  every run, though the same rows at the largest size pass. `ShellUITests`
+  ignores `.textClipped` on the `sidebar-tab` identifier only (W2790).
+- A tab's first screen in a split view's detail column takes only the width of
+  its content, so its background is a narrow strip and its title centred: give
+  the content `.frame(maxWidth: .infinity, alignment: .leading)`, as `TabRoot`
+  does (W2790).
+- A `SignInModel` built with `phase: .starting` and no services moves itself to
+  signed out as soon as the root view's task runs; a drawing that needs the
+  blank screen uses `.signedIn(.checking)` (W2790).
+- A key path cannot use `Dictionary`'s `subscript(_:default:)`, so
+  `$model.paths[tab, default: []]` does not compile; give the state a type with
+  a plain subscript, as `TabPaths` does (W2790).
+- A three-column `NavigationSplitView` started at `.automatic` showed the
+  detail column alone on an upright iPad (A16, iOS 27.2), with the sidebar
+  and the list hidden; `.doubleColumn` with `.navigationSplitViewStyle(.balanced)`
+  shows the list beside the detail upright. A visibility set once at
+  `.doubleColumn` showed all three lying down on one iPad run and kept the
+  sidebar hidden on the next, so `StatusSplitView` sets it from the window's
+  shape with `onGeometryChange` (`ShellLayout.statusColumns(for:)`). A UI
+  test that turns the iPad and launches at once gets an upright window
+  first: the split view is built at `.doubleColumn`, the shape turns to
+  `.all`, and 12 ms later the split view reports the `.doubleColumn` it
+  started with and shows it. Ignoring that report left the binding at `.all`
+  while the screen showed two columns, since an unchanged value is never
+  pushed again; `StatusColumnVisibility` takes the report and applies the
+  shape in the next update, only when the first write is the columns it
+  started with, so a first tap on an iOS that sends no report stands. A timestamped log the app wrote to the
+  scratchpad (the simulator writes host paths) found the order (W2816). `NavigationSplitViewVisibility.automatic == .detailOnly`
+  is true, since its equality compares the kind, so never test a rule on
+  `.automatic` against `.detailOnly` as two cases (W2816).
+- A `Button` whose label is only text merges the text into the button, so
+  the text's `accessibilityIdentifier` is lost and the audit reports the
+  whole button under the button's identifier; wrapping the text in an
+  `HStack` with a `Spacer` did not change that. The tab and Settings rows,
+  whose labels hold a `Label` or an avatar beside the text, kept their
+  title's identifier. So the iPad's board rows failed contrast as
+  `sidebar-board`, which `isOnSidebarRow` now names. Read the `AUDIT-ISSUE`
+  line's `id` and `type` (9 is a button) before writing a filter (W2816).

@@ -1,0 +1,812 @@
+defmodule Kanban.ClaudeSkillGateTest do
+  @moduledoc """
+  Tests `.claude/hooks/skill_gate.py`, the Claude Code hook that refuses an
+  edit until the skills `.claude/skill-map.json` names for the file are loaded
+  in the current context (docs/claude-skill-gate.md).
+
+  Each test builds a project root, a home with a plugin cache and a session
+  transcript in its tmp dir, then runs the script the way `skill-gate.sh`
+  does, with the hook input on stdin. Skipped, with the reason shown, when
+  `python3` is not installed.
+  """
+  use ExUnit.Case, async: true
+
+  import Kanban.HookRepo, only: [git!: 2]
+
+  @moduletag :tmp_dir
+
+  @python System.find_executable("python3")
+  @script Path.expand("../../.claude/hooks/skill_gate.py", __DIR__)
+  @map Path.expand("../../.claude/skill-map.json", __DIR__)
+  @ios_skill Path.expand("../../.claude/skills/stride-ios/SKILL.md", __DIR__)
+
+  @project_skills ~w(stride-ios stride-ios-testing stride-ios-design stride-ios-data
+                     stride-ios-versions stride-development-guidelines phoenix-framework)
+  # {marketplace, plugin, skill, layout}: plugins keep a skill under skills/ or at the top.
+  @plugin_skills [
+    {"swiftui-agent-skill", "swiftui-pro", "swiftui-pro", :top},
+    {"swift-testing-agent-skill", "swift-testing-pro", "swift-testing-pro", :skills},
+    {"swift-concurrency-agent-skill", "swift-concurrency-pro", "swift-concurrency-pro", :skills},
+    {"swiftdata-agent-skill", "swiftdata-pro", "swiftdata-pro", :skills},
+    {"elixir-claude-optimization", "elixir-phoenix-guide", "elixir-essentials", :skills},
+    {"elixir-claude-optimization", "elixir-phoenix-guide", "testing-essentials", :skills},
+    {"elixir-claude-optimization", "elixir-phoenix-guide", "phoenix-liveview-essentials",
+     :skills},
+    {"elixir-claude-optimization", "elixir-phoenix-guide", "ecto-migrations-safety", :skills}
+  ]
+
+  @review_view "mobile/ios/Stride/Features/Review/ReviewView.swift"
+  @review_skills ~w(stride-ios stride-ios-testing swiftui-pro:swiftui-pro stride-ios-design stride-ios-data)
+
+  if is_nil(@python), do: @moduletag(skip: "python3 is not installed")
+
+  setup %{tmp_dir: tmp} do
+    root = Path.join(tmp, "project")
+    home = Path.join(tmp, "home")
+    transcripts = Path.join(tmp, "transcripts")
+    root |> Path.join(".claude") |> File.mkdir_p!()
+    File.mkdir_p!(transcripts)
+    File.cp!(@map, Path.join(root, ".claude/skill-map.json"))
+
+    for name <- @project_skills, do: write_old(Path.join(root, ".claude/skills/#{name}/SKILL.md"))
+
+    for {market, plugin, skill, layout} <- @plugin_skills do
+      dir = Path.join([home, ".claude/plugins/cache", market, plugin, "1.0.0"])
+
+      dir =
+        if layout == :skills, do: Path.join([dir, "skills", skill]), else: Path.join(dir, skill)
+
+      write_old(Path.join(dir, "SKILL.md"))
+    end
+
+    base = DateTime.add(DateTime.utc_now(), -3600, :second)
+    %{root: root, home: home, transcript: Path.join(transcripts, "s1.jsonl"), base: base}
+  end
+
+  describe "pre-write" do
+    test "refuses a Swift view edit until every skill the map names is loaded", ctx do
+      write_transcript(ctx, [])
+      reason = denied!(write(ctx, @review_view))
+
+      for skill <- @review_skills, do: assert(reason =~ "#{skill} (not loaded)")
+      refute reason =~ "swift-testing-pro"
+      refute reason =~ "swiftdata-pro"
+      assert reason =~ "docs/claude-skill-gate.md"
+    end
+
+    test "allows the edit once they are loaded", ctx do
+      write_transcript(ctx, loads(ctx, @review_skills, 10))
+      assert write(ctx, @review_view) == nil
+    end
+
+    test "names only the skills still missing", ctx do
+      write_transcript(ctx, loads(ctx, ~w(stride-ios stride-ios-testing), 10))
+      reason = denied!(write(ctx, @review_view))
+
+      refute reason =~ "stride-ios (not loaded)"
+      assert reason =~ "stride-ios-design (not loaded)"
+    end
+
+    test "counts swiftui-pro as swiftui-pro:swiftui-pro, and a typed slash command", ctx do
+      entries =
+        loads(ctx, ~w(stride-ios-testing stride-ios-design stride-ios-data swiftui-pro), 10) ++
+          [typed(ctx, "stride-ios", 20)]
+
+      write_transcript(ctx, entries)
+      assert write(ctx, @review_view) == nil
+    end
+
+    test "does not count a failed load or a built-in command", ctx do
+      entries = [
+        failed_load(ctx, "stride-ios", 10),
+        typed(ctx, "compact", 11) | loads(ctx, @review_skills -- ["stride-ios"], 12)
+      ]
+
+      write_transcript(ctx, entries)
+      assert denied!(write(ctx, @review_view)) =~ "stride-ios (not loaded)"
+    end
+
+    test "does not count loads from before the last compaction", ctx do
+      write_transcript(ctx, loads(ctx, @review_skills, 10) ++ [compaction(ctx, 20)])
+      reason = denied!(write(ctx, @review_view))
+
+      assert reason =~ "stride-ios (not loaded)"
+      assert reason =~ "Loads from before the last compaction do not count."
+    end
+
+    test "does not count loads from before the task claim", ctx do
+      write_transcript(ctx, loads(ctx, @review_skills, 10) ++ [claim(ctx, 20)])
+      assert denied!(write(ctx, @review_view)) =~ "before the last task claim"
+    end
+
+    test "counts loads made after a compaction", ctx do
+      write_transcript(ctx, [compaction(ctx, 5) | loads(ctx, @review_skills, 10)])
+      assert write(ctx, @review_view) == nil
+    end
+
+    test "asks again for a project skill edited since its load", ctx do
+      write_transcript(ctx, loads(ctx, @review_skills, 10))
+      ctx.root |> Path.join(".claude/skills/stride-ios-data/SKILL.md") |> File.touch!()
+
+      assert denied!(write(ctx, @review_view)) =~ "stride-ios-data (edited since it was loaded)"
+    end
+
+    test "needs swiftdata-pro only when the text uses SwiftData", ctx do
+      write_transcript(
+        ctx,
+        loads(ctx, ~w(stride-ios stride-ios-testing swift-concurrency-pro), 10)
+      )
+
+      path = "mobile/ios/StrideKit/Sources/StrideKit/Store.swift"
+
+      assert write(ctx, path, "struct Store {}") == nil
+
+      assert denied!(write(ctx, path, "import SwiftData\n@Model final class Entry {}")) =~
+               "swiftdata-pro"
+
+      full = Path.join(ctx.root, path)
+      full |> Path.dirname() |> File.mkdir_p!()
+      File.write!(full, "import SwiftData\n")
+      assert denied!(write(ctx, path, "struct Store {}")) =~ "swiftdata-pro"
+    end
+
+    test "reads the new text of each MultiEdit edit", ctx do
+      write_transcript(
+        ctx,
+        loads(ctx, ~w(stride-ios stride-ios-testing swift-concurrency-pro), 10)
+      )
+
+      input = %{
+        "file_path" => "mobile/ios/StrideKit/Sources/StrideKit/Store.swift",
+        "edits" => [%{"new_string" => "ModelContainer"}]
+      }
+
+      assert denied!(run(ctx, "pre-write", "MultiEdit", input)) =~ "swiftdata-pro"
+    end
+
+    test "reads a NotebookEdit's notebook_path and new_source", ctx do
+      write_transcript(
+        ctx,
+        loads(ctx, ~w(stride-ios stride-ios-testing swift-concurrency-pro), 10)
+      )
+
+      input = %{
+        "notebook_path" =>
+          Path.join(ctx.root, "mobile/ios/StrideKit/Sources/StrideKit/Store.swift"),
+        "new_source" => "import SwiftData"
+      }
+
+      assert denied!(run(ctx, "pre-write", "NotebookEdit", input)) =~ "swiftdata-pro"
+    end
+
+    test "checks a path reached through a symlinked folder by its real place", ctx do
+      write_transcript(ctx, [])
+      real = Path.join(ctx.root, "mobile/ios")
+      File.mkdir_p!(real)
+      link = Path.join(ctx.root, "ios-link")
+      File.ln_s!(real, link)
+
+      reason = denied!(write(ctx, Path.join(link, "Stride/Features/Review/ReviewView.swift")))
+      assert reason =~ "mobile/ios/Stride/Features/Review/ReviewView.swift"
+      assert reason =~ "stride-ios (not loaded)"
+    end
+
+    test "tells the agent to load the skills, never to turn the gate off", ctx do
+      write_transcript(ctx, [])
+
+      assert denied!(write(ctx, @review_view)) =~
+               "Only the user turns the gate off; when refused, load the skills."
+    end
+
+    test "counts a Skill call whose result has an unknown shape, and says so", ctx do
+      calls =
+        for {name, i} <- Enum.with_index(@review_skills),
+            entry <- skill_call(ctx, name, 10 + i, :unknown_shape),
+            do: entry
+
+      write_transcript(ctx, calls)
+      out = write(ctx, @review_view)
+
+      refute out["hookSpecificOutput"]["permissionDecision"]
+
+      assert out["hookSpecificOutput"]["additionalContext"] =~
+               "in a shape the gate does not recognise"
+    end
+
+    test "does not count a Skill call whose result is an error, or that has no result yet", ctx do
+      entries =
+        skill_call(ctx, "stride-ios", 10, :error) ++
+          skill_call(ctx, "stride-ios-testing", 11, :none) ++
+          loads(ctx, ~w(stride-ios-design stride-ios-data swiftui-pro:swiftui-pro), 12)
+
+      write_transcript(ctx, entries)
+      reason = denied!(write(ctx, @review_view))
+
+      assert reason =~ "stride-ios (not loaded)"
+      assert reason =~ "stride-ios-testing (not loaded)"
+    end
+
+    test "does not reset loads for a Bash call that only mentions the claim endpoint", ctx do
+      mentions = [
+        "python3 -I - <<'EOF'\ns = '''\ncurl -s \"$URL/api/tasks/claim\"\n'''\nEOF",
+        "cat > notes.sh <<'EOF'\ncurl -s -X POST \"$URL/api/tasks/claim\"\nEOF",
+        ~S(python3 -c 'x = "cd /r && TOKEN=1 curl -s $URL/api/tasks/claim"'),
+        ~S(grep -rn /api/tasks/claim lib/)
+      ]
+
+      calls = for {command, i} <- Enum.with_index(mentions), do: bash_call(ctx, command, 20 + i)
+      write_transcript(ctx, loads(ctx, @review_skills, 10) ++ calls)
+      assert write(ctx, @review_view) == nil
+
+      claim = bash_call(ctx, ~S(cd /r && TOKEN=1 curl -s -X POST "$URL/api/tasks/claim"), 30)
+      write_transcript(ctx, loads(ctx, @review_skills, 10) ++ [claim])
+      assert denied!(write(ctx, @review_view)) =~ "before the last task claim"
+    end
+
+    test "does not ask for a skill that is not installed", ctx do
+      ctx.home |> Path.join(".claude/plugins/cache/swiftui-agent-skill") |> File.rm_rf!()
+      write_transcript(ctx, loads(ctx, @review_skills -- ["swiftui-pro:swiftui-pro"], 10))
+
+      assert write(ctx, @review_view) == nil
+    end
+
+    test "maps Elixir paths to the Phoenix skills", ctx do
+      write_transcript(ctx, [])
+
+      for {path, needs} <- [
+            {"lib/kanban/tasks.ex",
+             ~w(stride-development-guidelines elixir-phoenix-guide:elixir-essentials)},
+            {"test/kanban/tasks_test.exs", ~w(elixir-phoenix-guide:testing-essentials)},
+            {"lib/kanban_web/router.ex",
+             ~w(phoenix-framework elixir-phoenix-guide:phoenix-liveview-essentials)},
+            {"lib/kanban_web/live/board_live/show.html.heex",
+             ~w(phoenix-framework elixir-phoenix-guide:phoenix-liveview-essentials)},
+            {"priv/repo/migrations/20261130_add.exs",
+             ~w(elixir-phoenix-guide:ecto-migrations-safety)},
+            {"assets/js/app.js", ~w(stride-development-guidelines)}
+          ] do
+        reason = denied!(write(ctx, path))
+
+        for skill <- needs,
+            do: assert(reason =~ "#{skill} (not loaded)", "#{path} needs #{skill}")
+      end
+    end
+
+    test "leaves exempt paths and paths outside the project alone", ctx do
+      write_transcript(ctx, [])
+
+      for path <- [
+            "docs/ios-ci.md",
+            "mobile/ios/README.md",
+            ".claude/skills/stride-ios/SKILL.md",
+            ".stride/notes.json",
+            "mobile/ios/build/ios.test.log",
+            Path.join(ctx.home, "elsewhere/App.swift")
+          ] do
+        assert write(ctx, path) == nil, "#{path} should be exempt"
+      end
+    end
+
+    test "checks a worktree's file by its path in the project", ctx do
+      write_transcript(ctx, [])
+
+      assert denied!(write(ctx, ".claude/worktrees/w1/" <> @review_view)) =~
+               "stride-ios (not loaded)"
+    end
+
+    test "checks a subagent against its own transcript", ctx do
+      write_transcript(ctx, loads(ctx, @review_skills, 10))
+      sub = subagent_transcript(ctx, "abc")
+      File.write!(sub, "")
+      input = %{"file_path" => @review_view, "content" => ""}
+
+      assert denied!(run(ctx, "pre-write", "Write", input, %{"agent_id" => "abc"})) =~
+               "stride-ios"
+
+      File.write!(sub, encode(loads(ctx, @review_skills, 30)))
+      write_transcript(ctx, [])
+      assert run(ctx, "pre-write", "Write", input, %{"agent_id" => "abc"}) == nil
+    end
+
+    test "allows the edit with a note when the transcript cannot be read", ctx do
+      out = write(ctx, @review_view)
+
+      assert out["hookSpecificOutput"]["additionalContext"] =~ "could not be read"
+      refute out["hookSpecificOutput"]["permissionDecision"]
+    end
+  end
+
+  describe "pre-bash" do
+    @writes [
+      ~S[cat > mobile/ios/Stride/App.swift <<'EOF'
+struct App {}
+EOF],
+      ~S[echo "x" >> lib/kanban/tasks.ex],
+      ~S[sed -i '' 's/a/b/' mobile/ios/Stride/App.swift],
+      ~S[cp /tmp/App.swift mobile/ios/Stride/],
+      ~S[mix format && tee lib/kanban/tasks.ex < /dev/null],
+      ~S[python3 -c "open('mobile/ios/Stride/App.swift', 'w').write('x')"],
+      ~S[FOO=1 mv old.ex lib/kanban/new.ex],
+      "git status\nsed -i '' 's/a/b/' lib/kanban/tasks.ex",
+      ~S[cd mobile/ios && sed -i '' 's/a/b/' Stride/App.swift],
+      "cp /tmp/a.ex \\\n  lib/kanban/a.ex",
+      "bash <<'EOF'\nsed -i '' 's/a/b/' lib/kanban/tasks.ex\nEOF",
+      "cat <<< hi\nsed -i '' 's/a/b/' lib/kanban/tasks.ex"
+    ]
+
+    @reads [
+      ~S[git diff -- mobile/ios lib/],
+      ~S[MIX_ENV=test mix test test/kanban/tasks_test.exs],
+      ~S[grep -rn "Store" lib/ > /dev/null 2>&1],
+      ~S[cat lib/kanban/tasks.ex | head -5],
+      ~S[xcodebuild test 2> mobile/ios/build/ios.test.log],
+      ~S[echo hi > docs/notes.md],
+      ~S[sed -n '1,5p' mobile/ios/Stride/App.swift],
+      ~S[python3 -I scratch/check.py mobile/ios/Stride/App.swift],
+      ~S[echo x > /tmp/scratchpad/App.swift],
+      ~S[cd /tmp && sed -i '' 's/a/b/' lib/kanban/tasks.ex],
+      "cat <<'EOF'\necho x > lib/kanban/tasks.ex\nEOF",
+      ~S[curl -s -X POST "$URL/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json],
+      ~S[curl -s -X PATCH "$URL/api/tasks/9995/complete" --data-binary @.stride/complete.json | tee .stride/.last-api-response.json]
+    ]
+
+    test "refuses a command that writes a mapped file before its skills are loaded", ctx do
+      write_transcript(ctx, [])
+
+      for command <- @writes do
+        out = run(ctx, "pre-bash", "Bash", %{"command" => command})
+        assert out, "expected a refusal for: #{command}"
+        assert denied!(out) =~ "(Bash write)"
+      end
+    end
+
+    test "lets reads, exempt paths and plain runs through", ctx do
+      write_transcript(ctx, [])
+
+      for command <- @reads do
+        assert run(ctx, "pre-bash", "Bash", %{"command" => command}) == nil,
+               "expected no refusal for: #{command}"
+      end
+    end
+
+    test "allows the write once the skills are loaded", ctx do
+      skills = ~w(stride-development-guidelines elixir-phoenix-guide:elixir-essentials)
+      write_transcript(ctx, loads(ctx, skills, 10))
+
+      assert run(ctx, "pre-bash", "Bash", %{"command" => ~S(echo "x" >> lib/kanban/tasks.ex)}) ==
+               nil
+    end
+  end
+
+  describe "pre-agent, before the task review" do
+    setup ctx do
+      init_repo(ctx.root)
+      swift = Path.join(ctx.root, @review_view)
+      swift |> Path.dirname() |> File.mkdir_p!()
+      File.write!(swift, "struct ReviewView {}\n")
+      File.touch!(swift, unix(ctx, -100))
+      %{swift: swift}
+    end
+
+    test "leaves every other agent alone", ctx do
+      write_transcript(ctx, [])
+      assert run(ctx, "pre-agent", "Agent", %{"subagent_type" => "Explore"}) == nil
+    end
+
+    test "refuses until the branch's skills are loaded after the claim and the iOS reviewer has run",
+         ctx do
+      write_transcript(ctx, loads(ctx, @review_skills, -300) ++ [claim(ctx, -200)])
+      reason = denied!(review(ctx))
+
+      assert reason =~ "not loaded since the task claim: stride-ios (not loaded)"
+      assert reason =~ "no stride-ios-reviewer run started after the last Swift change"
+    end
+
+    test "allows it when the skills were loaded after the claim, in any transcript, and the reviewer ran last",
+         ctx do
+      write_transcript(ctx, [
+        claim(ctx, -200),
+        compaction(ctx, -50),
+        dispatch(ctx, "stride-ios-reviewer", 0)
+      ])
+
+      ctx |> subagent_transcript("r1") |> File.write!(encode(loads(ctx, @review_skills, -150)))
+
+      assert review(ctx) == nil
+    end
+
+    test "refuses when a Swift file changed after the reviewer ran", ctx do
+      write_transcript(
+        ctx,
+        [claim(ctx, -200) | loads(ctx, @review_skills, -150)] ++
+          [dispatch(ctx, "stride-ios-reviewer", 0)]
+      )
+
+      File.touch!(ctx.swift, unix(ctx, 100))
+
+      assert denied!(review(ctx)) =~
+               "no stride-ios-reviewer run started after the last Swift change"
+    end
+  end
+
+  describe "post-edit and session-start" do
+    test "post-edit asks for a reload after a skill edit, and says nothing otherwise", ctx do
+      input = fn path -> %{"file_path" => Path.join(ctx.root, path)} end
+
+      out =
+        run(
+          ctx,
+          "post-edit",
+          "Edit",
+          input.(".claude/skills/stride-ios-data/references/cache.md")
+        )
+
+      assert out["hookSpecificOutput"]["hookEventName"] == "PostToolUse"
+
+      assert out["hookSpecificOutput"]["additionalContext"] =~
+               ~s(Skill with skill: "stride-ios-data")
+
+      assert run(ctx, "post-edit", "Edit", input.("lib/kanban/tasks.ex")) == nil
+    end
+
+    test "session-start names the branch's skills and the compaction rule", ctx do
+      init_repo(ctx.root)
+      assert run(ctx, "session-start", nil, nil, %{"source" => "startup"}) == nil
+
+      ctx.root |> Path.join("lib/kanban") |> File.mkdir_p!()
+      ctx.root |> Path.join("lib/kanban/tasks.ex") |> File.write!("")
+      out = run(ctx, "session-start", nil, nil, %{"source" => "compact"})
+      text = out["hookSpecificOutput"]["additionalContext"]
+
+      assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+      assert text =~ "stride-development-guidelines, elixir-phoenix-guide:elixir-essentials"
+      assert text =~ "Skill loads from before this compaction no longer count"
+    end
+  end
+
+  describe "failing open" do
+    test "allows the call with a note when the input cannot be read", ctx do
+      input = Path.join(ctx.tmp_dir, "bad.json")
+      File.write!(input, "not json")
+      {out, 0} = gate(ctx, "pre-write", input)
+
+      assert Jason.decode!(out)["hookSpecificOutput"]["additionalContext"] =~
+               "could not check this call (JSONDecodeError)"
+    end
+
+    test "prints nothing for an unknown event", ctx do
+      input = Path.join(ctx.tmp_dir, "in.json")
+      File.write!(input, "{}")
+      assert {"", 0} = gate(ctx, "nonsense", input)
+    end
+
+    test "reads a 50 MB transcript within the hook's timeout", ctx do
+      filler = %{
+        "type" => "assistant",
+        "timestamp" => iso(ctx, 0),
+        "message" => %{"content" => String.duplicate("x", 1000)}
+      }
+
+      line = Jason.encode!(filler) <> "\n"
+      head = encode(loads(ctx, @review_skills, -10))
+      File.write!(ctx.transcript, [head, :binary.copy(line, div(50_000_000, byte_size(line)))])
+
+      {micros, out} = :timer.tc(fn -> write(ctx, @review_view) end)
+      assert out == nil
+      # The task asks for under half a second; it takes about 130 ms. The rest
+      # of the second absorbs a test machine running every partition at once.
+      assert micros < 1_000_000, "took #{div(micros, 1000)} ms"
+    end
+  end
+
+  describe "skill-gate.sh and its registration" do
+    @wrapper Path.expand("../../.claude/hooks/skill-gate.sh", __DIR__)
+    @settings Path.expand("../../.claude/settings.json", __DIR__)
+
+    test "STRIDE_SKILL_GATE=off lets every call through without a word", ctx do
+      write_transcript(ctx, [])
+      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
+
+      assert {"", 0} = wrapper(ctx, input, [{"STRIDE_SKILL_GATE", "off"}])
+      assert {out, 0} = wrapper(ctx, input, [])
+      assert out |> Jason.decode!() |> denied!() =~ "stride-ios (not loaded)"
+    end
+
+    test "without python3 it allows the call with a note", ctx do
+      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
+      {out, 0} = wrapper(ctx, input, [{"PATH", Path.join(ctx.tmp_dir, "no-bin")}])
+      hook = Jason.decode!(out)["hookSpecificOutput"]
+
+      assert hook["hookEventName"] == "PreToolUse"
+      assert hook["additionalContext"] =~ "python3 is not installed"
+      refute hook["permissionDecision"]
+    end
+
+    test "without skill_gate.py next to it, it allows the call with a note", ctx do
+      lone = Path.join(ctx.tmp_dir, "lone/skill-gate.sh")
+      lone |> Path.dirname() |> File.mkdir_p!()
+      File.cp!(@wrapper, lone)
+      input = input_file(ctx, %{"file_path" => Path.join(ctx.root, @review_view)})
+
+      {out, 0} =
+        System.cmd("/bin/bash", ["-c", ~S(exec /bin/bash "$0" pre-write < "$1"), lone, input],
+          env: [{"HOME", ctx.home}, {"STRIDE_SKILL_GATE", nil}],
+          stderr_to_stdout: true
+        )
+
+      hook = Jason.decode!(out)["hookSpecificOutput"]
+      assert hook["additionalContext"] =~ "skill_gate.py was not found"
+      refute hook["permissionDecision"]
+    end
+
+    test ".claude/settings.json runs the gate on every event it handles" do
+      hooks = @settings |> File.read!() |> Jason.decode!() |> Map.fetch!("hooks")
+
+      registered =
+        for {event, groups} <- hooks,
+            group <- groups,
+            hook <- group["hooks"],
+            String.contains?(hook["command"], ".claude/hooks/skill-gate.sh"),
+            do: {event, group["matcher"], hook["command"] |> String.split() |> List.last()}
+
+      assert Enum.sort(registered) ==
+               Enum.sort([
+                 {"PreToolUse", "Write|Edit|MultiEdit|NotebookEdit", "pre-write"},
+                 {"PreToolUse", "Bash", "pre-bash"},
+                 {"PreToolUse", "Agent|Task", "pre-agent"},
+                 {"PostToolUse", "Write|Edit|MultiEdit", "post-edit"},
+                 {"SessionStart", nil, "session-start"}
+               ])
+
+      assert %File.Stat{mode: mode} = File.stat!(@wrapper)
+      assert Bitwise.band(mode, 0o111) != 0, "skill-gate.sh must be executable"
+    end
+  end
+
+  describe "the stride-ios Skill map section" do
+    test "matches .claude/skill-map.json" do
+      map = @map |> File.read!() |> Jason.decode!()
+      code = fn items -> Enum.map_join(items, ", ", &"`#{&1}`") end
+
+      rows =
+        Enum.map(map["rules"], fn rule ->
+          paths = code.(rule["paths"])
+
+          paths =
+            if rule["when_text"],
+              do:
+                paths <>
+                  " when the text matches `#{String.replace(rule["when_text"], "|", "\\|")}`",
+              else: paths
+
+          "| #{paths} | #{code.(rule["skills"])} |"
+        end)
+
+      [_, after_heading] =
+        @ios_skill |> File.read!() |> String.split("\n## Skill map\n", parts: 2)
+
+      [section | _] = String.split(after_heading, "\n## ", parts: 2)
+
+      table =
+        section
+        |> String.split("\n")
+        |> Enum.filter(&String.starts_with?(&1, "|"))
+        |> Enum.drop(2)
+
+      assert table == rows,
+             "regenerate the Skill map table in .claude/skills/stride-ios/SKILL.md from the map"
+
+      assert section =~ "Exempt: #{code.(map["exempt"])}."
+    end
+  end
+
+  # ------------------------------------------------------------ running the gate
+
+  defp write(ctx, path, content \\ "") do
+    full = if Path.type(path) == :absolute, do: path, else: Path.join(ctx.root, path)
+    run(ctx, "pre-write", "Write", %{"file_path" => full, "content" => content})
+  end
+
+  defp review(ctx),
+    do:
+      run(ctx, "pre-agent", "Agent", %{
+        "subagent_type" => "stride:task-reviewer",
+        "prompt" => "review"
+      })
+
+  defp run(ctx, event, tool, tool_input, extra \\ %{}) do
+    data =
+      Map.merge(
+        %{
+          "session_id" => "s1",
+          "transcript_path" => ctx.transcript,
+          "cwd" => ctx.root,
+          "hook_event_name" => "PreToolUse",
+          "tool_name" => tool,
+          "tool_input" => tool_input
+        },
+        extra
+      )
+
+    input = Path.join(ctx.tmp_dir, "input-#{System.unique_integer([:positive])}.json")
+    File.write!(input, Jason.encode!(data))
+    {out, 0} = gate(ctx, event, input)
+    if out == "", do: nil, else: Jason.decode!(out)
+  end
+
+  # System.cmd has no stdin, so bash redirects the input file, as Claude Code pipes it.
+  defp gate(ctx, event, input) do
+    System.cmd("bash", ["-c", ~S(exec python3 -I "$0" "$1" < "$2"), @script, event, input],
+      env: [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root}],
+      stderr_to_stdout: true
+    )
+  end
+
+  defp input_file(ctx, tool_input) do
+    data = %{
+      "session_id" => "s1",
+      "transcript_path" => ctx.transcript,
+      "cwd" => ctx.root,
+      "hook_event_name" => "PreToolUse",
+      "tool_name" => "Write",
+      "tool_input" => tool_input
+    }
+
+    path = Path.join(ctx.tmp_dir, "input-#{System.unique_integer([:positive])}.json")
+    File.write!(path, Jason.encode!(data))
+    path
+  end
+
+  # Runs skill-gate.sh itself, as .claude/settings.json does, with extra env.
+  defp wrapper(ctx, input, env) do
+    base = [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root}, {"STRIDE_SKILL_GATE", nil}]
+
+    System.cmd("/bin/bash", ["-c", ~S(exec /bin/bash "$0" pre-write < "$1"), @wrapper, input],
+      env: base ++ env,
+      stderr_to_stdout: true
+    )
+  end
+
+  defp denied!(out) do
+    assert %{
+             "hookSpecificOutput" => %{
+               "permissionDecision" => "deny",
+               "permissionDecisionReason" => reason
+             }
+           } = out
+
+    reason
+  end
+
+  # ------------------------------------------------------------ transcripts
+
+  defp write_transcript(ctx, entries), do: File.write!(ctx.transcript, encode(entries))
+
+  defp subagent_transcript(ctx, agent) do
+    dir = Path.join([Path.dirname(ctx.transcript), "s1", "subagents"])
+    File.mkdir_p!(dir)
+    Path.join(dir, "agent-#{agent}.jsonl")
+  end
+
+  defp encode(entries), do: Enum.map_join(entries, &(Jason.encode!(&1) <> "\n"))
+
+  defp loads(ctx, names, at),
+    do: Enum.with_index(names, fn name, i -> load(ctx, name, at + i) end)
+
+  # The shapes Claude Code writes: a Skill tool result, a typed slash command,
+  # a compaction boundary, a Bash tool call and an Agent tool call.
+  defp load(ctx, name, at) do
+    %{
+      "type" => "user",
+      "timestamp" => iso(ctx, at),
+      "message" => %{
+        "role" => "user",
+        "content" => [%{"type" => "tool_result", "content" => "Launching skill: #{name}"}]
+      },
+      "toolUseResult" => %{"success" => true, "commandName" => name}
+    }
+  end
+
+  defp failed_load(ctx, name, at) do
+    %{
+      "type" => "user",
+      "timestamp" => iso(ctx, at),
+      "message" => %{
+        "role" => "user",
+        "content" => [
+          %{"type" => "tool_result", "is_error" => true, "content" => "Unknown skill: #{name}"}
+        ]
+      },
+      "toolUseResult" => %{"success" => false, "commandName" => name}
+    }
+  end
+
+  # A Skill tool call and, unless :none, its result: :unknown_shape has no
+  # toolUseResult the gate knows, :error is a failed load.
+  defp skill_call(ctx, name, at, result) do
+    id = "toolu_#{System.unique_integer([:positive])}"
+    call = tool_call(ctx, at, "Skill", %{"skill" => name}, id)
+
+    item = %{
+      "type" => "tool_result",
+      "tool_use_id" => id,
+      "content" => "Launching skill: #{name}"
+    }
+
+    case result do
+      :none -> [call]
+      :unknown_shape -> [call, tool_result(ctx, at, item, %{"status" => "loaded"})]
+      :error -> [call, tool_result(ctx, at, Map.put(item, "is_error", true), %{})]
+    end
+  end
+
+  defp tool_result(ctx, at, item, use_result) do
+    %{
+      "type" => "user",
+      "timestamp" => iso(ctx, at),
+      "message" => %{"role" => "user", "content" => [item]},
+      "toolUseResult" => use_result
+    }
+  end
+
+  defp typed(ctx, name, at) do
+    content = "<command-name>/#{name}</command-name>\n<command-message>#{name}</command-message>"
+
+    %{
+      "type" => "user",
+      "timestamp" => iso(ctx, at),
+      "message" => %{"role" => "user", "content" => content}
+    }
+  end
+
+  defp compaction(ctx, at) do
+    %{
+      "type" => "system",
+      "subtype" => "compact_boundary",
+      "content" => "Conversation compacted",
+      "timestamp" => iso(ctx, at)
+    }
+  end
+
+  defp claim(ctx, at), do: bash_call(ctx, ~S(curl -s -X POST "$URL/api/tasks/claim"), at)
+
+  defp bash_call(ctx, command, at), do: tool_call(ctx, at, "Bash", %{"command" => command})
+
+  defp dispatch(ctx, type, at),
+    do: tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"})
+
+  defp tool_call(ctx, at, name, input, id \\ nil) do
+    item = %{"type" => "tool_use", "name" => name, "input" => input}
+
+    %{
+      "type" => "assistant",
+      "timestamp" => iso(ctx, at),
+      "message" => %{
+        "role" => "assistant",
+        "content" => [if(id, do: Map.put(item, "id", id), else: item)]
+      }
+    }
+  end
+
+  defp iso(ctx, at), do: ctx.base |> DateTime.add(at, :second) |> DateTime.to_iso8601()
+
+  defp unix(ctx, at), do: ctx.base |> DateTime.add(at, :second) |> DateTime.to_unix()
+
+  # ------------------------------------------------------------ files
+
+  defp write_old(path) do
+    path |> Path.dirname() |> File.mkdir_p!()
+    File.write!(path, "---\nname: fake\n---\n")
+    File.touch!(path, ~U[2026-01-01 00:00:00Z] |> DateTime.to_unix())
+  end
+
+  defp init_repo(root) do
+    git!(root, ["init", "--quiet", "--initial-branch", "main"])
+    git!(root, ["config", "user.name", "t"])
+    git!(root, ["config", "user.email", "t@t"])
+    root |> Path.join(".gitignore") |> File.write!(".claude/\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "--quiet", "-m", "init"])
+    git!(root, ["checkout", "--quiet", "-b", "W1"])
+  end
+end

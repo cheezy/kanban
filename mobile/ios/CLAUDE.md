@@ -10,6 +10,10 @@ and names its four topic skills, `stride-ios-testing`, `stride-ios-versions`,
 `stride-ios-design` and `stride-ios-data`, for the simulators, version quirks,
 design facts and past failures. When a task teaches something new about
 working on this app, add it to the topic skill it belongs to in the same task.
+Claude Code's skill gate refuses an edit here until those skills are loaded,
+and a task review until the `stride-ios-reviewer` agent has reviewed the
+changed Swift; [docs/claude-skill-gate.md](../../docs/claude-skill-gate.md)
+explains it.
 
 `project.yml` describes the `Stride` app, the `StrideKit` package, the
 `StrideWidgets` and `StrideNotificationService` extensions, and the two test

@@ -1,0 +1,65 @@
+{
+  "about": "Which skills an edit needs, by path. .claude/hooks/skill_gate.py reads this; docs/claude-skill-gate.md explains it. A file needs every skill of every rule whose paths match it (and whose when_text, if any, matches the file's text or the new text). Keep the Skill map section of .claude/skills/stride-ios/SKILL.md in step: test/kanban/claude_skill_gate_test.exs checks it.",
+  "exempt": [
+    "**/*.md",
+    "docs/**",
+    ".stride/**",
+    ".claude/**",
+    "mobile/ios/build/**"
+  ],
+  "rules": [
+    {
+      "paths": ["mobile/ios/**"],
+      "skills": ["stride-ios", "stride-ios-testing"]
+    },
+    {
+      "paths": ["mobile/ios/Stride/**/*.swift", "mobile/ios/StrideWidgets/**/*.swift", "mobile/ios/StrideNotificationService/**/*.swift"],
+      "skills": ["swiftui-pro:swiftui-pro"]
+    },
+    {
+      "paths": ["mobile/ios/StrideTests/**", "mobile/ios/StrideUITests/**", "mobile/ios/StrideKit/Tests/**"],
+      "skills": ["swift-testing-pro:swift-testing-pro"]
+    },
+    {
+      "paths": ["mobile/ios/StrideKit/Sources/**/*.swift"],
+      "skills": ["swift-concurrency-pro:swift-concurrency-pro"]
+    },
+    {
+      "paths": ["mobile/ios/**/*.swift"],
+      "when_text": "import SwiftData|@Model\\b|ModelContext|ModelContainer|FetchDescriptor",
+      "skills": ["swiftdata-pro:swiftdata-pro"]
+    },
+    {
+      "paths": ["mobile/ios/Stride/Features/**", "mobile/ios/Stride/DesignSystem/**", "mobile/ios/**/*.xcstrings"],
+      "skills": ["stride-ios-design"]
+    },
+    {
+      "paths": ["mobile/ios/StrideUITests/**"],
+      "skills": ["stride-ios-versions"]
+    },
+    {
+      "paths": ["mobile/ios/StrideKit/Sources/StrideKit/{Approval,Cache,Live,Push}/**", "mobile/ios/Stride/Features/Review/**", "mobile/ios/Stride/Widget/**"],
+      "skills": ["stride-ios-data"]
+    },
+    {
+      "paths": ["lib/**/*.ex", "test/**/*.ex", "test/**/*.exs", "config/**/*.exs", "priv/**/*.exs", "**/*.heex", "mix.exs"],
+      "skills": ["stride-development-guidelines", "elixir-phoenix-guide:elixir-essentials"]
+    },
+    {
+      "paths": ["test/**/*.ex", "test/**/*.exs"],
+      "skills": ["elixir-phoenix-guide:testing-essentials"]
+    },
+    {
+      "paths": ["lib/kanban_web/**", "**/*.heex"],
+      "skills": ["phoenix-framework", "elixir-phoenix-guide:phoenix-liveview-essentials"]
+    },
+    {
+      "paths": ["priv/repo/migrations/**"],
+      "skills": ["elixir-phoenix-guide:ecto-migrations-safety"]
+    },
+    {
+      "paths": ["assets/**"],
+      "skills": ["stride-development-guidelines"]
+    }
+  ]
+}

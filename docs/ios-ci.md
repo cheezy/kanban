@@ -162,3 +162,59 @@ it.
 schedule, the shard matrix, that `SmokeUITests` audits nothing, the simulator
 step and the UDID destinations, the script's argument checks, and the rerun
 conditions.
+
+## CI run history
+
+Runs of `ios.yml` that taught the iOS app something, newest first. The rules
+they led to are in the [stride-ios-versions skill](../.claude/skills/stride-ios-versions/SKILL.md),
+and their lessons in its [CI reference](../.claude/skills/stride-ios-versions/references/ci.md).
+
+### Run 46543489767: audits on CI's Xcode (2026-11-30)
+
+Run 46543489767 and its predecessors failed Dynamic Type audits on the Diff
+header and the Now filter and timed out waiting for the Agents list on CI's
+Xcode 26.6, while this Mac's iOS 26.5 iPad passed them even under full CPU
+load. Since then CI's pull request gate runs no audit; see [Where each test is a gate](#where-each-test-is-a-gate).
+
+### Run 46522128038: the 120-minute limit (2026-11-30)
+
+By 2026-11-29 the 80 UI tests took 20 to 220 seconds each on CI's runners,
+about an hour per device, and the job's 60-minute limit cancelled both
+devices mid-suite, so the full suite was split into shards. In run
+46522128038 (2026-11-30) the iPad's runners spent 14 to 27 minutes preparing
+the simulator and building, and its second shard's UI tests ran 44 minutes
+without finishing, so the limit is now 120 minutes.
+
+### Run 46446890556: three failures, none in the app (2026-11-30)
+
+CI run 46446890556 (2026-11-30, commit 06d77a11) failed three ways, none of
+them a defect in the app:
+
+- Four of the six jobs ended "cancelled" with no runner and no steps ("The
+  job was not acquired by Runner of type hosted"): GitHub had too few macOS
+  arm64 runners. `ios-rerun.yml` reruns such a run once, and never a job that
+  started.
+- One job's `xcodebuild` listed only the placeholder destinations ("Unable to
+  find a device matching the provided destination specifier"). Each job now
+  prepares its own simulator with `mobile/ios/scripts/prepare_simulator.sh`
+  and every call names it `id=$SIM_UDID`.
+- The iPad's `ShellUITests` corner test failed contrast on the Settings
+  sheet's "Updates" heading, which straddles the iPad form sheet's lower
+  edge. W2816 had already added `isPastSheetEdge` to that test, but CI built
+  the commit before it.
+
+### Run 46321400492: iOS 26.5 against local 27.2 (2026-11-29)
+
+CI's iOS 26.5 failed what the local 27.2 runs passed:
+
+- After the app opened Safari, XCUI went on reporting the app's own state as
+  `runningForeground` with Safari already in front for more than 10 seconds,
+  so `wait(for: .runningBackground)` failed, and so did W2813's
+  `waitToLeaveTheForeground()`, which waited for `state != .runningForeground`.
+  W2814 waits for Safari instead.
+- On the iPad, a tap on the sidebar toggle right after the sidebar hid went to
+  the toggle that was going away, and the sidebar stayed hidden.
+- The contrast audit failed the Goal screen's 12-point mono identifier line in
+  `ink-3` on `bg` on both devices, and on the iPad an Agents section's
+  upper-case heading and a Targets tile's count, though their pairs reach
+  4.5:1. This Mac's 26.4 iPad then failed six more on the same screens.

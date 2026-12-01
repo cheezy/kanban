@@ -1,0 +1,103 @@
+# Stride iOS testing: break-it checks
+
+How to run deliberate breaks in a scratch copy, script them, read their results, and the test gaps earlier break-its found.
+
+## Break-it checks
+
+- Run deliberate breaks in a scratch copy of `mobile/` in the session scratchpad,
+  with its own `xcodegen` and `xcodebuild test` and its own simulator, so the
+  real tree stays readable for reviewers. Restore Elixir breaks byte for byte.
+- A scratch copy keeps its derived data, and an incremental build never removes
+  a deleted `.lproj`: after a break that renames a locale, `LocalizationTests`
+  fails on every later break. Clean that copy's build or ignore that test there.
+- Write the break-it list before the review, one break per test, and run them in
+  one script (W2789's `bi89.py` pattern: a fresh copy per break, `-only-testing`
+  on the changed suites, a baseline run first and a restored run last). In W2789
+  it found a test whose sample never reached the clamp it claimed to check, and a
+  parameterized test that only round-tripped its own raw values.
+- Have the break script print the `: error:` lines when its baseline fails: in
+  W2789 an `#expect(widths.reduce(0, +) + 3 * 4 == 312)` on `[CGFloat]` did not
+  compile, and the last 4000 characters of the log hid why. Give such a sum a
+  typed `let` first.
+- A broken `AsyncStream` that never ends makes a run take minutes; use a time
+  limit trait on such tests.
+- Stop when the baseline does not pass: a test that fails or crashes on the
+  real code also fails under its break, so the break reads as caught. W2809's
+  baseline exited 65 on a test that crashed the host, and its web-order break
+  looked caught until the test was fixed and the break run again.
+- To run one Swift Testing test, `-only-testing:` (and `mix ios.test`) needs
+  the function name with its parentheses, `StrideTests/ApproveFlowTests/requestBodies()`
+  (quoted in bash). Without them xcodebuild runs "0 tests in 1 suite" and
+  reports TEST SUCCEEDED, so a break looks missed; treat a 0-test run as a
+  broken filter, never as a pass. XCTest names take no parentheses, and their
+  failures print as `File.swift:69: error: -[...]` with no column, so grep for
+  `Test Case .* failed` too (W2799).
+- Script the breaks: one entry per test with the file, the exact text, its
+  replacement and the test's name copied from its `@Test("...")`, checked to
+  occur once before any build. Record every test that failed, not only a match:
+  in W2797 two breaks read as missed because the expected name was a guess,
+  while the right tests had failed. Run each break with `-only-testing:` on its
+  own suite, so a build costs seconds, and end with a run of every touched suite
+  restored (W2797).
+- Read a failed test's name from the log as the whole quoted string after
+  `Test "`; cutting it at a word such as " with" also cuts "without" and turns a
+  caught break into a false miss (W2792). Pick breaks that fail fast, such as
+  yielding the wrong event, over ones that make a test wait for its time limit. A test stopped by its time limit logs `recorded an
+  issue ... Time limit was exceeded` and may never print a `failed` line before
+  the run ends, so a break-it parser must count that line as caught (W2791).
+- A break that fails the build proves nothing about the test. A catalog the
+  code reaches through generated symbols (`.widgetWaitingTitle`,
+  `Color(.ink)`, `Image(.strideLogoTile)`) cannot leave a target without a
+  compile error, so break a value inside it instead, such as one locale's
+  text, and keep the build's guard for the rest (W2815).
+- A drawing check on a whole face misses one part in the wrong ink: with the
+  widget's count black in dark mode, its light title still passed "lightest
+  above 200". Draw the part alone in both appearances, as `widgetAppearance`
+  draws `DecisionsWidgetCount` (W2815).
+- A routing test needs a fixture where only the condition it names differs:
+  W2809's "needs_review false opens the read-only task" used a task that was
+  also not reviewable, so dropping the `needsReview` check survived until the
+  test marked the task reviewable.
+- A race test that holds every request deadlocks under a break that sends
+  twice: the second send waits on the same gate the test opens only after
+  it, so the run ends at the time limit, and a break-it filter that drops
+  "recorded an issue" lines shows no failed test at all. Hold only the first
+  request (a one-shot flag), so a second send fails fast, and have the
+  script print a time-limit line of its own (W2811's `sameTokenInFlight`).
+- Every test a task adds or changes needs its own break-it record, including a
+  test changed by a review fix and a new pair in `SharedViewAccessibilityTests`;
+  W2801's round-2 review sent back seven tests that had none. A status ink is
+  tighter on its soft fill than on `surface` in both themes, so a token break
+  that fails a new ink-on-surface pair also fails the ink-on-soft pair: say so
+  in the record rather than claim the new pair alone caught it (W2801).
+- A model with several guards on one answer (a session, a request counter,
+  the board and column shown) needs a race test per guard, each one where the
+  others still pass: W2803's older-answer test raced two columns, so the
+  column guard caught it and removing the request counter survived; so did
+  removing forget's session bump, since forget also moves the counters and
+  only an in-flight Show more depends on the session. A same-column race and
+  a Show more held across a sign-out now cover them.
+- Fewer guards need fewer race tests. W2810's `GoalsModel` has no session
+  counter: `forget()` takes a fresh request number and marks every filter as
+  showing it, so that one guard drops an answer or a Show more page from
+  before a sign-out, and each guard left has a race test where only it fails.
+  The review still found no test holding a Show more across a sign-out
+  (`pageAfterSignOutDropped`, added in W2810): list each guard's races
+  (reload, other filter, sign-out) for `load` and `loadMore` both.
+- A changed assertion needs a break-it like a new one. When no plausible
+  break can fail it, because the state it checks is already the default (an
+  empty roster on a fresh model), give the test a state that can fail it
+  first: W2810's `AgentsModelTests.empty()` now loads a full roster before the
+  empty one, so keeping stale goals fails it.
+- A test that calls the code it claims to test (`router.push(row.route)`,
+  then checks `router.paths`) only restates itself. Assert what the model
+  hands the view (`row.route`) and leave the tap to a UI test (W2810).
+- `FixtureAPI(answeringPath:)` runs after `hold:` and the offline check, so a
+  test that records the asks there counts only the answered ones, keyed by the
+  path's query items (`GoalsModelTests.key(of:)`, W2810).
+- A screen's list inside the tab's scroll view, such as the Goals list, is an
+  eager `VStack`, as the other status lists are: in a `LazyVStack` the audit's
+  larger text pushed the third row off the screen, the list let go of it, and
+  the audit failed its mono identifier and fraction as "Dynamic Type font
+  sizes are partially unsupported" (W2810). Only the Now, Review and Boards
+  card lists stay lazy, with the `isOnLazyCard` filter.

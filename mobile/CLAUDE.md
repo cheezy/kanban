@@ -8,6 +8,10 @@ for new code, dependency audits) bind app work too, and its Phoenix, Elixir and
 web UI rules bind any change outside `mobile/`. The rules below add what the
 apps need.
 
+In Claude Code, the skill gate refuses an edit here until the skills
+`.claude/skill-map.json` names for the file are loaded;
+[docs/claude-skill-gate.md](../docs/claude-skill-gate.md) explains it.
+
 The design is
 [docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md](../docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md);
 section 14 has this folder's layout and section 17 has the translation,

@@ -178,3 +178,6 @@ design_handoff_stride/
 launchdarkly-copilot/
 
 print/
+
+# Python bytecode, e.g. from compiling .claude/hooks/skill_gate.py
+__pycache__/

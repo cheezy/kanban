@@ -1,0 +1,237 @@
+# Claude Code Skill Gate
+
+This document is for anyone who works on this repository with Claude Code, or
+who changes the gate. The project's skills (`stride-ios` and its four topic
+skills, `stride-development-guidelines`, `phoenix-framework`) and the plugin
+skills (the Swift skills, `elixir-phoenix-guide`) hold rules that earlier
+tasks learned the hard way. Writing "load the skill first" in a rules file did
+not make an agent load it: W2796's skill review found more than twenty issues
+that loading the skills while writing would have prevented, and later tasks
+kept skipping the review. The skill gate turns the rule into a mechanism. It is
+a set of Claude Code hooks that refuse an edit until the skills the edited file
+needs are loaded in the current context.
+
+The parts:
+
+- [.claude/skill-map.json](../.claude/skill-map.json) says which skills each
+  path needs.
+- [.claude/hooks/skill-gate.sh](../.claude/hooks/skill-gate.sh) is the hook
+  command. It runs
+  [.claude/hooks/skill_gate.py](../.claude/hooks/skill_gate.py) with
+  `python3 -I`.
+- [.claude/settings.json](../.claude/settings.json) registers the hooks.
+- Two project agents carry the work that kept being skipped:
+  [stride-ios-reviewer](../.claude/agents/stride-ios-reviewer.md) and
+  [stride-ios-ci-triage](../.claude/agents/stride-ios-ci-triage.md).
+- [test/kanban/claude_skill_gate_test.exs](../test/kanban/claude_skill_gate_test.exs)
+  tests the gate.
+
+## What it checks
+
+| Hook | Tools | What happens |
+|---|---|---|
+| `PreToolUse` | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | Refused when the file needs a skill that is not loaded. |
+| `PreToolUse` | `Bash` | Refused when the command writes such a file (see Bash writes). |
+| `PreToolUse` | `Agent`, `Task` | A `stride:task-reviewer` dispatch is checked against the whole branch (see The review gate); other agents pass. |
+| `PostToolUse` | `Write`, `Edit`, `MultiEdit` | After an edit under `.claude/skills/<name>/`, a note asks to load that skill again. |
+| `SessionStart` | all | Names the skills the branch's changed files need. After a compaction, it adds that earlier loads no longer count. |
+
+A refusal goes back to the agent as the tool's error, so the agent loads the
+skills and retries. The user sees no prompt.
+
+## The map
+
+Each rule in `.claude/skill-map.json` has `paths` (globs) and `skills`, and
+may have `when_text`, a regular expression. A file needs every skill of every
+rule whose paths match it. For a rule with `when_text`, the file's current text
+or the new text must also match: `swiftdata-pro` is needed only for Swift that
+uses SwiftData.
+
+In the globs:
+
+- `**/` spans any number of folders.
+- `*` and `?` stay within one folder.
+- `{a,b}` matches either word.
+
+Paths matching an `exempt` glob need nothing: Markdown, `docs/`, `.stride/`,
+`.claude/` and `mobile/ios/build/`.
+
+The rules map:
+
+- `mobile/ios/` to `stride-ios`, its topic skills and the Swift skills, the
+  same split `~/.claude/rules/skill-routing.md` describes.
+- Elixir code to `stride-development-guidelines` and the `elixir-phoenix-guide`
+  skills.
+
+The `## Skill map` section of
+[the stride-ios skill](../.claude/skills/stride-ios/SKILL.md) shows the map as
+a table. The gate test fails until that table matches the map, so change both
+together.
+
+## When a load counts
+
+A skill counts as loaded when the transcript of the current context holds:
+
+- a successful `Skill` tool result for it (`"toolUseResult": {"success": true,
+  "commandName": "<name>"}`), or
+- a slash command the user typed (`<command-name>/<name></command-name>`).
+
+A failed load does not count, and neither do built-in commands such as
+`/compact`.
+
+A `Skill` call whose result has a shape the gate does not recognise still
+counts, as long as the result is not an error. The gate then adds a note that
+names the skill and says Claude Code may have changed its transcript format,
+so an update of Claude Code never refuses every edit at once. A call with no
+result yet, or with an error result, does not count.
+
+A load stops counting:
+
+- **after a compaction.** The summary keeps the conversation but not the
+  skill's text, so loads before the last `compact_boundary` entry do not count.
+- **after a task claim.** Loads before the last claim do not count, so each
+  Stride task loads its skills afresh. A claim is a `Bash` call whose simple
+  command, after any `VAR=value` words, is `curl` with a word holding
+  `/api/tasks/claim`. A command that only mentions the endpoint (a `grep`, a
+  string in a `python3 -c` script, a line in a here-document) is not a claim;
+  during W2971 a here-document that quoted it reset every load.
+- **after an edit of the skill.** A project skill whose `SKILL.md` changed
+  after its load must be loaded again. The `PostToolUse` note says so.
+
+How names are matched:
+
+- `swiftui-pro` and `swiftui-pro:swiftui-pro` are the same skill.
+- A skill that is not installed (no project `SKILL.md`, no
+  `~/.claude/skills/<name>`, no plugin cache entry) is never demanded, so a
+  machine without the Swift plugins can still edit Elixir.
+- A subagent is checked against its own transcript
+  (`<session>/subagents/agent-<id>.jsonl`), since a skill the main context
+  loaded is not in the subagent's context. A subagent that writes code loads
+  its skills itself, as `~/.claude/rules/skill-routing.md` asks.
+
+## Bash writes
+
+The `Bash` hook splits the command into simple commands at `;`, `&&`, `||`,
+`|` and line ends. A backslash at a line end joins the two lines. A
+here-document's body is text, not commands, unless it is fed to `bash`, `sh`
+or `zsh`; a `<<<` here-string is not a here-document. A plain `cd <dir>` moves the
+targets of the commands after it, so `cd mobile/ios && sed -i ... App.swift`
+is checked as `mobile/ios/App.swift`. A path through a symbolic link is
+checked at the place the link points to. In each simple command it looks for:
+
+- redirections (`>`, `>>`, `&>`; never `/dev/...`);
+- `tee`;
+- `sed -i` and `perl -i`;
+- `cp`, `mv`, `rsync`, `install`, `ln`, `touch`, `rm` and `truncate`;
+- an interpreter or a heredoc whose text writes a file (`open(..., 'w')`,
+  `write_text`, `File.write`), with every path-like word in the command taken
+  as a possible target.
+
+Reads and runs pass. These include `git`, `mix`, `xcodebuild`, `grep`, `cat`,
+`sed -n`, and a script with no write in its text. This is a heuristic that
+catches the usual ways of writing a file. It does not try to stop a command
+built to get past it, and it reads only the command, not a script file the
+command runs.
+
+Because every path-like word of a writing script is a possible target, a
+script that writes this doc but mentions a Swift path is refused until the
+Swift skills are loaded, as one was while this section was written (W2971).
+Edit a mapped file with the `Edit` or `Write` tool, which the gate checks by
+its one path, and keep scripted edits for files the map exempts.
+
+## The review gate
+
+A dispatch of `stride:task-reviewer` is refused until both of these hold:
+
+- **The branch's skills were loaded since the last task claim.** The branch is
+  `git diff main...HEAD` plus uncommitted and untracked files, without
+  `.stride.md`. Loads in any of the session's transcripts count, the main one
+  and every subagent's, and a compaction does not reset them here.
+- **On a branch that changes Swift files, a `stride-ios-reviewer` dispatch
+  started after the newest Swift file's modification time.** The
+  `stride-ios-reviewer` agent loads the stride-ios and Swift skills itself,
+  reviews every changed Swift file against them, runs `mix ios.lessons`, and
+  returns one bounded JSON block of findings. It replaces the hand skill review
+  the stride-ios skill used to ask for.
+
+`stride-ios-ci-triage` is not gated. Dispatch it with a run id when an iOS CI
+run fails. It reads the logs into the scratchpad and returns a classification,
+so megabytes of log never enter the main context.
+
+## Reading a refusal
+
+```text
+Skill gate: mobile/ios/Stride/Features/Review/ReviewView.swift needs these skills
+loaded in this context first: stride-ios-design (not loaded), stride-ios-data
+(edited since it was loaded). Call the Skill tool for each (Skill with skill:
+"stride-ios-design"; Skill with skill: "stride-ios-data"), apply what they say to
+this change, then retry. Loads from before the last compaction do not count. ...
+```
+
+Load each named skill with the Skill tool, apply it to the change, and retry
+the same edit. A Bash refusal ends in `(Bash write)`. A review refusal starts
+`Skill gate, before the task review:`.
+
+## Failing open
+
+A broken gate must never stop work. The gate allows the call with a note
+(`additionalContext`) when:
+
+- `python3` is missing;
+- `skill_gate.py` is not next to `skill-gate.sh`;
+- the transcript cannot be read;
+- the script raises an error.
+
+`skill-gate.sh` always exits 0. Claude Code treats a hook's exit code 2 as a
+refusal, so a wrapper that let `python3`'s own exit code through would refuse
+every call when the script failed to start.
+
+The hooks exit 0 and time out after 10 to 15 seconds. The script never prints
+transcript text, only skill names and paths. On this repository's 1 GB
+session transcripts the check takes about 0.3 seconds, because it searches the
+file from its end for a few byte markers with `mmap` and parses only the lines
+that hold them.
+
+If Claude Code changes how it writes a skill load into the transcript, the
+fallback in When a load counts still finds the `Skill` call and adds its note.
+When that note appears, update the markers in `skill_gate.py` and the entry
+shapes in the test.
+
+## Turning it off
+
+Only the user turns the gate off. An agent that is refused loads the skills
+the refusal names; it never sets the variable below, and the refusal says so.
+
+Set `STRIDE_SKILL_GATE=off` in the environment Claude Code runs hooks in. For
+one machine, use the `env` block of `.claude/settings.local.json`, which is not
+committed:
+
+```json
+{ "env": { "STRIDE_SKILL_GATE": "off" } }
+```
+
+`skill-gate.sh` then exits at once. Claude Code reads hook settings when a
+session starts, so the change applies to new sessions. The hooks added during
+W2971 started running in the same session after its next compaction.
+
+## Changing the gate
+
+- Add or change a rule in `.claude/skill-map.json`, then regenerate the table
+  in the stride-ios skill's `## Skill map` section.
+- Run `MIX_ENV=test mix test test/kanban/claude_skill_gate_test.exs`. It runs
+  the script against throwaway project roots, homes and transcripts, and is
+  skipped when `python3` is missing. It is in the fast-path list of
+  `test/ios_elixir_checks.sh`, because it reads `mobile/ios/` paths.
+- The test covers the map and its globs, every hook event, the load rules
+  (compaction, claim, edited skill, failed load, unknown result shape), the
+  Bash write and read commands, the subagent and review gates, the wrapper's
+  off switch and its fail-open cases, the `settings.json` registrations, and
+  the time on a large transcript.
+- Change `skill-gate.sh` in one write, never in steps. It runs on every
+  `Edit`, `Write` and `Bash` call, including the ones that edit it: during
+  W2971 a half-edited wrapper exited 2 and refused the edit that would have
+  finished it, in this session and in another session on the same checkout.
+  Tools from an MCP server, such as the filesystem server's `write_file`, are
+  not hooked and can repair it.
+- Compiling `skill_gate.py` by hand makes a `__pycache__/` folder;
+  `.gitignore` keeps it out of the `after_doing` commit.
