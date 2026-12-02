@@ -66,6 +66,19 @@ defmodule Kanban.ProgramsDocsTest do
     assert statuses =~ "15 percentage points"
   end
 
+  test "the pooled numbers section describes the throughput forecast estimate" do
+    pooled = section("The pooled numbers")
+
+    for text <- [
+          "85th-percentile (p85) date",
+          "at risk when that same date is after the target date",
+          "falls back to the median lead-time",
+          "the progress counts stay the viewer's own"
+        ] do
+      assert pooled =~ text, "The pooled numbers section does not say #{text}"
+    end
+  end
+
   test "every module and function the developer section names exists" do
     names = "For developers" |> section() |> backticked()
 

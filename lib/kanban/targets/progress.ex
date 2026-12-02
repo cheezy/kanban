@@ -134,6 +134,17 @@ defmodule Kanban.Targets.Progress do
   `batched_lead_times/2` and `summarize_paced_batch/3`, so a program's
   numbers can never be computed by a second copy of this math.
 
+  ## Stored forecast estimate (W2982)
+
+  Each estimable target's estimate is the stored Monte Carlo forecast's p85
+  date, read for the whole batch in one query by
+  `Kanban.Targets.ForecastEstimates`. Only targets with no stored date go into
+  the lead-time sample, so a batch whose targets all have one runs no lead-time
+  query, and a target with no row (or a row with a `nil` date, or a stale date
+  before yesterday in UTC) falls back to the bounded lead-time estimate above. The
+  stored date replaces the estimate before `Status.derive/4` runs, so the badge
+  and the displayed date stay one value.
+
   ## Paths that do not estimate
 
   Two paths derive no estimate, deliberately, because neither renders a badge:
@@ -151,6 +162,7 @@ defmodule Kanban.Targets.Progress do
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.Estimation
+  alias Kanban.Targets.ForecastEstimates
   alias Kanban.Targets.Queries
   alias Kanban.Targets.Status
   alias Kanban.Tasks
@@ -264,6 +276,9 @@ defmodule Kanban.Targets.Progress do
   query went from one per request to one per target — a regression only
   `test/kanban/targets/delivery_rollup_query_count_test.exs` and
   `test/kanban_web/live/agents_live_query_count_test.exs` can see.
+
+  Each estimate is the stored forecast's p85 date where one is current (see
+  the moduledoc's "Stored forecast estimate").
   """
   @spec summarize_targets(Scope.t() | nil, [DeliveryTarget.t()], DateTime.t()) ::
           [{target_summary(), [Task.t()]}]
@@ -408,25 +423,39 @@ defmodule Kanban.Targets.Progress do
   # read path funnels through here — the boards strip, the /agents rollup, and
   # the target-detail drill-down (a batch of one) — so the estimate a badge is
   # derived from can never be path-dependent (D123 / W1951).
+  #
+  # Stored p85 dates are read first (one query) and only
+  # the targets without one go into the lead-time sample, so a batch whose
+  # targets all have a stored date runs no lead-time query at all.
   defp summarize_batch(triples, now) do
     paced = Enum.map(triples, &pace/1)
+    estimates = ForecastEstimates.for_targets(paced, now)
+    sample = paced |> ForecastEstimates.unresolved(estimates) |> batched_lead_times(now)
 
-    summarize_paced_batch(paced, batched_lead_times(paced, now), now)
+    summarize_paced_batch(paced, sample, now, estimates)
   end
 
   @doc """
   Summarizes already-paced `{subject, progress, goals, remaining}` tuples
   against one shared by-board `sample`, each re-pooled from its own goals'
   boards. The subject — a target or a program — lands under `:target`.
+
+  `estimates` holds stored forecast dates keyed by subject id
+  (`Kanban.Targets.ForecastEstimates`); a subject found there takes that date
+  as its estimate instead of the lead-time projection. It defaults to none.
   """
-  @spec summarize_paced_batch([paced()], %{pos_integer() => [number()]}, DateTime.t()) ::
-          [{subject_summary(), [Task.t()]}]
-  def summarize_paced_batch(paced, sample, now) do
+  @spec summarize_paced_batch(
+          [paced()],
+          %{pos_integer() => [number()]},
+          DateTime.t(),
+          ForecastEstimates.estimates()
+        ) :: [{subject_summary(), [Task.t()]}]
+  def summarize_paced_batch(paced, sample, now, estimates \\ %{}) do
     # Status and Estimation both read this one `now`: Status takes today and
     # the creation day in now's zone, Estimation the time of day, so they are
     # structurally unable to disagree. A future caller that reintroduces a
     # separately-supplied `today` reintroduces D123 with it.
-    Enum.map(paced, &summarize_paced(&1, sample, now))
+    Enum.map(paced, &summarize_paced(&1, sample, now, estimates))
   end
 
   @doc """
@@ -442,8 +471,8 @@ defmodule Kanban.Targets.Progress do
   # One summary from a paced triple plus the batch's shared by-board sample.
   # The single anchor `now` both paces the estimate and is what Status
   # derives against.
-  defp summarize_paced({target, progress, goals, remaining}, sample, now) do
-    estimate = estimate(remaining, goals, sample, now)
+  defp summarize_paced({target, progress, goals, remaining}, sample, now, estimates) do
+    estimate = estimate(remaining, Map.get(estimates, target.id), goals, sample, now)
 
     {summarize_progress(target, progress, now, estimate), goals}
   end
@@ -484,9 +513,13 @@ defmodule Kanban.Targets.Progress do
   # by-board sample is what makes the batched fetch observationally identical to
   # the per-target fetch it replaced; flattening the map across targets instead
   # (Map.values/1) would let one target's history pace another.
-  defp estimate(nil, _goals, _sample, _now), do: nil
+  #
+  # A current stored forecast date wins whenever there is work left; with no
+  # stored date the lead-time projection is the fallback, unchanged.
+  defp estimate(nil, _stored, _goals, _sample, _now), do: nil
+  defp estimate(_remaining, %Date{} = stored, _goals, _sample, _now), do: stored
 
-  defp estimate(remaining, goals, sample, now) do
+  defp estimate(remaining, nil, goals, sample, now) do
     goals
     |> board_ids()
     |> Enum.flat_map(&Map.get(sample, &1, []))

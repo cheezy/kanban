@@ -144,17 +144,34 @@ deletes its row.
 
 ## Feature flag
 
-Nothing on this page is behind a feature flag: the worker only writes stored
-rows, and no page reads them yet. A page that shows forecasts is an
-unreleased feature and goes behind a flag, as [Feature Flags](feature-flags.md)
-describes.
+Nothing on this page is behind a feature flag. Each target's and program's
+estimated completion date is its stored p85 date, and at-risk is derived from
+that same date, on every surface that shows an estimate.
+`Kanban.Targets.ForecastEstimates` reads the rows in one query per kind for a
+whole list, and a target or program with no stored row, a row with no p85
+date, or a stale row keeps the median lead-time estimate. Staleness is judged
+on the UTC date, since rows are computed on UTC days: a p85 date before
+yesterday (UTC) is stale, and one of yesterday (UTC), the last row before the
+next recompute, is shown as today (UTC), so the first sweep after midnight
+does not fall back and notify a slip that the recompute takes back an hour
+later. A `beyond_horizon` row whose p85 fell past the simulation
+horizon stores no p85 date, so it shows the lead-time estimate too; one where
+only p95 fell past keeps its p85 date and shows it.
 
 ## Backfilling throughput
 
-A new instance, or one restored from an older backup, has no rollup history,
-so every forecast reads `no_throughput` until the rollup has filled the
-sample window. Backfill it once from a remote console on a running node,
-such as `bin/kanban remote`:
+Backfill is automatic on deploy. A migration inserts the first backfill chunk
+straight into `oban_jobs` (Oban is not running during `bin/migrate`), the
+running nodes work through the chain of 30-day chunks, and the chunk that ends
+the chain enqueues a recompute of every active target and program, so stored
+forecasts reflect the full history minutes after a deploy. A database with no
+completed task gets no job. Until the recompute stores a row, a target or
+program keeps the median lead-time estimate.
+
+An instance restored from an older backup has no rollup history for the
+missing days, so every forecast reads `no_throughput` until the rollup has
+filled the sample window. Backfill it by hand from a remote console on a
+running node, such as `bin/kanban remote`:
 
 ```elixir
 # Every day from the earliest completion up to yesterday (UTC)
@@ -165,9 +182,9 @@ Kanban.Metrics.ThroughputRollupWorker.enqueue_backfill(~D[2026-11-30], ~D[2026-0
 ```
 
 The backfill runs as a chain of 30-day chunks on the `:maintenance` queue and
-returns as soon as the first chunk is enqueued. Once it finishes, the next
-hourly sweep recomputes every forecast from the full history; to see them
-sooner, run the sweep's fan-out yourself:
+returns as soon as the first chunk is enqueued. Once the last chunk runs, it
+enqueues a recompute of every forecast from the full history itself; to
+recompute them at any other time, run the sweep's fan-out yourself:
 
 ```elixir
 Kanban.Forecasts.Worker.enqueue_all_active()

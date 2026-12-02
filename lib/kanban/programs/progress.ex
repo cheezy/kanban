@@ -28,6 +28,15 @@ defmodule Kanban.Programs.Progress do
   programs and their member rows, and not at all when nothing is left to
   estimate.
 
+  ## Stored forecast estimate (W2982)
+
+  A program's estimate is its stored program forecast's p85 date and each
+  member row's is its stored target forecast's (`Kanban.Forecasts`), with the
+  lead-time estimate only as the fallback for one with no current stored date.
+  The stored rows are read once per kind for the whole list, and only the
+  programs and member targets without a stored date go into the lead-time
+  sample, which is skipped entirely when every one has one.
+
   ## Time
 
   This module never reads the clock. `now` (or, for the archive gate,
@@ -38,6 +47,7 @@ defmodule Kanban.Programs.Progress do
   alias Kanban.Programs.Program
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.ForecastEstimates
   alias Kanban.Targets.Status
 
   @typedoc """
@@ -72,6 +82,9 @@ defmodule Kanban.Programs.Progress do
   Each member target's goals are fetched once, and the lead-time sample once
   for the whole list. The member rows are the summaries
   `Kanban.Targets.list_targets_with_status/2` gives those targets.
+
+  Each estimate is the stored forecast's p85 date where one is current (see
+  the moduledoc's "Stored forecast estimate").
   """
   @spec summarize_programs(
           Scope.t() | nil,
@@ -80,15 +93,33 @@ defmodule Kanban.Programs.Progress do
         ) :: [program_progress()]
   def summarize_programs(scope, programs, now) do
     {program_paced, member_paced} = pace_programs(scope, programs)
+    members = List.flatten(member_paced)
+
+    program_estimates = ForecastEstimates.for_programs(program_paced, now)
+    target_estimates = ForecastEstimates.for_targets(members, now)
 
     sample =
-      Targets.Progress.batched_lead_times(program_paced ++ List.flatten(member_paced), now)
+      fallback_lead_times(
+        {program_paced, program_estimates},
+        {members, target_estimates},
+        now
+      )
 
     program_paced
-    |> summaries(sample, now)
+    |> summaries(sample, now, program_estimates)
     |> Enum.zip_with(member_paced, fn summary, members ->
-      %{summary: rekey(summary), targets: summaries(members, sample, now)}
+      %{summary: rekey(summary), targets: summaries(members, sample, now, target_estimates)}
     end)
+  end
+
+  # One lead-time query over the programs and member targets with no stored
+  # date.
+  defp fallback_lead_times({program_paced, program_estimates}, {members, target_estimates}, now) do
+    unresolved =
+      ForecastEstimates.unresolved(program_paced, program_estimates) ++
+        ForecastEstimates.unresolved(members, target_estimates)
+
+    Targets.Progress.batched_lead_times(unresolved, now)
   end
 
   @doc """
@@ -154,9 +185,9 @@ defmodule Kanban.Programs.Progress do
   defp pace_all(members), do: Enum.map(members, &Targets.Progress.pace/1)
 
   # Summaries only: the goals each summary is returned with are not needed.
-  defp summaries(paced, sample, now) do
+  defp summaries(paced, sample, now, estimates) do
     paced
-    |> Targets.Progress.summarize_paced_batch(sample, now)
+    |> Targets.Progress.summarize_paced_batch(sample, now, estimates)
     |> Enum.map(fn {summary, _goals} -> summary end)
   end
 

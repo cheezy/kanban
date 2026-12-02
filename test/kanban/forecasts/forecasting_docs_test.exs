@@ -76,5 +76,34 @@ defmodule Kanban.Forecasts.ForecastingDocsTest do
       [_, word] = Regex.run(~r/at most\s+(\w+) simulations run at once/, doc)
       assert @words[word] == depth
     end
+
+    # W2982: the estimate is the stored p85 date with a lead-time fallback, and
+    # the throughput backfill runs on deploy with the manual command kept.
+    test "describes the stored p85 estimate and its lead-time fallback", %{doc: doc} do
+      section = section!(doc, "Feature flag")
+
+      assert section =~ ~r/estimated completion date is its stored p85 date/
+      assert section =~ ~r/at-risk is derived from\s+that same date/
+      assert section =~ "Kanban.Targets.ForecastEstimates"
+      assert section =~ ~r/no stored row, a row with no p85\s+date, or a stale row/
+      assert section =~ ~r/`beyond_horizon` row/
+      assert section =~ ~r/median\s+lead-time estimate/
+    end
+
+    test "describes the backfill as automatic on deploy and keeps the manual command",
+         %{doc: doc} do
+      section = section!(doc, "Backfilling throughput")
+
+      assert section =~ "Backfill is automatic on deploy"
+      assert section =~ ~r/enqueues a recompute of every active target and program/
+      assert section =~ "Kanban.Metrics.ThroughputRollupWorker.enqueue_backfill()"
+      assert section =~ ~r/restored from an older backup/
+    end
+  end
+
+  # The body of the `## heading` section, up to the next `## ` heading.
+  defp section!(doc, heading) do
+    [_, body] = Regex.run(~r/^## #{Regex.escape(heading)}\n(.*?)(?=^## |\z)/ms, doc)
+    body
   end
 end

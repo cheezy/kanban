@@ -9,6 +9,7 @@ defmodule Kanban.TargetsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
@@ -2275,6 +2276,200 @@ defmodule Kanban.TargetsTest do
       assert {:error, :not_found} = Targets.assign_goal(scope, goal_fixture(other_column), target)
 
       refute_receive {:telemetry_event, @goal_assigned, _, _}
+    end
+  end
+
+  describe "stored forecast estimate (W2982)" do
+    # The lead-time query reads EXTRACT(EPOCH ...) over completed tasks; the
+    # forecast read selects from target_forecasts. Counting both pins the
+    # one-query-per-kind budget the acceptance criteria name.
+    @lead_time_sql "EXTRACT(EPOCH"
+    @target_forecast_sql "\"target_forecasts\""
+
+    test "list_targets_with_status/2 uses the stored p85 date as the estimate",
+         %{scope: scope, user: user, column: column} do
+      # History alone would project today + 2; the stored p85 wins.
+      completed_with_lead(column, 2)
+      target = target_with_remaining(scope, column, user, 1)
+      p85 = Date.add(@estimate_today, 9)
+      target_forecast_fixture(target, p85)
+
+      assert [summary] = Targets.list_targets_with_status(scope, @estimate_now)
+      assert summary.estimated_completion_date == p85
+      assert summary.status == :on_track
+
+      assert [with_goals] = Targets.list_targets_with_status_and_goals(scope, @estimate_now)
+      assert with_goals.estimated_completion_date == p85
+
+      assert %{summary: drill_down} = Targets.get_target_progress(scope, target.id, @estimate_now)
+      assert drill_down.estimated_completion_date == p85
+    end
+
+    test "a p85 date after the target date reads at_risk on every path",
+         %{scope: scope, user: user, column: column} do
+      target = target_with_remaining(scope, column, user, 1)
+      p85 = Date.add(target.target_date, 1)
+      target_forecast_fixture(target, p85)
+
+      assert [summary] = Targets.list_targets_with_status(scope, @estimate_now)
+      assert {summary.status, summary.estimated_completion_date} == {:at_risk, p85}
+
+      assert %{summary: drill_down} = Targets.get_target_progress(scope, target, @estimate_now)
+      assert {drill_down.status, drill_down.estimated_completion_date} == {:at_risk, p85}
+    end
+
+    test "without a stored forecast, the bounded lead-time estimate is unchanged",
+         %{scope: scope, user: user, column: column} do
+      for days <- [1, 2, 4], do: completed_with_lead(column, days)
+      _target = target_with_remaining(scope, column, user, 2)
+
+      read = fn -> Targets.list_targets_with_status(scope, @estimate_now) end
+
+      assert [summary] = read.()
+      assert summary.estimated_completion_date == Date.add(@estimate_today, 4)
+      assert count_matching(read, @lead_time_sql) == 1
+      assert count_matching(read, @target_forecast_sql) == 1
+    end
+
+    test "a batch with stored forecasts issues one forecast query and no lead-time query",
+         %{scope: scope, user: user, column: column} do
+      completed_with_lead(column, 2)
+
+      for n <- 1..3 do
+        scope
+        |> target_with_remaining(column, user, n)
+        |> target_forecast_fixture(Date.add(@estimate_today, n))
+      end
+
+      read = fn -> Targets.list_targets_with_status(scope, @estimate_now) end
+
+      assert read.() |> Enum.map(& &1.estimated_completion_date) |> Enum.sort(Date) ==
+               Enum.map(1..3, &Date.add(@estimate_today, &1))
+
+      assert count_matching(read, @target_forecast_sql) == 1
+      assert count_matching(read, @lead_time_sql) == 0
+    end
+
+    test "a viewer who cannot reach every member goal's board still gets the forecast estimate",
+         %{scope: scope, user: user, board: board, column: column} do
+      # The target pools a goal on a board the viewer cannot see; the stored
+      # date covers the whole target, while the counts stay the viewer's own.
+      hidden_column = user |> board_fixture() |> column_fixture()
+      target = target_with_remaining(scope, column, user, 1)
+      hidden_goal = goal_fixture(hidden_column)
+      for _ <- 1..4, do: task_fixture(hidden_column, %{parent_id: hidden_goal.id})
+      assert {:ok, _} = Targets.assign_goal(scope, hidden_goal, target)
+
+      viewer = user_fixture()
+      assert {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, user)
+
+      p85 = Date.add(@estimate_today, 12)
+      target_forecast_fixture(target, p85)
+
+      viewer_scope = Scope.for_user(viewer)
+      assert [summary] = Targets.list_targets_with_status(viewer_scope, @estimate_now)
+      assert summary.estimated_completion_date == p85
+      assert {summary.completed, summary.total} == {0, 1}
+    end
+
+    test "a target with no stored forecast row falls back to the lead-time estimate",
+         %{scope: scope, user: user, column: column} do
+      for days <- [1, 2, 4], do: completed_with_lead(column, days)
+      _no_row = target_with_remaining(scope, column, user, 2)
+      nil_dated = target_with_remaining(scope, column, user, 2)
+      target_forecast_fixture(nil_dated, nil)
+
+      read = fn -> Targets.list_targets_with_status(scope, @estimate_now) end
+
+      assert Enum.map(read.(), & &1.estimated_completion_date) ==
+               [Date.add(@estimate_today, 4), Date.add(@estimate_today, 4)]
+
+      # One forecast read, then one lead-time query for the two fallbacks.
+      assert count_matching(read, @target_forecast_sql) == 1
+      assert count_matching(read, @lead_time_sql) == 1
+    end
+
+    test "a beyond_horizon row with no p85 date shows the lead-time estimate",
+         %{scope: scope, user: user, column: column} do
+      for days <- [1, 2, 4], do: completed_with_lead(column, days)
+      beyond = target_with_remaining(scope, column, user, 2)
+
+      target_forecast_fixture(beyond, nil, %{
+        outcome: "beyond_horizon",
+        p50_date: Date.add(@estimate_today, 30)
+      })
+
+      assert [%{estimated_completion_date: estimate}] =
+               Targets.list_targets_with_status(scope, @estimate_now)
+
+      assert estimate == Date.add(@estimate_today, 4)
+    end
+
+    test "a stored p85 date before yesterday is stale and falls back to the lead-time estimate",
+         %{scope: scope, user: user, column: column} do
+      for days <- [1, 2, 4], do: completed_with_lead(column, days)
+      stale = target_with_remaining(scope, column, user, 2)
+      target_forecast_fixture(stale, Date.add(@estimate_today, -2))
+
+      read = fn -> Targets.list_targets_with_status(scope, @estimate_now) end
+
+      # Open work cannot finish in the past: the stale date would hide a slip.
+      assert [%{estimated_completion_date: estimate}] = read.()
+      assert estimate == Date.add(@estimate_today, 4)
+      assert count_matching(read, @lead_time_sql) == 1
+    end
+
+    test "yesterday's stored p85 date reads as today until the recompute, with no lead-time query",
+         %{scope: scope, user: user, column: column} do
+      for days <- [10, 20, 40], do: completed_with_lead(column, days)
+      target = target_with_remaining(scope, column, user, 2)
+      target_forecast_fixture(target, Date.add(@estimate_today, -1))
+
+      read = fn -> Targets.list_targets_with_status(scope, @estimate_now) end
+
+      # The lead-time estimate would land 20 days out; the last stored row is
+      # read as today instead, so the first sweep after midnight cannot flip
+      # the badge to a slip the recompute takes back an hour later.
+      assert [%{estimated_completion_date: estimate}] = read.()
+      assert estimate == @estimate_today
+      assert count_matching(read, @lead_time_sql) == 0
+    end
+
+    test "a complete target reads no stored date and runs no forecast query",
+         %{scope: scope, user: user, column: column} do
+      target = target_with_remaining(scope, column, user, 1)
+      target_forecast_fixture(target, Date.add(@estimate_today, 5))
+
+      from(t in Task, where: t.target_id == ^target.id)
+      |> Repo.update_all(set: [status: :completed])
+
+      read = fn -> Targets.list_targets_with_status(scope, @estimate_now) end
+
+      assert [%{status: :complete, estimated_completion_date: nil}] = read.()
+      assert count_matching(read, @target_forecast_sql) == 0
+    end
+  end
+
+  # Counts the Repo queries whose SQL contains `fragment` while `fun` runs.
+  # This module is not async, so a global handler sees only this test's reads.
+  defp count_matching(fun, fragment) do
+    ref = :counters.new(1, [])
+    handler_id = "targets-forecast-qc-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if String.contains?(metadata[:query] || "", fragment), do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+      :counters.get(ref, 1)
+    after
+      :telemetry.detach(handler_id)
     end
   end
 end

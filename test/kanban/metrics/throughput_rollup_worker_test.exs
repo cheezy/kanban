@@ -7,6 +7,7 @@ defmodule Kanban.Metrics.ThroughputRollupWorkerTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.Metrics.DailyThroughput
@@ -14,8 +15,9 @@ defmodule Kanban.Metrics.ThroughputRollupWorkerTest do
   alias Kanban.Repo
 
   setup do
-    board = board_fixture(user_fixture())
-    %{board: board, column: column_fixture(board)}
+    user = user_fixture()
+    board = board_fixture(user)
+    %{user: user, board: board, column: column_fixture(board)}
   end
 
   defp completed!(column, completed_at) do
@@ -102,6 +104,55 @@ defmodule Kanban.Metrics.ThroughputRollupWorkerTest do
 
       assert stored_days() == [{~D[2026-05-31], 1}, {~D[2026-06-01], 1}]
       refute_enqueued(worker: ThroughputRollupWorker, args: %{"to" => "2026-05-01"})
+    end
+
+    test "the chunk that ends a chain enqueues a forecast recompute for every active target",
+         ctx do
+      target = delivery_target_fixture(ctx.user)
+      completed!(ctx.column, ~U[2026-06-01 08:00:00Z])
+      completed!(ctx.column, ~U[2026-05-31 08:00:00Z])
+
+      assert :ok =
+               perform_job(ThroughputRollupWorker, %{"mode" => "backfill", "to" => "2026-06-30"})
+
+      refute_enqueued(worker: Kanban.Forecasts.Worker)
+
+      assert :ok =
+               perform_job(ThroughputRollupWorker, %{"mode" => "backfill", "to" => "2026-05-31"})
+
+      assert_enqueued(
+        worker: Kanban.Forecasts.Worker,
+        args: %{"kind" => "target", "id" => target.id}
+      )
+    end
+
+    test "insert_deploy_backfill/2 inserts the first chunk ending yesterday through the repo",
+         ctx do
+      completed!(ctx.column, ~U[2026-06-01 08:00:00Z])
+
+      assert {:ok, %Oban.Job{}} =
+               ThroughputRollupWorker.insert_deploy_backfill(Repo, ~D[2026-12-04])
+
+      assert_enqueued(
+        worker: ThroughputRollupWorker,
+        queue: :maintenance,
+        args: %{"mode" => "backfill", "to" => "2026-12-03"}
+      )
+    end
+
+    test "insert_deploy_backfill/2 skips a database with no completed task" do
+      assert ThroughputRollupWorker.insert_deploy_backfill(Repo, ~D[2026-12-04]) == :skipped
+      refute_enqueued(worker: ThroughputRollupWorker)
+    end
+
+    test "the deploy migration has run and calls insert_deploy_backfill/2" do
+      assert 20_261_204_000_000 in Ecto.Migrator.migrated_versions(Repo)
+
+      source =
+        File.read!("priv/repo/migrations/20261204000000_enqueue_throughput_backfill.exs")
+
+      assert source =~ "ThroughputRollupWorker.insert_deploy_backfill(repo())"
+      assert source =~ "def down, do: :ok"
     end
 
     test "a backfill with no completions enqueues nothing" do

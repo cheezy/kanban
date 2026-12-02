@@ -52,6 +52,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
@@ -231,6 +232,44 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
     end
   end
 
+  describe "cross-page forecast agreement with a stored forecast (W2982)" do
+    test "a stored p85 on the target date clears the lead-time slip on every path", ctx do
+      # The lead-time estimate alone would be Jul 27 and read :at_risk; the
+      # stored p85 of Jul 26 (today, on the target date) replaces it on every
+      # surface, badge and date.
+      target = slipping_target(ctx.user, ctx.doing, @slip_target_date)
+      target_forecast_fixture(target, ~D[2026-07-26])
+
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+        assert path.(ctx.scope, target, @slip_now) == :on_track
+      end
+
+      assert status_via_agents_target(ctx.scope, target, @slip_now) == :on_track
+
+      for path <- [
+            &estimate_via_boards/3,
+            &estimate_via_target_detail/3,
+            &estimate_via_agents_source/3
+          ] do
+        assert path.(ctx.scope, target, @slip_now) == ~D[2026-07-26]
+      end
+    end
+
+    test "a stored p85 after the target date reads :at_risk on every path", ctx do
+      # Non-vacuity control: with no slip from lead time (target date Jul 28,
+      # lead estimate Jul 27), only the stored Jul 29 can raise :at_risk.
+      target = slipping_target(ctx.user, ctx.doing, ~D[2026-07-28])
+      target_forecast_fixture(target, ~D[2026-07-29])
+
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+        assert path.(ctx.scope, target, @slip_now) == :at_risk
+      end
+
+      assert status_via_agents_target(ctx.scope, target, @slip_now) == :at_risk
+      assert estimate_via_boards(ctx.scope, target, @slip_now) == ~D[2026-07-29]
+    end
+  end
+
   # The three read paths, each fed the same explicit `today`. These mirror the
   # exact context calls the boards page, target-detail page, and agents band
   # make (see lib/kanban_web/live/{board_live/index,target_live/show,agents_live}.ex).
@@ -251,6 +290,12 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
   defp status_via_agents(scope, target, now) do
     rollup = DeliveryRollup.build(scope, now: now)
     Enum.find(rollup.targets, &(&1.target.id == target.id)).status
+  end
+
+  # The app's one-target read of the agents band (DeliveryRollup.build_target/3),
+  # which summarizes the target directly rather than through Kanban.Targets.
+  defp status_via_agents_target(scope, target, now) do
+    DeliveryRollup.build_target(scope, target, now: now).status
   end
 
   # The same three paths, read for their estimate rather than their status. The

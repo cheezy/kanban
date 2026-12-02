@@ -5,6 +5,7 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.ProgramsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
@@ -218,6 +219,61 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
       assert :ok = sweep(@missed_now)
       assert status_rows() == []
       assert watermark(target) == nil
+    end
+  end
+
+  describe "perform/1 with a stored forecast (W2982)" do
+    test "a stored p85 date after the target date notifies at_risk", ctx do
+      target = target_with_open_goal(ctx.owner, ctx.doing)
+      target_forecast_fixture(target, Date.add(@target_date, 3))
+
+      sweep(@on_track_now)
+
+      assert [%Notification{metadata: %{"status" => "at_risk"}}] = status_rows()
+      assert watermark(target) == "at_risk"
+    end
+
+    test "a stored p85 date on the target date records on_track silently", ctx do
+      target = target_with_open_goal(ctx.owner, ctx.doing)
+      target_forecast_fixture(target, @target_date)
+
+      sweep(@on_track_now)
+
+      assert status_rows() == []
+      assert watermark(target) == "on_track"
+    end
+
+    test "the first sweep after UTC midnight reads yesterday's row, not a lead-time slip", ctx do
+      target = target_with_open_goal(ctx.owner, ctx.doing)
+
+      # A 60-day lead-time sample projects the fallback past the target date.
+      ctx.doing
+      |> task_fixture()
+      |> Ecto.Changeset.change(
+        status: :completed,
+        completed_at: ~U[2026-06-01 12:00:00Z],
+        inserted_at: ~N[2026-04-02 12:00:00]
+      )
+      |> Repo.update!()
+
+      # The row was last computed yesterday (UTC) and the 00:17 sweep runs
+      # before the recompute it fans out.
+      yesterday = @on_track_now |> DateTime.to_date() |> Date.add(-1)
+      target_forecast_fixture(target, yesterday)
+
+      sweep(@on_track_now)
+
+      assert status_rows() == []
+      assert watermark(target) == "on_track"
+
+      # Control: with no stored row the same sweep falls back and notifies.
+      Kanban.Forecasts.TargetForecast
+      |> where(target_id: ^target.id)
+      |> Repo.delete_all()
+
+      sweep(@on_track_now)
+
+      assert [%Notification{metadata: %{"status" => "at_risk"}}] = status_rows()
     end
   end
 

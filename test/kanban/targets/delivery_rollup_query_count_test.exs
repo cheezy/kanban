@@ -20,6 +20,7 @@ defmodule Kanban.Targets.DeliveryRollupQueryCountTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
@@ -104,6 +105,23 @@ defmodule Kanban.Targets.DeliveryRollupQueryCountTest do
     end
 
     assert count_matching(fn -> DeliveryRollup.build(scope) end, "EXTRACT(EPOCH") == 1
+  end
+
+  test "stored dates are read once and the lead-time query is skipped",
+       %{scope: scope, doing: doing} do
+    # W2982. Every target has a stored p85 date, so the whole set reads one
+    # target_forecasts query and needs no lead-time sample.
+    for name <- ["T1", "T2", "T3"] do
+      target = delivery_target_fixture(scope.user, %{name: name})
+      goal = goal_on_target(doing, target)
+      agent_task(doing, %{created_by_agent: name, parent_id: goal.id})
+      target_forecast_fixture(target, Date.add(Date.utc_today(), 30))
+    end
+
+    build = fn -> DeliveryRollup.build(scope) end
+
+    assert count_matching(build, ~s("target_forecasts")) == 1
+    assert count_matching(build, "EXTRACT(EPOCH") == 0
   end
 
   test "no estimable target issues no lead-time query at all", %{scope: scope} do

@@ -16,6 +16,15 @@ defmodule Kanban.Notifications.TargetStatusWorker do
       slip notifies again;
     * an unchanged status does nothing, so re-running a sweep is harmless.
 
+  The estimate behind each status is the stored forecast's p85 date where one
+  is current (`Kanban.Targets.ForecastEstimates`), else the lead-time estimate.
+  `Kanban.Forecasts` computes that date over all of a target's or program's
+  member goals, including goals on boards the owner cannot see: one forecast
+  date per subject for every viewer, by product decision. So hidden goals can
+  move the estimate and the at-risk status, while the progress counts stay
+  the owner's own. A new or recomputed forecast can itself move a status, and
+  a move into `:at_risk` notifies like any other.
+
   Programs are swept the same way, after targets: each active program's
   owner has their programs' status derived through
   `Kanban.Programs.list_programs_with_status/2` under their own scope,

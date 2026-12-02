@@ -29,6 +29,19 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
   of empty future chunks. Bounded chunks keep any one job short, so none holds
   long locks on the tasks table. Start one with `enqueue_backfill/1`.
 
+  The chunk that ends a chain, the one that enqueues no next chunk, then
+  enqueues a forecast recompute for every active target and program through
+  `Kanban.Forecasts.Worker.enqueue_all_active/0`, the hourly sweep's own
+  fan-out, so stored forecasts reflect the rebuilt history minutes after the
+  chain ends rather than at the next sweep. A weekly resync chain ends the same
+  way. A failure in that enqueue is logged and never fails the chunk.
+
+  ## Backfill on deploy
+
+  A deploy migration inserts the first chunk with `insert_deploy_backfill/2`,
+  straight into `oban_jobs` because Oban is not running during `bin/migrate`.
+  The running nodes pick it up, so no manual step is needed after a deploy.
+
   Args with any other `"mode"`, a `"to"` without a mode, or a backfill
   without a valid `"to"` or `"floor"`, are cancelled rather than run as
   something else.
@@ -43,7 +56,10 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
   # or restarted with enqueue_backfill/1.
   use Oban.Worker, queue: :maintenance, max_attempts: 1
 
+  alias Kanban.Forecasts
   alias Kanban.Metrics.Throughput
+
+  require Logger
 
   @nightly_days 3
   @resync_days 90
@@ -98,15 +114,42 @@ defmodule Kanban.Metrics.ThroughputRollupWorker do
     |> Oban.insert()
   end
 
+  @doc """
+  Inserts the first backfill chunk, ending yesterday (the day before `today`,
+  UTC), through `repo` rather than `Oban.insert/1`, for a migration to call
+  while Oban is not running. Returns `:skipped` without inserting when no task
+  has ever been completed, since there is nothing to backfill (a fresh or test
+  database).
+  """
+  @spec insert_deploy_backfill(module(), Date.t()) ::
+          {:ok, Oban.Job.t()} | {:error, Ecto.Changeset.t()} | :skipped
+  def insert_deploy_backfill(repo, %Date{} = today \\ Date.utc_today()) do
+    case Throughput.earliest_completion_day() do
+      nil -> :skipped
+      _day -> today |> Date.add(-1) |> backfill_args(nil) |> new() |> repo.insert()
+    end
+  end
+
   defp backfill_chunk(to, floor) do
     from = Date.add(to, -(@chunk_days - 1))
     {:ok, _written} = Throughput.refresh_days(from, to)
 
     if more_to_backfill?(Throughput.earliest_completion_day(), from, floor) do
       {:ok, _job} = enqueue_backfill(Date.add(from, -1), floor)
+    else
+      enqueue_forecasts()
     end
 
     :ok
+  end
+
+  # The chain is done: recompute every forecast from the rebuilt history now.
+  defp enqueue_forecasts do
+    Forecasts.Worker.enqueue_all_active()
+  rescue
+    exception ->
+      Logger.warning("backfill forecast enqueue failed: #{inspect(exception.__struct__)}")
+      0
   end
 
   defp more_to_backfill?(nil, _from, _floor), do: false

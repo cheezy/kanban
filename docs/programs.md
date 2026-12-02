@@ -60,6 +60,16 @@ if they were one big target:
 - There is **no estimate** when every goal is complete, when nothing is left
   to do, or when those boards have no tasks completed in the last 90 days to
   learn from.
+- When a stored throughput forecast exists, the estimate is instead the
+  stored program forecast's 85th-percentile (p85) date, and each member
+  target row shows its own stored target forecast's p85 date. The status
+  reads at risk when that same date is after the target date. A program or
+  target with no stored forecast date, or a stale one from before yesterday
+  (UTC), falls back to the median lead-time estimate above. Every viewer who can
+  see the program and has remaining work in view gets the same forecast date;
+  the progress counts stay the viewer's own, so a viewer whose visible goals
+  are all done sees no estimate.
+  See [Forecasting](forecasting.md).
 
 Only goals on boards you can access are counted, so two people can see
 different numbers for the same program. Archiving uses the owner's numbers.

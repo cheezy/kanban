@@ -10,6 +10,7 @@ defmodule Kanban.ProgramsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.ProgramsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
@@ -769,6 +770,92 @@ defmodule Kanban.ProgramsTest do
       {:error, :not_authorized} = Programs.create_program(nil, %{})
 
       refute_receive {:telemetry_event, _, _, _}
+    end
+  end
+
+  describe "stored forecast estimate (W2982)" do
+    @forecast_now ~U[2026-07-07 00:00:00Z]
+    @forecast_today ~D[2026-07-07]
+
+    # A program member target with one goal holding `remaining` open children.
+    defp estimable_member(owner, program, column, remaining) do
+      target = delivery_target_fixture(owner)
+      goal = task_fixture(column, %{type: :goal})
+      goal |> Ecto.Changeset.change(target_id: target.id) |> Repo.update!()
+      for _ <- 1..remaining, do: task_fixture(column, %{parent_id: goal.id})
+      put_member(target, program)
+    end
+
+    test "program summaries use the stored program p85 date", ctx do
+      program = program_fixture(ctx.user, %{target_date: ~D[2026-07-20]})
+      target = estimable_member(ctx.user, program, ctx.column, 2)
+
+      program_p85 = Date.add(@forecast_today, 21)
+      target_p85 = Date.add(@forecast_today, 8)
+      program_forecast_fixture(program, program_p85)
+      target_forecast_fixture(target, target_p85)
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @forecast_now)
+      assert summary.estimated_completion_date == program_p85
+      # The p85 date is after the program's target date, so the badge agrees.
+      assert summary.status == :at_risk
+
+      assert %{summary: detail, targets: [row]} =
+               Programs.get_program_progress(ctx.scope, program, @forecast_now)
+
+      assert detail.estimated_completion_date == program_p85
+      assert row.estimated_completion_date == target_p85
+    end
+
+    test "programs with stored forecasts read one row query per kind and no lead-time query",
+         ctx do
+      for n <- 1..2 do
+        program = program_fixture(ctx.user)
+        target = estimable_member(ctx.user, program, ctx.column, n)
+        program_forecast_fixture(program, Date.add(@forecast_today, n))
+        target_forecast_fixture(target, Date.add(@forecast_today, n))
+      end
+
+      read = fn -> Programs.list_programs_with_status(ctx.scope, @forecast_now) end
+
+      assert program_query_count(read, "\"program_forecasts\"") == 1
+      assert program_query_count(read, "\"target_forecasts\"") == 1
+      assert program_query_count(read, "EXTRACT(EPOCH") == 0
+    end
+
+    test "a program with no stored row falls back to the lead-time estimate", ctx do
+      program = program_fixture(ctx.user)
+      estimable_member(ctx.user, program, ctx.column, 1)
+
+      read = fn -> Programs.list_programs_with_status(ctx.scope, @forecast_now) end
+
+      # No history in the window, so the fallback estimate is nil, and the
+      # fallback still issues its one lead-time query.
+      assert [%{estimated_completion_date: nil}] = read.()
+      assert program_query_count(read, "EXTRACT(EPOCH") == 1
+    end
+  end
+
+  # Counts the Repo queries whose SQL contains `fragment` while `fun` runs.
+  # This module is not async, so a global handler sees only this test's reads.
+  defp program_query_count(fun, fragment) do
+    ref = :counters.new(1, [])
+    handler_id = "programs-forecast-qc-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if String.contains?(metadata[:query] || "", fragment), do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+      :counters.get(ref, 1)
+    after
+      :telemetry.detach(handler_id)
     end
   end
 end

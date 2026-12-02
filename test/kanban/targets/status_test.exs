@@ -277,6 +277,28 @@ defmodule Kanban.Targets.StatusTest do
       assert Status.derive(ctx.target, ctx.goals, ctx.today, ~D[2026-01-05]) == :on_track
     end
 
+    # With a stored forecast the estimate is its p85 date; Status
+    # receives it exactly as it receives a lead-time estimate (W2982).
+    test "derive/4 reads at_risk when the forecast estimate is after the target date", ctx do
+      p85 = ~D[2026-01-14]
+
+      assert Status.derive(ctx.target, ctx.goals, ctx.today, p85) == :at_risk
+      assert Status.slipped?(p85, ctx.target.target_date)
+    end
+
+    test "a forecast estimate exactly on the target date is not a slip", ctx do
+      p85 = ctx.target.target_date
+
+      assert Status.derive(ctx.target, ctx.goals, ctx.today, p85) == :on_track
+      refute Status.slipped?(p85, ctx.target.target_date)
+    end
+
+    test "a forecast estimate behind today is not a slip", ctx do
+      # ForecastEstimates drops a stored date before today as stale, so none
+      # reaches Status; Status itself still never reads one as a slip.
+      assert Status.derive(ctx.target, ctx.goals, ctx.today, ~D[2026-01-04]) == :on_track
+    end
+
     test "nil estimate reproduces the no-estimate result (non-lagging)", ctx do
       # The back-compat contract itself: the 4-arity nil form and the 3-arity
       # form must agree, not merely both happen to be :on_track.

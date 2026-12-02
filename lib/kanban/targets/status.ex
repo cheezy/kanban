@@ -115,9 +115,18 @@ defmodule Kanban.Targets.Status do
       batched sample (see the "Estimated completion" and "Batched lead-time
       sample" sections of `Kanban.Targets.Progress`). The archive gate is the
       one caller that passes `nil`, deliberately — it reads only `:complete`.
-    * Because an estimate is always `today + n` for `n >= 0`, a slip can only
-      be observed while `today <= target_date` — that is, on a target that is
-      not already `:missed`. No extra guard is needed for that.
+    * Where a current stored forecast exists, the estimate is its p85 date
+      (`Kanban.Targets.ForecastEstimates`), chosen in `Kanban.Targets.Progress`;
+      this module only ever receives the date, so the same strict `:gt` test
+      applies to it and the badge agrees with the date shown.
+    * A lead-time estimate is always `today + n` for `n >= 0`, so its slip can
+      only be observed while `today <= target_date` — that is, on a target
+      that is not already `:missed`. A stored forecast date is never behind
+      `now`'s UTC date: `Kanban.Targets.ForecastEstimates` drops an older one as
+      stale and reads yesterday's (UTC) as today (UTC). For a viewer ahead of
+      UTC that date can be a day behind their own `today`, which is still on or
+      before any target date that is not `:missed`, so it never reads as a
+      slip. No extra guard is needed for either.
 
   ## Edge cases
 
