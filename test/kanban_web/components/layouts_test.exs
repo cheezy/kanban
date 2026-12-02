@@ -21,23 +21,42 @@ defmodule KanbanWeb.LayoutsTest do
   defp scope_for(user), do: Scope.for_user(user)
 
   describe "flash_group/1 — reconnect notice" do
-    test "the server-error notice is a wait notice, not an error, and stays up" do
+    defp flash_group_doc do
       assigns = %{}
 
-      doc =
-        ~H"""
-        <Layouts.flash_group flash={%{}} />
-        """
-        |> rendered_to_string()
-        |> LazyHTML.from_fragment()
+      ~H"""
+      <Layouts.flash_group flash={%{}} />
+      """
+      |> rendered_to_string()
+      |> LazyHTML.from_fragment()
+    end
 
-      notice = LazyHTML.query(doc, "#server-error")
-      html = LazyHTML.to_html(notice)
+    test "the reconnect notice is a wait notice, not an error, and stays up" do
+      html = flash_group_doc() |> LazyHTML.query("#reconnect-notice") |> LazyHTML.to_html()
 
       assert html =~ "Please wait while we re-connect"
-      refute html =~ "Something went wrong"
       assert html =~ "background: var(--flash-info-bg)"
       refute html =~ "phx-hook"
+    end
+
+    test "one notice covers both a lost network and a refused reconnect" do
+      html = flash_group_doc() |> LazyHTML.query("#reconnect-notice") |> LazyHTML.to_html()
+
+      assert html =~ ".phx-client-error #reconnect-notice"
+      assert html =~ ".phx-server-error #reconnect-notice"
+    end
+
+    test "there is no second connection notice to stack behind it" do
+      doc = flash_group_doc()
+      html = LazyHTML.to_html(doc)
+
+      assert Enum.count(doc |> LazyHTML.query("[phx-disconnected]")) == 1
+      assert doc |> LazyHTML.query("#client-error") |> Enum.empty?()
+      assert doc |> LazyHTML.query("#server-error") |> Enum.empty?()
+      refute html =~ "We can&#39;t find the internet"
+      refute html =~ "We can't find the internet"
+      refute html =~ "Something went wrong"
+      refute html =~ "Attempting to reconnect"
     end
   end
 

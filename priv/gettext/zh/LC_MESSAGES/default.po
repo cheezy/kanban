@@ -20,16 +20,6 @@ msgstr ""
 msgid "Actions"
 msgstr "操作"
 
-#: lib/kanban_web/components/layouts.ex
-#, elixir-autogen, elixir-format
-msgid "Attempting to reconnect"
-msgstr "正在尝试重新连接"
-
-#: lib/kanban_web/components/layouts.ex
-#, elixir-autogen, elixir-format
-msgid "We can't find the internet"
-msgstr "无法连接到互联网"
-
 #: lib/kanban_web/components/core_components.ex
 #, elixir-autogen, elixir-format
 msgid "close"

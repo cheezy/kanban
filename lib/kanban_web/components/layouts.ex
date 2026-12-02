@@ -214,27 +214,22 @@ defmodule KanbanWeb.Layouts do
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
 
+      <%!-- One notice for every lost connection: the browser losing the
+            network (phx-client-error) or the server turning down a reconnect
+            (phx-server-error), usually just after the tab or computer wakes.
+            LiveView keeps retrying either way, so it reads as a wait notice
+            (info, not auto-dismissed) rather than an error. Both cases can
+            happen together, so they share this one element; two notices
+            would stack in the same spot. --%>
       <.flash
-        id="client-error"
-        kind={:error}
-        title={gettext("We can't find the internet")}
-        phx-disconnected={show(".phx-client-error #client-error") |> JS.remove_attribute("hidden")}
-        phx-connected={hide("#client-error") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        {gettext("Attempting to reconnect")}
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
-      </.flash>
-
-      <%!-- The server turned down a reconnect, usually just after the tab or
-            computer wakes; LiveView keeps retrying, so this reads as a wait
-            notice (info, not auto-dismissed) rather than an error. --%>
-      <.flash
-        id="server-error"
+        id="reconnect-notice"
         kind={:info}
         auto_dismiss={false}
-        phx-disconnected={show(".phx-server-error #server-error") |> JS.remove_attribute("hidden")}
-        phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
+        phx-disconnected={
+          show(".phx-client-error #reconnect-notice, .phx-server-error #reconnect-notice")
+          |> JS.remove_attribute("hidden")
+        }
+        phx-connected={hide("#reconnect-notice") |> JS.set_attribute({"hidden", ""})}
         hidden
       >
         {gettext("Please wait while we re-connect")}
