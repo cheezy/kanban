@@ -159,12 +159,15 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # daily at 04:11 UTC, the attachment blob cleanup every 15 minutes
 # (Kanban.Attachments.BlobCleanupWorker, W2509), the audit stream sweep every
 # minute (Kanban.AuditStream.Scheduler, W2711), the audit stream attempt
-# prune hourly at minute 29 (Kanban.AuditStream.AttemptPruneWorker, W2711)
+# prune hourly at minute 29 (Kanban.AuditStream.AttemptPruneWorker, W2711),
 # the expired approval challenge purge daily at 03:53 UTC
-# (Kanban.Reviews.ApprovalChallengePurgeWorker, W2754) and the expired
+# (Kanban.Reviews.ApprovalChallengePurgeWorker, W2754), the expired
 # device nonce sweep hourly at minute 37 (Kanban.Devices.NonceSweepWorker,
-# W2755) and the quiet-hours summary push every 15 minutes
-# (Kanban.Push.SummaryWorker, W2772).
+# W2755), the quiet-hours summary push every 15 minutes
+# (Kanban.Push.SummaryWorker, W2772) and the per-board throughput
+# rollup refresh daily at 00:19 UTC, with its 90-day resync every Sunday at
+# 00:41 UTC (Kanban.Metrics.ThroughputRollupWorker, W2978), which also runs
+# its backfill chunks on `:maintenance`.
 config :kanban, Oban,
   repo: Kanban.Repo,
   engine: Oban.Engines.Basic,
@@ -202,7 +205,9 @@ config :kanban, Oban,
        {"29 * * * *", Kanban.AuditStream.AttemptPruneWorker},
        {"53 3 * * *", Kanban.Reviews.ApprovalChallengePurgeWorker},
        {"37 * * * *", Kanban.Devices.NonceSweepWorker},
-       {"*/15 * * * *", Kanban.Push.SummaryWorker}
+       {"*/15 * * * *", Kanban.Push.SummaryWorker},
+       {"19 0 * * *", Kanban.Metrics.ThroughputRollupWorker},
+       {"41 0 * * 0", Kanban.Metrics.ThroughputRollupWorker, args: %{"mode" => "resync"}}
      ]}
   ]
 
