@@ -11,15 +11,28 @@ defmodule Kanban.Programs.ProgramsMigrationTest do
   @migration "priv/repo/migrations/20261127120000_create_programs.exs"
   @version 20_261_127_120_000
 
+  # program_forecasts references programs, so the later forecasts migration is
+  # rolled down first and back up last, as the migrator would order them.
+  @forecasts_migration "priv/repo/migrations/20261203000100_create_target_and_program_forecasts.exs"
+  @forecasts_version 20_261_203_000_100
+
   setup_all do
     [{migration, _}] = Code.require_file(@migration)
-    %{migration: migration}
+    [{forecasts, _}] = Code.require_file(@forecasts_migration)
+    %{migration: migration, forecasts: forecasts}
   end
 
   test "migration up and down in MIX_ENV=test leaves the schema consistent", %{
-    migration: migration
+    migration: migration,
+    forecasts: forecasts
   } do
     assert schema_present?()
+
+    assert :ok =
+             Ecto.Migrator.down(Repo, @forecasts_version, forecasts,
+               log: false,
+               migration_lock: false
+             )
 
     # migration_lock: false because the migrator runs in a Task that shares the
     # sandbox connection; holding the schema_migrations lock on that same
@@ -32,7 +45,14 @@ defmodule Kanban.Programs.ProgramsMigrationTest do
 
     assert :ok = Ecto.Migrator.up(Repo, @version, migration, log: false, migration_lock: false)
 
+    assert :ok =
+             Ecto.Migrator.up(Repo, @forecasts_version, forecasts,
+               log: false,
+               migration_lock: false
+             )
+
     assert schema_present?()
+    assert table_exists?("program_forecasts")
   end
 
   defp schema_present? do

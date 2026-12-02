@@ -102,10 +102,27 @@ defmodule Kanban.Programs.Progress do
   @spec derive_program_status(Scope.t() | nil, Program.t(), [DeliveryTarget.t()], Date.t()) ::
           Status.status()
   def derive_program_status(scope, %Program{} = program, members, %Date{} = today) do
-    {_program, fetched} = fetch_members(scope, {program, members})
-    {_program, progress, _goals, _remaining} = pool(program, fetched)
+    {_program, progress, _goals, _remaining} = pooled_paced(scope, program, members)
 
     Status.derive(program, progress, today)
+  end
+
+  @doc """
+  `program`'s pooled paced tuple `{program, progress, goals, remaining}`: every
+  member target's goal progress and goals concatenated, with the remaining
+  child-task count to pace (`nil` when nothing is left), exactly as
+  `summarize_programs/3` pools them. One member-goal read per member target.
+
+  `Kanban.Forecasts` reads it with a `nil` scope to forecast the whole
+  program. A board shared by two member targets appears in `goals` once per
+  goal, so callers that want distinct boards must de-duplicate.
+  """
+  @spec pooled_paced(Scope.t() | nil, Program.t(), [DeliveryTarget.t()]) ::
+          Targets.Progress.paced()
+  def pooled_paced(scope, %Program{} = program, members) do
+    {_program, fetched} = fetch_members(scope, {program, members})
+
+    pool(program, fetched)
   end
 
   # Each program's pooled paced tuple, and its member targets' own.

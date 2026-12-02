@@ -1,0 +1,212 @@
+defmodule Kanban.Forecasts do
+  @moduledoc """
+  Stored Monte Carlo completion forecasts for delivery targets and programs.
+
+  Forecasting is kept off the request path: `recompute_target/2` and
+  `recompute_program/2` simulate one subject's forecast with
+  `Kanban.Targets.MonteCarlo` and upsert it into `target_forecasts` or
+  `program_forecasts`, and readers fetch the stored rows in one query with
+  `list_target_forecasts/1` or `list_program_forecasts/1`. Nothing here
+  schedules a recompute; callers decide when.
+
+  ## What is forecast
+
+  The remaining work and its boards come from the same assembly the current
+  estimate uses: `Kanban.Targets.Progress.member_goal_progress/2` and
+  `Kanban.Targets.Progress.pace/1` for a target, and
+  `Kanban.Programs.Progress.pooled_paced/3` for a program, which pools every
+  member target's goals. The sample is the daily completed counts of the
+  distinct boards backing those goals, from
+  `Kanban.Metrics.Throughput.daily_counts_by_board/3`, summed across boards
+  day by day over the #{Kanban.Forecasts.Compute.sample_days()} complete UTC
+  days ending yesterday. A board shared by two member targets of a program is
+  counted once per day.
+
+  ## Scope
+
+  Every read here is unscoped (`nil` scope): a forecast is computed once per
+  target or program over all of its member goals, and every viewer who can see
+  the subject sees the same stored row. The rows are aggregate dates and counts
+  only — no titles, no task data. **The read path must still decide who may see
+  a target or program before it shows its forecast;** never expose
+  `list_target_forecasts/1` or `list_program_forecasts/1` output without that
+  gate.
+
+  ## Time
+
+  This module never reads the clock. `now` is injected, shifted to UTC, and is
+  both the day the simulation starts on and the stored `computed_at`.
+
+  ## Telemetry
+
+  Every recompute that stores a row emits
+  `[:kanban, :target, :forecast_computed]` with the target and program ids
+  and the outcome only — never a name. A recompute that deletes a row (the
+  subject is missing or archived) emits nothing.
+  """
+
+  import Ecto.Query, warn: false
+
+  alias Kanban.Forecasts.Compute
+  alias Kanban.Forecasts.ProgramForecast
+  alias Kanban.Forecasts.TargetForecast
+  alias Kanban.Metrics.Throughput
+  alias Kanban.Programs
+  alias Kanban.Programs.Program
+  alias Kanban.Repo
+  alias Kanban.Targets
+  alias Kanban.Targets.DeliveryTarget
+
+  @event [:kanban, :target, :forecast_computed]
+
+  @doc """
+  Recomputes and stores the forecast of the delivery target with `id` as of
+  `now`.
+
+  Returns `{:ok, forecast}`, or `:ok` after deleting any stored row when the
+  target is missing or archived. Returns `{:error, changeset}` when the upsert
+  is refused, such as when the target is deleted between the read and the
+  insert; a later recompute then finds it missing.
+  """
+  @spec recompute_target(pos_integer(), DateTime.t()) ::
+          {:ok, TargetForecast.t()} | :ok | {:error, Ecto.Changeset.t()}
+  def recompute_target(id, %DateTime{} = now) do
+    case Repo.get(DeliveryTarget, id) do
+      %DeliveryTarget{archived_at: nil} = target ->
+        {progress, goals} = Targets.Progress.member_goal_progress(nil, target)
+        paced = Targets.Progress.pace({target, progress, goals})
+
+        store(%TargetForecast{target_id: target.id}, paced, ids(target), now)
+
+      _missing_or_archived ->
+        delete_row(TargetForecast, :target_id, id)
+    end
+  end
+
+  @doc """
+  Recomputes and stores the forecast of the program with `id` as of `now`,
+  from the pooled goals and boards of every member target.
+
+  Returns `{:ok, forecast}`, or `:ok` after deleting any stored row when the
+  program is missing or archived. Returns `{:error, changeset}` when the
+  upsert is refused, as `recompute_target/2` does.
+  """
+  @spec recompute_program(pos_integer(), DateTime.t()) ::
+          {:ok, ProgramForecast.t()} | :ok | {:error, Ecto.Changeset.t()}
+  def recompute_program(id, %DateTime{} = now) do
+    case Repo.get(Program, id) do
+      %Program{archived_at: nil} = program ->
+        members = Programs.list_member_targets(nil, program)
+        paced = Programs.Progress.pooled_paced(nil, program, members)
+
+        store(%ProgramForecast{program_id: program.id}, paced, ids(program), now)
+
+      _missing_or_archived ->
+        delete_row(ProgramForecast, :program_id, id)
+    end
+  end
+
+  @doc """
+  The stored forecasts of the targets in `target_ids`, keyed by target id, in
+  one query. Targets with no stored row are absent. An empty list returns
+  `%{}` without a query. Unscoped: gate visibility before showing them.
+  """
+  @spec list_target_forecasts([pos_integer()]) :: %{pos_integer() => TargetForecast.t()}
+  def list_target_forecasts(target_ids), do: list_rows(TargetForecast, :target_id, target_ids)
+
+  @doc """
+  The stored forecasts of the programs in `program_ids`, keyed by program id,
+  in one query. Programs with no stored row are absent. An empty list returns
+  `%{}` without a query. Unscoped: gate visibility before showing them.
+  """
+  @spec list_program_forecasts([pos_integer()]) :: %{pos_integer() => ProgramForecast.t()}
+  def list_program_forecasts(program_ids),
+    do: list_rows(ProgramForecast, :program_id, program_ids)
+
+  defp list_rows(_schema, _key, []), do: %{}
+
+  defp list_rows(schema, key, ids) when is_list(ids) do
+    from(f in schema, where: field(f, ^key) in ^ids)
+    |> Repo.all()
+    |> Map.new(&{Map.fetch!(&1, key), &1})
+  end
+
+  defp store(row, {_subject, _progress, goals, remaining}, {kind, id, metadata}, now) do
+    started = System.monotonic_time()
+    now = DateTime.shift_zone!(now, "Etc/UTC")
+    seed = Compute.seed(kind, id, now)
+
+    attrs = Compute.attrs(remaining, sample(remaining, goals, now), now, seed)
+
+    with {:ok, forecast} <- upsert(row, attrs) do
+      emit(forecast, metadata, started)
+      {:ok, forecast}
+    end
+  end
+
+  # No rollup read when there is nothing to forecast.
+  defp sample(nil, _goals, _now), do: []
+
+  defp sample(_remaining, goals, now) do
+    {from, to} = Compute.window(now)
+
+    goals
+    |> board_ids()
+    |> Throughput.daily_counts_by_board(from, to)
+    |> Compute.sum_daily()
+  end
+
+  # The distinct boards backing the goals, the same derivation
+  # Kanban.Targets.Progress paces its estimate from. `:column` is preloaded by
+  # member_goal_progress/2, so this costs no query. A board shared by two
+  # member targets is counted once per day because daily_counts_by_board/3
+  # returns one list per board id; de-duplicating here only keeps repeated
+  # ids out of the query parameters.
+  defp board_ids(goals), do: goals |> Enum.map(& &1.column.board_id) |> Enum.uniq()
+
+  defp upsert(%TargetForecast{} = row, attrs),
+    do: do_upsert(row, attrs, TargetForecast, :target_id)
+
+  defp upsert(%ProgramForecast{} = row, attrs),
+    do: do_upsert(row, attrs, ProgramForecast, :program_id)
+
+  defp do_upsert(row, attrs, schema, conflict_target) do
+    row
+    |> schema.changeset(attrs)
+    |> Repo.insert(
+      on_conflict: {:replace_all_except, [:id, :inserted_at]},
+      conflict_target: conflict_target,
+      returning: true
+    )
+  end
+
+  defp delete_row(schema, key, id) do
+    from(f in schema, where: field(f, ^key) == ^id) |> Repo.delete_all()
+    :ok
+  end
+
+  defp ids(%DeliveryTarget{id: id, program_id: program_id}),
+    do: {:target, id, %{target_id: id, program_id: program_id}}
+
+  defp ids(%Program{id: id}), do: {:program, id, %{target_id: nil, program_id: id}}
+
+  defp emit(forecast, metadata, started) do
+    duration_ms =
+      System.convert_time_unit(System.monotonic_time() - started, :native, :millisecond)
+
+    Kanban.Telemetry.emit(
+      @event,
+      %{count: 1, duration_ms: duration_ms, trials: forecast.trials || 0},
+      %{
+        target_id: metadata.target_id,
+        program_id: metadata.program_id,
+        outcome: outcome_atom(forecast.outcome)
+      }
+    )
+  end
+
+  defp outcome_atom("forecast"), do: :forecast
+  defp outcome_atom("beyond_horizon"), do: :beyond_horizon
+  defp outcome_atom("nothing_remaining"), do: :nothing_remaining
+  defp outcome_atom("no_throughput"), do: :no_throughput
+end

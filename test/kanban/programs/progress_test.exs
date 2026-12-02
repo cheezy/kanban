@@ -296,6 +296,27 @@ defmodule Kanban.Programs.ProgressTest do
     end
   end
 
+  describe "pooled_paced/3" do
+    test "pools every member target's goals and paces the pooled remaining work", ctx do
+      program = program_fixture(ctx.user)
+      first = member(ctx.user, program, ctx.column, [goal_children(2, 1)])
+      second = member(ctx.user, program, ctx.second_column, [goal_children(3, 0)])
+
+      assert {^program, progress, goals, 4} =
+               Progress.pooled_paced(ctx.scope, program, [first, second])
+
+      assert length(progress) == 2
+      assert goals |> Enum.map(& &1.target_id) |> Enum.sort() == Enum.sort([first.id, second.id])
+
+      done = member(ctx.user, program, ctx.column, [goal_children(1, 1, :completed)])
+
+      assert {^program, _progress, _goals, nil} =
+               Progress.pooled_paced(ctx.scope, program, [done])
+
+      assert {^program, [], [], nil} = Progress.pooled_paced(ctx.scope, program, [])
+    end
+  end
+
   # A goal spec: `total` children, `completed` of them completed, and the
   # goal's own status.
   defp goal_children(total, completed, status \\ :in_progress),

@@ -1942,6 +1942,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :target, :goal_assigned]` | event | `count` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | A goal was attached to a target. board_id is the goal's board; assigning the target a goal already has emits nothing. |
 | `[:kanban, :target, :goal_unassigned]` | event | `count` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | A goal was detached from its target. target_id is the target it left; a goal with no target emits nothing. |
 | `[:kanban, :target, :status_changed]` | event | `count` | `target_id`, `from_status`, `to_status` | The status sweep recorded a new delivery status for a target. from_status is nil on the first observation; both are :on_track, :at_risk, :missed or :complete. |
+| `[:kanban, :target, :forecast_computed]` | event | `count`, `duration_ms`, `trials` | `target_id`, `program_id`, `outcome` | Kanban.Forecasts stored a target's or program's Monte Carlo forecast. A target's forecast carries its target_id and its program_id (nil when in no program); a program's carries program_id and a nil target_id. outcome is :forecast, :beyond_horizon, :nothing_remaining or :no_throughput; trials is 0 when nothing was simulated. Deleting the row of a missing or archived subject emits nothing. |
 
 ### Domain `task`
 

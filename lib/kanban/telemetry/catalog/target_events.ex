@@ -4,7 +4,9 @@ defmodule Kanban.Telemetry.Catalog.TargetEvents do
 
   They are emitted by `Kanban.Targets.TargetTelemetry` and
   `Kanban.Programs.ProgramTelemetry` once the change they report has been
-  saved, so a refused, invalid or no-op change emits nothing.
+  saved, so a refused, invalid or no-op change emits nothing. The one
+  exception is `forecast_computed`, emitted by `Kanban.Forecasts` each time
+  it stores a recomputed forecast.
   `status_changed` fires only when the stored status watermark actually
   changes, never on every hourly sweep.
 
@@ -144,6 +146,18 @@ defmodule Kanban.Telemetry.Catalog.TargetEvents do
         "A target left a program: its program's owner removed it, or its own owner took it out. actor_user_id is whoever removed it; program_id is the program it left; a target in no program emits nothing.",
       legacy: false,
       metrics: [counter: :count],
+      persist: false
+    },
+    %{
+      name: [:kanban, :target, :forecast_computed],
+      kind: :event,
+      domain: :target,
+      measurements: [:count, :duration_ms, :trials],
+      metadata: [:target_id, :program_id, :outcome],
+      description:
+        "Kanban.Forecasts stored a target's or program's Monte Carlo forecast. A target's forecast carries its target_id and its program_id (nil when in no program); a program's carries program_id and a nil target_id. outcome is :forecast, :beyond_horizon, :nothing_remaining or :no_throughput; trials is 0 when nothing was simulated. Deleting the row of a missing or archived subject emits nothing.",
+      legacy: false,
+      metrics: [counter: :count, summary: :duration_ms],
       persist: false
     }
   ]
