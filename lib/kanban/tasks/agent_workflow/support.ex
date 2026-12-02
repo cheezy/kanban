@@ -17,6 +17,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
   alias Kanban.AfterGoal
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.Forecasts
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Dependencies
@@ -52,6 +53,11 @@ defmodule Kanban.Tasks.AgentWorkflow.Support do
     Logger.info("Task #{task.id} completed and moved to Done by user #{user.id}")
 
     TaskTelemetry.completed(updated_task, user.id)
+
+    # A review approval enqueues its own recompute after its transaction
+    # commits (Kanban.Reviews.ReviewCommit) and passes `forecast: false`.
+    if Keyword.get(opts, :forecast, true),
+      do: Forecasts.Worker.enqueue_for_completed_task(updated_task)
 
     Phoenix.PubSub.broadcast(
       Kanban.PubSub,

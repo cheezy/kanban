@@ -1,0 +1,381 @@
+defmodule Kanban.Forecasts.WorkerTest do
+  use Kanban.DataCase, async: true
+  use Oban.Testing, repo: Kanban.Repo
+
+  import ExUnit.CaptureLog
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ProgramsFixtures
+  import Kanban.TargetsFixtures
+  import Kanban.TasksFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.Columns
+  alias Kanban.Forecasts
+  alias Kanban.Forecasts.Worker
+  alias Kanban.Programs.Program
+  alias Kanban.Reviews
+  alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Tasks
+  alias Kanban.Tasks.Task
+  alias Kanban.Telemetry.AfterCommit
+
+  setup do
+    user = user_fixture()
+    board = ai_optimized_board_fixture(user)
+    cols = board |> Columns.list_columns() |> Map.new(&{&1.name, &1})
+    program = program_fixture(user)
+    target = delivery_target_fixture(user)
+    target = in_program!(target, program)
+    goal = goal_for!(cols["Doing"], target)
+
+    %{user: user, board: board, cols: cols, program: program, target: target, goal: goal}
+  end
+
+  defp in_program!(target, program) do
+    DeliveryTarget |> where(id: ^target.id) |> Repo.update_all(set: [program_id: program.id])
+    Repo.reload!(target)
+  end
+
+  defp goal_for!(column, target) do
+    goal = task_fixture(column, %{type: :goal})
+    {:ok, goal} = Tasks.update_task(goal, %{target_id: target.id})
+    goal
+  end
+
+  defp child!(column, user, goal, attrs \\ %{}) do
+    base = %{
+      "title" => "Child #{System.unique_integer([:positive])}",
+      "status" => "in_progress",
+      "needs_review" => false,
+      "claimed_at" => DateTime.utc_now(),
+      "claim_expires_at" => DateTime.add(DateTime.utc_now(), 3600, :second),
+      "assigned_to_id" => user.id,
+      "created_by_id" => user.id,
+      "parent_id" => goal.id
+    }
+
+    {:ok, child} = Tasks.create_task(column, Map.merge(base, attrs))
+    child
+  end
+
+  defp completion_params do
+    %{
+      "completion_summary" => "Implemented the feature",
+      "actual_complexity" => "small",
+      "actual_files_changed" => "1 file",
+      "time_spent_minutes" => 10
+    }
+  end
+
+  defp archive!(schema, id) do
+    schema
+    |> where(id: ^id)
+    |> Repo.update_all(set: [archived_at: DateTime.utc_now(:second)])
+  end
+
+  defp forecast_jobs, do: all_enqueued(worker: Worker)
+
+  defp job_args, do: forecast_jobs() |> Enum.map(& &1.args) |> Enum.sort_by(& &1["kind"])
+
+  defp subject_args(%{target: target, program: program}) do
+    [%{"kind" => "program", "id" => program.id}, %{"kind" => "target", "id" => target.id}]
+  end
+
+  describe "perform/1" do
+    test "perform/1 recomputes the target named in the args", %{target: target} do
+      assert Forecasts.list_target_forecasts([target.id]) == %{}
+
+      assert :ok = perform_job(Worker, %{"kind" => "target", "id" => target.id})
+      assert %{} = Forecasts.list_target_forecasts([target.id])[target.id]
+    end
+
+    test "recomputes the program named in the args", %{program: program} do
+      assert :ok = perform_job(Worker, %{"kind" => "program", "id" => program.id})
+      assert %{} = Forecasts.list_program_forecasts([program.id])[program.id]
+    end
+
+    test "an unknown kind or a deleted id completes without raising",
+         %{target: target, program: program} do
+      assert {:cancel, :invalid_args} = perform_job(Worker, %{"kind" => "board", "id" => 1})
+
+      assert {:cancel, :invalid_args} =
+               perform_job(Worker, %{"kind" => "target", "id" => "#{target.id}"})
+
+      assert {:cancel, :invalid_args} = perform_job(Worker, %{"kind" => "target"})
+
+      # Pull the Rug: the subject is gone by the time its job runs.
+      assert :ok = perform_job(Worker, %{"kind" => "target", "id" => target.id})
+      Repo.delete!(target)
+      assert :ok = perform_job(Worker, %{"kind" => "target", "id" => target.id})
+      assert Forecasts.list_target_forecasts([target.id]) == %{}
+
+      archive!(Program, program.id)
+      assert :ok = perform_job(Worker, %{"kind" => "program", "id" => program.id})
+      assert Forecasts.list_program_forecasts([program.id]) == %{}
+    end
+
+    test "the worker declares its queue, attempts and debounce uniqueness" do
+      opts = Worker.__opts__()
+
+      assert opts[:queue] == :forecasts
+      assert opts[:max_attempts] == 3
+      assert opts[:unique][:period] == 60
+      assert opts[:unique][:keys] == [:kind, :id]
+      assert opts[:unique][:states] == [:available, :scheduled]
+    end
+  end
+
+  describe "enqueue_for_completed_task/1" do
+    test "completing a child task enqueues its target and the target's program",
+         %{cols: cols, user: user, goal: goal} = ctx do
+      child = child!(cols["Doing"], user, goal)
+      later = DateTime.add(DateTime.utc_now(), 60, :second)
+
+      assert :ok = Worker.enqueue_for_completed_task(child)
+
+      assert job_args() == subject_args(ctx)
+
+      for job <- forecast_jobs() do
+        assert job.queue == "forecasts"
+        assert job.state == "scheduled"
+        assert_in_delta DateTime.to_unix(job.scheduled_at), DateTime.to_unix(later), 5
+      end
+    end
+
+    test "a goal enqueues its own target and program", %{goal: goal} = ctx do
+      assert :ok = Worker.enqueue_for_completed_task(goal)
+      assert job_args() == subject_args(ctx)
+    end
+
+    test "a target outside any program enqueues only the target", %{cols: cols, user: user} do
+      target = delivery_target_fixture(user)
+      goal = goal_for!(cols["Doing"], target)
+
+      cols["Doing"] |> child!(user, goal) |> Worker.enqueue_for_completed_task()
+
+      assert job_args() == [%{"kind" => "target", "id" => target.id}]
+    end
+
+    test "an archived program is left out", %{cols: cols, user: user, goal: goal} = ctx do
+      archive!(Program, ctx.program.id)
+
+      cols["Doing"] |> child!(user, goal) |> Worker.enqueue_for_completed_task()
+
+      assert job_args() == [%{"kind" => "target", "id" => ctx.target.id}]
+    end
+
+    test "a completed task with no parent goal or no target enqueues nothing",
+         %{cols: cols, user: user, target: target} do
+      orphan = task_fixture(cols["Doing"])
+      bare_goal = task_fixture(cols["Doing"], %{type: :goal})
+      untargeted_child = child!(cols["Doing"], user, bare_goal)
+
+      archived = delivery_target_fixture(user)
+      archived_goal = goal_for!(cols["Doing"], archived)
+      archive!(DeliveryTarget, archived.id)
+
+      for task <- [
+            orphan,
+            bare_goal,
+            untargeted_child,
+            child!(cols["Doing"], user, archived_goal)
+          ] do
+        assert :ok = Worker.enqueue_for_completed_task(task)
+      end
+
+      assert forecast_jobs() == []
+      refute_enqueued(worker: Worker, args: %{"kind" => "target", "id" => target.id})
+    end
+
+    test "job args hold only a kind string and an integer id", %{goal: goal} do
+      Worker.enqueue_for_completed_task(goal)
+
+      for %{args: args} <- forecast_jobs() do
+        assert args |> Map.keys() |> Enum.sort() == ["id", "kind"]
+        assert args["kind"] in ["target", "program"]
+        assert is_integer(args["id"])
+      end
+    end
+
+    test "completions within the debounce window enqueue one job per target",
+         %{cols: cols, user: user, goal: goal} = ctx do
+      first = child!(cols["Doing"], user, goal)
+      second = child!(cols["Doing"], user, goal)
+
+      Worker.enqueue_for_completed_task(first)
+      Worker.enqueue_for_completed_task(second)
+      Worker.enqueue_for_completed_task(first)
+
+      assert job_args() == subject_args(ctx)
+    end
+
+    test "a new completion while a recompute is executing schedules another",
+         %{goal: goal, target: target} do
+      Worker.enqueue_for_completed_task(goal)
+
+      Oban.Job
+      |> where([j], fragment("?->>'kind'", j.args) == "target")
+      |> Repo.update_all(set: [state: "executing"])
+
+      Worker.enqueue_for_completed_task(goal)
+
+      # all_enqueued/1 lists only available and scheduled jobs, so read every state.
+      states =
+        Oban.Job
+        |> where([j], fragment("?->>'kind'", j.args) == "target")
+        |> where([j], fragment("(?->>'id')::bigint", j.args) == ^target.id)
+        |> select([j], j.state)
+        |> Repo.all()
+
+      assert Enum.sort(states) == ["executing", "scheduled"]
+    end
+
+    test "inside a rolled-back transaction it enqueues nothing", %{goal: goal} do
+      assert {:error, :rolled_back} =
+               AfterCommit.after_commit(fn ->
+                 Repo.transaction(fn ->
+                   Worker.enqueue_for_completed_task(goal)
+                   # Held back until the commit, so not even visible in here.
+                   assert forecast_jobs() == []
+                   Repo.rollback(:rolled_back)
+                 end)
+               end)
+
+      assert forecast_jobs() == []
+    end
+
+    test "a failing enqueue is logged and never raises" do
+      log =
+        capture_log(fn ->
+          assert :ok = Worker.enqueue_for_completed_task(%Task{type: :goal, id: "not-an-id"})
+        end)
+
+      assert log =~ "forecast enqueue failed"
+      assert forecast_jobs() == []
+    end
+  end
+
+  describe "enqueue_all_active/0" do
+    defp pending!(args), do: args |> Worker.new() |> Oban.insert!()
+
+    defp target_jobs(target_id) do
+      Enum.filter(forecast_jobs(), &(&1.args == %{"kind" => "target", "id" => target_id}))
+    end
+
+    test "a pending job with a malformed id neither raises nor stops the sweep",
+         %{target: target, program: program} do
+      for id <- ["abc", "", "1.5", 7.0, "99999999999999999999", %{"x" => 1}, [1], true] do
+        pending!(%{"kind" => "target", "id" => id})
+        pending!(%{"kind" => "program", "id" => id})
+      end
+
+      assert Worker.enqueue_all_active() == 2
+      assert [_job] = target_jobs(target.id)
+      assert_enqueued(worker: Worker, args: %{"kind" => "program", "id" => program.id})
+    end
+
+    test "a pending job whose id is a numeric string does not cover its subject",
+         %{target: target} do
+      pending!(%{"kind" => "target", "id" => "#{target.id}"})
+
+      Worker.enqueue_all_active()
+
+      assert [_job] = target_jobs(target.id)
+    end
+
+    test "an archived subject with a stored row is enqueued and its row deleted",
+         %{target: target, program: program} do
+      assert :ok = perform_job(Worker, %{"kind" => "target", "id" => target.id})
+      assert :ok = perform_job(Worker, %{"kind" => "program", "id" => program.id})
+      archive!(DeliveryTarget, target.id)
+      archive!(Program, program.id)
+
+      assert Worker.enqueue_all_active() == 2
+
+      for %{args: args} <- forecast_jobs(), do: assert(:ok = perform_job(Worker, args))
+
+      assert Forecasts.list_target_forecasts([target.id]) == %{}
+      assert Forecasts.list_program_forecasts([program.id]) == %{}
+
+      Repo.delete_all(Oban.Job)
+      assert Worker.enqueue_all_active() == 0
+    end
+  end
+
+  describe "completion paths" do
+    test "an agent completion that auto-moves to Done enqueues a recompute",
+         %{cols: cols, user: user, goal: goal} = ctx do
+      child = child!(cols["Doing"], user, goal)
+
+      assert {:ok, completed, _hooks} = Tasks.complete_task(child, user, completion_params())
+      assert completed.column_id == cols["Done"].id
+      assert job_args() == subject_args(ctx)
+    end
+
+    test "an agent completion that moves a needs_review task to Review enqueues a recompute",
+         %{cols: cols, user: user, goal: goal} = ctx do
+      child = child!(cols["Doing"], user, goal, %{"needs_review" => true})
+
+      assert {:ok, completed, _hooks} = Tasks.complete_task(child, user, completion_params())
+      assert completed.column_id == cols["Review"].id
+      assert job_args() == subject_args(ctx)
+    end
+
+    test "a UI move into or out of Done enqueues a recompute",
+         %{cols: cols, user: user, goal: goal} = ctx do
+      task = child!(cols["Doing"], user, goal)
+
+      assert {:ok, done} = Tasks.move_task(task, cols["Done"], 0)
+      assert job_args() == subject_args(ctx)
+
+      Repo.delete_all(Oban.Job)
+      assert {:ok, reopened} = Tasks.move_task(done, cols["Doing"], 0)
+      assert job_args() == subject_args(ctx)
+
+      Repo.delete_all(Oban.Job)
+      assert {:ok, ready} = Tasks.move_task(reopened, cols["Ready"], 0)
+      assert {:ok, _reordered} = Tasks.move_task(ready, cols["Ready"], 0)
+      assert forecast_jobs() == []
+    end
+
+    test "a review approval enqueues a recompute after commit",
+         %{cols: cols, user: user, goal: goal} = ctx do
+      task = child!(cols["Review"], user, goal, %{"needs_review" => true})
+
+      {:ok, task} =
+        Tasks.update_task(task, %{
+          completed_at: DateTime.utc_now(:second),
+          completed_by_agent: "Claude"
+        })
+
+      scope = Scope.for_user(user)
+
+      assert {:error, :caller_rolled_back} =
+               AfterCommit.after_commit(fn ->
+                 Repo.transaction(fn ->
+                   {:ok, _task} = Reviews.approve_review(scope, task)
+                   assert forecast_jobs() == []
+                   Repo.rollback(:caller_rolled_back)
+                 end)
+               end)
+
+      assert forecast_jobs() == []
+
+      assert {:ok, approved} = Reviews.approve_review(scope, task)
+      assert Repo.reload!(approved).column_id == cols["Done"].id
+      assert job_args() == subject_args(ctx)
+    end
+
+    test "a request for changes enqueues nothing", %{cols: cols, user: user, goal: goal} do
+      task = child!(cols["Review"], user, goal, %{"needs_review" => true})
+
+      scope = Scope.for_user(user)
+
+      assert {:ok, _task} =
+               Reviews.request_changes_review(scope, task, review_notes: "Please fix")
+
+      assert forecast_jobs() == []
+    end
+  end
+end

@@ -27,6 +27,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
   """
 
   alias Kanban.ChangesetText
+  alias Kanban.Forecasts
   alias Kanban.Hooks.Metadata
   alias Kanban.Notifications.Events
   alias Kanban.Repo
@@ -145,6 +146,10 @@ defmodule Kanban.Tasks.AgentWorkflow.Completion do
       # finalize_completion call follows), so emit the agents-topic event here
       # to keep /agents live. The auto-Done path emits it via finalize_completion.
       Broadcaster.broadcast_agent_event(updated_task, :task_completed, board_id)
+
+      # The auto-Done path enqueues through finalize_completion; this one
+      # ends here, so it enqueues the forecast recompute itself.
+      Forecasts.Worker.enqueue_for_completed_task(updated_task)
 
       # (D128) Non-blocking safety net: flag a review-bound task that reached
       # Review with no changed_files diff despite having changed files, so the

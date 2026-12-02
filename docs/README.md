@@ -142,6 +142,7 @@ read the operator section of Audit Log Streaming, under Organization admins.
 - [Audit Log Ownership Hardening](audit-log-hardening.md) — Why the audit log's table owner matters and how ownership keeps it append-only.
 - [Error Pages and Error Responses](error-pages.md) — What a browser, API or SCIM client gets when a request fails, and which module renders it.
 - [Organizations Launch Runbook](organizations-launch-runbook.md) — The launch-day steps for enforcing plans, the verification checklist and rollback.
+- [Forecasting](forecasting.md) — How target and program forecasts are simulated, stored and recomputed after completions and on the hourly sweep, the load that causes, and how to backfill throughput history.
 - [Telemetry Events](telemetry.md) — Every telemetry event, its privacy rule, attaching a handler and metrics retention.
 - [Feature Flags](feature-flags.md) — The flag registry, adding and checking a flag, the `/admin/feature-flags` page that turns a flag on for chosen users or for everyone, its audit events, and what the mobile app preview hides, leaves alone, and how it is rolled out and removed.
 

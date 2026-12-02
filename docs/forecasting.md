@@ -1,0 +1,181 @@
+# Forecasting
+
+Stride forecasts when a delivery target or a program will be finished by
+simulating its remaining work against the recent throughput of the boards
+behind it. Forecasts are computed in the background and stored, so a page
+reads one stored row instead of running a simulation on every view. This page
+describes the model, where its input comes from, how the rows are stored,
+what recomputes them, the load that causes, and how to backfill the
+throughput history on a new or restored instance.
+
+## The model
+
+`Kanban.Targets.MonteCarlo` runs a Monte Carlo simulation: each trial starts
+on the day of the recompute and, day by day, draws a daily completed-task
+count from the sample until the remaining count reaches zero. The trials'
+finishing days give three dates, the 50th, 85th and 95th percentiles.
+Trials default to 1,000 and are clamped to 100..2,000, and each trial stops
+at the simulation horizon, so the worst case is bounded by trials times the
+horizon in simulated days.
+
+The remaining count comes from the same assembly the current estimate uses:
+`Kanban.Targets.Progress` for a target, and `Kanban.Programs.Progress` for a
+program, which pools the goals of every member target. The sample is the
+daily completed counts of the distinct boards behind those goals, summed day
+by day over the 90 complete UTC days ending yesterday
+(`Kanban.Forecasts.Compute.sample_days/0`). A board shared by two member
+targets of a program is counted once per day.
+
+Every stored row records why its dates are what they are:
+
+- `forecast`: every percentile has a date.
+- `beyond_horizon`: at least one percentile fell beyond the horizon, and that
+  date is empty.
+- `nothing_remaining`: every member goal is complete; all dates are empty.
+- `no_throughput`: work remains but the sample window has no completed task
+  on any of the boards; all dates are empty.
+
+## The daily throughput rollup
+
+The sample is read from a per-board daily rollup of completed tasks
+(`Kanban.Metrics.Throughput`), not from the tasks table.
+`Kanban.Metrics.ThroughputRollupWorker` refreshes it on the `:maintenance`
+queue:
+
+- every night at 00:19 UTC it refreshes the last three days;
+- every Sunday at 00:41 UTC it resyncs the last 90 days, the whole sample
+  window.
+
+Board throughput therefore changes once a day, which is why a completion only
+recomputes its own target and program (see Triggers).
+
+## Storage
+
+`Kanban.Forecasts` stores one row per target in `target_forecasts` and one
+row per program in `program_forecasts`, upserted on every recompute. A row
+holds only dates, counts, the outcome and `computed_at`: no titles and no
+task data. A recompute of a missing or archived subject deletes its row.
+
+The rows are computed unscoped, once per subject, so every viewer sees the
+same row. **A page that shows a forecast must first decide whether the viewer
+may see the target or program**; `Kanban.Forecasts.list_target_forecasts/1`
+and `Kanban.Forecasts.list_program_forecasts/1` do not.
+
+## Triggers
+
+`Kanban.Forecasts.Worker` recomputes one subject per job on the `:forecasts`
+queue. Its args are only a kind and an id, `%{"kind" => "target", "id" => 42}`
+or `%{"kind" => "program", "id" => 7}`; any other args are cancelled.
+
+### After a completion
+
+Each of the four ways a task enters or leaves Done enqueues a recompute of the
+task's own target (the target of its parent goal, or of the goal itself) and
+that target's program:
+
+1. an agent completion that moves the task straight to Done
+   (`Kanban.Tasks.AgentWorkflow.Support.finalize_completion/5`);
+2. an agent completion that moves a `needs_review` task to Review
+   (`Kanban.Tasks.AgentWorkflow.Completion`);
+3. a move into or out of Done on the board (`Kanban.Tasks.Positioning.move_task/3`);
+   a move out of Done counts because the remaining count went back up;
+4. a human review approval (`Kanban.Reviews.ReviewCommit`), enqueued only
+   after the approval's transaction commits, so a rolled-back approval
+   enqueues nothing.
+
+A task with no parent goal, a goal with no target, or an archived target
+enqueues nothing. Other targets on the same board are never enqueued: their
+remaining counts did not change, and their throughput only changes at the
+nightly rollup.
+
+The job is scheduled 60 seconds out and is unique on its kind and id for 60
+seconds over the `available` and `scheduled` states. A burst of completions
+on one target therefore leaves one scheduled job for the target and one for
+its program. `executing` is deliberately not in those states: a completion
+that arrives while the subject's recompute is running schedules a fresh job,
+so its change is never lost. A failure to insert the job is logged and never
+fails the completion.
+
+### The hourly sweep
+
+`Kanban.Notifications.TargetStatusWorker` runs at minute 17 of every hour.
+After it derives and notifies target and program statuses, it enqueues a
+recompute, available at once, for every active target and program
+(`Kanban.Forecasts.Worker.enqueue_all_active/0`). This is the freshness
+backstop: it picks up the nightly throughput rollup, and any change no
+completion path enqueued: creating a child task, deleting or archiving an
+unfinished one, editing a task's status or goal, assigning a goal's target,
+moving a target between programs, or a bulk move. It also enqueues every
+archived target or program that still has a stored row, so that row is
+deleted within the hour.
+
+The sweep inserts its jobs with `Oban.insert_all/1` in chunks of 500, so it
+never holds one long transaction. Bulk inserts skip Oban's unique check, so
+the sweep first leaves out every subject that already has an available or
+scheduled job. Only a job the worker would run counts, one whose id is a JSON
+integer: a job with a malformed id neither hides its subject nor stops the
+sweep. A completion racing the sweep can still add one extra job;
+that is harmless, because a recompute is an idempotent upsert.
+
+The status the sweep derives is computed before the recomputes it fans out
+run, so it reads forecasts up to an hour old. That lag is accepted.
+
+### Precedence
+
+If the debounce and freshness ever conflict, the debounce wins, because it is
+what caps the load. The hourly sweep keeps every forecast at most about an
+hour stale.
+
+## Load expectations
+
+- The sweep enqueues one job per active target and program per hour: about
+  1,000 upserts an hour for 1,000 active targets.
+- Completions add at most one job per target, and one per program, per
+  minute, however many tasks of that target complete in that minute.
+- Each recompute is one simulation of a few to tens of milliseconds, bounded
+  by the trials times the horizon, plus a handful of reads and one upsert.
+- The `:forecasts` queue has a depth of 5 (`config/config.exs`), so at most
+  five simulations run at once on each node.
+
+A job that raises is retried, up to three attempts in all. A recompute that
+cannot store its row because the subject vanished meanwhile is cancelled
+rather than retried; the next recompute finds the subject missing and
+deletes its row.
+
+## Feature flag
+
+Nothing on this page is behind a feature flag: the worker only writes stored
+rows, and no page reads them yet. A page that shows forecasts is an
+unreleased feature and goes behind a flag, as [Feature Flags](feature-flags.md)
+describes.
+
+## Backfilling throughput
+
+A new instance, or one restored from an older backup, has no rollup history,
+so every forecast reads `no_throughput` until the rollup has filled the
+sample window. Backfill it once from a remote console on a running node,
+such as `bin/kanban remote`:
+
+```elixir
+# Every day from the earliest completion up to yesterday (UTC)
+Kanban.Metrics.ThroughputRollupWorker.enqueue_backfill()
+
+# Or only the days from a floor date up to a given day
+Kanban.Metrics.ThroughputRollupWorker.enqueue_backfill(~D[2026-11-30], ~D[2026-08-01])
+```
+
+The backfill runs as a chain of 30-day chunks on the `:maintenance` queue and
+returns as soon as the first chunk is enqueued. Once it finishes, the next
+hourly sweep recomputes every forecast from the full history; to see them
+sooner, run the sweep's fan-out yourself:
+
+```elixir
+Kanban.Forecasts.Worker.enqueue_all_active()
+```
+
+## Telemetry
+
+Every recompute that stores a row emits
+`[:kanban, :target, :forecast_computed]` with the target and program ids, the
+outcome, the trials and the duration. Its row is under the `target` domain in
+[Telemetry Events](telemetry.md#domain-target).

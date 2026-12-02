@@ -11,6 +11,7 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Boards
+  alias Kanban.Forecasts
   alias Kanban.Notifications.Notification
   alias Kanban.Notifications.TargetStatusWorker
   alias Kanban.Programs
@@ -418,6 +419,66 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
 
       assert program_rows() == []
       assert program_watermark(program) == "missed"
+    end
+  end
+
+  describe "perform/1 forecast fan-out" do
+    defp forecast_args do
+      [worker: Forecasts.Worker]
+      |> all_enqueued()
+      |> Enum.map(&{&1.args["kind"], &1.args["id"]})
+      |> Enum.sort()
+    end
+
+    test "the hourly sweep enqueues a recompute for every active target and program",
+         %{owner: owner} do
+      first = delivery_target_fixture(owner)
+      second = delivery_target_fixture(owner)
+      archived_target = delivery_target_fixture(owner)
+      program = program_fixture(owner)
+      archived_program = program_fixture(owner)
+
+      stamp = [archived_at: DateTime.utc_now(:second)]
+      DeliveryTarget |> where(id: ^archived_target.id) |> Repo.update_all(set: stamp)
+      Program |> where(id: ^archived_program.id) |> Repo.update_all(set: stamp)
+
+      assert :ok = sweep(@on_track_now)
+
+      assert forecast_args() ==
+               Enum.sort([
+                 {"target", first.id},
+                 {"target", second.id},
+                 {"program", program.id}
+               ])
+
+      for job <- all_enqueued(worker: Forecasts.Worker) do
+        assert job.queue == "forecasts"
+        assert job.state == "available"
+      end
+    end
+
+    test "a subject with a scheduled completion job keeps that one job", %{owner: owner} do
+      target = delivery_target_fixture(owner)
+
+      {:ok, _job} =
+        %{"kind" => "target", "id" => target.id}
+        |> Forecasts.Worker.new(schedule_in: 60)
+        |> Oban.insert()
+
+      assert :ok = sweep(@on_track_now)
+      assert :ok = sweep(@on_track_now)
+
+      assert [%{state: "scheduled"}] =
+               all_enqueued(
+                 worker: Forecasts.Worker,
+                 args: %{"kind" => "target", "id" => target.id}
+               )
+    end
+
+    test "the forecasts queue is configured with a depth of five" do
+      queues = :kanban |> Application.fetch_env!(Oban) |> Keyword.fetch!(:queues)
+
+      assert Keyword.fetch!(queues, :forecasts) == 5
     end
   end
 

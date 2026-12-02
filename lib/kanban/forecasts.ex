@@ -7,7 +7,9 @@ defmodule Kanban.Forecasts do
   `Kanban.Targets.MonteCarlo` and upsert it into `target_forecasts` or
   `program_forecasts`, and readers fetch the stored rows in one query with
   `list_target_forecasts/1` or `list_program_forecasts/1`. Nothing here
-  schedules a recompute; callers decide when.
+  schedules a recompute: `Kanban.Forecasts.Worker` does, after a completion
+  and from the hourly sweep, reading which subjects to recompute through
+  `subjects_for_task/1` and `list_sweep_ids/1`.
 
   ## What is forecast
 
@@ -56,6 +58,7 @@ defmodule Kanban.Forecasts do
   alias Kanban.Repo
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Tasks.Task
 
   @event [:kanban, :target, :forecast_computed]
 
@@ -122,6 +125,62 @@ defmodule Kanban.Forecasts do
   @spec list_program_forecasts([pos_integer()]) :: %{pos_integer() => ProgramForecast.t()}
   def list_program_forecasts(program_ids),
     do: list_rows(ProgramForecast, :program_id, program_ids)
+
+  @doc """
+  The forecast subjects a change to `task` moves: the active target of the
+  task's goal (the task itself when it is a goal, else its parent) and that
+  target's active program, as `{:target, id}` and `{:program, id}`, in one
+  query. A task with no parent goal, a goal with no target or an archived
+  target gives `[]`; a target outside any active program gives only the
+  target. Never the other targets of the task's board: a completion changes
+  only its own target's and program's remaining count.
+  """
+  @spec subjects_for_task(Task.t()) :: [{:target | :program, pos_integer()}]
+  def subjects_for_task(%Task{} = task) do
+    case goal_id(task) do
+      nil -> []
+      goal_id -> goal_id |> subject_ids_query() |> Repo.one() |> subjects()
+    end
+  end
+
+  defp goal_id(%Task{type: :goal, id: id}), do: id
+  defp goal_id(%Task{parent_id: parent_id}), do: parent_id
+
+  defp subject_ids_query(goal_id) do
+    from(g in Task,
+      join: t in DeliveryTarget,
+      on: t.id == g.target_id and is_nil(t.archived_at),
+      left_join: p in Program,
+      on: p.id == t.program_id and is_nil(p.archived_at),
+      where: g.id == ^goal_id,
+      select: {t.id, p.id}
+    )
+  end
+
+  defp subjects(nil), do: []
+  defp subjects({target_id, nil}), do: [{:target, target_id}]
+  defp subjects({target_id, program_id}), do: [{:target, target_id}, {:program, program_id}]
+
+  @doc """
+  The ids the hourly forecast sweep recomputes for delivery targets
+  (`:target`) or programs (`:program`), in id order: every active (unarchived)
+  subject, plus every archived one that still has a stored row, so its
+  recompute deletes that row. Unscoped: for the hourly forecast sweep only.
+  """
+  @spec list_sweep_ids(:target | :program) :: [pos_integer()]
+  def list_sweep_ids(:target), do: sweep_ids(DeliveryTarget, TargetForecast, :target_id)
+  def list_sweep_ids(:program), do: sweep_ids(Program, ProgramForecast, :program_id)
+
+  defp sweep_ids(schema, row_schema, key) do
+    stored = from(f in row_schema, select: field(f, ^key))
+
+    from(s in schema,
+      where: is_nil(s.archived_at) or s.id in subquery(stored),
+      order_by: s.id,
+      select: s.id
+    )
+    |> Repo.all()
+  end
 
   defp list_rows(_schema, _key, []), do: %{}
 

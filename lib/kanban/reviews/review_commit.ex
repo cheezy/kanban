@@ -15,8 +15,9 @@ defmodule Kanban.Reviews.ReviewCommit do
   Everything the review causes outside the database waits for the commit:
   the completion and goal telemetry the move emits, the audit event's
   telemetry and log line (`Kanban.AuditLog.event/2` defers them), the
-  completer's notification, the webhooks, the review telemetry and the
-  first-action count (`Kanban.Decisions.ActedOn.reviewed/3`, read from the
+  completer's notification, the webhooks, the forecast recompute of an
+  approved task's target and program (`Kanban.Forecasts.Worker`), the review
+  telemetry and the first-action count (`Kanban.Decisions.ActedOn.reviewed/3`, read from the
   locked task) all go through `Kanban.Telemetry.AfterCommit`. A caller that runs the review inside
   its own transaction, as the app's approval and request for changes do
   (`Kanban.Reviews.Approval`, `Kanban.Reviews.RequestChanges`), wraps that
@@ -27,6 +28,7 @@ defmodule Kanban.Reviews.ReviewCommit do
   import Ecto.Query, warn: false
 
   alias Kanban.Decisions.ActedOn
+  alias Kanban.Forecasts
   alias Kanban.Notifications.Events
   alias Kanban.Repo
   alias Kanban.Reviews
@@ -56,6 +58,7 @@ defmodule Kanban.Reviews.ReviewCommit do
     |> after_commit(fn task ->
       Events.task_reviewed(task, user)
       emit_reviewed_webhooks(task, moved?)
+      enqueue_forecast(task, moved?)
 
       TaskTelemetry.reviewed(
         {:ok, task},
@@ -99,6 +102,14 @@ defmodule Kanban.Reviews.ReviewCommit do
         :ok
     end
   end
+
+  # An approval that moved the task into Done changes its target's remaining
+  # count. The move itself held its recompute back (`forecast: false` below),
+  # so it is enqueued here, once the review has committed.
+  defp enqueue_forecast(%Task{review_status: :approved} = task, true),
+    do: Forecasts.Worker.enqueue_for_completed_task(task)
+
+  defp enqueue_forecast(_task, _moved?), do: :ok
 
   defp moved_event(%Task{review_status: :approved}), do: :task_completed
   defp moved_event(%Task{}), do: :task_returned_to_doing
@@ -164,7 +175,7 @@ defmodule Kanban.Reviews.ReviewCommit do
 
   defp maybe_mark_reviewed(task, user, opts) do
     if Keyword.get(opts, :move_after_review?, true) do
-      normalize_workflow(AgentWorkflow.mark_reviewed(task, user, webhook: false))
+      normalize_workflow(AgentWorkflow.mark_reviewed(task, user, webhook: false, forecast: false))
     else
       {:ok, task}
     end

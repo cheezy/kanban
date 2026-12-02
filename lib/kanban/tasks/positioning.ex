@@ -28,6 +28,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Columns
   alias Kanban.Columns.Column
   alias Kanban.Columns.Stage
+  alias Kanban.Forecasts
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
@@ -59,12 +60,28 @@ defmodule Kanban.Tasks.Positioning do
       {:ok, {updated_task, from_column_id}} ->
         Broadcaster.broadcast_task_change(updated_task, :task_moved)
         TaskTelemetry.moved(updated_task, from_column_id, new_column.board_id)
+        maybe_enqueue_forecast(updated_task, from_column_id, new_column)
         {:ok, updated_task}
 
       error ->
         error
     end
   end
+
+  # A move into or out of Done changes the remaining count of the task's
+  # target and program, so their stored forecasts are recomputed. A reorder
+  # inside one column changes nothing.
+  defp maybe_enqueue_forecast(_task, column_id, %Column{id: column_id}), do: :ok
+
+  defp maybe_enqueue_forecast(task, from_column_id, new_column) do
+    if done_column?(new_column) or done_column?(Repo.get(Column, from_column_id)),
+      do: Forecasts.Worker.enqueue_for_completed_task(task)
+
+    :ok
+  end
+
+  defp done_column?(%Column{} = column), do: Stage.for_column(column) == :done
+  defp done_column?(nil), do: false
 
   defp check_wip_and_perform_move(task, new_column, new_position, old_column_id) do
     cross_column? = new_column.id != old_column_id

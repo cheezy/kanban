@@ -36,6 +36,13 @@ defmodule Kanban.Notifications.TargetStatusWorker do
   before any status work, and their watermark is left alone, so joining an
   Organization later notifies on the first sweep after.
 
+  After the status work, the sweep enqueues a forecast recompute for every
+  active target and program (`Kanban.Forecasts.Worker.enqueue_all_active/0`),
+  the backstop that keeps stored forecasts at most about an hour stale. It is
+  a bulk insert only, never a recompute, and a failure in it is logged so it
+  never fails the sweep. The status above is derived before those recomputes
+  run, so it reads the previous hour's forecasts; that lag is accepted.
+
   Status is derived against UTC: no user timezone is stored, while the boards
   strip uses the viewer's browser timezone. When the owner's local day differs
   from the UTC day, a notification can arrive some hours before or after the
@@ -46,6 +53,7 @@ defmodule Kanban.Notifications.TargetStatusWorker do
   use Oban.Worker, queue: :notifications, max_attempts: 1
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Forecasts
   alias Kanban.Notifications.Events
   alias Kanban.Plans
   alias Kanban.Programs
@@ -61,7 +69,16 @@ defmodule Kanban.Notifications.TargetStatusWorker do
     notified = sweep(:target, now) + sweep(:program, now)
 
     log_sweep(notified)
+    enqueue_forecasts()
     :ok
+  end
+
+  defp enqueue_forecasts do
+    Forecasts.Worker.enqueue_all_active()
+  rescue
+    exception ->
+      Logger.warning("forecast sweep enqueue failed: #{inspect(exception.__struct__)}")
+      0
   end
 
   defp sweep(kind, now) do

@@ -150,6 +150,11 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # to each of its recipient's devices per job (Kanban.Push.PushWorker,
 # W2771); its depth of 10 bounds concurrent APNs and FCM sends, and being its
 # own queue keeps pushes from waiting behind notification emails.
+# `:forecasts` recomputes one target's or program's stored forecast per job
+# (Kanban.Forecasts.Worker, W2981); its depth of 5 bounds concurrent Monte
+# Carlo simulations. Jobs come from completions, debounced to one per target
+# and per program a minute, and from the hourly status sweep, which fans one
+# out for every active target and program (docs/forecasting.md).
 # The Cron plugin runs the claim-expiry sweeper every five minutes (W2204),
 # the weekly digest fan-out on Mondays at 13:00 UTC (W2207), the
 # delivery-target status sweeper hourly at minute 17 (W2291), the
@@ -180,7 +185,8 @@ config :kanban, Oban,
     attachments: 1,
     audit_stream: 5,
     audit_stream_schedule: 1,
-    push: 10
+    push: 10,
+    forecasts: 5
   ],
   # Lifeline moves a job left in `executing` for an hour, such as one whose
   # node was killed mid-run, back to `available`, or to `discarded` once its
