@@ -171,8 +171,8 @@ someone else, the old owner's next read is a `404`.
 - `targets` has one row per member target, soonest target date first, then
   by id, as on the
   [Targets list](me_targets.md#a-target-row): its status, estimate, goal
-  count, task counts and `owner`. Open an owned one with
-  `GET /api/me/targets/:id`.
+  count, task counts and `owner`, but no `can_open`. Open one the person
+  may view with `GET /api/me/targets/:id`.
 - An archived program the person owns still answers `200`, with its
   `archived_at` set, as
   `/programs/:id` still shows it, and so does an owned program with no member

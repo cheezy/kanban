@@ -11,7 +11,8 @@
         "completed": 6,
         "total": 20,
         "archived_at": null,
-        "owner": true
+        "owner": true,
+        "can_open": true
       },
       {
         "id": 7,
@@ -23,7 +24,8 @@
         "completed": 6,
         "total": 18,
         "archived_at": null,
-        "owner": false
+        "owner": false,
+        "can_open": true
       }
     ]
   }

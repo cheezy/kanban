@@ -192,6 +192,20 @@ defmodule Kanban.Targets do
   end
 
   @doc """
+  The ids among `ids` of the targets the scoped user may view, as a `MapSet`:
+  `get_viewable_target/2`'s rule applied to a whole list in one query
+  (`Kanban.Targets.Queries.viewable_target_ids/2`). Empty for a `nil` or
+  user-less scope.
+  """
+  @spec viewable_target_ids(Scope.t() | nil, [integer()]) :: MapSet.t(integer())
+  def viewable_target_ids(scope, ids) do
+    case scope_user(scope) do
+      %{id: user_id} -> Queries.viewable_target_ids(user_id, ids)
+      nil -> MapSet.new()
+    end
+  end
+
+  @doc """
   Updates a delivery target's editable fields (`name`, `target_date`,
   `description`). Owner-only.
 

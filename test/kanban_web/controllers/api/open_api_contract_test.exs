@@ -48,6 +48,10 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   @http_methods ~w(get put post delete patch head options trace)
   @spec_file "priv/openapi/stride-api.json"
 
+  # Keys a schema lists but does not require. MeTarget's can_open (W2975) is on
+  # every row of both target reads, but a program's member-target rows leave it out.
+  @optional_keys %{"MeTarget" => ["can_open"]}
+
   # W2231: routed only so that they can answer 405 Method Not Allowed.
   @method_not_allowed_only [{"get", "/api/mcp"}, {"delete", "/api/mcp"}]
 
@@ -113,6 +117,14 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
   defp schema_keys(spec, name) do
     spec |> get_in(["components", "schemas", name, "properties"]) |> Map.keys() |> MapSet.new()
+  end
+
+  defp required_keys(spec, name) do
+    optional = @optional_keys |> Map.get(name, []) |> MapSet.new()
+
+    spec
+    |> schema_keys(name)
+    |> MapSet.difference(optional)
   end
 
   defp success_code?(code), do: code =~ ~r/^2(\d\d|XX)$/
@@ -1941,7 +1953,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         goal_count: 1,
         completed: 6,
         total: 20,
-        owner: true
+        owner: true,
+        can_open: true
       }
 
       goal_entry = %{
@@ -1960,7 +1973,11 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       detail = %{target: row, goals: [goal_entry], risk: risk}
 
-      %{index: TargetJSON.index(%{targets: [row]}), show: TargetJSON.show(%{detail: detail})}
+      %{
+        row: row,
+        index: TargetJSON.index(%{targets: [row]}),
+        show: TargetJSON.show(%{detail: detail})
+      }
     end
 
     test "the target schemas list exactly the keys TargetJSON renders, and require them all",
@@ -1987,11 +2004,26 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         assert rendered_keys(rendered) == schema_keys(spec, name), "#{name} keys differ"
 
         assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
-                 schema_keys(spec, name),
-               "#{name} must require every key it lists"
+                 required_keys(spec, name),
+               "#{name} must require every key it lists but its optional ones"
       end
 
       assert TargetJSON.risk(nil) == nil
+    end
+
+    test "target rows carry can_open as the contract says",
+         %{spec: spec, row: row, index: index, show: show} do
+      schema = spec["components"]["schemas"]["MeTarget"]
+
+      assert schema["properties"]["can_open"]["type"] == "boolean"
+      refute "can_open" in schema["required"]
+
+      assert [%{can_open: true}] = index.data.targets
+      assert %{can_open: true} = show.data.target
+      assert %{can_open: false} = TargetJSON.target(%{row | can_open: false})
+
+      # A program's member-target row has none, and renders without the key.
+      refute row |> Map.delete(:can_open) |> TargetJSON.target() |> Map.has_key?(:can_open)
     end
 
     test "the enums are the values the app can receive", %{spec: spec} do
@@ -2081,12 +2113,13 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {target_row, "MeTarget"}
       ]
 
+      # A member-target row renders exactly MeTarget's required keys: no can_open.
       for {rendered, name} <- pairs do
-        assert rendered_keys(rendered) == schema_keys(spec, name), "#{name} keys differ"
+        assert rendered_keys(rendered) == required_keys(spec, name), "#{name} keys differ"
 
         assert spec["components"]["schemas"][name]["required"] |> MapSet.new() ==
-                 schema_keys(spec, name),
-               "#{name} must require every key it lists"
+                 required_keys(spec, name),
+               "#{name} must require every key it lists but its optional ones"
       end
     end
 

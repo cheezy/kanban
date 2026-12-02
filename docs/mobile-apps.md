@@ -124,12 +124,16 @@ or the title.
 
 ### Why only a target's owner opens it
 
-In the app, a target opens only for the person who owns it. On the web, a
-colleague who can reach every board of a target's goals can also open its page,
-read only; the app does not offer that yet. So you will see every target you
-can see in the Targets list, but only its owner can open it here. For anyone
-else the target answers "not found", which does not even say that it exists
-([owner only](api/me_targets.md#owner-only)).
+A target opens for the same people in the app as on the web: its owner and,
+read only, anyone who can reach the board of every one of its goals, archived
+goals included. A colleague who opens your target sees its goals and its risk,
+but none of the owner's actions: editing, archiving and assigning goals stay
+with the owner, on the web. If even one of a target's goals is on a board you
+cannot reach, the target answers "not found", which does not even say that it
+exists, and you reach the goals you can see through the Goals list instead
+([who may open a target](api/me_targets.md#owner-only)). The Targets list says
+which rows open for you; an app version from before this change still opens
+only the targets you own.
 
 ## Devices and revoking
 

@@ -569,7 +569,7 @@ anything opens, and picks a `RouteDestination`:
 | A review | `GET /api/me/reviews/:id` | 404 from a push: the task saying it was already decided. 404 from a link: the task, as below. 403 from a link, a board whose plan does not include the app: the task's page on the web |
 | A task, from a link | `GET /api/me/tasks/:id` | Archived, gone (404) or on a board whose plan does not include the app (403): the task's page on the web |
 | A goal, from a link | `GET /api/me/goals/:id` | Gone (404) or on a board outside the plan (403): the goal's page on the web |
-| A target | `GET /api/me/targets/:id` | 404, for anyone but its owner: the Goals list after a push, Targets after a link |
+| A target | `GET /api/me/targets/:id` | 404, for anyone who may not view it: the Goals list after a push, Targets after a link |
 | A board | `GET /api/me/boards` | Not on the person's boards: the board's page on the web |
 
 A task from a push and a goal from a push are not asked about: their screens

@@ -15,6 +15,7 @@ defmodule Kanban.Targets.AppTargetsTest do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Agents.Agent
+  alias Kanban.Boards
   alias Kanban.Repo
   alias Kanban.Targets.AppTargets
   alias Kanban.Targets.DeliveryTarget
@@ -25,6 +26,28 @@ defmodule Kanban.Targets.AppTargetsTest do
     board = board_fixture(user)
     doing = column_fixture(board, %{name: "Doing"})
     %{user: user, scope: Scope.for_user(user), doing: doing}
+  end
+
+  # A target another user owns, with one member goal on each of two boards that
+  # user owns (W2975). `viewer` is added read-only to the boards in `shared`.
+  defp their_target(viewer, shared) do
+    owner = user_fixture()
+    target = delivery_target_fixture(owner)
+    boards = Map.new([:a, :b], &{&1, member_goal_on_new_board(owner, target)})
+
+    for key <- shared do
+      {board, _goal} = Map.fetch!(boards, key)
+      {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, owner)
+    end
+
+    {board_b, goal_b} = boards.b
+    %{target: target, goal_b: goal_b, board_b: board_b, owner: owner}
+  end
+
+  defp member_goal_on_new_board(owner, target) do
+    board = board_fixture(owner)
+    goal = board |> column_fixture() |> goal_on_target(target)
+    {board, goal}
   end
 
   defp goal_on_target(column, target) do
@@ -76,6 +99,25 @@ defmodule Kanban.Targets.AppTargetsTest do
 
       assert row.target.id == target.id
     end
+
+    test "sets can_open for owner, viewer and partial-access rows",
+         %{user: user, scope: scope, doing: doing} do
+      mine = delivery_target_fixture(user)
+      goal_on_target(doing, mine)
+      %{target: viewed} = their_target(user, [:a, :b])
+      %{target: partial} = their_target(user, [:a])
+
+      rows =
+        scope
+        |> AppTargets.list()
+        |> Map.new(&{&1.target.id, {&1.owner, &1.can_open}})
+
+      assert rows == %{
+               mine.id => {true, true},
+               viewed.id => {false, true},
+               partial.id => {false, false}
+             }
+    end
   end
 
   describe "detail/3" do
@@ -85,7 +127,7 @@ defmodule Kanban.Targets.AppTargetsTest do
 
       assert {:ok, detail} = AppTargets.detail(scope, target.id, now: ~U[2026-07-26 00:00:00Z])
 
-      assert detail.target.status == :at_risk
+      assert %{status: :at_risk, owner: true, can_open: true} = detail.target
 
       assert detail.risk == %{
                slipped: %{estimate: ~D[2026-07-27], target_date: ~D[2026-07-26]},
@@ -108,12 +150,55 @@ defmodule Kanban.Targets.AppTargetsTest do
       assert detail.risk == nil
     end
 
-    test "is owner only", %{scope: scope, doing: doing} do
+    test "opens a target for a viewer who can reach every member goal's board, with owner false",
+         %{user: user, scope: scope} do
+      %{target: target} = their_target(user, [:a, :b])
+
+      assert {:ok, detail} = AppTargets.detail(scope, target.id)
+      assert %{owner: false, can_open: true, goal_count: 2} = detail.target
+      assert detail.target.target.id == target.id
+      assert length(detail.goals) == 2
+
+      assert AppTargets.detail(nil, target.id) == {:error, :not_found}
+      assert AppTargets.detail(%Scope{user: nil}, target.id) == {:error, :not_found}
+    end
+
+    test "is not_found when one member goal, archived included, is on a board the person cannot reach",
+         %{user: user, scope: scope} do
+      %{target: target, goal_b: goal_b} = their_target(user, [:a])
+
+      assert AppTargets.detail(scope, target.id) == {:error, :not_found}
+
+      assert {:ok, _} = Tasks.archive_task(goal_b)
+      assert AppTargets.detail(scope, target.id) == {:error, :not_found}
+    end
+
+    test "opens an archived target for a viewer, which the list leaves out",
+         %{user: user, scope: scope} do
+      %{target: target} = their_target(user, [:a, :b])
+
+      from(t in DeliveryTarget, where: t.id == ^target.id)
+      |> Repo.update_all(set: [archived_at: DateTime.utc_now()])
+
+      assert {:ok, detail} = AppTargets.detail(scope, target.id)
+      assert %{owner: false, can_open: true} = detail.target
+      refute scope |> AppTargets.list() |> Enum.any?(&(&1.target.id == target.id))
+    end
+
+    test "is not_found once the viewer loses a member goal's board",
+         %{user: user, scope: scope} do
+      %{target: target, board_b: board_b, owner: owner} = their_target(user, [:a, :b])
+      assert {:ok, _detail} = AppTargets.detail(scope, target.id)
+
+      assert {:ok, _} = Boards.remove_user_from_board(board_b, user, owner)
+      assert AppTargets.detail(scope, target.id) == {:error, :not_found}
+    end
+
+    test "is not_found for a non-owner of a target with no member goals", %{scope: scope} do
       theirs = delivery_target_fixture(user_fixture())
-      goal_on_target(doing, theirs)
 
       assert AppTargets.detail(scope, theirs.id) == {:error, :not_found}
-      assert AppTargets.detail(nil, theirs.id) == {:error, :not_found}
+      assert AppTargets.detail(scope, 999_999_999) == {:error, :not_found}
     end
   end
 

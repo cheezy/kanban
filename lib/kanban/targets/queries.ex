@@ -31,8 +31,9 @@ defmodule Kanban.Targets.Queries do
 
   `viewable_target/2` is the one read that combines them, on purpose and in a
   single query: the drill-down at `/targets/:id` opens for the owner, or for a
-  user who can reach the board of *every* member goal. It is a read only; every
-  mutation stays owner-scoped in `Kanban.Targets`.
+  user who can reach the board of *every* member goal. `viewable_target_ids/2`
+  applies the same rule, from the same query, to a list of targets at once.
+  Both are reads only; every mutation stays owner-scoped in `Kanban.Targets`.
 
   ## Ordering
 
@@ -229,6 +230,38 @@ defmodule Kanban.Targets.Queries do
   """
   @spec viewable_target(integer(), integer() | String.t()) :: DeliveryTarget.t() | nil
   def viewable_target(user_id, id) when is_integer(user_id) do
+    user_id
+    |> viewable_targets_query()
+    |> where([target: dt], dt.id == ^id)
+    |> preload(:owner)
+    |> Repo.one()
+  end
+
+  @doc """
+  The ids among `ids` of the delivery targets `user_id` may view, as a
+  `MapSet`, in one query: `viewable_target/2`'s rule, built from the same
+  query, for a whole list at once (the app's Targets list sets each row's
+  `can_open` from it). An empty `ids` list returns an empty set without a
+  query.
+  """
+  @spec viewable_target_ids(integer(), [integer()]) :: MapSet.t(integer())
+  def viewable_target_ids(user_id, []) when is_integer(user_id), do: MapSet.new()
+
+  def viewable_target_ids(user_id, ids) when is_integer(user_id) and is_list(ids) do
+    user_id
+    |> viewable_targets_query()
+    |> where([target: dt], dt.id in ^ids)
+    |> select([target: dt], dt.id)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  # The one definition of the viewer rule behind viewable_target/2 and
+  # viewable_target_ids/2: the targets `user_id` owns, and those with at least
+  # one goal-type member and no goal-type member, archived or not, on a board
+  # outside Policy.accessible_board_ids/1. The target binding is named :target
+  # for the correlated subqueries and the callers' filters.
+  defp viewable_targets_query(user_id) do
     any_member =
       from(t in Task,
         where: t.type == :goal and t.target_id == parent_as(:target).id,
@@ -247,13 +280,10 @@ defmodule Kanban.Targets.Queries do
 
     from(dt in DeliveryTarget,
       as: :target,
-      where: dt.id == ^id,
       where:
         dt.owner_id == ^user_id or
-          (exists(subquery(any_member)) and not exists(subquery(inaccessible_member))),
-      preload: :owner
+          (exists(subquery(any_member)) and not exists(subquery(inaccessible_member)))
     )
-    |> Repo.one()
   end
 
   @doc """

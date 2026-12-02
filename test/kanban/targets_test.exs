@@ -1627,6 +1627,20 @@ defmodule Kanban.TargetsTest do
     end
   end
 
+  describe "viewable_target_ids/2" do
+    test "keeps the ids get_viewable_target/2 opens, and none for a scope with no user",
+         %{scope: scope, user: user} = ctx do
+      mine = delivery_target_fixture(user)
+      %{target: viewed} = viewable_setup(ctx, [:a, :b])
+      %{target: partial} = viewable_setup(ctx, [:a])
+      ids = [mine.id, viewed.id, partial.id]
+
+      assert Targets.viewable_target_ids(scope, ids) == MapSet.new([mine.id, viewed.id])
+      assert Targets.viewable_target_ids(nil, ids) == MapSet.new()
+      assert Targets.viewable_target_ids(%Scope{user: nil}, ids) == MapSet.new()
+    end
+  end
+
   describe "update_target/3 authorization" do
     test "the owner may update", %{scope: scope, user: user} do
       target = delivery_target_fixture(user)

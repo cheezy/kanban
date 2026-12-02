@@ -23,8 +23,11 @@ defmodule Kanban.Targets.AppTargets do
   every active target with at least one member goal on a board the person can
   see, as `/agents` and the boards strip list them. Archived targets are left
   out. Each row carries the rollup's status and estimate, the `completed` and
-  `total` task counts of its summary, the member-goal count and `owner`
-  (`Kanban.Targets.owner?/2`).
+  `total` task counts of its summary, the member-goal count, `owner`
+  (`Kanban.Targets.owner?/2`) and `can_open`: true exactly when `detail/3`
+  opens the target for the person, read for the whole list in one query
+  (`Kanban.Targets.viewable_target_ids/2`, the rule
+  `Kanban.Targets.get_viewable_target/2` applies).
 
   Plans on cross-board lists (design §7.10): member goals on boards the plan
   does not unlock (`Kanban.Plans.unlocked_board_ids/1`) are left out of
@@ -33,13 +36,18 @@ defmodule Kanban.Targets.AppTargets do
 
   ## The detail
 
-  Owner only: `Kanban.Targets.get_owned_target/2` answers `{:error,
-  :not_found}` for anyone else. The counts and member goals are
+  The web's viewer rule (W2975): `Kanban.Targets.get_viewable_target/2` opens
+  the target for its owner, or read-only for anyone who can reach the board of
+  every member goal, archived goals included, and answers `{:error,
+  :not_found}` for everyone else, so a refusal looks like a missing target.
+  `owner` is `Kanban.Targets.owner?/2`, false for a viewer, and `can_open` is
+  true. Editing, archiving and goal assignment stay owner-only. The counts and
+  member goals are
   `Kanban.Targets.get_target_progress/3`'s, as `/targets/:id` reads them; the
   status, the estimate and the stalled goals are the target's rollup entry
   (`Kanban.Targets.DeliveryRollup.build_target/3`, the entry `build/2` gives
   it, built for this target alone), as the risk explanation on `/agents`
-  reads them. An owned target the rollup
+  reads them. A target the rollup
   has no entry for (archived, or with no visible member goal) takes its status
   and estimate from its progress summary and has no stalled goals. Goal rows
   and stalled goals on boards outside the plan are left out.
@@ -64,14 +72,17 @@ defmodule Kanban.Targets.AppTargets do
   alias Kanban.Tasks.Task
   alias Kanban.Timezone
 
+  # `can_open` is set by list/2 and detail/3; a program's member-target rows
+  # (`Kanban.Programs.AppPrograms`) reuse this type without it.
   @type row :: %{
-          target: DeliveryTarget.t(),
-          status: Status.status(),
-          estimated_completion_date: Date.t() | nil,
-          goal_count: non_neg_integer(),
-          completed: non_neg_integer(),
-          total: non_neg_integer(),
-          owner: boolean()
+          required(:target) => DeliveryTarget.t(),
+          required(:status) => Status.status(),
+          required(:estimated_completion_date) => Date.t() | nil,
+          required(:goal_count) => non_neg_integer(),
+          required(:completed) => non_neg_integer(),
+          required(:total) => non_neg_integer(),
+          required(:owner) => boolean(),
+          optional(:can_open) => boolean()
         }
 
   @type stalled_agent :: %{name: String.t(), reasons: [:stuck | :dormant]}
@@ -93,6 +104,14 @@ defmodule Kanban.Targets.AppTargets do
   def list(scope, opts \\ [])
 
   def list(%Scope{user: %User{} = user} = scope, opts) do
+    scope
+    |> list_rows(user, opts)
+    |> put_can_open(scope)
+  end
+
+  def list(_scope, _opts), do: []
+
+  defp list_rows(scope, user, opts) do
     {zone, now} = clock(opts)
     entries = DeliveryRollup.build(scope, timezone: zone, now: now).targets
     unlocked = entries |> Enum.flat_map(& &1.goals) |> unlocked()
@@ -102,23 +121,23 @@ defmodule Kanban.Targets.AppTargets do
     |> Enum.reject(&(&1.goal_count == 0))
   end
 
-  def list(_scope, _opts), do: []
-
   @doc """
-  The Target screen for the target `id` the person owns, as `t:detail/0`.
-  Options as `list/2`. `{:error, :not_found}` when the person does not own
-  it, it does not exist, or the scope has no user.
+  The Target screen for the target `id` the person may view
+  (`Kanban.Targets.get_viewable_target/2`), as `t:detail/0`. Options as
+  `list/2`. `{:error, :not_found}` when the person may not view it, it does
+  not exist, or the scope has no user.
   """
   @spec detail(Scope.t() | nil, integer(), keyword()) :: {:ok, detail()} | {:error, :not_found}
   def detail(scope, id, opts \\ []) do
-    with {:ok, target} <- Targets.get_owned_target(scope, id) do
+    with {:ok, target} <- Targets.get_viewable_target(scope, id) do
       {zone, now} = clock(opts)
       progress = Targets.get_target_progress(scope, target, now)
-      {:ok, build_detail(target, progress, rollup_entry(scope, zone, now, target))}
+      entry = rollup_entry(scope, zone, now, target)
+      {:ok, build_detail(target, progress, entry, Targets.owner?(target, scope.user))}
     end
   end
 
-  defp build_detail(target, progress, entry) do
+  defp build_detail(target, progress, entry, owner?) do
     goals = Enum.map(progress.goals, & &1.goal)
     unlocked = unlocked(goals)
     visible = Enum.filter(goals, &on_unlocked?(&1, unlocked))
@@ -132,7 +151,8 @@ defmodule Kanban.Targets.AppTargets do
         goal_count: length(visible),
         completed: progress.summary.completed,
         total: progress.summary.total,
-        owner: true
+        owner: owner?,
+        can_open: true
       },
       goals: Tasks.goal_rows_for_app(visible),
       risk: risk(status, estimate, target.target_date, stalled(entry, unlocked))
@@ -176,6 +196,13 @@ defmodule Kanban.Targets.AppTargets do
       total: entry.total,
       owner: Targets.owner?(entry.target, user)
     }
+  end
+
+  # One query for the whole list, so every row's can_open is the answer
+  # detail/3 would give that person.
+  defp put_can_open(rows, scope) do
+    openable = Targets.viewable_target_ids(scope, Enum.map(rows, & &1.target.id))
+    Enum.map(rows, &Map.put(&1, :can_open, MapSet.member?(openable, &1.target.id)))
   end
 
   defp rollup_entry(scope, zone, now, %DeliveryTarget{} = target),

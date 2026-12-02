@@ -5240,7 +5240,7 @@
       "get": {
         "operationId": "listMyTargets",
         "summary": "The targets the person can see, with status and counts",
-        "description": "Every active target the web lists, as /agents and the boards strip list them: every target with at least one member goal on a board the person can see, soonest target date first, then by id. Ownership does not limit the list; owner says whether the person owns the target, and only an owned target can be opened with GET /api/me/targets/{id}. Archived targets are left out. status, estimated_completion_date, completed and total are the web's (Kanban.Targets.DeliveryRollup.build/2, the call behind the delivery health band on /agents), derived at read time in the device's time zone (PUT /api/me/devices/current), else UTC, so the status agrees with the web's pages. status is an enum, never translated text. completed and total count the member goals' child tasks, never the goals. Plans on cross-board lists: member goals on boards outside the plan are left out of goal_count, and a target with no member goal on a board the plan unlocks is left out of the list, while a listed target's status and task counts stay the web's. The checks run in this order: the person's plan (403 plan_required). Takes a device access token only. Human-readable reference: docs/api/me_targets.md.",
+        "description": "Every active target the web lists, as /agents and the boards strip list them: every target with at least one member goal on a board the person can see, soonest target date first, then by id. Ownership does not limit the list; owner says whether the person owns the target, and can_open says whether GET /api/me/targets/{id} answers 200 to the person: true for the owner, and for anyone who can reach the board of every member goal (archived goals included), as the web's /targets/:id opens it, and false otherwise. can_open is read for the whole list in one query. Archived targets are left out. status, estimated_completion_date, completed and total are the web's (Kanban.Targets.DeliveryRollup.build/2, the call behind the delivery health band on /agents), derived at read time in the device's time zone (PUT /api/me/devices/current), else UTC, so the status agrees with the web's pages. status is an enum, never translated text. completed and total count the member goals' child tasks, never the goals. Plans on cross-board lists: member goals on boards outside the plan are left out of goal_count, and a target with no member goal on a board the plan unlocks is left out of the list, while a listed target's status and task counts stay the web's. The checks run in this order: the person's plan (403 plan_required). Takes a device access token only. Human-readable reference: docs/api/me_targets.md.",
         "tags": [
           "Mobile"
         ],
@@ -5275,7 +5275,8 @@
                         "completed": 6,
                         "total": 20,
                         "archived_at": null,
-                        "owner": true
+                        "owner": true,
+                        "can_open": true
                       }
                     ]
                   }
@@ -5330,7 +5331,7 @@
       "get": {
         "operationId": "getMyTarget",
         "summary": "A target the person owns, its goals and its risk",
-        "description": "A target the person owns, as /targets/:id shows it: its row (as on GET /api/me/targets, with owner always true), one row per member goal (as on GET /api/me/goals) and risk. completed, total and the goal rows are Kanban.Targets.get_target_progress/3's; status, estimated_completion_date and the stalled goals are the target's DeliveryRollup.build/2 entry, all derived at the same instant in the device's time zone, else UTC. An owned target the rollup does not list (archived, or with no member goal the person can see) takes its status and estimate from its progress and has no stalled goals. risk is present only when status is at_risk and there is a reason to give, as the risk explanation on /agents decides it: slipped, when the estimate is past the target date, and stalled, each stalled goal with its stalled agents and their reasons (stuck, dormant). Otherwise risk is null, so a missed, on-track or complete target has none. Goal rows and stalled goals on boards outside the plan are left out, and goal_count counts the goal rows; status and task counts stay the web's. The checks run in this order: the person's plan (403 plan_required), the target: one the person owns (404 to anyone else, never 403, so it never reveals the target exists). Takes a device access token only. Human-readable reference: docs/api/me_targets.md.",
+        "description": "A target the person may view, as /targets/:id shows it: its owner, or read-only anyone who can reach the board of every member goal, archived goals included. Its row is as on GET /api/me/targets, with owner true only for the owner and can_open always true; a viewer gets owner false and no owner action, since editing, archiving and goal assignment stay owner-only. Then one row per member goal (as on GET /api/me/goals) and risk. completed, total and the goal rows are Kanban.Targets.get_target_progress/3's; status, estimated_completion_date and the stalled goals are the target's DeliveryRollup.build/2 entry, all derived at the same instant in the device's time zone, else UTC. A target the rollup does not list (archived, or with no member goal the person can see) takes its status and estimate from its progress and has no stalled goals. risk is present only when status is at_risk and there is a reason to give, as the risk explanation on /agents decides it: slipped, when the estimate is past the target date, and stalled, each stalled goal with its stalled agents and their reasons (stuck, dormant). Otherwise risk is null, so a missed, on-track or complete target has none. Goal rows and stalled goals on boards outside the plan are left out, and goal_count counts the goal rows; status and task counts stay the web's. The checks run in this order: the person's plan (403 plan_required), the target: one the person may view (404 to anyone else, including a person missing the board of one member goal and a non-owner of a target with no member goals, never 403, so it never reveals the target exists). Takes a device access token only. Human-readable reference: docs/api/me_targets.md.",
         "tags": [
           "Mobile"
         ],
@@ -5374,7 +5375,8 @@
                       "completed": 6,
                       "total": 20,
                       "archived_at": null,
-                      "owner": true
+                      "owner": true,
+                      "can_open": true
                     },
                     "goals": [
                       {
@@ -11508,7 +11510,7 @@
           },
           "owner": {
             "type": "boolean",
-            "description": "The person owns the target, so can open it with GET /api/me/targets/{id}."
+            "description": "The person owns the target, so may edit and archive it on the web. A read-only viewer gets false."
           },
           "archived_at": {
             "type": [
@@ -11516,7 +11518,11 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When the target was archived, or null while it is live. Only an owned target's screen (GET /api/me/targets/{id}) can show an archived one; the list leaves archived targets out."
+            "description": "When the target was archived, or null while it is live. Only the target's screen (GET /api/me/targets/{id}) can show an archived one; the list leaves archived targets out."
+          },
+          "can_open": {
+            "type": "boolean",
+            "description": "GET /api/me/targets/{id} answers 200 to the person for this target: they own it, or they can reach the board of every member goal, archived goals included, as the web's /targets/:id opens it. Always true on GET /api/me/targets/{id}. Present on every row of GET /api/me/targets and GET /api/me/targets/{id}; a program's member-target rows (GET /api/me/programs/{id}) leave it out, so it is not required."
           }
         }
       },
@@ -11534,7 +11540,7 @@
       },
       "MeTargetDetail": {
         "type": "object",
-        "description": "A target the person owns, its goal rows and its risk.",
+        "description": "A target the person may view, its goal rows and its risk.",
         "required": [
           "target",
           "goals",

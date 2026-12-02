@@ -10,7 +10,8 @@
       "completed": 6,
       "total": 20,
       "archived_at": null,
-      "owner": true
+      "owner": true,
+      "can_open": true
     },
     "goals": [
       {

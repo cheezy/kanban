@@ -1,7 +1,8 @@
 defmodule KanbanWeb.API.Me.TargetControllerTest do
   @moduledoc """
   Tests for `GET /api/me/targets` and `GET /api/me/targets/:id`
-  (`KanbanWeb.API.Me.TargetController`), W2763.
+  (`KanbanWeb.API.Me.TargetController`), W2763. W2975 opened the detail to a
+  target's read-only viewers and added `can_open` to every row.
 
   A controller test cannot inject `now`, so every date here is relative to
   today in UTC and chosen far enough from a status boundary that the time of
@@ -22,6 +23,7 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
   import Kanban.WorkspacesFixtures
 
   alias Kanban.ApiTokens
+  alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Devices.Device
   alias Kanban.Repo
@@ -60,6 +62,17 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
   defp api_get(token, path), do: token |> authed() |> get(path)
 
   defp today, do: Date.utc_today()
+
+  # A column on a new board `owner` owns, shared read-only with `viewer`.
+  defp shared_column(owner, viewer) do
+    board = ai_optimized_board_fixture(owner)
+    {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, owner)
+    columns(board)["Backlog"]
+  end
+
+  # A column on a new board `owner` owns and nobody else can reach.
+  defp unshared_column(owner),
+    do: owner |> ai_optimized_board_fixture() |> columns() |> Map.fetch!("Backlog")
 
   defp goal_on_target(column, target) do
     goal = task_fixture(column, %{type: :goal})
@@ -151,15 +164,45 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
                "completed" => 1,
                "total" => 3,
                "archived_at" => nil,
-               "owner" => true
+               "owner" => true,
+               "can_open" => true
              }
 
       assert first["status"] in @statuses
 
-      assert %{"id" => id, "goal_count" => 1, "completed" => 0, "total" => 0, "owner" => false} =
-               second
+      # Its only member goal is on a board the person reaches, so they may open it.
+      assert %{
+               "id" => id,
+               "goal_count" => 1,
+               "completed" => 0,
+               "total" => 0,
+               "owner" => false,
+               "can_open" => true
+             } = second
 
       assert id == theirs.id
+    end
+
+    test "rows carry can_open", ctx do
+      owner = user_fixture()
+      mine = delivery_target_fixture(ctx.user, %{target_date: Date.add(today(), 100)})
+      goal_on_target(ctx.cols["Doing"], mine)
+
+      viewed = delivery_target_fixture(owner, %{target_date: Date.add(today(), 200)})
+      goal_on_target(shared_column(owner, ctx.user), viewed)
+
+      partial = delivery_target_fixture(owner, %{target_date: Date.add(today(), 300)})
+      goal_on_target(ctx.cols["Backlog"], partial)
+      goal_on_target(unshared_column(owner), partial)
+
+      assert %{"data" => %{"targets" => rows}} =
+               ctx.phone |> api_get("/api/me/targets") |> json_response(200)
+
+      assert Map.new(rows, &{&1["id"], {&1["owner"], &1["can_open"]}}) == %{
+               mine.id => {true, true},
+               viewed.id => {false, true},
+               partial.id => {false, false}
+             }
     end
 
     test "a target's status is the web's, as an enum", ctx do
@@ -299,32 +342,65 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
              }
     end
 
-    test "a non-owner gets 404", ctx do
-      other = user_fixture()
-      theirs = delivery_target_fixture(other)
-      goal_on_target(ctx.cols["Backlog"], theirs)
+    test "answers 200 to a read-only viewer", ctx do
+      owner = user_fixture()
+      target = delivery_target_fixture(owner, %{name: "Shared"})
+      shared_goal = goal_on_target(shared_column(owner, ctx.user), target)
+      own_board_goal = goal_on_target(ctx.cols["Backlog"], target)
 
-      # Listed, since its goal is on a board the person sees, but not theirs to open.
-      assert %{"data" => %{"targets" => [%{"owner" => false}]}} =
-               ctx.phone |> api_get("/api/me/targets") |> json_response(200)
+      assert %{"data" => %{"target" => row, "goals" => goals}} =
+               ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
 
-      assert ctx.phone |> api_get("/api/me/targets/#{theirs.id}") |> json_response(404) ==
-               @not_found
+      assert %{"name" => "Shared", "owner" => false, "can_open" => true, "goal_count" => 2} =
+               row
 
+      assert goals |> Enum.map(& &1["id"]) |> Enum.sort() ==
+               Enum.sort([shared_goal.id, own_board_goal.id])
+
+      # Ownership moves away: the former owner still reaches every member goal,
+      # so the detail stays open, read-only.
       mine = delivery_target_fixture(ctx.user)
       goal_on_target(ctx.cols["Backlog"], mine)
-      ctx.phone |> api_get("/api/me/targets/#{mine.id}") |> json_response(200)
 
-      # Ownership moves away: the detail turns 404.
       from(t in DeliveryTarget, where: t.id == ^mine.id)
-      |> Repo.update_all(set: [owner_id: other.id])
+      |> Repo.update_all(set: [owner_id: owner.id])
 
-      assert ctx.phone |> api_get("/api/me/targets/#{mine.id}") |> json_response(404) ==
-               @not_found
+      assert %{"data" => %{"target" => %{"owner" => false, "can_open" => true}}} =
+               ctx.phone |> api_get("/api/me/targets/#{mine.id}") |> json_response(200)
+    end
+
+    test "answers 404, never 403, without every member goal's board", ctx do
+      owner = user_fixture()
+
+      partial = delivery_target_fixture(owner)
+      goal_on_target(shared_column(owner, ctx.user), partial)
+      goal_on_target(unshared_column(owner), partial)
+
+      # An archived member goal on a board the person lacks still counts.
+      archived = delivery_target_fixture(owner)
+      goal_on_target(ctx.cols["Backlog"], archived)
+      {:ok, _} = owner |> unshared_column() |> goal_on_target(archived) |> Tasks.archive_task()
+
+      no_goals = delivery_target_fixture(owner)
+
+      for target <- [partial, archived, no_goals] do
+        assert ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(404) ==
+                 @not_found
+      end
 
       for id <- ["0", "abc", "99999999999999999999"] do
         assert ctx.phone |> api_get("/api/me/targets/#{id}") |> json_response(404) == @not_found
       end
+    end
+
+    test "a viewer without the plan gets 403 plan_required first", ctx do
+      owner = user_fixture()
+      target = delivery_target_fixture(owner)
+      goal_on_target(shared_column(owner, ctx.user), target)
+      enforce_plans()
+
+      assert ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(403) ==
+               @plan_required
     end
 
     test "an on-track target has no risk", ctx do

@@ -3,7 +3,8 @@
 The Stride mobile app's Targets list and Target screen
 ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §6.16, §6.17,
 §7.10): every delivery target the person can see with its status and task
-counts, and one target the person owns with its goals and why it is at risk.
+counts, and one target the person may view with its goals and why it is at
+risk.
 
 This is not an agent endpoint. Agents keep using the routes in the
 [API reference](README.md) with their API token.
@@ -66,7 +67,8 @@ person's language.
         "completed": 6,
         "total": 20,
         "archived_at": null,
-        "owner": true
+        "owner": true,
+        "can_open": true
       }
     ]
   }
@@ -90,9 +92,17 @@ are left out; they stay on the web.
 - `goal_count` is the number of member goals (on boards the plan unlocks).
 - `archived_at` is when the target was archived, or `null` while it is
   live, so the app can mark an archived one.
-- `owner` is `true` when the person owns the target. Only the owner can open
-  it with `GET /api/me/targets/:id`; everyone else reaches its goals through
-  the [Goals list](me_goals.md).
+- `owner` is `true` when the person owns the target, so may edit and archive
+  it on the web. It is `false` for everyone else, including a read-only
+  viewer.
+- `can_open` is `true` when `GET /api/me/targets/:id` answers `200` to the
+  person: for the owner, and for anyone who can reach the board of every
+  member goal, archived goals included (see [Who may open a
+  target](#owner-only)). It is `false` otherwise, and the person reaches the
+  target's goals through the [Goals list](me_goals.md) instead. It is read for
+  the whole list in one query. A program's member-target rows on
+  [GET /api/me/programs/:id](me_programs.md) leave it out, so the contract does
+  not require it.
 
 ### Check order
 
@@ -115,7 +125,8 @@ are left out; they stay on the web.
       "completed": 6,
       "total": 20,
       "archived_at": null,
-      "owner": true
+      "owner": true,
+      "can_open": true
     },
     "goals": [
       {
@@ -147,22 +158,29 @@ are left out; they stay on the web.
 
 ### Owner only
 
-Only the target's owner may read it. Anyone else gets `404`, never `403`, so
-the answer never reveals that the target exists. This is stricter than the
-web's `/targets/:id`, which also opens, read only, for someone who can reach
-the board of every member goal. If ownership moves to someone else, the old
-owner's next read is a `404`.
+Who may open a target follows the web's `/targets/:id` (W2975): its owner,
+and, read only, anyone who can reach the board of every member goal, archived
+goals included. Anyone else gets `404`, never `403`, so the answer never
+reveals that the target exists: that includes a person missing the board of
+one member goal, and anyone but the owner when the target has no member goals.
+If ownership moves to someone else, the old owner keeps reading it only while
+they can still reach every member goal's board.
+
+A viewer gets `owner: false`, so the app offers them no owner action. Editing,
+archiving and goal assignment stay owner-only on the web.
 
 ### The target and its goals
 
 - `target` is the target's row, as on `GET /api/me/targets`, with `owner`
-  always `true`. Its `completed` and `total` are the counts `/targets/:id`
-  shows, and its `goal_count` is the number of goal rows.
+  `true` only for the owner and `can_open` always `true`. Its `completed` and
+  `total` are the counts `/targets/:id` shows, and its `goal_count` is the
+  number of goal rows.
 - `goals` has one row per member goal, as on the
   [Goals list](me_goals.md#a-goal-row): its board, its task counts, its
   pending reviews and whether its `after_goal` hook failed.
-- An owned target the web lists nowhere else (archived, or with no member
-  goal the person can see) still answers `200`: its status and estimate come
+- A target the person may view that the web lists nowhere else (archived,
+  or, for its owner, with no member goal the person can see) still answers
+  `200`: its status and estimate come
   from its own progress, and it has no stalled goals. An archived one carries
   its `archived_at`.
 
@@ -187,7 +205,7 @@ goal.
 ### Check order
 
 1. the person's plan (`403 plan_required`);
-2. the target: one the person owns (`404`).
+2. the target: one the person may view (`404`).
 
 ## Telemetry
 
@@ -204,7 +222,7 @@ It never carries the target or its name. A refused read emits nothing.
   device token, for an agent API token, and for a device revoked while the
   request was in flight.
 - `403` with the [`plan_required` body](me_reviews.md#plans).
-- `404 {"error": "Not Found"}` for a target the person does not own, an id
+- `404 {"error": "Not Found"}` for a target the person may not view, an id
   that names no target, or an id that is not a positive integer.
 - `426` for an app version below the platform's minimum and `429` after too
   many failed authentications from one address, as for

@@ -407,7 +407,7 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
       assert_schema(spec, detail["data"], "MeProgramDetail")
       assert_schema(spec, detail["data"]["program"], "MeProgram")
       assert [target_row] = detail["data"]["targets"]
-      assert_schema(spec, target_row, "MeTarget")
+      assert_schema(spec, target_row, "MeTarget", without: ["can_open"])
     end
 
     test "docs/api/me_programs.md shows exactly the rendered keys", ctx do
@@ -437,8 +437,13 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
   defp key_shape([first | _]), do: [key_shape(first)]
   defp key_shape(_value), do: :leaf
 
-  defp assert_schema(spec, value, schema) do
-    properties = get_in(spec, ["components", "schemas", schema, "properties"])
+  # `without` names optional keys the value leaves out: a member-target row has
+  # no `can_open`, which only the target reads carry (W2975).
+  defp assert_schema(spec, value, schema, opts \\ []) do
+    properties =
+      spec
+      |> get_in(["components", "schemas", schema, "properties"])
+      |> Map.drop(Keyword.get(opts, :without, []))
 
     assert value |> Map.keys() |> MapSet.new() == properties |> Map.keys() |> MapSet.new(),
            "#{schema} does not match the rendered keys"

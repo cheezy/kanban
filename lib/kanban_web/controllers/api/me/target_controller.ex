@@ -5,17 +5,21 @@ defmodule KanbanWeb.API.Me.TargetController do
 
     * `GET /api/me/targets` returns every active target the web lists, with
       its status, target date, estimate, member-goal count, `completed` and
-      `total` task counts and `owner` (`Kanban.Targets.AppTargets.list/2`);
-    * `GET /api/me/targets/:id` returns a target the person owns, with its
+      `total` task counts, `owner` and `can_open`
+      (`Kanban.Targets.AppTargets.list/2`);
+    * `GET /api/me/targets/:id` returns a target the person may view, with its
       goal rows and its structured `risk` (`Kanban.Targets.AppTargets.detail/3`).
 
   It runs behind the `:device_api` pipeline, so `:current_scope` and
   `:current_device` come from `KanbanWeb.Plugs.AuthenticateDeviceToken`. Both
   reads derive status in the device's time zone, else UTC. Both routes are
   plan-gated with `:mobile_app` (design §10): the person's plan first. The
-  list then leaves out goals on boards outside the plan. The target read is
-  owner only and answers 404, never 403, to anyone else, as `/targets/:id`
-  shows its not-found page, so it never reveals that a target exists.
+  list then leaves out goals on boards outside the plan. The target read
+  follows the web's viewer rule (`Kanban.Targets.get_viewable_target/2`,
+  W2975): the owner, or read-only anyone who can reach the board of every
+  member goal, archived goals included. It answers 404, never 403, to anyone
+  else, as `/targets/:id` shows its not-found page, so it never reveals that a
+  target exists. Every write stays owner-only.
 
   A read that answers 200 emits `[:kanban, :status, :viewed]` with its
   `surface` (`:targets` or `:target`) and `via`, the device's platform.

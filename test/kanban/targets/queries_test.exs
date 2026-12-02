@@ -7,14 +7,19 @@ defmodule Kanban.Targets.QueriesTest do
   boards, and the caller re-pools each target from only that target's own
   boards. These tests pin the grouping (the property that makes re-pooling
   possible), the filters, and the no-query empty case.
+
+  `viewable_target_ids/2` (W2975) is the batched form of `viewable_target/2`
+  behind the app's `can_open`; its test pins that the two never disagree.
   """
   use Kanban.DataCase, async: true
 
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Boards
   alias Kanban.Targets.Queries
 
   @day_seconds 86_400
@@ -103,6 +108,47 @@ defmodule Kanban.Targets.QueriesTest do
 
       assert Queries.list_completed_lead_times_by_board([]) == %{}
     end
+  end
+
+  describe "viewable_target_ids/2" do
+    test "agrees with viewable_target/2" do
+      viewer = user_fixture()
+      owner = user_fixture()
+      shared = board_fixture(owner)
+      hidden = board_fixture(owner)
+      {:ok, _} = Boards.add_user_to_board(shared, viewer, :read_only, owner)
+
+      [owned, viewable, _partial, _hidden, _empty] =
+        targets = [
+          delivery_target_fixture(viewer),
+          target_with_goals(owner, [shared]),
+          target_with_goals(owner, [shared, hidden]),
+          target_with_goals(owner, [hidden]),
+          delivery_target_fixture(owner)
+        ]
+
+      ids = Enum.map(targets, & &1.id)
+      one_by_one = ids |> Enum.filter(&Queries.viewable_target(viewer.id, &1)) |> MapSet.new()
+
+      assert Queries.viewable_target_ids(viewer.id, ids) == one_by_one
+      assert one_by_one == MapSet.new([owned.id, viewable.id])
+      assert Queries.viewable_target_ids(viewer.id, []) == MapSet.new()
+    end
+  end
+
+  # A target `owner` owns with one member goal on each of `boards`.
+  defp target_with_goals(owner, boards) do
+    target = delivery_target_fixture(owner)
+
+    for board <- boards do
+      board
+      |> column_fixture()
+      |> task_fixture(%{type: :goal})
+      |> Ecto.Changeset.change(target_id: target.id)
+      |> Repo.update!()
+    end
+
+    target
   end
 
   defp complete_task(task) do
