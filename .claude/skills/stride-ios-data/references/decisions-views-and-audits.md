@@ -27,7 +27,12 @@ Logic kept out of views, sheets, navigation identity and the accessibility audit
 - Before adding a pair to `SharedViewAccessibilityTests.textPairs`, check
   that it is not there already: ink3 and ink2 on surface are listed, and the
   diff loop pairs every highlight ink, strideOrangeInk among them, with
-  surface on a context line (W2800).
+  surface on a context line (W2800). The loop pairs them with every diff
+  line's background too, so strideOrangeInk on stBlockedSoft (an atom on a
+  removed line) is there already: W2969 added that pair for PlansLink in the
+  problem notice, and the task reviewer asked for its break-it; paling
+  strideOrangeInk failed the pair twice, once for each copy, so no break
+  could show the new line was needed, and it was removed for a comment.
 - Never show a disabled control with `.opacity`: the audit fails its faded
   text (a sheet's Send at 0.4 did on the iPad). Draw it in `ink3`, as the
   design's `.btn[disabled]` does (W2800).
@@ -81,3 +86,15 @@ Logic kept out of views, sheets, navigation identity and the accessibility audit
   it, wrap the issue handler in the scratch copy's `AccessibilityAudit.swift`
   to print each unignored issue's `element?.identifier`, label and frame,
   and run that one test there (W2800).
+
+## One problem, two notices (W2969)
+
+W2969 gave the review's approval notice a link to the plans for a 403
+`plan_required`. The draft changed `ReviewView`, which a phone shows, and an
+early stride-ios-reviewer passed it. The iPad's review workspace drew its own
+notice in `ReviewWorkspaceNotices` from the problem's text alone, so an iPad
+would never have offered the plans. It was found only while fixing the review's
+findings, by searching for `approveProblem`. The notice is now its own view,
+`ApproveProblemNotice`, which both screens show and the drawing test draws.
+Before changing how a decision's state shows, search for the state's type and
+every view that reads it, not only the files the draft touched.

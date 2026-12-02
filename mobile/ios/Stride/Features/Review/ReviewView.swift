@@ -80,14 +80,7 @@ struct ReviewView: View {
             VStack(spacing: 0) {
                 VStack(spacing: 8) {
                     if let problem = model.approveProblem {
-                        NoticeView(text: problem.text, isProblem: true, identifier: "review-approve-problem") {
-                            model.dismissApproveProblem()
-                        }
-                        // The whole notice, Close included, for the audit;
-                        // the toast names itself, and a container around it
-                        // alone would take its identifier.
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("review-problem-notice")
+                        ApproveProblemNotice(problem: problem) { model.dismissApproveProblem() }
                     }
                     if let message = model.approvedMessage(in: locale) {
                         DecisionToast(message: message, kind: .approved, next: next)

@@ -246,19 +246,31 @@ extension XCUIApplication {
     /// excuses (`tabBarEdgeReach`), and above the home indicator's strip on
     /// the iPhone Duo's outer display, which `isCutByScreenEdge` excuses. A
     /// button under a phone's tab bar is still hittable, so hittable is not
-    /// enough before an audit (W2972, W2976).
-    func auditedPart(of scrollView: XCUIElement) -> CGRect {
+    /// enough before an audit (W2972, W2976). With `.navigationAndTab` the
+    /// part also starts below a navigation bar over the scroll view's top,
+    /// where `isUnderBarsContrast` excuses text; with `.none`, for a sheet
+    /// that covers the screen's bars and whose audit excuses neither band,
+    /// it leaves out no bar's band: a phone's sheet ends in the hidden tab
+    /// bar's band, so its footnote could never be dragged above it (W2969).
+    /// The Duo's home-indicator strip stays out either way.
+    func auditedPart(of scrollView: XCUIElement, excusing bars: ExcusedBars = .tab) -> CGRect {
         let window = windows.firstMatch.frame
         var bottom = window.maxY
         if window.size == XCUIAccessibilityAuditIssue.duoOuterDisplay {
             bottom -= XCUIAccessibilityAuditIssue.homeIndicatorReach
         }
+        let shown = scrollView.frame.intersection(window)
+        var top = shown.minY
         let tabBar = tabBars.firstMatch
-        if tabBar.exists {
+        if bars != .none, tabBar.exists {
             bottom = min(bottom, tabBar.frame.minY - XCUIAccessibilityAuditIssue.tabBarEdgeReach)
         }
-        let shown = scrollView.frame.intersection(window)
-        return CGRect(x: shown.minX, y: shown.minY, width: shown.width, height: max(0, min(shown.maxY, bottom) - shown.minY))
+        if bars == .navigationAndTab {
+            for bar in navigationBars.allElementsBoundByIndex where bar.frame.intersects(shown) && bar.frame.midY < shown.midY {
+                top = max(top, bar.frame.maxY)
+            }
+        }
+        return CGRect(x: shown.minX, y: top, width: shown.width, height: max(0, min(shown.maxY, bottom) - top))
     }
 
     /// Drags `scrollView` until `element` lies wholly inside its audited
@@ -268,20 +280,34 @@ extension XCUIApplication {
     /// edge and a split view's column edge, so it scrolls that scroll view
     /// alone (W2816); and moves by what is left of the element below the
     /// part plus 60 points, at most 60% of the part, since a drag of a few
-    /// points never scrolls (W2817, W2972). It only scrolls down the
-    /// content, so it brings up an element below the part that is shorter
-    /// than the part less 60 points; the caller asserts the returned part
-    /// contains the element.
+    /// points never scrolls (W2817, W2972). An element above the part, such
+    /// as a sheet's Send after a chip far down it, is dragged back down the
+    /// same way, from 20% down the part (W2969). Wait for the element
+    /// first: reading the frame of one not made fails the test. Pass
+    /// `across` to start the drags elsewhere, such as a sheet's left margin
+    /// beside a field that scrolls on its own. It brings up an element
+    /// shorter than the part less 60 points; the caller asserts the
+    /// returned part contains the element.
     @discardableResult
-    func scroll(_ element: XCUIElement, intoAuditedPartOf scrollView: XCUIElement, attempts: Int = 12) -> CGRect {
-        let part = auditedPart(of: scrollView)
-        let start = coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: part.minX + part.width * 0.4, dy: part.minY + part.height * 0.8))
+    func scroll(
+        _ element: XCUIElement,
+        intoAuditedPartOf scrollView: XCUIElement,
+        excusing bars: ExcusedBars = .tab,
+        across: CGFloat = 0.4,
+        attempts: Int = 12
+    ) -> CGRect {
+        let part = auditedPart(of: scrollView, excusing: bars)
+        let origin = coordinate(withNormalizedOffset: .zero)
+        let x = part.minX + part.width * across
         for _ in 0..<attempts where !part.contains(element.frame) {
-            let distance = min(max(element.frame.maxY - part.maxY + 60, 60), part.height * 0.6)
+            let frame = element.frame
+            let isAbove = !frame.isEmpty && frame.minY < part.minY
+            let start = origin.withOffset(CGVector(dx: x, dy: part.minY + part.height * (isAbove ? 0.2 : 0.8)))
+            let left = isAbove ? part.minY - frame.minY : frame.maxY - part.maxY
+            let distance = min(max(left + 60, 60), part.height * 0.6)
             start.press(
                 forDuration: 0.05,
-                thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                thenDragTo: start.withOffset(CGVector(dx: 0, dy: isAbove ? distance : -distance)),
                 withVelocity: .slow,
                 thenHoldForDuration: 0.6
             )

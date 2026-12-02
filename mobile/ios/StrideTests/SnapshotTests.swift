@@ -460,25 +460,10 @@ struct SnapshotTests {
     ) throws {
         let lines = bands(drawing.rows(where: isInk, inColumns: columns ?? 0..<drawing.width), joiningGapsUpTo: lineGap)
         let first = try #require(lines.first, sourceLocation: sourceLocation)
-        let end = try #require(drawing.columns(where: isInk, in: first).last, sourceLocation: sourceLocation)
-        // Two columns in from the edge, past its anti-aliasing.
-        let mark = drawing.rows(where: isInk, in: first, column: end - 2)
-        let top = try #require(mark.first, sourceLocation: sourceLocation)
-        let bottom = try #require(mark.last, sourceLocation: sourceLocation)
-        let middle = Double(top + bottom) / 2 - Double(first.lowerBound)
-        let height = Double(first.count)
 
         #expect(lines.count >= 2, "lines \(lines)", sourceLocation: sourceLocation)
-        #expect((1...10).contains(mark.count), "the first line ends in a mark \(mark.count) rows tall", sourceLocation: sourceLocation)
-        // A bar, where an n's stem runs two thirds of the line at the normal
-        // size, and one bar, where an E's end is three.
-        #expect(mark.count * 4 <= first.count, "a mark \(mark.count) rows tall on a line of \(first.count)", sourceLocation: sourceLocation)
-        #expect(bottom - top + 1 == mark.count, "the first line ends in marks at rows \(mark)", sourceLocation: sourceLocation)
-        #expect(
-            (0.25...0.75).contains(middle / height),
-            "the mark sits \(middle) rows down a line \(height) rows tall",
-            sourceLocation: sourceLocation
-        )
+        let hyphenated = try endsInAHyphen(drawing, line: first, where: isInk, sourceLocation: sourceLocation)
+        #expect(hyphenated, "the first line, rows \(first), does not end in a hyphen", sourceLocation: sourceLocation)
     }
 
     /// The grey of a card section's heading on the card.
@@ -737,5 +722,110 @@ struct SnapshotTests {
             .ignoresSafeArea()
 
         return try Drawing(of: column, in: style, width: 390, height: 400)
+    }
+
+    /// The review screen's notice when a decision answers 403 `plan_required`,
+    /// as `ReviewView` and the iPad workspace show it: the locked title in ink
+    /// and, under it, the link to the plans in orange ink, on the notice's own
+    /// `st-blocked-soft` fill, never on the screen behind it (W2969). A 403
+    /// that is not `plan_required` shows no link.
+    @Test(
+        "the plan_required notice shows the link to the plans under its text, on the notice's fill",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func planNoticeShowsPlansLink(style: UIUserInterfaceStyle) throws {
+        let withLink = try Self.reviewNotice(in: style) {
+            ApproveProblemNotice(problem: .planRequired) {}
+        }
+        let notAllowed = try Self.reviewNotice(in: style) {
+            ApproveProblemNotice(problem: .notAllowed) {}
+        }
+        let orange = Self.rgb(of: .strideOrangeInk, in: style)
+        let fill = Self.rgb(of: .stBlockedSoft, in: style)
+        let ink = Self.rgb(of: .ink, in: style)
+        func near(_ token: [UInt8]) -> ([UInt8]) -> Bool {
+            { pixel in zip(pixel, token).allSatisfy { abs(Int($0) - Int($1)) <= 12 } }
+        }
+
+        // The link's glyphs are the only orange ink: a notice of another 403
+        // has none.
+        let linkRows = withLink.rows(where: near(orange), atLeast: 3)
+        #expect(notAllowed.rows(where: near(orange), atLeast: 3).isEmpty, "a 403 that is not plan_required offers the plans")
+        let firstLinkRow = try #require(linkRows.first, "no link drawn in orange ink")
+        let lastLinkRow = try #require(linkRows.last)
+
+        // Under the title: every row of the title's ink, Close's ink-2 mark
+        // aside (it sits right of these columns), comes before the link.
+        let titleRows = withLink.rows(where: near(ink), inColumns: 16..<342)
+        let lastTitleRow = try #require(titleRows.last, "no title drawn in ink")
+        #expect(lastTitleRow < firstLinkRow, "the title runs to row \(lastTitleRow), the link starts at \(firstLinkRow)")
+
+        // On the notice's fill: each of the link's rows is mostly that fill,
+        // where a link below the notice would sit on the window's bg.
+        let fillRows = withLink.rows(where: near(fill), atLeast: 200)
+        #expect((firstLinkRow...lastLinkRow).allSatisfy(fillRows.contains), "the link leaves the notice's fill")
+        #expect(withLink.corner != fill)
+    }
+
+    @Test("the plan_required notice breaks the German title's long word with a hyphen")
+    func planNoticeHyphenatesInGerman() throws {
+        // "Organisationstarif" is wider than the notice's text column at the
+        // largest text on a phone: Geist never hyphenates by itself, so
+        // without the soft hyphens a line runs out mid-word in a letter.
+        let notice = ApproveProblemNotice(problem: .planRequired) {}
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(notice, textSize: .accessibilityExtraExtraExtraLarge)
+        // The title's ink, darker than halfway to the nearest other ink on
+        // the notice: the icon's st-blocked, Close's ink-2 and the link's
+        // orange.
+        let sum = { (rgb: [UInt8]) in rgb.reduce(0) { $0 + Int($1) } }
+        let ink = sum(Self.rgb(of: .ink, in: .light))
+        let nearest = [ColorToken.stBlocked, .ink2, .strideOrangeInk].map { sum(Self.rgb(of: $0, in: .light)) }.min() ?? 765
+        let isTitleInk = { (pixel: [UInt8]) in sum(pixel) < (ink + nearest) / 2 }
+        let lines = Self.bands(drawing.rows(where: isTitleInk))
+
+        #expect(lines.count >= 3, "lines \(lines)")
+        let hyphenated = try lines.dropLast().filter { try Self.endsInAHyphen(drawing, line: $0, where: isTitleInk) }
+        #expect(hyphenated.isEmpty == false, "no line ends in a hyphen: \(lines)")
+    }
+
+    /// Whether `line` of the drawing ends in a hyphen: one short bar near
+    /// the middle of the line's height, where a letter's last column runs
+    /// taller (a stem), sits at the top (a T's bar) or holds three bars (an
+    /// E). `expectFirstLineEndsInAHyphen` reads the first line through it.
+    private static func endsInAHyphen(
+        _ drawing: Drawing,
+        line: Range<Int>,
+        where isInk: ([UInt8]) -> Bool,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Bool {
+        let end = try #require(drawing.columns(where: isInk, in: line).last, sourceLocation: sourceLocation)
+        // Two columns in from the edge, past its anti-aliasing.
+        let mark = drawing.rows(where: isInk, in: line, column: end - 2)
+        guard let top = mark.first, let bottom = mark.last else { return false }
+        let middle = Double(top + bottom) / 2 - Double(line.lowerBound)
+
+        // A bar, where an n's stem runs two thirds of the line at the normal
+        // size, and one bar, where an E's end is three.
+        return (1...10).contains(mark.count) && mark.count * 4 <= line.count && bottom - top + 1 == mark.count
+            && (0.25...0.75).contains(middle / Double(line.count))
+    }
+
+    /// A review notice across a phone's 358-point column, as the review
+    /// screen pins it, on the window's `bg`.
+    private static func reviewNotice(
+        in style: UIUserInterfaceStyle,
+        @ViewBuilder _ notice: () -> some View
+    ) throws -> Drawing {
+        let framed = notice()
+            .padding(16)
+            .frame(width: 390, height: 300, alignment: .top)
+            .background(ColorToken.bg.color)
+            .environment(\.locale, Locale(identifier: "en"))
+            // From the bitmap's top row, so the fixed columns and rows the
+            // tests read are on the notice on every device.
+            .ignoresSafeArea()
+
+        return try Drawing(of: framed, in: style, width: 390, height: 300)
     }
 }

@@ -150,3 +150,27 @@ would have passed with F doing nothing at all. The stride-ios-reviewer
 caught it. Both tests now wait for `diff-position` to move ("1 of 3" to
 "2 of 3" on the file screen, any other place in the workspace), as
 `DiffUITests` and `FoldUITests` already did.
+
+## Scrolling back up, and in a sheet's margin (W2969)
+
+W2969's Request changes tests scrolled the sheet down to a chip, then back up
+to Send, with eight fixed drags each way. The stride-ios-reviewer asked for
+drags sized to the distance, as `scroll(_:intoAuditedPartOf:)` makes them.
+That helper only scrolled down, so it now also drags an element that exists
+and lies above the part back down, from 20% down the part, by what is left of
+it above the part plus 60 points. Its new `across:` parameter starts the
+drags at a fraction of the part's width: the sheet's text field covers its
+middle and scrolls on its own, so the sheet's tests pass `across: 0.03`. An
+element not made yet still counts as below, as before.
+
+The next run failed `testFitsTheLargestTextInGerman` at the largest German
+text: "changes-footnote was not scrolled into the sheet". The xcresult's
+synthesized events, decoded with `plistlib` (the attachments are keyed
+archives, `coordinate.y` per pointer event), showed every later drag moving
+93 points: the footnote stayed 33 points below the part, so the sheet was at
+its end. The part stopped above the tab bar's band, but on a phone the sheet
+hides the tab bar, which still `exists`, and the sheet's filter excuses no
+band, so its last 33 points could never enter the part. `auditedPart` now
+takes `excusing:`: `.none` for such a sheet, `.navigationAndTab` on the
+review screen, whose filter excuses text under the navigation bar, so the
+plan test's title is asserted below that bar (round 5's finding).

@@ -38,7 +38,7 @@ the checklist; the stories behind each line are in the reference files below.
 - Trust only a full `mix ios.test` run, not `xcodebuild build-for-testing` (W2793).
 - Rerun `SignInUITests` alone before blaming the change for its iPad flake (W2792).
 - Open the app and take a screenshot to check which way up the simulator is before a UI test run (W2793).
-- After three -56 timeouts or a `mix ios.test` killed mid-test, `simctl shutdown` and `boot` the simulator; keep a run well inside 900 seconds (W2814); on an iPad run SettingsUITests and ShellUITests apart (W2972).
+- After three -56 timeouts or a `mix ios.test` killed mid-test, `simctl shutdown` and `boot` the simulator; never put a run under a `timeout`, since a killed run is the cause (W2814, user 2026-12-02); on an iPad run SettingsUITests and ShellUITests apart (W2972).
 - Run a task's UI tests on the iPhone 18 Pro too; when one fails there, run main's copy before blaming the change (W2801).
 
 **Scrolling and auditing**

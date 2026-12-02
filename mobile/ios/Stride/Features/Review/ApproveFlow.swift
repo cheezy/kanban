@@ -79,7 +79,7 @@ struct ApproveFlow {
         do {
             output = try await api.createMyReviewApprovalChallenge(path: .init(taskId: shown.taskID), body: .json(request))
         } catch {
-            throw Stop(answer: .problem(.failed))
+            throw Stop(answer: .problem(CallFailure.isForbidden(error) ? .notAllowed : .failed))
         }
 
         switch output {
@@ -91,8 +91,12 @@ struct ApproveFlow {
             throw Stop(answer: .conflict(conflict))
         case .notFound:
             throw Stop(answer: .gone)
+        // The client returns a 403 only when its body decodes as
+        // `PlanRequired`, whose `error` is always plan_required; any other
+        // 403 is thrown, and `CallFailure.isForbidden` reads it as Not
+        // allowed (W2969).
         case .forbidden:
-            throw Stop(answer: .problem(.notAllowed))
+            throw Stop(answer: .problem(.planRequired))
         case .unprocessableContent:
             throw Stop(answer: .tooLarge)
         default:
@@ -115,7 +119,8 @@ struct ApproveFlow {
                 body: .json(body)
             )
         } catch {
-            return CallFailure.isTransport(error) ? nil : .problem(.failed)
+            if CallFailure.isTransport(error) { return nil }
+            return .problem(CallFailure.isForbidden(error) ? .notAllowed : .failed)
         }
 
         switch output {
@@ -125,8 +130,12 @@ struct ApproveFlow {
             return (try? response.body.json).map(ApproveAnswer.conflict) ?? .problem(.failed)
         case .notFound:
             return .gone
+        // The client returns a 403 only when its body decodes as
+        // `PlanRequired`, whose `error` is always plan_required; any other
+        // 403 is thrown, and `CallFailure.isForbidden` reads it as Not
+        // allowed (W2969).
         case .forbidden:
-            return .problem(.notAllowed)
+            return .problem(.planRequired)
         case .unprocessableContent(let response):
             return refusal((try? response.body.json))
         default:

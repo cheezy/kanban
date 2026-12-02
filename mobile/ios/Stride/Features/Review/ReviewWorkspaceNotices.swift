@@ -6,7 +6,7 @@ import SwiftUI
 struct ReviewWorkspaceNotices: View {
     let conflict: ReviewConflictState?
     let largeChange: ReviewChangeSize?
-    let approveProblem: LocalizedStringResource?
+    let approveProblem: ApproveProblem?
     let approvedMessage: LocalizedStringResource?
     let changesRequestedMessage: LocalizedStringResource?
     let reload: () -> Void
@@ -21,9 +21,7 @@ struct ReviewWorkspaceNotices: View {
             ReviewLargeNotice(size: largeChange)
         }
         if let approveProblem {
-            NoticeView(text: approveProblem, isProblem: true, identifier: "review-approve-problem", close: dismissProblem)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("review-problem-notice")
+            ApproveProblemNotice(problem: approveProblem, close: dismissProblem)
         }
         if let approvedMessage {
             DecisionToast(message: approvedMessage, kind: .approved, next: next, floats: false)

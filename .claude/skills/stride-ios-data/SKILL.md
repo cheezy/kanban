@@ -71,6 +71,7 @@ checklist below every time; open a reference file when its topic comes up.
 - Resolve a catalog string in a test with `.resolved(in: Locale(identifier: "en"))` (W2796).
 - Read headers in `onRequest:` with an explicit label; lose one call by reading `onRequest`'s record in `isOffline` (W2799).
 - Give an approve 422 test body the exact `error` value (W2799).
+- Read a 403 whose body is not `PlanRequired` from the thrown error with `CallFailure.isForbidden`: the client decodes before it answers, so only `plan_required` reaches `.forbidden` (W2969).
 - Check generated member names on "failed to produce diagnostic" (W2805).
 - Show a capture's title error under the field and drop boards the person can no longer change (W2805).
 - Remember a choice across sign-ins only with an epoch (`remember(_:since:)`) (W2805).
@@ -90,13 +91,14 @@ checklist below every time; open a reference file when its topic comes up.
 - Start a stub that passes `Connectivity.offline` to show a screen offline in a UI test (W2805).
 - Key a same-case `NavigationStack` destination with `.id(<route's id>)` (W2799).
 - Present a model-owned sheet with `.sheet(item:)` on an `Identifiable` model with a stored `UUID` (W2800).
-- Check `SharedViewAccessibilityTests.textPairs` before adding a pair (W2800).
+- Check `SharedViewAccessibilityTests.textPairs` before adding a pair, the pairs its diff loop builds too: a pair already there cannot fail alone, so its break proves nothing (W2800, W2969).
 - Draw a disabled control in `ink3`, never with `.opacity` (W2800).
 - Give a text button that can be off `NavButtonStyle` or `ChipButtonStyle`, not `.plain` (W2800).
 - On an iPad sheet audit, use `isPastSheetEdge` and `isBehindFormSheet`, drag and audit each stop; gate every device filter to its idiom (W2800).
 - Never put `.lineLimit(1)` on text that can grow; let it wrap with `.fixedSize(horizontal: false, vertical: true)` and stack at the accessibility sizes (W2800, W2803) `lesson:line-limit-one`
 - Stack nav buttons on their own lines at the accessibility sizes, assert it in the UI test, and look at every sheet on a phone in German at the largest size (W2800).
 - Fix an audit failure in the app, not with a filter, and compare with a passing text in the same style before changing a colour (W2800).
+- Before changing how a decision's problem shows, find every view that shows it (`grep` the problem type): the phone's `ReviewView` and the iPad workspace's `ReviewWorkspaceNotices`, which drew its own copy from the text alone and never offered the plans until both showed `ApproveProblemNotice`; an early review of the draft missed it, since it read only the changed files (W2969).
 - Find a failing element by printing each unignored issue and dumping `debugDescription`, in the scratch copy (W2800).
 
 **Widget**

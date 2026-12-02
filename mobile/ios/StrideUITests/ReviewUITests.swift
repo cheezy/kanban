@@ -121,6 +121,116 @@ final class ReviewUITests: XCTestCase {
         XCTAssertTrue(problem.waitForNonExistence(timeout: 5), "the notice stayed after Close")
     }
 
+    /// When the plan lapsed while the review was open, Approve says so with
+    /// the locked panel's words and offers the plans inside the notice, never
+    /// Not allowed, and approves nothing. Audited in both appearances, each
+    /// on a fresh launch (W2969).
+    @MainActor
+    func testAPlanThatLapsedOffersThePlans() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            let app = openReview(arguments: ["-StrideStubPlanRequired"])
+
+            let approve = app.buttons["review-approve"].firstMatch
+            XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
+            approve.tap()
+
+            let problem = app.staticTexts["review-approve-problem"].firstMatch
+            XCTAssertTrue(problem.waitForExistence(timeout: 10), "no problem notice")
+            XCTAssertEqual(problem.label, "The app is part of the Organization plan")
+            // A link, or a button on iOS 26.
+            let plans = app.descendants(matching: .any)["review-plans"].firstMatch
+            XCTAssertTrue(plans.waitForExistence(timeout: 10), "no link to the plans")
+            XCTAssertTrue(plans.isHittable, "the link to the plans cannot be tapped")
+            XCTAssertEqual(plans.label, "See the plans")
+            XCTAssertFalse(app.descendants(matching: .any)["review-approved-toast"].firstMatch.exists, "the review was approved")
+            XCTAssertTrue(approve.isEnabled, "Approve is off after a plan problem")
+            try app.auditAccessibility(ignoringKnownContrast)
+        }
+    }
+
+    /// A 403 that is not `plan_required`, whose body the client throws,
+    /// still says Not allowed, offers no plans, and approves nothing
+    /// (W2969).
+    @MainActor
+    func testAnAccessThatWentSaysNotAllowedWithNoPlans() throws {
+        let app = openReview(arguments: ["-StrideStubPlanRequired", "forbidden"])
+
+        let approve = app.buttons["review-approve"].firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
+        approve.tap()
+
+        let problem = app.staticTexts["review-approve-problem"].firstMatch
+        XCTAssertTrue(problem.waitForExistence(timeout: 10), "no problem notice")
+        XCTAssertEqual(problem.label, "You can no longer change this task.")
+        XCTAssertFalse(app.descendants(matching: .any)["review-plans"].firstMatch.exists, "a 403 that is not plan_required offered the plans")
+        XCTAssertFalse(app.descendants(matching: .any)["review-approved-toast"].firstMatch.exists, "the review was approved")
+        XCTAssertTrue(approve.isEnabled, "Approve is off after Not allowed")
+    }
+
+    /// A 404 to the approval shows the review as gone from the person's
+    /// queue (W2969). The gone screen draws no decisions, so there is no
+    /// notice or toast left to check; `ApproveFlowTests` holds the 404's
+    /// `.gone` answer.
+    @MainActor
+    func testAReviewThatLeftTheQueueShowsItGone() throws {
+        let app = openReview(arguments: ["-StrideStubPlanRequired", "gone"])
+
+        let approve = app.buttons["review-approve"].firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
+        approve.tap()
+
+        let unavailable = app.descendants(matching: .any)["review-unavailable"].firstMatch
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 10), "the review was not shown as gone")
+    }
+
+    /// In German at the largest text, the plan notice's title and its link
+    /// fit: the review passes the audit at the top, Dynamic Type included,
+    /// and again with the notice and its link in view, where the link can
+    /// be tapped (W2969). `planNoticeHyphenatesInGerman` draws the title's
+    /// hyphen.
+    @MainActor
+    func testAPlanThatLapsedFitsTheLargestTextInGerman() throws {
+        let app = openReview(
+            locale: "de",
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
+            arguments: ["-StrideStubPlanRequired"]
+        )
+        try app.auditAccessibility(ignoringKnownIssuesWithoutBar)
+
+        // At this size the buttons come after the files.
+        let approve = app.buttons["review-approve"].firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
+        app.scroll(untilHittable: approve, clearOf: app.tabBars.firstMatch)
+        XCTAssertTrue(approve.isHittable, "the Approve button after the files was not reached")
+        approve.tap()
+
+        let problem = app.staticTexts["review-approve-problem"].firstMatch
+        XCTAssertTrue(problem.waitForExistence(timeout: 10), "no problem notice")
+        XCTAssertEqual(problem.label, "Die App gehört zum Organisationstarif")
+        // A link, or a button on iOS 26.
+        let plans = app.descendants(matching: .any)["review-plans"].firstMatch
+        XCTAssertTrue(plans.waitForExistence(timeout: 10), "no link to the plans")
+        let review = app.scrollViews.containing(.staticText, identifier: "review-title").firstMatch
+        app.scroll(plans, intoAuditedPartOf: review, excusing: .navigationAndTab)
+        // The title above it too: three German lines can sit under the
+        // navigation bar, where the audit excuses them, so the part starts
+        // below that bar.
+        let part = app.scroll(problem, intoAuditedPartOf: review, excusing: .navigationAndTab)
+        XCTAssertTrue(part.contains(problem.frame), "the plan title was not scrolled into the audited part")
+        XCTAssertTrue(part.contains(plans.frame), "the link to the plans was not scrolled into the audited part")
+        XCTAssertTrue(plans.isHittable, "the link to the plans cannot be tapped")
+        XCTAssertEqual(plans.label, "Tarife ansehen")
+        // The top audit checked Dynamic Type before the notice showed;
+        // repeating it here ran past the audit's time limit in
+        // testFitsTheLargestText. The notice's text at the largest size is
+        // drawn by planNoticeHyphenatesInGerman, and the sheet's German test
+        // audits PlansLink with Dynamic Type.
+        try app.auditAccessibility(skipping: .dynamicType, ignoringKnownIssuesWithoutBar)
+    }
+
     /// At the largest text size the audit has no larger size to push the
     /// sections under a bar with, and the buttons follow the files instead
     /// of being pinned, so the whole review is audited without
@@ -169,9 +279,9 @@ final class ReviewUITests: XCTestCase {
     }
 
     @MainActor
-    private func openReview(textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
-        let app = launchSignedIn(textSize: textSize, arguments: arguments)
-        openFirstReview(app)
+    private func openReview(locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments)
+        openFirstReview(app, locale: locale)
 
         XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
         return app

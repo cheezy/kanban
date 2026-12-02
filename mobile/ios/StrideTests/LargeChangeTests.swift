@@ -137,8 +137,8 @@ struct LargeChangeTests {
         #expect(model.approveProblem == nil)
     }
 
-    /// A 403 is not the size guard: it says the person may not approve, and
-    /// Approve stays where it was.
+    /// A 403 is not the size guard: a plan_required one says the plan lapsed
+    /// (W2969), and Approve stays where it was.
     @Test("a 403 on approve despite approvable_here true is not the guard")
     func forbidden() async throws {
         let body = try JSONSerialization.data(
@@ -152,7 +152,7 @@ struct LargeChangeTests {
 
         #expect(model.largeChange == nil)
         #expect(model.approvableHere)
-        #expect(model.approveProblem == .notAllowed)
+        #expect(model.approveProblem == .planRequired)
     }
 
     @Test("files the server could not count show the lines alone")

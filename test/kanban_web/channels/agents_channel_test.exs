@@ -470,6 +470,12 @@ defmodule KanbanWeb.AgentsChannelTest do
 
       assert pending?(socket)
 
+      # Let that rebuild finish before the removal: one running across the
+      # removal's commit read the boards before it and the agents after it,
+      # pushing the loss while the board topic was still subscribed (seed
+      # 897724, W2969).
+      assert_eventually(fn -> not pending?(socket) end)
+
       # So is the loss it signals: removal from the Organization sends no
       # notification, only that broadcast (D460).
       remove_org_admin!(organization, ctx.user)

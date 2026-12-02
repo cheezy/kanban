@@ -104,22 +104,13 @@ final class RequestChangesUITests: XCTestCase {
         // the rest of the sheet down to its footnote, the dictation hint
         // between them.
         let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+        // The field covers the sheet's middle and scrolls on its own, so
+        // the drags run in the sheet's left margin.
         for target in [app.buttons["changes-add-patterns"].firstMatch, app.staticTexts["changes-footnote"]] {
-            scroll(target, intoView: sheet)
+            let part = app.scroll(target, intoAuditedPartOf: sheet, excusing: .none, across: 0.03)
+            XCTAssertTrue(part.contains(target.frame), "\(target.identifier) was not scrolled into the sheet")
             try app.auditAccessibility(skipping: .dynamicType, ignoringSheetIssues)
         }
-    }
-
-    /// Drags the sheet up until `element` is wholly inside it. The field
-    /// covers the sheet's middle and scrolls on its own, so the drag runs in
-    /// the sheet's left margin.
-    @MainActor
-    private func scroll(_ element: XCUIElement, intoView sheet: XCUIElement) {
-        for _ in 0..<8 where !sheet.frame.contains(element.frame) {
-            let start = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.9))
-            start.press(forDuration: 0.05, thenDragTo: sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3)))
-        }
-        XCTAssertTrue(sheet.frame.contains(element.frame), "\(element.identifier) was not scrolled into view")
     }
 
     /// Cancel closes the sheet and sends nothing.
@@ -140,6 +131,143 @@ final class RequestChangesUITests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 10), "Cancel did not close the sheet")
         XCTAssertFalse(app.descendants(matching: .any)["review-changes-toast"].exists, "Cancel sent the notes")
         XCTAssertTrue(requestChanges.isEnabled, "Request changes is off after Cancel")
+    }
+
+    /// When the plan lapsed while the review was open, Send says so with the
+    /// locked panel's words and offers the plans, keeps the notes and the
+    /// sheet, and requests no changes. Audited in both appearances, each on a
+    /// fresh launch (W2969).
+    @MainActor
+    func testAPlanThatLapsedOffersThePlans() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            let app = launchSignedIn(arguments: ["-StrideStubPlanRequired"])
+            openFirstReview(app)
+            XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+
+            let (problem, plans) = sendAfterThePlanLapsed(app)
+            XCTAssertEqual(problem.label, "The app is part of the Organization plan")
+            XCTAssertEqual(plans.label, "See the plans")
+            XCTAssertTrue(app.staticTexts["sheet-title"].exists, "the sheet closed")
+            XCTAssertEqual(app.textViews["changes-text"].firstMatch.value as? String, "One view model reads the store directly.")
+            XCTAssertFalse(app.descendants(matching: .any)["review-changes-toast"].exists, "the changes were requested")
+            try app.auditAccessibility(ignoringSheetIssues)
+        }
+    }
+
+    /// In German at the largest text, the sheet's plan title and its link
+    /// fit: the link can be tapped, and the audit passes, Dynamic Type
+    /// included (W2969). It does not prove the title's hyphen, which no
+    /// drawing reads in the sheet; `planNoticeHyphenatesInGerman` draws it
+    /// in the review's notice, through the same `HyphenatingText`.
+    @MainActor
+    func testAPlanThatLapsedFitsTheLargestTextInGerman() throws {
+        let app = launchSignedIn(
+            locale: "de",
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
+            arguments: ["-StrideStubPlanRequired"]
+        )
+        openFirstReview(app, locale: "de")
+        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+        // At this size the review's buttons come after its content.
+        let requestChanges = app.buttons["review-request-changes"].firstMatch
+        XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
+        app.scroll(untilHittable: requestChanges, clearOf: app.tabBars.firstMatch)
+
+        let (problem, plans) = sendAfterThePlanLapsed(app)
+        XCTAssertEqual(problem.label, "Die App gehört zum Organisationstarif")
+        XCTAssertEqual(plans.label, "Tarife ansehen")
+        try app.auditAccessibility(ignoringSheetIssues)
+    }
+
+    /// A 403 that is not `plan_required`, whose body the client throws,
+    /// still says Not allowed in the sheet, offers no plans, keeps the
+    /// notes, and requests no changes (W2969).
+    @MainActor
+    func testAnAccessThatWentSaysNotAllowedWithNoPlans() throws {
+        let app = launchSignedIn(arguments: ["-StrideStubPlanRequired", "forbidden"])
+        openFirstReview(app)
+        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+
+        let (problem, _) = sendTheFinding(app)
+        XCTAssertEqual(problem.label, "You can no longer change this task.")
+        XCTAssertFalse(app.descendants(matching: .any)["changes-plans"].firstMatch.exists, "a 403 that is not plan_required offered the plans")
+        XCTAssertTrue(app.staticTexts["sheet-title"].exists, "the sheet closed")
+        XCTAssertEqual(app.textViews["changes-text"].firstMatch.value as? String, "One view model reads the store directly.")
+        XCTAssertFalse(app.descendants(matching: .any)["review-changes-toast"].exists, "the changes were requested")
+    }
+
+    /// A 404 to the request closes the sheet and shows the review as gone
+    /// from the person's queue (W2969).
+    @MainActor
+    func testAReviewThatLeftTheQueueShowsItGone() throws {
+        let app = launchSignedIn(arguments: ["-StrideStubPlanRequired", "gone"])
+        openFirstReview(app)
+        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+
+        sendTheFindingIntoNoProblem(app)
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForNonExistence(timeout: 10), "the sheet stayed open")
+        let unavailable = app.descendants(matching: .any)["review-unavailable"].firstMatch
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 10), "the review was not shown as gone")
+    }
+
+    /// Sends the failed Patterns verdict's finding into the stub's 403
+    /// `plan_required`, then scrolls the link to the plans, and the problem
+    /// above it, into the sheet's audited part: the sheet's problem and its
+    /// link, both asserted in that part.
+    @MainActor
+    private func sendAfterThePlanLapsed(_ app: XCUIApplication) -> (problem: XCUIElement, plans: XCUIElement) {
+        let (problem, sheet) = sendTheFinding(app)
+        // A link, or a button on iOS 26.
+        let plans = app.descendants(matching: .any)["changes-plans"].firstMatch
+        XCTAssertTrue(plans.waitForExistence(timeout: 10), "no link to the plans")
+        app.scroll(plans, intoAuditedPartOf: sheet, excusing: .none, across: 0.03)
+        let part = app.scroll(problem, intoAuditedPartOf: sheet, excusing: .none, across: 0.03)
+        XCTAssertTrue(part.contains(problem.frame), "the plan title was not scrolled into the sheet")
+        XCTAssertTrue(part.contains(plans.frame), "the link to the plans was not scrolled into the sheet")
+        XCTAssertTrue(plans.isHittable, "the link to the plans cannot be tapped")
+        return (problem, plans)
+    }
+
+    /// Sends the finding, as `sendTheFindingIntoNoProblem` does, and waits
+    /// for the sheet's problem: the problem and the sheet.
+    @MainActor
+    private func sendTheFinding(_ app: XCUIApplication) -> (problem: XCUIElement, sheet: XCUIElement) {
+        let sheet = sendTheFindingIntoNoProblem(app)
+        let problem = app.staticTexts["changes-problem"].firstMatch
+        XCTAssertTrue(problem.waitForExistence(timeout: 10), "no problem")
+        return (problem, sheet)
+    }
+
+    /// Opens Request changes, adds the failed Patterns verdict's finding and
+    /// taps Send: the sheet.
+    @MainActor
+    @discardableResult
+    private func sendTheFindingIntoNoProblem(_ app: XCUIApplication) -> XCUIElement {
+        let requestChanges = app.buttons["review-request-changes"].firstMatch
+        XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
+        XCTAssertTrue(requestChanges.isHittable, "the Request changes button was not reached")
+        requestChanges.tap()
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet did not open")
+
+        let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+        let chip = app.buttons["changes-add-patterns"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no chip for the failed Patterns verdict")
+        let chipPart = app.scroll(chip, intoAuditedPartOf: sheet, excusing: .none, across: 0.03)
+        XCTAssertTrue(chipPart.contains(chip.frame), "the chip was not scrolled into the sheet")
+        XCTAssertTrue(chip.isHittable, "the chip cannot be tapped")
+        chip.tap()
+        // Back up to Send, which a chip far down the sheet scrolled away,
+        // dragging in the sheet's left margin beside the field.
+        let send = app.buttons["changes-send"].firstMatch
+        let sendPart = app.scroll(send, intoAuditedPartOf: sheet, excusing: .none, across: 0.03)
+        XCTAssertTrue(sendPart.contains(send.frame), "Send was not scrolled back into the sheet")
+        XCTAssertTrue(send.isHittable, "Send cannot be tapped")
+        XCTAssertTrue(send.isEnabled, "Send is disabled with text")
+        send.tap()
+        return sheet
     }
 
     /// The sheet's known issues: the iPad's dimmed screen behind it, its

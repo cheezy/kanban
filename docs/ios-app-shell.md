@@ -446,13 +446,24 @@ stays available. When the server refuses an approval with
 `422 too_large_for_phone` though the review said `approvable_here` true, the
 model keeps the guard on for that review (`RefusedReview`, by its
 `review_requested_at`) and loads it again; a resubmitted review is judged
-afresh. A 403 is not the guard: it says the person may no longer approve.
+afresh. A 403 is not the guard. A 403 `plan_required` on the challenge or
+the approval (the person's plan, or the task's board, no longer includes the
+app) shows the locked panel's words, "The app is part of the Organization
+plan", with its **See the plans** link to `StrideWeb.pricing` inside the
+notice (`PlansLink`), and is never sent again; any other 403, one whose body
+the client cannot read included (`CallFailure.isForbidden`), says the person
+may no longer approve.
 The web's Review page selects the task its `task` parameter names when that
 task waits on the person, and the oldest otherwise. Start a debug build with
 `-StrideStubSignIn allow -StrideStubLargeReview` to have every review answer as
 one no phone may approve. Add `-StrideStubReviewWorkspace large` instead to have every review
 answer as a 14-file change a tablet may approve (`FixtureAPI.largeReviewOnTablet`),
 or `-StrideStubReviewWorkspace empty` for an empty queue (`StubReviewWorkspace`).
+Add `-StrideStubSignIn allow -StrideStubPlanRequired` instead to have every
+approval challenge, approval and request for changes answer 403 `plan_required`.
+Follow it with `forbidden` for a 403 that is not `plan_required`, whose body the
+client cannot read (Not allowed, no plans link), or with `gone` for a 404 (the
+review shown as no longer waiting).
 
 ## Requesting changes
 
@@ -481,7 +492,9 @@ never reached the server is sent once more with the same key and body, as an
 approval is. The notes go only to that endpoint and are never logged. A 409
 closes the sheet and shows Already decided or Resubmitted, a 404 closes it and
 says the review is gone, and a 403, a 422 or any other failure stays in the
-sheet with the notes kept. Once sent, the toast says "Changes requested. W2701
+sheet with the notes kept; a 403 `plan_required` says so with the locked
+panel's words and the **See the plans** link under them, as on the review
+screen. Once sent, the toast says "Changes requested. W2701
 is waiting for Claude to pick up the changes." (decision 10: the task stays in
 Review until the agent picks the changes up), and Next opens the next review.
 As after an approval, the screen asks nothing more, a load already on its way

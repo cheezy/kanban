@@ -31,6 +31,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 
 **Tests and runs**
 - Follow the leaner plan: changed suites on the iOS 27.2 iPhone 18 Pro while working, one pass on the iOS 27.2 iPad before completing, one whole-scheme `mix ios.test` on the iPhone on the finished code, whose record line `after_doing` checks; leave iOS 26 to CI (W2803).
+- Before picking the changed suites, grep every test target for each value the change alters (such as `.notAllowed`) and add each suite that asserts it: LargeChangeTests still expected the old answer to a plan_required 403, and only the 40-minute whole scheme found it (W2969).
 - Write the largest-text UI test first (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`), before any audit filter (W2796).
 - Keep each audit filter to one container, named by an identifier, with its measured pair in a comment (W2796).
 - Break-it the unit tests the task adds or changes, in one batch; skip UI-test break-its (W2803).
@@ -45,7 +46,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Pass a full UDID, never a simulator name.
 - Script a file edit with `python3 -I`, never `ruby -e` (W2813).
 - After a hand `xcodegen` or `xcodebuild` run, add `-skipPackagePluginValidation` to every building `xcodebuild` call.
-- Run anything over two minutes in the background, one simulator at a time; wrap a run of a few suites in `timeout 900`, never the whole scheme, which takes longer (W2817).
+- Run anything over two minutes in the background, one simulator at a time, and never under a `timeout`: a long run is not a failure, and a killed run has to be run again. W2969's iPad pass was killed at 900 seconds after its unit tests had passed (user, 2026-12-02).
 - For a sweep, build once (`build-for-testing`), then `test-without-building` per device, touched tests first, stop at the first failure, and fix every failure a run shows before the next run (W2800).
 - Search logs for `\x{2718}` or `✘ Test "` and for `\.swift:[0-9]+:[0-9]+: error:`, never for `: error:` (W2798).
 - After changing `mobile/shared/`, run `MIX_ENV=test mix mobile.strings`, `mobile.tokens` and `mobile.api`, then both `test/kanban/mobile/` and `test/mix/tasks/mobile/`.
@@ -60,6 +61,8 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Keep scratch copies and notes in the session scratchpad: `after_doing` commits with `git add -A`.
 - Make a draft's scratch worktree on its own branch (`git worktree add -b <name> <path> main`), never on `main` itself: W2968's draft worktree sat on `main` and its two scratch commits moved the real `main` ref until a review caught it (W2976).
 - Build every required completion field before the first send; after a 422, fix the payload and resend from main (W2794).
+- Run `python3 -I .claude/skills/stride-ios/scripts/check_complete.py <payload.json>` on every completion payload and send only after it prints `payload ok`: it checks the stride-completing-tasks "REQUIRED BODY", which W2970's payload missed (`skills_version`, `issues_found`, `acceptance_criteria_checked`). Update the script when the plugin's contract changes (W2970).
+- When `after_doing` fails on a test outside the task, read `.stride/.hook-result-after_doing.json` for the failing test and seed, rerun it alone with that seed, and find the cause before sending again; a cause in the test goes into the next task's branch, since a tracked change here voids the whole-scheme record (W2970: `agents_channel_test.exs:453` read skew; the Chrome fork deadlock).
 - Run the whole scheme yourself once on the finished code, on the iPhone, in the background (`MIX_ENV=test mix ios.test --simulator <UDID>`), and send the completion only after it passes: `after_doing` runs `mix ios.recorded`, which refuses the completion unless the record holds that pass for the code as it is now. When the hook ran the suite itself it overran the 900-second limit, and the killed hook let W2797 and W2817 through untested (W2817).
 - Expect `mix ios.test` to refuse a run with no change since a pass or a failure on that simulator: change the code or move on. Never edit or remove the record or the run log under `mobile/ios/build/`; only the user clears them (W2817).
 - After every completion, check `git log -1` and `git status`; if the commit is missing, run `bash test/ios_elixir_checks.sh`, commit with the hook's command, then finish `after_goal` (W2797, W2798).

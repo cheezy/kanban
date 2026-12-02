@@ -30,8 +30,11 @@ The mix tasks, xcodebuild runs, log searches and generators, with the stories be
 - Each task runs `xcodegen generate` first. After a hand `xcodegen` or
   `xcodebuild` run, every building `xcodebuild` call needs
   `-skipPackagePluginValidation`, because the OpenAPI generator is a build plugin.
-- Wrap long runs in `timeout 900`, and run them in the background when they can
-  pass two minutes. Run one simulator at a time; several at once overload this Mac.
+- Run long runs in the background when they can pass two minutes, and never
+  under a `timeout`: a long run is not a failure, while a killed run leaves
+  nothing to read and has to be run again (user, 2026-12-02, after W2969's iPad
+  pass was killed at 900 seconds). Run one simulator at a time; several at once
+  overload this Mac.
 - Re-running tests across devices: build once, test many. `mix ios.test`
   builds again for every simulator. For a sweep, run `xcodegen generate`, then
   one `xcodebuild build-for-testing -destination 'generic/platform=iOS Simulator'

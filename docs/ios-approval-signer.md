@@ -178,10 +178,16 @@ The paths are under `mobile/ios/`.
   same idempotency key and the same body, an unreadable answer that is not
   sent again, an approved review that is not loaded again, a load on its way
   that the approval overtakes (held through `FixtureAPI`'s `hold`), each refused signature,
-  403, 404, 409 and 422 on the challenge and on the approval, a face that does
+  403 (`plan_required`, another error and an unreadable body), 404, 409 and
+  422 on the challenge and on the approval, a face that does
   not match, a signer that cannot sign, and Approve off while offline.
   `SignInKeyRegistrarTests` checks the new sign-in, `CallFailureTests` which
-  failures may have reached the server, and `ReviewUITests` approves through
-  the stub, opens the next review and shows and closes a problem.
+  failures may have reached the server and which thrown failures came with a
+  403 (`isForbidden`), and `ReviewUITests` approves through
+  the stub, opens the next review, shows and closes a problem, and shows the
+  plans link after a 403 `plan_required` (`-StrideStubPlanRequired`), Not
+  allowed with no plans link after any other 403
+  (`-StrideStubPlanRequired forbidden`), and the review gone after a 404
+  (`-StrideStubPlanRequired gone`).
 - Only a device has a Secure Enclave and a passcode. Approving with Face ID
   enrolled, removed and enrolled again is a manual check on a device.

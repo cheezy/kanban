@@ -293,7 +293,7 @@ struct RequestChangesModelTests {
 
     @Test(
         "a refusal says why and keeps the sheet open",
-        arguments: [(403, RequestChangesProblem.notAllowed), (422, .refused), (500, .failed)]
+        arguments: [(403, RequestChangesProblem.planRequired), (422, .refused), (500, .failed)]
     )
     func refused(status: Int, problem: RequestChangesProblem) async throws {
         let body = switch status {
@@ -312,6 +312,48 @@ struct RequestChangesModelTests {
         #expect(model.changesSheet === sheet)
         #expect(model.changesRequested == false)
         #expect(model.canRequestChanges)
+    }
+
+    @Test("a 403 plan_required offers the plans, keeps the notes and is not sent again")
+    func planRequired() async throws {
+        // The PlanRequired schema needs all three fields, or the body fails to
+        // decode and the call throws.
+        let body = try Self.json(["error": "plan_required", "feature": "mobile_app", "message": "Upgrade to use the app."])
+        let heard = HeardRequests()
+        let (model, sheet) = try await Self.opened(
+            heard.fixtures(replacing: [Self.changesID: body], statuses: [Self.changesID: 403])
+        )
+        sheet.text = "Fix it."
+
+        await sheet.send()
+
+        #expect(sheet.problem == .planRequired)
+        #expect(sheet.problem?.offersPlans == true)
+        #expect(try Self.resolved(sheet.problem?.text) == "The app is part of the Organization plan")
+        #expect(sheet.text == "Fix it.")
+        #expect(model.changesSheet === sheet)
+        #expect(model.changesRequested == false)
+        #expect(heard.keys(of: Self.changesID).count == 1)
+    }
+
+    @Test(
+        "a 403 with another error, or a body that cannot be read, still says Not allowed",
+        arguments: [#"{"error": "Forbidden", "message": "You can no longer review this task."}"#, "<html>Forbidden</html>"]
+    )
+    func forbidden(body: String) async throws {
+        let heard = HeardRequests()
+        let (model, sheet) = try await Self.opened(
+            heard.fixtures(replacing: [Self.changesID: Data(body.utf8)], statuses: [Self.changesID: 403])
+        )
+        sheet.text = "Fix it."
+
+        await sheet.send()
+
+        #expect(sheet.problem == .notAllowed)
+        #expect(sheet.problem?.offersPlans == false)
+        #expect(try Self.resolved(sheet.problem?.text) == Self.resolved(.nowNotAllowed))
+        #expect(model.changesSheet === sheet)
+        #expect(heard.keys(of: Self.changesID).count == 1)
     }
 
     @Test("a 409 shows Already decided")

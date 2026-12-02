@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 import OpenAPIRuntime
 import Testing
 
@@ -40,5 +41,36 @@ struct CallFailureTests {
     func notTransport(error: any Error) {
         #expect(CallFailure.isTransport(error) == false)
         #expect(CallFailure.isTransport(Self.wrapped(error)) == false)
+    }
+
+    @Test("an answer thrown with a 403 is forbidden")
+    func forbidden() {
+        let error = ClientError(
+            operationID: Operations.ApproveMyReview.id,
+            operationInput: "EXAMPLE",
+            response: HTTPResponse(status: .forbidden),
+            causeDescription: "EXAMPLE",
+            underlyingError: DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "EXAMPLE"))
+        )
+
+        #expect(CallFailure.isForbidden(error))
+    }
+
+    @Test("another status or no answer is not forbidden", arguments: [404, 422, 500, nil] as [Int?])
+    func notForbidden(status: Int?) {
+        let error = ClientError(
+            operationID: Operations.ApproveMyReview.id,
+            operationInput: "EXAMPLE",
+            response: status.map { HTTPResponse(status: .init(code: $0)) },
+            causeDescription: "EXAMPLE",
+            underlyingError: Other()
+        )
+
+        #expect(CallFailure.isForbidden(error) == false)
+    }
+
+    @Test("a bare error, with no answer from the client, is not forbidden")
+    func bareErrorNotForbidden() {
+        #expect(CallFailure.isForbidden(Other()) == false)
     }
 }

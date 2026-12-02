@@ -42,7 +42,8 @@ struct RequestChangesFlow {
                 body: .json(body)
             )
         } catch {
-            return CallFailure.isTransport(error) ? nil : .problem(.failed)
+            if CallFailure.isTransport(error) { return nil }
+            return .problem(CallFailure.isForbidden(error) ? .notAllowed : .failed)
         }
 
         switch output {
@@ -52,8 +53,12 @@ struct RequestChangesFlow {
             return (try? response.body.json).map(RequestChangesAnswer.conflict) ?? .problem(.failed)
         case .notFound:
             return .gone
+        // The client returns a 403 only when its body decodes as
+        // `PlanRequired`, whose `error` is always plan_required; any other
+        // 403 is thrown, and `CallFailure.isForbidden` reads it as Not
+        // allowed (W2969).
         case .forbidden:
-            return .problem(.notAllowed)
+            return .problem(.planRequired)
         case .unprocessableContent:
             return .problem(.refused)
         default:

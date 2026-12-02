@@ -150,6 +150,10 @@ struct SharedViewAccessibilityTests {
         // the meta line in ink3, and the field's label and the chips in ink2,
         // all on surface: ink3 and ink2 are paired with surface above, and
         // strideOrangeInk is the diff's atom colour on a context line below.
+        // The link to the plans (PlansLink) is strideOrangeInk inside the
+        // review screen's plan_required notice, on stBlockedSoft, which the
+        // diff's atom colour on a removed line below already pairs; in the
+        // Request changes sheet it is on surface, as Cancel and Send (W2969).
 
         for kind in DiffLineKind.allCases {
             let background = kind.background ?? .surface

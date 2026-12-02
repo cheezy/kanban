@@ -182,15 +182,19 @@ struct RequestChangesSheet: View {
         }
         if let problem = model.problem {
             message(problem.text, ink: .stBlocked, identifier: "changes-problem")
+            if problem.offersPlans {
+                PlansLink(identifier: "changes-plans")
+            }
         }
         if model.isOffline {
             message(.nowNeedsConnection, ink: .ink2, identifier: "changes-offline")
         }
     }
 
+    /// A line under the field, hyphenated: the German plan title's
+    /// "Organisationstarif" is wider than the sheet at the largest text.
     private func message(_ text: LocalizedStringResource, ink: ColorToken, identifier: String) -> some View {
-        Text(text)
-            .textStyle(.footnote)
+        HyphenatingText(text: text.resolved(in: locale), style: .footnote)
             .foregroundStyle(ink.color)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(identifier)

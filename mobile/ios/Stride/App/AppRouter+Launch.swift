@@ -16,7 +16,9 @@ extension AppRouter {
     /// (`StubCapture`), the notifications prompt with each of iOS's
     /// answers (`StubNotify`), and the Settings sheet's failed, offline and
     /// plan states (`StubSettings`), its changes kept by a stand-in server
-    /// (`SettingsFixtureServer`) and its Sign out clearing the stub's store.
+    /// (`SettingsFixtureServer`) and its Sign out clearing the stub's store,
+    /// and each review decision refused as needing a plan, refused with
+    /// another 403 or answered 404 (`StubPlanRequired`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -46,6 +48,7 @@ extension AppRouter {
             let goalsAnswer = StubGoals.pathAnswer(arguments: arguments)
             let notifyAnswer = StubNotify.pathAnswer(arguments: arguments)
             let settingsAnswer = StubSettings.pathAnswer(arguments: arguments)
+            let planAnswer = StubPlanRequired.pathAnswer(arguments: arguments)
             let settings = (try? FixtureAPI.notificationSettings()).map(SettingsFixtureServer.init)
             let fixtures = FixtureAPI(
                 replacing: replacements,
@@ -55,6 +58,7 @@ extension AppRouter {
                 answeringPath: { id, path in
                     boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path) ?? goalAnswer(id, path)
                         ?? goalsAnswer(id, path) ?? notifyAnswer(id, path) ?? settingsAnswer(id, path)
+                        ?? planAnswer(id, path)
                 },
                 onRequest: { id, _, body in settings?.receive(id, body: body) }
             )

@@ -133,7 +133,7 @@ struct ReviewWorkspaceView: View {
         return ReviewWorkspaceNotices(
             conflict: review.conflict,
             largeChange: review.largeChange,
-            approveProblem: review.approveProblem?.text,
+            approveProblem: review.approveProblem,
             approvedMessage: review.approvedMessage(in: locale),
             changesRequestedMessage: review.changesRequestedMessage,
             reload: { Task { await review.reload() } },

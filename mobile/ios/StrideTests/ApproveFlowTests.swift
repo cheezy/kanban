@@ -284,15 +284,45 @@ struct ApproveFlowTests {
         #expect(model.approveProblem == .failed)
     }
 
-    @Test("a 403 says the person may no longer approve", arguments: [challengeID, approveID])
-    func forbidden(operation: String) async throws {
+    @Test(
+        "a 403 plan_required on the challenge or the approval offers the plans and is not sent again",
+        arguments: [(challengeID, 0), (approveID, 1)]
+    )
+    func planRequired(operation: String, approvals: Int) async throws {
+        // The PlanRequired schema needs all three fields, or the body fails to
+        // decode and the call throws.
         let body = try Self.json(["error": "plan_required", "feature": "mobile_app", "message": "Upgrade to use the app."])
-        let model = try await Self.loaded(FixtureAPI(replacing: [operation: body], statuses: [operation: 403]))
+        let heard = HeardRequests()
+        let model = try await Self.loaded(heard.fixtures(replacing: [operation: body], statuses: [operation: 403]))
+
+        await model.approve(web: Self.web)
+
+        #expect(model.approveProblem == .planRequired)
+        #expect(model.approveProblem?.offersPlans == true)
+        #expect(Self.english(ApproveProblem.planRequired.text) == "The app is part of the Organization plan")
+        #expect(model.approved == nil)
+        #expect(model.state == .review)
+        #expect(heard.operations.filter { $0 == Self.challengeID }.count == 1)
+        #expect(heard.approvals == approvals)
+    }
+
+    @Test(
+        "a 403 with another error, or a body that cannot be read, still says Not allowed",
+        arguments: [challengeID, approveID],
+        [#"{"error": "Forbidden", "message": "You can no longer review this task."}"#, "<html>Forbidden</html>"]
+    )
+    func forbidden(operation: String, body: String) async throws {
+        let heard = HeardRequests()
+        let model = try await Self.loaded(
+            heard.fixtures(replacing: [operation: Data(body.utf8)], statuses: [operation: 403])
+        )
 
         await model.approve(web: Self.web)
 
         #expect(model.approveProblem == .notAllowed)
+        #expect(model.approveProblem?.offersPlans == false)
         #expect(Self.english(ApproveProblem.notAllowed.text) == Self.english(.nowNotAllowed))
+        #expect(heard.approvals == (operation == Self.approveID ? 1 : 0))
     }
 
     @Test("a 409 shows Already decided", arguments: [challengeID, approveID])

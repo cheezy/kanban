@@ -119,6 +119,15 @@ The decision items' contract shapes, fixtures, models and test traps (the first 
 - A test body for a documented error status must match the contract's schema
   for it (a 403 is `PlanRequired`): the client refuses a body it cannot
   decode, and the flow then reads the answer as failed (W2800).
+- The other side of that: where the contract documents a 403 as
+  `PlanRequired` alone (approval_challenge, approve, request_changes), a 403
+  with any other body, or with HTML from a proxy, never reaches the
+  `.forbidden` case. The generated client decodes the body before it answers
+  and throws a `ClientError` whose `response` is the 403, so the flow caught
+  it as failed. W2969 reads `plan_required` from `.forbidden` (as
+  `planRequired`, with the plans link) and any thrown 403 through
+  `CallFailure.isForbidden` (as Not allowed); test both bodies, the second as
+  an unreadable one too.
 - A status the server sends as an `anyOf` of a known enum and a plain string
   (`MeTarget.status`) decodes the known values into `value1` and anything
   else into `value2`; read `value1`, then `value2` through the app's own
