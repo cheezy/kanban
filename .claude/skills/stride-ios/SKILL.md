@@ -127,6 +127,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 **Review**
 - Dispatch the `stride-ios-reviewer` agent after the last Swift change and before `stride:task-reviewer`, fix every finding (the low ones too), and dispatch it again after the fixes; the skill gate refuses the task-reviewer dispatch on a Swift branch until it has run after the last Swift change (W2797).
 - An edit only in `StrideTests/`, `StrideKitTests/` or `StrideUITests/` counts as a code fix but does not earn review round two.
+- Dispatch the last `stride-ios-reviewer` round with the Agent tool, never by resuming an earlier run through SendMessage: the gate counts only a dispatch that starts after the last Swift change, and refused W2970's task review after a resumed round 4 came back clean (W2970).
 
 ## Skill map
 

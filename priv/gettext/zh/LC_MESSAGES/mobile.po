@@ -1990,6 +1990,12 @@ msgstr "%{start} 至 %{end}，%{zone}"
 
 #: lib/kanban/mobile/strings/notify_msgids.ex
 #, elixir-autogen, elixir-format
+msgctxt "notify_quiet_hours_held"
+msgid "Updates held in quiet hours arrive when quiet hours end, and decisions wait for one summary then."
+msgstr "免打扰时段内的动态会在时段结束时送达，需要决定的事项则等待届时的一条汇总。"
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
 msgctxt "notify_sample_claim"
 msgid "The claim on %{identifier} expired"
 msgstr "%{identifier} 的认领已过期"

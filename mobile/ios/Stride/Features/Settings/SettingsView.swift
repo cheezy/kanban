@@ -194,6 +194,7 @@ struct SettingsView: View {
                 identifier: "settings-quiet-switch"
             )
             .disabled(!model.canChange)
+            QuietHoursNote(identifier: "settings-quiet-held")
             if model.quietHoursOn {
                 SettingsDivider()
                 SettingsTimeRow(

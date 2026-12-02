@@ -28,6 +28,7 @@ the stories and measurements behind each line.
 - Fix every failure a run shows before the next run; `mix ios.test` refuses a run with no change since a pass or a failure on that simulator (W2817).
 - After two failed runs of one test, stop and read its xcresult screenshots and `AUDIT-ISSUE` lines before a third: W2817's flick test failed four runs and its web-button test five, one guess per run (W2817).
 - After the last change, run no changed-suite check: the one run left is the whole scheme on the iPhone, whose record `after_doing` checks with `mix ios.recorded`. Only a change aimed at the iPad gets its own iPad pass first. W2817's runs 20 to 26 repeated what `after_doing` ran next (W2817).
+- Change no tracked file, not even a skill or a doc, while the whole-scheme run goes: `mix ios.test` records the tree as it was when the run started, and `mix ios.recorded` refused W2970's 40-minute pass for two skill lessons written during it. Write every lesson and note first, then start the run (W2970).
 - When a verification step names an iPhone 16, use the approved iPhone 17 and iPad (A16) and say so in the completion notes.
 - Check every changed screen on iPad and iPhone: upright and on its side, light and dark, largest text, German, narrow split view; check scrolling on a phone.
 - At the largest German text, scroll to Anmelden before tapping it, and check the first tap after a launch took (W2802).
@@ -68,6 +69,7 @@ the stories and measurements behind each line.
 - Stack a control under its text at accessibility sizes with `.labelsHidden()`; never hide the drawn text alone: make the row the control with `.accessibilityRepresentation` (a switch) or leave the text visible to VoiceOver (a picker) (W2814, W2972).
 - Page through the whole screen in German at the largest text before completing; the audit misses mid-word breaks (W2814).
 - Tell enabled ink from disabled with `darkest(in:)` on one band of rows (W2797).
+- Judge a text's ink by how many pixels pass the halfway mark to the next ink (`count(where:in:columns:)`), allowing a few, never by one pixel's extreme: the iPad draws dark text with edge pixels up to about 11 lighter than its ink, and one sat on ink-2's and ink-3's midpoint (`quietHoursNoteWraps`, W2970).
 - Find a pill by its fill colour as the longest run of rows with at least 20 matching pixels: glyph edges and the progress bar's empty segment (`surface-sunken`) come within 6 per channel of `st-backlog-soft` in light, in short runs; read its columns only on those rows (W2968).
 - Tell how text broke by splitting its ink rows into lines with gaps of up to 12 rows kept inside a line (an i's dot), then counting the ink rows at a line's last column with `rows(where:in:column:)`: a hyphen is one short bar, an E's end three. Never guess the break point; SwiftUI takes the last soft hyphen that fits. Read only the text's columns (`rows(where:inColumns:)`) when an icon beside it is centred across its lines, or the icon joins the lines into one (`verdictTileHyphenates`, W2972).
 - Draw German with `.environment(\.locale, Locale(identifier: "de"))`; `Drawing` takes no locale.
@@ -141,6 +143,7 @@ the stories and measurements behind each line.
 - Leave animations on; try `layer.speed` behind a debug argument only if a test keeps failing on an animation.
 - After opening a sheet, wait until its button `isHittable` before a key or a tap: an iPad form sheet's title shows while it still slides in, and a Cancel tapped then was lost in the whole suite though the test passed alone (`testASheetOverTheAppTurnsTheKeysOff`, W2818).
 - On the iPad, give each `timeout 900` run at most three UI suites: ReviewCommandsTests and four UI suites (Capture, Diff, KeyboardShortcut, ReviewWorkspace) ran past 900 seconds and the killed run left an unreadable xcresult (W2818).
+- On the iPad, run SettingsUITests alone or only its changed tests: with NotifyUITests beside it the run passed 900 seconds twice and printed nothing, since `mix ios.test` writes its log only at the end (W2970).
 - Change an iPad's size class in a UI test with `-StrideStubNarrowLyingDown` and a turn (W2816).
 
 ## References

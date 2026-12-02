@@ -7519,6 +7519,53 @@
         }
       }
     },
+    "notify_quiet_hours_held": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisierungen aus den Ruhezeiten kommen an, wenn die Ruhezeiten enden, und Entscheidungen warten auf eine einzige Zusammenfassung zu diesem Zeitpunkt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates held in quiet hours arrive when quiet hours end, and decisions wait for one summary then."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las novedades retenidas en las horas de silencio llegan cuando estas terminan, y las decisiones esperan a un único resumen en ese momento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mises à jour retenues pendant les heures calmes arrivent quand celles-ci se terminent, et les décisions attendent un récapitulatif unique à ce moment-là."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "おやすみ時間中の更新情報はおやすみ時間の終了時に届き、判断が必要なことはそのときにまとめて1件で通知されます。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As atualizações retidas no horário de silêncio chegam quando ele termina, e as decisões aguardam um único resumo nesse momento."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免打扰时段内的动态会在时段结束时送达，需要决定的事项则等待届时的一条汇总。"
+          }
+        }
+      }
+    },
     "notify_sample_claim": {
       "extractionState": "manual",
       "localizations": {

@@ -292,6 +292,7 @@
     "notify_promise": "Stride solo envía una notificación cuando algo frena a tus agentes. Cada una abre la app. Nada se aprueba desde una notificación.",
     "notify_quiet_hours": "Horas de silencio",
     "notify_quiet_hours_detail": "De {start} a {end}, {zone}",
+    "notify_quiet_hours_held": "Las novedades retenidas en las horas de silencio llegan cuando estas terminan, y las decisiones esperan a un único resumen en ese momento.",
     "notify_sample_claim": "La reclamación de {identifier} expiró",
     "notify_sample_hook": "Falló el hook after-goal de {identifier}",
     "notify_sample_now": "ahora",

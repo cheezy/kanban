@@ -600,6 +600,99 @@ struct SnapshotTests {
         #expect(last - first + 1 >= 40, "the pill is \(last - first + 1) columns wide")
     }
 
+    @Test(
+        "the prompt's choices, quiet hours on, show the quiet hours note whole, in ink-3, under the switch",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func quietHoursNoteWraps(style: UIUserInterfaceStyle) throws {
+        let english = try Self.notifyChoices(locale: "en", in: style)
+        let german = try Self.notifyChoices(locale: "de", in: style)
+        let englishNote = try Self.quietHoursNoteRows(in: english)
+        let germanNote = try Self.quietHoursNoteRows(in: german)
+
+        // Under the orange track, the English sentence takes two footnote
+        // lines and the longer German one a third: with no note the group
+        // ends about 10 rows below the track, a note cut to one line about
+        // 18 rows sooner, and German cut to English's two lines as tall as
+        // English.
+        try #require(englishNote.count >= 40, "English: \(englishNote.count) rows below the switch")
+        #expect(
+            germanNote.count >= englishNote.count + 12,
+            "German \(germanNote.count) rows, English \(englishNote.count)"
+        )
+
+        // Drawn in ink-3, never in ink or ink-2: past halfway between ink-2's
+        // green and ink-3's (darker in light, lighter in dark) the note draws
+        // only a few glyph-edge pixels, where an ink-2 note draws dozens in
+        // dark and hundreds in light.
+        // The iPad draws dark text with edge pixels up to about 11 lighter
+        // than ink-3, one of them on the halfway mark, so a single pixel's
+        // extreme cannot judge the ink (W2970).
+        let ink2 = Int(Self.rgb(of: .ink2, in: style)[1])
+        let ink3 = Int(Self.rgb(of: .ink3, in: style)[1])
+        let between = (ink2 + ink3) / 2
+        let text = englishNote.lowerBound + 4..<englishNote.upperBound - 4
+        let pastBetween = english.count(
+            where: { style == .dark ? Int($0[1]) >= between : Int($0[1]) <= between },
+            in: text,
+            columns: 16..<342
+        )
+        #expect(pastBetween <= 20, "\(pastBetween) pixels past \(between), between ink-2 and ink-3")
+    }
+
+    @Test("the quiet hours note breaks a German word too wide for its line with a hyphen")
+    func quietHoursNoteHyphenates() throws {
+        // At the largest text "Aktualisierungen" is about 287 points wide:
+        // a phone's 326-point line holds it, a narrower window's does not,
+        // such as an iPad's 320-point Slide Over (a line of about 256). The
+        // 270-point frame less the note's 32 points of padding draws a
+        // 238-point line. Without the soft hyphens the first line ends
+        // mid-word in a letter; with them it ends in a hyphen.
+        let note = QuietHoursNote(identifier: "notify-quiet-held")
+            .frame(width: 270, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(note, textSize: .accessibilityExtraExtraExtraLarge)
+        let ink3 = Self.rgb(of: .ink3, in: .light).reduce(0) { $0 + Int($1) }
+        // Darker than halfway from ink-3 to the white behind it.
+        let isNoteInk = { (pixel: [UInt8]) in pixel.reduce(0) { $0 + Int($1) } < (ink3 + 765) / 2 }
+
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: isNoteInk)
+    }
+
+    /// The prompt's group of choices, as wide as the group on a 390-point
+    /// phone, with Decisions chosen and quiet hours on.
+    private static func notifyChoices(locale: String, in style: UIUserInterfaceStyle) throws -> Drawing {
+        let choices = NotifyChoices(
+            mode: .constant(.decisions),
+            quietHoursEnabled: .constant(true),
+            quietHoursDetail: "22:00 to 7:00, United Kingdom Time",
+            isEnabled: true
+        )
+        .environment(\.locale, Locale(identifier: locale))
+        .frame(width: 358)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
+
+        return try Drawing(of: choices, in: style, width: 358, height: 500)
+    }
+
+    /// The rows from below the quiet hours switch's orange track to the
+    /// group's bottom border: the room the note takes.
+    private static func quietHoursNoteRows(
+        in drawing: Drawing,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Range<Int> {
+        let track = try #require(drawing.rows(where: isWarm, atLeast: 10).last, sourceLocation: sourceLocation)
+        let bottom = drawing.lastDrawnRow
+        try #require(
+            bottom > track,
+            "the group ends at row \(bottom), the switch at \(track)",
+            sourceLocation: sourceLocation
+        )
+
+        return track + 1..<bottom
+    }
+
     /// The red, green and blue of a colour token in one appearance.
     private static func rgb(of token: ColorToken, in style: UIUserInterfaceStyle) -> [UInt8] {
         let color = UIColor(resource: token.resource).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))

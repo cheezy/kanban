@@ -250,6 +250,7 @@
     "notify_promise": "Stride が通知を送るのは、何かがエージェントを止めているときだけです。通知を開くとアプリが開きます。通知から承認されることはありません。",
     "notify_quiet_hours": "おやすみ時間",
     "notify_quiet_hours_detail": "{start}〜{end}、{zone}",
+    "notify_quiet_hours_held": "おやすみ時間中の更新情報はおやすみ時間の終了時に届き、判断が必要なことはそのときにまとめて1件で通知されます。",
     "notify_sample_claim": "{identifier} の担当期限が切れました",
     "notify_sample_hook": "{identifier} の after-goal フックが失敗しました",
     "notify_sample_now": "今",

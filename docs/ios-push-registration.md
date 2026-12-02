@@ -31,6 +31,11 @@ closes only through its buttons.
   "10:00 PM" in a 12-hour locale), followed by the zone's name. The zone is
   the one the server holds, or the device's while it holds none, so a zone
   with a half-hour offset shows the same 22:00, never a time shifted by it.
+  Under the switch a line says what quiet hours hold (`QuietHoursNote`,
+  W2970): updates held in quiet hours arrive when quiet hours end, and
+  decisions wait for one summary then. It names no time, since the server
+  sends at the end of the person's own window, and VoiceOver reads it after
+  the switch, as its own text.
 - **Turn on.** The model asks iOS for permission (alert, badge and sound) and,
   once it is given, asks iOS for the push token; then it saves the choices
   with `PUT /api/me/notification_settings`: the mode, whose preset sets the

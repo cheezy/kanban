@@ -60,6 +60,12 @@ defmodule Kanban.Mobile.Strings.NotifyMsgids do
       ),
       dpgettext_noop("mobile", "notify_quiet_hours", "Quiet hours"),
       dpgettext_noop("mobile", "notify_quiet_hours_detail", "%{start} to %{end}, %{zone}"),
+      dpgettext_noop(
+        "mobile",
+        "notify_quiet_hours_held",
+        "Updates held in quiet hours arrive when quiet hours end, " <>
+          "and decisions wait for one summary then."
+      ),
       dpgettext_noop("mobile", "notify_turn_on", "Turn on notifications"),
       dpgettext_noop("mobile", "notify_not_now", "Not now"),
       dpgettext_noop(

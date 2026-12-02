@@ -292,6 +292,7 @@
     "notify_promise": "O Stride só envia uma notificação quando algo trava seus agentes. Cada uma abre o app. Nada é aprovado por uma notificação.",
     "notify_quiet_hours": "Horário de silêncio",
     "notify_quiet_hours_detail": "De {start} a {end}, {zone}",
+    "notify_quiet_hours_held": "As atualizações retidas no horário de silêncio chegam quando ele termina, e as decisões aguardam um único resumo nesse momento.",
     "notify_sample_claim": "A reivindicação de {identifier} expirou",
     "notify_sample_hook": "O hook after-goal de {identifier} falhou",
     "notify_sample_now": "agora",

@@ -157,6 +157,18 @@ struct Drawing {
         return rows.clamped(to: 0..<height).filter { matches(pixel(x: column, y: $0)) }
     }
 
+    /// How many pixels `matches` picks within `rows` and `columns`, such as
+    /// how much of a note is drawn past its ink toward the next one (lighter
+    /// in dark, darker in light): a count
+    /// passes over a glyph's anti-aliased edge pixels, which a single pixel's
+    /// extreme does not (W2970).
+    func count(where matches: ([UInt8]) -> Bool, in rows: Range<Int>, columns: Range<Int>) -> Int {
+        let rows = rows.clamped(to: 0..<height)
+        let columns = columns.clamped(to: 0..<width)
+
+        return rows.reduce(0) { total, row in total + columns.count { matches(pixel(x: $0, y: row)) } }
+    }
+
     private var greens: [UInt8] {
         stride(from: 1, to: pixels.count, by: 4).map { pixels[$0] }
     }

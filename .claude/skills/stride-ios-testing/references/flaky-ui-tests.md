@@ -85,3 +85,23 @@ KeyboardShortcut and ReviewWorkspace UI suites under `timeout 900` and was
 killed inside ReviewWorkspaceUITests; the killed run's xcresult had no
 `Info.plist`, so `xcresulttool` could not read its screenshots. Keep an iPad
 run to three UI suites or fewer.
+
+W2970's iPad (A16) pass ran NotifyUITests and SettingsUITests together under
+`timeout 900` twice, and both runs were killed at 900 seconds. `mix ios.test`
+writes its log only when it ends, so the killed runs printed nothing past
+"Resolve Package Graph" and left no word of which tests had passed.
+NotifyUITests alone passed, and SettingsUITests's one changed test alone
+passed; on the iPad give SettingsUITests a run of its own, or name only its
+changed tests (W2970).
+
+## The whole-scheme run records the tree it started on (W2970)
+
+`mix ios.test` fingerprints the uncommitted changes (`git diff HEAD` and the
+untracked names) when the run starts, and writes that fingerprint to its
+record line when it passes. W2970's whole-scheme pass on the iPhone 17 took
+about 40 minutes; six minutes in, two lessons went into this skill. The pass
+was recorded for the tree before them, `mix ios.recorded` found no pass for
+the tree after them, and the completion was refused until a second run. Any
+tracked file counts, Swift or not: write the skill lessons and the docs before
+the last run starts, and keep completion notes in the scratchpad.
+

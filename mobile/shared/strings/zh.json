@@ -250,6 +250,7 @@
     "notify_promise": "只有当有事情卡住你的智能体时，Stride 才会发送通知。每条通知都会打开应用。不会通过通知批准任何内容。",
     "notify_quiet_hours": "免打扰时段",
     "notify_quiet_hours_detail": "{start} 至 {end}，{zone}",
+    "notify_quiet_hours_held": "免打扰时段内的动态会在时段结束时送达，需要决定的事项则等待届时的一条汇总。",
     "notify_sample_claim": "{identifier} 的认领已过期",
     "notify_sample_hook": "{identifier} 的 after-goal 钩子执行失败",
     "notify_sample_now": "现在",

@@ -292,6 +292,7 @@
     "notify_promise": "Stride only sends a notification when something holds up your agents. Each one opens the app. Nothing is approved from a notification.",
     "notify_quiet_hours": "Quiet hours",
     "notify_quiet_hours_detail": "{start} to {end}, {zone}",
+    "notify_quiet_hours_held": "Updates held in quiet hours arrive when quiet hours end, and decisions wait for one summary then.",
     "notify_sample_claim": "The claim on {identifier} expired",
     "notify_sample_hook": "The after-goal hook failed on {identifier}",
     "notify_sample_now": "now",

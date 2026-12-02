@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The prompt's group of choices (`.group`): the two presets as rows with a
 /// check on the chosen one, and quiet hours as a switch, with its times and
-/// zone under it.
+/// zone under it and, below the switch, what quiet hours hold
+/// (`QuietHoursNote`, W2970).
 struct NotifyChoices: View {
     @Binding var mode: NotifyMode
     @Binding var quietHoursEnabled: Bool
@@ -34,6 +35,8 @@ struct NotifyChoices: View {
             .padding(.vertical, 10)
             .frame(minHeight: 48)
             .accessibilityIdentifier("notify-quiet-hours")
+
+            QuietHoursNote(identifier: "notify-quiet-held")
         }
         .disabled(isEnabled == false)
         .background(ColorToken.surface.color, in: RoundedRectangle(cornerRadius: 12))

@@ -62,7 +62,19 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   the accessibility sizes. The newest sample's "now" is the `footnote` style
   (13), since the type scale has no 12-point sans style, and each older sample
   sits 8 points further in (`NotifySample.inset`). The Onboarding artboard's
-  as-built note lists them.
+  as-built note lists them. Under the quiet-hours switch, a line the artboard
+  lacks says what quiet hours hold (W2970, `QuietHoursNote`): updates arrive
+  when quiet hours end and decisions wait for one summary then. The note is a
+  footnote, and on a phone's 326-point line every German word fits at the
+  largest text (a PNG of the drawing showed "Aktualisierungen" about 287
+  points wide), but a narrower window's line, such as an iPad's 320-point
+  Slide Over (about 256), cannot hold it, so it draws through
+  `HyphenatingText` like a title: the rule
+  covers any text with long words, not only headings. The review reckoned
+  the word's width from the footnote's 44-point Dynamic Type size and found it
+  too wide for a phone, but the drawn word measured about 287 points, as if
+  set at about 33, so draw before trusting a width
+  (`quietHoursNoteHyphenates` draws it 270 wide, W2970 review).
 - Settings (W2814) departs from `Settings.dc.html` on iOS: a sheet with Close
   and a centred title, not a pushed screen with a back to Now, on `bg` with
   `surface` groups; the account line names the Organization only, since
@@ -71,7 +83,8 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   four update events get switches of their own (Decisions and Updates,
   eight in all; the Updates dot colours are the app's choice); quiet hours
   is its own group with no moon, its line naming the zone with the locale's
-  times, and Starts, Ends and a searchable Time zone row while it is on; the
+  times, the prompt's line on what quiet hours hold under its switch (W2970),
+  and Starts, Ends and a searchable Time zone row while it is on; the
   system settings link is always enabled; the device's date is the locale's
   abbreviated date with the year, with "your admin can sign it out" only for
   a member who is not the Organization's admin; and a link to the web's

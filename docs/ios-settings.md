@@ -26,7 +26,10 @@ and `SettingsView` shows it, top to bottom:
   `after_goal_failed`; Updates are `task_reviewed`, `goal_completed`,
   `target_status_changed` and `mentioned`.
 - **Quiet hours**: the switch, with the times and the zone's name under it
-  ("22:00 to 7:00, United Kingdom Time"), and while it is on, **Starts**,
+  ("22:00 to 7:00, United Kingdom Time"), then a line on what quiet hours hold
+  (W2970): updates held in quiet hours arrive when quiet hours end, and
+  decisions wait for one summary then, with no time named, since the server
+  sends at the end of the person's own window; and while it is on, **Starts**,
   **Ends** and **Time zone**. The link to iOS's own notification settings,
   for sounds and banners, is always there.
 - **This device**: its name and when it signed in ("Signed in 2 Nov 2026",

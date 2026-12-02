@@ -292,6 +292,7 @@
     "notify_promise": "Stride sendet nur dann eine Benachrichtigung, wenn etwas Ihre Agenten aufhält. Jede öffnet die App. Über eine Benachrichtigung wird nichts genehmigt.",
     "notify_quiet_hours": "Ruhezeiten",
     "notify_quiet_hours_detail": "{start} bis {end}, {zone}",
+    "notify_quiet_hours_held": "Aktualisierungen aus den Ruhezeiten kommen an, wenn die Ruhezeiten enden, und Entscheidungen warten auf eine einzige Zusammenfassung zu diesem Zeitpunkt.",
     "notify_sample_claim": "Die Übernahme von {identifier} ist abgelaufen",
     "notify_sample_hook": "Der After-Goal-Hook von {identifier} ist fehlgeschlagen",
     "notify_sample_now": "jetzt",

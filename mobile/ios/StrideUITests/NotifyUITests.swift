@@ -68,7 +68,8 @@ final class NotifyUITests: XCTestCase {
     }
 
     /// Quiet hours read as clock times in the device's zone with its name,
-    /// in the region's own time style.
+    /// in the region's own time style, and under the switch a line says what
+    /// quiet hours hold, as its own text after the switch (W2970).
     @MainActor
     func testQuietHoursReadInTheDevicesZone() {
         let app = openPrompt(arguments: ["-AppleLocale", "en_GB"], environment: ["TZ": "Asia/Kolkata"])
@@ -76,6 +77,18 @@ final class NotifyUITests: XCTestCase {
         let detail = app.staticTexts["notify-quiet-detail"]
         XCTAssertTrue(detail.waitForExistence(timeout: 10), "no quiet hours line")
         XCTAssertEqual(detail.label, "22:00 to 7:00, India Standard Time")
+
+        let held = app.staticTexts["notify-quiet-held"]
+        XCTAssertTrue(held.exists, "no line on what quiet hours hold")
+        XCTAssertEqual(
+            held.label,
+            "Updates held in quiet hours arrive when quiet hours end, and decisions wait for one summary then."
+        )
+        XCTAssertGreaterThanOrEqual(
+            held.frame.minY,
+            app.switches["notify-quiet-hours"].frame.maxY,
+            "the line is not after the quiet hours switch"
+        )
     }
 
     /// At the largest text in German everything reads in German, the
@@ -94,6 +107,11 @@ final class NotifyUITests: XCTestCase {
             app.buttons["notify-turn-on"].frame.minY,
             quietHours.frame.maxY,
             "the answers are pinned over the choices"
+        )
+        XCTAssertEqual(
+            app.staticTexts["notify-quiet-held"].label,
+            "Aktualisierungen aus den Ruhezeiten kommen an, wenn die Ruhezeiten enden, "
+                + "und Entscheidungen warten auf eine einzige Zusammenfassung zu diesem Zeitpunkt."
         )
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
 

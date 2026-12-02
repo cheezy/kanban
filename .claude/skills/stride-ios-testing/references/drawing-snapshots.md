@@ -141,3 +141,13 @@ run of rows with at least 20 matching pixels, the pill's, and reads the
 pill's columns only on those rows, keeping a column the fill covers at least
 half of: read over the whole drawing, the bar's segment met the column checks
 with the pill pushed past the row's edge (W2968 review).
+
+`quietHoursNoteWraps` first required no pixel of the note in dark mode to be
+lighter than halfway between ink-2's green (196) and ink-3's (174). It passed
+on the iPhone 18 Pro and failed on the iPad (A16), where a scratch probe found
+one anti-aliased glyph-edge pixel at green 185, exactly the midpoint: the
+iPad's dark text puts some edge pixels up to about 11 lighter than the ink.
+The test now counts the pixels past the midpoint in the note's rows and
+columns (`Drawing.count(where:in:columns:)`) and allows 20, in both
+appearances; a note in ink-2 puts 63 past it in dark and 226 in light, and
+one in ink about 900 (W2970).

@@ -45,6 +45,7 @@ defmodule Kanban.Mobile.StringsTest do
   # names, "Sign out" and "Cancel" read as the web's (W2814). The iPad review
   # workspace's empty detail and its note under Approve are the app's own (W2817),
   # as are the review shortcuts' names in the ⌘ menu and the footer (W2818).
+  # The line on what quiet hours hold is the app's own (W2970).
   @app_only ~w(
     notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
@@ -112,7 +113,7 @@ defmodule Kanban.Mobile.StringsTest do
     goals_filter_label goals_no_target goals_loading goals_empty
     notify_sample_now notify_samples_label notify_title notify_promise notify_decisions
     notify_decisions_detail notify_every_detail notify_quiet_hours_detail notify_turn_on
-    notify_save_failed
+    notify_save_failed notify_quiet_hours_held
     settings_decisions settings_updates settings_custom_detail settings_time_zone_search
     settings_time_zone_none settings_event_task_unclaimed settings_event_claim_expired
     settings_event_after_goal_failed settings_event_task_reviewed settings_event_mentioned
@@ -236,7 +237,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 357
+      assert length(pot_keys(:string)) == 358
       assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do

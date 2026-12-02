@@ -292,6 +292,7 @@
     "notify_promise": "Stride n’envoie une notification que lorsque quelque chose bloque vos agents. Chacune ouvre l’app. Rien n’est approuvé depuis une notification.",
     "notify_quiet_hours": "Heures calmes",
     "notify_quiet_hours_detail": "De {start} à {end}, {zone}",
+    "notify_quiet_hours_held": "Les mises à jour retenues pendant les heures calmes arrivent quand celles-ci se terminent, et les décisions attendent un récapitulatif unique à ce moment-là.",
     "notify_sample_claim": "La prise en charge de {identifier} a expiré",
     "notify_sample_hook": "Échec du hook after-goal de {identifier}",
     "notify_sample_now": "maintenant",

@@ -2029,6 +2029,12 @@ msgstr "De %{start} a %{end}, %{zone}"
 
 #: lib/kanban/mobile/strings/notify_msgids.ex
 #, elixir-autogen, elixir-format
+msgctxt "notify_quiet_hours_held"
+msgid "Updates held in quiet hours arrive when quiet hours end, and decisions wait for one summary then."
+msgstr "As atualizações retidas no horário de silêncio chegam quando ele termina, e as decisões aguardam um único resumo nesse momento."
+
+#: lib/kanban/mobile/strings/notify_msgids.ex
+#, elixir-autogen, elixir-format
 msgctxt "notify_sample_claim"
 msgid "The claim on %{identifier} expired"
 msgstr "A reivindicação de %{identifier} expirou"

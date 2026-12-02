@@ -98,6 +98,17 @@ final class SettingsUITests: XCTestCase {
             XCTAssertEqual(switchValue("task_reviewed", in: app), "0")
             XCTAssertEqual(switchValue("mentioned", in: app), "1")
             XCTAssertEqual(app.switches["settings-quiet-switch"].value as? String, "1", "quiet hours are off")
+            // What quiet hours hold reads as its own text after the switch (W2970).
+            let held = app.staticTexts["settings-quiet-held"]
+            XCTAssertEqual(
+                held.label,
+                "Updates held in quiet hours arrive when quiet hours end, and decisions wait for one summary then."
+            )
+            XCTAssertGreaterThanOrEqual(
+                held.frame.minY,
+                app.switches["settings-quiet-switch"].frame.maxY,
+                "the line is not after the quiet hours switch"
+            )
             XCTAssertTrue(app.descendants(matching: .any)["settings-device"].label.contains("Alex's iPhone"))
             try app.auditAccessibility { self.ignoringKnownIssues($0) }
             try app.auditScrolling(downTo: app.staticTexts["settings-foot"], inScrollViewTitled: "sheet-title") {
