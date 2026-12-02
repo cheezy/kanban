@@ -489,6 +489,7 @@
     "target_status_on_track": "En curso",
     "target_title": "Meta",
     "target_work_done": "Trabajo hecho",
+    "targets_archived": "Archivada",
     "targets_due": "Vence el {date}",
     "targets_due_estimate": "Vence el {date} · est. {estimate}",
     "targets_empty": "Aún no hay metas. Una meta aparece aquí cuando tú o alguien de tu equipo la fija en la web.",

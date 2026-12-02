@@ -489,6 +489,7 @@
     "target_status_on_track": "Dans les temps",
     "target_title": "Cible",
     "target_work_done": "Travail fait",
+    "targets_archived": "Archivée",
     "targets_due": "Échéance le {date}",
     "targets_due_estimate": "Échéance le {date} · est. {estimate}",
     "targets_empty": "Aucune cible pour l'instant. Une cible s'affiche ici dès que vous ou un membre de votre équipe en fixez une sur le web.",

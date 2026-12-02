@@ -31,7 +31,9 @@ defmodule Kanban.Mobile.StringsTest do
   # and "Est. %{date}" are separate labels, and the app reads both on one line.
   # The Target screen's title, goals heading, empty line and Done pill read as
   # the web's; the rest of its strings are the app's own (W2808), its not-found
-  # line too (W2976).
+  # line too (W2976). The Archived pill is the app's own too (W2968):
+  # Portuguese names a target "alvo", so it reads "Arquivado" where the web's
+  # "Arquivada" agrees with "tarefa".
   # Every Boards string is the app's own (W2803, W2804): the web's plain "Ready" reads
   # as "Backlog" does in Chinese, so the columns take the board's own column
   # names instead (msgctxt "demo column").
@@ -103,7 +105,7 @@ defmodule Kanban.Mobile.StringsTest do
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity
     targets_due targets_due_estimate targets_footer targets_status_unknown
-    targets_loading targets_empty
+    targets_loading targets_empty targets_archived
     target_loading target_risk_heading target_work_done target_estimated_finish
     target_footer target_show_goals target_not_found
     goal_loading goal_gone goal_part_of goal_task_in_column
@@ -234,7 +236,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 356
+      assert length(pot_keys(:string)) == 357
       assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do

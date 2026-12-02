@@ -489,6 +489,7 @@
     "target_status_on_track": "No prazo",
     "target_title": "Alvo",
     "target_work_done": "Trabalho feito",
+    "targets_archived": "Arquivado",
     "targets_due": "Prazo {date}",
     "targets_due_estimate": "Prazo {date} · est. {estimate}",
     "targets_empty": "Ainda não há alvos. Um alvo aparece aqui quando você ou alguém da sua equipe define um na web.",

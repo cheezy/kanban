@@ -1813,6 +1813,12 @@ msgstr "Trabalhando agora"
 
 #: lib/kanban/mobile/strings/targets_msgids.ex
 #, elixir-autogen, elixir-format
+msgctxt "targets_archived"
+msgid "Archived"
+msgstr "Arquivado"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
 msgctxt "targets_due"
 msgid "Due %{date}"
 msgstr "Prazo %{date}"

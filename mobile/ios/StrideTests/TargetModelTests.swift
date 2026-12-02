@@ -83,6 +83,21 @@ struct TargetModelTests {
         #expect(content.estimateSlipped)
     }
 
+    @Test("an archived target's header shows Archived, and a live one's none")
+    func archivedHeader() async throws {
+        // The stub's archived target, which the UI test opens too.
+        let data = try #require(try FixtureAPI.targetArchived[Operations.GetMyTarget.id])
+        let archived = try await Self.loaded(data).header
+        let live = try await Self.loaded().header
+
+        #expect(archived.isArchived)
+        let pill = try #require(archived.archivedPill)
+        #expect(pill.label.resolved(in: Self.english) == "Archived")
+        #expect(pill.label.resolved(in: Locale(identifier: "de")) == "Archiviert")
+        #expect(live.isArchived == false)
+        #expect(live.archivedPill == nil)
+    }
+
     @Test("work done reads its percent as the locale writes it")
     func workDoneLocale() async throws {
         let content = try await Self.loaded()

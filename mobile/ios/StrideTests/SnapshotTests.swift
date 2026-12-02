@@ -1,8 +1,8 @@
-import StrideKit
 import SwiftUI
 import Testing
 
 @testable import Stride
+@testable import StrideKit
 
 /// The suite CI runs on both devices for image tests.
 @MainActor
@@ -533,5 +533,116 @@ struct SnapshotTests {
         // under the name, at the row's leading end.
         #expect(normalPill > normal.width / 2, "pill from column \(normalPill) of \(normal.width)")
         #expect(largestPill < largest.width / 4, "pill from column \(largestPill) of \(largest.width)")
+    }
+
+    @Test("an archived target's row shows its Archived pill, and a live one's none, in light and dark", arguments: [
+        UIUserInterfaceStyle.light, .dark,
+    ])
+    func targetRowArchivedPill(style: UIUserInterfaceStyle) async throws {
+        let archivedRow = try await Self.launchTargetRow(archived: true)
+        let liveRow = try await Self.launchTargetRow(archived: false)
+        try #require(archivedRow.isArchived && liveRow.isArchived == false)
+        let archived = try Self.targetRowDrawing(archivedRow, in: style)
+        let live = try Self.targetRowDrawing(liveRow, in: style)
+        try #require(archived.firstDrawnRow >= 0 && live.firstDrawnRow >= 0)
+        let archivedTitle = archived.firstDrawnRow..<archived.firstDrawnRow + 16
+        let liveTitle = live.firstDrawnRow..<live.firstDrawnRow + 16
+
+        // Both rows are the same target, so their title lines hold the same
+        // name, status pill and chevron; the Archived pill adds about 70
+        // points of fill and text beside them.
+        let archivedColumns = archived.columns(where: { $0 != archived.corner }, in: archivedTitle).count
+        let liveColumns = live.columns(where: { $0 != live.corner }, in: liveTitle).count
+        #expect(archivedColumns >= liveColumns + 40, "archived \(archivedColumns) columns, live \(liveColumns)")
+    }
+
+    @Test("the Archived pill stays whole on one line beside a long target name", arguments: ["de", "ja"])
+    func targetRowArchivedPillBesideLongName(locale: String) async throws {
+        let row = try await Self.launchTargetRow(
+            archived: true,
+            name: "Quartalsabschluss der Plattformmigration für alle Kundenkonten in Europa"
+        )
+        try #require(row.archivedPill != nil && row.pill.tone != .backlog)
+        let drawing = try Self.targetRowDrawing(row, in: .light, locale: locale)
+        let fill = Self.rgb(of: StatusTone.backlog.fill, in: .light)
+        let isFill = { (pixel: [UInt8]) in zip(pixel, fill).allSatisfy { abs(Int($0) - Int($1)) <= 6 } }
+        // The anti-aliased edges of the name's letters (up to 25 pixels of a
+        // row in Japanese) and the progress bar's empty segment, which is
+        // `surface-sunken`, come within the tolerance of the pill's fill in
+        // light too, but only in short runs of rows: the pill's run is the
+        // longest.
+        let fillRows = drawing.rows(where: isFill, atLeast: 20)
+        let runs = fillRows.reduce(into: [[Int]]()) { runs, row in
+            if let last = runs.last?.last, last == row - 1 {
+                runs[runs.count - 1].append(row)
+            } else {
+                runs.append([row])
+            }
+        }
+        let rows = try #require(runs.max { $0.count < $1.count })
+        let top = try #require(rows.first)
+        // Read the columns on the pill's own rows, where its fill covers at
+        // least half of each column: across the whole drawing the progress
+        // bar's empty segment would meet these checks with the pill clipped.
+        let pillRows = top..<top + rows.count
+        let columns = (0..<drawing.width).filter {
+            drawing.rows(where: isFill, in: pillRows, column: $0).count * 2 >= rows.count
+        }
+        let first = try #require(columns.first)
+        let last = try #require(columns.last)
+
+        // One line of footnote text in a pill about 20 points tall, less its
+        // anti-aliased top and bottom rows: a squeezed pill breaks its word
+        // onto a second line and doubles that.
+        #expect((16...26).contains(rows.count), "the pill spans \(rows.count) rows from row \(top)")
+        // The whole pill sits inside the row's padding, beside the name.
+        #expect(first > 16 && last < drawing.width - 16, "the pill spans columns \(first) to \(last)")
+        #expect(last - first + 1 >= 40, "the pill is \(last - first + 1) columns wide")
+    }
+
+    /// The red, green and blue of a colour token in one appearance.
+    private static func rgb(of token: ColorToken, in style: UIUserInterfaceStyle) -> [UInt8] {
+        let color = UIColor(resource: token.resource).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+        let parts = Contrast.components(of: color)
+
+        return [parts.red, parts.green, parts.blue].map { UInt8(($0 * 255).rounded()) }
+    }
+
+    /// The fixture's first target, "1.0 launch" unless `name` gives another,
+    /// as its Targets row, with `archived_at` set or null, decoded through
+    /// the client as the app decodes it.
+    private static func launchTargetRow(archived: Bool, name: String? = nil) async throws -> TargetRow {
+        let fixture = try FixtureAPI.fixture(named: Operations.ListMyTargets.id)
+        var root = try #require(try JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        var body = try #require(root["data"] as? [String: Any])
+        var targets = try #require(body["targets"] as? [[String: Any]])
+        var first = try #require(targets.first)
+        first["archived_at"] = archived ? "2026-11-22T08:00:00Z" : NSNull()
+        if let name { first["name"] = name }
+        targets[0] = first
+        body["targets"] = targets
+        root["data"] = body
+        let data = try JSONSerialization.data(withJSONObject: root)
+        let model = TargetsModel(api: FixtureAPI(replacing: [Operations.ListMyTargets.id: data]).client)
+        await model.load()
+
+        return try #require(model.rows.first)
+    }
+
+    /// One target's row in a phone's column, in English unless `locale`
+    /// gives another, at the top left of the drawing.
+    private static func targetRowDrawing(
+        _ row: TargetRow,
+        in style: UIUserInterfaceStyle,
+        locale: String = "en"
+    ) throws -> Drawing {
+        let column = TargetRowView(row: row)
+            .environment(\.locale, Locale(identifier: locale))
+            .padding(16)
+            .frame(width: 390)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea()
+
+        return try Drawing(of: column, in: style, width: 390, height: 400)
     }
 }

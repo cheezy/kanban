@@ -12,7 +12,13 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   complete target shows its due date, since the contract has no completion
   date; a row opens by the server's `can_open`, with no owner-only line
   since W2976, when a read-only viewer can open a target too; and an
-  unknown status reads "Unknown status" in the backlog colours. At the
+  unknown status reads "Unknown status" in the backlog colours. An archived
+  target (`archived_at` set) shows an Archived pill in the backlog colours
+  after its status pill, on its row and on the Target screen's header
+  (W2968); the server still decides which targets are listed. Beside a
+  long name, in German or Japanese, the Archived pill stays whole on one
+  line: the name wraps and never squeezes the pills
+  (`targetRowArchivedPillBesideLongName`). At the
   accessibility sizes the tiles go one to a row: two to a row broke German
   "Gefährdet" and "Abgeschlossen" mid-word on the iPhone 18 Pro and the
   iPad, and the audit did not catch it, as with W2800's buttons. The

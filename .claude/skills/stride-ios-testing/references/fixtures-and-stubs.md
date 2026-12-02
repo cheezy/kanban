@@ -49,6 +49,9 @@ How `FixtureAPI`, the fixtures, the debug stub launch arguments and the test dou
   closed to the person (`FixtureAPI.targetsWithOneClosed`, `can_open` false),
   so a UI test taps a row that does not open; the fixture's list has none
   (`AgentsUITests.testATargetThatDoesNotOpenStaysOnTargets`, W2976).
+  `-StrideStubTargets archived` answers it with that target archived
+  (`FixtureAPI.targetsWithOneArchived`), so its row shows the Archived pill
+  (`AgentsUITests.testAnArchivedTargetsRowReadsArchived`, W2968).
 - `-StrideStubGoal open|empty|gone|rug` opens the Goal screen on Agents the
   same way: `open` edits the fixture to a task in every column
   (`FixtureAPI.goalWithEveryColumn`), `empty` to none (`goalWithNoTasks`),

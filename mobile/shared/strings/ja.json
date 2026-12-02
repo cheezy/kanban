@@ -447,6 +447,7 @@
     "target_status_on_track": "順調",
     "target_title": "ターゲット",
     "target_work_done": "完了した作業",
+    "targets_archived": "アーカイブ済み",
     "targets_due": "期限 {date}",
     "targets_due_estimate": "期限 {date} · 予定 {estimate}",
     "targets_empty": "まだターゲットはありません。あなたかチームの誰かがWebで設定すると、ここに表示されます。",

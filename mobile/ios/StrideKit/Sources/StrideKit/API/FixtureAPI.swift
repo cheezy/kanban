@@ -314,6 +314,19 @@ public struct FixtureAPI: ClientTransport {
         }
     }
 
+    /// `getMyTarget` for the target as the fixture has it, archived: its
+    /// `archived_at` set, its goals and risk unchanged.
+    public static var targetArchived: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyTarget.id) { data in
+                guard var target = data["target"] as? [String: Any] else { return }
+
+                target["archived_at"] = "2026-11-22T08:00:00Z"
+                data["target"] = target
+            }
+        }
+    }
+
     /// `listMyTargets` with its second target closed to the person: someone
     /// else owns it (`owner` false) and the person cannot reach the board
     /// of every member goal (`can_open` false), so its row does not open.
@@ -324,6 +337,20 @@ public struct FixtureAPI: ClientTransport {
 
                 targets[1]["owner"] = false
                 targets[1]["can_open"] = false
+                data["targets"] = targets
+            }
+        }
+    }
+
+    /// `listMyTargets` with its second target, "SOC 2 evidence", archived
+    /// (`archived_at` set), so its row shows the Archived pill beside the
+    /// first target's live row.
+    public static var targetsWithOneArchived: [String: Data] {
+        get throws {
+            try editing(Operations.ListMyTargets.id) { data in
+                guard var targets = data["targets"] as? [[String: Any]], targets.count > 1 else { return }
+
+                targets[1]["archived_at"] = "2026-11-22T08:00:00Z"
                 data["targets"] = targets
             }
         }

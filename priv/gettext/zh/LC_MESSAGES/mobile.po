@@ -1774,6 +1774,12 @@ msgstr "正在工作"
 
 #: lib/kanban/mobile/strings/targets_msgids.ex
 #, elixir-autogen, elixir-format
+msgctxt "targets_archived"
+msgid "Archived"
+msgstr "已归档"
+
+#: lib/kanban/mobile/strings/targets_msgids.ex
+#, elixir-autogen, elixir-format
 msgctxt "targets_due"
 msgid "Due %{date}"
 msgstr "截止 %{date}"

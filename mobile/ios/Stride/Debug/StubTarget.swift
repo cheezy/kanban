@@ -4,18 +4,20 @@ import StrideKit
 
 /// The target a debug build that signs in through the stub opens on the
 /// Agents tab once signed in, chosen with `-StrideStubTarget` followed by
-/// `open`, `viewer`, `notFound`, `noGoals` or `slipOnly`, so a UI test
-/// reaches each of the Target screen's states without the Targets list. Each
-/// opens the `getMyTarget` fixture: as it is, as a read-only viewer gets it
-/// (`FixtureAPI.targetForViewer`), answered 404 as to anyone who may not view
-/// it, with no goals (`FixtureAPI.targetWithNoGoals`), or at risk from a
-/// slipped estimate alone (`FixtureAPI.targetSlippedOnly`).
+/// `open`, `viewer`, `notFound`, `noGoals`, `slipOnly` or `archived`, so a UI
+/// test reaches each of the Target screen's states without the Targets list.
+/// Each opens the `getMyTarget` fixture: as it is, as a read-only viewer gets
+/// it (`FixtureAPI.targetForViewer`), answered 404 as to anyone who may not
+/// view it, with no goals (`FixtureAPI.targetWithNoGoals`), at risk from a
+/// slipped estimate alone (`FixtureAPI.targetSlippedOnly`), or archived
+/// (`FixtureAPI.targetArchived`).
 nonisolated enum StubTarget: String {
     case open
     case viewer
     case notFound
     case noGoals
     case slipOnly
+    case archived
 
     static let argument = "-StrideStubTarget"
 
@@ -30,7 +32,7 @@ nonisolated enum StubTarget: String {
     }
 
     /// The fixtures' replacements: the viewer's target, the target with no
-    /// goals, the slipped one, or none.
+    /// goals, the slipped one, the archived one, or none.
     var replacements: [String: Data] {
         switch self {
         case .open, .notFound:
@@ -41,6 +43,8 @@ nonisolated enum StubTarget: String {
             (try? FixtureAPI.targetWithNoGoals) ?? [:]
         case .slipOnly:
             (try? FixtureAPI.targetSlippedOnly) ?? [:]
+        case .archived:
+            (try? FixtureAPI.targetArchived) ?? [:]
         }
     }
 

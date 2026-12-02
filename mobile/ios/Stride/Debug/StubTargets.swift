@@ -6,9 +6,12 @@ import StrideKit
 /// the Agents tab. `-StrideStubTargets closed` answers it with the fixture's
 /// second target closed to the person (`can_open` false,
 /// `FixtureAPI.targetsWithOneClosed`), so a UI test reaches a row that does
-/// not open, which the fixture's list never has.
+/// not open, which the fixture's list never has; `archived` answers it with
+/// that target archived (`FixtureAPI.targetsWithOneArchived`), so its row
+/// shows the Archived pill.
 nonisolated enum StubTargets: String {
     case closed
+    case archived
 
     static let argument = "-StrideStubTargets"
 
@@ -19,11 +22,14 @@ nonisolated enum StubTargets: String {
         self.init(rawValue: arguments[index + 1])
     }
 
-    /// The fixtures' replacement: the list with one target closed.
+    /// The fixtures' replacement: the list with one target closed or
+    /// archived.
     var replacements: [String: Data] {
         switch self {
         case .closed:
             (try? FixtureAPI.targetsWithOneClosed) ?? [:]
+        case .archived:
+            (try? FixtureAPI.targetsWithOneArchived) ?? [:]
         }
     }
 }

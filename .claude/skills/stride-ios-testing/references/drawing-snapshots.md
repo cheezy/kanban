@@ -127,3 +127,17 @@ How the `Drawing` snapshot tests work, their pixel helpers, the suites CI runs, 
   `.dynamicTypeSize` cap, beside `widgetURL` and `containerBackground`) goes
   untested: put it in a plain view the test draws (`DecisionsWidgetFace`), so
   removing the cap fails the accessibility-size drawing (W2815).
+
+A colour match can take in more than the part it names. W2968's
+`targetRowArchivedPillBesideLongName` counted the rows holding at least 12
+pixels of the Archived pill's `st-backlog-soft` fill and found 37 where a
+one-line pill is about 20. A `.layoutPriority(1)` on the pills, tried first as
+if the pill wrapped, changed nothing, and neither did counting only the first
+run of rows. The drawing dumped to PNG showed the pill whole on one line: the
+extra rows were the anti-aliased edges of the name's letters (up to 25 pixels
+of a row in Japanese) and the progress bar's empty segment, `surface-sunken`,
+both within 6 per channel of the fill in light. The test now takes the longest
+run of rows with at least 20 matching pixels, the pill's, and reads the
+pill's columns only on those rows, keeping a column the fill covers at least
+half of: read over the whole drawing, the bar's segment met the column checks
+with the pill pushed past the row's edge (W2968 review).

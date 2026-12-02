@@ -489,6 +489,7 @@
     "target_status_on_track": "Im Plan",
     "target_title": "Zielvorgabe",
     "target_work_done": "Erledigte Arbeit",
+    "targets_archived": "Archiviert",
     "targets_due": "Fällig {date}",
     "targets_due_estimate": "Fällig {date} · gesch. {estimate}",
     "targets_empty": "Noch keine Zielvorgaben. Eine Zielvorgabe erscheint hier, sobald Sie oder jemand aus Ihrem Team eine im Web festlegt.",

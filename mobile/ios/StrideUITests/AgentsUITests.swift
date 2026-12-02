@@ -154,6 +154,29 @@ final class AgentsUITests: XCTestCase {
         }
     }
 
+    /// An archived target's row reads Archived beside its status, a live
+    /// row does not, and the audit passes in both appearances, each on a
+    /// fresh launch.
+    @MainActor
+    func testAnArchivedTargetsRowReadsArchived() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            let app = openTargets(arguments: ["-StrideStubTargets", "archived"])
+
+            let rows = app.buttons.matching(identifier: "targets-row-opens")
+            XCTAssertEqual(rows.count, 2, "both targets open")
+            let live = rows.element(boundBy: 0)
+            let archived = rows.element(boundBy: 1)
+            XCTAssertTrue(live.label.contains("1.0 launch"), "the live row: \(live.label)")
+            XCTAssertFalse(live.label.contains("Archived"), "the live row reads Archived: \(live.label)")
+            XCTAssertTrue(archived.label.contains("SOC 2 evidence"), "the archived row: \(archived.label)")
+            XCTAssertTrue(archived.label.contains("Archived"), "the archived row: \(archived.label)")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+        }
+    }
+
     /// At the largest text in German, Targets reads in German, nothing clips
     /// and the audit passes, at the top and with the last row in view.
     @MainActor

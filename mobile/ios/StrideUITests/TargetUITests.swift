@@ -18,6 +18,7 @@ final class TargetUITests: XCTestCase {
 
             XCTAssertEqual(app.staticTexts["target-name"].label, "1.0 launch")
             XCTAssertTrue(element(app, "target-status").label.contains("At-risk"), "the pill: \(element(app, "target-status").label)")
+            XCTAssertFalse(element(app, "target-archived").exists, "a live target shows Archived")
             let dates = app.staticTexts["target-dates"].label
             XCTAssertTrue(dates.contains("Dec 15, 2026") && dates.contains("Dec 19, 2026"), "the dates: \(dates)")
             XCTAssertTrue(element(app, "target-risk").exists, "no risk box")
@@ -68,6 +69,35 @@ final class TargetUITests: XCTestCase {
         XCTAssertTrue(element(app, "target-risk").exists, "no risk box")
         XCTAssertTrue(app.staticTexts["target-risk-slip"].exists, "no slip sentence")
         XCTAssertFalse(element(app, "target-risk-stalled").exists, "a stalled goal shows")
+        try app.auditAccessibility { self.ignoringKnownIssues($0) }
+    }
+
+    /// An archived target shows the Archived pill beside its status, which
+    /// VoiceOver reads, and the audit passes in both appearances, each on a
+    /// fresh launch.
+    @MainActor
+    func testAnArchivedTargetShowsArchivedBesideItsStatus() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            let app = openTarget(.archived)
+
+            let archived = element(app, "target-archived")
+            XCTAssertTrue(archived.exists, "no Archived pill")
+            XCTAssertEqual(archived.label, "Archived")
+            XCTAssertTrue(element(app, "target-status").label.contains("At-risk"), "the status pill went")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+        }
+    }
+
+    /// In German at the largest text the Archived pill reads in German and
+    /// the header passes the audit.
+    @MainActor
+    func testAnArchivedTargetReadsInGermanAtTheLargestText() throws {
+        let app = openTarget(.archived, locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+
+        XCTAssertEqual(element(app, "target-archived").label, "Archiviert")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
@@ -187,6 +217,7 @@ final class TargetUITests: XCTestCase {
         case viewer
         case noGoals
         case slipOnly
+        case archived
     }
 
     /// Opens the target the stub answers 404, signed in, and waits for the

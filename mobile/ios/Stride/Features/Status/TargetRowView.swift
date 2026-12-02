@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One target's row: its name, status pill and, when it opens, a chevron;
-/// its task progress; then its dates and counts.
+/// One target's row: its name, status pill, the Archived pill for an
+/// archived target and, when it opens, a chevron; its task progress; then
+/// its dates and counts.
 struct TargetRowView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -19,8 +20,8 @@ struct TargetRowView: View {
         .contentShape(Rectangle())
     }
 
-    /// The name beside its pill, or over it at the accessibility sizes, so a
-    /// long name never squeezes the pill.
+    /// The name beside its pills, or over them at the accessibility sizes, so
+    /// a long name never squeezes a pill.
     private var title: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
@@ -35,6 +36,11 @@ struct TargetRowView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? nil : .infinity, alignment: .leading)
                 StatusPill(row.pill.label, tone: row.pill.tone)
+                if let archived = row.archivedPill {
+                    // No identifier: TargetsView combines the row into one
+                    // element, whose label reads "Archived".
+                    StatusPill(archived.label, tone: archived.tone)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if row.opens {

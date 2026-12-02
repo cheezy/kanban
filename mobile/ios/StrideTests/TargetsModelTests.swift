@@ -140,6 +140,41 @@ struct TargetsModelTests {
         #expect(dates.resolved(in: Self.english) == "Due Dec 15, 2026")
     }
 
+    @Test("a row built from MeTarget JSON with archived_at set is archived")
+    func archivedRow() async throws {
+        let data = try Self.data { targets in
+            var archived = Self.target(id: 21, status: "complete")
+            archived["archived_at"] = "2026-11-22T08:00:00Z"
+            targets = [archived, Self.target(id: 22, status: "on_track")]
+        }
+        let model = TargetsModel(api: Self.api(data))
+        await model.load()
+
+        let archived = try #require(model.rows.first)
+        let live = try #require(model.rows.last)
+        #expect(archived.isArchived)
+        let pill = try #require(archived.archivedPill)
+        #expect(pill.label.resolved(in: Self.english) == "Archived")
+        #expect(pill.tone == .backlog)
+        #expect(live.isArchived == false)
+        #expect(live.archivedPill == nil)
+    }
+
+    @Test("a row whose archived_at is absent or null is live", arguments: [false, true])
+    func liveRow(sendsNull: Bool) async throws {
+        let data = try Self.data { targets in
+            var target = Self.target(id: 23, status: "on_track")
+            if sendsNull { target["archived_at"] = NSNull() }
+            targets = [target]
+        }
+        let model = TargetsModel(api: Self.api(data))
+        await model.load()
+
+        let row = try #require(model.rows.first)
+        #expect(row.isArchived == false)
+        #expect(row.archivedPill == nil)
+    }
+
     @Test("each status reads as the web's label", arguments: [
         ("on_track", "On-track", StatusTone.ready),
         ("at_risk", "At-risk", .doing),
@@ -403,6 +438,7 @@ struct TargetsModelTests {
             model.heading.resolved(in: locale),
             LocalizedStringResource.targetsFooter.resolved(in: locale),
             launch.pill.label.resolved(in: locale),
+            LocalizedStringResource.targetsArchived.resolved(in: locale),
         ]
         for text in texts {
             #expect(text.isEmpty == false, "\(identifier)")

@@ -489,6 +489,7 @@
     "target_status_on_track": "On-track",
     "target_title": "Target",
     "target_work_done": "Work done",
+    "targets_archived": "Archived",
     "targets_due": "Due {date}",
     "targets_due_estimate": "Due {date} · est. {estimate}",
     "targets_empty": "No targets yet. A target shows here once you or a teammate sets one on the web.",

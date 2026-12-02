@@ -447,6 +447,7 @@
     "target_status_on_track": "正常",
     "target_title": "交付目标",
     "target_work_done": "已完成的工作",
+    "targets_archived": "已归档",
     "targets_due": "截止 {date}",
     "targets_due_estimate": "截止 {date} · 预计 {estimate}",
     "targets_empty": "还没有交付目标。您或团队成员在网页上设定后，会显示在这里。",

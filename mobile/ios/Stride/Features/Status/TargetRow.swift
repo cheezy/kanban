@@ -3,9 +3,9 @@ import StrideKit
 
 /// One target on the Targets list, as its row shows it: the status the server
 /// worked out, never one the app computes, the target date and estimate, how
-/// many of its tasks are done and how many goals it has, and whether the
+/// many of its tasks are done and how many goals it has, whether the
 /// server lets the person open it, which decides whether the row opens the
-/// Target screen.
+/// Target screen, and whether it was archived.
 struct TargetRow: Identifiable, Hashable, Sendable {
     let id: Int
     let name: String
@@ -22,6 +22,9 @@ struct TargetRow: Identifiable, Hashable, Sendable {
     /// sends no `can_open` and answers the detail only to the owner, so
     /// then only the owner's row opens.
     let opens: Bool
+    /// The server set the target's `archived_at`. A target whose
+    /// `archived_at` is null, or missing as in older answers, is live.
+    let isArchived: Bool
 
     init(_ target: Components.Schemas.MeTarget) {
         id = target.id
@@ -32,6 +35,7 @@ struct TargetRow: Identifiable, Hashable, Sendable {
         progress = ProgressCounts(total: target.total, done: target.completed)
         goalCount = max(target.goalCount, 0)
         opens = target.canOpen ?? target.owner
+        isArchived = target.archivedAt != nil
     }
 
     /// The pill's words and colours. A status this version of the app does
@@ -41,6 +45,13 @@ struct TargetRow: Identifiable, Hashable, Sendable {
         guard let status else { return (.targetsStatusUnknown, .backlog) }
 
         return (status.label, status.tone)
+    }
+
+    /// The "Archived" pill shown after the status pill, or nil for a live
+    /// target, which shows none. The list shows what the server lists; an
+    /// archived target is labelled, never hidden.
+    var archivedPill: (label: LocalizedStringResource, tone: StatusTone)? {
+        isArchived ? (.targetsArchived, .backlog) : nil
     }
 
     /// The Target screen, for a row that opens; nil for any other.
