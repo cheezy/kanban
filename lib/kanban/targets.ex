@@ -470,12 +470,12 @@ defmodule Kanban.Targets do
     * `:percentage` — `round(completed / total * 100)`, or `0` when `total == 0`.
     * `:estimated_completion_date` — the calendar day the projection lands on
       when `now` is advanced by remaining tasks × the 50th percentile (median)
-      lead time of ALL historical completed non-goal tasks on the
-      member goals' boards (`Kanban.Targets.Estimation`). Because the anchor is
+      lead time of the non-goal tasks completed on the member goals' boards
+      in the 90 days before `now` (`Kanban.Targets.Estimation`, W2977). Because the anchor is
       an instant rather than a bare date, work that fits inside the rest of the
       local day estimates *today* (D212). `nil` when every
-      member goal is complete, nothing remains, or there is no historical
-      sample — `nil` means the strip renders no estimate at all. The sample
+      member goal is complete, nothing remains, or no task on those boards
+      was completed in that window — `nil` means the strip renders no estimate at all. The sample
       costs ONE query for the whole list, not one per target (W1951), on top
       of the N+1 documented below. The estimate also feeds the derivation, so
       an estimate later than the target date reads `:at_risk` (D182) — and

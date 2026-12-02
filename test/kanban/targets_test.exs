@@ -851,6 +851,19 @@ defmodule Kanban.TargetsTest do
     |> Repo.update!()
   end
 
+  # A completed historical task finished at an exact UTC instant with an exact
+  # lead of `seconds` — for the lead-time window tests (W2977).
+  defp completed_at(column, completed_at, seconds) do
+    column
+    |> task_fixture()
+    |> Ecto.Changeset.change(
+      status: :completed,
+      completed_at: completed_at,
+      inserted_at: completed_at |> DateTime.to_naive() |> NaiveDateTime.add(-seconds)
+    )
+    |> Repo.update!()
+  end
+
   # A target with one member goal carrying `remaining` incomplete children.
   defp target_with_remaining(scope, column, user, remaining) do
     goal = goal_fixture(column)
@@ -998,10 +1011,11 @@ defmodule Kanban.TargetsTest do
       assert summary.estimated_completion_date == nil
     end
 
-    test "uses all-time history, not a trailing window",
+    test "a target whose every completion is older than the window has no estimate",
          %{scope: scope, user: user, column: column} do
-      # Completed ~18 months before `today` with a 2-day lead — far outside
-      # any 30/90-day metrics window, but still the pace sample here.
+      # Completed ~18 months before `now` with a 2-day lead: outside the
+      # 90-day lead-time window (W2977), so the board contributes no sample
+      # and the estimate is nil — never `today`.
       column
       |> task_fixture()
       |> Ecto.Changeset.change(
@@ -1014,7 +1028,28 @@ defmodule Kanban.TargetsTest do
       target_with_remaining(scope, column, user, 1)
 
       assert [summary] = Targets.list_targets_with_status(scope, @estimate_now)
-      assert summary.estimated_completion_date == Date.add(@estimate_today, 2)
+      assert summary.estimated_completion_date == nil
+    end
+
+    test "the window is measured from the injected now when now is in a non-UTC zone",
+         %{scope: scope, user: user, column: column} do
+      # 00:30 local on Kiritimati (UTC+14) is 10:30 UTC the previous day, so
+      # the true cutoff is 2026-04-07 10:30Z. A window that used now's local
+      # wall clock as if it were UTC would start at 2026-04-07 00:30Z and
+      # wrongly admit the 05:00Z completion below.
+      now = DateTime.new!(~D[2026-07-07], ~T[00:30:00], "Pacific/Kiritimati")
+      cutoff = ~U[2026-04-07 10:30:00Z]
+      assert DateTime.shift_zone!(now, "Etc/UTC") == DateTime.add(cutoff, 90, :day)
+
+      completed_at(column, ~U[2026-04-07 05:00:00Z], 2 * 86_400)
+      completed_at(column, cutoff, 3 * 86_400)
+
+      target_with_remaining(scope, column, user, 1)
+
+      assert [summary] = Targets.list_targets_with_status(scope, now)
+
+      assert summary.estimated_completion_date ==
+               Kanban.Targets.Estimation.estimated_completion_date([3 * 86_400], 1, now)
     end
 
     test "is nil for a :complete target even with history present",

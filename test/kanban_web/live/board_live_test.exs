@@ -223,13 +223,18 @@ defmodule KanbanWeb.BoardLiveTest do
       column = column_fixture(board)
       goal = task_fixture(column, %{title: "Launch Goal", type: :goal})
 
+      # Completed relative to the real clock the page reads, so the sample
+      # stays inside the 90-day lead-time window (W2977).
+      completed_at = :second |> DateTime.utc_now() |> DateTime.add(-1, :hour)
+      inserted_at = completed_at |> DateTime.add(-1, :day) |> DateTime.to_naive()
+
       for _ <- 1..4 do
         column
         |> task_fixture(%{parent_id: goal.id})
         |> Ecto.Changeset.change(
           status: :completed,
-          completed_at: ~U[2026-07-01 12:00:00Z],
-          inserted_at: ~N[2026-06-30 12:00:00]
+          completed_at: completed_at,
+          inserted_at: inserted_at
         )
         |> Kanban.Repo.update!()
       end

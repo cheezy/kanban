@@ -80,7 +80,9 @@ defmodule Kanban.Programs.Progress do
         ) :: [program_progress()]
   def summarize_programs(scope, programs, now) do
     {program_paced, member_paced} = pace_programs(scope, programs)
-    sample = Targets.Progress.batched_lead_times(program_paced ++ List.flatten(member_paced))
+
+    sample =
+      Targets.Progress.batched_lead_times(program_paced ++ List.flatten(member_paced), now)
 
     program_paced
     |> summaries(sample, now)

@@ -73,7 +73,8 @@ defmodule Kanban.Targets.Progress do
   so the estimate is not an opt-in.
 
   The estimate itself is `Kanban.Targets.Estimation` math over the sample
-  `Kanban.Targets.Queries.list_completed_lead_times_by_board/1` fetches. It is gated
+  `Kanban.Targets.Queries.list_completed_lead_times_by_board/2` fetches — the
+  lead times of work completed in the last 90 days before `now`. It is gated
   here BEFORE the sample query fires: a target whose every member goal is
   complete, or a remaining count of `0`, yields `nil` with no query. The
   remaining count is `total - completed` from the same D124-credited
@@ -104,7 +105,7 @@ defmodule Kanban.Targets.Progress do
        a batch in which nothing is estimable (and an empty batch) still issues
        zero lead-time queries.
     3. **One query** — the union of the estimable targets' board ids goes to
-       `Queries.list_completed_lead_times_by_board/1` exactly once per batch,
+       `Queries.list_completed_lead_times_by_board/2` exactly once per batch,
        so the marginal per-target cost of the estimate is **zero queries**
        (the budget the query-count tests above pin).
     4. **Re-pool** — each target's estimate is paced only by the boards backing
@@ -117,9 +118,20 @@ defmodule Kanban.Targets.Progress do
   from ids read off scope-filtered member goals, so batching never widens the
   viewer's board scope.
 
+  The sample is a **trailing 90-day window** (`@lead_time_window_days`), not
+  the whole history (W2977): `batched_lead_times/2` derives `since` as 90 days
+  before the injected `now`, shifted to UTC and truncated to the whole second
+  to match the `:utc_datetime` column (so a sub-second `now` reaches back up
+  to one second further), in one place, so no clock
+  is read and the query stays a range scan on `(column_id, completed_at)`
+  however long a board has run. A board whose only completed work is older
+  than the window contributes no sample, so a target paced only by it has a
+  `nil` estimate — the same "nothing to learn from" outcome as a board with no
+  history at all.
+
   `Kanban.Programs.Progress` pools a program's member targets through the
   same four steps, via `member_goal_progress/2`, `pace/1`,
-  `batched_lead_times/1` and `summarize_paced_batch/3`, so a program's
+  `batched_lead_times/2` and `summarize_paced_batch/3`, so a program's
   numbers can never be computed by a second copy of this math.
 
   ## Paths that do not estimate
@@ -145,6 +157,10 @@ defmodule Kanban.Targets.Progress do
   alias Kanban.Tasks.GoalCounts
   alias Kanban.Tasks.Task
 
+  # The trailing window of completions the lead-time sample covers (W2977).
+  # The window size is the contract: tests move fixtures into it, never widen it.
+  @lead_time_window_days 90
+
   @typedoc "A fetched subject tagged with its remaining count to pace (see `pace/1`)."
   @type paced :: {struct(), [Status.goal_progress()], [Task.t()], pos_integer() | nil}
 
@@ -153,7 +169,7 @@ defmodule Kanban.Targets.Progress do
   read-time derived `Kanban.Targets.Status`, the aggregate child-task
   progress used by the targets strip, and the projected
   `:estimated_completion_date` (`nil` when every member goal is complete,
-  nothing remains, or there is no historical lead-time sample — see the
+  nothing remains, or there is no lead-time sample in the 90-day window — see the
   moduledoc's "Estimated completion" section).
   """
   @type target_summary :: %{
@@ -395,7 +411,7 @@ defmodule Kanban.Targets.Progress do
   defp summarize_batch(triples, now) do
     paced = Enum.map(triples, &pace/1)
 
-    summarize_paced_batch(paced, batched_lead_times(paced), now)
+    summarize_paced_batch(paced, batched_lead_times(paced, now), now)
   end
 
   @doc """
@@ -416,7 +432,7 @@ defmodule Kanban.Targets.Progress do
   @doc """
   Tags a fetched `{subject, progress, goals}` triple with the remaining
   child-task count to pace, or `nil` when there is nothing to estimate — the
-  gate `batched_lead_times/1` reads before it queries.
+  gate `batched_lead_times/2` reads before it queries.
   """
   @spec pace({struct(), [Status.goal_progress()], [Task.t()]}) :: paced()
   def pace({target, progress, goals}) do
@@ -436,16 +452,31 @@ defmodule Kanban.Targets.Progress do
   One lead-time query for the union of the boards backing the goals of every
   paced tuple that still has work to pace; none when nothing is estimable.
   The ids come only from scope-filtered goals, so it never widens the scope.
+
+  The sample covers only work completed in the #{@lead_time_window_days} days
+  before `now`; `since` is derived here and nowhere else, from the injected
+  `now` shifted to UTC, so no clock is read.
   """
-  @spec batched_lead_times([paced()]) :: %{pos_integer() => [number()]}
-  def batched_lead_times(paced) do
+  @spec batched_lead_times([paced()], DateTime.t()) :: %{pos_integer() => [number()]}
+  def batched_lead_times(paced, %DateTime{} = now) do
     paced
     |> Enum.flat_map(fn
       {_target, _progress, _goals, nil} -> []
       {_target, _progress, goals, _remaining} -> board_ids(goals)
     end)
     |> Enum.uniq()
-    |> Queries.list_completed_lead_times_by_board()
+    |> Queries.list_completed_lead_times_by_board(lead_time_window_start(now))
+  end
+
+  # The inclusive lower bound of the lead-time sample: exactly
+  # @lead_time_window_days before `now`. `now` is zoned (Kanban.Timezone), and
+  # completed_at is a :utc_datetime column, so shift to UTC before pinning and
+  # drop sub-second precision the column cannot hold.
+  defp lead_time_window_start(now) do
+    now
+    |> DateTime.shift_zone!("Etc/UTC")
+    |> DateTime.add(-@lead_time_window_days, :day)
+    |> DateTime.truncate(:second)
   end
 
   # One target's estimate, paced ONLY by the boards backing its own member goals

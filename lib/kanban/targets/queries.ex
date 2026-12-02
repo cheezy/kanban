@@ -169,8 +169,8 @@ defmodule Kanban.Targets.Queries do
   end
 
   @doc """
-  Lead times (in seconds, as floats) of every completed non-goal task on the
-  given boards, **grouped by board id** — the historical sample behind a
+  Lead times (in seconds, as floats) of every non-goal task on the given
+  boards completed on or after `since`, **grouped by board id** — the historical sample behind a
   target's estimated completion date (`Kanban.Targets.Estimation`).
 
   Returns one query's worth of history for a whole SET of boards, so a caller
@@ -181,10 +181,14 @@ defmodule Kanban.Targets.Queries do
   work is simply absent from the map — callers default it to `[]`.
 
   Mirrors the filters of `Kanban.Metrics.get_lead_time_stats/2` (completed
-  only, goal-type excluded, creation-to-completion diffed in SQL) with one
-  deliberate deviation: the sample is **unwindowed** — all history, no
-  `time_range` — because a pace estimate wants the full record, not a trailing
-  window.
+  only, goal-type excluded, creation-to-completion diffed in SQL), including
+  its inclusive lower bound: only tasks completed on or after `since` are
+  sampled. The caller (`Kanban.Targets.Progress.batched_lead_times/2`)
+  derives `since` as a 90-day window back from its injected `now`, so the
+  sample is a trailing window rather than the whole history and the read stays
+  a range scan on `(column_id, completed_at)` however long a board has run
+  (W2977). `since` must be a UTC `DateTime` — `completed_at` is a
+  `:utc_datetime` column — and is only ever pinned as a parameter.
 
   Unlike every other read in this module it takes pre-resolved `board_ids`
   rather than a `Scope`: the ids come from the caller's already scope-filtered
@@ -192,14 +196,17 @@ defmodule Kanban.Targets.Queries do
   construction — this function never widens the set it is handed. An empty id
   list short-circuits to `%{}` without a query.
   """
-  @spec list_completed_lead_times_by_board([pos_integer()]) :: %{pos_integer() => [float()]}
-  def list_completed_lead_times_by_board([]), do: %{}
+  @spec list_completed_lead_times_by_board([pos_integer()], DateTime.t()) ::
+          %{pos_integer() => [float()]}
+  def list_completed_lead_times_by_board([], _since), do: %{}
 
-  def list_completed_lead_times_by_board(board_ids) when is_list(board_ids) do
+  def list_completed_lead_times_by_board(board_ids, %DateTime{} = since)
+      when is_list(board_ids) do
     Task
     |> join(:inner, [t], c in assoc(t, :column))
     |> where([t, c], c.board_id in ^board_ids)
     |> where([t], not is_nil(t.completed_at))
+    |> where([t], t.completed_at >= ^since)
     |> where([t], t.type != ^:goal)
     |> select(
       [t, c],

@@ -2,11 +2,12 @@ defmodule Kanban.Targets.QueriesTest do
   @moduledoc """
   Tests for the batched lead-time sample behind the delivery-target estimate.
 
-  `list_completed_lead_times_by_board/1` replaced the per-target
+  `list_completed_lead_times_by_board/2` replaced the per-target
   `list_completed_lead_times/1` in W1951: one query serves a whole set of
   boards, and the caller re-pools each target from only that target's own
   boards. These tests pin the grouping (the property that makes re-pooling
-  possible), the filters, and the no-query empty case.
+  possible), the filters, the inclusive `since` window (W2977), and the
+  no-query empty case.
 
   `viewable_target_ids/2` (W2975) is the batched form of `viewable_target/2`
   behind the app's `can_open`; its test pins that the two never disagree.
@@ -23,6 +24,10 @@ defmodule Kanban.Targets.QueriesTest do
   alias Kanban.Targets.Queries
 
   @day_seconds 86_400
+
+  # Well before the helper's default completed_at, so every default fixture is
+  # inside the window and only the window tests move a fixture out of it.
+  @since ~U[2026-06-01 00:00:00Z]
 
   setup do
     user = user_fixture()
@@ -44,23 +49,55 @@ defmodule Kanban.Targets.QueriesTest do
   # timestamps pinned so assertions never depend on the wall clock.
   # inserted_at is not castable to the past through the changeset, so this
   # bypasses the cast allow-list the same way the targets tests do.
-  defp completed_with_lead(column, days) do
+  defp completed_with_lead(column, days, completed_at \\ ~U[2026-07-01 12:00:00Z]) do
     column
     |> task_fixture()
     |> Ecto.Changeset.change(
       status: :completed,
-      completed_at: ~U[2026-07-01 12:00:00Z],
-      inserted_at: NaiveDateTime.add(~N[2026-07-01 12:00:00], -days * @day_seconds)
+      completed_at: completed_at,
+      inserted_at: completed_at |> DateTime.to_naive() |> NaiveDateTime.add(-days * @day_seconds)
     )
     |> Repo.update!()
   end
 
-  describe "list_completed_lead_times_by_board/1" do
+  describe "list_completed_lead_times_by_board/2" do
+    test "list_completed_lead_times_by_board/2 leaves out tasks completed before since", ctx do
+      completed_with_lead(ctx.column, 1)
+      completed_with_lead(ctx.column, 7, DateTime.add(@since, -1, :second))
+      completed_with_lead(ctx.other_column, 3, ~U[2025-01-01 12:00:00Z])
+
+      assert Queries.list_completed_lead_times_by_board(
+               [ctx.board.id, ctx.other_board.id],
+               @since
+             ) == %{ctx.board.id => [1.0 * @day_seconds]}
+    end
+
+    test "list_completed_lead_times_by_board/2 includes a task completed exactly at since",
+         ctx do
+      completed_with_lead(ctx.column, 2, @since)
+
+      assert Queries.list_completed_lead_times_by_board([ctx.board.id], @since) ==
+               %{ctx.board.id => [2.0 * @day_seconds]}
+    end
+
+    test "list_completed_lead_times_by_board/2 returns float seconds keyed by board id", ctx do
+      completed_with_lead(ctx.column, 1)
+      completed_with_lead(ctx.other_column, 3)
+
+      sample =
+        Queries.list_completed_lead_times_by_board([ctx.board.id, ctx.other_board.id], @since)
+
+      assert Map.keys(sample) |> Enum.sort() == Enum.sort([ctx.board.id, ctx.other_board.id])
+      assert sample |> Map.values() |> List.flatten() |> Enum.all?(&is_float/1)
+      assert sample[ctx.other_board.id] == [3.0 * @day_seconds]
+    end
+
     test "groups completed non-goal lead times by board id", ctx do
       completed_with_lead(ctx.column, 1)
       completed_with_lead(ctx.other_column, 3)
 
-      sample = Queries.list_completed_lead_times_by_board([ctx.board.id, ctx.other_board.id])
+      sample =
+        Queries.list_completed_lead_times_by_board([ctx.board.id, ctx.other_board.id], @since)
 
       assert sample == %{
                ctx.board.id => [1.0 * @day_seconds],
@@ -75,7 +112,7 @@ defmodule Kanban.Targets.QueriesTest do
 
       pooled =
         [ctx.board.id]
-        |> Queries.list_completed_lead_times_by_board()
+        |> Queries.list_completed_lead_times_by_board(@since)
         |> Enum.flat_map(fn {_board_id, leads} -> leads end)
         |> Enum.sort()
 
@@ -89,7 +126,8 @@ defmodule Kanban.Targets.QueriesTest do
       ctx.column |> task_fixture(%{type: :goal}) |> complete_task()
       completed_with_lead(ctx.other_column, 2)
 
-      sample = Queries.list_completed_lead_times_by_board([ctx.board.id, ctx.other_board.id])
+      sample =
+        Queries.list_completed_lead_times_by_board([ctx.board.id, ctx.other_board.id], @since)
 
       refute Map.has_key?(sample, ctx.board.id)
       assert sample == %{ctx.other_board.id => [2.0 * @day_seconds]}
@@ -99,14 +137,14 @@ defmodule Kanban.Targets.QueriesTest do
       completed_with_lead(ctx.column, 1)
       completed_with_lead(ctx.other_column, 3)
 
-      assert Queries.list_completed_lead_times_by_board([ctx.board.id]) ==
+      assert Queries.list_completed_lead_times_by_board([ctx.board.id], @since) ==
                %{ctx.board.id => [1.0 * @day_seconds]}
     end
 
     test "returns an empty map for an empty board list without querying", ctx do
       completed_with_lead(ctx.column, 1)
 
-      assert Queries.list_completed_lead_times_by_board([]) == %{}
+      assert Queries.list_completed_lead_times_by_board([], @since) == %{}
     end
   end
 

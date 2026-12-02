@@ -162,6 +162,36 @@ defmodule Kanban.Programs.ProgressTest do
       assert summary.status == :on_track
     end
 
+    test "a program estimate ignores completions older than the lead-time window", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      member(ctx.user, program, ctx.second_column, [goal_children(1, 0)])
+
+      # Inside the 90-day window before @now: the only sample that paces.
+      completed_with_lead(ctx.column, 2)
+      # One second before the window opens, with a lead that would dominate the
+      # median if it were sampled.
+      ctx.second_column
+      |> task_fixture()
+      |> Ecto.Changeset.change(
+        status: :completed,
+        completed_at: DateTime.add(@now, -90 * @day - 1, :second),
+        inserted_at: ~N[2026-01-01 00:00:00]
+      )
+      |> Repo.update!()
+
+      assert %{summary: summary, targets: rows} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      # 2 remaining x the in-window 2-day lead only.
+      assert summary.estimated_completion_date ==
+               Estimation.estimated_completion_date([2 * @day], 2, @now)
+
+      # The member paced only by the out-of-window completion has no estimate.
+      estimates = MapSet.new(rows, & &1.estimated_completion_date)
+      assert estimates == MapSet.new([nil, ~D[2026-07-09]])
+    end
+
     test "no estimate when nothing remains", ctx do
       program = program_fixture(ctx.user)
       member(ctx.user, program, ctx.column, [goal_children(2, 2)])

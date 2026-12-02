@@ -53,11 +53,13 @@ if they were one big target:
   goals or targets.
 - **The estimate** is the remaining child tasks across all member targets,
   times the median time a task takes from creation to completion on the boards
-  behind those goals. It is shown as a calendar day. It is not the latest
+  behind those goals, counting only tasks completed in the last 90 days. It is
+  shown as a calendar day. It is not the latest
   member target's own estimate, and two targets that each look fine can pool
   into an estimate later than either.
 - There is **no estimate** when every goal is complete, when nothing is left
-  to do, or when those boards have no completed tasks to learn from yet.
+  to do, or when those boards have no tasks completed in the last 90 days to
+  learn from.
 
 Only goals on boards you can access are counted, so two people can see
 different numbers for the same program. Archiving uses the owner's numbers.
