@@ -126,6 +126,40 @@ extension XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["diff-code"].firstMatch.waitForExistence(timeout: 10), "the file did not open")
     }
+
+    /// Opens the Agents tab signed in through the stub and waits for its rows.
+    @MainActor
+    func openAgents(locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments)
+        let tab = app.tabControl(locale == "de" ? "Agenten" : "Agents")
+        XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Agents tab")
+        tab.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["agent-row"].firstMatch.waitForExistence(timeout: 30),
+            "the agents did not show"
+        )
+        return app
+    }
+
+    /// Opens the Agents tab and switches to Targets, waiting for its rows.
+    @MainActor
+    func openTargets(locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
+        let app = openAgents(locale: locale, textSize: textSize, arguments: arguments)
+        let targets = agentsSide(app, locale == "de" ? "Zielvorgaben" : "Targets")
+        app.scroll(untilHittable: targets)
+        targets.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["targets-rows"].waitForExistence(timeout: 10),
+            "Targets did not show"
+        )
+        return app
+    }
+
+    /// The Agents tab's switch segment called `label`.
+    @MainActor
+    func agentsSide(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "agents-side", label)).firstMatch
+    }
 }
 
 extension XCUIApplication {
@@ -205,6 +239,54 @@ extension XCUIApplication {
             // lesson-ok: the helper's drag as before; only its column changed
             start.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: x, dy: frame.height * end)))
         }
+    }
+
+    /// The part of `scrollView` the window shows that the audit judges in
+    /// full: above a tab bar and the band over it that iOS 26's audit
+    /// excuses (`tabBarEdgeReach`), and above the home indicator's strip on
+    /// the iPhone Duo's outer display, which `isCutByScreenEdge` excuses. A
+    /// button under a phone's tab bar is still hittable, so hittable is not
+    /// enough before an audit (W2972, W2976).
+    func auditedPart(of scrollView: XCUIElement) -> CGRect {
+        let window = windows.firstMatch.frame
+        var bottom = window.maxY
+        if window.size == XCUIAccessibilityAuditIssue.duoOuterDisplay {
+            bottom -= XCUIAccessibilityAuditIssue.homeIndicatorReach
+        }
+        let tabBar = tabBars.firstMatch
+        if tabBar.exists {
+            bottom = min(bottom, tabBar.frame.minY - XCUIAccessibilityAuditIssue.tabBarEdgeReach)
+        }
+        let shown = scrollView.frame.intersection(window)
+        return CGRect(x: shown.minX, y: shown.minY, width: shown.width, height: max(0, min(shown.maxY, bottom) - shown.minY))
+    }
+
+    /// Drags `scrollView` until `element` lies wholly inside its audited
+    /// part, and returns that part for the caller to assert on. Each drag is
+    /// slow and held, so the content stops where it is let go; starts 40%
+    /// across the part, inside the scroll view and away from the screen's
+    /// edge and a split view's column edge, so it scrolls that scroll view
+    /// alone (W2816); and moves by what is left of the element below the
+    /// part plus 60 points, at most 60% of the part, since a drag of a few
+    /// points never scrolls (W2817, W2972). It only scrolls down the
+    /// content, so it brings up an element below the part that is shorter
+    /// than the part less 60 points; the caller asserts the returned part
+    /// contains the element.
+    @discardableResult
+    func scroll(_ element: XCUIElement, intoAuditedPartOf scrollView: XCUIElement, attempts: Int = 12) -> CGRect {
+        let part = auditedPart(of: scrollView)
+        let start = coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: part.minX + part.width * 0.4, dy: part.minY + part.height * 0.8))
+        for _ in 0..<attempts where !part.contains(element.frame) {
+            let distance = min(max(element.frame.maxY - part.maxY + 60, 60), part.height * 0.6)
+            start.press(
+                forDuration: 0.05,
+                thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.6
+            )
+        }
+        return part
     }
 
     /// The labels of every element `query` finds from where the screen is

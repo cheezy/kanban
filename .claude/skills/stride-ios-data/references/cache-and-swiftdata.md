@@ -35,13 +35,15 @@ The offline cache, SwiftData on iOS 17, routes and in-flight state that earlier 
   (W2801). No route carries it: `AppRoute`'s cases carry a `TaskTarget`
   (`task`), a review's numeric task id (`review`), a goal's numeric id
   (`goal`, since W2806, as `GET /api/me/agents` gives it), a target's
-  numeric id (`target`, since W2807, for an owned target only, which W2808's
-  Target screen shows), a `ReviewFileTarget` (`reviewFile`) or a board id and
+  numeric id (`target`, since W2807, for a target whose row opens, which
+  W2808's Target screen shows; W2976 opens it for a read-only viewer too), a `ReviewFileTarget` (`reviewFile`) or a board id and
   optional column (`board`).
-- `GET /api/me/targets/:id` answers 404 to anyone but the owner. A 404, or an
-  answer whose `owner` is false, clears what shows and forgets
-  `.target(id:)`; a later failure never shows a saved copy, and a cached copy
-  whose `owner` is false is never shown (`TargetModel`, W2808). The `Cache`
+- `GET /api/me/targets/:id` answers the owner and, since W2975, a read-only
+  viewer (`owner` false), and 404 to anyone else. The screen shows and caches
+  any 200, and a viewer's cached copy reopens offline (W2976); until W2976 an
+  `owner` false answer was hidden as well, which a viewer would have hit. A
+  404 clears what shows and forgets `.target(id:)`; a later failure never
+  shows a saved copy (`TargetModel`, W2808). The `Cache`
   actor's methods are synchronous, so a store sent before a later answer's
   forget runs first when both are sent at the same priority, as every call
   from a main-actor model is: no re-forget after a store is needed there. An

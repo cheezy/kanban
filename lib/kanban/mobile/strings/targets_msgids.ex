@@ -2,10 +2,10 @@ defmodule Kanban.Mobile.Strings.TargetsMsgids do
   @moduledoc """
   Lists the `mobile` strings of the Targets side of the Agents tab (design
   section 6.16, W2807), for `Kanban.Mobile.Strings.Msgids`: each target's
-  dates, the line a target the person does not own shows, the footer, the
-  label of a status this version of the app does not know, and the states the
-  list shows while it loads or has nothing. The status labels, the task and
-  goal counts and the at-risk heading are listed with the shared views in
+  dates, the footer, the label of a status this version of the app does not
+  know, and the states the list shows while it loads or has nothing. The
+  status labels, the task and goal counts and the at-risk heading are listed
+  with the shared views in
   `Kanban.Mobile.Strings.Msgids`. Add a string here, then run
   `MIX_ENV=test mix gettext.extract --merge` and translate it in every locale.
   """
@@ -17,11 +17,6 @@ defmodule Kanban.Mobile.Strings.TargetsMsgids do
     [
       dpgettext_noop("mobile", "targets_due", "Due %{date}"),
       dpgettext_noop("mobile", "targets_due_estimate", "Due %{date} · est. %{estimate}"),
-      dpgettext_noop(
-        "mobile",
-        "targets_owner_only",
-        "Only the owner can open this target. Its goals are in Goals."
-      ),
       dpgettext_noop(
         "mobile",
         "targets_footer",

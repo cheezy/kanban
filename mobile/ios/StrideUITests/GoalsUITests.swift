@@ -119,13 +119,8 @@ final class GoalsUITests: XCTestCase {
         arguments: [String] = [],
         waitFor: String = "goals-rows"
     ) -> XCUIApplication {
-        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments)
-        let tab = app.tabControl(locale == "de" ? "Agenten" : "Agents")
-        XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Agents tab")
-        tab.tap()
-        let goals = app.buttons.matching(
-            NSPredicate(format: "identifier == %@ AND label == %@", "agents-side", locale == "de" ? "Ziele" : "Goals")
-        ).firstMatch
+        let app = openAgents(locale: locale, textSize: textSize, arguments: arguments)
+        let goals = agentsSide(app, locale == "de" ? "Ziele" : "Goals")
         XCTAssertTrue(goals.waitForExistence(timeout: 30), "no Goals side")
         app.scroll(untilHittable: goals)
         goals.tap()

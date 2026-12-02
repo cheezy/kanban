@@ -10,7 +10,8 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   existing "Targets · N at risk" plural, not one line per status; dates are
   the locale's abbreviated date with the year, as the web's short date is; a
   complete target shows its due date, since the contract has no completion
-  date; the owner-only line is the design doc's §6.16 wording; and an
+  date; a row opens by the server's `can_open`, with no owner-only line
+  since W2976, when a read-only viewer can open a target too; and an
   unknown status reads "Unknown status" in the backlog colours. At the
   accessibility sizes the tiles go one to a row: two to a row broke German
   "Gefährdet" and "Abgeschlossen" mid-word on the iPhone 18 Pro and the

@@ -40,7 +40,7 @@ checklist below every time; open a reference file when its topic comes up.
 - Expect the whole Elixir suite in `after_doing` when a task adds `docs/ios-*.md`.
 - Store a parent before its child entry; an offline test loads the parent first (W2797).
 - Make a value type added to `ReviewContent` `Hashable` (W2801).
-- On a target 404 or `owner` false, clear the screen and forget `.target(id:)`; never show a non-owner copy (W2808).
+- On a target 404, clear the screen and forget `.target(id:)`; show and cache any 200, a read-only viewer's (`owner` false) too, and open a Targets row by `can_open`, falling back to `owner` when it is absent (W2808, W2976).
 - Re-check after a store when cache calls come from tasks of different priorities (W2808).
 - Drop work on its way by bumping a session counter checked after every `await`, never by only clearing a queue (W2814).
 - Keep in-flight state per list when a model keeps several lists (W2810).

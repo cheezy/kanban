@@ -4,9 +4,10 @@ defmodule Kanban.Mobile.Strings.TargetScreenMsgids do
   W2808), for `Kanban.Mobile.Strings.Msgids`: its title and loading line, the
   at-risk box's heading, the progress rows, the goals heading, the line a
   target with no goals shows, a done goal's pill, the footer that points to
-  the web, and the button a person who does not own the target is sent to
-  Goals with. The status labels, the slip sentence, the stuck and dormant
-  chips and the task and goal counts are listed with the shared views in
+  the web, and the line and button a person who may not view the target (a
+  404) reads and is sent to Goals with (W2976). The status labels, the slip
+  sentence, the stuck and dormant chips and the task and goal counts are
+  listed with the shared views in
   `Kanban.Mobile.Strings.Msgids`. "Target", "Goals", "Done" and "No goals in
   this target yet." read as the web's translations. Add a string here, then
   run `MIX_ENV=test mix gettext.extract --merge` and translate it in every
@@ -31,7 +32,12 @@ defmodule Kanban.Mobile.Strings.TargetScreenMsgids do
         "target_footer",
         "Edit the target, assign goals or archive it on the web."
       ),
-      dpgettext_noop("mobile", "target_show_goals", "Show Goals")
+      dpgettext_noop("mobile", "target_show_goals", "Show Goals"),
+      dpgettext_noop(
+        "mobile",
+        "target_not_found",
+        "This target can't be opened. It is gone, or you can no longer see it."
+      )
     ]
   end
 end

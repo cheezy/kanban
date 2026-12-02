@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// One target's row: its name, status pill and, when it opens, a chevron;
-/// its task progress; then its dates and counts, and for a target the
-/// person does not own, the line that says only its owner can open it.
+/// its task progress; then its dates and counts.
 struct TargetRowView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -14,13 +13,6 @@ struct TargetRowView: View {
             title
             ProgressBar(counts: row.progress)
             meta
-            if row.showsOwnerOnly {
-                Text(.targetsOwnerOnly)
-                    .textStyle(.footnote)
-                    .foregroundStyle(ColorToken.ink3.color)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("targets-owner-only")
-            }
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -58,6 +58,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - After moving a msgid, rerun `MIX_ENV=test mix gettext.extract --merge` and `mix mobile.strings` (W2789).
 - Ask before overriding another dependency's cap in `mix.exs` (W2797).
 - Keep scratch copies and notes in the session scratchpad: `after_doing` commits with `git add -A`.
+- Make a draft's scratch worktree on its own branch (`git worktree add -b <name> <path> main`), never on `main` itself: W2968's draft worktree sat on `main` and its two scratch commits moved the real `main` ref until a review caught it (W2976).
 - Build every required completion field before the first send; after a 422, fix the payload and resend from main (W2794).
 - Run the whole scheme yourself once on the finished code, on the iPhone, in the background (`MIX_ENV=test mix ios.test --simulator <UDID>`), and send the completion only after it passes: `after_doing` runs `mix ios.recorded`, which refuses the completion unless the record holds that pass for the code as it is now. When the hook ran the suite itself it overran the 900-second limit, and the killed hook let W2797 and W2817 through untested (W2817).
 - Expect `mix ios.test` to refuse a run with no change since a pass or a failure on that simulator: change the code or move on. Never edit or remove the record or the run log under `mobile/ios/build/`; only the user clears them (W2817).

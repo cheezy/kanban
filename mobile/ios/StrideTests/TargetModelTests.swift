@@ -6,8 +6,8 @@ import Testing
 @testable import StrideKit
 
 /// What the Target screen shows: the header, the "Why it's at risk" box from
-/// the server's reasons, the progress, the goals, the owner-only 404, and what
-/// it shows offline.
+/// the server's reasons, the progress, the goals, a read-only viewer's copy,
+/// the 404 for anyone who may not view the target, and what it shows offline.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct TargetModelTests {
@@ -20,7 +20,7 @@ struct TargetModelTests {
         return TargetModel(targetID: 3, api: FixtureAPI(replacing: replacements).client, cache: cache, now: { Self.fetched })
     }
 
-    private static func notOwnerAPI() -> FixtureAPI {
+    private static func notFoundAPI() -> FixtureAPI {
         FixtureAPI(replacing: [Operations.GetMyTarget.id: notFound], statuses: [Operations.GetMyTarget.id: 404])
     }
 
@@ -300,25 +300,63 @@ struct TargetModelTests {
         #expect(Self.english(.targetNoGoals) == "No goals in this target yet.")
     }
 
-    // MARK: The owner-only rule
+    // MARK: Viewers and the 404
 
-    @Test("404 routes non-owners to Goals")
-    func notOwnerRoutesToGoals() async throws {
+    @Test("a viewer's detail shows and is cached")
+    func viewerShows() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched })
+        let api = FixtureAPI(replacing: try FixtureAPI.targetForViewer).client
+        let model = TargetModel(targetID: 3, api: api, cache: cache, now: { Self.fetched })
+        await model.load()
+
+        #expect(model.state == .target)
+        #expect(model.isNotFound == false)
+        #expect(model.content?.header.name == "1.0 launch")
+        #expect(model.offlineBanner == nil)
+        #expect(model.showsWebLink)
+        let cached = try #require(try await cache.cached(.target(id: 3)))
+        #expect(cached.value.target.owner == false)
+        #expect(cached.value.target.canOpen == true)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a cached viewer detail reopens offline")
+    func cachedViewerOffline() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched })
+        let api = FixtureAPI(replacing: try FixtureAPI.targetForViewer).client
+        let detail = try await api.getMyTarget(path: .init(id: 3)).ok.body.json.data
+        try await cache.store(detail, for: .target(id: 3), since: cache.epoch)
+
+        let unreachable = FixtureAPI(unreachable: [Operations.GetMyTarget.id]).client
+        let model = TargetModel(targetID: 3, api: unreachable, cache: cache)
+        await model.load()
+
+        #expect(model.state == .target)
+        #expect(model.content?.header.name == "1.0 launch")
+        #expect(model.offlineBanner == OfflineBannerContent(fetchedAt: Self.fetched))
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a 404 clears the screen and the cached copy")
+    func notFoundClears() async throws {
         let container = try TemporaryContainer()
         let cache = Cache(container: container.url, now: { Self.fetched })
         await Self.model(cache: cache).load()
         #expect(try await cache.cached(.target(id: 3)) != nil)
 
-        let model = TargetModel(targetID: 3, api: Self.notOwnerAPI().client, cache: cache)
+        let model = TargetModel(targetID: 3, api: Self.notFoundAPI().client, cache: cache)
         await model.load()
 
-        #expect(model.state == .notOwner)
+        #expect(model.state == .notFound)
         #expect(model.content == nil)
         #expect(model.offlineBanner == nil)
         #expect(model.showsWebLink == false)
         // The cached copy goes, so it never shows after the 404.
         #expect(try await cache.cached(.target(id: 3)) == nil)
 
+        // The not-found state's button sends the person to Goals.
         let router = AppRouter(api: FixtureAPI().client)
         router.push(.target(3), on: .agents)
         router.showGoals()
@@ -328,45 +366,107 @@ struct TargetModelTests {
         withExtendedLifetime(container) {}
     }
 
-    @Test("an answer that says the person is not the owner shows no detail")
-    func answerNotOwner() async throws {
+    @Test("a viewer who loses access while the target is open sees the not-found state, and the copy goes")
+    func accessLostWhileOpen() async throws {
         let container = try TemporaryContainer()
         let cache = Cache(container: container.url, now: { Self.fetched })
-        let data = try Self.targetData { try Self.setTarget("owner", false, in: &$0) }
-        let model = Self.model(data, cache: cache)
-        await model.load()
-
-        #expect(model.state == .notOwner)
-        #expect(model.content == nil)
-        #expect(try await cache.cached(.target(id: 3)) == nil)
-        withExtendedLifetime(container) {}
-    }
-
-    @Test("ownership moved while open turns into the owner-only state and forgets the copy")
-    func ownershipMovedWhileOpen() async throws {
-        let container = try TemporaryContainer()
-        let cache = Cache(container: container.url, now: { Self.fetched })
-        let moved = OSAllocatedUnfairLock(initialState: false)
+        let viewer = try #require(try FixtureAPI.targetForViewer[Operations.GetMyTarget.id])
+        let lost = OSAllocatedUnfairLock(initialState: false)
         let api = FixtureAPI(
-            answering: { id in id == Operations.GetMyTarget.id && moved.withLock { $0 } ? Self.notFound : nil },
-            status: { id in id == Operations.GetMyTarget.id && moved.withLock { $0 } ? 404 : nil }
+            answering: { id in
+                guard id == Operations.GetMyTarget.id else { return nil }
+                return lost.withLock { $0 } ? Self.notFound : viewer
+            },
+            status: { id in id == Operations.GetMyTarget.id && lost.withLock { $0 } ? 404 : nil }
         )
         let model = TargetModel(targetID: 3, api: api.client, cache: cache)
         await model.load()
         #expect(model.state == .target)
         #expect(try await cache.cached(.target(id: 3)) != nil)
 
-        moved.withLock { $0 = true }
+        lost.withLock { $0 = true }
         await model.load()
 
-        #expect(model.state == .notOwner)
+        #expect(model.state == .notFound)
         #expect(model.content == nil)
         #expect(try await cache.cached(.target(id: 3)) == nil)
         withExtendedLifetime(container) {}
     }
 
+    @Test("a viewer who becomes the owner while the target is open sees no difference, and the copy says owner")
+    func ownershipMovesToViewer() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched })
+        let viewer = try #require(try FixtureAPI.targetForViewer[Operations.GetMyTarget.id])
+        let owns = OSAllocatedUnfairLock(initialState: false)
+        let api = FixtureAPI(answering: { id in
+            id == Operations.GetMyTarget.id && owns.withLock { $0 } == false ? viewer : nil
+        })
+        let model = TargetModel(targetID: 3, api: api.client, cache: cache)
+        await model.load()
+        let asViewer = try #require(model.content)
+        #expect(try await cache.cached(.target(id: 3))?.value.target.owner == false)
+
+        // The owner hands the target over; the next answer says owner true.
+        owns.withLock { $0 = true }
+        await model.load()
+
+        #expect(model.state == .target)
+        #expect(model.content == asViewer)
+        #expect(model.showsWebLink)
+        #expect(try await cache.cached(.target(id: 3))?.value.target.owner == true)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a target that comes back after a 404 shows again")
+    func shownAfterNotFound() async throws {
+        let gone = OSAllocatedUnfairLock(initialState: true)
+        let api = FixtureAPI(
+            answering: { id in id == Operations.GetMyTarget.id && gone.withLock { $0 } ? Self.notFound : nil },
+            status: { id in id == Operations.GetMyTarget.id && gone.withLock { $0 } ? 404 : nil }
+        )
+        let model = TargetModel(targetID: 3, api: api.client)
+        await model.load()
+        #expect(model.state == .notFound)
+
+        // Access comes back; the next answer is the target.
+        gone.withLock { $0 = false }
+        await model.load()
+
+        #expect(model.state == .target)
+        #expect(model.content != nil)
+        #expect(model.showsWebLink)
+    }
+
+    @Test("the not-found copy reads in every locale", arguments: ["de", "en", "es", "fr", "ja", "pt", "zh-Hans"])
+    func notFoundLocales(identifier: String) {
+        let locale = Locale(identifier: identifier)
+        let text = LocalizedStringResource.targetNotFound.resolved(in: locale)
+
+        #expect(text.isEmpty == false)
+        #expect(text != "target_not_found")
+        #expect(text.contains("%") == false, "\(identifier): \(text)")
+        #expect(text.contains("{") == false, "\(identifier): \(text)")
+    }
+
+    @Test("the not-found copy is translated, not English", arguments: ["de", "es", "fr", "ja", "pt", "zh-Hans"])
+    func notFoundTranslated(identifier: String) {
+        let english = LocalizedStringResource.targetNotFound.resolved(in: Locale(identifier: "en"))
+        let text = LocalizedStringResource.targetNotFound.resolved(in: Locale(identifier: identifier))
+
+        #expect(text != english, "\(identifier): \(text)")
+    }
+
+    @Test("the English not-found copy never says only the owner can open the target")
+    func notFoundEnglish() {
+        let text = LocalizedStringResource.targetNotFound.resolved(in: Locale(identifier: "en"))
+
+        #expect(text == "This target can't be opened. It is gone, or you can no longer see it.")
+        #expect(text.localizedCaseInsensitiveContains("owner") == false)
+    }
+
     @Test("a failure after a 404 never shows a copy saved since")
-    func failureAfterNotOwner() async throws {
+    func failureAfterNotFound() async throws {
         let container = try TemporaryContainer()
         let cache = Cache(container: container.url, now: { Self.fetched })
         let answer = OSAllocatedUnfairLock(initialState: 404)
@@ -377,7 +477,7 @@ struct TargetModelTests {
         )
         let model = TargetModel(targetID: 3, api: api.client, cache: cache)
         await model.load()
-        #expect(model.state == .notOwner)
+        #expect(model.state == .notFound)
 
         // Another screen saves the target again; then this one's request fails.
         await Self.model(cache: cache).load()
@@ -385,25 +485,7 @@ struct TargetModelTests {
         answer.withLock { $0 = 0 }
         await model.load()
 
-        #expect(model.state == .notOwner)
-        #expect(model.content == nil)
-        withExtendedLifetime(container) {}
-    }
-
-    @Test("a cached copy that says the person is not the owner never shows offline")
-    func cachedNotOwnerHidden() async throws {
-        let container = try TemporaryContainer()
-        let cache = Cache(container: container.url, now: { Self.fetched })
-        let data = try Self.targetData { try Self.setTarget("owner", false, in: &$0) }
-        let api = FixtureAPI(replacing: [Operations.GetMyTarget.id: data]).client
-        let detail = try await api.getMyTarget(path: .init(id: 3)).ok.body.json.data
-        try await cache.store(detail, for: .target(id: 3), since: cache.epoch)
-
-        let unreachable = FixtureAPI(unreachable: [Operations.GetMyTarget.id]).client
-        let model = TargetModel(targetID: 3, api: unreachable, cache: cache)
-        await model.load()
-
-        #expect(model.state == .nothingSaved)
+        #expect(model.state == .notFound)
         #expect(model.content == nil)
         withExtendedLifetime(container) {}
     }
@@ -417,7 +499,7 @@ struct TargetModelTests {
         await model.load()
 
         #expect(model.state == .target)
-        #expect(model.isNotOwner == false)
+        #expect(model.isNotFound == false)
         #expect(model.lastLoadFailed)
         #expect(model.offlineBanner == OfflineBannerContent(fetchedAt: Self.fetched))
         #expect(try await cache.cached(.target(id: 3)) != nil)

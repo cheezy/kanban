@@ -112,8 +112,8 @@ struct RouteResolverTests {
         #expect(try await Self.destination(route) == .screen(.task(TaskTarget(taskID: 4812, boardID: 55)), on: .boards))
     }
 
-    @Test("target pushes open the Goals list for non-owners")
-    func targetPushNotOwner() async throws {
+    @Test("target pushes open the Goals list for anyone who may not view the target")
+    func targetPushNotFound() async throws {
         let route = Route(push: ["kind": "target_status_changed", "target_id": "3"])
 
         #expect(try await Self.destination(route, api: Self.answering([Operations.GetMyTarget.id])) == .agents(.goals))
@@ -186,8 +186,17 @@ struct RouteResolverTests {
         #expect(Route(url: url) == nil)
     }
 
-    @Test("target links open Targets for non-owners")
-    func targetLinkNotOwner() async throws {
+    @Test("a target push and link open the Target screen for a read-only viewer")
+    func targetForViewer() async throws {
+        let api = FixtureAPI(replacing: try FixtureAPI.targetForViewer)
+        let push = Route(push: ["kind": "target_status_changed", "target_id": "3"])
+
+        #expect(try await Self.destination(push, api: api) == .screen(.target(3), on: .agents))
+        #expect(try await Self.destination(Route(url: Self.link("/targets/3")), api: api) == .screen(.target(3), on: .agents))
+    }
+
+    @Test("target links open Targets for anyone who may not view the target")
+    func targetLinkNotFound() async throws {
         let api = Self.answering([Operations.GetMyTarget.id])
 
         #expect(try await Self.destination(Route(url: Self.link("/targets/3")), api: api) == .agents(.targets))

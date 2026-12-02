@@ -84,3 +84,15 @@ now, instead of running the suite, and `mix ios.test` refuses a run that
 repeats one already made on the same code and simulator (docs/ios-ci.md). Run
 the whole suite yourself once on the finished code, in the background, and
 send the completion after it passes.
+
+## A draft worktree on main (W2976)
+
+While W2976 ran its tests, a subagent drafted W2968 in a scratch worktree
+that was checked out on `main` itself, not on a branch of its own. Its two
+commits, "W2976 (scratch)" and "Draft W2968", moved the local `main` ref. The
+stride-ios-reviewer saw `main` ahead of the task branch with an author named
+`tmp`. The commits went to a new branch, `w2968-draft`, and `main` went back
+to the last task commit before any hook merged or pushed it. `before_review`
+merges into `main` and `after_goal` pushes it, so the scratch work would have
+shipped. Make every draft worktree with `git worktree add -b <name> <path> main`
+and check `git worktree list` for a stray `[main]`.

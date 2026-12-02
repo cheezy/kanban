@@ -40,10 +40,15 @@ How `FixtureAPI`, the fixtures, the debug stub launch arguments and the test dou
   the thing that went, by path, with `FixtureAPI(answeringPath:)`, which returns
   the status and body; a 404 needs the API's `{"error": ...}` body, or the
   client fails to decode it and the app reads a failure, not a 404.
-- `-StrideStubTarget open|notOwner|noGoals|slipOnly` opens the Target screen
-  on Agents through `launchRoute`; `notOwner` answers every `getMyTarget`
-  404 by path, and the other states edit the fixture through
-  `FixtureAPI.targetWithNoGoals` and `targetSlippedOnly` (W2808).
+- `-StrideStubTarget open|viewer|notFound|noGoals|slipOnly` opens the Target
+  screen on Agents through `launchRoute`; `notFound` answers every
+  `getMyTarget` 404 by path, and the other states edit the fixture through
+  `FixtureAPI.targetForViewer` (`owner` false, `can_open` true),
+  `targetWithNoGoals` and `targetSlippedOnly` (W2808, W2976).
+- `-StrideStubTargets closed` answers the Targets list with its second target
+  closed to the person (`FixtureAPI.targetsWithOneClosed`, `can_open` false),
+  so a UI test taps a row that does not open; the fixture's list has none
+  (`AgentsUITests.testATargetThatDoesNotOpenStaysOnTargets`, W2976).
 - `-StrideStubGoal open|empty|gone|rug` opens the Goal screen on Agents the
   same way: `open` edits the fixture to a task in every column
   (`FixtureAPI.goalWithEveryColumn`), `empty` to none (`goalWithNoTasks`),

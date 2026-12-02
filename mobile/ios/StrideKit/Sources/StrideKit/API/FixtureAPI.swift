@@ -299,6 +299,36 @@ public struct FixtureAPI: ClientTransport {
         }
     }
 
+    /// `getMyTarget` as a read-only viewer gets it: someone else owns the
+    /// target (`owner` false), and the person may open it (`can_open` true)
+    /// because they can reach the board of every member goal.
+    public static var targetForViewer: [String: Data] {
+        get throws {
+            try editing(Operations.GetMyTarget.id) { data in
+                guard var target = data["target"] as? [String: Any] else { return }
+
+                target["owner"] = false
+                target["can_open"] = true
+                data["target"] = target
+            }
+        }
+    }
+
+    /// `listMyTargets` with its second target closed to the person: someone
+    /// else owns it (`owner` false) and the person cannot reach the board
+    /// of every member goal (`can_open` false), so its row does not open.
+    public static var targetsWithOneClosed: [String: Data] {
+        get throws {
+            try editing(Operations.ListMyTargets.id) { data in
+                guard var targets = data["targets"] as? [[String: Any]], targets.count > 1 else { return }
+
+                targets[1]["owner"] = false
+                targets[1]["can_open"] = false
+                data["targets"] = targets
+            }
+        }
+    }
+
     /// `getMyTarget` for an at-risk target whose estimate alone has slipped
     /// past its date: no goal has stalled.
     public static var targetSlippedOnly: [String: Data] {

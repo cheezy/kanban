@@ -3,8 +3,9 @@ import SwiftUI
 
 /// The Targets side of the Agents tab: a heading with the at-risk count, a
 /// tile per status with its count, then each target, soonest first, with its
-/// status pill, its dates, its task progress and its goal count. A target the
-/// person owns opens its Target screen; any other says only its owner can.
+/// status pill, its dates, its task progress and its goal count. A row the
+/// server lets the person open, as its owner or a read-only viewer, has a
+/// chevron and opens its Target screen; any other is plain text.
 /// It sits inside the tab's scroll view, whose pull to refresh asks again.
 struct TargetsView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -93,7 +94,7 @@ struct TargetsView: View {
             // One button that reads the row's parts in turn, as the goal
             // cards do (W2797).
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("targets-row-owned")
+            .accessibilityIdentifier("targets-row-opens")
         } else {
             TargetRowView(row: row)
                 .accessibilityElement(children: .combine)

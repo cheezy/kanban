@@ -1,11 +1,13 @@
 import StrideKit
 import SwiftUI
 
-/// One target the person owns, from the Targets list: its name, status and
-/// dates, why it is at risk when the server says so, its progress, and its
-/// goals, each opening its Goal status screen. The bar's button opens the
-/// target's page on the web, where it is edited. Anyone but the owner gets a
-/// 404, and the screen then shows no detail and offers Goals instead.
+/// One target the person may view, as its owner or a read-only viewer, from
+/// the Targets list: its name, status and dates, why it is at risk when the
+/// server says so, its progress, and its goals, each opening its Goal status
+/// screen. The bar's button opens the target's page on the web, where its
+/// owner edits it and a viewer reads it. Anyone who may not view it gets a
+/// 404, and the screen then says it cannot be opened, shows no detail and
+/// offers Goals instead.
 struct TargetView: View {
     @Environment(\.openURL) private var openURL
     @State private var model: TargetModel
@@ -59,8 +61,8 @@ struct TargetView: View {
             LoadingSkeleton(label: .targetLoading, cardHeight: 96, identifier: "target-loading")
         case .nothingSaved:
             NothingSavedView(message: .nowOfflineNothing, identifier: "target-nothing-saved")
-        case .notOwner:
-            TargetNotOwnerView(showGoals: showGoals)
+        case .notFound:
+            TargetNotFoundView(showGoals: showGoals)
         case .target:
             if let content = model.content {
                 TargetHeaderView(header: content.header)
@@ -124,7 +126,7 @@ private struct TargetPreview: View {
         .dynamicTypeSize(.accessibility5)
 }
 
-#Preview("Not the owner") {
+#Preview("Not found") {
     TargetPreview(
         replacing: [Operations.GetMyTarget.id: Data(#"{"error": "Not Found"}"#.utf8)],
         statuses: [Operations.GetMyTarget.id: 404]

@@ -1843,12 +1843,6 @@ msgstr "Chargement des cibles"
 
 #: lib/kanban/mobile/strings/targets_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "targets_owner_only"
-msgid "Only the owner can open this target. Its goals are in Goals."
-msgstr "Seul son propriétaire peut ouvrir cette cible. Ses objectifs sont dans Objectifs."
-
-#: lib/kanban/mobile/strings/targets_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "targets_status_unknown"
 msgid "Unknown status"
 msgstr "Statut inconnu"
@@ -1888,6 +1882,12 @@ msgstr "Chargement de la cible"
 msgctxt "target_no_goals"
 msgid "No goals in this target yet."
 msgstr "Aucun objectif dans cette cible pour l'instant."
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_not_found"
+msgid "This target can't be opened. It is gone, or you can no longer see it."
+msgstr "Impossible d'ouvrir cette cible. Elle n'existe plus, ou vous ne pouvez plus la voir."
 
 #: lib/kanban/mobile/strings/target_screen_msgids.ex
 #, elixir-autogen, elixir-format

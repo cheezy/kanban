@@ -12,7 +12,7 @@ enum AppRoute: Hashable, Sendable {
     /// takes.
     case goal(Int)
     /// A target's screen, by the target's numeric id, which the targets API
-    /// takes. Only the target's owner opens it.
+    /// takes. Its owner and a read-only viewer open it.
     case target(Int)
     /// A board, opened on `column` when one is named.
     case board(String, column: BoardColumn? = nil)

@@ -127,7 +127,8 @@ struct RouteResolver: Sendable {
         }
     }
 
-    /// The target for its owner, and for anyone else `otherwise`.
+    /// The target for anyone who may view it, its owner or a read-only
+    /// viewer, and for anyone else (a 404) `otherwise`.
     private func target(_ targetID: Int, otherwise: AgentsSide) async -> RouteDestination {
         let screen = RouteDestination.screen(.target(targetID), on: .agents)
         guard let api else { return screen }

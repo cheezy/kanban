@@ -85,21 +85,82 @@ final class TargetUITests: XCTestCase {
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
-    /// A 404 shows the owner-only line and none of the target, and Show
-    /// Goals opens the Goals side of the Agents tab.
+    /// The viewed row (the fixture's target 7) opens a Target screen from
+    /// the Targets list; the stub answers every target with the owner's
+    /// fixture, so this half proves only that the row opens. The Target
+    /// screen a read-only viewer gets (`-StrideStubTarget viewer`, owner
+    /// false) proves the viewer's copy: the target with its web button and
+    /// no not-found line.
     @MainActor
-    func testANonOwnerSeesNoDetailAndGoesToGoals() throws {
-        let app = launchSignedIn(arguments: ["-StrideStubTarget", "notOwner"])
+    func testAViewerOpensATargetFromTargets() throws {
+        let list = openTargets()
+        let viewed = list.buttons.matching(identifier: "targets-row-opens").element(boundBy: 1)
+        list.scroll(untilHittable: viewed)
+        XCTAssertTrue(viewed.label.contains("SOC 2 evidence"), "the viewed row: \(viewed.label)")
+        viewed.tap()
+        XCTAssertTrue(list.staticTexts["target-name"].waitForExistence(timeout: 15), "the viewed target did not open")
+        XCTAssertTrue(list.buttons["target-open-on-web"].exists, "no Open on the web button")
 
-        XCTAssertTrue(app.staticTexts["target-not-owner"].waitForExistence(timeout: 30), "no owner-only line")
-        XCTAssertFalse(app.staticTexts["target-name"].exists, "the target's name shows")
-        XCTAssertFalse(element(app, "target-progress").exists, "the target's progress shows")
-        XCTAssertFalse(app.buttons["target-open-on-web"].exists, "the web button shows")
+        let app = openTarget(.viewer)
+        XCTAssertEqual(app.staticTexts["target-name"].label, "1.0 launch")
+        XCTAssertTrue(element(app, "target-progress").exists, "the target's progress does not show")
+        XCTAssertTrue(app.buttons["target-open-on-web"].exists, "no Open on the web button for a viewer")
+        XCTAssertFalse(app.staticTexts["target-not-found"].exists, "the not-found line shows")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
+    }
+
+    /// A 404 shows the not-found line, which never says only the owner can
+    /// open the target, and none of the target, and the audit passes in both
+    /// appearances, each on a fresh launch. Show Goals opens the Goals side
+    /// of the Agents tab.
+    @MainActor
+    func testTheNotFoundStateShowsTheNewCopyInLightAndDark() throws {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        var app = XCUIApplication()
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            app = openNotFound()
+
+            XCTAssertEqual(
+                app.staticTexts["target-not-found"].label,
+                "This target can't be opened. It is gone, or you can no longer see it."
+            )
+            XCTAssertFalse(app.staticTexts["target-name"].exists, "the target's name shows")
+            XCTAssertFalse(element(app, "target-progress").exists, "the target's progress shows")
+            XCTAssertFalse(app.buttons["target-open-on-web"].exists, "the web button shows")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+        }
 
         app.buttons["target-show-goals"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["goals-rows"].waitForExistence(timeout: 10), "Show Goals did not open Goals")
-        XCTAssertFalse(app.staticTexts["target-not-owner"].exists, "the owner-only line stays")
+        XCTAssertFalse(app.staticTexts["target-not-found"].exists, "the not-found line stays")
+    }
+
+    /// At the largest text in German the not-found line reads in German,
+    /// its button can be reached, and the audit passes at the top and again
+    /// with Show Goals in the window, so nothing clips.
+    @MainActor
+    func testGermanAtTheLargestTextFitsTheNotFoundCopy() throws {
+        let app = openNotFound(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+
+        let line = app.staticTexts["target-not-found"]
+        XCTAssertTrue(line.label.hasPrefix("Diese Zielvorgabe lässt sich nicht öffnen."), "the line is not in German: \(line.label)")
+        XCTAssertFalse(line.label.contains("Eigentümer"), "the line names the owner: \(line.label)")
+        try app.auditAccessibility { self.ignoringKnownIssues($0) }
+
+        // Bring Show Goals into the part of the Target screen's own scroll
+        // view the audit judges in full, so the second audit really judges it.
+        let showGoals = app.buttons["target-show-goals"]
+        let scrollView = app.scrollViews.containing(.staticText, identifier: "target-not-found").firstMatch
+        XCTAssertTrue(scrollView.exists, "no Target scroll view")
+        let shown = app.scroll(showGoals, intoAuditedPartOf: scrollView)
+        XCTAssertTrue(
+            shown.contains(showGoals.frame),
+            "Show Goals never came wholly into the audited part: \(showGoals.frame) in \(shown)"
+        )
+        XCTAssertTrue(showGoals.isHittable, "Show Goals cannot be reached")
+        try app.auditAccessibility(skipping: [.dynamicType, .textClipped]) { self.ignoringKnownIssues($0) }
     }
 
     /// At the largest text in German the screen reads in German, nothing
@@ -123,8 +184,18 @@ final class TargetUITests: XCTestCase {
 
     private enum Stub: String {
         case open
+        case viewer
         case noGoals
         case slipOnly
+    }
+
+    /// Opens the target the stub answers 404, signed in, and waits for the
+    /// not-found line.
+    @MainActor
+    private func openNotFound(locale: String = "en", textSize: String? = nil) -> XCUIApplication {
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: ["-StrideStubTarget", "notFound"])
+        XCTAssertTrue(app.staticTexts["target-not-found"].waitForExistence(timeout: 30), "no not-found line")
+        return app
     }
 
     /// Opens the stub's target signed in and waits for its name.

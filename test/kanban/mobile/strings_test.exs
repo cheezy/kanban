@@ -30,7 +30,8 @@ defmodule Kanban.Mobile.StringsTest do
   # Every Targets string is the app's own too (W2807): the web's "Due. %{date}"
   # and "Est. %{date}" are separate labels, and the app reads both on one line.
   # The Target screen's title, goals heading, empty line and Done pill read as
-  # the web's; the rest of its strings are the app's own (W2808).
+  # the web's; the rest of its strings are the app's own (W2808), its not-found
+  # line too (W2976).
   # Every Boards string is the app's own (W2803, W2804): the web's plain "Ready" reads
   # as "Backlog" does in Chinese, so the columns take the board's own column
   # names instead (msgctxt "demo column").
@@ -101,10 +102,10 @@ defmodule Kanban.Mobile.StringsTest do
     agents_loading agents_detail_empty agents_empty agent_chip_doing
     agent_chip_review agent_chip_idle agent_on_task agent_waiting_review agent_last_active
     agent_no_activity
-    targets_due targets_due_estimate targets_owner_only targets_footer targets_status_unknown
+    targets_due targets_due_estimate targets_footer targets_status_unknown
     targets_loading targets_empty
     target_loading target_risk_heading target_work_done target_estimated_finish
-    target_footer target_show_goals
+    target_footer target_show_goals target_not_found
     goal_loading goal_gone goal_part_of goal_task_in_column
     goals_filter_label goals_no_target goals_loading goals_empty
     notify_sample_now notify_samples_label notify_title notify_promise notify_decisions

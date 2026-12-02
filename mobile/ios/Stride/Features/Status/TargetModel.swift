@@ -2,13 +2,15 @@ import Foundation
 import Observation
 import StrideKit
 
-/// What the Target screen shows of one target the person owns. It asks
-/// `GET /api/me/targets/:id`, keeps each answer in the cache, which holds the
-/// last 20 targets opened, and shows the cached target with its fetch time
-/// while offline. The API answers 404 to anyone but the owner, so a 404 (the
-/// target went to another owner while the screen was open, or was archived)
-/// clears what shows and forgets the cached copy, so no detail shows after
-/// it, and the screen offers Goals instead.
+/// What the Target screen shows of one target the person may view: its
+/// owner, or a read-only viewer who can reach the board of every member
+/// goal. It asks `GET /api/me/targets/:id`, shows and keeps every 200 answer
+/// in the cache, owner or not, which holds the last 20 targets opened, and
+/// shows the cached target with its fetch time while offline. The API
+/// answers 404 to anyone who may not view the target, so a 404 (the person
+/// lost access while the screen was open, or the target is gone) clears what
+/// shows and forgets the cached copy, so no detail shows after it, and the
+/// screen offers Goals instead.
 @MainActor
 @Observable
 final class TargetModel {
@@ -20,8 +22,9 @@ final class TargetModel {
     private(set) var isOnline = true
     /// The last request failed, so what shows may be out of date.
     private(set) var lastLoadFailed = false
-    /// The server answered 404: the person does not own the target.
-    private(set) var isNotOwner = false
+    /// The server answered 404: the person may not view the target, or it
+    /// is gone.
+    private(set) var isNotFound = false
 
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
@@ -59,13 +62,14 @@ final class TargetModel {
     }
 
     var state: TargetScreenState {
-        if isNotOwner { return .notOwner }
+        if isNotFound { return .notFound }
         if content != nil { return .target }
         return isOffline ? .nothingSaved : .loading
     }
 
     /// The target's page on the web, only ever on the Stride server: where
-    /// its owner edits it, assigns goals or archives it.
+    /// its owner edits it, assigns goals or archives it, and where a
+    /// read-only viewer reads it.
     var webTargetURL: URL? {
         let url = StrideWeb.target(id: targetID)
         return StrideWeb.isStridePage(url) ? url : nil
@@ -89,11 +93,11 @@ final class TargetModel {
         guard request > shownRequest else { return }
 
         switch answer {
-        case .target(let detail) where detail.target.owner:
+        case .target(let detail):
             shownRequest = request
             show(detail, fetchedAt: now())
             await keep(detail, since: epoch)
-        case .target, .notOwner:
+        case .notFound:
             shownRequest = request
             await refuse()
         case .failed:
@@ -117,13 +121,13 @@ final class TargetModel {
         content = TargetDetailContent(detail)
         self.fetchedAt = fetchedAt
         lastLoadFailed = false
-        isNotOwner = false
+        isNotFound = false
     }
 
-    /// A 404, or an answer that says the person is not the owner: what shows
-    /// goes, and so does the cached copy, so it never reopens offline.
+    /// A 404: what shows goes, and so does the cached copy, so it never
+    /// reopens offline.
     private func refuse() async {
-        isNotOwner = true
+        isNotFound = true
         content = nil
         fetchedAt = nil
         lastLoadFailed = false
@@ -136,7 +140,7 @@ final class TargetModel {
     private func fail(request: Int) async {
         lastLoadFailed = true
         let cached = try? await cache?.cached(.target(id: targetID))
-        guard let cached, request > shownRequest, content == nil, !isNotOwner, cached.value.target.owner else { return }
+        guard let cached, request > shownRequest, content == nil, !isNotFound else { return }
 
         shownRequest = request
         show(cached.value, fetchedAt: cached.fetchedAt)
@@ -157,8 +161,8 @@ final class TargetModel {
 
     private enum Answer: Sendable {
         case target(Components.Schemas.MeTargetDetail)
-        /// 404: the person does not own the target, or it is gone.
-        case notOwner
+        /// 404: the person may not view the target, or it is gone.
+        case notFound
         case failed
     }
 
@@ -170,7 +174,7 @@ final class TargetModel {
             case .ok(let response):
                 return .target(try response.body.json.data)
             case .notFound:
-                return .notOwner
+                return .notFound
             default:
                 return .failed
             }

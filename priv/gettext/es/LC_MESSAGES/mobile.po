@@ -1843,12 +1843,6 @@ msgstr "Cargando metas"
 
 #: lib/kanban/mobile/strings/targets_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "targets_owner_only"
-msgid "Only the owner can open this target. Its goals are in Goals."
-msgstr "Solo su propietario puede abrir esta meta. Sus objetivos están en Objetivos."
-
-#: lib/kanban/mobile/strings/targets_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "targets_status_unknown"
 msgid "Unknown status"
 msgstr "Estado desconocido"
@@ -1888,6 +1882,12 @@ msgstr "Cargando la meta"
 msgctxt "target_no_goals"
 msgid "No goals in this target yet."
 msgstr "Aún no hay objetivos en esta meta."
+
+#: lib/kanban/mobile/strings/target_screen_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "target_not_found"
+msgid "This target can't be opened. It is gone, or you can no longer see it."
+msgstr "No se puede abrir esta meta. Ya no existe o ya no puedes verla."
 
 #: lib/kanban/mobile/strings/target_screen_msgids.ex
 #, elixir-autogen, elixir-format

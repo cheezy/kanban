@@ -47,28 +47,18 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(reviewed.label.hasPrefix("Überprüfung erfasst"), "the switch does not read its title: \(reviewed.label)")
         // The row is about 450 points tall and starts some 3,500 points down
         // the sheet, so its middle can be hit while the switch at its foot is
-        // still below the sheet: drag by what is left of it below the sheet's
-        // scroll view, at most 60% of its height a time, until the scroll view
-        // holds the whole row. A slow, held drag stops where it is let go.
-        // The drags and the measure are the part of the sheet's scroll view
-        // inside the window: an iPad's form sheet is shorter than the
-        // screen, and a drag from 80% down the window landed on the dimmed
-        // screen below it, while a phone's scroll view reaches below the
-        // window, where a tap turns nothing (W2972).
+        // still below the sheet: drag the sheet's own scroll view until the
+        // part of it the window shows, above the tab bar behind a phone's
+        // sheet (44 points higher on iOS 26) and the Duo's home-indicator
+        // strip, holds the whole row; the row's 450 points plus 60 fit in
+        // that part on every phone and the iPad's form sheet. That part, not
+        // the window or the scroll view alone: an iPad's form sheet is
+        // shorter than the screen, and a drag from 80% down the window landed
+        // on the dimmed screen below it, while a phone's scroll view reaches
+        // below the window, where a tap turns nothing (W2972).
         let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
         XCTAssertTrue(sheet.exists, "no Settings sheet")
-        let shown = sheet.frame.intersection(app.windows.firstMatch.frame)
-        let start = app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: shown.minX + shown.width * 0.4, dy: shown.minY + shown.height * 0.8))
-        for _ in 0..<12 where !shown.contains(reviewed.frame) {
-            let distance = min(max(reviewed.frame.maxY - shown.maxY + 60, 60), shown.height * 0.6)
-            start.press(
-                forDuration: 0.05,
-                thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
-                withVelocity: .slow,
-                thenHoldForDuration: 0.6
-            )
-        }
+        let shown = app.scroll(reviewed, intoAuditedPartOf: sheet)
         XCTAssertTrue(
             shown.contains(reviewed.frame),
             "the row never came wholly into view: \(reviewed.frame) in the shown sheet's \(shown)"

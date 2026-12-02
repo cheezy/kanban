@@ -54,24 +54,62 @@ struct TargetsModelTests {
         #expect(dates.resolved(in: Self.english) == "Due Dec 15, 2026 · est. Dec 19, 2026")
     }
 
-    @Test("only owner rows open the target")
-    func ownerRowsOpen() async throws {
+    @Test("a row with can_open true opens the target")
+    func canOpenOpens() async throws {
         let model = TargetsModel(api: FixtureAPI().client)
         let router = AppRouter(api: nil)
         await model.load()
         let owned = try #require(model.rows.first)
-        let other = try #require(model.rows.last)
+        let viewed = try #require(model.rows.last)
 
+        // The fixture's second target is one the person views, not owns.
         #expect(owned.route == .target(3))
         #expect(owned.opens)
-        #expect(owned.showsOwnerOnly == false)
-        #expect(other.route == nil)
-        #expect(other.opens == false)
-        #expect(other.showsOwnerOnly)
+        #expect(viewed.route == .target(7))
+        #expect(viewed.opens)
 
         router.select(.agents)
-        router.push(try #require(owned.route), on: .agents)
-        #expect(router.paths[.agents] == [.target(3)])
+        router.push(try #require(viewed.route), on: .agents)
+        #expect(router.paths[.agents] == [.target(7)])
+    }
+
+    @Test("a row with can_open false does not open, even for its owner")
+    func canOpenFalseStays() async throws {
+        let data = try Self.data { targets in
+            targets = [
+                Self.target(id: 21, status: "on_track", owner: true, canOpen: false),
+                Self.target(id: 22, status: "on_track", owner: false, canOpen: false),
+            ]
+        }
+        let model = TargetsModel(api: Self.api(data))
+
+        await model.load()
+
+        // The row has no owner-only line to show: `TargetRow` keeps only
+        // whether it opens.
+        #expect(model.rows.map(\.id) == [21, 22])
+        #expect(model.rows.allSatisfy { $0.route == nil })
+        #expect(model.rows.allSatisfy { $0.opens == false })
+    }
+
+    @Test("a row without can_open opens only for its owner")
+    func noCanOpenFallsBackToOwner() async throws {
+        let data = try Self.data { targets in
+            targets = [
+                Self.target(id: 31, status: "on_track", owner: true),
+                Self.target(id: 32, status: "on_track", owner: false),
+            ]
+        }
+        let model = TargetsModel(api: Self.api(data))
+
+        await model.load()
+
+        let owned = try #require(model.rows.first)
+        let other = try #require(model.rows.last)
+        #expect(owned.route == .target(31))
+        #expect(owned.opens)
+        #expect(other.route == nil)
+        #expect(other.opens == false)
     }
 
     @Test("a target with no estimate shows its due date alone")
@@ -363,7 +401,6 @@ struct TargetsModelTests {
             try #require(other.dates(in: locale)).resolved(in: locale),
             launch.counts(in: locale),
             model.heading.resolved(in: locale),
-            LocalizedStringResource.targetsOwnerOnly.resolved(in: locale),
             LocalizedStringResource.targetsFooter.resolved(in: locale),
             launch.pill.label.resolved(in: locale),
         ]
@@ -402,17 +439,23 @@ struct TargetsModelTests {
         return try JSONSerialization.data(withJSONObject: root)
     }
 
-    /// One target the person owns, with the fixture's counts.
+    /// One target with the fixture's counts, owned by the person unless
+    /// `owner` is false, with `can_open` only when `canOpen` names it, as a
+    /// server before W2975 sends none.
     private static func target(
         id: Int,
         status: String,
         date: String = "2026-12-15",
-        estimate: Any = NSNull()
+        estimate: Any = NSNull(),
+        owner: Bool = true,
+        canOpen: Bool? = nil
     ) -> [String: Any] {
-        [
+        var target: [String: Any] = [
             "id": id, "name": "Target \(id)", "status": status, "target_date": date,
-            "estimated_completion_date": estimate, "goal_count": 1, "completed": 0, "total": 1, "owner": true,
+            "estimated_completion_date": estimate, "goal_count": 1, "completed": 0, "total": 1, "owner": owner,
         ]
+        if let canOpen { target["can_open"] = canOpen }
+        return target
     }
 
     private static func api(_ data: Data) -> some StrideAPI {

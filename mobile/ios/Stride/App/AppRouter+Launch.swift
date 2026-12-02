@@ -9,7 +9,8 @@ extension AppRouter {
     /// (`StubLargeReview`), or one a tablet may approve, or no review at all
     /// (`StubReviewWorkspace`), a task to open once signed in (`StubOpenTask`),
     /// an empty column or a board that goes (`StubBoards`), a target to open
-    /// in each of its states (`StubTarget`), a goal to open in each of its
+    /// in each of its states (`StubTarget`), a Targets list with a target
+    /// that does not open (`StubTargets`), a goal to open in each of its
     /// states (`StubGoal`), the Goals list's filters, or every one empty
     /// (`StubGoals`), the New task sheet offline or with its title refused
     /// (`StubCapture`), the notifications prompt with each of iOS's
@@ -36,6 +37,7 @@ extension AppRouter {
                 .merging(task?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(stubBoards?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(target?.replacements ?? [:]) { _, replacement in replacement }
+                .merging(StubTargets(arguments: arguments)?.replacements ?? [:]) { _, replacement in replacement }
                 .merging(goal?.replacements ?? [:]) { _, replacement in replacement }
             let boardsAnswer = StubBoards.pathAnswer(arguments: arguments)
             let captureAnswer = StubCapture.pathAnswer(arguments: arguments)

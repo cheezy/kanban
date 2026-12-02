@@ -4,7 +4,8 @@ import StrideKit
 /// One target on the Targets list, as its row shows it: the status the server
 /// worked out, never one the app computes, the target date and estimate, how
 /// many of its tasks are done and how many goals it has, and whether the
-/// person owns it, which decides whether the row opens the Target screen.
+/// server lets the person open it, which decides whether the row opens the
+/// Target screen.
 struct TargetRow: Identifiable, Hashable, Sendable {
     let id: Int
     let name: String
@@ -15,7 +16,12 @@ struct TargetRow: Identifiable, Hashable, Sendable {
     let estimate: String?
     let progress: ProgressCounts
     let goalCount: Int
-    let isOwner: Bool
+    /// The row opens its Target screen, so it shows a chevron: the server's
+    /// `can_open`, true for the owner and for a read-only viewer who can
+    /// reach the board of every member goal. A server from before W2975
+    /// sends no `can_open` and answers the detail only to the owner, so
+    /// then only the owner's row opens.
+    let opens: Bool
 
     init(_ target: Components.Schemas.MeTarget) {
         id = target.id
@@ -25,7 +31,7 @@ struct TargetRow: Identifiable, Hashable, Sendable {
         estimate = target.estimatedCompletionDate
         progress = ProgressCounts(total: target.total, done: target.completed)
         goalCount = max(target.goalCount, 0)
-        isOwner = target.owner
+        opens = target.canOpen ?? target.owner
     }
 
     /// The pill's words and colours. A status this version of the app does
@@ -37,14 +43,8 @@ struct TargetRow: Identifiable, Hashable, Sendable {
         return (status.label, status.tone)
     }
 
-    /// Only the owner opens the Target screen; anyone else sees the
-    /// owner-only line instead.
-    var route: AppRoute? { isOwner ? .target(id) : nil }
-
-    /// The row opens its Target screen, so it shows a chevron.
-    var opens: Bool { isOwner }
-
-    var showsOwnerOnly: Bool { !isOwner }
+    /// The Target screen, for a row that opens; nil for any other.
+    var route: AppRoute? { opens ? .target(id) : nil }
 
     /// "Due Dec 15, 2026 · est. Dec 19, 2026", or the due date alone when
     /// there is no estimate, each date as the locale writes it. Nil when the

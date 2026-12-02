@@ -19278,6 +19278,53 @@
         }
       }
     },
+    "target_not_found": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Zielvorgabe lässt sich nicht öffnen. Es gibt sie nicht mehr, oder Sie können sie nicht mehr sehen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This target can't be opened. It is gone, or you can no longer see it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede abrir esta meta. Ya no existe o ya no puedes verla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'ouvrir cette cible. Elle n'existe plus, ou vous ne pouvez plus la voir."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このターゲットは開けません。存在しないか、表示できなくなりました。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não é possível abrir este alvo. Ele não existe mais ou você não pode mais vê-lo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开此交付目标。它已不存在，或你已无法查看。"
+          }
+        }
+      }
+    },
     "target_risk_heading": {
       "extractionState": "manual",
       "localizations": {
@@ -20287,53 +20334,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在加载交付目标"
-          }
-        }
-      }
-    },
-    "targets_owner_only": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur der Eigentümer kann diese Zielvorgabe öffnen. Ihre Ziele stehen unter Ziele."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only the owner can open this target. Its goals are in Goals."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo su propietario puede abrir esta meta. Sus objetivos están en Objetivos."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seul son propriétaire peut ouvrir cette cible. Ses objectifs sont dans Objectifs."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このターゲットを開けるのはオーナーだけです。ゴールは「ゴール」にあります。"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Só o proprietário pode abrir este alvo. As metas dele estão em Metas."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只有负责人可以打开此交付目标。其目标在“目标”中。"
           }
         }
       }

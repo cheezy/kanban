@@ -382,7 +382,7 @@ extension XCUIAccessibilityAuditIssue {
     /// it and `SharedViewAccessibilityTests` holds ink on surface to 4.5:1
     /// (W2803). iOS 27 and the releases before 26 audit text right down to
     /// the bar.
-    private static var tabBarEdgeReach: CGFloat {
+    static var tabBarEdgeReach: CGFloat {
         guard #available(iOS 26, *) else { return 0 }
         guard #unavailable(iOS 27) else { return 0 }
         return 44

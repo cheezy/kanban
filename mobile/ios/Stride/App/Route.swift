@@ -16,8 +16,9 @@ enum Route: Hashable, Sendable {
     /// The Goal screen. A link names the goal's board, for the web page of a
     /// goal the app cannot show; a push names none.
     case goal(Int, boardID: Int?)
-    /// The Target screen for its owner, and otherwise `otherwise`: the Goals
-    /// list after a push, the Targets list after a link.
+    /// The Target screen for anyone who may view it, and otherwise
+    /// `otherwise`: the Goals list after a push, the Targets list after a
+    /// link.
     case target(Int, otherwise: AgentsSide)
     case reviewQueue
     case board(Int)
