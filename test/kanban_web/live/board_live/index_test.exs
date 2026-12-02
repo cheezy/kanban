@@ -22,11 +22,14 @@ defmodule KanbanWeb.BoardLive.IndexTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ForecastsFixtures
+  import Kanban.ProgramsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.Boards
   alias Kanban.Repo
+  alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks
 
@@ -156,6 +159,125 @@ defmodule KanbanWeb.BoardLive.IndexTest do
   defp backdate_target(%DeliveryTarget{id: id}, %NaiveDateTime{} = at) do
     from(t in DeliveryTarget, where: t.id == ^id)
     |> Repo.update_all(set: [inserted_at: at])
+  end
+
+  # W2983: since W2982 a summary's :estimated_completion_date is the stored
+  # forecast's p85 date when one exists. The strips render the summary as is,
+  # so the page must show that date and the at-risk badge must agree with it.
+  describe "stored forecast estimate on the strips (W2983)" do
+    setup [:register_and_log_in_user]
+
+    test "the targets and programs strips show the stored forecast estimate",
+         %{conn: conn, user: user} do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      today = Date.utc_today()
+
+      target =
+        delivery_target_fixture(user, %{name: "Forecast target", target_date: Date.add(today, 30)})
+
+      goal = goal_on_target(doing, target)
+      _open_child = task_fixture(doing, %{parent_id: goal.id})
+
+      program =
+        program_fixture(user, %{name: "Forecast program", target_date: Date.add(today, 30)})
+
+      target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+
+      target_p85 = Date.add(today, 9)
+      # After the program's target date, so the badge reads at-risk on the
+      # forecast alone and the card must highlight the same slip.
+      program_p85 = Date.add(today, 31)
+      target_forecast_fixture(target, target_p85)
+      program_forecast_fixture(program, program_p85)
+
+      {:ok, lv, _html} = live(conn, ~p"/boards")
+
+      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(target_p85))
+      refute has_element?(lv, "[data-target-card] [data-estimate-slipped]")
+      assert has_element?(lv, "[data-target-card]", "On-track")
+
+      assert has_element?(lv, "[data-program-card] [data-estimated-date]", est(program_p85))
+      assert has_element?(lv, "[data-program-card] [data-estimate-slipped]")
+      assert has_element?(lv, "[data-program-card]", "At-risk")
+    end
+
+    # A second open boards tab never re-mounts; it picks a recomputed forecast
+    # up on the :refresh_metrics poll.
+    test "the refresh poll picks up a recomputed forecast estimate",
+         %{conn: conn, user: user} do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      today = Date.utc_today()
+
+      target =
+        delivery_target_fixture(user, %{
+          name: "Refreshing target",
+          target_date: Date.add(today, 30)
+        })
+
+      goal = goal_on_target(doing, target)
+      _open_child = task_fixture(doing, %{parent_id: goal.id})
+
+      first_p85 = Date.add(today, 9)
+      recomputed_p85 = Date.add(today, 14)
+      forecast = target_forecast_fixture(target, first_p85)
+
+      {:ok, lv, _html} = live(conn, ~p"/boards")
+      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(first_p85))
+
+      forecast
+      |> Ecto.Changeset.change(
+        p50_date: Date.add(recomputed_p85, -1),
+        p85_date: recomputed_p85,
+        p95_date: Date.add(recomputed_p85, 1)
+      )
+      |> Repo.update!()
+
+      send(lv.pid, :refresh_metrics)
+
+      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(recomputed_p85))
+      refute has_element?(lv, "[data-target-card] [data-estimated-date]", est(first_p85))
+    end
+
+    test "a target with no stored forecast shows the lead-time estimate",
+         %{conn: conn, user: user, scope: scope} do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      today = Date.utc_today()
+      completed_with_lead(doing, 3)
+
+      target =
+        delivery_target_fixture(user, %{
+          name: "Lead-time target",
+          target_date: Date.add(today, 60)
+        })
+
+      goal = goal_on_target(doing, target)
+      _open_child = task_fixture(doing, %{parent_id: goal.id})
+
+      [summary] = Targets.list_targets_with_status(scope, DateTime.utc_now())
+      lead_time_estimate = summary.estimated_completion_date
+      assert %Date{} = lead_time_estimate
+
+      {:ok, lv, _html} = live(conn, ~p"/boards")
+
+      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(lead_time_estimate))
+    end
+  end
+
+  defp est(date), do: "Est. " <> KanbanWeb.LocalTime.format(date, :short_date, "Etc/UTC")
+
+  # A completed task with an exact lead of `days`, finished yesterday, so the
+  # 90-day lead-time window (W2977) includes it.
+  defp completed_with_lead(column, days) do
+    completed_at = :second |> DateTime.utc_now() |> DateTime.add(-1, :day)
+
+    column
+    |> task_fixture()
+    |> Ecto.Changeset.change(
+      status: :completed,
+      completed_at: completed_at,
+      inserted_at: completed_at |> DateTime.to_naive() |> NaiveDateTime.add(-days, :day)
+    )
+    |> Repo.update!()
   end
 
   describe "workspace header and nav strip (W1915)" do

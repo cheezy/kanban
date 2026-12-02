@@ -37,6 +37,8 @@ defmodule KanbanWeb.TargetsStripTest do
     html |> String.split("data-pill-divider") |> length() |> Kernel.-(1)
   end
 
+  defp occurrences(html, needle), do: length(String.split(html, needle)) - 1
+
   describe "targets_strip/1 — empty list" do
     test "renders nothing when the targets list is empty" do
       html = render_targets([])
@@ -221,6 +223,48 @@ defmodule KanbanWeb.TargetsStripTest do
       refute html =~ "font-style: italic"
       # No dangling divider where the estimate would sit.
       assert count_dividers(html) == 3
+    end
+
+    # W2983: since W2982 the summary's estimate is the stored forecast's p85
+    # date when one exists and the lead-time estimate otherwise. The card
+    # renders whichever date the summary carries and never derives its own.
+    test "shows the summary's estimate date, whatever its source" do
+      forecast_p85 = ~D[2026-12-17]
+      lead_time_estimate = ~D[2026-12-05]
+
+      html =
+        render_targets([
+          entry(%{estimated_completion_date: forecast_p85}),
+          entry(%{
+            target: %{id: 2, name: "Beta", target_date: ~D[2026-12-31]},
+            estimated_completion_date: lead_time_estimate
+          })
+        ])
+
+      assert html =~ "Est. Dec 17, 2026"
+      assert html =~ "Est. Dec 5, 2026"
+      assert occurrences(html, "data-estimated-date") == 2
+    end
+
+    # The badge comes from Status, which derives :at_risk from this same
+    # summary date (Status.slipped?/2, strictly after the target date), so the
+    # card's slip highlighting must flip on exactly the same day as the badge.
+    test "slip highlighting follows the summary's estimate against the target date" do
+      on_the_day =
+        render_targets([entry(%{status: :on_track, estimated_completion_date: ~D[2026-12-31]})])
+
+      day_after =
+        render_targets([entry(%{status: :at_risk, estimated_completion_date: ~D[2027-01-01]})])
+
+      refute on_the_day =~ "data-estimate-slipped"
+      refute on_the_day =~ "data-estimate-slip-chip"
+      assert on_the_day =~ "On-track"
+      refute on_the_day =~ "At-risk"
+
+      assert day_after =~ "data-estimate-slipped"
+      assert day_after =~ "data-estimate-slip-chip"
+      assert day_after =~ "Est. Jan 1, 2027"
+      assert day_after =~ "At-risk"
     end
 
     test "tolerates an entry missing the key entirely" do

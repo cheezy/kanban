@@ -146,6 +146,32 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
       assert html =~ "Ship API"
     end
 
+    # W2983: the rollup entry's estimate is the summary's, which is the stored
+    # forecast's p85 date since W2982. The explainer names that date and
+    # decides the slip from it, the same comparison the at-risk badge makes.
+    test "explains a slip by the summary's estimate" do
+      slipping =
+        render_explainer([
+          dated_entry(:at_risk, 1, "Launch",
+            target_date: ~D[2026-12-31],
+            estimate: ~D[2027-01-01]
+          )
+        ])
+
+      on_the_day =
+        render_explainer([
+          dated_entry(:at_risk, 2, "Beta",
+            target_date: ~D[2026-12-31],
+            estimate: ~D[2026-12-31]
+          )
+        ])
+
+      assert slipping =~ ~s(data-target-risk-slip="1")
+      assert slipping =~ "Jan 1, 2027"
+      assert slipping =~ "Dec 31, 2026"
+      refute on_the_day =~ "data-target-risk-explainer"
+    end
+
     test "an estimate on or before the target date is not a slip" do
       html =
         render_explainer([

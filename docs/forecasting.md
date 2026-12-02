@@ -158,6 +158,15 @@ later. A `beyond_horizon` row whose p85 fell past the simulation
 horizon stores no p85 date, so it shows the lead-time estimate too; one where
 only p95 fell past keeps its p85 date and shows it.
 
+On the web that date appears with no new element: the "Est." date on the
+targets and programs strip cards on the boards page, the estimate on the
+target and program progress headers and on each program's target rows, and
+the date the risk explainer names for a slip. Each of them reads the
+summary's `:estimated_completion_date` and decides a slip with
+`Kanban.Targets.Status.slipped?/2`, the comparison the at-risk badge is
+derived from, so a card's slip highlighting and its badge always agree. No
+range or percentile is shown.
+
 ## Backfilling throughput
 
 Backfill is automatic on deploy. A migration inserts the first backfill chunk

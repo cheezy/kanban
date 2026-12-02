@@ -90,6 +90,20 @@ defmodule Kanban.Forecasts.ForecastingDocsTest do
       assert section =~ ~r/median\s+lead-time estimate/
     end
 
+    # W2983: the doc says which web surfaces show the estimate and that each
+    # decides a slip with the same function the at-risk badge is derived from.
+    test "describes what the web shows and names the shared slip comparison", %{doc: doc} do
+      section = section!(doc, "Feature flag")
+
+      assert section =~ ~r/targets and programs strip cards/
+      assert section =~ ~r/risk explainer/
+      assert section =~ "`:estimated_completion_date`"
+      assert section =~ "`Kanban.Targets.Status.slipped?/2`"
+      assert Code.ensure_loaded?(Kanban.Targets.Status)
+      assert function_exported?(Kanban.Targets.Status, :slipped?, 2)
+      assert section =~ ~r/No\s+range or percentile is shown\./
+    end
+
     test "describes the backfill as automatic on deploy and keeps the manual command",
          %{doc: doc} do
       section = section!(doc, "Backfilling throughput")
