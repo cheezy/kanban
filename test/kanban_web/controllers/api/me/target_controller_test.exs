@@ -15,6 +15,7 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TargetsFixtures
@@ -106,6 +107,23 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       })
 
     task
+  end
+
+  # A target with a lead-time history behind it, so with no stored forecast it
+  # has a lead-time estimate a few days out (W2984).
+  defp target_with_history!(ctx, attrs) do
+    target = delivery_target_fixture(ctx.user, attrs)
+    lead_time_history_goal_fixture(target, ctx.cols["Doing"], ctx.cols["Done"])
+    target
+  end
+
+  defp estimates(token, target) do
+    %{"data" => %{"targets" => [row]}} = token |> api_get("/api/me/targets") |> json_response(200)
+
+    %{"data" => %{"target" => detail}} =
+      token |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
+
+    {row["estimated_completion_date"], detail["estimated_completion_date"]}
   end
 
   defp at_risk_target!(ctx) do
@@ -564,4 +582,51 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
   defp json_type?(value, "array"), do: is_list(value)
   defp json_type?(value, "object"), do: is_map(value)
   defp json_type?(_value, _type), do: false
+
+  describe "estimated_completion_date (W2984)" do
+    test "targets carry the stored forecast estimate", ctx do
+      target = target_with_history!(ctx, %{target_date: Date.add(today(), 300)})
+      p85 = Date.add(today(), 150)
+      target_forecast_fixture(target, p85)
+
+      assert estimates(ctx.phone, target) == {Date.to_iso8601(p85), Date.to_iso8601(p85)}
+    end
+
+    test "a target with no stored forecast returns the lead-time estimate", ctx do
+      target = target_with_history!(ctx, %{target_date: Date.add(today(), 300)})
+
+      assert {estimate, estimate} = estimates(ctx.phone, target)
+      assert %Date{} = date = Date.from_iso8601!(estimate)
+      assert Date.compare(date, today()) != :lt
+      assert Date.compare(date, Date.add(today(), 5)) != :gt
+
+      # A stale stored row (p85 before yesterday, UTC) falls back to the same
+      # lead-time estimate rather than showing its old date.
+      target_forecast_fixture(target, Date.add(today(), -10))
+      assert estimates(ctx.phone, target) == {estimate, estimate}
+    end
+
+    test "a target with no throughput yet has a null estimate", ctx do
+      target = delivery_target_fixture(ctx.user, %{target_date: Date.add(today(), 300)})
+      goal = goal_on_target(ctx.cols["Doing"], target)
+      task_fixture(ctx.cols["Doing"], %{parent_id: goal.id})
+
+      assert estimates(ctx.phone, target) == {nil, nil}
+    end
+
+    test "the slipped risk reason names the same date as estimated_completion_date", ctx do
+      target = target_with_history!(ctx, %{target_date: Date.add(today(), 20)})
+      backdate_target!(target, 80)
+      p85 = Date.add(today(), 40)
+      target_forecast_fixture(target, p85)
+
+      assert %{"data" => %{"target" => row, "risk" => %{"slipped" => slipped}}} =
+               ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
+
+      assert row["status"] == "at_risk"
+      assert row["estimated_completion_date"] == Date.to_iso8601(p85)
+      assert slipped["estimate"] == row["estimated_completion_date"]
+      assert slipped["target_date"] == Date.to_iso8601(target.target_date)
+    end
+  end
 end

@@ -10,6 +10,8 @@ defmodule Kanban.ForecastsFixtures do
   alias Kanban.Programs.Program
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Tasks
+  alias Kanban.TasksFixtures
 
   @doc """
   Stores a forecast row for `target` whose p85 date is `p85_date` (`nil` stores
@@ -28,6 +30,34 @@ defmodule Kanban.ForecastsFixtures do
     %ProgramForecast{program_id: id}
     |> struct!(forecast_fields(p85_date, attrs))
     |> Repo.insert!()
+  end
+
+  @doc """
+  Puts a goal on `target` in `doing` with a lead-time history behind it: 9
+  children completed in `done` 10 days ago at an exact 3-day lead, plus one
+  still open in `doing`. The history sits inside the 90-day lead-time window,
+  so with no stored forecast the target has a lead-time estimate a few days
+  out. Returns the goal.
+  """
+  def lead_time_history_goal_fixture(%DeliveryTarget{} = target, doing, done) do
+    goal = TasksFixtures.task_fixture(doing, %{type: :goal})
+    {:ok, goal} = Tasks.update_task(goal, %{target_id: target.id})
+    completed_at = DateTime.utc_now(:second) |> DateTime.add(-10 * 86_400)
+    inserted_at = completed_at |> DateTime.add(-3 * 86_400) |> DateTime.to_naive()
+
+    for _ <- 1..9 do
+      done
+      |> TasksFixtures.task_fixture(%{parent_id: goal.id})
+      |> Ecto.Changeset.change(
+        status: :completed,
+        completed_at: completed_at,
+        inserted_at: inserted_at
+      )
+      |> Repo.update!()
+    end
+
+    TasksFixtures.task_fixture(doing, %{parent_id: goal.id})
+    goal
   end
 
   defp forecast_fields(nil, attrs) do

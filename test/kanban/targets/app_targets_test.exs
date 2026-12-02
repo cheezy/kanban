@@ -10,6 +10,7 @@ defmodule Kanban.Targets.AppTargetsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
@@ -133,6 +134,29 @@ defmodule Kanban.Targets.AppTargetsTest do
                slipped: %{estimate: ~D[2026-07-27], target_date: ~D[2026-07-26]},
                stalled: []
              }
+    end
+
+    test "slipped reason uses the row's estimated_completion_date", %{
+      scope: scope,
+      doing: doing
+    } do
+      # The lead-time estimate alone would be Jul 27; the stored p85 (W2982)
+      # replaces it, and the risk reason must name that same date (W2984).
+      target = delivery_target_fixture(scope.user, %{target_date: ~D[2026-07-26]})
+      slipping_goal!(doing, target)
+      target_forecast_fixture(target, ~D[2026-07-30])
+      now = ~U[2026-07-26 00:00:00Z]
+
+      assert {:ok, detail} = AppTargets.detail(scope, target.id, now: now)
+
+      assert %{status: :at_risk, estimated_completion_date: ~D[2026-07-30]} = detail.target
+
+      assert detail.risk == %{
+               slipped: %{estimate: ~D[2026-07-30], target_date: ~D[2026-07-26]},
+               stalled: []
+             }
+
+      assert [%{estimated_completion_date: ~D[2026-07-30]}] = AppTargets.list(scope, now: now)
     end
 
     test "an archived target takes its status from its progress", %{scope: scope, doing: doing} do

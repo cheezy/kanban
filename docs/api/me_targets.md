@@ -87,6 +87,17 @@ are left out; they stay on the web.
 - `status`, `estimated_completion_date`, `completed` and `total` are the
   target's delivery rollup, the same read behind the delivery health band on
   `/agents`. `estimated_completion_date` is `null` when there is no estimate.
+- `estimated_completion_date` is the 85th-percentile (p85) date of the
+  target's stored Monte Carlo forecast ([Forecasting](../forecasting.md)),
+  the same date the web shows. When the target has no stored forecast, its
+  forecast has no p85 date (no throughput yet, or past the simulation
+  horizon), or the stored row is stale (its p85 date is before yesterday,
+  UTC), the date falls back to the median lead-time projection from the
+  boards' last 90 days of completions. A p85 date of yesterday (UTC) is
+  served as today (UTC), since open work cannot finish in the past. It is
+  `null` when neither gives a date, such as when the target has no remaining
+  work or its boards have no completions in the last 90 days. The field's name, type and `YYYY-MM-DD` format are
+  unchanged, so older app versions read it as before.
 - `completed` and `total` count the member goals' child tasks, never the
   goals themselves, as the boards strip counts them.
 - `goal_count` is the number of member goals (on boards the plan unlocks).
@@ -190,7 +201,8 @@ archiving and goal assignment stay owner-only on the web.
 give, as the risk explanation on `/agents` decides it:
 
 - `slipped` is the estimate and the target date when the estimate is past the
-  target date, else `null`;
+  target date, else `null`. Its `estimate` is always the same date as the
+  target's `estimated_completion_date`;
 - `stalled` lists each member goal a stalled agent is active on, by `id`,
   `identifier` and `title`, with its stalled agents by name and their
   `reasons`: `stuck` (holding an unarchived active task past the stuck

@@ -14,6 +14,7 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
+  import Kanban.ForecastsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.ProgramsFixtures
@@ -86,6 +87,29 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
     join!(target, program)
     goal_on_target(column, target)
     {program, target}
+  end
+
+  # A program with one member target with a lead-time history behind it, so
+  # with no stored forecast the program and its target have a lead-time
+  # estimate a few days out (W2984).
+  defp program_with_history!(ctx) do
+    program = program_fixture(ctx.user, %{target_date: Date.add(today(), 300)})
+    target = delivery_target_fixture(ctx.user, %{target_date: Date.add(today(), 300)})
+    join!(target, program)
+    lead_time_history_goal_fixture(target, ctx.cols["Doing"], ctx.cols["Done"])
+    {program, target}
+  end
+
+  # The list row's, the detail's and the detail's member-target row's dates.
+  defp estimates(token, program) do
+    %{"data" => %{"programs" => [row]}} =
+      token |> api_get("/api/me/programs") |> json_response(200)
+
+    %{"data" => %{"program" => detail, "targets" => [target_row]}} =
+      token |> api_get("/api/me/programs/#{program.id}") |> json_response(200)
+
+    {row["estimated_completion_date"], detail["estimated_completion_date"],
+     target_row["estimated_completion_date"]}
   end
 
   defp backdate_program!(%Program{id: id}, days) do
@@ -469,4 +493,33 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
   defp json_type?(value, "array"), do: is_list(value)
   defp json_type?(value, "object"), do: is_map(value)
   defp json_type?(_value, _type), do: false
+
+  describe "estimated_completion_date (W2984)" do
+    test "programs carry the stored forecast estimate", ctx do
+      {program, target} = program_with_history!(ctx)
+      p85 = Date.add(today(), 150)
+      target_p85 = Date.add(today(), 120)
+      program_forecast_fixture(program, p85)
+      target_forecast_fixture(target, target_p85)
+
+      assert estimates(ctx.phone, program) ==
+               {Date.to_iso8601(p85), Date.to_iso8601(p85), Date.to_iso8601(target_p85)}
+    end
+
+    test "a program with no stored forecast returns the lead-time estimate", ctx do
+      {program, _target} = program_with_history!(ctx)
+
+      assert {estimate, estimate, target_estimate} = estimates(ctx.phone, program)
+
+      for value <- [estimate, target_estimate] do
+        date = Date.from_iso8601!(value)
+        assert Date.compare(date, today()) != :lt
+        assert Date.compare(date, Date.add(today(), 5)) != :gt
+      end
+
+      # A stale stored row (p85 before yesterday, UTC) falls back as well.
+      program_forecast_fixture(program, Date.add(today(), -10))
+      assert estimates(ctx.phone, program) == {estimate, estimate, target_estimate}
+    end
+  end
 end
