@@ -50,7 +50,7 @@ defmodule KanbanWeb.LayoutsTest do
       doc = flash_group_doc()
       html = LazyHTML.to_html(doc)
 
-      assert Enum.count(doc |> LazyHTML.query("[phx-disconnected]")) == 1
+      assert doc |> LazyHTML.query("[phx-disconnected]") |> Enum.count() == 1
       assert doc |> LazyHTML.query("#client-error") |> Enum.empty?()
       assert doc |> LazyHTML.query("#server-error") |> Enum.empty?()
       refute html =~ "We can&#39;t find the internet"
