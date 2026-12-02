@@ -263,7 +263,8 @@ of the fraction when one applies; each row pushes `.goal(id)`. A target with no
 goals says so. The bar's button opens the target's page,
 `StrideWeb.target(id:)` (`/targets/ID?web=1`), where its owner edits it.
 
-The endpoint answers 404 to anyone but the owner. A 404, or an answer whose
+The endpoint answers 404 to anyone who may not view the target, and `owner`
+false to a read-only viewer. A 404, or an answer whose
 `owner` is false, clears what shows, forgets the cached copy and shows only
 that the owner can open it, with **Show Goals**, which opens the Goals side of
 the Agents tab (`AppRouter.showGoals()`). A failure after it never shows a
