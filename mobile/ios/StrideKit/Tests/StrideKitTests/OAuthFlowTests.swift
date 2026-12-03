@@ -9,7 +9,7 @@ struct OAuthFlowTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
     private static let key = String(repeating: "A", count: 87)
 
-    private let attempt = OAuthAttempt(verifier: "EXAMPLE-verifier", state: "EXAMPLE-state")
+    private let attempt = Self.attempt(.privateScheme)
     private let device = DeviceDetails(
         name: "Pat's iPad",
         deviceClass: .tablet,
@@ -25,10 +25,14 @@ struct OAuthFlowTests {
         signedIn = try await SignedInDevice()
     }
 
-    private func trade(with server: FakeServer) async throws(SignInError) -> TokenPair {
+    private static func attempt(_ redirect: OAuthRedirect) -> OAuthAttempt {
+        OAuthAttempt(verifier: "EXAMPLE-verifier", state: "EXAMPLE-state", redirect: redirect)
+    }
+
+    private func trade(with server: FakeServer, of attempt: OAuthAttempt? = nil) async throws(SignInError) -> TokenPair {
         try await OAuthFlow.exchange(
             "EXAMPLE-code",
-            of: attempt,
+            of: attempt ?? self.attempt,
             device: device,
             approvalPublicKey: Self.key,
             using: signedIn.api(server),
@@ -49,11 +53,17 @@ struct OAuthFlowTests {
         ))
     }
 
-    @Test("sends the code, the verifier, the device and the approval key in the body")
-    func body() async throws {
+    @Test(
+        "sends the code, the verifier, the attempt's redirect, the device and the approval key in the body",
+        arguments: [
+            (OAuthRedirect.claimedHTTPS, "https://www.stridelikeaboss.com/oauth/callback"),
+            (OAuthRedirect.privateScheme, "com.stridelikeaboss.app:/oauth/callback")
+        ]
+    )
+    func body(redirect: OAuthRedirect, redirectURI: String) async throws {
         let server = FakeServer { _ in .tokens(.example(2)) }
 
-        _ = try await trade(with: server)
+        _ = try await trade(with: server, of: Self.attempt(redirect))
 
         let request = try #require(await server.requests.first)
         #expect(request.operationID == Operations.OauthToken.id)
@@ -64,7 +74,7 @@ struct OAuthFlowTests {
             "client_id": "stride-ios",
             "code": "EXAMPLE-code",
             "code_verifier": "EXAMPLE-verifier",
-            "redirect_uri": "com.stridelikeaboss.app:/oauth/callback",
+            "redirect_uri": redirectURI,
             "platform": "ios",
             "device_class": "tablet",
             "model": "iPad13,18",
@@ -74,6 +84,23 @@ struct OAuthFlowTests {
             "time_zone": "America/Toronto",
             "approval_public_key": Self.key
         ])
+    }
+
+    @Test("the token exchange names the redirect the authorize page was sent", arguments: OAuthRedirect.allCases)
+    func sameRedirect(redirect: OAuthRedirect) async throws {
+        let server = FakeServer { _ in .tokens(.example(2)) }
+        let attempt = Self.attempt(redirect)
+        let authorize = attempt.authorizeURL(for: device)
+        let sent = try #require(
+            URLComponents(url: authorize, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "redirect_uri" }?.value
+        )
+
+        _ = try await trade(with: server, of: attempt)
+
+        let request = try #require(await server.requests.first)
+        let body = try JSONDecoder().decode([String: String].self, from: request.body)
+        #expect(body["redirect_uri"] == sent)
     }
 
     @Test("sends no access token, and nothing secret outside the body")

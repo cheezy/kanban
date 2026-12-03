@@ -45,7 +45,12 @@ struct EntitlementsTests {
             Self.appGroups,
             Self.keychainGroups
         ])
-        #expect(entitlements["com.apple.developer.associated-domains"] as? [String] == ["applinks:www.stridelikeaboss.com"])
+        // webcredentials lets ASWebAuthenticationSession wait on the claimed
+        // HTTPS sign-in callback from iOS 17.4 (W2965).
+        #expect(entitlements["com.apple.developer.associated-domains"] as? [String] == [
+            "applinks:www.stridelikeaboss.com",
+            "webcredentials:www.stridelikeaboss.com"
+        ])
     }
 
     @Test(

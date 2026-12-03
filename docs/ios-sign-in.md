@@ -20,13 +20,40 @@ rather than the system blue, which reaches only about 4:1 on white, under the
 browser window (`ASWebAuthenticationSession`). It shares cookies with Safari,
 so a company sign-in or a two-step check the person already passed on the web
 carries over, and the app never sees a password. When the person presses
-**Allow**, the web sends the browser back to `com.stridelikeaboss.app:/oauth/callback`
-with a code, and the app trades the code for the device's first token pair.
-The server also accepts the claimed HTTPS redirect `<server URL>/oauth/callback`,
-which its association file claims for the app, and keeps the private-use scheme
-only for a migration window
-([the two redirect URIs](api/oauth.md#the-two-redirect-uris)); the app still
-sends the scheme today.
+**Allow**, the web sends the browser back to the redirect URI with a code, and
+the app trades the code for the device's first token pair.
+
+The redirect URI depends on the iOS version (`OAuthRedirect.forSystem()`, W2965).
+It asks `#available(iOS 17.4, *)`, the same check that gates the HTTPS
+callback, never `ProcessInfo`, which reads the Mac's version for an iPad app on
+a Mac. `SignInServices.redirect` carries it, so a test can sign in through
+either redirect:
+
+| iOS | Redirect URI | The browser waits on |
+|---|---|---|
+| 17.4 and later | `https://www.stridelikeaboss.com/oauth/callback` | `.https(host:path:)`, the claimed HTTPS callback |
+| 17.0 to 17.3 | `com.stridelikeaboss.app:/oauth/callback` | the app's private-use scheme |
+
+From iOS 17.4 no other app can take the code: iOS hands the HTTPS callback only
+to an app the host names, through the association file's `webcredentials`
+section and the app's `webcredentials:www.stridelikeaboss.com` entitlement
+([universal links](universal-links.md)). Earlier versions cannot wait on an
+HTTPS callback, so they keep the scheme, which the server accepts for a
+migration window ([the two redirect URIs](api/oauth.md#the-two-redirect-uris)).
+Each attempt picks its redirect once, sends that same URI to the authorize page
+and the token exchange, and accepts a callback only at it.
+
+Ship in this order. The server must serve the association file's
+`webcredentials.apps` with the production app id (set through
+`STRIDE_IOS_TEAM_ID` and the bundle id, see [universal links](universal-links.md)), and Apple's
+association cache must have fetched it, before a build that waits on the HTTPS
+callback reaches people. Until then, and for any build signed with an app id
+the file does not list, iOS 17.4 and later never hand the callback back: the
+browser stays on the server's "Continue in the Stride app" page and the sign-in
+cannot finish. No test here runs the real `ASWebAuthenticationSession` (the
+tests sign in through `StubWebAuthenticator`, and `StrideClient.serverURL` is
+fixed), so sign in once with a signed build on iOS 17.4 or later after each
+change to the association file or the entitlement.
 
 The screen then asks `GET /api/me` whether the person's plan includes the app.
 When it does not, the button gives way to a panel that says the app is part of
@@ -47,12 +74,15 @@ which returns with none.
    through the web first. A device without a passcode is told to set one: the
    key needs it. The simulator has no Secure Enclave, so it makes a software key.
 2. **Start the attempt.** `OAuthAttempt()` makes a new PKCE verifier and `state`,
-   32 random bytes each, and builds the authorize URL with the S256 challenge,
-   the device's name and its class (phone or tablet).
-3. **Open the browser.** `SystemWebAuthenticator` waits for the callback scheme.
+   32 random bytes each, picks the system's redirect, and builds the authorize
+   URL with it, the S256 challenge, the device's name and its class (phone or
+   tablet).
+3. **Open the browser.** `SystemWebAuthenticator` waits on the attempt's
+   redirect: the HTTPS host and path from iOS 17.4, the scheme before it.
    Closing the window cancels the sign-in.
 4. **Check the callback.** `OAuthAttempt.code(from:)` takes the callback only
-   when its scheme and path are the redirect URI and it carries exactly one
+   when its scheme, host and path are exactly the attempt's redirect, with no
+   port, user or password, and it carries exactly one
    `state` equal to the attempt's, which it checks first. `error=access_denied`
    (the person pressed **Cancel** on the web) cancels; any other error, a
    repeated parameter or a missing code fails.
@@ -124,8 +154,10 @@ A release build ignores the argument.
 ## Tests
 
 - `StrideKitTests` checks the challenge against the server's PKCE vector, the
-  authorize URL, every way a callback is refused, the exchange's body and that
-  it is sent once, the approval key's shape, and the two Keychain items.
+  redirect each iOS version picks (`OAuthRedirectTests`), the authorize URL and
+  the exchange's body for both redirects, every way a callback is refused,
+  that the exchange is sent once, the approval key's shape, and the two
+  Keychain items.
 - `SignInModelTests` and `SignInLaunchTests` in `StrideTests` drive the model
   through the stubs: a completed flow, a wrong state, cancel, a network error,
   the locked plan, a fresh state on each attempt, and following the stored

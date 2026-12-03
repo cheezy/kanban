@@ -40,6 +40,14 @@ defmodule KanbanWeb.AppLinksController do
   open the app. When it lands in a browser instead, the page there only asks
   the person to open the app again.
 
+  ## webcredentials
+
+  The Apple file also lists the app under `webcredentials`. From iOS 17.4 the
+  app's sign-in session waits on that HTTPS callback, and iOS hands it the
+  callback only when the host is associated with the app as a web
+  credentials domain (W2965). The app's entitlements claim
+  `webcredentials:www.stridelikeaboss.com` to match.
+
   Because a wildcard also matches deeper paths and literal segments such as
   `new`, each wildcard is preceded by `exclude` entries for the routes it
   would otherwise catch, and none is a bare `*`. The controller test checks
@@ -59,13 +67,18 @@ defmodule KanbanWeb.AppLinksController do
 
   @spec apple(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def apple(conn, _params) do
-    details =
-      case apple_app_id(config()) do
-        nil -> []
-        app_id -> [%{appIDs: [app_id], components: components()}]
-      end
+    send_json(conn, apple_association(apple_app_id(config())))
+  end
 
-    send_json(conn, %{applinks: %{details: details}})
+  # webcredentials names the same app, so the system's sign-in session
+  # (ASWebAuthenticationSession) will wait on the claimed HTTPS callback.
+  defp apple_association(nil), do: %{applinks: %{details: []}, webcredentials: %{apps: []}}
+
+  defp apple_association(app_id) do
+    %{
+      applinks: %{details: [%{appIDs: [app_id], components: components()}]},
+      webcredentials: %{apps: [app_id]}
+    }
   end
 
   @spec assetlinks(Plug.Conn.t(), map()) :: Plug.Conn.t()

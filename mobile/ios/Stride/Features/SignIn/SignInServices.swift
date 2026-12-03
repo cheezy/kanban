@@ -12,4 +12,7 @@ struct SignInServices {
     /// Called after each sign-in change, once the cache is wiped, so the
     /// widget never shows a list a sign-out has ended.
     var reloadWidgets: @Sendable () -> Void = {}
+    /// The redirect each sign-in sends and waits on: the claimed HTTPS one
+    /// from iOS 17.4, the app's scheme before. Tests pass either.
+    var redirect: OAuthRedirect = .forSystem()
 }

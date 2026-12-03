@@ -122,8 +122,9 @@ defmodule KanbanWeb.AppLinksControllerTest do
       body = build_conn() |> get(@apple) |> json_response(200)
 
       assert %{"applinks" => %{"details" => [detail]}} = body
-      assert map_size(body) == 1
+      assert map_size(body) == 2
       assert detail["appIDs"] == ["ABCDE12345.com.example.stride"]
+      assert body["webcredentials"] == %{"apps" => ["ABCDE12345.com.example.stride"]}
 
       components = detail["components"]
       refute Enum.any?(components, &(&1["/"] in ["*", "/*", "/"]))
@@ -183,7 +184,7 @@ defmodule KanbanWeb.AppLinksControllerTest do
         configure(full_config(overrides))
 
         assert build_conn() |> get(@apple) |> json_response(200) ==
-                 %{"applinks" => %{"details" => []}}
+                 %{"applinks" => %{"details" => []}, "webcredentials" => %{"apps" => []}}
       end
     end
   end
@@ -235,21 +236,23 @@ defmodule KanbanWeb.AppLinksControllerTest do
       Application.delete_env(:kanban, :app_links)
 
       assert build_conn() |> get(@apple) |> json_response(200) ==
-               %{"applinks" => %{"details" => []}}
+               %{"applinks" => %{"details" => []}, "webcredentials" => %{"apps" => []}}
 
       assert build_conn() |> get(@android) |> json_response(200) == []
 
       configure([])
 
       assert build_conn() |> get(@apple) |> json_response(200) ==
-               %{"applinks" => %{"details" => []}}
+               %{"applinks" => %{"details" => []}, "webcredentials" => %{"apps" => []}}
 
       assert build_conn() |> get(@android) |> json_response(200) == []
     end
 
     test "the test config lists one app per platform" do
-      assert %{"applinks" => %{"details" => [%{"appIDs" => ["TEST123456.com.stride.test"]}]}} =
-               build_conn() |> get(@apple) |> json_response(200)
+      assert %{
+               "applinks" => %{"details" => [%{"appIDs" => ["TEST123456.com.stride.test"]}]},
+               "webcredentials" => %{"apps" => ["TEST123456.com.stride.test"]}
+             } = build_conn() |> get(@apple) |> json_response(200)
 
       assert [%{"target" => %{"package_name" => "com.stride.test"}}] =
                build_conn() |> get(@android) |> json_response(200)

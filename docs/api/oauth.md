@@ -64,15 +64,17 @@ of the two, never anything else from the request.
   no other app on the phone can take the code. The iOS association file
   claims `/oauth/callback` ([universal links](../universal-links.md)), and a
   browser that opens it instead gets a page asking the person to open the app
-  again ([GET /oauth/callback](#get-oauthcallback)). The apps still send the
-  legacy scheme until they switch to the HTTPS URI, which needs no server
-  change.
+  again ([GET /oauth/callback](#get-oauthcallback)). The iOS app sends it
+  from iOS 17.4, whose sign-in session can wait on an HTTPS callback; that
+  also needs the app listed under `webcredentials` in the association file
+  (W2965).
 - **The legacy private-use scheme**, `com.stridelikeaboss.app:/oauth/callback`.
   Any app on a phone can register that scheme, so another app could start its
   own sign-in, with its own PKCE pair, and receive the code once the person
   taps Allow. PKCE does not stop that. It is still accepted for a migration
   window, so installed apps that send it keep signing in, and it will be
-  retired once no sign-in uses it.
+  retired once no sign-in uses it. The iOS app still sends it on iOS 17.0 to
+  17.3, which cannot wait on an HTTPS callback.
 
 A code is bound to the redirect URI it was issued for: `POST /oauth/token`
 refuses it with `invalid_grant` when the request names the other one. Each

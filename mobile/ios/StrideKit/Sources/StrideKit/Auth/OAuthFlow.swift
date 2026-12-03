@@ -6,15 +6,10 @@ import OpenAPIRuntime
 public enum OAuthFlow {
     static let clientID = "stride-ios"
 
-    /// The scheme `ASWebAuthenticationSession` waits for. The server sends the
-    /// browser only to `redirectURI`, and the callback is checked against it.
-    public static let callbackScheme = "com.stridelikeaboss.app"
-    static let callbackPath = "/oauth/callback"
-    static let redirectURI = "\(callbackScheme):\(callbackPath)"
-
-    /// Trades the code from `attempt`'s callback for the device's token pair. The
-    /// server creates the device from this request, with `approvalPublicKey` as
-    /// the key that later approvals are checked against.
+    /// Trades the code from `attempt`'s callback for the device's token pair,
+    /// naming the redirect the attempt sent the authorize page. The server
+    /// creates the device from this request, with `approvalPublicKey` as the key
+    /// that later approvals are checked against.
     ///
     /// Its errors hold no part of the request or the answer, which have tokens.
     public static func exchange(
@@ -30,7 +25,7 @@ public enum OAuthFlow {
             clientId: .strideIos,
             code: code,
             codeVerifier: attempt.verifier,
-            redirectUri: .com_stridelikeaboss_app_colon_OauthCallback,
+            redirectUri: attempt.redirect.contractValue,
             platform: .ios,
             deviceClass: device.deviceClass == .tablet ? .tablet : .phone,
             model: device.model,

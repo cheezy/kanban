@@ -9,7 +9,7 @@ files (W2764, design §6.20 in
 
 | Path | For | Content |
 |---|---|---|
-| `/.well-known/apple-app-site-association` | iOS | `applinks.details`, with the app id and the paths that open the app |
+| `/.well-known/apple-app-site-association` | iOS | `applinks.details`, with the app id and the paths that open the app, and `webcredentials.apps`, with the same app id |
 | `/.well-known/assetlinks.json` | Android | One `handle_all_urls` statement, with the package name and certificate fingerprints |
 
 Both are public JSON (`application/json`), served to anyone without signing in.
@@ -42,6 +42,14 @@ on the phone can take the code. When the link opens in a browser instead, the
 page there only asks the person to open the app and start signing in again
 ([GET /oauth/callback](api/oauth.md#get-oauthcallback)). Its query string, the
 code and the state, does not change which entry matches.
+
+The Apple file also names the app under `webcredentials`, and the app's
+entitlements claim `webcredentials:www.stridelikeaboss.com` beside
+`applinks:`. From iOS 17.4 the app's sign-in session waits on the HTTPS
+callback itself, and iOS gives it that callback only when the host is
+associated with the app as a web credentials domain (W2965,
+[iOS sign-in](ios-sign-in.md)). With no app configured, `webcredentials.apps`
+is empty, as `applinks.details` is.
 
 The Apple file lists them as `components`, which Apple reads in order, where
 the first pattern that matches decides. In a pattern `*` matches any run of

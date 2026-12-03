@@ -18,7 +18,8 @@ struct SignInModelTests {
         unlock: ApprovalUnlock = .faceID,
         phase: SignInPhase = .signedOut(nil),
         cache: (any CacheWiping)? = nil,
-        reloadWidgets: @escaping @Sendable () -> Void = {}
+        reloadWidgets: @escaping @Sendable () -> Void = {},
+        redirect: OAuthRedirect = .claimedHTTPS
     ) -> SignInModel {
         SignInModel(
             services: SignInServices(
@@ -27,7 +28,8 @@ struct SignInModelTests {
                 keyMaker: keyMaker,
                 device: phone,
                 cache: cache,
-                reloadWidgets: reloadWidgets
+                reloadWidgets: reloadWidgets,
+                redirect: redirect
             ),
             unlock: unlock,
             phase: phase,
@@ -65,6 +67,26 @@ struct SignInModelTests {
         #expect(url.host() == "www.stridelikeaboss.com")
         #expect(query.contains(URLQueryItem(name: "device_name", value: "Pat's iPhone")))
         #expect(query.contains(URLQueryItem(name: "code_challenge_method", value: "S256")))
+    }
+
+    @Test(
+        "the browser waits on the redirect the authorize page was sent, and the sign-in completes",
+        arguments: [
+            (OAuthRedirect.claimedHTTPS, "https://www.stridelikeaboss.com/oauth/callback"),
+            (OAuthRedirect.privateScheme, "com.stridelikeaboss.app:/oauth/callback")
+        ]
+    )
+    func waitsOnTheAttemptsRedirect(redirect: OAuthRedirect, redirectURI: String) async throws {
+        let web = StubWebAuthenticator(outcome: .allow)
+        let model = model(redirect: redirect)
+
+        await model.signIn(using: web)
+
+        #expect(web.redirects == [redirect])
+        let url = try #require(web.opened.first)
+        let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(query.contains(URLQueryItem(name: "redirect_uri", value: redirectURI)))
+        #expect(model.phase == .signedIn(.unlocked))
     }
 
     @Test("the state parameter must match")
