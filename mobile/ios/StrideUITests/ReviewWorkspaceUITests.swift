@@ -61,23 +61,17 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// A large change the server lets no device approve, in the workspace
     /// lying down: the large-change notice and the web's Approve show, and
     /// the spec says nothing of Face ID, since this device may not approve.
-    /// Only on an iPad: a phone on its side with `-StrideStubWideLyingDown`
-    /// shows the workspace too, but on the iPhone 18 Pro a tap on a queue
-    /// row there picked nothing, which is left to a follow-up (W2817).
+    /// It launches straight into the review (W3013) and checks the iPad's
+    /// workspace; a phone laid out regular on its side, whose queue rows
+    /// picked nothing on the iPhone 18 Pro, is left to W2817's follow-up,
+    /// and `testApprovesALargeChangeOnIPad` picks its review by tapping.
     @MainActor
     func testALargeChangeThisDeviceMayNotApproveShowsTheNotice() throws {
-        let app = try launchOnIPadLyingDown(
-            "a queue row tapped on a phone laid out regular picks nothing yet",
-            arguments: ["-StrideStubLargeReview"]
-        )
-        let tab = app.tabControl("Review")
-        XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Review tab")
-        tab.tap()
-        XCTAssertTrue(app.staticTexts["review-workspace-pick"].waitForExistence(timeout: 15), "the detail does not ask for a pick")
+        try turnIPadOnItsSide("this checks the iPad's workspace; a phone laid out regular is left to W2817's follow-up")
+        let app = launchIntoReview(arguments: ["-StrideStubLargeReview"])
         let row = app.buttons["review-open"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no review in the queue")
-        row.tap()
-        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 15), "the review did not open beside the queue")
+        XCTAssertTrue(row.isSelected, "the queue does not mark the launched review picked")
         XCTAssertTrue(app.anyElement("review-workspace-spec").waitForExistence(timeout: 10), "no spec")
 
         XCTAssertTrue(app.anyElement("review-large").waitForExistence(timeout: 10), "no large-change notice")
@@ -97,8 +91,7 @@ final class ReviewWorkspaceUITests: XCTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
-            let app = launchSignedIn(arguments: ["-StrideStubReviewWorkspace", "large"])
-            openFirstReview(app)
+            let app = launchIntoReview(arguments: ["-StrideStubReviewWorkspace", "large"])
             XCTAssertTrue(app.staticTexts["diff-path"].waitForExistence(timeout: 15), "the first file did not load")
             try app.auditAccessibility(ignoringKnownIssues)
         }
@@ -110,13 +103,12 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// buttons, then on down to the shortcut footer at its end.
     @MainActor
     func testFitsTheLargestTextInGerman() throws {
-        let app = try launchOnIPadLyingDown(
-            "only an iPad shows the review workspace",
+        try turnIPadOnItsSide("only an iPad shows the review workspace")
+        let app = launchIntoReview(
             locale: "de",
-            textSize: "UICTContentSizeCategoryAccessibilityXXXL"
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
+            arguments: ["-StrideStubReviewWorkspace", "large"]
         )
-        openFirstReview(app, locale: "de")
-        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 15), "the review did not open")
         let spec = app.anyElement("review-workspace-spec")
         XCTAssertTrue(spec.waitForExistence(timeout: 10), "no spec")
         try app.auditAccessibility(ignoringKnownIssues)

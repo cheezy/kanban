@@ -1,8 +1,12 @@
 import XCTest
 
-/// The file screen, opened from a review's flagged file after a stub sign-in,
-/// which answers from the shared fixtures: every file shows the one diff they
-/// hold, `lib/example/greeting.ex`.
+/// The file screen, opened from the flagged file of the review a stub sign-in
+/// launches straight into (`launchIntoReview`, W3013), which answers from the
+/// shared fixtures: every file shows the one diff they hold,
+/// `lib/example/greeting.ex`.
+/// `KeyboardShortcutUITests.testFShowsTheNextFileOnTheFileScreen` and
+/// `FoldUITests.testAFileKeepsItsPageThroughAFold` open a file from a review
+/// reached by taps.
 final class DiffUITests: XCTestCase {
     @MainActor
     func testVoiceOverReadsAddedAndRemovedLines() throws {
@@ -142,8 +146,7 @@ final class DiffUITests: XCTestCase {
         if isPad {
             layOnItsSide()
         }
-        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: isPad ? ["-StrideStubNarrowLyingDown"] : [])
-        openFirstReview(app, locale: locale)
+        let app = launchIntoReview(locale: locale, textSize: textSize, arguments: isPad ? ["-StrideStubNarrowLyingDown"] : [])
         openFlaggedFile(app)
         return app
     }

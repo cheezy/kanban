@@ -11,7 +11,7 @@ final class SettingsUITests: XCTestCase {
     /// the foot.
     @MainActor
     func testReadsInGermanAtTheLargestText() throws {
-        let app = openSettings(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let app = launchIntoSettings(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
 
         XCTAssertEqual(app.staticTexts["sheet-title"].label, "Einstellungen")
         XCTAssertTrue(app.staticTexts["Benachrichtigen bei"].exists, "no Notify me heading in German")
@@ -37,10 +37,13 @@ final class SettingsUITests: XCTestCase {
     /// the whole row is the switch to VoiceOver: it reads the German title
     /// and turns when its switch is tapped (W2972). The audit finds the
     /// text with no element at only some scroll stops when the row is not
-    /// the switch, so this asserts it directly.
+    /// the switch, so this asserts it directly. It opens Settings by tapping
+    /// the German avatar, or the iPad sidebar's last row, the one test that
+    /// gets there by taps at the largest text (W3013).
     @MainActor
     func testASwitchRowIsTheSwitchAtTheLargestText() {
-        let app = openSettings(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let launched = launchSignedIn(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let app = openSettingsByTaps(in: launched, locale: "de")
 
         let reviewed = app.switches["settings-switch-task_reviewed"]
         XCTAssertTrue(reviewed.waitForExistence(timeout: 10), "the row has no switch")
@@ -87,7 +90,7 @@ final class SettingsUITests: XCTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
-            let app = openSettings()
+            let app = launchIntoSettings()
 
             XCTAssertTrue(app.descendants(matching: .any)["settings-account"].label.contains("Alex Example"))
             let modes = app.buttons.matching(identifier: "settings-mode")
@@ -122,7 +125,7 @@ final class SettingsUITests: XCTestCase {
     /// opens again.
     @MainActor
     func testAModeAndASwitchSave() {
-        let app = openSettings()
+        let app = launchIntoSettings()
 
         app.buttons.matching(identifier: "settings-mode").element(boundBy: 1).tap()
         XCTAssertTrue(waitFor(app.switches["settings-switch-task_reviewed"], value: "1", timeout: 10), "Every event left a switch off")
@@ -135,7 +138,8 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["settings-custom"].waitForExistence(timeout: 10), "no Custom line")
 
         closeSettings(app)
-        let reopened = openSettings(in: app)
+        // Opened again by tapping, as a person reopens it (W3013).
+        let reopened = openSettingsByTaps(in: app)
         XCTAssertEqual(switchValue("task_reviewed", in: reopened), "0", "the switch was not saved")
         XCTAssertEqual(switchValue("goal_completed", in: reopened), "1", "the preset was not saved")
     }
@@ -143,7 +147,7 @@ final class SettingsUITests: XCTestCase {
     /// A zone found by search becomes the one quiet hours follow.
     @MainActor
     func testAZoneFoundBySearchIsSaved() {
-        let app = openSettings()
+        let app = launchIntoSettings()
 
         let zone = app.buttons["settings-zone"]
         app.scroll(untilHittable: zone)
@@ -166,7 +170,7 @@ final class SettingsUITests: XCTestCase {
     /// A search that matches nothing says so.
     @MainActor
     func testAZoneSearchWithNoMatchSaysSo() {
-        let app = openSettings()
+        let app = launchIntoSettings()
         let zone = app.buttons["settings-zone"]
         app.scroll(untilHittable: zone)
         zone.tap()
@@ -194,7 +198,7 @@ final class SettingsUITests: XCTestCase {
             ("plan", "settings-plan-required", "Notification settings are part of the Organization plan."),
         ]
         for (state, identifier, text) in states {
-            let app = openSettings(arguments: ["-StrideStubSettings", state])
+            let app = launchIntoSettings(arguments: ["-StrideStubSettings", state])
 
             let line = app.descendants(matching: .any)[identifier].firstMatch
             XCTAssertTrue(line.waitForExistence(timeout: 10), "no \(state) line")
@@ -215,7 +219,7 @@ final class SettingsUITests: XCTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
-            let app = openSettings(arguments: ["-StrideStubSettings", "cached"])
+            let app = launchIntoSettings(arguments: ["-StrideStubSettings", "cached"])
 
             XCTAssertTrue(
                 app.staticTexts["settings-needs-connection"].waitForExistence(timeout: 10),
@@ -237,7 +241,7 @@ final class SettingsUITests: XCTestCase {
     /// shows the Sign in screen.
     @MainActor
     func testSignOutAsksFirst() {
-        let app = openSettings()
+        let app = launchIntoSettings()
         let signOut = app.buttons["settings-sign-out"]
         app.scroll(untilHittable: signOut)
 
@@ -258,25 +262,17 @@ final class SettingsUITests: XCTestCase {
 
     // MARK: Helpers
 
-    /// Signs in through the stub and opens Settings from the avatar, or on an
-    /// iPad from the sidebar's Settings row.
+    /// Opens Settings from the avatar, or on an iPad from the sidebar's
+    /// Settings row.
     @MainActor
-    private func openSettings(
-        locale: String = "en",
-        textSize: String? = nil,
-        arguments: [String] = []
-    ) -> XCUIApplication {
-        openSettings(in: launchSignedIn(locale: locale, textSize: textSize, arguments: arguments), locale: locale)
-    }
-
-    @MainActor
-    private func openSettings(in app: XCUIApplication, locale: String = "en") -> XCUIApplication {
+    private func openSettingsByTaps(in app: XCUIApplication, locale: String = "en") -> XCUIApplication {
         let control = app.isPad
             ? sidebarSettingsRow(in: app)
             : app.buttons[locale == "de" ? "Einstellungen" : "Settings"].firstMatch
         XCTAssertTrue(control.waitForExistence(timeout: 30), "no Settings button")
         control.tap()
         XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "Settings did not open")
+        XCTAssertTrue(app.buttons["settings-close"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10), "Settings did not settle")
         return app
     }
 

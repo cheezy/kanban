@@ -125,7 +125,15 @@ when it opens again. Add `-StrideStubSettings` followed by `fail`, `offline`, `c
 `plan` to show every read failing, the device offline with nothing saved, the
 device offline with the settings it read, as a cached copy shows them, or a
 plan without the app's notifications (`StubSettings`). The stub's Sign out
-clears its own store and returns to Sign in.
+clears its own store and returns to Sign in. Add `-StrideStubOpenSettings`,
+which takes no value, to open the sheet once the shell first shows
+(`StubOpenSettings`, `AppRouter.launchSheet`), so a UI test starts on Settings
+without tapping the avatar or the sidebar's last row; it never replaces a sheet
+already open, such as the notifications prompt; `LaunchStubTests` covers it.
+`launchIntoSettings` in
+`StubSignIn.swift` uses it; `SettingsUITests.testAModeAndASwitchSave` reopens
+Settings by tapping and `testASwitchRowIsTheSwitchAtTheLargestText` opens it by
+tapping (W3013).
 
 `SettingsModelTests` covers the presets, a switch that differs from its preset,
 a save that fails or is refused, quiet hours in their zone, the offline and

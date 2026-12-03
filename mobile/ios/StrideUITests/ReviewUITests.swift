@@ -1,7 +1,9 @@
 import XCTest
 
-/// The review screen, opened from the Review queue after a stub sign-in, which
-/// answers from the shared fixtures.
+/// The review screen after a stub sign-in, which answers from the shared
+/// fixtures. Most tests launch straight into the queue's first review
+/// (`launchIntoReview`); Next reaches it by taps, with the queue behind it
+/// (W3013).
 final class ReviewUITests: XCTestCase {
     @MainActor
     func testOpensAFlaggedFileFromTheFilesList() throws {
@@ -14,17 +16,14 @@ final class ReviewUITests: XCTestCase {
         var app = XCUIApplication()
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
-            app = openReview()
+            app = launchIntoReview()
             let passed = app.staticTexts["review-passed"]
             XCTAssertTrue(passed.waitForExistence(timeout: 10), "no verdict count")
             XCTAssertEqual(passed.label, "2 of 4 passed")
             try app.auditAccessibility(ignoringKnownContrast)
         }
 
-        let flagged = app.descendants(matching: .any)["review-file-flagged"].firstMatch
-        for _ in 0..<4 where !flagged.isHittable { app.swipeUp() }
-        XCTAssertTrue(flagged.waitForExistence(timeout: 10), "no flagged file")
-        flagged.tap()
+        openFlaggedFile(app)
 
         // The fixtures answer every file with the one diff they hold.
         let path = app.staticTexts["diff-path"]
@@ -34,7 +33,7 @@ final class ReviewUITests: XCTestCase {
 
     @MainActor
     func testShowsTheSectionsInTheDesignsOrder() throws {
-        let app = openReview()
+        let app = launchIntoReview()
 
         let ids = ["review-title", "review-summary", "review-verdicts", "review-checks", "review-files"]
         var tops: [CGFloat] = []
@@ -58,7 +57,7 @@ final class ReviewUITests: XCTestCase {
     /// review in the queue, whose Approve is live again.
     @MainActor
     func testApprovingShowsTheToastAndNextOpensTheNextReview() throws {
-        let app = openReview()
+        let app = openReviewByTaps()
 
         let approve = app.buttons["review-approve"].firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
@@ -85,7 +84,7 @@ final class ReviewUITests: XCTestCase {
     /// review stays as it was, with nothing sent.
     @MainActor
     func testAFaceThatDoesNotMatchLeavesTheReviewOpen() throws {
-        let app = openReview(arguments: ["-StrideStubApproval", "nomatch"])
+        let app = launchIntoReview(arguments: ["-StrideStubApproval", "nomatch"])
 
         let approve = app.buttons["review-approve"].firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
@@ -102,7 +101,7 @@ final class ReviewUITests: XCTestCase {
     /// Approve on, and closes with its button.
     @MainActor
     func testAProblemSaysWhyAndCloses() throws {
-        let app = openReview(arguments: ["-StrideStubApproval", "passcode"])
+        let app = launchIntoReview(arguments: ["-StrideStubApproval", "passcode"])
 
         let approve = app.buttons["review-approve"].firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
@@ -131,7 +130,7 @@ final class ReviewUITests: XCTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
-            let app = openReview(arguments: ["-StrideStubPlanRequired"])
+            let app = launchIntoReview(arguments: ["-StrideStubPlanRequired"])
 
             let approve = app.buttons["review-approve"].firstMatch
             XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
@@ -156,7 +155,7 @@ final class ReviewUITests: XCTestCase {
     /// (W2969).
     @MainActor
     func testAnAccessThatWentSaysNotAllowedWithNoPlans() throws {
-        let app = openReview(arguments: ["-StrideStubPlanRequired", "forbidden"])
+        let app = launchIntoReview(arguments: ["-StrideStubPlanRequired", "forbidden"])
 
         let approve = app.buttons["review-approve"].firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
@@ -176,7 +175,7 @@ final class ReviewUITests: XCTestCase {
     /// `.gone` answer.
     @MainActor
     func testAReviewThatLeftTheQueueShowsItGone() throws {
-        let app = openReview(arguments: ["-StrideStubPlanRequired", "gone"])
+        let app = launchIntoReview(arguments: ["-StrideStubPlanRequired", "gone"])
 
         let approve = app.buttons["review-approve"].firstMatch
         XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
@@ -193,7 +192,7 @@ final class ReviewUITests: XCTestCase {
     /// hyphen.
     @MainActor
     func testAPlanThatLapsedFitsTheLargestTextInGerman() throws {
-        let app = openReview(
+        let app = launchIntoReview(
             locale: "de",
             textSize: "UICTContentSizeCategoryAccessibilityXXXL",
             arguments: ["-StrideStubPlanRequired"]
@@ -240,18 +239,18 @@ final class ReviewUITests: XCTestCase {
     /// at the end, where the buttons are.
     @MainActor
     func testFitsTheLargestText() throws {
-        let app = openReview(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let app = launchIntoReview(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
 
         try app.auditAccessibility(ignoringKnownIssuesWithoutBar)
         // Not pinned over the content: the buttons come after the files.
         let approve = app.buttons["review-approve"].firstMatch
         XCTAssertTrue(approve.exists, "no Approve button")
         XCTAssertFalse(approve.isHittable, "the buttons are pinned over the review at the largest text")
-        for _ in 0..<16 where !approve.isHittable {
-            // Most of the screen at a time; a plain swipe moved it a few lines.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
-        }
+        // Into the part the audit judges, above the tab bar's band, by
+        // drags sized to the distance (W2976).
+        let review = app.scrollViews.containing(.staticText, identifier: "review-title").firstMatch
+        let part = app.scroll(approve, intoAuditedPartOf: review, excusing: .navigationAndTab)
+        XCTAssertTrue(part.contains(approve.frame), "the Approve button was not scrolled into the audited part")
         XCTAssertTrue(approve.isHittable, "the Approve button after the files was not reached")
         let files = app.descendants(matching: .any)["review-files"].firstMatch
         XCTAssertLessThanOrEqual(files.frame.maxY, approve.frame.minY, "the buttons are not after the files")
@@ -278,10 +277,12 @@ final class ReviewUITests: XCTestCase {
             || issue.isOnReviewContrastMisjudgedOnIOS26 || issue.isKnownOnReviewWorkspace
     }
 
+    /// Signs in and opens the queue's first review by tapping the Review tab
+    /// and its row, with the queue loaded behind it for Next.
     @MainActor
-    private func openReview(locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
-        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments)
-        openFirstReview(app, locale: locale)
+    private func openReviewByTaps() -> XCUIApplication {
+        let app = launchSignedIn()
+        openFirstReview(app)
 
         XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
         return app

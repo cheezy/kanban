@@ -41,6 +41,13 @@ final class ReviewModel {
     /// it had said it could: when that review was requested.
     private(set) var refusedHere: RefusedReview?
 
+    #if DEBUG
+    /// A debug launch's ask to open Request changes on the first load that
+    /// can take changes (`StubOpenReview.changes`). A failed load, or a
+    /// review shown offline, keeps it for the next; a review gone drops it.
+    @ObservationIgnored var opensRequestChangesOnLoad = false
+    #endif
+
     @ObservationIgnored private let api: (any StrideAPI)?
     @ObservationIgnored private let cache: Cache?
     @ObservationIgnored private let connectivity: Connectivity
@@ -187,11 +194,17 @@ final class ReviewModel {
         case .review(let detail):
             shownRequest = request
             show(detail, fetchedAt: now())
+            #if DEBUG
+            openLaunchRequestChanges()
+            #endif
             await keep(detail, since: epoch)
         case .gone:
             shownRequest = request
             isUnavailable = true
             lastLoadFailed = false
+            #if DEBUG
+            opensRequestChangesOnLoad = false
+            #endif
         case .failed:
             await fail(request: request)
         }
@@ -357,3 +370,17 @@ final class ReviewModel {
         }
     }
 }
+
+#if DEBUG
+extension ReviewModel {
+    /// Opens Request changes once, for a debug launch that asked for it. A
+    /// review that cannot take changes yet, such as one shown offline, keeps
+    /// the request for a later load, as a failed load does.
+    fileprivate func openLaunchRequestChanges() {
+        guard opensRequestChangesOnLoad, canRequestChanges else { return }
+
+        opensRequestChangesOnLoad = false
+        openRequestChanges()
+    }
+}
+#endif

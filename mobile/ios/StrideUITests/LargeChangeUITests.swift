@@ -1,8 +1,8 @@
 import XCTest
 
-/// A change too large to approve on a phone, opened from the Review queue
-/// after a stub sign-in whose fixtures say `approvable_here` false
-/// (`-StrideStubLargeReview`).
+/// A change too large to approve on a phone, launched straight into after a
+/// stub sign-in whose fixtures say `approvable_here` false
+/// (`-StrideStubLargeReview`, `launchIntoReview`, W3013).
 final class LargeChangeUITests: XCTestCase {
     private static let arguments = ["-StrideStubLargeReview"]
 
@@ -11,8 +11,7 @@ final class LargeChangeUITests: XCTestCase {
     /// opens the review on the web, outside the app.
     @MainActor
     func testTheWebButtonOpensTheReviewOnTheWeb() throws {
-        let app = launchSignedIn(arguments: Self.arguments)
-        openFirstReview(app)
+        let app = launchIntoReview(arguments: Self.arguments)
 
         let notice = app.descendants(matching: .any)["review-large"].firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "no large-change notice")
@@ -46,31 +45,42 @@ final class LargeChangeUITests: XCTestCase {
     /// without a broken word and pass the audit, Dynamic Type included.
     @MainActor
     func testFitsTheLargestTextInGerman() throws {
-        let app = launchSignedIn(
+        let app = launchIntoReview(
             locale: "de",
             textSize: "UICTContentSizeCategoryAccessibilityXXXL",
             arguments: Self.arguments
         )
-        openFirstReview(app, locale: "de")
 
         let notice = app.descendants(matching: .any)["review-large"].firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "no large-change notice")
         XCTAssertTrue(notice.label.contains("14 Dateien und 652 geänderte Zeilen"), notice.label)
-        for _ in 0..<6 where !notice.isHittable { app.swipeUp() }
+        // Hittable, not wholly in the audited part: at this size the notice
+        // is taller than the part under the expanded German title, so the
+        // drags swung it up and down without end (W3013). Slow, held drags,
+        // so no fling still coasts when the audit runs (W2796, W2814).
+        for _ in 0..<6 where !notice.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(
+                forDuration: 0.05,
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.6
+            )
+        }
         try app.auditAccessibility(ignoringKnownContrast)
 
         // At this size the review's buttons come after its content.
         let web = app.buttons["review-approve-elsewhere"].firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 10), "no Approve on tablet or web button")
-        // Wholly on the screen, not just hittable: on an iPad the audit
+        // Wholly in the audited part, not just hittable: on an iPad the audit
         // failed the button's contrast while half of it was still below the
-        // screen's edge, once the file list grew to 14 rows (W2801).
-        let screen = app.windows.firstMatch.frame
-        for _ in 0..<16 where !screen.contains(web.frame) {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
-        }
-        XCTAssertTrue(screen.contains(web.frame), "the web button was not wholly reached")
+        // screen's edge, once the file list grew to 14 rows (W2801), and on a
+        // phone the band over the tab bar would excuse it (W2976). The
+        // 14-file review in German at this size runs past the twelve drags'
+        // reach of about 5,000 points, so it gets thirty; they stop once the
+        // button is in (W3013).
+        let review = app.scrollViews.containing(.staticText, identifier: "review-title").firstMatch
+        let part = app.scroll(web, intoAuditedPartOf: review, excusing: .navigationAndTab, attempts: 30)
+        XCTAssertTrue(part.contains(web.frame), "the web button was not scrolled into the audited part")
         XCTAssertTrue(web.isHittable, "the web button cannot be tapped")
         XCTAssertTrue(app.buttons["review-request-changes"].firstMatch.isEnabled, "Request changes is disabled")
         // Dynamic Type and clipped text were checked at the top, where the

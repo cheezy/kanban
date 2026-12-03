@@ -11,7 +11,9 @@ extension AppRouter {
     /// an empty column or a board that goes (`StubBoards`), a target to open
     /// in each of its states (`StubTarget`), a Targets list with a target
     /// that does not open (`StubTargets`), a goal to open in each of its
-    /// states (`StubGoal`), the Goals list's filters, or every one empty
+    /// states (`StubGoal`), the queue's first review, alone or with its Request
+    /// changes sheet (`StubOpenReview`), the Settings sheet once signed in
+    /// (`StubOpenSettings`), the Goals list's filters, or every one empty
     /// (`StubGoals`), the New task sheet offline or with its title refused
     /// (`StubCapture`), the notifications prompt with each of iOS's
     /// answers (`StubNotify`), and the Settings sheet's failed, offline and
@@ -77,9 +79,13 @@ extension AppRouter {
                 notifyPrompt: NotifyPromptState(answered: notify == nil),
                 signInStore: StubSignIn.store
             )
+            let review = StubOpenReview(arguments: arguments)
             router.launchRoute = task.map { (.task($0.target), .boards) }
                 ?? target.map { _ in (.target(StubTarget.targetID), .agents) }
                 ?? goal.map { _ in (.goal(StubGoal.goalID), .agents) }
+                ?? review.map { _ in (.review(StubOpenReview.taskID), .review) }
+            router.launchRequestChanges = review?.opensRequestChanges ?? false
+            router.launchSheet = StubOpenSettings.isRequested(in: arguments) ? .settings : nil
             return router
         }
         #endif
@@ -115,12 +121,24 @@ extension AppRouter {
 
 #if DEBUG
 extension AppRouter {
-    /// Shows the launch route once, the first time the shell appears.
+    /// Shows the launch route and the launch sheet once, the first time the
+    /// shell appears. A review route can also ask its model, the one its
+    /// screen or the iPad's workspace will show, to open Request changes
+    /// once it loads. The sheet never replaces one already open, as the
+    /// notifications prompt.
     func showLaunchRoute() {
-        guard let launch = launchRoute else { return }
-
-        launchRoute = nil
-        show(launch.route, on: launch.tab)
+        if let launch = launchRoute {
+            launchRoute = nil
+            show(launch.route, on: launch.tab)
+            if case .review(let taskID) = launch.route, launchRequestChanges {
+                reviewModel(for: taskID, on: launch.tab).opensRequestChangesOnLoad = true
+            }
+            launchRequestChanges = false
+        }
+        if let launch = launchSheet {
+            launchSheet = nil
+            if sheet == nil { sheet = launch }
+        }
     }
 }
 #endif

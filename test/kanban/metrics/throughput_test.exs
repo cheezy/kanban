@@ -344,21 +344,33 @@ defmodule Kanban.Metrics.ThroughputRaceTest do
   end
 
   # A second session that runs `fun` inside a transaction, then holds the
-  # transaction open until told to proceed, then commits.
+  # transaction open until told to proceed, then commits. It returns only
+  # once `fun` has run, so the holder has its locks before the test starts
+  # the session that must wait on them: returning at once let that session
+  # take the lock first under the partitioned suite's load, and nothing
+  # ever waited.
   defp hold(fun) do
-    Task.async(fn ->
-      :ok = Sandbox.checkout(Repo, sandbox: false)
+    test = self()
 
-      Repo.transaction(fn ->
-        fun.()
+    holder =
+      Task.async(fn ->
+        :ok = Sandbox.checkout(Repo, sandbox: false)
 
-        receive do
-          :proceed -> :ok
-        after
-          5_000 -> Repo.rollback(:timeout)
-        end
+        Repo.transaction(fn ->
+          fun.()
+          send(test, {:held, self()})
+
+          receive do
+            :proceed -> :ok
+          after
+            5_000 -> Repo.rollback(:timeout)
+          end
+        end)
       end)
-    end)
+
+    holder_pid = holder.pid
+    assert_receive {:held, ^holder_pid}, 5_000
+    holder
   end
 
   defp window_rows(board_ids) do

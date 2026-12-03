@@ -65,9 +65,15 @@ final class AppRouter {
 
     #if DEBUG
     /// A screen a debug build shows the first time the shell appears
-    /// (`StubOpenTask`): one pushed at launch would be cleared when the Sign
-    /// in screen shows.
+    /// (`StubOpenTask`, `StubTarget`, `StubGoal` or `StubOpenReview`): one
+    /// pushed at launch would be cleared when the Sign in screen shows.
     @ObservationIgnored var launchRoute: (route: AppRoute, tab: AppTab)?
+    /// A sheet a debug build shows the first time the shell appears
+    /// (`StubOpenSettings`).
+    @ObservationIgnored var launchSheet: ShellSheet?
+    /// Whether the launch route's review opens its Request changes sheet on
+    /// its first load that can take changes (`StubOpenReview.changes`).
+    @ObservationIgnored var launchRequestChanges = false
     #endif
 
     init(

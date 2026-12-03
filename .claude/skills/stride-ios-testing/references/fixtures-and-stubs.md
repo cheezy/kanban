@@ -137,3 +137,33 @@ How `FixtureAPI`, the fixtures, the debug stub launch arguments and the test dou
   `OSAllocatedUnfairLock<[String]>` log and expect the whole sequence
   (`LoggingCacheWiper`, `SignInModelTests.signInChangesReloadWidget`);
   counting each separately cannot show the order (W2815).
+
+## Launching into the screen under test
+
+- Most UI tests spent a large share of their time tapping their way to the
+  screen they test: the Review tab, the queue's row, then Request changes,
+  or the avatar (or the iPad sidebar's last row, dragged into reach at the
+  largest text) to open Settings. W3013 added two launch arguments so a test
+  starts there: `-StrideStubOpenReview review|changes` sets
+  `AppRouter.launchRoute` to the queue's first review (task 4812) on the
+  Review tab, and with `changes` sets the review model's
+  `opensRequestChangesOnLoad`, which opens the sheet on the first load that
+  can take changes (a failed or offline load keeps the ask, a review gone
+  drops it). `-StrideStubOpenSettings` sets `AppRouter.launchSheet`, which
+  `showLaunchRoute()` shows only when no sheet is up, so the notifications
+  prompt still wins. `launchIntoReview` and `launchIntoSettings` in
+  `StubSignIn.swift` wrap them.
+- Measured on the iPhone 18 Pro with the audits off (W3013): ReviewUITests
+  435 to 279 seconds, RequestChangesUITests 235 to 189, SettingsUITests 493
+  to 407, 25% less in all. The German largest-text tests gained most (81 to
+  39 seconds for the review's lapsed plan), since every tap there needs a
+  scroll first.
+- Each screen keeps one test that gets there by taps, so the real path stays
+  covered: `ReviewUITests`' Next test, `RequestChangesUITests`' first test
+  and its German lapsed-plan test, `SettingsUITests`' reopen in its save
+  test and its largest-text switch test, and `ReviewWorkspaceUITests`' iPad approval.
+  `DiffUITests` and `LargeChangeUITests` launch in as well.
+  `FoldUITests` and `KeyboardShortcutUITests` keep their taps for reasons
+  their doc comments give; `SmokeUITests` taps on purpose.
+- The helpers wait for the sheet's button to be hittable, not just its title:
+  the title shows while the sheet still slides in, and a tap then is lost.

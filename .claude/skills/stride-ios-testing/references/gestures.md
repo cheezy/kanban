@@ -174,3 +174,26 @@ band, so its last 33 points could never enter the part. `auditedPart` now
 takes `excusing:`: `.none` for such a sheet, `.navigationAndTab` on the
 review screen, whose filter excuses text under the navigation bar, so the
 plan test's title is asserted below that bar (round 5's finding).
+
+## Enough drags for a very long screen (W3013)
+
+W3013 moved `LargeChangeUITests`' German largest-text test from sixteen
+plain drags, which flicked on past the finger, to `scroll(_:intoAuditedPartOf:)`.
+Its drags are slow and held, so each moves at most 60% of the part, and its
+twelve default attempts reached about 5,000 points on the iPhone 18 Pro. The
+14-file review in German at the largest size is longer, so the web button at
+its end was still below the part and the assert failed after 73 seconds.
+The call now passes `attempts: 30`; the loop stops as soon as the element is
+in, so a shorter screen pays nothing.
+
+The same change first sent the large-change notice at the top of that review
+through the helper too, and the second run failed "the notice was not
+scrolled into the audited part". Its activity trail showed the drags swinging
+291 points down, then 291 up, until the attempts ran out: with the large
+German title expanded the part was about 171 points shorter than the notice,
+so no scroll could put the notice wholly in it, and the first run had passed
+only because the title happened to be collapsed. An element taller than the
+part can never pass `part.contains(element.frame)`; when the helper's drags
+alternate in direction, compare the element's height with the part before
+adding attempts. The notice went back to main's `isHittable` check; the audit
+at the top judges the whole notice anyway, scrolling to what is off screen.

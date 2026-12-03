@@ -7,7 +7,10 @@ import XCTest
 /// K move the queue's pick and stop at its ends, F shows the next file, the
 /// footer shows, and a sheet over the app turns them off. The stub
 /// answers every task with the same review, so J and K show only in the
-/// queue's pick, which only the iPad shows beside the review.
+/// queue's pick, which only the iPad shows beside the review. Its tests open
+/// the review by tapping the queue's row, not with `launchIntoReview`
+/// (W3013): J and K move the queue's pick, and the others prove a shortcut
+/// on a review reached from the queue, the way a keyboard user gets there.
 final class KeyboardShortcutUITests: XCTestCase {
     @MainActor
     func testROpensRequestChangesAndItsNoteTakesTheLetters() {

@@ -33,6 +33,45 @@ extension XCTestCase {
         return app
     }
 
+    /// Launches the app signed in straight onto the Review queue's first
+    /// review (`-StrideStubOpenReview`), and over it its Request changes sheet
+    /// when `requestChanges`, instead of tapping the Review tab, the queue's
+    /// row and the button. Keep one test per screen that gets there by taps,
+    /// through `openFirstReview` (W3013).
+    @MainActor
+    func launchIntoReview(
+        locale: String = "en",
+        textSize: String? = nil,
+        arguments: [String] = [],
+        requestChanges: Bool = false
+    ) -> XCUIApplication {
+        let open = ["-StrideStubOpenReview", requestChanges ? "changes" : "review"]
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments + open)
+        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 30), "the review did not open")
+        if requestChanges {
+            XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "Request changes did not open")
+            // The title shows while the sheet still slides in; a tap then is lost.
+            XCTAssertTrue(app.buttons["changes-cancel"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10), "Request changes did not settle")
+        }
+        return app
+    }
+
+    /// Launches the app signed in straight onto the Settings sheet
+    /// (`-StrideStubOpenSettings`), instead of tapping the avatar or the
+    /// iPad sidebar's last row (W3013).
+    @MainActor
+    func launchIntoSettings(
+        locale: String = "en",
+        textSize: String? = nil,
+        arguments: [String] = []
+    ) -> XCUIApplication {
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: arguments + ["-StrideStubOpenSettings"])
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 30), "Settings did not open")
+        // The title shows while the sheet still slides in; a tap then is lost.
+        XCTAssertTrue(app.buttons["settings-close"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10), "Settings did not settle")
+        return app
+    }
+
     /// Launches the app signed in on an iPad lying down, where the review
     /// queue shows beside the review workspace, and turns it back after the
     /// test. Every review is a large change a tablet may approve unless
@@ -40,12 +79,10 @@ extension XCTestCase {
     @MainActor
     func launchOnIPadLyingDown(
         _ reason: String,
-        locale: String = "en",
-        textSize: String? = nil,
         arguments: [String] = ["-StrideStubReviewWorkspace", "large"]
     ) throws -> XCUIApplication {
         try turnIPadOnItsSide(reason)
-        return launchSignedIn(locale: locale, textSize: textSize, arguments: arguments)
+        return launchSignedIn(arguments: arguments)
     }
 
     /// Skips the test for `reason` unless it runs on an iPad, then lays the
@@ -107,8 +144,8 @@ extension XCTestCase {
 
     /// Opens the Review tab and the first review in its queue.
     @MainActor
-    func openFirstReview(_ app: XCUIApplication, locale: String = "en") {
-        let tab = app.tabControl(locale == "de" ? "Überprüfung" : "Review")
+    func openFirstReview(_ app: XCUIApplication) {
+        let tab = app.tabControl("Review")
         XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Review tab")
         tab.tap()
 

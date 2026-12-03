@@ -9,7 +9,9 @@ import XCTest
 /// `-StrideStubNarrowLyingDown` moves it the other way: on its side it shows
 /// the tab bar. The iPhone Duo's outer display does not turn, so there the
 /// tests skip; the real fold is checked by hand with the simulator's posture
-/// (W2972).
+/// (W2972). Its tests open the review by taps, not with `launchIntoReview`
+/// (W3013): each checks the upright layout before anything opens, and on an
+/// iPad the file test opens the review only once the iPad lies on its side.
 final class FoldUITests: XCTestCase {
     /// The Request changes sheet and its draft stay open when the shell
     /// changes layout and when it changes back.
@@ -48,11 +50,7 @@ final class FoldUITests: XCTestCase {
             try turnOnSide(app)
         }
         openFirstReview(app)
-        let flagged = app.descendants(matching: .any)["review-file-flagged"].firstMatch
-        XCTAssertTrue(flagged.waitForExistence(timeout: 10), "no flagged file")
-        let bar = app.descendants(matching: .any)["review-bottom-bar"].firstMatch
-        app.scroll(untilHittable: flagged, clearOf: bar)
-        flagged.tap()
+        openFlaggedFile(app)
         let position = app.staticTexts["diff-position"]
         XCTAssertTrue(position.waitForExistence(timeout: 10), "the file did not open")
         app.buttons["diff-next"].tap()

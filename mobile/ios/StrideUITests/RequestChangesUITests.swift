@@ -1,7 +1,11 @@
 import XCTest
 
-/// Request changes from the review screen, opened from the Review queue after
-/// a stub sign-in, which answers from the shared fixtures.
+/// Request changes from the review screen after a stub sign-in, which
+/// answers from the shared fixtures. The first test opens the review and the
+/// sheet by taps, from the Review queue;
+/// `testAPlanThatLapsedFitsTheLargestTextInGerman` launches into the review
+/// and opens the sheet by tapping, in German at the largest text; the rest
+/// launch straight into the sheet (`launchIntoReview(requestChanges:)`, W3013).
 final class RequestChangesUITests: XCTestCase {
     /// The sheet opens with Send off, a chip adds the failed verdict's note,
     /// Send shows the Changes requested toast with decision 10's copy, and
@@ -70,22 +74,9 @@ final class RequestChangesUITests: XCTestCase {
     /// included.
     @MainActor
     func testFitsTheLargestTextInGerman() throws {
-        let app = launchSignedIn(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
-        openFirstReview(app, locale: "de")
-        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
-
-        // At this size the review's buttons come after its content.
-        let requestChanges = app.buttons["review-request-changes"].firstMatch
-        XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
-        for _ in 0..<16 where !requestChanges.isHittable {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
-        }
-        XCTAssertTrue(requestChanges.isHittable, "the Request changes button was not reached")
-        requestChanges.tap()
+        let app = launchIntoReview(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL", requestChanges: true)
 
         let title = app.staticTexts["sheet-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the sheet did not open")
         XCTAssertEqual(title.label, "Änderungen anfordern")
         let cancel = app.buttons["changes-cancel"].firstMatch
         let send = app.buttons["changes-send"].firstMatch
@@ -113,24 +104,22 @@ final class RequestChangesUITests: XCTestCase {
         }
     }
 
-    /// Cancel closes the sheet and sends nothing.
+    /// Cancel closes the sheet the launch opened and sends nothing, and
+    /// Request changes can be tapped again.
     @MainActor
     func testCancelSendsNothing() throws {
-        let app = launchSignedIn()
-        openFirstReview(app)
-
-        let requestChanges = app.buttons["review-request-changes"].firstMatch
-        XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
-        requestChanges.tap()
+        let app = launchIntoReview(requestChanges: true)
         let title = app.staticTexts["sheet-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "the sheet did not open")
         app.buttons["changes-add-patterns"].firstMatch.tap()
 
         app.buttons["changes-cancel"].firstMatch.tap()
 
         XCTAssertTrue(title.waitForNonExistence(timeout: 10), "Cancel did not close the sheet")
         XCTAssertFalse(app.descendants(matching: .any)["review-changes-toast"].exists, "Cancel sent the notes")
+        let requestChanges = app.buttons["review-request-changes"].firstMatch
+        XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
         XCTAssertTrue(requestChanges.isEnabled, "Request changes is off after Cancel")
+        XCTAssertTrue(requestChanges.wait(for: \.isHittable, toEqual: true, timeout: 10), "Request changes cannot be tapped after Cancel")
     }
 
     /// When the plan lapsed while the review was open, Send says so with the
@@ -143,9 +132,7 @@ final class RequestChangesUITests: XCTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
-            let app = launchSignedIn(arguments: ["-StrideStubPlanRequired"])
-            openFirstReview(app)
-            XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+            let app = launchIntoReview(arguments: ["-StrideStubPlanRequired"], requestChanges: true)
 
             let (problem, plans) = sendAfterThePlanLapsed(app)
             XCTAssertEqual(problem.label, "The app is part of the Organization plan")
@@ -161,20 +148,24 @@ final class RequestChangesUITests: XCTestCase {
     /// fit: the link can be tapped, and the audit passes, Dynamic Type
     /// included (W2969). It does not prove the title's hyphen, which no
     /// drawing reads in the sheet; `planNoticeHyphenatesInGerman` draws it
-    /// in the review's notice, through the same `HyphenatingText`.
+    /// in the review's notice, through the same `HyphenatingText`. It opens
+    /// the sheet by scrolling to Request changes and tapping it, the one test
+    /// that does so in German at the largest text, where the review's
+    /// buttons come after its content (W3013).
     @MainActor
     func testAPlanThatLapsedFitsTheLargestTextInGerman() throws {
-        let app = launchSignedIn(
+        let app = launchIntoReview(
             locale: "de",
             textSize: "UICTContentSizeCategoryAccessibilityXXXL",
             arguments: ["-StrideStubPlanRequired"]
         )
-        openFirstReview(app, locale: "de")
-        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
-        // At this size the review's buttons come after its content.
         let requestChanges = app.buttons["review-request-changes"].firstMatch
         XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
         app.scroll(untilHittable: requestChanges, clearOf: app.tabBars.firstMatch)
+        XCTAssertTrue(requestChanges.isHittable, "the Request changes button was not reached")
+        requestChanges.tap()
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet did not open")
+        XCTAssertTrue(app.buttons["changes-cancel"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10), "the sheet did not settle")
 
         let (problem, plans) = sendAfterThePlanLapsed(app)
         XCTAssertEqual(problem.label, "Die App gehört zum Organisationstarif")
@@ -187,9 +178,7 @@ final class RequestChangesUITests: XCTestCase {
     /// notes, and requests no changes (W2969).
     @MainActor
     func testAnAccessThatWentSaysNotAllowedWithNoPlans() throws {
-        let app = launchSignedIn(arguments: ["-StrideStubPlanRequired", "forbidden"])
-        openFirstReview(app)
-        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+        let app = launchIntoReview(arguments: ["-StrideStubPlanRequired", "forbidden"], requestChanges: true)
 
         let (problem, _) = sendTheFinding(app)
         XCTAssertEqual(problem.label, "You can no longer change this task.")
@@ -203,9 +192,7 @@ final class RequestChangesUITests: XCTestCase {
     /// from the person's queue (W2969).
     @MainActor
     func testAReviewThatLeftTheQueueShowsItGone() throws {
-        let app = launchSignedIn(arguments: ["-StrideStubPlanRequired", "gone"])
-        openFirstReview(app)
-        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+        let app = launchIntoReview(arguments: ["-StrideStubPlanRequired", "gone"], requestChanges: true)
 
         sendTheFindingIntoNoProblem(app)
         XCTAssertTrue(app.staticTexts["sheet-title"].waitForNonExistence(timeout: 10), "the sheet stayed open")
@@ -241,17 +228,12 @@ final class RequestChangesUITests: XCTestCase {
         return (problem, sheet)
     }
 
-    /// Opens Request changes, adds the failed Patterns verdict's finding and
-    /// taps Send: the sheet.
+    /// In the open Request changes sheet, adds the failed Patterns verdict's
+    /// finding and taps Send: the sheet.
     @MainActor
     @discardableResult
     private func sendTheFindingIntoNoProblem(_ app: XCUIApplication) -> XCUIElement {
-        let requestChanges = app.buttons["review-request-changes"].firstMatch
-        XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
-        XCTAssertTrue(requestChanges.isHittable, "the Request changes button was not reached")
-        requestChanges.tap()
-        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet did not open")
-
+        XCTAssertTrue(app.staticTexts["sheet-title"].exists, "the sheet is not open")
         let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
         let chip = app.buttons["changes-add-patterns"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no chip for the failed Patterns verdict")
