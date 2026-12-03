@@ -86,6 +86,42 @@ defmodule Kanban.Devices.CodeExchangeTest do
     end
   end
 
+  describe "the signed_in event's redirect_kind (W2963)" do
+    setup do
+      attach_telemetry([:kanban, :device, :signed_in])
+      :ok
+    end
+
+    test "names which redirect URI the code was issued for, never the URI", %{scope: scope} do
+      https_uri = KanbanWeb.Endpoint.url() <> "/oauth/callback"
+      scheme_uri = "com.stridelikeaboss.app:/oauth/callback"
+
+      for {uri, kind} <- [{https_uri, "https"}, {scheme_uri, "scheme"}] do
+        code = authorization_code_fixture(scope, %{redirect_uri: uri}, @t0)
+        assert {:ok, _issued} = redeem(code, 5)
+
+        assert_receive {:telemetry_event, [:kanban, :device, :signed_in], %{count: 1}, metadata}
+        assert metadata == %{platform: "ios", device_class: "phone", redirect_kind: kind}
+        refute inspect(metadata) =~ "oauth/callback"
+        refute inspect(metadata) =~ code.code
+      end
+    end
+
+    test "a code redeemed with the other redirect URI emits nothing", %{scope: scope} do
+      code =
+        authorization_code_fixture(
+          scope,
+          %{redirect_uri: KanbanWeb.Endpoint.url() <> "/oauth/callback"},
+          @t0
+        )
+
+      assert redeem(code, 5, %{redirect_uri: "com.stridelikeaboss.app:/oauth/callback"}) ==
+               {:error, :invalid_grant}
+
+      refute_receive {:telemetry_event, [:kanban, :device, :signed_in], _, _}
+    end
+  end
+
   describe "a replayed authorization code" do
     test "is refused and revokes the device and the tokens the first exchange issued", %{
       scope: scope

@@ -1026,7 +1026,7 @@ sign-in and revocation events. They are declared in
 | Event | Metadata | Emitted by |
 |---|---|---|
 | `[:kanban, :api, :outdated_app_refused]` | `platform` | `KanbanWeb.Plugs.AppVersion`, when it answers `426 app_update_required` |
-| `[:kanban, :device, :signed_in]` | `platform`, `device_class` | `Kanban.Devices.CodeExchange`, once a code exchange has created a device and its tokens |
+| `[:kanban, :device, :signed_in]` | `platform`, `device_class`, `redirect_kind` | `Kanban.Devices.CodeExchange`, once a code exchange has created a device and its tokens |
 | `[:kanban, :device, :revoked]` | `platform`, `reason` | `Kanban.Devices.Revocation`, once a revocation commits |
 
 - **When it fires.** Only when a request's `X-Stride-App` header parses and
@@ -1039,8 +1039,12 @@ sign-in and revocation events. They are declared in
   or a device. It is not a tag.
 - **It is not persisted.** The check runs before authentication, so anyone
   can trigger it; the event is charted but never stored in `metrics_events`.
-- **Sign-in and revocation.** `signed_in` carries the platform and the
-  device class as strings. `revoked` carries the platform and the fixed
+- **Sign-in and revocation.** `signed_in` carries the platform, the device
+  class and the redirect kind as strings. `redirect_kind` is `"https"` when
+  the code was issued for the claimed HTTPS redirect URI and `"scheme"` for
+  the legacy private-use scheme (W2963), never the URI, the code or the
+  state; it is the event's only tag, so the scheme's retirement can see when
+  no sign-in uses it any more. `revoked` carries the platform and the fixed
   `reason` atom: `:sign_out` (the app signed itself out, through
   `DELETE /api/me/devices/current` or `POST /oauth/revoke`), `:user` (the
   person revoked it through `DELETE /api/me/devices/:id` or on
@@ -1497,9 +1501,10 @@ delivery that returns an error still ends in `:stop`; `:exception` is a raise.
 
 A tag becomes a LiveDashboard label, so it must be a metadata key with a small,
 fixed set of values that says nothing about a person: `endpoint`, `method`,
-`status`, `kind`, `format`, `outcome`, `surface`, `reason`, `feature`, `via`
-or `source`. Never tag by `user_id`, `board_id`, `task_id` or any other id.
-`test/kanban/telemetry_test.exs` fails if an entry tags any other key.
+`status`, `kind`, `format`, `outcome`, `surface`, `reason`, `feature`, `via`,
+`source` or `redirect_kind`. Never tag by `user_id`, `board_id`, `task_id`
+or any other id. `test/kanban/telemetry_test.exs` fails if an entry tags any
+other key.
 
 ## Metrics retention
 
@@ -1784,7 +1789,7 @@ the sections above explain which code emits each family and when.
 
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
-| `[:kanban, :device, :signed_in]` | event | `count` | `platform`, `device_class` | A phone or tablet signed in: POST /oauth/token redeemed an authorization code and created the device. platform is ios or android, device_class phone or tablet; never the device's name. |
+| `[:kanban, :device, :signed_in]` | event | `count` | `platform`, `device_class`, `redirect_kind` | A phone or tablet signed in: POST /oauth/token redeemed an authorization code and created the device. platform is ios or android, device_class phone or tablet, redirect_kind https (the claimed HTTPS redirect URI) or scheme (the legacy private-use scheme); never the device's name, the redirect URI, the code or the state. |
 | `[:kanban, :device, :revoked]` | event | `count` | `platform`, `reason` | A device was revoked and its tokens expired. platform is ios or android; reason is :sign_out, :user, :org_admin, :reuse_detected (an old refresh token, or an authorization code that was already redeemed, was presented again) or :password_changed (the person reset or changed their password) or :account_disabled (a site admin or SCIM deprovisioning disabled the account). Never the device's name or an id. |
 
 ### Domain `digest`

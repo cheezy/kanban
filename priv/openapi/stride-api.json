@@ -7907,8 +7907,10 @@
           "redirect_uri": {
             "type": "string",
             "enum": [
+              "https://www.stridelikeaboss.com/oauth/callback",
               "com.stridelikeaboss.app:/oauth/callback"
-            ]
+            ],
+            "description": "Exactly the redirect URI the authorization code was issued for: the claimed HTTPS URI `<server URL>/oauth/callback` (listed here for the hosted server) or the legacy private-use scheme `com.stridelikeaboss.app:/oauth/callback`, accepted while installed apps move to the HTTPS one. A code issued for one is refused with the other."
           },
           "refresh_token": {
             "type": "string"

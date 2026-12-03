@@ -138,6 +138,34 @@ defmodule KanbanWeb.OAuthTokenControllerTest do
       assert device_count() == 1
     end
 
+    test "a code is bound to its redirect URI: the HTTPS one and the scheme never swap", %{
+      conn: conn,
+      scope: scope
+    } do
+      https_uri = KanbanWeb.Endpoint.url() <> "/oauth/callback"
+      scheme_uri = "com.stridelikeaboss.app:/oauth/callback"
+
+      for {issued_for, presented} <- [{https_uri, scheme_uri}, {scheme_uri, https_uri}] do
+        code = authorization_code_fixture(scope, %{redirect_uri: issued_for})
+
+        conn
+        |> post(~p"/oauth/token", code_params(code, %{"redirect_uri" => presented}))
+        |> assert_oauth_error("invalid_grant")
+
+        # The refusal used the code up, so the right URI no longer works either.
+        conn |> post(~p"/oauth/token", code_params(code)) |> assert_oauth_error("invalid_grant")
+      end
+
+      assert device_count() == 0
+
+      https_code = authorization_code_fixture(scope, %{redirect_uri: https_uri})
+
+      assert %{"token_type" => "Bearer"} =
+               conn |> post(~p"/oauth/token", code_params(https_code)) |> json_response(200)
+
+      assert device_count() == 1
+    end
+
     test "a missing grant_type or device details answers invalid_request", %{
       conn: conn,
       scope: scope

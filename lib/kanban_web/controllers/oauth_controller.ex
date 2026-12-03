@@ -8,8 +8,8 @@ defmodule KanbanWeb.OAuthController do
     * `confirm` (`POST /oauth/authorize`, CSRF-protected) checks the request
       again — its hidden fields came back from the browser — then **Allow**
       issues a one-time, hashed, 60-second authorization code and redirects to
-      the app with `code` and `state`, and **Cancel** redirects with
-      `error=access_denied` and `state`.
+      the request's redirect URI with `code` and `state`, and **Cancel**
+      redirects there with `error=access_denied` and `state`.
 
   Both routes run in the `:browser` pipeline behind `:require_authenticated_user`
   and the Organization two-factor gate, so the person signs in exactly as on the
@@ -19,8 +19,12 @@ defmodule KanbanWeb.OAuthController do
   it, a link someone else sent could deliver a code to an app that isn't the
   person's. A request that fails any check is refused with a 400 page and is
   never redirected to the app, and the app is reached only through
-  `Kanban.Devices.Clients.callback_uri/1`, so a redirect target never comes
-  from a parameter. The code itself is never logged or stored in plain text.
+  `Kanban.Devices.Clients.callback_uri/2`, with the redirect URI of the
+  validated request: one of the two exact URIs `Kanban.Devices.Clients`
+  allows, the claimed HTTPS one (built from the endpoint's configured URL,
+  never the Host header) or the legacy private-use scheme. A redirect target
+  never comes from a parameter beyond that exact match. The code itself is
+  never logged or stored in plain text.
 
   Allow hands the session's single sign-on mark
   (`KanbanWeb.UserAuth.OrganizationTwoFactorGate.sso_session_key/0`) to the
@@ -58,7 +62,7 @@ defmodule KanbanWeb.OAuthController do
              DateTime.utc_now(),
              sso_mark: get_session(conn, OrganizationTwoFactorGate.sso_session_key())
            ) do
-      redirect(conn, external: Clients.callback_uri(code: code, state: request.state))
+      redirect_to_app(conn, request, code: code, state: request.state)
     else
       _error -> render_invalid(conn)
     end
@@ -67,9 +71,7 @@ defmodule KanbanWeb.OAuthController do
   def confirm(conn, %{"decision" => "cancel"} = params) do
     case confirmed_request(conn, params) do
       {:ok, request} ->
-        redirect(conn,
-          external: Clients.callback_uri(error: "access_denied", state: request.state)
-        )
+        redirect_to_app(conn, request, error: "access_denied", state: request.state)
 
       {:error, _reason} ->
         render_invalid(conn)
@@ -101,6 +103,11 @@ defmodule KanbanWeb.OAuthController do
 
   defp confirmed_request(_conn, _params), do: {:error, :query_string}
 
+  # The redirect goes only to the validated request's redirect URI, one of
+  # the two exact URIs Clients allows.
+  defp redirect_to_app(conn, request, params),
+    do: redirect(conn, external: Clients.callback_uri(request.redirect_uri, params))
+
   defp render_confirmation(conn, request) do
     render(conn, :authorize, request: request, page_title: gettext("Sign in to Stride"))
   end
@@ -111,13 +118,17 @@ defmodule KanbanWeb.OAuthController do
     |> render(:authorize, request: nil, page_title: gettext("Sign in to Stride"))
   end
 
-  # The form's Allow and Cancel POSTs redirect to the app's private-use scheme,
-  # and browsers apply form-action to those redirects. The page's own URL
+  # The form's Allow and Cancel POSTs redirect to the request's redirect URI,
+  # and browsers apply form-action to those redirects, so both allowed targets
+  # are listed: the claimed HTTPS callback, exact, and the app's private-use
+  # scheme. Both come from code, never from the request. The page's own URL
   # carries the PKCE challenge and state, so it is never cached or sent on in
   # a Referer.
   defp harden_response(conn, _opts) do
     conn
-    |> CspNonce.put_policy(form_action: [Clients.redirect_scheme_source()])
+    |> CspNonce.put_policy(
+      form_action: [Clients.https_redirect_uri(), Clients.redirect_scheme_source()]
+    )
     |> put_resp_header("referrer-policy", "no-referrer")
     |> put_resp_header("cache-control", "no-store")
   end

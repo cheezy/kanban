@@ -1325,7 +1325,7 @@ defmodule Kanban.DevicesTest do
       assert {:ok, _issued} = redeem(code, 1)
 
       assert_receive {:telemetry_event, [:kanban, :device, :signed_in], %{count: 1}, metadata}
-      assert metadata == %{platform: "ios", device_class: "tablet"}
+      assert metadata == %{platform: "ios", device_class: "tablet", redirect_kind: "scheme"}
       refute_receive {:telemetry_event, [:kanban, :device, :signed_in], _, _}
     end
   end

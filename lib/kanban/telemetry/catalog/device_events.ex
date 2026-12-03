@@ -11,12 +11,16 @@ defmodule Kanban.Telemetry.Catalog.DeviceEvents do
   happens before authentication, so the event is not persisted.
 
   `signed_in` is emitted by `Kanban.Devices.CodeExchange` once a code
-  exchange has created a device and its first tokens, with the platform and
-  the device class. `revoked` is emitted by `Kanban.Devices.Revocation` once a
-  revocation commits, with the platform and the fixed reason. Neither carries
-  the device's name, a token, a user or an id: the `:device_signed_in` and
-  `:device_revoked` audit rows hold who and which device. Neither is
-  persisted, because the audit log already stores each one.
+  exchange has created a device and its first tokens, with the platform, the
+  device class and the redirect kind: `"https"` for the claimed HTTPS
+  redirect URI or `"scheme"` for the legacy private-use scheme (W2963), never
+  the URI. The kind is a counter tag, so the legacy scheme's retirement can
+  see when no sign-in uses it any more. `revoked` is emitted by
+  `Kanban.Devices.Revocation` once a revocation commits, with the platform
+  and the fixed reason. Neither carries the device's name, a token, a user or
+  an id: the `:device_signed_in` and `:device_revoked` audit rows hold who and
+  which device. Neither is persisted, because the audit log already stores
+  each one.
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
   else should call this module.
   """
@@ -39,12 +43,13 @@ defmodule Kanban.Telemetry.Catalog.DeviceEvents do
       kind: :event,
       domain: :device,
       measurements: [:count],
-      metadata: [:platform, :device_class],
+      metadata: [:platform, :device_class, :redirect_kind],
       description:
-        "A phone or tablet signed in: POST /oauth/token redeemed an authorization code and created the device. platform is ios or android, device_class phone or tablet; never the device's name.",
+        "A phone or tablet signed in: POST /oauth/token redeemed an authorization code and created the device. platform is ios or android, device_class phone or tablet, redirect_kind https (the claimed HTTPS redirect URI) or scheme (the legacy private-use scheme); never the device's name, the redirect URI, the code or the state.",
       legacy: false,
       metrics: [counter: :count],
-      persist: false
+      persist: false,
+      tags: [:redirect_kind]
     },
     %{
       name: [:kanban, :device, :revoked],

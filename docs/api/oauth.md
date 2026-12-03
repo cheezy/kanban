@@ -3,8 +3,9 @@
 How a Stride mobile app signs a device in
 ([design](../plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), §7.1, §9.1, §9.2).
 It is the OAuth 2.0 authorization code flow with PKCE (S256), for two public
-clients that share one fixed redirect URI. This page walks the flow from end to
-end. The token endpoints have their own page,
+clients that share two exact redirect URIs: a claimed HTTPS URI and, for a
+migration window, the legacy private-use scheme. This page walks the flow
+from end to end. The token endpoints have their own page,
 [POST /oauth/token and POST /oauth/revoke](post_oauth_token.md), with every
 parameter and error.
 
@@ -27,9 +28,9 @@ needs access uses an API token, as described in
    sign-on and two-factor rules apply. They then see "Sign in to Stride on
    *device name*?", the email they are signed in as, and **Allow** and
    **Cancel**.
-4. **Allow** redirects the browser to
-   `com.stridelikeaboss.app:/oauth/callback?code=…&state=…`. **Cancel**
-   redirects with `error=access_denied` and the same `state`.
+4. **Allow** redirects the browser to the redirect URI the app sent, for
+   example `https://www.stridelikeaboss.com/oauth/callback?code=…&state=…`.
+   **Cancel** redirects there with `error=access_denied` and the same `state`.
 5. The app checks that `state` is the one it sent, then trades the code and its
    verifier for the device's tokens with `POST /oauth/token`
    ([redeeming a code](post_oauth_token.md#redeeming-an-authorization-code)).
@@ -41,15 +42,43 @@ needs access uses an API token, as described in
 
 ## The clients
 
-| Client | Platform | Redirect URI |
+| Client | Platform | Redirect URIs |
 |---|---|---|
-| `stride-ios` | iPhone and iPad | `com.stridelikeaboss.app:/oauth/callback` |
-| `stride-android` | Android | `com.stridelikeaboss.app:/oauth/callback` |
+| `stride-ios` | iPhone and iPad | `<server URL>/oauth/callback` or `com.stridelikeaboss.app:/oauth/callback` |
+| `stride-android` | Android | `<server URL>/oauth/callback` or `com.stridelikeaboss.app:/oauth/callback` |
 
 Both are public clients with no client secret. A request naming any other
 client, or any other redirect URI, is refused. The comparison is exact, with no
-trimming or case folding. The only place a sign-in ever redirects to is built
-from that fixed URI, never from a request parameter.
+trimming, case folding or prefix match: another host, path, port or case, a
+trailing slash, a query string or a fragment is refused. The only place a
+sign-in ever redirects to is the request's redirect URI once it has matched one
+of the two, never anything else from the request.
+
+### The two redirect URIs
+
+- **The claimed HTTPS URI**, `<server URL>/oauth/callback`, for example
+  `https://www.stridelikeaboss.com/oauth/callback`. Stride builds it from its
+  own configured URL, never from the request's `Host` header, so a request sent
+  to another host name still gets the configured one. It is meant for the
+  verified Stride app alone (iOS universal links, Android App Links), so that
+  no other app on the phone can take the code. **That is not in place yet:**
+  the server's app association files do not claim `/oauth/callback` and no
+  route serves it, so a browser sent there today lands on a Stride 404 page.
+  The apps keep sending the legacy scheme until the association files claim
+  the path; the server accepts the HTTPS URI now so that switch needs no
+  server change.
+- **The legacy private-use scheme**, `com.stridelikeaboss.app:/oauth/callback`.
+  Any app on a phone can register that scheme, so another app could start its
+  own sign-in, with its own PKCE pair, and receive the code once the person
+  taps Allow. PKCE does not stop that. It is still accepted for a migration
+  window, so installed apps that send it keep signing in, and it will be
+  retired once no sign-in uses it.
+
+A code is bound to the redirect URI it was issued for: `POST /oauth/token`
+refuses it with `invalid_grant` when the request names the other one. Each
+sign-in emits `[:kanban, :device, :signed_in]` with `redirect_kind` `https` or
+`scheme` ([telemetry](../telemetry.md)), which is how the retirement can tell
+when the legacy scheme is no longer used.
 
 ## GET /oauth/authorize
 
@@ -61,7 +90,7 @@ the Organization's two-factor gate applies before the page is shown.
 |---|---|---|
 | `response_type` | No | When sent, it must be `code` |
 | `client_id` | Yes | `stride-ios` or `stride-android` |
-| `redirect_uri` | Yes | Exactly `com.stridelikeaboss.app:/oauth/callback` |
+| `redirect_uri` | Yes | Exactly `<server URL>/oauth/callback` or `com.stridelikeaboss.app:/oauth/callback` |
 | `code_challenge_method` | Yes | `S256` |
 | `code_challenge` | Yes | The S256 hash of the verifier: 43 characters of base64url with no padding |
 | `state` | Yes | 1 to 255 printable ASCII characters, returned unchanged on the redirect |
@@ -75,7 +104,7 @@ come back to after signing in is refused before the sign-in page.
 An example, with placeholders in place of real values:
 
 ```text
-https://stride.example/oauth/authorize?response_type=code&client_id=stride-ios&redirect_uri=com.stridelikeaboss.app%3A%2Foauth%2Fcallback&code_challenge_method=S256&code_challenge=<challenge>&state=<state>&device_name=<device name>&device_class=phone
+https://stride.example/oauth/authorize?response_type=code&client_id=stride-ios&redirect_uri=https%3A%2F%2Fstride.example%2Foauth%2Fcallback&code_challenge_method=S256&code_challenge=<challenge>&state=<state>&device_name=<device name>&device_class=phone
 ```
 
 The confirmation is shown even when the browser is already signed in. Without
@@ -85,8 +114,9 @@ from the Stride app on that device.
 
 The response carries `cache-control: no-store` and `referrer-policy:
 no-referrer`, because the page's URL holds the challenge and the state. Its
-content security policy adds the app's scheme to the places the form may
-submit to, beside the page's own origin.
+content security policy adds the exact HTTPS callback URI and the app's scheme
+to the places the form may submit to, beside the page's own origin, because
+browsers apply it to the redirect that follows the form.
 
 ## POST /oauth/authorize
 

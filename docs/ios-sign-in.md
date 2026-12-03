@@ -22,6 +22,10 @@ so a company sign-in or a two-step check the person already passed on the web
 carries over, and the app never sees a password. When the person presses
 **Allow**, the web sends the browser back to `com.stridelikeaboss.app:/oauth/callback`
 with a code, and the app trades the code for the device's first token pair.
+The server also accepts the claimed HTTPS redirect `<server URL>/oauth/callback`,
+and keeps the private-use scheme only for a migration window
+([the two redirect URIs](api/oauth.md#the-two-redirect-uris)); the app still
+sends the scheme today.
 
 The screen then asks `GET /api/me` whether the person's plan includes the app.
 When it does not, the button gives way to a panel that says the app is part of

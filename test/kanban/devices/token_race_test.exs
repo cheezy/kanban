@@ -8,7 +8,8 @@ defmodule Kanban.Devices.TokenRaceTest do
     * two rotations of one refresh token, as a retried refresh sends it:
       one rotates, and the other is refused as reuse and revokes the device;
     * a replay of an authorization code against its first exchange, from
-      the same and from the other client;
+      the same and from the other client, and two exchanges of one code
+      issued for the claimed HTTPS redirect URI (W2963);
     * an exchange of an authorization code, and the issue of one, against a
       password reset or change of its user, in both orders (D459);
     * `PUT /api/me/devices/current` moving push tokens
@@ -177,6 +178,29 @@ defmodule Kanban.Devices.TokenRaceTest do
 
         assert_revoked_and_dead(issued.device, rotation: {:ok, issued})
       end
+    end
+  end
+
+  describe "two exchanges of one HTTPS-redirect code (W2963)" do
+    test "exactly one wins; the other is a replay that revokes what it signed in", %{
+      scope: scope
+    } do
+      https_uri = KanbanWeb.Endpoint.url() <> "/oauth/callback"
+      code = DevicesFixtures.authorization_code_fixture(scope, %{redirect_uri: https_uri})
+      same = grant(code)
+
+      holder = hold_rows("oauth_authorization_codes", [code.id])
+      first = start_racer(fn -> Devices.exchange_authorization_code(same, details()) end)
+      await_lock_waiters(1)
+      second = start_racer(fn -> Devices.exchange_authorization_code(same, details()) end)
+      await_lock_waiters(2)
+      release(holder)
+
+      assert {:ok, issued} = Task.await(first, @deadline_ms)
+      assert Task.await(second, @deadline_ms) == {:error, :invalid_grant}
+      assert from(d in Device, where: d.user_id == ^scope.user.id) |> Repo.aggregate(:count) == 1
+
+      assert_revoked_and_dead(issued.device, rotation: {:ok, issued})
     end
   end
 

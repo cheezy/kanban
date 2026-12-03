@@ -67,7 +67,8 @@ defmodule Kanban.TelemetryTest do
   # allowed only as a fixed atom set, such as github.issue_created's four, and
   # so is a feature, such as plan.feature_refused's Kanban.Plans.features/0,
   # and a via, such as board.member_cap_reached's two addition paths, and a
-  # source, such as attachment.uploaded's :upload and :import.
+  # source, such as attachment.uploaded's :upload and :import, and a
+  # redirect_kind, device.signed_in's "https" and "scheme".
   @tag_keys [
     :endpoint,
     :method,
@@ -79,7 +80,8 @@ defmodule Kanban.TelemetryTest do
     :reason,
     :feature,
     :via,
-    :source
+    :source,
+    :redirect_kind
   ]
   @leaked_values ["a@example.com", "203.0.113.5", "Secret title", "Private body", "tok-123"]
   # "on" covers decision.acted_on.

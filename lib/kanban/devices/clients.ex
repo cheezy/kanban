@@ -6,11 +6,24 @@ defmodule Kanban.Devices.Clients do
 
   Phase 1 has exactly two clients, `stride-ios` and `stride-android`
   (`Kanban.Devices.Device.client_ids/0`), configured in code rather than in a
-  table. Both use one fixed redirect URI, the apps' private-use scheme
-  `com.stridelikeaboss.app:/oauth/callback`. A request naming any other
-  client or redirect URI is refused, and the only place a sign-in ever
-  redirects to is `callback_uri/1`, built from that fixed URI: a redirect
-  target never comes from a request.
+  table. Both accept exactly two redirect URIs (W2963):
+
+    * the claimed HTTPS URI `<endpoint URL>/oauth/callback`, built from
+      `KanbanWeb.Endpoint.url/0` and never from the request's Host header,
+      meant for the verified Stride app alone (iOS universal links, Android
+      App Links). The app association files do not claim the path yet, so
+      the apps still send the scheme (docs/api/oauth.md), and
+    * the legacy private-use scheme `com.stridelikeaboss.app:/oauth/callback`,
+      still accepted while installed apps move to the HTTPS one. Any app on a
+      phone can register that scheme, which is why it is being retired.
+
+  A request naming any other client or redirect URI is refused. The match is
+  exact, never a prefix or pattern. The only place a sign-in ever redirects
+  to is `callback_uri/2`, built from the request's redirect URI once it has
+  matched one of the two: a redirect target never comes from a request
+  beyond that exact match. `redirect_kind/1` names which of the two a sign-in
+  used, for the `[:kanban, :device, :signed_in]` event, so the legacy
+  scheme's retirement can tell when nothing sends it any more.
   """
 
   alias Kanban.ChangesetText
@@ -18,7 +31,8 @@ defmodule Kanban.Devices.Clients do
   alias Kanban.Devices.Device
 
   @redirect_scheme "com.stridelikeaboss.app"
-  @redirect_uri "#{@redirect_scheme}:/oauth/callback"
+  @callback_path "/oauth/callback"
+  @scheme_redirect_uri "#{@redirect_scheme}:#{@callback_path}"
   @device_classes ~w(phone tablet)
   # RFC 6749 Appendix A.5: state is one or more VSCHAR (printable ASCII).
   @state_format ~r/\A[\x20-\x7E]{1,255}\z/
@@ -65,9 +79,28 @@ defmodule Kanban.Devices.Clients do
   @spec client_ids() :: [String.t()]
   def client_ids, do: Device.client_ids()
 
-  @doc "The one redirect URI both clients use."
-  @spec redirect_uri() :: String.t()
-  def redirect_uri, do: @redirect_uri
+  @typedoc "Which of the two redirect URIs a sign-in used."
+  @type redirect_kind :: String.t()
+
+  @doc """
+  The two redirect URIs both clients may use: the claimed HTTPS URI first,
+  then the legacy private-use scheme.
+  """
+  @spec redirect_uris() :: [String.t()]
+  def redirect_uris, do: [https_redirect_uri(), @scheme_redirect_uri]
+
+  @doc """
+  The claimed HTTPS redirect URI, `<endpoint URL>/oauth/callback`. The host
+  comes from the endpoint's configured URL (`KanbanWeb.Endpoint.url/0`), never
+  from a request, so a request sent with another Host header still gets this
+  one.
+  """
+  @spec https_redirect_uri() :: String.t()
+  def https_redirect_uri, do: KanbanWeb.Endpoint.url() <> @callback_path
+
+  @doc "The legacy redirect URI, the apps' private-use scheme."
+  @spec scheme_redirect_uri() :: String.t()
+  def scheme_redirect_uri, do: @scheme_redirect_uri
 
   @doc """
   The redirect URI's scheme as a CSP scheme source (`com.stridelikeaboss.app:`),
@@ -82,8 +115,8 @@ defmodule Kanban.Devices.Clients do
 
   @doc """
   Whether `client_id` is one of the two fixed clients and `redirect_uri` is
-  exactly the fixed redirect URI. The comparison is exact: no trimming, case
-  folding or normalising.
+  exactly one of the two redirect URIs. The comparison is exact: no trimming,
+  case folding or normalising.
   """
   @spec valid?(term(), term()) :: boolean()
   def valid?(client_id, redirect_uri),
@@ -94,16 +127,35 @@ defmodule Kanban.Devices.Clients do
   def valid_client?(client_id) when is_binary(client_id), do: client_id in client_ids()
   def valid_client?(_client_id), do: false
 
-  @doc "Whether `redirect_uri` is exactly the fixed redirect URI."
+  @doc """
+  Whether `redirect_uri` is exactly one of the two redirect URIs, compared
+  with `===`: another host, path, port, case, a trailing slash, a query or a
+  fragment is refused.
+  """
   @spec valid_redirect_uri?(term()) :: boolean()
-  def valid_redirect_uri?(redirect_uri), do: redirect_uri === @redirect_uri
+  def valid_redirect_uri?(redirect_uri), do: redirect_kind(redirect_uri) != nil
+
+  @doc """
+  Which redirect URI `redirect_uri` is: `"https"` for the claimed HTTPS URI,
+  `"scheme"` for the legacy private-use scheme, and `nil` for anything else.
+  The value is one of the two fixed strings, never part of the URI, so it is
+  safe as a telemetry tag.
+  """
+  @spec redirect_kind(term()) :: redirect_kind() | nil
+  def redirect_kind(@scheme_redirect_uri), do: "scheme"
+
+  def redirect_kind(redirect_uri) when is_binary(redirect_uri) do
+    if redirect_uri === https_redirect_uri(), do: "https"
+  end
+
+  def redirect_kind(_redirect_uri), do: nil
 
   @doc """
   Checks a sign-in request's parameters, as they arrive on
   `GET /oauth/authorize` and again on the confirm POST (whose hidden fields
   the browser could have changed).
 
-  It requires a fixed client and the fixed redirect URI, PKCE with
+  It requires a fixed client and one of the two redirect URIs, PKCE with
   `code_challenge_method=S256` and a well-formed challenge, a `state`, and the
   `device_name` and `device_class` hints. `response_type` may be absent; when
   present it must be `code`. Every value must be a string, so a list or map
@@ -159,13 +211,21 @@ defmodule Kanban.Devices.Clients do
     do: Map.take(request, [:client_id, :code_challenge, :redirect_uri, :device_name])
 
   @doc """
-  The fixed redirect URI with `params` as its query, percent-encoded per
-  RFC 3986 (a space is `%20`, never `+`) in the order given, for example
-  `[code: code, state: state]` or `[error: "access_denied", state: state]`.
+  `redirect_uri`, the validated request's redirect URI, with `params` as its
+  query, percent-encoded per RFC 3986 (a space is `%20`, never `+`) in the
+  order given, for example `[code: code, state: state]` or
+  `[error: "access_denied", state: state]`.
+
+  It raises `ArgumentError` when `redirect_uri` is not one of the two
+  redirect URIs: a caller passing anything but a validated request's value
+  is a bug, and a redirect must never go anywhere else.
   """
-  @spec callback_uri(keyword(String.t())) :: String.t()
-  def callback_uri(params) when is_list(params),
-    do: @redirect_uri <> "?" <> URI.encode_query(params, :rfc3986)
+  @spec callback_uri(String.t(), keyword(String.t())) :: String.t()
+  def callback_uri(redirect_uri, params) when is_list(params) do
+    if valid_redirect_uri?(redirect_uri),
+      do: redirect_uri <> "?" <> URI.encode_query(params, :rfc3986),
+      else: raise(ArgumentError, "callback_uri/2 takes one of the two redirect URIs")
+  end
 
   defp valid_field?("response_type", value), do: response_type?(value)
   defp valid_field?("client_id", value), do: valid_client?(value)

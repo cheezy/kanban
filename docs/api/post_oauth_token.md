@@ -38,7 +38,7 @@ RFC 7009 §2.1).
 | `client_id` | Yes | `stride-ios` or `stride-android`, the client the code was issued to |
 | `code` | Yes | The code from the redirect. It lives 60 seconds and works once |
 | `code_verifier` | Yes | The PKCE verifier (RFC 7636 §4.1): 43 to 128 characters whose S256 hash was sent as `code_challenge` |
-| `redirect_uri` | Yes | Exactly the redirect URI the code was issued for, `com.stridelikeaboss.app:/oauth/callback` |
+| `redirect_uri` | Yes | Exactly the redirect URI the code was issued for: `<server URL>/oauth/callback` or `com.stridelikeaboss.app:/oauth/callback` ([the two redirect URIs](oauth.md#the-two-redirect-uris)) |
 | `platform` | Yes | `ios` or `android` |
 | `device_class` | Yes | `phone` or `tablet` |
 | `approval_public_key` | Yes | The device's P-256 public key, described below |
@@ -63,7 +63,8 @@ The checks run in this order, and nothing is created until all of them pass:
    unused, unexpired and belong to an account that is not disabled. Of two
    requests racing with one code, exactly one gets it.
 3. The redirect URI must match, and the verifier must hash to the code's
-   challenge.
+   challenge. A code issued for the HTTPS redirect URI cannot be redeemed with
+   the legacy scheme, or the other way round.
 
 Steps 2 and 3 answer the same `invalid_grant`. The code is already used up when
 step 3 fails, so a wrong verifier cannot be retried against the same code.

@@ -16,7 +16,9 @@ defmodule Kanban.Devices.CodeExchange do
        been issued to this `client_id`, be unused, unexpired and belong to an
        enabled user. Of two concurrent exchanges exactly one gets it; the
        other waits on the row lock until the first commits.
-    3. The redirect URI must equal the one the code was issued for, and the
+    3. The redirect URI must equal the one the code was issued for, so a code
+       issued for the HTTPS redirect cannot be redeemed with the legacy scheme
+       or the other way round, and the
        verifier must hash to the code's S256 challenge
        (`Kanban.Devices.Pkce`).
 
@@ -24,8 +26,10 @@ defmodule Kanban.Devices.CodeExchange do
   already used up when step 3 fails, so a wrong verifier cannot be retried
   against the same code. Steps 2 and 3, the device and its token pair all
   run in one transaction, and once it commits `:device_signed_in` is written
-  and `[:kanban, :device, :signed_in]` emitted, with the platform and device
-  class only, and the person is emailed that a new device signed in
+  and `[:kanban, :device, :signed_in]` emitted, with the platform, the device
+  class and which of the two redirect URIs the code was issued for
+  (`Kanban.Devices.Clients.redirect_kind/1`: `"https"` or `"scheme"`, never
+  the URI itself), and the person is emailed that a new device signed in
   (`Kanban.Accounts.UserNotifier.deliver_new_device_notice/2`), so a
   sign-in they did not start, such as one another app on the phone took
   over through the app's redirect scheme, is noticed. The token pair's
@@ -53,6 +57,7 @@ defmodule Kanban.Devices.CodeExchange do
   alias Kanban.AuditLog
   alias Kanban.Devices
   alias Kanban.Devices.AuthorizationCodes
+  alias Kanban.Devices.Clients
   alias Kanban.Devices.Device
   alias Kanban.Devices.Issuance
   alias Kanban.Devices.Pkce
@@ -143,14 +148,14 @@ defmodule Kanban.Devices.CodeExchange do
 
     with {:ok, device} <- Issuance.create_device(scope, device_attrs, now, sso),
          {:ok, issued} <- Issuance.issue_tokens(device, now, family_id) do
-      {:ok, {:signed_in, issued, code.user}}
+      {:ok, {:signed_in, issued, code.user, Clients.redirect_kind(code.redirect_uri)}}
     end
   end
 
   # The audit rows and the events are written only once the transaction
   # commits.
-  defp announce({:ok, {:signed_in, issued, user}}, opts) do
-    audit_signed_in(issued.device, user, opts)
+  defp announce({:ok, {:signed_in, issued, user, redirect_kind}}, opts) do
+    audit_signed_in(issued.device, user, redirect_kind, opts)
     UserNotifier.deliver_new_device_notice(user, issued.device.name)
     {:ok, issued}
   end
@@ -171,7 +176,7 @@ defmodule Kanban.Devices.CodeExchange do
   defp announce({:ok, :invalid_grant}, _opts), do: {:error, :invalid_grant}
   defp announce({:error, _reason} = error, _opts), do: error
 
-  defp audit_signed_in(device, user, opts) do
+  defp audit_signed_in(device, user, redirect_kind, opts) do
     AuditLog.event(:device_signed_in,
       user_id: user.id,
       organization_id: Devices.organization_id(user),
@@ -185,7 +190,11 @@ defmodule Kanban.Devices.CodeExchange do
     Kanban.Telemetry.emit(
       [:kanban, :device, :signed_in],
       %{count: 1},
-      %{platform: label(device.platform), device_class: label(device.device_class)}
+      %{
+        platform: label(device.platform),
+        device_class: label(device.device_class),
+        redirect_kind: redirect_kind
+      }
     )
   end
 

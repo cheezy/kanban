@@ -24,12 +24,17 @@ defmodule Kanban.Devices.ClientsTest do
     )
   end
 
-  test "only stride-ios and stride-android with the fixed redirect URI are valid" do
-    assert Clients.client_ids() == ["stride-ios", "stride-android"]
-    assert Clients.redirect_uri() == @redirect_uri
+  defp https_uri, do: KanbanWeb.Endpoint.url() <> "/oauth/callback"
 
-    assert Clients.valid?("stride-ios", @redirect_uri)
-    assert Clients.valid?("stride-android", @redirect_uri)
+  test "only stride-ios and stride-android with one of the two redirect URIs are valid" do
+    assert Clients.client_ids() == ["stride-ios", "stride-android"]
+    assert Clients.scheme_redirect_uri() == @redirect_uri
+    assert Clients.https_redirect_uri() == https_uri()
+    assert Clients.redirect_uris() == [https_uri(), @redirect_uri]
+
+    for client <- ["stride-ios", "stride-android"], uri <- [@redirect_uri, https_uri()] do
+      assert Clients.valid?(client, uri), inspect({client, uri})
+    end
 
     for client <- ["stride-web", "STRIDE-IOS", " stride-ios", "", nil, ["stride-ios"], 1] do
       refute Clients.valid_client?(client), inspect(client)
@@ -41,7 +46,6 @@ defmodule Kanban.Devices.ClientsTest do
           @redirect_uri <> "?x=1",
           "com.stridelikeaboss.app://oauth/callback",
           "COM.STRIDELIKEABOSS.APP:/oauth/callback",
-          "https://www.stridelikeaboss.com/oauth/callback",
           " " <> @redirect_uri,
           nil,
           [@redirect_uri]
@@ -51,9 +55,51 @@ defmodule Kanban.Devices.ClientsTest do
     end
   end
 
+  test "the HTTPS redirect URI is matched exactly, never by prefix, pattern or case" do
+    %URI{scheme: scheme, host: host, port: port} = URI.parse(https_uri())
+    origin = KanbanWeb.Endpoint.url()
+
+    for uri <- [
+          "https://evil.test/oauth/callback",
+          scheme <> "://" <> host <> ".evil.test:#{port}/oauth/callback",
+          scheme <> "://evil.test@" <> host <> ":#{port}/oauth/callback",
+          scheme <> "://" <> host <> ":1/oauth/callback",
+          origin <> "/oauth/callback/",
+          origin <> "//oauth/callback",
+          origin <> "/oauth/callback?x=1",
+          origin <> "/oauth/callback#x",
+          origin <> "/oauth/callbacks",
+          origin <> "/oauth/callback/../callback",
+          origin <> "/oauth/other",
+          origin <> "/OAUTH/CALLBACK",
+          origin <> "/oauth%2Fcallback",
+          origin <> "/oauth/callback%20",
+          String.upcase(origin) <> "/oauth/callback",
+          https_uri() <> "\n",
+          " " <> https_uri(),
+          https_uri() <> " "
+        ] do
+      refute Clients.valid_redirect_uri?(uri), inspect(uri)
+      assert Clients.redirect_kind(uri) == nil, inspect(uri)
+
+      assert %{"redirect_uri" => uri} |> params() |> Clients.validate_authorize_request() ==
+               {:error, :invalid_redirect_uri},
+             inspect(uri)
+    end
+  end
+
+  test "redirect_kind/1 names which of the two redirect URIs was used" do
+    assert Clients.redirect_kind(https_uri()) == "https"
+    assert Clients.redirect_kind(@redirect_uri) == "scheme"
+
+    for uri <- [nil, "", "https", "scheme", [@redirect_uri], %{}, 1] do
+      assert Clients.redirect_kind(uri) == nil, inspect(uri)
+    end
+  end
+
   test "redirect_scheme_source/0 is the redirect URI's scheme as a CSP source" do
     assert Clients.redirect_scheme_source() == "com.stridelikeaboss.app:"
-    assert String.starts_with?(Clients.redirect_uri(), Clients.redirect_scheme_source())
+    assert String.starts_with?(Clients.scheme_redirect_uri(), Clients.redirect_scheme_source())
   end
 
   test "device_classes/0 matches the device enum" do
@@ -72,6 +118,21 @@ defmodule Kanban.Devices.ClientsTest do
                device_name: "Pixel 9",
                device_class: "phone"
              }
+    end
+
+    test "accepts the claimed HTTPS redirect URI and keeps it on the request" do
+      assert {:ok, request} =
+               %{"redirect_uri" => https_uri()}
+               |> params()
+               |> Clients.validate_authorize_request()
+
+      assert request.redirect_uri == https_uri()
+      assert Clients.code_attrs(request).redirect_uri == https_uri()
+    end
+
+    test "still accepts the legacy private-use scheme" do
+      assert {:ok, %{redirect_uri: @redirect_uri}} =
+               Clients.validate_authorize_request(params())
     end
 
     test "accepts an absent response_type and a tablet" do
@@ -132,6 +193,38 @@ defmodule Kanban.Devices.ClientsTest do
       assert %{"device_name" => decomposed} |> params() |> Clients.validate_authorize_request() ==
                {:error, :invalid_device_name}
     end
+
+    test "refuses a missing, empty or nil redirect URI with invalid_redirect_uri" do
+      assert params() |> Map.delete("redirect_uri") |> Clients.validate_authorize_request() ==
+               {:error, :invalid_redirect_uri}
+
+      for empty <- ["", nil] do
+        assert %{"redirect_uri" => empty} |> params() |> Clients.validate_authorize_request() ==
+                 {:error, :invalid_redirect_uri},
+               inspect(empty)
+      end
+    end
+  end
+
+  # The contract is static, so it names the hosted URL (config/runtime.exs's
+  # default PHX_HOST) where the server builds the HTTPS URI from its own
+  # configured URL; this pins the two lists together on everything else.
+  test "the OpenAPI contract's redirect_uri enum lists the two redirect URIs" do
+    enum =
+      KanbanWeb.API.OpenApiSpec.path()
+      |> File.read!()
+      |> Jason.decode!()
+      |> get_in(["components", "schemas", "OAuthTokenRequest", "properties", "redirect_uri"])
+      |> Map.fetch!("enum")
+
+    callback_path = https_uri() |> URI.parse() |> Map.fetch!(:path)
+
+    assert enum == [
+             "https://www.stridelikeaboss.com" <> callback_path,
+             Clients.scheme_redirect_uri()
+           ]
+
+    assert length(enum) == length(Clients.redirect_uris())
   end
 
   describe "repeated_parameter?/1" do
@@ -193,17 +286,33 @@ defmodule Kanban.Devices.ClientsTest do
            }
   end
 
-  describe "callback_uri/1" do
-    test "appends the query to the fixed redirect URI in the order given" do
-      assert Clients.callback_uri(code: "sdac_x", state: "s") ==
-               @redirect_uri <> "?code=sdac_x&state=s"
+  describe "callback_uri/2" do
+    test "appends the query to the validated redirect URI in the order given" do
+      for redirect_uri <- [@redirect_uri, https_uri()] do
+        assert Clients.callback_uri(redirect_uri, code: "sdac_x", state: "s") ==
+                 redirect_uri <> "?code=sdac_x&state=s"
 
-      assert Clients.callback_uri(error: "access_denied", state: "s") ==
-               @redirect_uri <> "?error=access_denied&state=s"
+        assert Clients.callback_uri(redirect_uri, error: "access_denied", state: "s") ==
+                 redirect_uri <> "?error=access_denied&state=s"
+      end
+    end
+
+    test "builds the callback from the request's validated redirect URI" do
+      {:ok, request} =
+        %{"redirect_uri" => https_uri()} |> params() |> Clients.validate_authorize_request()
+
+      assert Clients.callback_uri(request.redirect_uri, code: "c", state: "s") ==
+               https_uri() <> "?code=c&state=s"
+    end
+
+    test "raises for any URI that is not one of the two" do
+      for uri <- ["https://evil.test/oauth/callback", https_uri() <> "/", "", nil] do
+        assert_raise ArgumentError, fn -> Clients.callback_uri(uri, code: "c", state: "s") end
+      end
     end
 
     test "percent-encodes per RFC 3986, so a space is %20 and a plus survives" do
-      uri = Clients.callback_uri(code: "c", state: "a b+c&d=e")
+      uri = Clients.callback_uri(@redirect_uri, code: "c", state: "a b+c&d=e")
 
       assert uri == @redirect_uri <> "?code=c&state=a%20b%2Bc%26d%3De"
       assert URI.decode_query(URI.parse(uri).query)["state"] == "a b+c&d=e"

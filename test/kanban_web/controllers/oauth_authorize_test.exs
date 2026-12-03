@@ -36,15 +36,16 @@ defmodule KanbanWeb.OAuthAuthorizeTest do
 
   defp code_count, do: Repo.aggregate(AuthorizationCode, :count)
 
-  defp callback_query(conn) do
+  # The claimed HTTPS redirect URI, from the endpoint's configured URL.
+  defp https_uri, do: KanbanWeb.Endpoint.url() <> "/oauth/callback"
+
+  defp callback_query(conn, redirect_uri \\ @redirect_uri) do
     location = redirected_to(conn)
-    uri = URI.parse(location)
+    [base, query] = String.split(location, "?", parts: 2)
 
-    assert uri.scheme == "com.stridelikeaboss.app"
-    assert uri.path == "/oauth/callback"
-    assert "#{uri.scheme}:#{uri.path}" == @redirect_uri
+    assert base == redirect_uri
 
-    URI.decode_query(uri.query)
+    URI.decode_query(query)
   end
 
   describe "GET /oauth/authorize, signed in" do
@@ -85,7 +86,7 @@ defmodule KanbanWeb.OAuthAuthorizeTest do
       conn = get(conn, authorize_path(valid_params()))
       [policy] = get_resp_header(conn, "content-security-policy")
 
-      assert policy =~ "form-action 'self' com.stridelikeaboss.app:;"
+      assert policy =~ "form-action 'self' #{https_uri()} com.stridelikeaboss.app:;"
       assert policy =~ "script-src 'self' 'nonce-#{conn.assigns.csp_nonce}'"
       assert policy =~ "frame-ancestors 'self'"
     end
@@ -185,6 +186,95 @@ defmodule KanbanWeb.OAuthAuthorizeTest do
 
       assert redirected_to(conn) =~ "state=a%20b%26c%3Dd%2Be%2F%3F%25"
       assert callback_query(conn)["state"] == state
+    end
+
+    test "Allow with the HTTPS redirect URI sends the browser there with a code and state", %{
+      conn: conn
+    } do
+      params = valid_params(%{"redirect_uri" => https_uri(), "decision" => "allow"})
+      conn = post(conn, ~p"/oauth/authorize", params)
+
+      assert redirected_to(conn) =~
+               ~r{\A#{Regex.escape(https_uri())}\?code=sdac_[^&]+&state=xyz\z}
+
+      query = callback_query(conn, https_uri())
+      assert query["state"] == "xyz"
+
+      stored =
+        Repo.get_by!(AuthorizationCode, code_hash: DeviceToken.hash_token(query["code"]))
+
+      assert stored.redirect_uri == https_uri()
+    end
+
+    test "Cancel with the HTTPS redirect URI sends the browser there with access_denied", %{
+      conn: conn
+    } do
+      params = valid_params(%{"redirect_uri" => https_uri(), "decision" => "cancel"})
+      conn = post(conn, ~p"/oauth/authorize", params)
+
+      assert callback_query(conn, https_uri()) == %{"error" => "access_denied", "state" => "xyz"}
+      assert code_count() == 0
+    end
+
+    test "the GET page carries the HTTPS redirect URI into the form unchanged", %{conn: conn} do
+      html =
+        conn
+        |> get(authorize_path(valid_params(%{"redirect_uri" => https_uri()})))
+        |> html_response(200)
+
+      form = html |> LazyHTML.from_document() |> LazyHTML.query("form#oauth-authorize-form")
+      selector = ~s(input[type="hidden"][name="redirect_uri"])
+      assert form |> LazyHTML.query(selector) |> LazyHTML.attribute("value") == [https_uri()]
+    end
+
+    test "a confirm POST whose hidden redirect URI was changed is refused", %{conn: conn} do
+      for uri <- [
+            "https://evil.test/oauth/callback",
+            https_uri() <> "/",
+            https_uri() <> "?x=1",
+            String.upcase(https_uri()),
+            String.replace(https_uri(), "/oauth/callback", "/oauth/other")
+          ],
+          decision <- ["allow", "cancel"] do
+        params = valid_params(%{"redirect_uri" => uri, "decision" => decision})
+        conn = post(conn, ~p"/oauth/authorize", params)
+
+        assert html_response(conn, 400) =~ "isn&#39;t valid", "#{uri} (#{decision})"
+        assert get_resp_header(conn, "location") == [], "#{uri} (#{decision})"
+      end
+
+      assert code_count() == 0
+    end
+
+    test "a Host header for another domain still gets the configured HTTPS redirect", %{
+      conn: conn
+    } do
+      other_host = %{conn | host: "evil.test"}
+
+      refused =
+        post(
+          other_host,
+          ~p"/oauth/authorize",
+          valid_params(%{
+            "redirect_uri" => "https://evil.test/oauth/callback",
+            "decision" => "allow"
+          })
+        )
+
+      assert html_response(refused, 400) =~ "isn&#39;t valid"
+      assert code_count() == 0
+
+      allowed =
+        post(
+          other_host,
+          ~p"/oauth/authorize",
+          valid_params(%{"redirect_uri" => https_uri(), "decision" => "allow"})
+        )
+
+      assert %{"code" => "sdac_" <> _rest} = callback_query(allowed, https_uri())
+      refute redirected_to(allowed) =~ "evil.test"
+      [policy] = get_resp_header(allowed, "content-security-policy")
+      refute policy =~ "evil.test"
     end
 
     test "Cancel redirects with error=access_denied and no code", %{conn: conn} do
