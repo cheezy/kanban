@@ -834,6 +834,45 @@ defmodule Kanban.ProgramsTest do
       assert [%{estimated_completion_date: nil}] = read.()
       assert program_query_count(read, "EXTRACT(EPOCH") == 1
     end
+
+    test "a program whose only history is on the window edge day shows an estimate", ctx do
+      # D488: at 10:00Z the forecast sample starts at midnight UTC on
+      # 2026-04-08. The member's only completion, at 00:30Z that day, counts
+      # toward the stored rows, so the lead-time fallback beside their
+      # p85-less rows must count it too, on the summary and the member row.
+      now = ~U[2026-07-07 10:00:00Z]
+      assert {~D[2026-04-08], _} = Kanban.Forecasts.Compute.window(now)
+
+      program = program_fixture(ctx.user)
+      target = estimable_member(ctx.user, program, ctx.column, 1)
+      beyond = %{outcome: "beyond_horizon", p50_date: Date.add(@forecast_today, 30)}
+      program_forecast_fixture(program, nil, beyond)
+      target_forecast_fixture(target, nil, beyond)
+
+      completed_on_edge_day(ctx.column)
+      expected = Kanban.Targets.Estimation.estimated_completion_date([2 * 86_400], 1, now)
+      assert expected != nil
+
+      assert [%{estimated_completion_date: ^expected}] =
+               Programs.list_programs_with_status(ctx.scope, now)
+
+      assert %{
+               summary: %{estimated_completion_date: ^expected},
+               targets: [%{estimated_completion_date: ^expected}]
+             } = Programs.get_program_progress(ctx.scope, program, now)
+    end
+
+    # A completed task finished at 00:30Z on 2026-04-08 with a 2-day lead.
+    defp completed_on_edge_day(column) do
+      column
+      |> task_fixture()
+      |> Ecto.Changeset.change(
+        status: :completed,
+        completed_at: ~U[2026-04-08 00:30:00Z],
+        inserted_at: ~N[2026-04-06 00:30:00]
+      )
+      |> Repo.update!()
+    end
   end
 
   # Counts the Repo queries whose SQL contains `fragment` while `fun` runs.

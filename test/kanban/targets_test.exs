@@ -1034,16 +1034,16 @@ defmodule Kanban.TargetsTest do
 
     test "the window is measured from the injected now when now is in a non-UTC zone",
          %{scope: scope, user: user, column: column} do
-      # 00:30 local on Kiritimati (UTC+14) is 10:30 UTC the previous day, so
-      # the true cutoff is 2026-04-07 10:30Z. A window that used now's local
-      # wall clock as if it were UTC would start at 2026-04-07 00:30Z and
-      # wrongly admit the 05:00Z completion below.
+      # 00:30 local on Kiritimati (UTC+14) is 10:30 UTC on 2026-07-06, so the
+      # UTC day is the 6th and the window starts at midnight UTC on
+      # 2026-04-07, the first day of the forecast sample (D488). A window
+      # that read now's local date as if it were UTC would start a day later
+      # at 2026-04-08 00:00Z and wrongly drop the 05:00Z completion below.
       now = DateTime.new!(~D[2026-07-07], ~T[00:30:00], "Pacific/Kiritimati")
-      cutoff = ~U[2026-04-07 10:30:00Z]
-      assert DateTime.shift_zone!(now, "Etc/UTC") == DateTime.add(cutoff, 90, :day)
+      assert {~D[2026-04-07], _} = Kanban.Forecasts.Compute.window(now)
 
-      completed_at(column, ~U[2026-04-07 05:00:00Z], 2 * 86_400)
-      completed_at(column, cutoff, 3 * 86_400)
+      completed_at(column, ~U[2026-04-06 23:59:59Z], 2 * 86_400)
+      completed_at(column, ~U[2026-04-07 05:00:00Z], 3 * 86_400)
 
       target_with_remaining(scope, column, user, 1)
 
@@ -2403,6 +2403,51 @@ defmodule Kanban.TargetsTest do
                Targets.list_targets_with_status(scope, @estimate_now)
 
       assert estimate == Date.add(@estimate_today, 4)
+    end
+
+    test "a completion between the forecast and lead-time window starts still yields a lead-time estimate",
+         %{scope: scope, user: user, column: column} do
+      # D488: at 10:00Z the forecast sample starts at midnight UTC on
+      # 2026-04-08, the first of the 90 complete UTC days ending yesterday.
+      # A completion at 00:30Z that day counts toward the stored forecast, so
+      # the lead-time fallback beside its p85-less row must count it too —
+      # the old now-minus-90-days start (10:00Z) dropped it and left a blank.
+      now = ~U[2026-07-07 10:00:00Z]
+      assert {~D[2026-04-08], ~D[2026-07-06]} = Kanban.Forecasts.Compute.window(now)
+
+      # History the day before the window counts in neither sample.
+      completed_at(column, ~U[2026-04-07 23:59:59Z], 9 * 86_400)
+      target = target_with_remaining(scope, column, user, 1)
+
+      target_forecast_fixture(target, nil, %{
+        outcome: "beyond_horizon",
+        p50_date: Date.add(@estimate_today, 30)
+      })
+
+      assert [%{estimated_completion_date: nil}] = Targets.list_targets_with_status(scope, now)
+
+      completed_at(column, ~U[2026-04-08 00:30:00Z], 2 * 86_400)
+      expected = Kanban.Targets.Estimation.estimated_completion_date([2 * 86_400], 1, now)
+      assert expected != nil
+
+      assert [%{estimated_completion_date: ^expected}] =
+               Targets.list_targets_with_status(scope, now)
+
+      assert [%{estimated_completion_date: ^expected}] =
+               Targets.list_targets_with_status_and_goals(scope, now)
+
+      assert %{summary: %{estimated_completion_date: ^expected}} =
+               Targets.get_target_progress(scope, target, now)
+
+      # A completion just after now minus 90 days was always in the sample
+      # and stays in it: the aligned start is earlier, never later.
+      completed_at(column, ~U[2026-04-08 10:00:01Z], 4 * 86_400)
+
+      both =
+        Kanban.Targets.Estimation.estimated_completion_date([2 * 86_400, 4 * 86_400], 1, now)
+
+      refute both == expected
+      assert [%{estimated_completion_date: ^both}] = Targets.list_targets_with_status(scope, now)
     end
 
     test "a stored p85 date before yesterday is stale and falls back to the lead-time estimate",

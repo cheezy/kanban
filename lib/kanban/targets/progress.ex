@@ -74,7 +74,8 @@ defmodule Kanban.Targets.Progress do
 
   The estimate itself is `Kanban.Targets.Estimation` math over the sample
   `Kanban.Targets.Queries.list_completed_lead_times_by_board/2` fetches — the
-  lead times of work completed in the last 90 days before `now`. It is gated
+  lead times of work completed on or after the first day of the forecast
+  sample window (`Kanban.Forecasts.Compute.window/1`). It is gated
   here BEFORE the sample query fires: a target whose every member goal is
   complete, or a remaining count of `0`, yields `nil` with no query. The
   remaining count is `total - completed` from the same D124-credited
@@ -118,13 +119,15 @@ defmodule Kanban.Targets.Progress do
   from ids read off scope-filtered member goals, so batching never widens the
   viewer's board scope.
 
-  The sample is a **trailing 90-day window** (`@lead_time_window_days`), not
-  the whole history (W2977): `batched_lead_times/2` derives `since` as 90 days
-  before the injected `now`, shifted to UTC and truncated to the whole second
-  to match the `:utc_datetime` column (so a sub-second `now` reaches back up
-  to one second further), in one place, so no clock
-  is read and the query stays a range scan on `(column_id, completed_at)`
-  however long a board has run. A board whose only completed work is older
+  The sample is a **trailing 90-day window**, not the whole history (W2977):
+  `batched_lead_times/2` derives `since` as midnight UTC on the first day of
+  the stored forecast's throughput sample (`Kanban.Forecasts.Compute.window/1`,
+  the 90 complete UTC days ending yesterday), in one place, so no clock is
+  read and the query stays a range scan on `(column_id, completed_at)`
+  however long a board has run. Starting on the same UTC day as the forecast
+  sample matters (D488): a subject whose only completion falls early on that
+  edge day gets a stored forecast with no p85 date, and its lead-time fallback
+  must see that same completion rather than come back blank. A board whose only completed work is older
   than the window contributes no sample, so a target paced only by it has a
   `nil` estimate — the same "nothing to learn from" outcome as a board with no
   history at all.
@@ -158,6 +161,7 @@ defmodule Kanban.Targets.Progress do
   """
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Forecasts.Compute
   alias Kanban.Programs.Program
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
@@ -168,10 +172,6 @@ defmodule Kanban.Targets.Progress do
   alias Kanban.Tasks
   alias Kanban.Tasks.GoalCounts
   alias Kanban.Tasks.Task
-
-  # The trailing window of completions the lead-time sample covers (W2977).
-  # The window size is the contract: tests move fixtures into it, never widen it.
-  @lead_time_window_days 90
 
   @typedoc "A fetched subject tagged with its remaining count to pace (see `pace/1`)."
   @type paced :: {struct(), [Status.goal_progress()], [Task.t()], pos_integer() | nil}
@@ -482,9 +482,10 @@ defmodule Kanban.Targets.Progress do
   paced tuple that still has work to pace; none when nothing is estimable.
   The ids come only from scope-filtered goals, so it never widens the scope.
 
-  The sample covers only work completed in the #{@lead_time_window_days} days
-  before `now`; `since` is derived here and nowhere else, from the injected
-  `now` shifted to UTC, so no clock is read.
+  The sample covers only work completed from midnight UTC on the first day of
+  the forecast sample window (`Kanban.Forecasts.Compute.window/1`) onward;
+  `since` is derived here and nowhere else, from the injected `now`, so no
+  clock is read.
   """
   @spec batched_lead_times([paced()], DateTime.t()) :: %{pos_integer() => [number()]}
   def batched_lead_times(paced, %DateTime{} = now) do
@@ -497,15 +498,13 @@ defmodule Kanban.Targets.Progress do
     |> Queries.list_completed_lead_times_by_board(lead_time_window_start(now))
   end
 
-  # The inclusive lower bound of the lead-time sample: exactly
-  # @lead_time_window_days before `now`. `now` is zoned (Kanban.Timezone), and
-  # completed_at is a :utc_datetime column, so shift to UTC before pinning and
-  # drop sub-second precision the column cannot hold.
+  # The inclusive lower bound of the lead-time sample: midnight UTC on the
+  # first day of the forecast's throughput sample (D488), so the two samples
+  # agree on which history counts. Compute.window/1 shifts the zoned `now`
+  # (Kanban.Timezone) to UTC itself, and midnight is already a whole second.
   defp lead_time_window_start(now) do
-    now
-    |> DateTime.shift_zone!("Etc/UTC")
-    |> DateTime.add(-@lead_time_window_days, :day)
-    |> DateTime.truncate(:second)
+    {from, _to} = Compute.window(now)
+    DateTime.new!(from, ~T[00:00:00], "Etc/UTC")
   end
 
   # One target's estimate, paced ONLY by the boards backing its own member goals

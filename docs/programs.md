@@ -53,12 +53,15 @@ if they were one big target:
   goals or targets.
 - **The estimate** is the remaining child tasks across all member targets,
   times the median time a task takes from creation to completion on the boards
-  behind those goals, counting only tasks completed in the last 90 days. It is
+  behind those goals, counting only tasks completed since midnight UTC on the
+  first of the 90 complete UTC days ending yesterday, the same days the stored
+  throughput forecast samples, so a stored forecast and this fallback always
+  count the same history. It is
   shown as a calendar day. It is not the latest
   member target's own estimate, and two targets that each look fine can pool
   into an estimate later than either.
 - There is **no estimate** when every goal is complete, when nothing is left
-  to do, or when those boards have no tasks completed in the last 90 days to
+  to do, or when those boards have no tasks completed in that window to
   learn from.
 - When a stored throughput forecast exists, the estimate is instead the
   stored program forecast's 85th-percentile (p85) date, and each member

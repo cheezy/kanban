@@ -471,7 +471,9 @@ defmodule Kanban.Targets do
     * `:estimated_completion_date` — the calendar day the projection lands on
       when `now` is advanced by remaining tasks × the 50th percentile (median)
       lead time of the non-goal tasks completed on the member goals' boards
-      in the 90 days before `now` (`Kanban.Targets.Estimation`, W2977). Because the anchor is
+      since midnight UTC on the first day of the forecast sample window
+      (`Kanban.Forecasts.Compute.window/1`, D488) (`Kanban.Targets.Estimation`,
+      W2977). Because the anchor is
       an instant rather than a bare date, work that fits inside the rest of the
       local day estimates *today* (D212). `nil` when every
       member goal is complete, nothing remains, or no task on those boards

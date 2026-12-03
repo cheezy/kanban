@@ -156,7 +156,13 @@ next recompute, is shown as today (UTC), so the first sweep after midnight
 does not fall back and notify a slip that the recompute takes back an hour
 later. A `beyond_horizon` row whose p85 fell past the simulation
 horizon stores no p85 date, so it shows the lead-time estimate too; one where
-only p95 fell past keeps its p85 date and shows it.
+only p95 fell past keeps its p85 date and shows it. The lead-time sample
+starts at midnight UTC on the first day of the throughput sample for the
+reading UTC day, so for a row computed that day any completion that fed it
+also feeds the fallback, and a row with no p85 date does not fall back to a
+blank estimate when history exists. A row computed the day before sampled one
+earlier day, so until its next recompute a subject whose only completion is
+on that earlier day can still show no estimate.
 
 On the web that date appears with no new element: the "Est." date on the
 targets and programs strip cards on the boards page, the estimate on the
