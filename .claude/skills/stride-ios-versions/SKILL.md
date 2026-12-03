@@ -1,6 +1,6 @@
 ---
 name: stride-ios-versions
-description: Use with stride-ios when a Stride iOS change touches UI tests, accessibility audits or anything that differs between Xcode and iOS versions: CI's pinned Xcode 26.6 and iOS 26.5 against this Mac's Xcode 27.2, and the iOS 26 and 27 quirks earlier tasks hit and how each was handled.
+description: Use with stride-ios when a Stride iOS change touches UI tests, accessibility audits or anything that differs between Xcode and iOS versions: CI's Xcode 27.2 and its nightly iOS 26.5 job against this Mac's Xcode 27.2, and the iOS 26 and 27 quirks earlier tasks hit and how each was handled.
 ---
 
 # Stride iOS: versions
@@ -12,17 +12,18 @@ the checklist; the stories behind each line are in the reference files below.
 ## Before you write
 
 **CI and Xcode**
-- Say in the completion notes that CI's Xcode 26.6 and iOS 26.5 were not run locally (2026-11-28).
-- Leave iOS 26 to CI; run the 26.4 simulators only to reproduce a CI failure (leaner plan, 2026-11-28).
+- Say in the completion notes that CI was not run (no push) and that iOS 26 was left to its nightly iOS 26.5 job (W3015).
+- Expect CI to run Xcode 27.2 on the `xcode-27` image, the UI tests on `UI_TEST_WORKERS` simulator clones (shard 0's `SmokeUITests` on one), and one nightly iPhone job on Xcode 26.6 and iOS 26.5 (W3015).
+- Leave iOS 26 to CI; run the 26.4 simulators only to reproduce a failure in the nightly iOS 26 job (leaner plan, 2026-11-28, W3015).
 - Run the iOS 17.5 and 18.6 iPhones when a change adds an `#available` branch or an API newer than iOS 17 (W2797).
-- Treat a nightly audit failure that does not reproduce here as a difference of CI's Xcode: record it in this skill and never add a test retry (2026-11-30).
+- When a nightly audit failure does not reproduce here, suspect the runner's load or the parallel clones first, then the image, since CI runs this Mac's Xcode 27.2: record it in this skill and never add a test retry (2026-11-30, W3015).
 - When a full-suite shard's tests near 60 minutes, raise `UI_TEST_SHARDS` in `ios.yml`'s `env` block, not the 120-minute job limit (2026-11-30).
-- After a cancelled run, run the suites it never reached on the 26.4 simulators (2026-11-30).
+- After a cancelled run, run the suites it never reached on the 27.2 simulators, and on 26.4 only for the iOS 26 job (2026-11-30, W3015).
 - Treat a job "cancelled" with no runner and no steps as a runner shortage: `ios-rerun.yml` reruns it once; never rerun a job that started (2026-11-30).
 - Read the run's `headSha` (`gh run view <id> --json headSha`) before you debug a CI failure (W2816).
 - Locally, pass the approved simulator's UDID, not `prepare_simulator.sh`, which takes the first simulator of that name (2026-11-30).
 - Do not read an audit handler's trace with no queries as an unexpected `auditType`; read the filters the test passed at that commit (2026-11-30).
-- After a CI audit failure, run every suite that reaches the same screens on the 26.4 iPad in one run before pushing (2026-11-29).
+- After a CI audit failure, run every suite that reaches the same screens on the 27.2 iPad in one run before pushing; CI no longer audits on iOS 26 (2026-11-29, W3015).
 - Never name a test's local after a function the same test calls inside `#require` or `#expect`: Xcode 26.6 refuses it (W2802).
 - Mark a `static let` in a `@MainActor` suite `nonisolated` when a `@Sendable` closure reads it (W2802).
 - Install iOS 17 and 18 runtimes from Settings › Components, not `xcodebuild -downloadPlatform`; the iPhone 15 is the newest for iOS 17.5 (W2797).
@@ -115,7 +116,7 @@ the checklist; the stories behind each line are in the reference files below.
 
 ## References
 
-- [references/ci.md](references/ci.md): read when CI fails, when you change `ios.yml`, or when Xcode 26.6 and 27.2 disagree.
+- [references/ci.md](references/ci.md): read when CI fails, when you change `ios.yml`, or when the nightly iOS 26 job and 27.2 disagree.
 - [references/ios-17-and-18.md](references/ios-17-and-18.md): read when you run or fix the iOS 17.5 and 18.6 simulators, or the iPad audits W2803 and W2804 filtered.
 - [references/audits-scrolling.md](references/audits-scrolling.md): read when an audit runs on a scrolled or long screen, or times out (-56).
 - [references/audits-contrast.md](references/audits-contrast.md): read when a contrast audit fails, or when you add a pinned bar or a sheet.

@@ -1,12 +1,20 @@
 # Stride iOS versions: CI and Xcode
 
-CI's pinned Xcode 26.6 and iOS 26.5 against this Mac's Xcode 27.2: the gate and nightly suites, shards, failed runs and the Swift differences between the two Xcodes.
+CI's Xcode 27.2, and its nightly Xcode 26.6 and iOS 26.5 job, against this Mac's Xcode 27.2: the gate and nightly suites, shards, failed runs and the Swift differences between the two Xcodes.
 
 ## Versions
 
-- CI (`.github/workflows/ios.yml`) pins Xcode 26.6 and iOS 26.5; this Mac has
-  Xcode 27.2 and runtimes 27.2, 26.4, 18.6 and 17.5. Say in the completion
-  notes that CI's Xcode and iOS 26 were not run locally. Under the leaner test
+- Since W3015 (2026-12-02) CI (`.github/workflows/ios.yml`) runs Xcode 27.2
+  and iOS 27.2 on the `xcode-27` image, as this Mac does, and the nightly
+  suite adds one iPhone 17 job on Xcode 26.6 and iOS 26.5 (`macos-26`) that
+  runs the gate's tests; until then CI ran Xcode 26.6 and iOS 26.5 alone,
+  which the lessons below come from. This Mac has Xcode 27.2 and runtimes
+  27.2, 26.4, 18.6 and 17.5. Each full-suite shard from 1 up runs the UI
+  tests on `UI_TEST_WORKERS` (2) simulator clones at once; shard 0
+  (`SmokeUITests` alone, in the gate and the iOS 26 job) runs on one. Xcode 27.2 also installs a
+  27.2 runtime for the iPhone Duo alone (`iOS-27-2-iPhone19-4`), so
+  `prepare_simulator.sh` takes only a runtime that lists the device type.
+  Say in the completion notes that CI was not run. Under the leaner test
   plan (the user's choice, 2026-11-28) iOS 26 is left to CI; run the 26.4
   simulators only to reproduce a CI failure. Run the iOS 17.5 and 18.6
   iPhones when a change adds an `#available` branch or an API newer than iOS 17.
@@ -17,18 +25,22 @@ CI's pinned Xcode 26.6 and iOS 26.5 against this Mac's Xcode 27.2: the gate and 
   line names the commit, Xcode and simulator (docs/ios-ci.md). CI's Xcode
   26.6 failed Dynamic Type audits and timed out on screens that this Mac's
   iOS 26.5 iPad passed even under full CPU load (the runs are under "CI run
-  history" in docs/ios-ci.md). So a nightly audit failure that does not
-  reproduce here is a difference of CI's Xcode: record it here, never add a
-  test retry for it.
+  history" in docs/ios-ci.md). Since W3015 the audited suites run on CI's
+  Xcode 27.2, the Xcode this Mac runs, so a nightly audit failure that does
+  not reproduce here points first at the runner: its load, or the two
+  simulator clones running at once; only then at a difference of the image.
+  Record it here, and never add a test retry for it.
 - In the `full` suite CI splits the XCUITests into `UI_TEST_SHARDS` (3) jobs
-  per device, six macOS jobs in all, and each job may run 120 minutes.
+  per device, plus the iPhone 17 iOS 26 job, seven macOS jobs in all, and
+  each job may run 120 minutes.
   `mobile/ios/scripts/ui_test_shard.sh`
   deals the `*UITests.swift` suites out by their number of tests; a CI log
   sums each suite's seconds with `Test Case '-[StrideUITests.<Suite> ...]'
   passed (n seconds)`. When a shard's tests near 60 minutes, raise the count in the
   `env` block; the project job builds the matrix's shard list from it, and
-  `repository_layout_test.exs` fails when a suite runs in no shard. A cancelled run hides the
-  suites it never reached, so after one, run those on the 26.4 simulators too.
+  `app_workflows_test.exs` fails when a suite runs in no shard. A cancelled run hides the
+  suites it never reached, so after one, run those on the 27.2 simulators too
+  (the 26.4 ones only for the iOS 26 job's suites).
 - A failed CI run need not be a defect in the app (docs/ios-ci.md has the
   run that failed three ways at once):
   - A job that ended "cancelled" with no runner and no steps ("The job was
@@ -75,8 +87,9 @@ CI's pinned Xcode 26.6 and iOS 26.5 against this Mac's Xcode 27.2: the gate and 
     status pill. `isOnStatusTextMisjudgedOnIOS26` ignores those nine, by
     identifier (or inside `targets-tile`), on iOS 26 only, in `GoalUITests`,
     `AgentsUITests`, `TargetUITests` and `ShellUITests`. So after a CI audit
-    failure, run every suite that reaches the same screens on the 26.4 iPad
-    in one run before pushing: the 26.4 iPad failed elements that CI had
+    failure, run every suite that reaches the same screens on the iPad of
+    the failed job's iOS (27.2 since W3015; CI's audits no longer run on
+    iOS 26) in one run before pushing. Back then: the 26.4 iPad failed elements that CI had
     passed or not reached. Every failure's
     `AUDIT-ISSUE` line named the element, so no xcresult was needed; an
     element with no identifier (`id=-`) gets one first, on the `Text`

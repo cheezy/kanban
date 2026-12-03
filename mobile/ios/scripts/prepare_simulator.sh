@@ -24,15 +24,19 @@ fi
 device="$1"
 os="$2"
 
-# The identifier of the available iOS runtime with this version, or nothing.
-# A patch release counts: the 26.4 runtime's version is "26.4.1". The newest
-# build of that version comes first.
+# The identifier of the available iOS runtime with this version that can run
+# the device, or nothing. A patch release counts: the 26.4 runtime's version
+# is "26.4.1". The newest build of that version comes first. Xcode 27.2 also
+# installs a 27.2 runtime for the iPhone Duo alone (iOS-27-2-iPhone19-4), whose
+# build sorts after the main one, so a runtime counts only when it lists the
+# device type (W3015).
 runtime_id() {
   xcrun simctl list runtimes --json |
-    jq -r --arg os "$os" '
+    jq -r --arg os "$os" --arg name "$device" '
       [.runtimes[]
         | select(.platform == "iOS" and .isAvailable)
-        | select(.version == $os or (.version | startswith($os + ".")))]
+        | select(.version == $os or (.version | startswith($os + ".")))
+        | select(any(.supportedDeviceTypes[]?; .name == $name))]
       | sort_by(.buildversion) | last | .identifier // empty'
 }
 
@@ -47,7 +51,7 @@ for _ in $(seq 1 12); do
 done
 
 if [ -z "$runtime" ]; then
-  echo "No iOS $os simulator runtime is installed. Installed runtimes:" >&2
+  echo "No iOS $os simulator runtime that runs \"$device\" is installed. Installed runtimes:" >&2
   xcrun simctl list runtimes >&2
   exit 69
 fi

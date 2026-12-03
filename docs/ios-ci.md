@@ -23,7 +23,7 @@ tests are therefore split by what gives the same answer everywhere:
 |---|---|---|---|
 | `ios.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build for iPhone and iPad, Swift Testing, the drawing suites and `SmokeUITests` | the pull request |
 | `mix ios.test` | each Stride task, before its completion; the whole scheme once before a TestFlight build | the task's changed suites on an iPhone on this Mac, with the audits off unless `--audits` is given (W3012) | the task's completion, by the agent's own run |
-| `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device | nothing: a red run is a report to look into |
+| `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device, plus the gate's tests on an iOS 26.5 iPhone | nothing: a red run is a report to look into |
 
 [SmokeUITests](../mobile/ios/StrideUITests/SmokeUITests.swift) signs in with
 the stub sign-in, opens each tab and checks an element only that tab's content
@@ -75,15 +75,22 @@ there), and by hand:
 gh workflow run ios.yml --ref <branch> -f suite=gate
 ```
 
-Its `env` block pins the runner image, Xcode 26.6, the iOS 26.5 simulator
-runtime and XcodeGen.
+Its `env` block pins Xcode 27.2, the iOS 27.2 simulator runtime, the Xcode
+26.6 and iOS 26.5 of the nightly iOS 26 job, XcodeGen and the shard and worker
+counts. The runner images are named in the test job's `runs-on`, which cannot
+read the `env` block: GitHub's `xcode-27` image, and `macos-26` for the iOS 26
+job. Since W3015 (2026-12-02) CI runs the Xcode this Mac runs, so the nightly
+audits judge as a task's `--audits` run does and serve as the audit sweep
+before a TestFlight build; until then CI ran Xcode 26.6 and iOS 26.5 alone.
 
 The `project` job picks the suite: `full` for the schedule or a manual run
 with suite `full`, `gate` otherwise. It hands the test job its shard list,
 `[0]` for the gate and `[1, ..., UI_TEST_SHARDS]` for the full suite, built
 from `UI_TEST_SHARDS` so the two cannot differ. The gate runs two macOS jobs,
 an iPhone 17 and an iPad (A16); the full suite runs `UI_TEST_SHARDS` (3) jobs
-per device. Each job:
+per device, plus one iPhone 17 job on iOS 26.5 (the `ios26` include the
+project job hands the matrix), which runs the gate's tests so iOS 26 is still
+tested. Each job:
 
 1. Generates `Stride.xcodeproj` from `project.yml`.
 2. Prepares its simulator with
@@ -95,7 +102,12 @@ per device. Each job:
    The gate then runs `SmokeUITests`; a full-suite shard runs its share of
    `StrideUITests`, which
    [ui_test_shard.sh](../mobile/ios/scripts/ui_test_shard.sh) deals out by
-   suite.
+   suite. The UI tests run on `UI_TEST_WORKERS` (2) clones of the simulator
+   at once (`-parallel-testing-worker-count`), as `mix ios.test` does on a
+   Mac: the scheme marks `StrideUITests` parallelizable, so each test class
+   goes to the next free clone rather than one class after another. Shard 0,
+   which runs `SmokeUITests` alone in the gate and in the iOS 26 job, runs on
+   one simulator, since its one class would leave a second clone idle.
 
 Each job may run 120 minutes. In run 46522128038 (2026-11-30) an iPad job
 spent 14 to 27 minutes preparing its simulator and building, and one shard's
@@ -110,6 +122,10 @@ simulator of that name on that iOS version, creates one when the runner has
 none, boots it, and prints its UDID as the last line of standard output.
 
 - A patch release counts: asked for 26.5, it takes a 26.5.1 runtime.
+- It takes only a runtime that lists the device type. Xcode 27.2 also
+  installs a 27.2 runtime for the iPhone Duo alone
+  (`iOS-27-2-iPhone19-4`), whose build sorts after the main one; before W3015
+  the script picked it for an iPhone 17 and could not create the simulator.
 - It asks CoreSimulator for the runtime for up to a minute, since a runner can
   still be loading its runtimes when the job starts.
 - It exits 64 on bad arguments and 69 when Xcode has no such runtime or device
@@ -167,15 +183,18 @@ it.
 3. A failure in the gate is a build, unit, drawing or smoke failure, which
    reproduces here: fix it before merging. A failure only in the nightly full
    suite is a report. Reproduce it here, and when it does not reproduce on
-   this Mac's simulators, it is a difference of CI's Xcode, not a defect of
-   the change; record it in the `stride-ios-versions` skill.
-4. Reproduce it on this Mac's iOS 26.4 simulators. The iPad (A16) and iPhone 17
-   on 26.4 are the closest to CI's 26.5. Check which commit the run built
-   (`headSha`) first: a later commit may already change the failing test.
-5. A cancelled run hides the suites it never reached, so run those on the 26.4
+   this Mac's simulators, look first at the runner (its load, or the two
+   simulator clones running at once), then at the image; it is not a defect
+   of the change. Record it in the `stride-ios-versions` skill.
+4. Reproduce it on this Mac's iOS 27.2 iPhone 17 and iPad (A16), which run the
+   same Xcode and iOS as CI's jobs since W3015. Only a failure in the job named
+   "..., iOS 26" goes to the 26.4 simulators, the closest to its 26.5. Check
+   which commit the run built (`headSha`) first: a later commit may already
+   change the failing test.
+5. A cancelled run hides the suites it never reached, so run those on the 27.2
    simulators too.
 
-`repository_layout_test.exs` checks both workflows: the two suites and the
+`test/kanban/app_workflows_test.exs` checks both workflows: the two suites and the
 schedule, the shard matrix, that `SmokeUITests` audits nothing, the simulator
 step and the UDID destinations, the script's argument checks, and the rerun
 conditions.
@@ -185,6 +204,15 @@ conditions.
 Runs of `ios.yml` that taught the iOS app something, newest first. The rules
 they led to are in the [stride-ios-versions skill](../.claude/skills/stride-ios-versions/SKILL.md),
 and their lessons in its [CI reference](../.claude/skills/stride-ios-versions/references/ci.md).
+
+### W3015: CI moves to Xcode 27.2 and runs the UI tests in parallel (2026-12-02)
+
+Not a run but a change made after the runs below: both suites moved to the
+`xcode-27` image with Xcode 27.2 and iOS 27.2, the full suite kept one iPhone
+job on Xcode 26.6 and iOS 26.5, each job runs its UI tests on
+`UI_TEST_WORKERS` simulator clones, and `prepare_simulator.sh` skips the
+iPhone Duo's own runtime. The first run on the new image has still to show
+that it has `/Applications/Xcode_27.2.app` and room for two clones.
 
 ### Run 46543489767: audits on CI's Xcode (2026-11-30)
 

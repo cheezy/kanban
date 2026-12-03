@@ -24,6 +24,7 @@ cd "$(dirname "$0")/.." || exit 1
 # when a test reads them and is not listed.
 guards=(
   test/kanban/mobile
+  test/kanban/app_workflows_test.exs
   test/kanban/claude_skill_gate_test.exs
   test/kanban/docs_relative_links_test.exs
   test/kanban/ios_hook_scripts_test.exs

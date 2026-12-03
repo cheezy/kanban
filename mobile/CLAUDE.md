@@ -42,7 +42,8 @@ app, `shared/` or the API contract (`priv/openapi/`) changes, so a contract
 change runs both. Each workflow pins its toolchain at the top of the file.
 `ios.yml` gates a pull request on the build, the unit, drawing and smoke
 tests, with no accessibility audit, and runs every audited UI suite nightly
-without blocking anything; a task runs its changed suites, and the whole
+without blocking anything, on Xcode 27.2 with one iOS 26.5 job and with the
+UI tests on parallel simulator clones; a task runs its changed suites, and the whole
 scheme runs once before a TestFlight build, with its audits when run with
 `mix ios.test --audits`.
 [ios-rerun.yml](../.github/workflows/ios-rerun.yml) reruns an `ios.yml` run

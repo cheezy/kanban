@@ -44,7 +44,7 @@ Use exactly one class per job:
 - `nightly_only`: a failure in the nightly full suite (event `schedule` or the
   full-suite job) that the gate does not run; advisory, not a red pipeline.
 - `version_difference`: the failure matches a lesson in `stride-ios-versions`
-  about Xcode 26.6 and iOS 26.5 in CI against Xcode 27.2 here. Name the lesson.
+  about the nightly iOS 26 job (Xcode 26.6, iOS 26.5) or CI's Xcode 27.2 runners against Xcode 27.2 here. Name the lesson.
 
 ## 4. Return one JSON block
 

@@ -8,18 +8,25 @@ name: iOS CI
 #   gate  A push or pull request. One job per device builds the app and runs
 #         what gives the same answer on every Xcode: Swift Testing, the
 #         drawing tests and SmokeUITests, which signs in and opens each tab
-#         with no accessibility audit. The audits judge differently between
-#         CI's Xcode and this repository's Macs, so they are not a gate here.
+#         with no accessibility audit. The audits judged differently on
+#         Xcode 26, which an iOS 26 job still runs, so they are not a gate.
 #   full  The nightly schedule, or a manual run with suite "full". Every UI
 #         suite with every audit (TEST_RUNNER_STRIDE_AUDITS=1), split into
-#         UI_TEST_SHARDS jobs per device. It blocks nothing: a failure is
-#         reported as a red run to look into.
+#         UI_TEST_SHARDS jobs per device, plus one job that runs the gate's
+#         tests on iOS 26 (see the env block). It blocks nothing: a failure
+#         is reported as a red run to look into.
 #
-# The full UI suite gates each change on the Mac that makes it: mix ios.test
-# runs it before the Stride after_doing hook, which checks the record line
-# (commit, Xcode, simulator, audits, counts) that the task's completion
-# carries. That run leaves the audits off unless asked (--audits); this
-# nightly suite runs them all.
+# The gate and the full suite run on GitHub's xcode-27 image with Xcode 27.2
+# and iOS 27.2, the same as this repository's Macs, so the nightly audits
+# judge as a Mac does and serve as the audit sweep before a TestFlight build.
+# A Stride task runs only its changed suites with mix ios.test, which leaves
+# the audits off unless asked (--audits); the whole scheme runs once before a
+# TestFlight build.
+#
+# The UI tests run on UI_TEST_WORKERS clones of the simulator in each job, as
+# mix ios.test does on a Mac, rather than one test class after another, except
+# shard 0 (SmokeUITests alone, in the gate and the iOS 26 job), which runs on
+# one.
 #
 # It runs on
 # changes to the app, to the files both apps share and to the API contract,
@@ -80,18 +87,27 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Pinned toolchain. The runner image, the Xcode version, the simulator OS and
-# XcodeGen change only by editing these values. Xcode 26.6 is installed on the
-# macos-26 image with the iOS 26.5 runtime; each job finds or creates its
-# simulator on that runtime (mobile/ios/scripts/prepare_simulator.sh).
+# Pinned toolchain. The Xcode version, the simulator OS and XcodeGen change
+# only by editing these values; the runner images are named in the test job's
+# runs-on, which cannot read this block. Xcode 27.2 is installed on the
+# xcode-27 image with the iOS 27.2 runtime, and Xcode 26.6 on the macos-26
+# image with iOS 26.5; each job finds or creates its simulator on its runtime
+# (mobile/ios/scripts/prepare_simulator.sh).
 env:
-  XCODE_VERSION: "26.6"
-  SIMULATOR_OS: "26.5"
+  XCODE_VERSION: "27.2"
+  SIMULATOR_OS: "27.2"
+  # The full suite's one iOS 26 job, on macos-26, so iOS 26 is still run
+  # while every other job runs what this repository's Macs run.
+  IOS26_XCODE_VERSION: "26.6"
+  IOS26_SIMULATOR_OS: "26.5"
   XCODEGEN_VERSION: "2.47.0"
   XCODEGEN_SHA256: "6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd"
   # The number of jobs per device that the full suite's XCUITests are split
   # into. The project job builds the matrix's shard list from it.
   UI_TEST_SHARDS: "3"
+  # The simulator clones each job's XCUITests run on in parallel, as mix
+  # ios.test runs two on a Mac.
+  UI_TEST_WORKERS: "2"
   PROJECT: mobile/ios/Stride.xcodeproj
   SCHEME: Stride
 
@@ -104,6 +120,7 @@ jobs:
       present: ${{ steps.check.outputs.present }}
       suite: ${{ steps.suite.outputs.suite }}
       shards: ${{ steps.suite.outputs.shards }}
+      ios26: ${{ steps.suite.outputs.ios26 }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,7 +137,8 @@ jobs:
           fi
 
       # The gate is one job per device, shard 0, which runs SmokeUITests. The
-      # full suite is shards 1 to UI_TEST_SHARDS, which deal out every suite.
+      # full suite is shards 1 to UI_TEST_SHARDS, which deal out every suite,
+      # and one iPhone job on iOS 26 that runs the gate's tests (shard 0).
       - name: Pick the suite
         id: suite
         env:
@@ -130,18 +148,22 @@ jobs:
           if [ "$EVENT" = "schedule" ] || [ "$SUITE" = "full" ]; then
             echo "suite=full" >> "$GITHUB_OUTPUT"
             echo "shards=[$(seq -s , 1 "$UI_TEST_SHARDS")]" >> "$GITHUB_OUTPUT"
-            echo "The full suite, in $UI_TEST_SHARDS shards per device."
+            echo 'ios26=[{"device": "iPhone 17", "shard": 0, "ios26": true}]' >> "$GITHUB_OUTPUT"
+            echo "The full suite, in $UI_TEST_SHARDS shards per device, and the gate on iOS 26."
           else
             echo "suite=gate" >> "$GITHUB_OUTPUT"
             echo "shards=[0]" >> "$GITHUB_OUTPUT"
+            echo "ios26=[]" >> "$GITHUB_OUTPUT"
             echo "The gate: build, Swift Testing, drawing and smoke tests."
           fi
 
   test:
-    name: Build and test (${{ matrix.device }}, ${{ needs.project.outputs.suite }} ${{ matrix.shard }})
+    name: Build and test (${{ matrix.device }}, ${{ needs.project.outputs.suite }} ${{ matrix.shard }}${{ matrix.ios26 && ', iOS 26' || '' }})
     needs: project
     if: needs.project.outputs.present == 'true'
-    runs-on: macos-26
+    # xcode-27 has this repository's Xcode 27.2; the full suite's iOS 26 job
+    # needs macos-26's Xcode 26.6.
+    runs-on: ${{ matrix.ios26 && 'macos-26' || 'xcode-27' }}
     # A guard against a hung run. By 2026-11-29 the XCUITests alone ran past
     # the hour on one runner, so they are split into UI_TEST_SHARDS jobs per
     # device. In run 46522128038 (2026-11-30) an iPad job spent 14 to 27
@@ -162,17 +184,21 @@ jobs:
         # and in the full suite the part of StrideUITests that
         # mobile/ios/scripts/ui_test_shard.sh deals to the shard.
         shard: ${{ fromJSON(needs.project.outputs.shards) }}
+        # The full suite's iOS 26 job: shard 0 is in no other combination, so
+        # this adds a job rather than changing one. Empty for the gate.
+        include: ${{ fromJSON(needs.project.outputs.ios26) }}
 
     env:
       SUITE: ${{ needs.project.outputs.suite }}
       SHARD: ${{ matrix.shard }}
 
     steps:
-      # Two devices, times UI_TEST_SHARDS in the full suite. A shard missing
-      # from the matrix would leave its suites untested with every job green.
+      # Two devices, times UI_TEST_SHARDS in the full suite, plus its iOS 26
+      # job. A shard missing from the matrix would leave its suites untested
+      # with every job green.
       - name: Check the shards
         run: |
-          if [ "$SUITE" = "full" ]; then expected=$((2 * UI_TEST_SHARDS)); else expected=2; fi
+          if [ "$SUITE" = "full" ]; then expected=$((2 * UI_TEST_SHARDS + 1)); else expected=2; fi
           if [ "${{ strategy.job-total }}" != "$expected" ]; then
             echo "The matrix has ${{ strategy.job-total }} jobs; the $SUITE suite needs $expected."
             exit 1
@@ -180,6 +206,12 @@ jobs:
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Use the iOS 26 toolchain
+        if: matrix.ios26
+        run: |
+          echo "XCODE_VERSION=$IOS26_XCODE_VERSION" >> "$GITHUB_ENV"
+          echo "SIMULATOR_OS=$IOS26_SIMULATOR_OS" >> "$GITHUB_ENV"
 
       # Selects the pinned Xcode for every later step, rather than the image's
       # default, which moves when the image is updated.
@@ -253,8 +285,13 @@ jobs:
 
       - name: XCUITest (${{ env.SUITE }} ${{ matrix.shard }})
         run: |
-          if [ "$SUITE" = "gate" ]; then
+          # Parallel testing deals out whole test classes, so shard 0's one
+          # class, SmokeUITests, runs on one simulator rather than booting a
+          # clone that would sit idle.
+          workers="$UI_TEST_WORKERS"
+          if [ "$SHARD" = "0" ]; then
             only="-only-testing:StrideUITests/SmokeUITests"
+            workers=1
           else
             only="$(bash mobile/ios/scripts/ui_test_shard.sh "$SHARD" "$UI_TEST_SHARDS")"
             # The UI tests audit only when the runner has STRIDE_AUDITS=1,
@@ -270,9 +307,9 @@ jobs:
           echo "$only"
           # The suite names hold no spaces, so $only splits into one
           # -only-testing argument per suite.
-          # The scheme marks StrideUITests parallelizable for this Mac's
-          # mix ios.test; a runner keeps to one simulator, as its shards
-          # assume.
+          # The scheme marks StrideUITests parallelizable, so xcodebuild clones
+          # the simulator and deals the shard's test classes out to
+          # $workers clones, as mix ios.test does on a Mac.
           # shellcheck disable=SC2086
           xcodebuild test-without-building \
             -project "$PROJECT" \
@@ -281,7 +318,8 @@ jobs:
             -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/results/ui-tests.xcresult" \
-            -parallel-testing-enabled NO \
+            -parallel-testing-enabled YES \
+            -parallel-testing-worker-count "$workers" \
             $only
 
       # A failed or timed-out job keeps its result bundles for a week, so an

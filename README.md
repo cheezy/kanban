@@ -171,7 +171,7 @@ and its build and run steps will be added here with its project. The
 user guide is [The Stride Mobile Apps](docs/mobile-apps.md), and the server
 side the apps call is described in [the person API](docs/api/me.md).
 
-- **iOS and iPadOS need a Mac** with Xcode 26.6 and the iOS 26.5 simulators,
+- **iOS and iPadOS need a Mac** with Xcode 27.2 and the iOS 27.2 simulators,
   and XcodeGen 2.47.0, the versions CI pins in `.github/workflows/ios.yml`.
   The Xcode project is generated from `mobile/ios/project.yml` and never
   committed, so generate it again after pulling a change to that file or adding

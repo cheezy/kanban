@@ -100,7 +100,7 @@ How the `Drawing` snapshot tests work, their pixel helpers, the suites CI runs, 
   the "Keep the names CI uses" bullet of `mobile/ios/CLAUDE.md`.
 - `SmokeUITests` is CI's only UI gate, so keep it to what every Xcode answers
   the same: sign in, open each tab and see an element only its content shows,
-  open a review, and no audit. `repository_layout_test.exs` fails when it
+  open a review, and no audit. `app_workflows_test.exs` fails when it
   calls an audit. Each new tab gets a row in its `tabs` list.
 - A view smaller than the window is centred in it, and a view taller than the
   window is cut off. To draw a component, pad it, give it a width, top-align it
