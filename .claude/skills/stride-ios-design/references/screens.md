@@ -139,7 +139,7 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   `HyphenationTests` test it (W2972).
 - The same check found "AKZEPTANZKRITE" and "RIEN" in the upper-case card
   section headings on the Duo's outer display, and "Acceptan" and "ce" in a
-  half-open Duo's verdict tile at the normal text size (D487, fixed in
+  half-open Duo's verdict tile at the normal text size (fixed in
   W2972). `CardSection` shows its heading and `ReviewVerdictTile` its name
   through `HyphenatingText`. The label style draws capitals, so
   `width(of:at:)` measures the upper-cased word ("Straße" is measured as
@@ -161,3 +161,17 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   measure it at the weight it is drawn; measured at the regular weight, a
   word that only just fits would overrun. `checkRowNameHyphenates` and
   `notifySampleTitleHyphenates` draw both.
+- At the largest German text the quiet hours line broke its zone
+  ("Nordamerikanische Ostküstenzeit") mid-word with no hyphen, beside the
+  prompt's switch and under the Settings one (D487). The prompt's
+  `notify-quiet-detail` line goes through `HyphenatingText`, and
+  `SettingsRowText.detail` is now a `String` drawn through it, so every
+  Settings row's line breaks the same way: the quiet hours and zone rows,
+  the presets, the switches, the device and the time zone picker. Callers
+  resolve a resource with `resource.resolved(in: locale)`. VoiceOver reads
+  the plain text (`NotifyUITests.testAGermanZoneReadsWithoutItsHyphens`,
+  `SettingsUITests.testReadsInGermanAtTheLargestText`), and
+  `quietHoursZoneHyphenatesInThePrompt` and
+  `quietHoursZoneHyphenatesInSettings` draw it. The prompt's quiet hours
+  switch still sits beside its text at the accessibility sizes, unlike
+  Settings' `SettingsSwitchRow`; the line now breaks there with a hyphen.

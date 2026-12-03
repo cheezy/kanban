@@ -152,13 +152,13 @@ struct SettingsView: View {
         SettingsGroup(.settingsNotifyMe, identifier: "settings-notify-me") {
             ForEach(Array(NotifyMode.allCases.enumerated()), id: \.offset) { index, mode in
                 if index > 0 { SettingsDivider() }
-                SettingsModeRow(title: mode.title.resolved(in: locale), detail: Text(mode.detail), isSelected: model.isChosen(mode)) {
+                SettingsModeRow(title: mode.title.resolved(in: locale), detail: mode.detail.resolved(in: locale), isSelected: model.isChosen(mode)) {
                     model.choose(mode)
                 }
             }
             if model.showsCustom {
                 SettingsDivider()
-                SettingsModeRow(title: LocalizedStringResource.settingsCustom.resolved(in: locale), detail: Text(.settingsCustomDetail), isSelected: true, choose: nil)
+                SettingsModeRow(title: LocalizedStringResource.settingsCustom.resolved(in: locale), detail: LocalizedStringResource.settingsCustomDetail.resolved(in: locale), isSelected: true, choose: nil)
             }
         }
         .disabled(!model.canChange)
@@ -174,7 +174,7 @@ struct SettingsView: View {
                 if index > 0 { SettingsDivider() }
                 SettingsSwitchRow(
                     title: event.title.resolved(in: locale),
-                    detail: Text(event.detail),
+                    detail: event.detail.resolved(in: locale),
                     dot: event.dot,
                     isOn: $model.switches[dynamicMember: \.[event]],
                     identifier: "settings-switch-\(event.rawValue)"
@@ -188,7 +188,7 @@ struct SettingsView: View {
         SettingsGroup(identifier: "settings-quiet-hours") {
             SettingsSwitchRow(
                 title: LocalizedStringResource.notifyQuietHours.resolved(in: locale),
-                detail: model.quietHoursDetail(in: locale).map { Text(verbatim: $0) },
+                detail: model.quietHoursDetail(in: locale),
                 dot: nil,
                 isOn: $model.quietHoursOn,
                 identifier: "settings-quiet-switch"

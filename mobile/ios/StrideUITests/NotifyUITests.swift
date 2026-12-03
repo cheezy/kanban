@@ -67,6 +67,25 @@ final class NotifyUITests: XCTestCase {
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
+    /// At the largest German text VoiceOver reads the quiet hours line
+    /// without the soft hyphens that let its zone break (D487). On the
+    /// iPhones "Nordamerikanische" is too wide for the line beside the
+    /// switch and is marked, so the check can fail there; an iPad's wider
+    /// sheet may fit it. `SnapshotTests` checks the break itself.
+    @MainActor
+    func testAGermanZoneReadsWithoutItsHyphens() {
+        let app = openPrompt(
+            locale: "de",
+            textSize: "UICTContentSizeCategoryAccessibilityXXXL",
+            environment: ["TZ": "America/New_York"]
+        )
+
+        let detail = app.staticTexts["notify-quiet-detail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 10), "no quiet hours line")
+        XCTAssertTrue(detail.label.hasSuffix(", Nordamerikanische Ostküstenzeit"), detail.label.debugDescription)
+        XCTAssertFalse(detail.label.contains("\u{00AD}"), detail.label.debugDescription)
+    }
+
     /// Quiet hours read as clock times in the device's zone with its name,
     /// in the region's own time style, and under the switch a line says what
     /// quiet hours hold, as its own text after the switch (W2970).

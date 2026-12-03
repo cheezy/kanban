@@ -4,7 +4,8 @@ import SwiftUI
 /// check on the chosen one, and quiet hours as a switch, with its times and
 /// zone under it and, below the switch, what quiet hours hold
 /// (`QuietHoursNote`, W2970). A preset's name and note break a word too
-/// wide for its line with a hyphen (`HyphenatingText`, D489).
+/// wide for its line with a hyphen (`HyphenatingText`, D489), and so does
+/// the quiet hours line, whose German zone broke mid-word (D487).
 struct NotifyChoices: View {
     @Environment(\.locale) private var locale
     @Binding var mode: NotifyMode
@@ -25,8 +26,7 @@ struct NotifyChoices: View {
                     Text(.notifyQuietHours)
                         .textStyle(.body)
                         .foregroundStyle(ColorToken.ink.color)
-                    Text(verbatim: quietHoursDetail)
-                        .textStyle(.footnote)
+                    HyphenatingText(text: quietHoursDetail, style: .footnote)
                         .foregroundStyle(ColorToken.ink3.color)
                         .accessibilityIdentifier("notify-quiet-detail")
                 }

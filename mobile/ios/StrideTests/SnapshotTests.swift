@@ -388,7 +388,7 @@ struct SnapshotTests {
     func settingsModeStacks() throws {
         let row = SettingsModeRow(
             title: "Benutzerdefiniert",
-            detail: Text(verbatim: "Ihre Schalter unten folgen keiner Voreinstellung"),
+            detail: "Ihre Schalter unten folgen keiner Voreinstellung",
             isSelected: true,
             choose: nil
         )
@@ -726,6 +726,71 @@ struct SnapshotTests {
         let isNoteInk = { (pixel: [UInt8]) in pixel.reduce(0) { $0 + Int($1) } < (ink3 + 765) / 2 }
 
         try Self.expectFirstLineEndsInAHyphen(drawing, where: isNoteInk)
+    }
+
+    @Test("the prompt's quiet hours line breaks a German zone with a hyphen")
+    func quietHoursZoneHyphenatesInThePrompt() throws {
+        // "Nordamerikanische" broke mid-word with no hyphen beside the
+        // switch at the largest text on an iPhone 18 Pro (D487). The other
+        // rows' German words break the same way in both drawings, so a long
+        // zone adds a line ending in a hyphen only when its line hyphenates.
+        func choices(zone: String) -> some View {
+            NotifyChoices(
+                mode: .constant(.decisions),
+                quietHoursEnabled: .constant(true),
+                quietHoursDetail: "22:00 bis 7:00, \(zone)",
+                isEnabled: true
+            )
+            .frame(width: 358)
+            .environment(\.locale, Locale(identifier: "de"))
+        }
+
+        let long = try Self.reviewPart(choices(zone: "Nordamerikanische Ostküstenzeit"), textSize: .accessibilityExtraExtraExtraLarge)
+        let short = try Self.reviewPart(choices(zone: "UTC"), textSize: .accessibilityExtraExtraExtraLarge)
+
+        #expect(try Self.hyphenatedLines(in: long) > Self.hyphenatedLines(in: short))
+    }
+
+    @Test("the Settings quiet hours line breaks a German zone with a hyphen")
+    func quietHoursZoneHyphenatesInSettings() throws {
+        // The same line under the Settings switch (D487), which at the
+        // largest text goes under the text and leaves it the whole row: a
+        // phone holds "Nordamerikanische" there, a narrower window such as an
+        // iPad Slide Over does not, so the row is drawn 270 points wide.
+        func row(zone: String) -> some View {
+            SettingsSwitchRow(
+                title: "Ruhezeiten",
+                detail: "22:00 bis 7:00, \(zone)",
+                dot: nil,
+                isOn: .constant(true),
+                identifier: "settings-quiet-switch"
+            )
+            .frame(width: 270)
+            .environment(\.locale, Locale(identifier: "de"))
+        }
+
+        let long = try Self.reviewPart(row(zone: "Nordamerikanische Ostküstenzeit"), textSize: .accessibilityExtraExtraExtraLarge)
+        let short = try Self.reviewPart(row(zone: "UTC"), textSize: .accessibilityExtraExtraExtraLarge)
+
+        #expect(try Self.hyphenatedLines(in: long) > Self.hyphenatedLines(in: short))
+    }
+
+    /// How many lines of ink-3 or darker text end in a hyphen, leaving out
+    /// a switch's orange track.
+    private static func hyphenatedLines(
+        in drawing: Drawing,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Int {
+        let ink3 = rgb(of: .ink3, in: .light).reduce(0) { $0 + Int($1) }
+        // Darker than halfway from ink-3 to the white behind it.
+        let isText = { (pixel: [UInt8]) in
+            pixel.reduce(0) { $0 + Int($1) } < (ink3 + 765) / 2 && isWarm(pixel) == false
+        }
+        let lines = bands(drawing.rows(where: isText))
+
+        return try lines.filter {
+            try endsInAHyphen(drawing, line: $0, where: isText, sourceLocation: sourceLocation)
+        }.count
     }
 
     /// The prompt's group of choices, as wide as the group on a 390-point

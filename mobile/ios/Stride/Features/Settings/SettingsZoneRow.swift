@@ -9,7 +9,7 @@ struct SettingsZoneRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 8) {
-                SettingsRowText(title: LocalizedStringResource.settingsTimeZone.resolved(in: locale), detail: Text(verbatim: zoneName))
+                SettingsRowText(title: LocalizedStringResource.settingsTimeZone.resolved(in: locale), detail: zoneName)
                 Image(systemName: "chevron.right")
                     .foregroundStyle(ColorToken.ink3.color)
                     .accessibilityHidden(true)

@@ -11,7 +11,7 @@ struct SettingsModeRow: View {
     /// stays inside it rather than reaching into the title.
     @ScaledMetric(relativeTo: .body) private var checkSide: CGFloat = 22
     let title: String
-    let detail: Text
+    let detail: String
     let isSelected: Bool
     /// Nil for the Custom line, which is not a choice.
     let choose: (() -> Void)?

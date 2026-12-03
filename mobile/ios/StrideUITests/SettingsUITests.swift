@@ -31,6 +31,13 @@ final class SettingsUITests: XCTestCase {
         let sounds = app.descendants(matching: .any)["settings-system-sounds"]
         XCTAssertTrue(custom.label.hasPrefix("Benutzerdefiniert"), custom.label.debugDescription)
         XCTAssertEqual(sounds.label, "Töne und Banner in den iOS-Einstellungen", sounds.label.debugDescription)
+        // The switch still reads the quiet hours line with its zone, now
+        // drawn through HyphenatingText (D487). The stub's London zone holds
+        // no word too wide for a phone's row, so the reading without soft
+        // hyphens is proved by NotifyUITests.testAGermanZoneReadsWithoutItsHyphens,
+        // whose zone is marked on the iPhones, through the same label.
+        let quiet = app.switches["settings-quiet-switch"]
+        XCTAssertTrue(quiet.label.contains("Vereinigtes Königreich (Ortszeit)"), quiet.label.debugDescription)
     }
 
     /// At the largest text a switch row stacks its switch under its text, and

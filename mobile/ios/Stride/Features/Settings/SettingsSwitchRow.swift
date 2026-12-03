@@ -13,7 +13,7 @@ struct SettingsSwitchRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var dotSide: CGFloat = 8
     let title: String
-    let detail: Text?
+    let detail: String?
     let dot: ColorToken?
     @Binding var isOn: Bool
     let identifier: String

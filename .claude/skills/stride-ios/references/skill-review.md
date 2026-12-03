@@ -103,7 +103,7 @@ Every finding the earlier skill reviews made, kept verbatim; the hand review it 
       is on top with a model of its own. (7) The break characters are one
       parameterized test over "-", U+2010 and "/". (8) The lying-down stub's
       precedence with both arguments has a case. (9) A suite keeps no private
-      `isPad` or wait helper beside `StubSignIn.swift`'s. A second round, after the hyphenation fix (D487, folded into W2972), found:
+      `isPad` or wait helper beside `StubSignIn.swift`'s. A second round, after the hyphenation fix (folded into W2972), found:
       (10) `upperCaseStyleMeasuresCapitals` compared `width(of:)` only with
       itself, so a constant would pass; it now also checks seven letters
       measure wider than six. (11) A doc comment said mono capitals run

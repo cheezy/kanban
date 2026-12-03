@@ -49,7 +49,7 @@ struct TimeZonePicker: View {
                         SettingsModeRow(
                             // The zone's names are the system's, not catalog keys.
                             title: choice.city,
-                            detail: Text(verbatim: choice.name),
+                            detail: choice.name,
                             isSelected: choice.id == selected
                         ) {
                             choose(choice.id)
