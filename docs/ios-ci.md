@@ -22,7 +22,7 @@ tests are therefore split by what gives the same answer everywhere:
 | Where | When | What runs | Blocks |
 |---|---|---|---|
 | `ios.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build for iPhone and iPad, Swift Testing, the drawing suites and `SmokeUITests` | the pull request |
-| `mix ios.test`, checked by `mix ios.recorded` in `after_doing` | each Stride task, before its completion | the whole `Stride` scheme on an iPhone on this Mac, every UI suite with its audits off unless `--audits` is given (W3012) | the task's completion |
+| `mix ios.test` | each Stride task, before its completion; the whole scheme once before a TestFlight build | the task's changed suites on an iPhone on this Mac, with the audits off unless `--audits` is given (W3012) | the task's completion, by the agent's own run |
 | `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device | nothing: a red run is a report to look into |
 
 [SmokeUITests](../mobile/ios/StrideUITests/SmokeUITests.swift) signs in with
@@ -53,19 +53,16 @@ also appended to `mobile/ios/build/ios.test.record`, which git ignores.
 The whole suite takes longer than Claude Code's 900-second hook limit, and a
 killed hook does not block the completion it guards: on W2797 and W2817 a task
 went to Done untested and uncommitted. So the iOS `after_doing` no longer runs
-the suite. It runs `mix ios.recorded`, which passes only when the record holds
-a passing run of the whole scheme, with no `xcodebuild` arguments, on an
-iPhone, for the commit and changes as they are now, with the audits on or off
-(or a line from before W3012, which names neither), and prints that line, so
-the `after_doing` result still carries it to the task's completion. Run
-`MIX_ENV=test mix ios.test --simulator <iPhone UDID>` yourself, in the
-background, on the finished code, and send the completion after it passes.
-
-`mix ios.test` also refuses a run that would repeat one already made: the same
-code on the same simulator, with the same tests and arguments, after a pass or
-a failure, or after two runs that ended without a result. It logs each run in
-`mobile/ios/build/ios.test.runs` (`Mix.Ios.Runs`). The skill gate refuses an
-agent's edit or removal of the record and the log; only the user clears them.
+the suite. Until W3012 it ran `mix ios.recorded`, which passed only when the
+record held a passing run of the whole scheme for the code as it was, and
+`mix ios.test` refused a run that repeated one already made. Together they
+forced a 40-minute whole-scheme run after every small change: W3012 ran it
+four times. Now `after_doing` runs only the Elixir checks and the commit. A
+task runs its changed suites, and after a failure only the tests that failed;
+the whole scheme runs nightly in CI and once before a TestFlight build.
+`mix ios.recorded` still checks the record by hand. The skill gate refuses an
+agent's edit or removal of the record and the old run log; only the user
+clears them.
 
 ## What a run does
 

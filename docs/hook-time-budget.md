@@ -279,16 +279,16 @@ What differs from the Stride set:
 | Hook | Difference |
 |---|---|
 | `before_doing` | Ignores a modified `.stride.md`. The dependency and security checks are the same |
-| `after_doing` | Runs `MIX_ENV=test mix ios.recorded`, then `test/ios_elixir_checks.sh`, then commits everything except `.stride.md`. It writes no green-tree marker |
+| `after_doing` | Runs `test/ios_elixir_checks.sh`, then commits everything except `.stride.md`. It writes no green-tree marker and runs no iOS tests |
 | `before_review`, `after_review` | None |
 | `after_goal` | Ignores a modified `.stride.md`. The `mix do` legs, the dirty-tree check, the suite check and the push are the same. It runs no iOS tests; CI runs them after the push |
 
-`mix ios.recorded` passes only when `mobile/ios/build/ios.test.record` holds a
-passing `mix ios.test` run of the whole scheme on an iPhone for the code as it
-is now. The suite itself runs before the completion, outside the hook: it takes
-longer than Claude Code's 900-second hook limit, and a killed hook does not
-block the completion (W2797, W2817). [iOS CI](ios-ci.md#the-local-gates-record)
-has the details.
+A task runs its changed suites with `mix ios.test` before the completion,
+outside the hook: the whole suite takes longer than Claude Code's 900-second
+hook limit, and a killed hook does not block the completion (W2797, W2817).
+The whole scheme runs nightly in CI and once before a TestFlight build; the
+hook stopped checking a whole-scheme record in W3012.
+[iOS CI](ios-ci.md#the-local-gates-record) has the details.
 
 [`mix ios.test`](ios-mix-tasks.md#running-the-tests) first checks the Swift the
 task adds against the [iOS lessons](ios-mix-tasks.md#checking-the-lessons), in

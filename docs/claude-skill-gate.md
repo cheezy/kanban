@@ -8,8 +8,11 @@ tasks learned the hard way. Writing "load the skill first" in a rules file did
 not make an agent load it: W2796's skill review found more than twenty issues
 that loading the skills while writing would have prevented, and later tasks
 kept skipping the review. The skill gate turns the rule into a mechanism. It is
-a set of Claude Code hooks that refuse an edit until the skills the edited file
-needs are loaded in the current context.
+a set of Claude Code hooks that warn on an edit made before the skills the
+edited file needs are loaded in the current context, and refuse the task
+review until they are. Until 2026-12-03 they refused the edit itself; that
+cost whole rounds of reloads in every task, so an edit now goes through with
+the warning.
 
 The parts:
 
@@ -146,12 +149,11 @@ their own.
 ### The iOS test record and run log
 
 `mobile/ios/build/ios.test.record` (the passing runs of `mix ios.test`) and
-`mobile/ios/build/ios.test.runs` (every run, which `mix ios.test` reads to
-refuse a repeat) are refused to every `Edit`, `Write` and `Bash` write,
-whatever skills are loaded, and so is removing `mobile/ios/build` with them:
-the iOS `after_doing` hook trusts the record, and the repeat refusal trusts
-the log ([iOS CI](ios-ci.md#the-local-gates-record)). Only the user changes or
-clears them. A script that writes another file but names either path is
+`mobile/ios/build/ios.test.runs` (the run log `mix ios.test` kept until W3012)
+are refused to every `Edit`, `Write` and `Bash` write, whatever skills are
+loaded, and so is removing `mobile/ios/build` with them
+([iOS CI](ios-ci.md#the-local-gates-record)). Unlike a missing skill, this
+still refuses. Only the user changes or clears them. A script that writes another file but names either path is
 refused too, as above; edit that file with the `Edit` tool (W2817).
 
 ## The review gate
@@ -183,9 +185,11 @@ loaded in this context first: stride-ios-design (not loaded), stride-ios-data
 this change, then retry. Loads from before the last compaction do not count. ...
 ```
 
-Load each named skill with the Skill tool, apply it to the change, and retry
-the same edit. A Bash refusal ends in `(Bash write)`. A review refusal starts
-`Skill gate, before the task review:`.
+An edit warning reads the same, ends with "This is a warning only: the edit
+went through.", and comes back as the hook's note (`additionalContext`); load
+each named skill with the Skill tool and apply it to the change. A Bash
+warning names `(Bash write)`. A review refusal starts
+`Skill gate, before the task review:`; load the skills and dispatch again.
 
 ## Failing open
 
@@ -214,8 +218,9 @@ shapes in the test.
 
 ## Turning it off
 
-Only the user turns the gate off. An agent that is refused loads the skills
-the refusal names; it never sets the variable below, and the refusal says so.
+Only the user turns the gate off. An agent that is warned or refused loads the
+skills the message names; it never sets the variable below, and the message
+says so.
 
 Set `STRIDE_SKILL_GATE=off` in the environment Claude Code runs hooks in. For
 one machine, use the `env` block of `.claude/settings.local.json`, which is not

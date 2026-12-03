@@ -54,8 +54,7 @@ tests launch the app with `-StrideStubNoAnimations`. `--audits` runs every
 audit as before, with the animations on, by handing the test runner
 `STRIDE_AUDITS=1` (through `xcodebuild`'s `TEST_RUNNER_` prefix). CI's
 nightly full suite always audits, and a full audit runs before each
-TestFlight build. An `--audits` run is a different run from a plain one of
-the same code, so `mix ios.test` does not refuse it as a repeat.
+TestFlight build.
 
 A run that passes ends with a record line: the commit and any uncommitted
 changes it tested, the Xcode, the simulator, the tests asked for, whether
@@ -63,13 +62,12 @@ the audits ran (`audits on` or `audits off`) and how many passed. It is also
 appended to `mobile/ios/build/ios.test.record`. This line is the evidence that
 the whole scheme passed on the change; [iOS CI](ios-ci.md#the-local-gates-record)
 has the format. `mix ios.recorded` checks that the record holds a passing run
-of the whole scheme on an iPhone for the code as it is now, and prints it.
+of the whole scheme on an iPhone for the code as it is now, and prints it; no
+hook runs it since W3012.
 
-`mix ios.test` refuses a run that would repeat one already made: the same code
-on the same simulator, with the same tests and `xcodebuild` arguments, after a
-pass or a failure, or after two runs that ended without a result. Change the
-code, or move on. Each run is logged in `mobile/ios/build/ios.test.runs`, and
-only the user clears that log.
+A task runs only its changed suites. After a failure, fix it and run only the
+tests that failed, never the whole scheme again. The whole scheme runs nightly
+in CI and once before a TestFlight build (W3012).
 
 ## Checking the lessons
 
@@ -199,12 +197,10 @@ The tests use stub tools from
 [`test/support/ios_tools.ex`](../test/support/ios_tools.ex), so they run without
 Xcode, in CI too.
 
-The iOS hook set runs `mix ios.recorded` before each task commit, which needs a
-whole-scheme `mix ios.test` pass on an iPhone for the code as it is. See
+The iOS hook set runs no iOS tests: a task runs its changed suites with
+`mix ios.test` before completing. See
 [the iOS hook set](hook-time-budget.md#the-ios-hook-set). CI does not use these
 tasks: `.github/workflows/ios.yml` calls `xcodebuild` in separate build and test
-steps, on a simulator it prepares and names by UDID. The whole scheme that
-`mix ios.test` runs here is each task's gate, with the audits off unless
-`--audits` is given, and its record line is the evidence; CI's nightly full
-suite runs every audit. [iOS CI](ios-ci.md) describes
+steps, on a simulator it prepares and names by UDID. The whole scheme runs here
+once before a TestFlight build, and CI's nightly full suite runs every audit. [iOS CI](ios-ci.md) describes
 the workflows and what to do after a failed run.

@@ -25,10 +25,9 @@ the stories and measurements behind each line.
 - Keep test simulators booted between suites and after the task; keep `simctl shutdown` out of every script, break-its included (W2802).
 - Run tests on one device at a time, and one run per device: start the next only after the last run's task notification. Swift Testing's "Test run with N tests" line ends only the unit half; the UI tests follow, and a second run's install kills their app ("Lost connection to the application") (W2972).
 - Fix on the iPhone 18 Pro, even an iPad-only failure: reproduce it on the iPad once, fix it on the iPhone where it shows, and keep the iPad for one pass at the end. W2817 spent 14 runs of 4 to 7 minutes on the iPad (W2817).
-- Fix every failure a run shows before the next run; `mix ios.test` refuses a run with no change since a pass or a failure on that simulator (W2817).
+- Fix every failure a run shows before the next run, then rerun only the failed tests (W2817, W3012).
 - After two failed runs of one test, stop and read its xcresult screenshots and `AUDIT-ISSUE` lines before a third: W2817's flick test failed four runs and its web-button test five, one guess per run (W2817).
-- After the last change, run no changed-suite check: the one run left is the whole scheme on the iPhone, whose record `after_doing` checks with `mix ios.recorded`. Only a change aimed at the iPad gets its own iPad pass first. W2817's runs 20 to 26 repeated what `after_doing` ran next (W2817).
-- Change no tracked file, not even a skill or a doc, while the whole-scheme run goes: `mix ios.test` records the tree as it was when the run started, and `mix ios.recorded` refused W2970's 40-minute pass for two skill lessons written during it. Write every lesson and note first, then start the run (W2970).
+- Run no whole-scheme pass per task: the changed suites are the evidence, and the nightly CI suite and one run before a TestFlight build cover the rest (user, 2026-12-03, after W3012 ran the whole scheme four times).
 - When a verification step names an iPhone 16, use the approved iPhone 17 and iPad (A16) and say so in the completion notes.
 - Check every changed screen on iPad and iPhone: upright and on its side, light and dark, largest text, German, narrow split view; check scrolling on a phone.
 - At the largest German text, scroll to Anmelden before tapping it, and check the first tap after a launch took (W2802).
@@ -123,7 +122,7 @@ the stories and measurements behind each line.
 - Draw a part alone in both appearances to catch one part in the wrong ink (W2815).
 - Give a routing test a fixture where only the named condition differs (W2809).
 - Hold only the first request in a race test, and print a time-limit line (W2811).
-- Give every added or changed test its own break-it record, review fixes included; say when a break also fails a sibling (W2801).
+- Give every logic-heavy added or changed unit test its own break-it record, review fixes included; say when a break also fails a sibling (W2801, W3012).
 - Write a race test per guard where only it fails; list each guard's races for `load` and `loadMore` (W2803, W2810).
 - Give a changed assertion a state that can fail it before its break-it (W2810).
 - A fixture can pass for a reason other than the one its test names: the gate's here-document fixture hid its claim line in a quoted string, so the test passed with `strip_heredocs` removed until a bare line was added (W2971).

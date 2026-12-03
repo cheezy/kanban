@@ -113,16 +113,6 @@ defmodule Mix.Tasks.Ios.TestTest do
       assert line =~ ", the whole scheme, audits off, passed 3"
     end
 
-    test "makes a new run of code that already passed without it", %{tmp_dir: dir} do
-      opts = passing(dir, git(dir))
-      assert @task.test(@simulator, opts) == :ok
-      assert @task.test(["--audits" | @simulator], opts) == :ok
-
-      assert_raise Mix.Error, ~r/already passed on this simulator/, fn ->
-        @task.test(["--audits" | @simulator], opts)
-      end
-    end
-
     test "env/1 names the variable only for a run with the audits" do
       record = %Mix.Ios.Record{
         commit: "c",
@@ -227,92 +217,8 @@ defmodule Mix.Tasks.Ios.TestTest do
     assert calls(dir) == []
   end
 
-  describe "a repeat run" do
-    test "is refused after a pass, with nothing changed, and runs nothing", %{tmp_dir: dir} do
-      opts = passing(dir, git(dir))
-      assert @task.test(@simulator, opts) == :ok
-
-      assert_raise Mix.Error, ~r/already passed on this simulator/, fn ->
-        @task.test(@simulator, opts)
-      end
-
-      assert dir |> calls() |> Enum.count(&(&1 =~ ~r/^xcodebuild test/)) == 1
-    end
-
-    test "is refused after a failure until the code changes", %{tmp_dir: dir} do
-      failing = %{"xcodebuild" => "echo 'V.swift:3:1: error: no type'; exit 65"}
-      opts = stub_tools!(dir, Map.merge(failing, git(dir)))
-      assert_raise Mix.Error, ~r/exited 65/, fn -> @task.test(@simulator, opts) end
-
-      assert_raise Mix.Error, ~r/already failed on this simulator/, fn ->
-        @task.test(@simulator, opts)
-      end
-
-      dir |> Path.join("diff") |> File.write!("+fixed\n")
-      assert_raise Mix.Error, ~r/exited 65/, fn -> @task.test(@simulator, opts) end
-    end
-
-    test "is allowed once after a run that ended without a result", %{tmp_dir: dir} do
-      opts = stub_tools!(dir, dir |> git() |> Map.put("xcodebuild", "exit 65"))
-
-      for _ <- 1..2 do
-        assert_raise Mix.Error, ~r/exited 65/, fn -> @task.test(@simulator, opts) end
-      end
-
-      assert_raise Mix.Error, ~r/ended without a result/, fn -> @task.test(@simulator, opts) end
-    end
-
-    test "is a new run on another simulator, with other tests or other arguments",
-         %{tmp_dir: dir} do
-      opts = passing(dir, git(dir))
-
-      for args <- [
-            @simulator,
-            ["--simulator", "iPad (A16)"],
-            ["StrideTests" | @simulator],
-            @simulator ++ ["--", "-quiet"]
-          ] do
-        assert @task.test(args, opts) == :ok
-      end
-    end
-
-    test "records xcodebuild arguments, so a narrowed run is not the whole scheme",
-         %{tmp_dir: dir} do
-      opts = passing(dir, git(dir))
-      assert @task.test(@simulator ++ ["--", "-only-testing:StrideTests"], opts) == :ok
-
-      assert_received {:mix_shell, :info, ["iOS test record: " <> line]}
-
-      assert line =~
-               ", the whole scheme with xcodebuild arguments -only-testing:StrideTests, " <>
-                 "audits off, passed"
-    end
-  end
-
-  test "result/2 names how a run ended" do
-    output = %Mix.Ios.Output{log: nil, verbose?: false, swift_tests: 1}
-    assert @task.result({output, 0}, []) == :passed
-    assert @task.result({%{output | swift_tests: 0}, 0}, []) == :failed
-    assert @task.result({output, 65}, []) == :unfinished
-
-    assert @task.result({%{output | failures: ["V.swift:3:1: error: no type"]}, 65}, []) ==
-             :failed
-  end
-
   test "run/1 takes the task's arguments" do
     assert_raise OptionParser.ParseError, fn -> @task.run(["--nope"]) end
-  end
-
-  # A git stub naming a commit, whose diff is the file `diff` in `dir`.
-  defp git(dir) do
-    %{
-      "git" => """
-      case "$1" in
-        rev-parse) echo 0123456789ab ;;
-        diff) [ ! -f "#{dir}/diff" ] || cat "#{dir}/diff" ;;
-      esac
-      """
-    }
   end
 
   defp passing(dir, bodies \\ %{}) do

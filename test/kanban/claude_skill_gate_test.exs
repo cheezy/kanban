@@ -64,9 +64,10 @@ defmodule Kanban.ClaudeSkillGateTest do
   end
 
   describe "pre-write" do
-    test "refuses a Swift view edit until every skill the map names is loaded", ctx do
+    test "warns on a Swift view edit until every skill the map names is loaded, and lets it through",
+         ctx do
       write_transcript(ctx, [])
-      reason = denied!(write(ctx, @review_view))
+      reason = warned!(write(ctx, @review_view))
 
       for skill <- @review_skills, do: assert(reason =~ "#{skill} (not loaded)")
       refute reason =~ "swift-testing-pro"
@@ -81,7 +82,7 @@ defmodule Kanban.ClaudeSkillGateTest do
 
     test "names only the skills still missing", ctx do
       write_transcript(ctx, loads(ctx, ~w(stride-ios stride-ios-testing), 10))
-      reason = denied!(write(ctx, @review_view))
+      reason = warned!(write(ctx, @review_view))
 
       refute reason =~ "stride-ios (not loaded)"
       assert reason =~ "stride-ios-design (not loaded)"
@@ -103,12 +104,12 @@ defmodule Kanban.ClaudeSkillGateTest do
       ]
 
       write_transcript(ctx, entries)
-      assert denied!(write(ctx, @review_view)) =~ "stride-ios (not loaded)"
+      assert warned!(write(ctx, @review_view)) =~ "stride-ios (not loaded)"
     end
 
     test "does not count loads from before the last compaction", ctx do
       write_transcript(ctx, loads(ctx, @review_skills, 10) ++ [compaction(ctx, 20)])
-      reason = denied!(write(ctx, @review_view))
+      reason = warned!(write(ctx, @review_view))
 
       assert reason =~ "stride-ios (not loaded)"
       assert reason =~ "Loads from before the last compaction do not count."
@@ -116,7 +117,7 @@ defmodule Kanban.ClaudeSkillGateTest do
 
     test "does not count loads from before the task claim", ctx do
       write_transcript(ctx, loads(ctx, @review_skills, 10) ++ [claim(ctx, 20)])
-      assert denied!(write(ctx, @review_view)) =~ "before the last task claim"
+      assert warned!(write(ctx, @review_view)) =~ "before the last task claim"
     end
 
     test "counts loads made after a compaction", ctx do
@@ -128,7 +129,7 @@ defmodule Kanban.ClaudeSkillGateTest do
       write_transcript(ctx, loads(ctx, @review_skills, 10))
       ctx.root |> Path.join(".claude/skills/stride-ios-data/SKILL.md") |> File.touch!()
 
-      assert denied!(write(ctx, @review_view)) =~ "stride-ios-data (edited since it was loaded)"
+      assert warned!(write(ctx, @review_view)) =~ "stride-ios-data (edited since it was loaded)"
     end
 
     test "needs swiftdata-pro only when the text uses SwiftData", ctx do
@@ -141,13 +142,13 @@ defmodule Kanban.ClaudeSkillGateTest do
 
       assert write(ctx, path, "struct Store {}") == nil
 
-      assert denied!(write(ctx, path, "import SwiftData\n@Model final class Entry {}")) =~
+      assert warned!(write(ctx, path, "import SwiftData\n@Model final class Entry {}")) =~
                "swiftdata-pro"
 
       full = Path.join(ctx.root, path)
       full |> Path.dirname() |> File.mkdir_p!()
       File.write!(full, "import SwiftData\n")
-      assert denied!(write(ctx, path, "struct Store {}")) =~ "swiftdata-pro"
+      assert warned!(write(ctx, path, "struct Store {}")) =~ "swiftdata-pro"
     end
 
     test "reads the new text of each MultiEdit edit", ctx do
@@ -161,7 +162,7 @@ defmodule Kanban.ClaudeSkillGateTest do
         "edits" => [%{"new_string" => "ModelContainer"}]
       }
 
-      assert denied!(run(ctx, "pre-write", "MultiEdit", input)) =~ "swiftdata-pro"
+      assert warned!(run(ctx, "pre-write", "MultiEdit", input)) =~ "swiftdata-pro"
     end
 
     test "reads a NotebookEdit's notebook_path and new_source", ctx do
@@ -176,7 +177,7 @@ defmodule Kanban.ClaudeSkillGateTest do
         "new_source" => "import SwiftData"
       }
 
-      assert denied!(run(ctx, "pre-write", "NotebookEdit", input)) =~ "swiftdata-pro"
+      assert warned!(run(ctx, "pre-write", "NotebookEdit", input)) =~ "swiftdata-pro"
     end
 
     test "checks a path reached through a symlinked folder by its real place", ctx do
@@ -186,7 +187,7 @@ defmodule Kanban.ClaudeSkillGateTest do
       link = Path.join(ctx.root, "ios-link")
       File.ln_s!(real, link)
 
-      reason = denied!(write(ctx, Path.join(link, "Stride/Features/Review/ReviewView.swift")))
+      reason = warned!(write(ctx, Path.join(link, "Stride/Features/Review/ReviewView.swift")))
       assert reason =~ "mobile/ios/Stride/Features/Review/ReviewView.swift"
       assert reason =~ "stride-ios (not loaded)"
     end
@@ -194,8 +195,8 @@ defmodule Kanban.ClaudeSkillGateTest do
     test "tells the agent to load the skills, never to turn the gate off", ctx do
       write_transcript(ctx, [])
 
-      assert denied!(write(ctx, @review_view)) =~
-               "Only the user turns the gate off; when refused, load the skills."
+      assert warned!(write(ctx, @review_view)) =~
+               "Only the user turns the gate off; when warned, load the skills."
     end
 
     test "counts a Skill call whose result has an unknown shape, and says so", ctx do
@@ -220,7 +221,7 @@ defmodule Kanban.ClaudeSkillGateTest do
           loads(ctx, ~w(stride-ios-design stride-ios-data swiftui-pro:swiftui-pro), 12)
 
       write_transcript(ctx, entries)
-      reason = denied!(write(ctx, @review_view))
+      reason = warned!(write(ctx, @review_view))
 
       assert reason =~ "stride-ios (not loaded)"
       assert reason =~ "stride-ios-testing (not loaded)"
@@ -240,7 +241,7 @@ defmodule Kanban.ClaudeSkillGateTest do
 
       claim = bash_call(ctx, ~S(cd /r && TOKEN=1 curl -s -X POST "$URL/api/tasks/claim"), 30)
       write_transcript(ctx, loads(ctx, @review_skills, 10) ++ [claim])
-      assert denied!(write(ctx, @review_view)) =~ "before the last task claim"
+      assert warned!(write(ctx, @review_view)) =~ "before the last task claim"
     end
 
     test "does not ask for a skill that is not installed", ctx do
@@ -265,7 +266,7 @@ defmodule Kanban.ClaudeSkillGateTest do
              ~w(elixir-phoenix-guide:ecto-migrations-safety)},
             {"assets/js/app.js", ~w(stride-development-guidelines)}
           ] do
-        reason = denied!(write(ctx, path))
+        reason = warned!(write(ctx, path))
 
         for skill <- needs,
             do: assert(reason =~ "#{skill} (not loaded)", "#{path} needs #{skill}")
@@ -290,7 +291,7 @@ defmodule Kanban.ClaudeSkillGateTest do
     test "checks a worktree's file by its path in the project", ctx do
       write_transcript(ctx, [])
 
-      assert denied!(write(ctx, ".claude/worktrees/w1/" <> @review_view)) =~
+      assert warned!(write(ctx, ".claude/worktrees/w1/" <> @review_view)) =~
                "stride-ios (not loaded)"
     end
 
@@ -300,7 +301,7 @@ defmodule Kanban.ClaudeSkillGateTest do
       File.write!(sub, "")
       input = %{"file_path" => @review_view, "content" => ""}
 
-      assert denied!(run(ctx, "pre-write", "Write", input, %{"agent_id" => "abc"})) =~
+      assert warned!(run(ctx, "pre-write", "Write", input, %{"agent_id" => "abc"})) =~
                "stride-ios"
 
       File.write!(sub, encode(loads(ctx, @review_skills, 30)))
@@ -350,13 +351,13 @@ EOF],
       ~S[curl -s -X PATCH "$URL/api/tasks/9995/complete" --data-binary @.stride/complete.json | tee .stride/.last-api-response.json]
     ]
 
-    test "refuses a command that writes a mapped file before its skills are loaded", ctx do
+    test "warns on a command that writes a mapped file before its skills are loaded", ctx do
       write_transcript(ctx, [])
 
       for command <- @writes do
         out = run(ctx, "pre-bash", "Bash", %{"command" => command})
         assert out, "expected a refusal for: #{command}"
-        assert denied!(out) =~ "(Bash write)"
+        assert warned!(out) =~ "(Bash write)"
       end
     end
 
@@ -557,7 +558,7 @@ EOF],
 
       assert {"", 0} = wrapper(ctx, input, [{"STRIDE_SKILL_GATE", "off"}])
       assert {out, 0} = wrapper(ctx, input, [])
-      assert out |> Jason.decode!() |> denied!() =~ "stride-ios (not loaded)"
+      assert out |> Jason.decode!() |> warned!() =~ "stride-ios (not loaded)"
     end
 
     test "without python3 it allows the call with a note", ctx do
@@ -713,6 +714,13 @@ EOF],
       env: base ++ env,
       stderr_to_stdout: true
     )
+  end
+
+  defp warned!(out) do
+    assert %{"hookSpecificOutput" => %{"additionalContext" => text} = hook} = out
+    refute hook["permissionDecision"]
+    assert text =~ "This is a warning only: the edit went through."
+    text
   end
 
   defp denied!(out) do

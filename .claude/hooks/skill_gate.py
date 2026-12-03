@@ -1,7 +1,7 @@
 """Claude Code skill gate for this repository.
 
-Refuses an edit until the skills the edited file needs are loaded in the
-current context. docs/claude-skill-gate.md explains what it checks, and
+Warns on an edit made before the skills the edited file needs are loaded in
+the current context, and lets it through. docs/claude-skill-gate.md explains what it checks, and
 .claude/skill-map.json says which skills each path needs.
 
 Run by .claude/hooks/skill-gate.sh as `python3 -I skill_gate.py <event>`, with
@@ -49,6 +49,13 @@ NOT_SKILLS = {"compact", "autocompact", "clear", "model", "reload-plugins", "con
 
 def context(event, text):
     return {"hookSpecificOutput": {"hookEventName": EVENT_NAMES.get(event, "PreToolUse"), "additionalContext": text}}
+
+
+def warn(event, reason, note=None):
+    # A missing skill warns and lets the edit through (2026-12-03, the user):
+    # refusing edits cost whole rounds of reloads in every task.
+    text = reason + " This is a warning only: the edit went through."
+    return context(event, text + ("\n" + note if note else ""))
 
 
 def deny(reason):
@@ -440,9 +447,9 @@ def refusal(what, missing, cutoff):
     since = f" Loads from before the last {cutoff[0]} do not count." if cutoff else ""
     return (
         f"Skill gate: {what} needs these skills loaded in this context first: {names}. "
-        f"Call the Skill tool for each ({calls}), apply what they say to this change, then retry.{since} "
+        f"Call the Skill tool for each ({calls}), apply what they say to this change.{since} "
         f"A project skill edited since its load must be loaded again. Only the user turns the gate off; "
-        f"when refused, load the skills. {DOC} explains the gate."
+        f"when warned, load the skills. {DOC} explains the gate."
     )
 
 
@@ -511,7 +518,7 @@ def pre_write(root, data):
     text = read_text(os.path.join(root, rel)) + "\n" + new_text(tool_input)
     reason, note = missing_for(root, data, cfg, [(rel, text)])
     if reason:
-        return deny(reason)
+        return warn("pre-write", reason, note)
     return context("pre-write", note) if note else None
 
 
@@ -649,7 +656,7 @@ def pre_bash(root, data):
         return None
     reason, note = missing_for(root, data, cfg, targets)
     if reason:
-        return deny(reason + " (Bash write)")
+        return warn("pre-bash", reason + " (Bash write)", note)
     return context("pre-bash", note) if note else None
 
 
@@ -741,7 +748,7 @@ def session_start(root, data):
             + ". Load each with the Skill tool before your next edit of those files."
         )
     if compacted:
-        parts.append("Skill loads from before this compaction no longer count; the gate refuses an edit until its skills are loaded again.")
+        parts.append("Skill loads from before this compaction no longer count; the gate warns on an edit until its skills are loaded again.")
     parts.append(f"{DOC} explains the gate.")
     return context("session-start", " ".join(parts))
 
