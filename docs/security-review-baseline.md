@@ -96,10 +96,12 @@ router, so no pipeline above applies to an error they raise.
   exception) whatever the `Accept` header says. The status is unchanged. On
   the agent API the pin is applied only on failure, so an unrouted `/api`
   path that parses still renders the HTML 404. `/api/me` and `/oauth` (except
-  the browser's `/oauth/authorize` and the paths under it) are pinned before
+  the browser's `/oauth/authorize` and `/oauth/callback` and the paths under
+  each) are pinned before
   parsing (D462), so an unrouted path there answers that API's fixed JSON
   404, with the `no-store` cache headers those scopes set. The browser's
-  `/oauth/authorize` page is not pinned, but gets `cache-control: no-store`
+  `/oauth/authorize` and `/oauth/callback` pages are not pinned, but get
+  `cache-control: no-store`
   before parsing (D463), so the redirects and errors sent before
   `OAuthController` runs are uncacheable too. `KanbanWeb.PathScope` decides
   the scope on decoded segments; no other browser path is pinned.

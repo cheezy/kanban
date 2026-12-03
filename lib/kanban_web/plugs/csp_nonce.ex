@@ -129,6 +129,11 @@ defmodule KanbanWeb.Plugs.CspNonce do
   # iframe exists only after the reader presses play; until then the page
   # requests nothing from YouTube. The blog index and every other page have
   # no frame-src.
+  #
+  # W2964: `analytics: false` leaves Umami's origins out even when Umami is
+  # configured, so the device sign-in callback page, whose URL carries a live
+  # authorization code, allows nothing from another origin. That page renders
+  # no tracker anyway; the option makes the policy say so too.
   @doc """
   The policy for `nonce`. With no options the policy is the one every page
   gets. The options append sources after the directive's defaults:
@@ -141,6 +146,8 @@ defmodule KanbanWeb.Plugs.CspNonce do
     * `:img_src` - extra `img-src` origins, after `'self' data: blob:`
     * `:frame_src` - `frame-src` origins, after `'self'`; without it the
       policy has no `frame-src` directive
+    * `:analytics` - `false` leaves out the Umami origins even when Umami
+      is configured; defaults to `true`
 
   The four origin options take exact `https://` origins from code and raise
   `ArgumentError` on anything else.
@@ -163,6 +170,10 @@ defmodule KanbanWeb.Plugs.CspNonce do
     """
   end
 
+  defp analytics_config(opts) do
+    if Keyword.get(opts, :analytics, true), do: KanbanWeb.Analytics.config()
+  end
+
   defp analytics_sources(nil), do: {[], []}
 
   defp analytics_sources(%{script_origin: script, connect_origin: connect}),
@@ -171,7 +182,7 @@ defmodule KanbanWeb.Plugs.CspNonce do
   # The script-src and img-src source lists, and the optional connect-src and
   # frame-src directives, with Umami's origins and the W2945 options merged in.
   defp origin_directives(nonce, opts) do
-    {umami_script, umami_connect} = analytics_sources(KanbanWeb.Analytics.config())
+    {umami_script, umami_connect} = opts |> analytics_config() |> analytics_sources()
 
     {sources(["'self'", "'nonce-#{nonce}'" | umami_script], origins!(opts, :script_src)),
      optional_directive("connect-src", umami_connect ++ origins!(opts, :connect_src)),

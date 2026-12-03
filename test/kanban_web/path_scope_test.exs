@@ -22,9 +22,13 @@ defmodule KanbanWeb.PathScopeTest do
           {["oauth", "revoke"], :oauth},
           {["oauth", "nope"], :oauth},
           {["oauth", "token", "extra"], :oauth},
-          {["oauth", "authorize"], :oauth_authorize},
-          {["oauth", "authorize", "extra"], :oauth_authorize},
+          {["oauth", "authorize"], :oauth_browser},
+          {["oauth", "authorize", "extra"], :oauth_browser},
+          {["oauth", "callback"], :oauth_browser},
+          {["oauth", "callback", "extra"], :oauth_browser},
           {["oauth-authorize"], :browser},
+          {["oauth-callback"], :browser},
+          {["callback"], :browser},
           {[], :browser},
           {["about"], :browser},
           {["apis", "me"], :browser}
@@ -37,7 +41,8 @@ defmodule KanbanWeb.PathScopeTest do
     assert PathScope.of(["%61pi", "me", "x"]) == :device_api
     assert PathScope.of(["api", "%6De"]) == :device_api
     assert PathScope.of(["%6Fauth", "nope"]) == :oauth
-    assert PathScope.of(["oauth", "%61uthorize"]) == :oauth_authorize
+    assert PathScope.of(["oauth", "%61uthorize"]) == :oauth_browser
+    assert PathScope.of(["%6Fauth", "c%61llback"]) == :oauth_browser
     assert PathScope.of(["api", "%6Dcp"]) == :mcp
   end
 

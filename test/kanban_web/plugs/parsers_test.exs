@@ -155,6 +155,21 @@ defmodule KanbanWeb.Plugs.ParsersTest do
     end
   end
 
+  test "the callback page gets no format pin but is no-store (W2964)" do
+    conn = conn(:get, "/oauth/callback?code=x&state=%FF")
+
+    error = assert_raise Plug.Conn.WrapperError, fn -> Parsers.call(conn, @opts) end
+    assert %Plug.Conn.InvalidQueryError{} = error.reason
+    refute Map.has_key?(error.conn.private, :phoenix_format)
+    assert Plug.Conn.get_resp_header(error.conn, "cache-control") == ["no-store"]
+
+    for path <- ["/oauth/callback?code=x&state=y", "/oauth/callback/extra", "/%6Fauth/callback"] do
+      clean = :get |> conn(path) |> Parsers.call(@opts)
+      refute Map.has_key?(clean.private, :phoenix_format), path
+      assert Plug.Conn.get_resp_header(clean, "cache-control") == ["no-store"], path
+    end
+  end
+
   test "a browser path keeps Plug's default cache-control (D463)" do
     conn = :get |> conn("/oauth-authorize") |> Parsers.call(@opts)
 

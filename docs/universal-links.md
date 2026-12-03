@@ -23,7 +23,7 @@ Both send `cache-control: public, max-age=3600`.
 
 ## Which links open the app
 
-Only these six pages open the app. Every other link stays in the browser.
+Only these seven pages open the app. Every other link stays in the browser.
 
 | Page | Path |
 |---|---|
@@ -33,6 +33,15 @@ Only these six pages open the app. Every other link stays in the browser.
 | Goal | `/boards/:id/goals/:goal_id` |
 | Task | `/boards/:id/tasks/:task_id/edit` |
 | Target | `/targets/:id` |
+| Sign-in callback | `/oauth/callback` |
+
+The sign-in callback is the claimed HTTPS redirect URI of device sign-in
+([the two redirect URIs](api/oauth.md#the-two-redirect-uris)). Listing it lets
+the redirect that carries the authorization code open the app, so no other app
+on the phone can take the code. When the link opens in a browser instead, the
+page there only asks the person to open the app and start signing in again
+([GET /oauth/callback](api/oauth.md#get-oauthcallback)). Its query string, the
+code and the state, does not change which entry matches.
 
 The Apple file lists them as `components`, which Apple reads in order, where
 the first pattern that matches decides. In a pattern `*` matches any run of
@@ -48,10 +57,12 @@ on a phone, a task, goal or board the app can no longer show or a target
 its owner edits on the web, would otherwise come straight back into the app. The app adds `web=1`
 to those links (`StrideWeb` in the iOS app), and the list starts with
 `exclude` entries for `/review`, `/agents`, any page on a board (a `*` spans
-slashes, so one entry covers the task and goal pages) and the target page that
-match that query item, so such a link stays in the browser. Every path the app
-claims needs one: without it a `web=1` link to that path would go back and
-forth between the app and iOS.
+slashes, so one entry covers the task and goal pages), the target page and the
+sign-in callback that match that query item, so such a link stays in the
+browser. Every page the app claims needs one: without it a `web=1` link to that
+path would go back and forth between the app and iOS. The sign-in callback is
+no exception: when it reaches the app outside a sign-in, `Route(url:)` treats
+it as a Stride page with no screen and opens it on the web with `web=1`.
 
 The Android file has no paths. An Android app declares the paths it handles in
 the intent filters of its own manifest. This file only says which signed app

@@ -81,7 +81,7 @@ defmodule KanbanWeb.ErrorJSON do
   # an RFC 6749 §5.2 error, so a 400, 413 or 415 raised by Plug.Parsers, and a
   # 404 for an /oauth path no route matches (D462), is an `invalid_request`
   # with a fixed description, and a 406 is the API's own Not Acceptable body.
-  # Every /oauth path except the authorize page, which is HTML.
+  # Every /oauth path except the authorize and callback pages, which are HTML.
   defp render_scoped(:oauth, "406.json") do
     %{error: "Not Acceptable", message: "This API only serves application/json."}
   end

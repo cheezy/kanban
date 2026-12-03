@@ -570,8 +570,10 @@ open the app through one route table (design section 6.20). Each becomes a
 - `Route(url:)` takes a widget tap, on the `stride-widget` scheme
   (`WidgetLink`, which no other app can claim because the app does not
   register it with iOS; [iOS Widget](ios-widget.md#taps) has its
-  addresses), and a universal link on one of the six paths in
-  [universal-links.md](universal-links.md). A task link opens its review, or
+  addresses), and a universal link on one of the six app pages in
+  [universal-links.md](universal-links.md) (the seventh claimed path, the
+  sign-in callback, belongs to the sign-in session; reaching `Route` it is a
+  page with no screen and opens on the web). A task link opens its review, or
   the task at its comments when it links to a comment (`#comment-`). Any other
   Stride page, a path with a trailing slash or an empty segment, and a link
   the app itself opened on the web (`web=1`) open in the browser. Another

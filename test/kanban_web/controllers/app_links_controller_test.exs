@@ -13,15 +13,16 @@ defmodule KanbanWeb.AppLinksControllerTest do
   @fingerprint "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
   @second_fingerprint "11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF:11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF"
 
-  # The six router paths the app handles (design §6.20). Nothing else may
-  # open it.
+  # The seven router paths the app handles (design §6.20), the last the
+  # claimed HTTPS sign-in redirect (W2964). Nothing else may open it.
   @app_routes [
     "/review",
     "/agents",
     "/boards/:id",
     "/boards/:id/goals/:goal_id",
     "/boards/:id/tasks/:task_id/edit",
-    "/targets/:id"
+    "/targets/:id",
+    "/oauth/callback"
   ]
 
   setup do
@@ -133,7 +134,7 @@ defmodule KanbanWeb.AppLinksControllerTest do
         |> Enum.map(& &1.path)
         |> Enum.uniq()
 
-      # Every one of the six exists in the router, so a renamed route fails
+      # Every one of the seven exists in the router, so a renamed route fails
       # here rather than leaving a dead link in the file.
       for route <- @app_routes, do: assert(route in get_paths)
 
@@ -146,7 +147,7 @@ defmodule KanbanWeb.AppLinksControllerTest do
       components = served_components()
 
       for path <-
-            ~w(/review /agents /boards/7 /boards/7/goals/9 /boards/7/tasks/9/edit /targets/7) do
+            ~w(/review /agents /boards/7 /boards/7/goals/9 /boards/7/tasks/9/edit /targets/7 /oauth/callback) do
         assert opens_app?(components, path), "expected #{path} to open the app"
       end
 
@@ -156,6 +157,7 @@ defmodule KanbanWeb.AppLinksControllerTest do
             /boards/7/goals/9/edit /boards/7/tasks/9 /boards/7/tasks/9/edit/
             /targets /targets/ /targets/new /targets/archived /targets/7/edit
             /users/settings /api/me
+            /oauth /oauth/ /oauth/callback/ /oauth/callback/x /oauth/authorize /oauth/token
           ) do
         refute opens_app?(components, path), "expected #{path} to stay in the browser"
       end
@@ -166,12 +168,12 @@ defmodule KanbanWeb.AppLinksControllerTest do
       components = served_components()
 
       for link <-
-            ~w(/review?task=9&web=1 /agents?web=1 /boards/7/tasks/9/edit?web=1 /boards/7/goals/9?web=1 /boards/7?web=1 /targets/3?web=1) do
+            ~w(/review?task=9&web=1 /agents?web=1 /boards/7/tasks/9/edit?web=1 /boards/7/goals/9?web=1 /boards/7?web=1 /targets/3?web=1 /oauth/callback?code=x&state=y&web=1) do
         refute opens_app?(components, link), "expected #{link} to stay in the browser"
       end
 
       for link <-
-            ~w(/review?task=9 /review?web=0 /agents?web=0 /boards/7/tasks/9/edit?web= /boards/7/goals/9?web=0 /boards/7 /targets/3 /targets/3?web=0) do
+            ~w(/review?task=9 /review?web=0 /agents?web=0 /boards/7/tasks/9/edit?web= /boards/7/goals/9?web=0 /boards/7 /targets/3 /targets/3?web=0 /oauth/callback?code=x&state=y /oauth/callback?web=0) do
         assert opens_app?(components, link), "expected #{link} to open the app"
       end
     end

@@ -118,8 +118,8 @@ included. Two other APIs have their own clauses (D462):
 
 - **`/api/me`** answers a 404 with `{"error": "Not Found"}`, the body its
   controllers return for a missing record.
-- **`/oauth`**, except the browser's `/oauth/authorize` page and the paths
-  under it, answers a 400,
+- **`/oauth`**, except the browser's `/oauth/authorize` and `/oauth/callback`
+  pages and the paths under each, answers a 400,
   404, 413 or 415 with the RFC 6749 shape, `{"error": "invalid_request",
   "error_description": "<fixed text>"}`, and a 406 with the API's
   `Not Acceptable` body above.
@@ -151,13 +151,14 @@ is unchanged. Other paths are handled too:
   whose body is a JSON-RPC `-32700` parse error. An unauthenticated request
   gets its 401 first. A 413, a 415 or a malformed query string on that route
   still raises as on every other `/api` path.
-- **The browser's `/oauth/authorize` page** (and the paths under it, D463)
-  gets no format pin, so its errors render in the format the `Accept` header
-  asks for, as on every other browser path (HTML for a browser, JSON for
-  `Accept: application/json`), but it gets `cache-control: no-store` before
-  parsing. The log-in redirect, the organization two-factor redirect, a wrong
-  verb's 404 and a malformed query's 400 are all sent before
-  `KanbanWeb.OAuthController` runs, and none of them may be cached. A parse
+- **The browser's `/oauth/authorize` and `/oauth/callback` pages** (and the
+  paths under each, D463, W2964) get no format pin, so their errors render in
+  the format the `Accept` header asks for, as on every other browser path (HTML for a browser, JSON for
+  `Accept: application/json`), but they get `cache-control: no-store` before
+  parsing. The authorize page's log-in and organization two-factor
+  redirects, and on both pages a wrong verb's 404 and a malformed query's
+  400, are all sent before `KanbanWeb.OAuthController` runs, and none of
+  them may be cached. A parse
   failure there is re-raised as a `WrapperError` carrying that conn, so its
   400 keeps the header.
 
@@ -177,8 +178,8 @@ Two rules keep this working:
   parses cleanly leaves the wrapper with no format set, so an unrouted `/api`
   path such as `/api/no-such-route` still renders the HTML 404, exactly as
   before. The person API (`/api/me`) and the device sign-in token API
-  (`/oauth`, except the browser's `/oauth/authorize` page and the paths under
-  it) are pinned to json
+  (`/oauth`, except the browser's `/oauth/authorize` and `/oauth/callback`
+  pages and the paths under each) are pinned to json
   before parsing instead (D462), so a path there that matches no route
   answers its API's own JSON 404 body, `{"error": "Not Found"}` under
   `/api/me` and an `invalid_request` under `/oauth`, whatever the `Accept`
@@ -209,4 +210,5 @@ The tests for this behaviour are in
 `test/kanban_web/controllers/error_html_test.exs`,
 `test/kanban_web/controllers/error_json_test.exs` and, for the CSRF 403's
 headers, `test/kanban_web/controllers/oauth_authorize_test.exs` and
-`test/kanban_web/browser_headers_pipeline_test.exs`.
+`test/kanban_web/browser_headers_pipeline_test.exs`. The sign-in callback
+page's 404 and 400 are in `test/kanban_web/controllers/oauth_callback_test.exs`.

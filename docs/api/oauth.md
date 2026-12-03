@@ -61,12 +61,12 @@ of the two, never anything else from the request.
   own configured URL, never from the request's `Host` header, so a request sent
   to another host name still gets the configured one. It is meant for the
   verified Stride app alone (iOS universal links, Android App Links), so that
-  no other app on the phone can take the code. **That is not in place yet:**
-  the server's app association files do not claim `/oauth/callback` and no
-  route serves it, so a browser sent there today lands on a Stride 404 page.
-  The apps keep sending the legacy scheme until the association files claim
-  the path; the server accepts the HTTPS URI now so that switch needs no
-  server change.
+  no other app on the phone can take the code. The iOS association file
+  claims `/oauth/callback` ([universal links](../universal-links.md)), and a
+  browser that opens it instead gets a page asking the person to open the app
+  again ([GET /oauth/callback](#get-oauthcallback)). The apps still send the
+  legacy scheme until they switch to the HTTPS URI, which needs no server
+  change.
 - **The legacy private-use scheme**, `com.stridelikeaboss.app:/oauth/callback`.
   Any app on a phone can register that scheme, so another app could start its
   own sign-in, with its own PKCE pair, and receive the code once the person
@@ -133,6 +133,27 @@ through the person's Organization's single sign-on, the code records that too
 explains what it changes).
 
 **Cancel** redirects with `error=access_denied` and issues nothing.
+
+## GET /oauth/callback
+
+The claimed HTTPS redirect URI. The app catches the redirect, so a browser
+shows this page only when the app did not: it reads "Continue in the Stride
+app" and "Open the Stride app and start signing in again." in the person's
+language.
+
+- It is public, with no sign-in or two-factor gate, so a signed-out browser is
+  never sent to the sign-in page with the code in its return path.
+- It reads no parameter. The code and the state never appear in the page, in
+  any link on it or in a header, and the router does not log them.
+- It redeems nothing: the code stays usable by the app until it expires.
+- It sends `cache-control: no-store`, `pragma: no-cache`,
+  `referrer-policy: no-referrer` and `x-robots-tag: noindex, nofollow`, and a
+  content security policy that allows nothing from another origin, analytics
+  included.
+- A failing request there is stored in the error tracker with its query
+  string, code and state redacted.
+- Another verb, or a path under it, gets the browser's 404, and a malformed
+  query the browser's 400, both `no-store`.
 
 ## When a request is refused
 

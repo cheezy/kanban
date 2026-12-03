@@ -266,6 +266,16 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
   end
 
   describe "put_policy/2" do
+    test "analytics: false gives the policy with no option when Umami is not configured" do
+      conn = conn(:get, "/") |> CspNonce.call([])
+      nonce = conn.assigns.csp_nonce
+
+      assert conn
+             |> CspNonce.put_policy(analytics: false)
+             |> get_resp_header("content-security-policy") ==
+               [CspNonce.policy(nonce)]
+    end
+
     test "rewrites the header with the nonce already assigned" do
       conn = conn(:get, "/") |> CspNonce.call([])
       nonce = conn.assigns.csp_nonce

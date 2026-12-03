@@ -217,6 +217,64 @@ defmodule KanbanWeb.ErrorTrackerFilterTest do
     end
   end
 
+  # W2964: the callback page's query carries a live code and the app's state.
+  test "redacts the query, the code and the state of a failing /oauth/callback" do
+    sanitized =
+      ErrorTrackerFilter.sanitize(%{
+        "request.path" => "/oauth/callback",
+        "request.query" => "code=W2964-probe-code&state=W2964-probe-state",
+        "request.params" => %{
+          "code" => "W2964-probe-code",
+          "state" => "W2964-probe-state",
+          "locale" => "de"
+        }
+      })
+
+    assert sanitized["request.query"] == "[REDACTED]"
+
+    assert sanitized["request.params"] == %{
+             "code" => "[FILTERED]",
+             "state" => "[REDACTED]",
+             "locale" => "de"
+           }
+
+    refute inspect(sanitized) =~ "W2964-probe"
+  end
+
+  test "redacts every path the router sends to the callback page, as it matches it" do
+    for path <-
+          ~w(/oauth/callback/ //oauth/callback /oauth//callback /oauth/c%61llback /oauth/callback/x) do
+      sanitized =
+        ErrorTrackerFilter.sanitize(%{
+          "request.path" => path,
+          "request.query" => "code=W2964-probe-code&state=W2964-probe-state",
+          "request.params" => %{"code" => "W2964-probe-code", "state" => "W2964-probe-state"}
+        })
+
+      refute inspect(sanitized) =~ "W2964-probe", path
+    end
+
+    for path <- ~w(/oauth/callbacks /oauth-callback /oauth/%ZZ /callback/oauth) do
+      context = %{"request.path" => path, "request.query" => "state=kept"}
+      assert ErrorTrackerFilter.sanitize(context) == context, path
+    end
+  end
+
+  test "leaves a /oauth/callback context without params or state as it is" do
+    assert ErrorTrackerFilter.sanitize(%{"request.path" => "/oauth/callback"}) ==
+             %{"request.path" => "/oauth/callback"}
+
+    sanitized =
+      ErrorTrackerFilter.sanitize(%{
+        "request.path" => "/oauth/callback",
+        "request.query" => "",
+        "request.params" => %{}
+      })
+
+    assert sanitized["request.params"] == %{}
+    assert sanitized["request.query"] == "[REDACTED]"
+  end
+
   test "filters a failing /api/me request's params, so an approval's nonce and signature are not stored" do
     sanitized =
       ErrorTrackerFilter.sanitize(%{

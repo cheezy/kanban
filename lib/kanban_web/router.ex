@@ -818,6 +818,18 @@ defmodule KanbanWeb.Router do
     post "/oauth/authorize", OAuthController, :confirm
   end
 
+  # The claimed HTTPS redirect URI (W2964). The app catches it, so a browser
+  # only lands here when the app did not, and the page tells the person to
+  # open the app and start again. It is public, with no log-in gate: a
+  # signed-out browser sent to log in would carry the code in its return path.
+  # `log: false` keeps the code and state out of the router's Parameters log
+  # line; the request line logs only the path.
+  scope "/", KanbanWeb do
+    pipe_through [:browser_headers, :browser, :put_noindex]
+
+    get "/oauth/callback", OAuthController, :callback, log: false
+  end
+
   # Org-admin audit export. The pipeline gates on the org-admin role, and the
   # controller re-declares the plug as defense in depth.
   scope "/org", KanbanWeb do

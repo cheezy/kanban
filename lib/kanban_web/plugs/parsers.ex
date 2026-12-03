@@ -35,7 +35,8 @@ defmodule KanbanWeb.Plugs.Parsers do
   its own refusals are JSON.
 
   The device sign-in token API (`/oauth` and everything under it, except the
-  browser's `/oauth/authorize` page, W2746) and the person API (`/api/me` and
+  browser's `/oauth/authorize` and `/oauth/callback` pages, W2746, W2964) and
+  the person API (`/api/me` and
   everything under it) are pinned to json **before** parsing (D462), not
   only when it fails. Their clients read every refusal as JSON, so a path no
   route matches there renders its 404 through `KanbanWeb.ErrorJSON` in that
@@ -49,11 +50,13 @@ defmodule KanbanWeb.Plugs.Parsers do
   `:device_api` pipeline then sets the header of every response it sends
   (`KanbanWeb.Plugs.DeviceApiCacheControl`).
 
-  The browser's authorize page (`/oauth/authorize` and the paths under it,
-  D463) is a browser page, so it gets no format pin: its errors render in
-  the format the `Accept` header asks for, as on every other browser path.
-  It gets `cache-control: no-store` before parsing: RFC 6749 asks that
-  authorization responses are not cached, and the answers given before
+  The browser's authorize and callback pages (`/oauth/authorize`,
+  `/oauth/callback` and the paths under each, D463, W2964) are browser pages,
+  so they get no format pin: their errors render in the format the `Accept`
+  header asks for, as on every other browser path. They get
+  `cache-control: no-store` before parsing: RFC 6749 asks that
+  authorization responses are not cached, the callback's URL carries a live
+  code, and the answers given before
   `KanbanWeb.OAuthController` runs (the log-in redirect, the organization
   two-factor redirect, a wrong verb's 404, a malformed query's 400) would
   otherwise carry Plug's default `max-age=0, private, must-revalidate`. A
@@ -120,13 +123,13 @@ defmodule KanbanWeb.Plugs.Parsers do
     |> parse_pinning_failures("json", opts)
   end
 
-  # The browser's authorize page (D463): a browser page, so no format pin
-  # (its errors follow the Accept header, as on every browser path), but every
-  # response on it is no-store, the ones sent before OAuthController's own
-  # harden_response plug included (the log-in and two-factor redirects, a
-  # wrong verb's 404). The controller sets the same value again, so nothing it
-  # sends is overridden.
-  defp parse(:oauth_authorize, conn, opts) do
+  # The browser's authorize and callback pages (D463, W2964): browser pages,
+  # so no format pin (their errors follow the Accept header, as on every
+  # browser path), but every response on them is no-store, the ones sent
+  # before OAuthController's own hardening plugs included (the log-in and
+  # two-factor redirects, a wrong verb's 404, a malformed query's 400). The
+  # controller sets the same value again, so nothing it sends is overridden.
+  defp parse(:oauth_browser, conn, opts) do
     conn
     |> Plug.Conn.put_resp_header("cache-control", "no-store")
     |> parse_keeping_conn(opts)

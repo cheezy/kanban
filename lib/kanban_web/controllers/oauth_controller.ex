@@ -10,8 +10,12 @@ defmodule KanbanWeb.OAuthController do
       issues a one-time, hashed, 60-second authorization code and redirects to
       the request's redirect URI with `code` and `state`, and **Cancel**
       redirects there with `error=access_denied` and `state`.
+    * `callback` (`GET /oauth/callback`) is the claimed HTTPS redirect URI.
+      The app catches it, so a browser shows it only when the app did not,
+      and the page asks the person to open the app and start again. It is
+      public, reads no parameter and redeems nothing (W2964).
 
-  Both routes run in the `:browser` pipeline behind `:require_authenticated_user`
+  The two authorize routes run in the `:browser` pipeline behind `:require_authenticated_user`
   and the Organization two-factor gate, so the person signs in exactly as on the
   web. Ahead of the log-in gate, `KanbanWeb.Plugs.OAuthReturnTo` refuses a
   signed-out request too long to come back to after signing in, with this
@@ -42,7 +46,8 @@ defmodule KanbanWeb.OAuthController do
   alias KanbanWeb.Plugs.CspNonce
   alias KanbanWeb.UserAuth.OrganizationTwoFactorGate
 
-  plug :harden_response
+  plug :harden_response when action != :callback
+  plug :harden_callback when action == :callback
 
   def authorize(conn, params) do
     with false <- Clients.repeated_parameter?(conn.query_string),
@@ -79,6 +84,17 @@ defmodule KanbanWeb.OAuthController do
   end
 
   def confirm(conn, _params), do: render_invalid(conn)
+
+  @doc """
+  The page a browser shows when the claimed HTTPS redirect URI
+  (`GET /oauth/callback`) opens in it instead of in the app. It reads no
+  parameter: the code and state are never echoed, logged or redeemed, so
+  the code stays usable by the app until it expires.
+  """
+  @spec callback(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def callback(conn, _params) do
+    render(conn, :callback, page_title: gettext("Sign in to Stride"))
+  end
 
   @doc """
   Answers a sign-in request with this page's `400` and halts, for a plug
@@ -131,5 +147,19 @@ defmodule KanbanWeb.OAuthController do
     )
     |> put_resp_header("referrer-policy", "no-referrer")
     |> put_resp_header("cache-control", "no-store")
+  end
+
+  # The callback page has no form, so it keeps form-action 'self', and its URL
+  # carries a live authorization code, so its policy allows no other origin,
+  # Umami's included, and it is never cached, by a browser or a proxy. The
+  # no-referrer header is load-bearing: the language switcher's POST
+  # /locale/:code redirects back to the Referer's path and query, so without
+  # it a language change would carry the code to a second URL.
+  defp harden_callback(conn, _opts) do
+    conn
+    |> CspNonce.put_policy(analytics: false)
+    |> put_resp_header("referrer-policy", "no-referrer")
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("pragma", "no-cache")
   end
 end

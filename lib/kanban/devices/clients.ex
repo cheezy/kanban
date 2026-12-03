@@ -11,8 +11,10 @@ defmodule Kanban.Devices.Clients do
     * the claimed HTTPS URI `<endpoint URL>/oauth/callback`, built from
       `KanbanWeb.Endpoint.url/0` and never from the request's Host header,
       meant for the verified Stride app alone (iOS universal links, Android
-      App Links). The app association files do not claim the path yet, so
-      the apps still send the scheme (docs/api/oauth.md), and
+      App Links). The iOS association file claims the path
+      (`KanbanWeb.AppLinksController`, W2964), and a browser that opens it
+      gets a page asking to reopen the app; the apps still send the scheme
+      until they switch (docs/api/oauth.md), and
     * the legacy private-use scheme `com.stridelikeaboss.app:/oauth/callback`,
       still accepted while installed apps move to the HTTPS one. Any app on a
       phone can register that scheme, which is why it is being retired.

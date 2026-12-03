@@ -25,7 +25,7 @@ defmodule KanbanWeb.AppLinksController do
 
   Apple matches a link's path against `components/0` in order and the first
   match decides, where `*` matches any run of characters (including `/`) and
-  `?` exactly one. Only six pages open the app:
+  `?` exactly one. Only seven pages open the app:
 
       /review
       /agents
@@ -33,6 +33,12 @@ defmodule KanbanWeb.AppLinksController do
       /boards/:id/goals/:goal_id
       /boards/:id/tasks/:task_id/edit
       /targets/:id
+      /oauth/callback
+
+  `/oauth/callback` is the claimed HTTPS redirect URI of device sign-in
+  (W2964): listing it lets the redirect that carries the authorization code
+  open the app. When it lands in a browser instead, the page there only asks
+  the person to open the app again.
 
   Because a wildcard also matches deeper paths and literal segments such as
   `new`, each wildcard is preceded by `exclude` entries for the routes it
@@ -76,11 +82,14 @@ defmodule KanbanWeb.AppLinksController do
   @doc """
   The ordered `components` of the Apple file: each entry is a path pattern,
   and an entry with `exclude: true` keeps the links it matches in the browser.
-  The first four keep a link the app itself opens on the web, which carries
+  The first five keep a link the app itself opens on the web, which carries
   `web=1`, in the browser, so it never comes back into the app: a review, the
   agents page, any page on a board (a `*` spans slashes, so its tasks and goals
-  too) and a target. Every path the app claims below needs one, or a `web=1`
-  link to it would go back and forth between the app and iOS.
+  too), a target and the sign-in callback. Every page the app claims below
+  needs one, or a `web=1` link to it would go back and forth between the app
+  and iOS. The callback needs one too: when it reaches the app outside a
+  sign-in, the app's router opens it on the web like any Stride page it has
+  no screen for.
   """
   @spec components() :: [map()]
   def components do
@@ -89,6 +98,7 @@ defmodule KanbanWeb.AppLinksController do
       %{"/" => "/agents", "?" => %{"web" => "1"}, "exclude" => true},
       %{"/" => "/boards/?*", "?" => %{"web" => "1"}, "exclude" => true},
       %{"/" => "/targets/?*", "?" => %{"web" => "1"}, "exclude" => true},
+      %{"/" => "/oauth/callback", "?" => %{"web" => "1"}, "exclude" => true},
       %{"/" => "/review"},
       %{"/" => "/agents"},
       %{"/" => "/boards/?*/tasks/?*/edit"},
@@ -101,7 +111,8 @@ defmodule KanbanWeb.AppLinksController do
       %{"/" => "/targets/new", "exclude" => true},
       %{"/" => "/targets/archived", "exclude" => true},
       %{"/" => "/targets/?*/*", "exclude" => true},
-      %{"/" => "/targets/?*"}
+      %{"/" => "/targets/?*"},
+      %{"/" => "/oauth/callback"}
     ]
   end
 

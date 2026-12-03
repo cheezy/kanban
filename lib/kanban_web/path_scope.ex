@@ -24,9 +24,10 @@ defmodule KanbanWeb.PathScope do
     * `:api` - every other `/api` path, the agent API
     * `:scim` - `/scim` and everything under it
     * `:audit_signing_keys` - exactly `/.well-known/stride-audit-signing-keys`
-    * `:oauth_authorize` - the browser's `/oauth/authorize` page and the
-      paths under it, which are HTML like every browser path but whose every
-      response must be uncacheable (D463)
+    * `:oauth_browser` - the browser's `/oauth/authorize` page, its
+      `/oauth/callback` page (W2964) and the paths under each, which are HTML
+      like every browser path but whose every response must be uncacheable
+      (D463): one URL carries the PKCE challenge, the other a live code
     * `:oauth` - every other `/oauth` path, the device sign-in token API
     * `:browser` - every other path
   """
@@ -37,7 +38,7 @@ defmodule KanbanWeb.PathScope do
           | :api
           | :scim
           | :audit_signing_keys
-          | :oauth_authorize
+          | :oauth_browser
           | :oauth
           | :browser
 
@@ -53,7 +54,10 @@ defmodule KanbanWeb.PathScope do
       :device_api
 
       iex> KanbanWeb.PathScope.of(["oauth", "authorize"])
-      :oauth_authorize
+      :oauth_browser
+
+      iex> KanbanWeb.PathScope.of(["oauth", "callback"])
+      :oauth_browser
   """
   @spec of(Plug.Conn.t() | [String.t()]) :: t()
   def of(%Plug.Conn{path_info: path_info}), do: of(path_info)
@@ -67,7 +71,8 @@ defmodule KanbanWeb.PathScope do
   defp classify(["api" | _]), do: :api
   defp classify(["scim" | _]), do: :scim
   defp classify([".well-known", "stride-audit-signing-keys"]), do: :audit_signing_keys
-  defp classify(["oauth", "authorize" | _]), do: :oauth_authorize
+  defp classify(["oauth", "authorize" | _]), do: :oauth_browser
+  defp classify(["oauth", "callback" | _]), do: :oauth_browser
   defp classify(["oauth" | _]), do: :oauth
   defp classify(_segments), do: :browser
 end

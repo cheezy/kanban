@@ -15244,6 +15244,7 @@ msgid "Allow only if you just started signing in from the Stride app on this dev
 msgstr ""
 
 #: lib/kanban_web/controllers/oauth_html/authorize.html.heex
+#: lib/kanban_web/controllers/oauth_html/callback.html.heex
 #, elixir-autogen, elixir-format
 msgid "Open the Stride app and start signing in again."
 msgstr ""
@@ -17550,3 +17551,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Please wait while we re-connect"
 msgstr "Please wait while we re-connect"
+
+#: lib/kanban_web/controllers/oauth_html/callback.html.heex
+#, elixir-autogen, elixir-format
+msgid "Continue in the Stride app"
+msgstr ""

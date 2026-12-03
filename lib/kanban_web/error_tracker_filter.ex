@@ -25,6 +25,13 @@ defmodule KanbanWeb.ErrorTrackerFilter do
       `POST /oauth/revoke`, take authorization codes, PKCE verifiers and
       refresh tokens as params, so a failing request's params there are
       filtered through `:filter_parameters` and its query string redacted.
+    * The sign-in callback page, `GET /oauth/callback` (W2964), is reached
+      with an authorization code and the app's `state` in its query string,
+      so a failing request there has its query string redacted, its params
+      filtered through `:filter_parameters` (which lists `code`) and its
+      `state` param redacted. The path is matched as the router matches it,
+      on decoded segments with empty ones dropped, so a trailing or doubled
+      slash or an encoded letter does not escape it.
     * The person API under `/api/me/` takes secrets as params too: an app
       approval sends its single-use nonce and its signature to
       `POST /api/me/reviews/:task_id/approve`. A failing request's params
@@ -76,7 +83,45 @@ defmodule KanbanWeb.ErrorTrackerFilter do
     |> Map.replace("request.query", @redacted)
   end
 
+  defp redact_oauth_request(%{"request.path" => path} = context) when is_binary(path) do
+    if callback_path?(path), do: redact_callback_request(context), else: context
+  end
+
   defp redact_oauth_request(context), do: context
+
+  defp redact_callback_request(context) do
+    context
+    |> Map.replace_lazy("request.params", &redact_callback_params/1)
+    |> Map.replace("request.query", @redacted)
+  end
+
+  # Every path the router sends to the callback page: it matches decoded
+  # segments with empty ones dropped, so /oauth/callback/, //oauth/callback
+  # and /oauth/c%61llback reach the page too. Paths under it are included.
+  defp callback_path?(path) do
+    match?(
+      ["oauth", "callback" | _],
+      path |> String.split("/", trim: true) |> Enum.map(&decode_segment/1)
+    )
+  end
+
+  # A malformed escape cannot route anywhere; keep it as it is rather than
+  # raise while an error is being recorded.
+  defp decode_segment(segment) do
+    URI.decode(segment)
+  rescue
+    ArgumentError -> segment
+  end
+
+  # `state` is not in :filter_parameters, where it would match every key
+  # containing "state"; on the callback page it is the app's own value.
+  defp redact_callback_params(%{} = params) do
+    params
+    |> ParamFilter.filter()
+    |> Map.replace("state", @redacted)
+  end
+
+  defp redact_callback_params(params), do: params
 
   defp redact_person_api_params(%{"request.path" => @person_api_prefix <> _} = context),
     do: Map.replace_lazy(context, "request.params", &ParamFilter.filter/1)

@@ -637,7 +637,7 @@ One route table covers push taps, widget taps and web links that open the app. W
 | any other path | stays in the system browser, on the web |
 
 - **Falling back to the web.** A link to something the app can't show (an archived task, a board outside the plan, a page with no app screen) opens in the system browser.
-- **The site files.** The server serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, listing only the paths above, so other web pages never open the app.
+- **The site files.** The server serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, listing only the paths above and the sign-in callback, `/oauth/callback` (§7.1, W2964), so other web pages never open the app.
 
 ---
 

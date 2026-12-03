@@ -307,6 +307,9 @@ defmodule KanbanWeb.SeoNoindexTest do
         })
 
       assert_noindex(get(build_conn(), authorize_path(too_long)), 400)
+
+      # W2964: the sign-in callback page, whose URL carries a live code.
+      assert_noindex(get(build_conn(), "/oauth/callback?code=x&state=y"))
     end
   end
 

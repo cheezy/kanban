@@ -27,7 +27,8 @@ defmodule KanbanWeb.Plugs.MethodOverride do
   `/.well-known/stride-audit-signing-keys`, while this plug skips the whole of
   `/.well-known`, whose routes are all `GET`s and are read by machines, not
   browsers. And `PathScope` puts every `/oauth` path under the token API
-  except the browser's `/oauth/authorize` and the paths under it (D462), so
+  except the browser's `/oauth/authorize` and `/oauth/callback` and the paths
+  under each (D462, W2964), so
   an unrouted path there gets that API's JSON error, while this plug skips
   only the two routed endpoints: an unrouted `/oauth` path has no verb to
   protect.

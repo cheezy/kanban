@@ -140,8 +140,14 @@ defmodule KanbanWeb.ErrorJSONTest do
     refute inspect(KanbanWeb.ErrorJSON.render("404.json", %{conn: conn})) =~ "d462-probe"
   end
 
-  test "renders a 404 on the authorize page and an agent /api path with the generic body" do
-    for path <- ["/oauth/authorize", "/oauth/authorize/extra", "/api/no-such-route"] do
+  test "renders a 404 on the authorize and callback pages and an agent /api path with the generic body" do
+    for path <- [
+          "/oauth/authorize",
+          "/oauth/authorize/extra",
+          "/oauth/callback",
+          "/oauth/callback/extra",
+          "/api/no-such-route"
+        ] do
       conn = Phoenix.ConnTest.build_conn(:delete, path)
 
       assert KanbanWeb.ErrorJSON.render("404.json", %{conn: conn}) ==

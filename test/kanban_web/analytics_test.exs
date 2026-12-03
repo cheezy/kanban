@@ -259,6 +259,19 @@ defmodule KanbanWeb.AnalyticsTest do
       refute policy =~ "*"
     end
 
+    test "the sign-in callback page allows no Umami origin even when Umami is configured (W2964)",
+         %{conn: conn} do
+      configure()
+      conn = get(conn, ~p"/oauth/callback?code=x&state=y")
+      policy = csp(conn)
+      nonce = nonce_of(policy)
+
+      refute policy =~ "example.test"
+      assert directives(policy)["script-src"] == ["'self'", "'nonce-#{nonce}'"]
+      refute policy =~ "connect-src"
+      assert tracker_tags(conn) == []
+    end
+
     test "a malformed config widens nothing", %{conn: conn} do
       configure(Keyword.put(@config, :host_url, "http://collect.example.test"))
       conn = get(conn, ~p"/pricing")

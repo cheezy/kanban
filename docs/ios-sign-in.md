@@ -23,7 +23,8 @@ carries over, and the app never sees a password. When the person presses
 **Allow**, the web sends the browser back to `com.stridelikeaboss.app:/oauth/callback`
 with a code, and the app trades the code for the device's first token pair.
 The server also accepts the claimed HTTPS redirect `<server URL>/oauth/callback`,
-and keeps the private-use scheme only for a migration window
+which its association file claims for the app, and keeps the private-use scheme
+only for a migration window
 ([the two redirect URIs](api/oauth.md#the-two-redirect-uris)); the app still
 sends the scheme today.
 
