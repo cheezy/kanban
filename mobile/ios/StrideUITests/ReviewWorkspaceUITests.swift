@@ -87,9 +87,11 @@ final class ReviewWorkspaceUITests: XCTestCase {
     }
 
     /// The workspace lying down, launched fresh in each appearance so the
-    /// audit never reads a screen still changing colour (W2796).
+    /// audit never reads a screen still changing colour (W2796). It only
+    /// audits, so a run without `--audits` skips it (W3012).
     @MainActor
     func testAuditsTheWorkspaceInBothAppearances() throws {
+        try XCTSkipUnless(XCUIApplication.runsAudits, "it only audits, and this run leaves the audits off")
         try turnIPadOnItsSide("only an iPad shows the review workspace upright and lying down")
         let appearance = XCUIDevice.shared.appearance
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }

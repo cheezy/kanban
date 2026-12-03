@@ -5,7 +5,9 @@ extension XCTestCase {
     /// text size, and taps Sign in, which the stub always allows. The screens
     /// after it answer from the shared fixtures. `arguments` go to the app
     /// too, such as `-StrideStubApproval nomatch`, and `environment` is its
-    /// environment, such as a `TZ`.
+    /// environment, such as a `TZ`. Unless the run audits
+    /// (`XCUIApplication.runsAudits`), the app launches with its animations
+    /// off (`-StrideStubNoAnimations`, W3012).
     @MainActor
     func launchSignedIn(
         locale: String = "en",
@@ -21,6 +23,7 @@ extension XCTestCase {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
         }
         app.launchArguments += arguments
+        app.turnAnimationsOffUnlessAuditing()
         app.launch()
 
         let signIn = app.buttons[locale == "de" ? "Anmelden" : "Sign in"].firstMatch

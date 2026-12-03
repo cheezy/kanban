@@ -2,11 +2,14 @@ defmodule Mix.Ios.Record do
   @moduledoc """
   The record `mix ios.test` prints after a passing run: the commit and the
   uncommitted changes it tested, the Xcode that built them, the simulator, the
-  tests asked for and how many passed. It also appends the line to
+  tests asked for, whether the UI tests' accessibility audits ran
+  (`audits on` with `--audits`, else `audits off`) and how many passed. It
+  also appends the line to
   `mobile/ios/build/ios.test.record`.
 
-  The full UI suite and its accessibility audits run here, on this Mac, and not
-  as CI's pull request gate (docs/ios-ci.md). A Stride task's `after_doing`
+  The full UI suite runs here, on this Mac, and not as CI's pull request gate
+  (docs/ios-ci.md); its accessibility audits run here with `--audits`, and in
+  CI's nightly full suite. A Stride task's `after_doing`
   result carries this line, so a reviewer can check that the local gate ran on
   the change and where.
 
@@ -16,7 +19,8 @@ defmodule Mix.Ios.Record do
 
   `mix ios.recorded` reads the file back: the iOS `after_doing` hook passes only
   when a line records a passing run of the whole scheme on an iPhone for the
-  commit and changes as they are now.
+  commit and changes as they are now, with the audits on or off. A line
+  written before the audits field, which names neither, counts too.
   """
 
   alias Mix.Ios
@@ -25,7 +29,7 @@ defmodule Mix.Ios.Record do
   @file_path "mobile/ios/build/ios.test.record"
 
   @enforce_keys [:commit, :changes, :xcode, :device, :tests]
-  defstruct @enforce_keys ++ [extra: []]
+  defstruct @enforce_keys ++ [extra: [], audits: false]
 
   @type t :: %__MODULE__{
           commit: String.t(),
@@ -33,7 +37,8 @@ defmodule Mix.Ios.Record do
           xcode: String.t(),
           device: String.t(),
           tests: [String.t()],
-          extra: [String.t()]
+          extra: [String.t()],
+          audits: boolean()
         }
 
   @doc """
@@ -60,6 +65,7 @@ defmodule Mix.Ios.Record do
   def line(%__MODULE__{} = record, swift_tests, xctests, at) do
     "iOS test record: commit #{record.commit}#{changes(record.changes)}, " <>
       "#{record.xcode}, #{record.device}, #{tests(record.tests, record.extra)}, " <>
+      "#{audits(record.audits)}, " <>
       "passed #{swift_tests} in Swift Testing and #{xctests} in XCTest, " <>
       (at |> DateTime.truncate(:second) |> DateTime.to_iso8601())
   end
@@ -121,6 +127,8 @@ defmodule Mix.Ios.Record do
   @doc """
   The line in `lines` that records a passing run of the whole scheme, with no
   `xcodebuild` arguments, on an iPhone, for `commit` and `changes`, or `nil`.
+  The audits may have run or not, and a line from before the audits field,
+  which names neither, counts too.
   """
   @spec whole_scheme_on_iphone([String.t()], String.t(), String.t() | nil) :: String.t() | nil
   def whole_scheme_on_iphone(lines, commit, changes) do
@@ -137,7 +145,9 @@ defmodule Mix.Ios.Record do
   end
 
   defp whole_scheme_on_iphone?(line),
-    do: line =~ ~r/^iOS test record: [^,]+, [^,]+, iPhone [^,]+, the whole scheme, passed /
+    do:
+      line =~
+        ~r/^iOS test record: [^,]+, [^,]+, iPhone [^,]+, the whole scheme(, audits (on|off))?, passed /
 
   defp records_tree?(line, commit, changes),
     do: String.starts_with?(line, "iOS test record: commit #{commit}#{changes(changes)}, ")
@@ -177,6 +187,9 @@ defmodule Mix.Ios.Record do
 
   defp changes(nil), do: ""
   defp changes(fingerprint), do: " with uncommitted changes #{fingerprint}"
+
+  defp audits(true), do: "audits on"
+  defp audits(false), do: "audits off"
 
   defp tests([], []), do: "the whole scheme"
   defp tests(only, []), do: Enum.join(only, " and ")

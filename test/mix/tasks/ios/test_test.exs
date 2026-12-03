@@ -39,7 +39,7 @@ defmodule Mix.Tasks.Ios.TestTest do
                      ["iOS test record: commit unknown, Xcode unknown, " <> rest]}
 
     assert rest =~
-             ~r/^iPhone 17 \(iOS 27\.2\), the whole scheme, passed 12 in Swift Testing and 1 in XCTest, \d{4}-/
+             ~r/^iPhone 17 \(iOS 27\.2\), the whole scheme, audits off, passed 12 in Swift Testing and 1 in XCTest, \d{4}-/
 
     assert dir |> Path.join(@log) |> File.read!() =~ "cd /x\n"
     refute_received {:mix_shell, :info, ["cd /x"]}
@@ -68,7 +68,7 @@ defmodule Mix.Tasks.Ios.TestTest do
 
     assert rest =~
              "#{fingerprint}, Xcode 27.2 (17C52), iPhone 17 (iOS 27.2), StrideTests, " <>
-               "passed 3 in Swift Testing and 0 in XCTest, "
+               "audits off, passed 3 in Swift Testing and 0 in XCTest, "
 
     assert [line] =
              dir
@@ -83,6 +83,58 @@ defmodule Mix.Tasks.Ios.TestTest do
     opts = stub_tools!(dir, %{"xcodebuild" => "exit 65"})
     assert_raise Mix.Error, fn -> @task.test(@simulator, opts) end
     refute dir |> Path.join("mobile/ios/build/ios.test.record") |> File.exists?()
+  end
+
+  describe "--audits" do
+    # The stub writes the variable xcodebuild hands the test runner to the
+    # calls file, so the test sees the environment the run had.
+    @env_xcodebuild """
+    [ "$1" = -version ] && exit 0
+    echo "env ${TEST_RUNNER_STRIDE_AUDITS-unset}" >> "$(dirname "$0")/../calls"
+    echo '✔ Test run with 3 tests in 1 suite passed'
+    """
+
+    test "hands STRIDE_AUDITS=1 to the test runner and records audits on", %{tmp_dir: dir} do
+      opts = stub_tools!(dir, %{"xcodebuild" => @env_xcodebuild})
+      assert @task.test(["--audits" | @simulator], opts) == :ok
+
+      assert called?(dir, ~r/^env 1$/)
+      assert_received {:mix_shell, :info, ["iOS test record: " <> line]}
+      assert line =~ ", the whole scheme, audits on, passed 3"
+    end
+
+    test "is left out without the switch, and the run records audits off", %{tmp_dir: dir} do
+      opts = stub_tools!(dir, %{"xcodebuild" => @env_xcodebuild})
+      assert @task.test(@simulator, opts) == :ok
+
+      assert called?(dir, ~r/^env unset$/)
+      refute called?(dir, ~r/^env 1$/)
+      assert_received {:mix_shell, :info, ["iOS test record: " <> line]}
+      assert line =~ ", the whole scheme, audits off, passed 3"
+    end
+
+    test "makes a new run of code that already passed without it", %{tmp_dir: dir} do
+      opts = passing(dir, git(dir))
+      assert @task.test(@simulator, opts) == :ok
+      assert @task.test(["--audits" | @simulator], opts) == :ok
+
+      assert_raise Mix.Error, ~r/already passed on this simulator/, fn ->
+        @task.test(["--audits" | @simulator], opts)
+      end
+    end
+
+    test "env/1 names the variable only for a run with the audits" do
+      record = %Mix.Ios.Record{
+        commit: "c",
+        changes: nil,
+        xcode: "x",
+        device: "d",
+        tests: []
+      }
+
+      assert @task.env(record) == []
+      assert @task.env(%{record | audits: true}) == [{"TEST_RUNNER_STRIDE_AUDITS", "1"}]
+    end
   end
 
   test "prints everything with --verbose", %{tmp_dir: dir} do
@@ -232,7 +284,8 @@ defmodule Mix.Tasks.Ios.TestTest do
       assert_received {:mix_shell, :info, ["iOS test record: " <> line]}
 
       assert line =~
-               ", the whole scheme with xcodebuild arguments -only-testing:StrideTests, passed"
+               ", the whole scheme with xcodebuild arguments -only-testing:StrideTests, " <>
+                 "audits off, passed"
     end
   end
 

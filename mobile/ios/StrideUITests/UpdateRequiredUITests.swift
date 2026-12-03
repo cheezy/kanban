@@ -42,6 +42,7 @@ final class UpdateRequiredUITests: XCTestCase {
         if let textSize {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
         }
+        app.turnAnimationsOffUnlessAuditing()
         app.launch()
 
         return app

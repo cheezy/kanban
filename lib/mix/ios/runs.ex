@@ -4,10 +4,11 @@ defmodule Mix.Ios.Runs do
   refuses a run that would repeat one already made.
 
   A run is named by a key: the commit and the uncommitted changes it tests
-  (`Mix.Ios.Record`), the simulator's UDID, the tests named and the arguments
-  passed on to `xcodebuild`. Each run appends a `started` line before
-  `xcodebuild` starts and a `passed`, `failed` or `unfinished` line when it
-  ends; a run that is killed leaves only its `started` line.
+  (`Mix.Ios.Record`), the simulator's UDID, the tests named, the arguments
+  passed on to `xcodebuild` and whether the audits were asked for. Each run
+  appends a `started` line before `xcodebuild` starts and a `passed`,
+  `failed` or `unfinished` line when it ends; a run that is killed leaves only
+  its `started` line.
 
   A run is refused when a run with the same key passed or failed, since the
   same code on the same simulator gives the same answer, and after two runs
@@ -35,13 +36,19 @@ defmodule Mix.Ios.Runs do
 
   def key(%Record{} = record, udid) do
     fields =
-      [record.commit, record.changes || "", udid, "tests" | record.tests] ++ ["--" | record.extra]
+      [record.commit, record.changes || "", udid, "tests" | record.tests] ++
+        ["--" | record.extra] ++ audits(record)
 
     :sha256
     |> :crypto.hash(Enum.intersperse(fields, 0))
     |> Base.encode16(case: :lower)
     |> binary_part(0, 16)
   end
+
+  # A run with the audits is a new run of the same code. One without them
+  # keeps the key it had before the audits could be asked for.
+  defp audits(%Record{audits: true}), do: ["--audits"]
+  defp audits(%Record{}), do: []
 
   @doc """
   Whether a run may start, given the words logged for its key so far:

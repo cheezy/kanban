@@ -1,6 +1,28 @@
 import XCTest
 
 extension XCUIApplication {
+    /// Whether this run audits. `mix ios.test --audits` and CI's nightly full
+    /// suite hand the runner `STRIDE_AUDITS=1`, through `xcodebuild`'s
+    /// `TEST_RUNNER_` prefix. Without it `auditAccessibility` and
+    /// `auditScrolling` audit nothing, a test that only audits skips, and
+    /// every launch helper (`launchSignedIn`, `SignInUITests.launch(stub:)`,
+    /// `UpdateRequiredUITests.launch(locale:)`) starts the app with its
+    /// animations off through `turnAnimationsOffUnlessAuditing()`, which
+    /// takes most of the time out of a run of the whole scheme (W3012).
+    static var runsAudits: Bool {
+        ProcessInfo.processInfo.environment["STRIDE_AUDITS"] == "1"
+    }
+
+    /// Asks the app to launch with its animations off
+    /// (`-StrideStubNoAnimations`) unless the run audits: an audit judges
+    /// the screen as people see it, animations included. Call it after
+    /// setting `launchArguments` and before `launch()` (W3012).
+    func turnAnimationsOffUnlessAuditing() {
+        guard !Self.runsAudits else { return }
+
+        launchArguments.append("-StrideStubNoAnimations")
+    }
+
     /// Runs every accessibility audit check, with the contrast check on its own
     /// and first. Some checks, Dynamic Type among them, change the text size
     /// and animate it back, which also scrolls a scrolled screen back to its
@@ -11,12 +33,15 @@ extension XCUIApplication {
     /// returning true to ignore an issue. `skipping` leaves checks out, such
     /// as `.dynamicType` when a long screen at the largest text is audited a
     /// second time, where it resizes every element again and the audit can
-    /// run out of time (W2796).
+    /// run out of time (W2796). It audits nothing unless the run audits
+    /// (`runsAudits`).
     @MainActor
     func auditAccessibility(
         skipping skipped: XCUIAccessibilityAuditType = [],
         _ issueHandler: ((XCUIAccessibilityAuditIssue) throws -> Bool)? = nil
     ) throws {
+        guard Self.runsAudits else { return }
+
         try auditAccessibility(skipping: skipped, retryingTimeout: true, issueHandler)
     }
 
@@ -47,6 +72,9 @@ extension XCUIApplication {
     /// run's time limit; Settings in German at the largest text, 7,500
     /// points long, takes 26 on an iPhone 18 Pro. `skipping` leaves out by
     /// default the checks that resize text or judge text cut by an edge.
+    /// Unless the run audits (`runsAudits`) it only steps down, in steps
+    /// of 60% of the scroll view, and checks that `end` can be scrolled
+    /// wholly into view, with no audit at a stop.
     @MainActor
     func auditScrolling(
         downTo end: XCUIElement,
@@ -60,8 +88,12 @@ extension XCUIApplication {
         while steps < 40, !scrollView.frame.contains(end.frame) {
             steps += 1
             let before = end.frame.minY
-            drag(scrollView, to: 0.37)
+            // With no audit at each stop, a step can take 60% of the scroll
+            // view, the most a drag may cover, rather than a third.
+            drag(scrollView, to: Self.runsAudits ? 0.37 : 0.1)
             guard before - end.frame.minY >= 1 else { break }
+            guard Self.runsAudits else { continue }
+
             let stop = try auditMovingOn(scrollView, end: end, skipping: skipped) { issue in
                 ignored(issue) || issue.isPartlyOutside(scrollViewTitled: title)
             }

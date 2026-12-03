@@ -53,12 +53,21 @@ that keep costing time. What held up, and how it applies here:
   for an element to go away the same way (`exists == false`); never assert
   right after a tap that starts an animation. `GoalsUITests.waitForRows` is
   the pattern.
-- **Animations (not adopted).** Some teams turn UIKit animations off with a
-  launch argument (`UIView.setAnimationsEnabled(false)`), which may not reach
-  SwiftUI; others speed them up with the window's `layer.speed`, warning
-  that turning them off changes callback timing and hides bugs
-  (jessesquires.com, 2021). Neither is tried here; try `layer.speed` behind a
-  debug launch argument only if a test keeps failing on an animation.
+- **Animations off per task (W3012).** Simulator runs took most of an iOS
+  task's time, and waits for animations and the audits a large share of it.
+  A plain `mix ios.test` run now starts the app with `-StrideStubNoAnimations`
+  (`Stride/Debug/StubNoAnimations.swift`, debug builds only), which calls
+  `UIView.setAnimationsEnabled(false)` for UIKit's sheets and pushes and
+  puts a transaction on the root view that sets both `disablesAnimations`
+  and `animation = nil`: `disablesAnimations` alone does not stop a
+  `withAnimation`, which BoardsView uses. The window's `layer.speed` is not
+  raised: it would also change the time the flick and slow-drag tests rely
+  on, so try it only if a test still fails on a system animation (Liquid
+  Glass morphs). Turning animations off changes callback timing and can
+  hide bugs (jessesquires.com, 2021), so `mix ios.test --audits`, CI's
+  nightly full suite and the pre-TestFlight audit keep them on, as people
+  see the app. A race an instant transition shows is fixed with a
+  condition wait, never by turning the animations back on.
 - XCUI cannot open Slide Over or resize a Stage Manager window, so a UI
   test cannot change an iPad's size class by itself. Start the app with
   `-StrideStubNarrowLyingDown`, which makes the width compact while the

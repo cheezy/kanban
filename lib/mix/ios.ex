@@ -107,7 +107,7 @@ defmodule Mix.Ios do
   @doc """
   Runs a tool and folds its output into `acc`, one line at a time as it is
   printed. Returns `acc` and the exit status. The tool is stopped if this VM
-  ends first.
+  ends first. `opts[:env]` adds `{name, value}` pairs to its environment.
   """
   @spec stream(String.t(), [String.t()], acc, (String.t(), acc -> acc), keyword()) ::
           {acc, non_neg_integer()}
@@ -119,6 +119,7 @@ defmodule Mix.Ios do
         :exit_status,
         :stderr_to_stdout,
         cd: root(opts),
+        env: env(opts),
         args: ["-c", @watched, "sh", find!(name, opts) | args]
       ])
 
@@ -128,6 +129,12 @@ defmodule Mix.Ios do
   @doc "The repository root the tools run in."
   @spec root(keyword()) :: String.t()
   def root(opts), do: Keyword.get_lazy(opts, :root, &File.cwd!/0)
+
+  defp env(opts) do
+    opts
+    |> Keyword.get(:env, [])
+    |> Enum.map(fn {name, value} -> {String.to_charlist(name), String.to_charlist(value)} end)
+  end
 
   # The exit status comes after all the output.
   defp collect(port, partial, acc, fun) do

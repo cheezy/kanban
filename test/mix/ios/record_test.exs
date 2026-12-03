@@ -50,7 +50,26 @@ defmodule Mix.Ios.RecordTest do
 
       assert Record.line(record, 997, 80, @at) ==
                "iOS test record: commit 0123456789ab, Xcode 27.2 (17C52), iPad (A16) (iOS 27.2), " <>
-                 "the whole scheme, passed 997 in Swift Testing and 80 in XCTest, 2026-11-30T12:34:56Z"
+                 "the whole scheme, audits off, passed 997 in Swift Testing and 80 in XCTest, " <>
+                 "2026-11-30T12:34:56Z"
+    end
+
+    test "says whether the audits ran, and either line is a whole-scheme pass" do
+      record = %Record{
+        commit: "0123456789ab",
+        changes: nil,
+        xcode: "Xcode 27.2",
+        device: "iPhone 18 Pro (iOS 27.2)",
+        tests: []
+      }
+
+      off = Record.line(record, 3, 1, @at)
+      on = Record.line(%{record | audits: true}, 3, 1, @at)
+
+      assert off =~ ", the whole scheme, audits off, passed 3"
+      assert on =~ ", the whole scheme, audits on, passed 3"
+      assert Record.whole_scheme_on_iphone([off], "0123456789ab", nil) == off
+      assert Record.whole_scheme_on_iphone([on], "0123456789ab", nil) == on
     end
 
     test "names the changes and the tests asked for" do
@@ -64,7 +83,8 @@ defmodule Mix.Ios.RecordTest do
 
       assert Record.line(record, 0, 2, @at) =~
                "commit 0123456789ab with uncommitted changes fedcba987654, Xcode 27.2, " <>
-                 "iPhone 17 (iOS 26.5), StrideUITests/SmokeUITests and StrideKitTests, passed 0"
+                 "iPhone 17 (iOS 26.5), StrideUITests/SmokeUITests and StrideKitTests, " <>
+                 "audits off, passed 0"
     end
 
     test "names the xcodebuild arguments, so a narrowed run is not the whole scheme" do
@@ -79,10 +99,10 @@ defmodule Mix.Ios.RecordTest do
 
       assert Record.line(record, 3, 0, @at) =~
                "iPhone 17 (iOS 27.2), the whole scheme with xcodebuild arguments " <>
-                 "-only-testing:StrideTests -quiet, passed 3"
+                 "-only-testing:StrideTests -quiet, audits off, passed 3"
 
       assert Record.line(%{record | tests: ["StrideTests"], extra: ["-quiet"]}, 3, 0, @at) =~
-               ", StrideTests with xcodebuild arguments -quiet, passed 3"
+               ", StrideTests with xcodebuild arguments -quiet, audits off, passed 3"
     end
   end
 
@@ -98,6 +118,17 @@ defmodule Mix.Ios.RecordTest do
     test "finds a whole-scheme pass on an iPhone for the commit and its changes" do
       assert Record.whole_scheme_on_iphone(["x", @iphone], "0123456789ab", nil) == @iphone
       assert Record.whole_scheme_on_iphone([@changed], "0123456789ab", "fedcba987654") == @changed
+    end
+
+    test "finds a line with the audits on or off, and one from before the audits field" do
+      off = String.replace(@iphone, "the whole scheme,", "the whole scheme, audits off,")
+      on = String.replace(@iphone, "the whole scheme,", "the whole scheme, audits on,")
+      other = String.replace(@iphone, "the whole scheme,", "the whole scheme, audits maybe,")
+
+      assert Record.whole_scheme_on_iphone([off], "0123456789ab", nil) == off
+      assert Record.whole_scheme_on_iphone([on], "0123456789ab", nil) == on
+      assert Record.whole_scheme_on_iphone([@iphone], "0123456789ab", nil) == @iphone
+      assert Record.whole_scheme_on_iphone([other], "0123456789ab", nil) == nil
     end
 
     test "finds nothing for other code" do

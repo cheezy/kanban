@@ -22,28 +22,31 @@ tests are therefore split by what gives the same answer everywhere:
 | Where | When | What runs | Blocks |
 |---|---|---|---|
 | `ios.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build for iPhone and iPad, Swift Testing, the drawing suites and `SmokeUITests` | the pull request |
-| `mix ios.test`, checked by `mix ios.recorded` in `after_doing` | each Stride task, before its completion | the whole `Stride` scheme on an iPhone on this Mac, every UI suite with its audits | the task's completion |
-| `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with its audits, in `UI_TEST_SHARDS` shards per device | nothing: a red run is a report to look into |
+| `mix ios.test`, checked by `mix ios.recorded` in `after_doing` | each Stride task, before its completion | the whole `Stride` scheme on an iPhone on this Mac, every UI suite with its audits off unless `--audits` is given (W3012) | the task's completion |
+| `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device | nothing: a red run is a report to look into |
 
 [SmokeUITests](../mobile/ios/StrideUITests/SmokeUITests.swift) signs in with
 the stub sign-in, opens each tab and checks an element only that tab's content
-shows, then opens a review. It runs no audit. Every other UI suite audits, so
-an audit regression still stops a task here, and the nightly run shows how
-CI's Xcode judges the same screens.
+shows, then opens a review. It runs no audit. Every other UI suite audits when
+the run asks for it: a task's run leaves the audits off and the app's
+animations off to save time, `mix ios.test --audits` turns both back on, and
+the nightly run audits everything and shows how CI's Xcode judges the same
+screens. A full audit also runs before each TestFlight build.
 
 ### The local gate's record
 
 A passing `mix ios.test` ends with a line such as:
 
 ```text
-iOS test record: commit 0123456789ab with uncommitted changes fedcba987654, Xcode 27.2 (17C52), iPhone 17 (iOS 27.2), the whole scheme, passed 997 in Swift Testing and 80 in XCTest, 2026-11-30T12:34:56Z
+iOS test record: commit 0123456789ab with uncommitted changes fedcba987654, Xcode 27.2 (17C52), iPhone 17 (iOS 27.2), the whole scheme, audits off, passed 997 in Swift Testing and 80 in XCTest, 2026-11-30T12:34:56Z
 ```
 
 The commit is `HEAD` when the run began, and the fingerprint is the first 12
 hex digits of the SHA-256 of `git diff HEAD` and the untracked files' names
 and contents, so it names the exact tree the tests ran on. Arguments passed on
 to `xcodebuild` after `--` are named too (`the whole scheme with xcodebuild
-arguments ...`), so a narrowed run never reads as the whole scheme. The line is
+arguments ...`), so a narrowed run never reads as the whole scheme. `audits on`
+or `audits off` says whether the run audited (`--audits`). The line is
 also appended to `mobile/ios/build/ios.test.record`, which git ignores.
 `Mix.Ios.Record` builds it.
 
@@ -52,7 +55,8 @@ killed hook does not block the completion it guards: on W2797 and W2817 a task
 went to Done untested and uncommitted. So the iOS `after_doing` no longer runs
 the suite. It runs `mix ios.recorded`, which passes only when the record holds
 a passing run of the whole scheme, with no `xcodebuild` arguments, on an
-iPhone, for the commit and changes as they are now, and prints that line, so
+iPhone, for the commit and changes as they are now, with the audits on or off
+(or a line from before W3012, which names neither), and prints that line, so
 the `after_doing` result still carries it to the task's completion. Run
 `MIX_ENV=test mix ios.test --simulator <iPhone UDID>` yourself, in the
 background, on the finished code, and send the completion after it passes.

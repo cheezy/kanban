@@ -2,7 +2,7 @@ defmodule Kanban.IosHookScriptsTest do
   @moduledoc """
   Runs the script of the iOS hook set (`.ios_dev.md`) in a throwaway git
   repository, with a stub for `mix`, so what it runs and when it fails is
-  pinned. `mix ios.recorded`, which the set also runs, has its own tests.
+  pinned.
   """
   use ExUnit.Case, async: true
 

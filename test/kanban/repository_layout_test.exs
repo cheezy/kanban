@@ -284,8 +284,8 @@ defmodule Kanban.RepositoryLayoutTest do
 
     # The pull request gate runs only what answers the same on every Xcode:
     # the audits judged differently on CI's Xcode 26.6 than on this
-    # repository's Macs, so the full UI suite with its audits runs nightly and
-    # in each change's after_doing hook instead (docs/ios-ci.md).
+    # repository's Macs, so the full UI suite with its audits runs nightly
+    # instead, and on a Mac with mix ios.test --audits (docs/ios-ci.md).
     test "ios.yml gates a change on the smoke UI suite and runs every suite nightly" do
       workflow = read!(".github/workflows/ios.yml")
 
@@ -303,6 +303,12 @@ defmodule Kanban.RepositoryLayoutTest do
       assert ui =~
                ~s(if [ "$SUITE" = "gate" ]; then\n            only="-only-testing:StrideUITests/SmokeUITests")
 
+      # The full suite hands the UI test runner STRIDE_AUDITS=1, so every
+      # audit runs nightly while a Mac's per-task run leaves them off.
+      [_, full] = String.split(ui, "          else\n", parts: 2)
+      [full, _] = String.split(full, "          fi\n", parts: 2)
+      assert full =~ ~r/^            export TEST_RUNNER_STRIDE_AUDITS=1$/m
+
       assert workflow =~
                "      - name: Swift Testing\n        if: matrix.device == 'iPhone 17' && matrix.shard <= 1\n"
 
@@ -310,7 +316,7 @@ defmodule Kanban.RepositoryLayoutTest do
     end
 
     # The gate's UI check must not audit: an audit is what CI's Xcode judged
-    # differently. Every other suite audits, here and nightly.
+    # differently. Every other suite audits nightly, and here with --audits.
     test "SmokeUITests signs in and opens each tab without an audit" do
       smoke = read!("mobile/ios/StrideUITests/SmokeUITests.swift")
       assert smoke =~ "launchSignedIn()"

@@ -46,6 +46,7 @@ struct StrideApp: App {
 
     init() {
         #if DEBUG
+        StubNoAnimations.applyAtLaunch()
         if
             StubSignIn(arguments: ProcessInfo.processInfo.arguments) != nil,
             let url = StubOpenURL.url(arguments: ProcessInfo.processInfo.arguments)
@@ -60,6 +61,7 @@ struct StrideApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(update: Self.update, signIn: signIn, router: router, routes: Self.routes)
+                .withoutAnimationsForUITests()
                 .task {
                     // After a failure every read stays nil, and the next launch or
                     // sign-in tries again.

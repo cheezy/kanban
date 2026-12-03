@@ -13,13 +13,18 @@ defmodule Mix.Tasks.Ios.Test do
   also when no Swift Testing test ran, so a scheme that lost its tests does not
   pass. It needs a Mac with Xcode and XcodeGen.
 
+  The UI tests' accessibility audits run only with `--audits`. Without it they
+  skip, and the app launches with its animations off, which makes a run of the
+  whole scheme much shorter; CI's nightly full suite runs every audit.
+
   A passing run ends with a record line, which names the commit and any
-  uncommitted changes tested, the Xcode, the simulator and the counts, and is
-  appended to `mobile/ios/build/ios.test.record` (`Mix.Ios.Record`). The full
-  UI suite and its audits are this Mac's gate, not CI's, and that line is the
-  evidence that it ran. `mix ios.recorded`, which the iOS `after_doing` hook
-  runs, passes only when such a line records the whole scheme passing on an
-  iPhone for the code as it is now.
+  uncommitted changes tested, the Xcode, the simulator, whether the audits ran
+  and the counts, and is appended to `mobile/ios/build/ios.test.record`
+  (`Mix.Ios.Record`). The full UI suite is this Mac's gate, not CI's, and that
+  line is the evidence that it ran. `mix ios.recorded`, which the iOS
+  `after_doing` hook runs, passes only when such a line records the whole
+  scheme passing on an iPhone for the code as it is now, with the audits on or
+  off.
 
   It refuses a run that would repeat one already made: the same code on the
   same simulator with the same tests and arguments, which passed or failed
@@ -32,6 +37,7 @@ defmodule Mix.Tasks.Ios.Test do
       mix ios.test StrideKitTests/AuthStoreTests StrideUITests
       mix ios.test --simulator "iPad (A16)"
       mix ios.test --verbose
+      mix ios.test --audits StrideUITests/ReviewUITests
       mix ios.test -- -retry-tests-on-failure
 
   With no test names it runs the whole `Stride` scheme. A name is what
@@ -43,6 +49,8 @@ defmodule Mix.Tasks.Ios.Test do
     * `--simulator` - the simulator's name or UDID, default `IOS_SIMULATOR` or
       an iPhone 17. Of several with the same name the newest iOS is used
     * `--verbose` - print every line of `xcodebuild` output
+    * `--audits` - run the UI tests' accessibility audits, with the app's
+      animations on. A run with them is a new run of the same code
   """
   use Mix.Task
 
@@ -53,7 +61,7 @@ defmodule Mix.Tasks.Ios.Test do
   alias Mix.Ios.Runs
   alias Mix.Ios.Simulator
 
-  @switches [simulator: :string, verbose: :boolean]
+  @switches [simulator: :string, verbose: :boolean, audits: :boolean]
   @log "mobile/ios/build/ios.test.log"
 
   # The scheme runs StrideUITests in parallel (`parallelizable` in
@@ -79,7 +87,7 @@ defmodule Mix.Tasks.Ios.Test do
     Ios.generate_project!(opts)
 
     simulator = Simulator.from_flags!(flags, opts)
-    record = Record.collect(simulator, only, extra, opts)
+    record = %{Record.collect(simulator, only, extra, opts) | audits: flags[:audits] || false}
 
     simulator
     |> run_tests(record, flags, opts)
@@ -95,9 +103,20 @@ defmodule Mix.Tasks.Ios.Test do
 
     simulator
     |> command(Enum.map(record.tests, &"-only-testing:#{&1}") ++ record.extra)
-    |> Output.xcodebuild(@log, flags[:verbose] || false, opts)
+    |> Output.xcodebuild(@log, flags[:verbose] || false, Keyword.put(opts, :env, env(record)))
     |> tap(&Runs.finish!(key, result(&1, record.tests), opts))
   end
+
+  @doc """
+  The environment `xcodebuild` runs the tests in. With `--audits` it hands
+  `STRIDE_AUDITS=1` to the UI test runner, through `xcodebuild`'s
+  `TEST_RUNNER_` prefix, so every accessibility audit runs and the app keeps
+  its animations; without it the audits skip and the app launches with its
+  animations off.
+  """
+  @spec env(Record.t()) :: [{String.t(), String.t()}]
+  def env(%Record{audits: true}), do: [{"TEST_RUNNER_STRIDE_AUDITS", "1"}]
+  def env(%Record{}), do: []
 
   defp command(simulator, extra) do
     Mix.shell().info("Testing on #{Simulator.label(simulator)}")

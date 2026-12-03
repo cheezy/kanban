@@ -42,6 +42,7 @@ the checklist; the stories behind each line are in the reference files below.
 - Run a task's UI tests on the iPhone 18 Pro too; when one fails there, run main's copy before blaming the change (W2801).
 
 **Scrolling and auditing**
+- Read every audit line in this skill as applying to a run with the audits on (`mix ios.test --audits`, the nightly full suite, the pre-TestFlight audit); a plain run skips the audits, and a test that only audits reports skipped (W3012).
 - Before auditing an element you scrolled to, or tapping a point inside a tall one, scroll until the window's frame contains its frame, not just until it is hittable: a 450-point German Settings row was hittable with its switch below the screen (W2801, W2972).
 - Audit a long screen once at the top, scroll to the end, then audit again skipping `.dynamicType` and `.textClipped` (W2796, W2801).
 - Audit the end of a long largest-text screen with its last row in view, not scrolled to the bottom, and check a footer by its label (W2807).
@@ -51,7 +52,7 @@ the checklist; the stories behind each line are in the reference files below.
 
 **Contrast**
 - Launch the app fresh in each appearance before auditing it; never switch `XCUIDevice.shared.appearance` and audit straight away (W2796).
-- Run a new UI audit on the 26.4 simulators in both appearances, and on the iPad, before completing (W2790, W2793, W2796).
+- Run a new UI audit with `--audits` on the 26.4 simulators in both appearances, and on the iPad, before completing (W2790, W2793, W2796).
 - Read the failed element's screenshot or `AUDIT-ISSUE` line, then ignore only that element by an identifier on its container; a darker ink does not fix a misjudged thin glyph (W2793, W2794, W2797).
 - After adding an audit filter, rerun the whole suite on every simulator: it can uncover the next misjudged element (W2797).
 - Read the issue's frame against the screen by hand before filtering anything (W2801).

@@ -140,9 +140,9 @@ the stories and measurements behind each line.
 - Find a flake by repeating one test (`-test-iterations 10 -run-tests-until-failure`); never call it fixed because a retry passed.
 - When a probe will not reproduce a flake, stall the suspect step with a short sleep in a scratch copy (W2812).
 - Wait on conditions (`waitForExistence`, predicate expectations), never on time (`GoalsUITests.waitForRows`).
-- Leave animations on; try `layer.speed` behind a debug argument only if a test keeps failing on an animation.
+- Expect a plain `mix ios.test` run to launch the app with its animations off (`-StrideStubNoAnimations`: UIKit's off and a root transaction with none) and its audits off; `--audits` turns both back on. A test that needs a change to finish waits on a condition, never on the animation; try the window's `layer.speed` only if a test still fails on a system animation (W3012).
 - After opening a sheet, wait until its button `isHittable` before a key or a tap: an iPad form sheet's title shows while it still slides in, and a Cancel tapped then was lost in the whole suite though the test passed alone (`testASheetOverTheAppTurnsTheKeysOff`, W2818).
-- On the iPad, run the changed UI suites with no `timeout` and let the run finish, however long: a long run is not a failure, and the runs W2818, W2970 and W2969 killed at 900 seconds left an unreadable xcresult and had to be run again (user, 2026-12-02). Leave the unit suites to the iPhone, where they already passed.
+- On the iPad, run only the changed UI suites whose screens differ on an iPad, with no `timeout` and let the run finish, however long: a long run is not a failure, and the runs W2818, W2970 and W2969 killed at 900 seconds left an unreadable xcresult and had to be run again (user, 2026-12-02). Leave the unit suites to the iPhone, where they already passed.
 - On the iPad, run SettingsUITests alone or only its changed tests: with NotifyUITests beside it the run passed 900 seconds twice and printed nothing, since `mix ios.test` writes its log only at the end (W2970).
 - Change an iPad's size class in a UI test with `-StrideStubNarrowLyingDown` and a turn (W2816).
 

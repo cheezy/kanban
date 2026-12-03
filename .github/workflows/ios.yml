@@ -11,12 +11,15 @@ name: iOS CI
 #         with no accessibility audit. The audits judge differently between
 #         CI's Xcode and this repository's Macs, so they are not a gate here.
 #   full  The nightly schedule, or a manual run with suite "full". Every UI
-#         suite and its audits, split into UI_TEST_SHARDS jobs per device. It
-#         blocks nothing: a failure is reported as a red run to look into.
+#         suite with every audit (TEST_RUNNER_STRIDE_AUDITS=1), split into
+#         UI_TEST_SHARDS jobs per device. It blocks nothing: a failure is
+#         reported as a red run to look into.
 #
-# The full UI suite and its audits gate each change on the Mac that makes it:
-# mix ios.test runs them in the Stride after_doing hook and prints a record
-# line (commit, Xcode, simulator, counts) that the task's completion carries.
+# The full UI suite gates each change on the Mac that makes it: mix ios.test
+# runs it before the Stride after_doing hook, which checks the record line
+# (commit, Xcode, simulator, audits, counts) that the task's completion
+# carries. That run leaves the audits off unless asked (--audits); this
+# nightly suite runs them all.
 #
 # It runs on
 # changes to the app, to the files both apps share and to the API contract,
@@ -254,6 +257,11 @@ jobs:
             only="-only-testing:StrideUITests/SmokeUITests"
           else
             only="$(bash mobile/ios/scripts/ui_test_shard.sh "$SHARD" "$UI_TEST_SHARDS")"
+            # The UI tests audit only when the runner has STRIDE_AUDITS=1,
+            # which xcodebuild hands it from TEST_RUNNER_STRIDE_AUDITS. A
+            # Mac's mix ios.test leaves them off unless asked (--audits), so
+            # this nightly suite is where every audit still runs.
+            export TEST_RUNNER_STRIDE_AUDITS=1
           fi
           if [ -z "$only" ]; then
             echo "Shard $SHARD has no UI test suites."

@@ -46,11 +46,22 @@ on the screen. It fails when:
 
 `--verbose` prints every line of `xcodebuild` output instead.
 
+A run leaves the accessibility audits off and starts the app with its
+animations off, which takes most of the time out of a UI test run (W3012):
+`auditAccessibility` returns at once, `auditScrolling` only scrolls to its
+end, a test that does nothing but audit is reported as skipped, and the UI
+tests launch the app with `-StrideStubNoAnimations`. `--audits` runs every
+audit as before, with the animations on, by handing the test runner
+`STRIDE_AUDITS=1` (through `xcodebuild`'s `TEST_RUNNER_` prefix). CI's
+nightly full suite always audits, and a full audit runs before each
+TestFlight build. An `--audits` run is a different run from a plain one of
+the same code, so `mix ios.test` does not refuse it as a repeat.
+
 A run that passes ends with a record line: the commit and any uncommitted
-changes it tested, the Xcode, the simulator, the tests asked for and how many
-passed. It is also appended to `mobile/ios/build/ios.test.record`. CI's pull
-request gate runs no accessibility audit, so this line is the evidence that
-the audited UI suites passed on the change; [iOS CI](ios-ci.md#the-local-gates-record)
+changes it tested, the Xcode, the simulator, the tests asked for, whether
+the audits ran (`audits on` or `audits off`) and how many passed. It is also
+appended to `mobile/ios/build/ios.test.record`. This line is the evidence that
+the whole scheme passed on the change; [iOS CI](ios-ci.md#the-local-gates-record)
 has the format. `mix ios.recorded` checks that the record holds a passing run
 of the whole scheme on an iPhone for the code as it is now, and prints it.
 
@@ -192,7 +203,8 @@ The iOS hook set runs `mix ios.recorded` before each task commit, which needs a
 whole-scheme `mix ios.test` pass on an iPhone for the code as it is. See
 [the iOS hook set](hook-time-budget.md#the-ios-hook-set). CI does not use these
 tasks: `.github/workflows/ios.yml` calls `xcodebuild` in separate build and test
-steps, on a simulator it prepares and names by UDID. CI's pull request gate runs
-no accessibility audit, so the full UI suite that `mix ios.test` runs here is
-the audits' gate, and its record line is the evidence. [iOS CI](ios-ci.md) describes
+steps, on a simulator it prepares and names by UDID. The whole scheme that
+`mix ios.test` runs here is each task's gate, with the audits off unless
+`--audits` is given, and its record line is the evidence; CI's nightly full
+suite runs every audit. [iOS CI](ios-ci.md) describes
 the workflows and what to do after a failed run.

@@ -23,6 +23,11 @@ The mix tasks, xcodebuild runs, log searches and generators, with the stories be
 - To run some tests only, name them after the options:
   `MIX_ENV=test mix ios.test --simulator <UDID> StrideUITests/ShellUITests`.
   The task has no `--only` option (W2790).
+- `mix ios.test` leaves the accessibility audits off and starts the app with
+  its animations off; `--audits` runs every audit with the animations on, by
+  handing the runner `STRIDE_AUDITS=1` through `TEST_RUNNER_STRIDE_AUDITS`.
+  A hand `test-without-building` sweep audits only when you export
+  `TEST_RUNNER_STRIDE_AUDITS=1` yourself (W3012).
 - Ruby on this Mac fails with "Bad CPU type", so script a file edit with
   `python3 -I`, not `ruby -e` (W2813).
 - Pass a full UDID, never a name: a name can pick a simulator the user has not

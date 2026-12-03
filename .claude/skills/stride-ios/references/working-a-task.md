@@ -23,9 +23,14 @@ before the first review:
   its measured pair in a comment. A broad one is a review finding.
 - **Follow the leaner test plan** (the user chose it on 2026-11-28, after
   W2803 took hours): while working, run only the changed suites on the iOS 27.2
-  iPhone 18 Pro; before completing, one pass of them on the iOS 27.2 iPad; the
-  hook then runs the iPhone, and its `mix ios.test` record line goes into the
-  completion. Leave iOS 26 to CI rather than chasing the 26.4 audit's
+  iPhone 18 Pro; before completing, one pass on the iOS 27.2 iPad of only the
+  changed UI suites whose screens differ on an iPad; then the whole scheme on
+  the iPhone, whose `mix ios.test` record line the hook checks and the
+  completion carries. Since W3012 these runs leave the audits and the app's
+  animations off; a change to visible UI runs its changed UI suites once with
+  `--audits`, and the nightly full suite and the pre-TestFlight sweep audit
+  everything. Dispatch the `stride-ios-reviewer` rounds before the first
+  simulator run, so their fixes ride on runs you make anyway. Leave iOS 26 to CI rather than chasing the 26.4 audit's
   misjudgements locally: CI's pull request gate runs no audit, and a failure
   only in its nightly `full` suite becomes its own small task. Break-its cover the unit tests a task adds or changes, in one
   batch; skip UI-test break-its. Put no side project inside a task.

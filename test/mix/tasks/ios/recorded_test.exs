@@ -55,6 +55,15 @@ defmodule Mix.Tasks.Ios.RecordedTest do
     assert @task.check([], opts) == :ok
   end
 
+  test "passes for a whole-scheme line with the audits on or off", %{tmp_dir: dir, opts: opts} do
+    for audits <- ["audits on", "audits off"] do
+      line = String.replace(@line, "the whole scheme,", "the whole scheme, #{audits},")
+      record!(dir, [line])
+      assert @task.check([], opts) == :ok
+      assert_received {:mix_shell, :info, [^line]}
+    end
+  end
+
   test "fails when there is no record", %{opts: opts} do
     assert_raise Mix.Error,
                  ~r/No passing run of the whole iOS scheme on an iPhone .* commit 0123456789ab\. Run/,

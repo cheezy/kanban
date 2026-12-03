@@ -30,7 +30,8 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Put no side project inside a task (W2803).
 
 **Tests and runs**
-- Follow the leaner plan: changed suites on the iOS 27.2 iPhone 18 Pro while working, one pass on the iOS 27.2 iPad before completing, one whole-scheme `mix ios.test` on the iPhone on the finished code, whose record line `after_doing` checks; leave iOS 26 to CI (W2803).
+- Follow the leaner plan: dispatch the `stride-ios-reviewer` rounds before the first simulator run, so their fixes ride on runs you make anyway; changed suites on the iOS 27.2 iPhone 18 Pro while working; one pass on the iOS 27.2 iPad before completing, of only the changed UI suites whose screens differ on an iPad; one whole-scheme `mix ios.test` on the iPhone on the finished code, whose record line `after_doing` checks; leave iOS 26 to CI (W2803, W3012).
+- Expect `mix ios.test` to leave the accessibility audits and the app's animations off; a change to visible UI runs its changed UI suites once with `--audits` on the iPhone 18 Pro before the whole scheme. The nightly full suite and the pre-TestFlight sweep audit everything (W3012).
 - Before picking the changed suites, grep every test target for each value the change alters (such as `.notAllowed`) and add each suite that asserts it: LargeChangeTests still expected the old answer to a plan_required 403, and only the 40-minute whole scheme found it (W2969).
 - Write the largest-text UI test first (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL`), before any audit filter (W2796).
 - Keep each audit filter to one container, named by an identifier, with its measured pair in a comment (W2796).

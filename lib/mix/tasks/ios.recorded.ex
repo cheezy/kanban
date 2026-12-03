@@ -5,8 +5,10 @@ defmodule Mix.Tasks.Ios.Recorded do
   Passes only when `mobile/ios/build/ios.test.record` holds a line recording a
   passing `mix ios.test` run of the whole `Stride` scheme, with no
   `xcodebuild` arguments, on an iPhone simulator, for the commit and the
-  uncommitted changes in the checkout as it is now (`Mix.Ios.Record`). It
-  prints that line, and otherwise fails naming the commit and the changes.
+  uncommitted changes in the checkout as it is now (`Mix.Ios.Record`). The
+  run may have left the audits off (the default) or run them (`--audits`),
+  and a line from before the record named the audits counts too. It prints
+  that line, and otherwise fails naming the commit and the changes.
 
   The iOS `after_doing` hook (`.ios_dev.md`) runs it in place of the whole
   suite, which takes longer than Claude Code's 900-second hook limit: a killed

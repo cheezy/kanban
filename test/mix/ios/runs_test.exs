@@ -29,7 +29,8 @@ defmodule Mix.Ios.RunsTest do
         Runs.key(@record, "OTHER"),
         Runs.key(%{@record | tests: []}, "UDID"),
         Runs.key(%{@record | extra: ["-quiet"]}, "UDID"),
-        Runs.key(%{@record | tests: [], extra: ["StrideTests"]}, "UDID")
+        Runs.key(%{@record | tests: [], extra: ["StrideTests"]}, "UDID"),
+        Runs.key(%{@record | audits: true}, "UDID")
       ]
 
       assert Enum.uniq([key | others]) == [key | others]
