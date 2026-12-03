@@ -17,12 +17,13 @@ Authorization: Bearer <your_api_token>
 
 ### Query Parameters
 
-Both parameters are optional, and neither changes which task is returned.
+All three parameters are optional, and none changes which task is returned.
 
 | Parameter | Values | Default | Effect |
 |---|---|---|---|
 | `skills_version` | Your installed Stride skills version, e.g. `1.0` | absent | Every 200 response that returns a task carries `current_skills_version`; the 403 and 404 bodies do not. When the version you send is strictly older than it, the response also carries a `skills_update_required` object. An equal, newer or unreadable version adds nothing |
 | `response_view` | `slim` | absent (full) | `slim` returns an eleven-key summary of the task instead of the full object, the same summary [GET /api/tasks](get_tasks.md#selecting-the-response-view) uses. Any other value returns the full task. The skills-version keys are present under both views |
+| `wait` | A whole number of seconds from `1` to `50` | absent (answer at once) | When no task is claimable, hold the request open for up to that many seconds and answer as soon as one becomes claimable. See [Long polling](#long-polling). Any other value is a 422 |
 
 ## Response
 
@@ -87,6 +88,31 @@ No tasks available that match your capabilities:
 }
 ```
 
+### Unprocessable Entity (422)
+
+`wait` is not a whole number of seconds from 1 to 50. It is rejected rather
+than clamped, so a client bug shows up instead of waiting a different time:
+
+```json
+{
+  "error": "wait must be a whole number of seconds from 1 to 50",
+  "documentation": "https://raw.githubusercontent.com/cheezy/kanban/refs/heads/main/docs/api/get_tasks_next.md#long-polling",
+  "common_causes": ["..."]
+}
+```
+
+### Too Many Requests (429)
+
+Your token already holds as many waiting requests as it may (10 by default),
+and no task is claimable right now. The response carries a `retry-after`
+header. A request without `wait` is never refused for this reason.
+
+```json
+{
+  "error": "Too many requests"
+}
+```
+
 ## Example Usage
 
 ```bash
@@ -94,6 +120,38 @@ curl -X GET \
   -H "Authorization: Bearer stride_dev_abc123..." \
   https://www.stridelikeaboss.com/api/tasks/next
 ```
+
+## Long polling
+
+Add `wait=N` to wait up to `N` seconds (1 to 50) for a claimable task instead
+of polling:
+
+```bash
+curl -H "Authorization: Bearer $STRIDE_API_TOKEN" \
+  "$STRIDE_API_URL/api/tasks/next?wait=30"
+```
+
+- If a task is already claimable, it is returned at once.
+- Otherwise the request stays open. Each change on your token's board wakes it
+  and the server re-runs the same selection query, so it answers with a task
+  as soon as one becomes claimable for your token, with the same 200 body as
+  without `wait`.
+- If nothing becomes claimable in time, it answers with the usual 404 body.
+  A claim that expires during the wait is picked up at that point, not sooner.
+- Only changes on your token's own board can wake the request; a task on a
+  board your token cannot see never does.
+- One token may hold up to 10 waiting requests at once; beyond that a request
+  that finds nothing gets a 429 instead of waiting.
+- The server holds no database connection while it waits. A deploy closes any
+  waiting request, so treat a dropped connection like an empty answer and ask
+  again.
+- Every response the endpoint itself answers (200, 404, 422 and 429) carries
+  the header `x-stride-wait: 1`, so a client can tell the server supports
+  `wait`. Responses refused before the endpoint runs (401, 403, 406) do not.
+  An older server omits the header and ignores `wait`, answering at once.
+- This endpoint does not claim the task, so two agents waiting on the same
+  board can both be offered the same task; only one claim will succeed.
+- The MCP tool `stride_next_task` does not wait.
 
 ## Task Selection Logic
 

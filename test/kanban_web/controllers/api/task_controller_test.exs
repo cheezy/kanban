@@ -10265,4 +10265,259 @@ defmodule KanbanWeb.API.TaskControllerTest do
           do: assert(titled_count(board, title) == 0)
     end
   end
+
+  describe "GET /api/tasks/next?wait=N (W3010)" do
+    setup %{board: board} do
+      columns = Columns.list_columns(board)
+      %{ready_column: Enum.find(columns, &(&1.name == "Ready"))}
+    end
+
+    defp next_task_path(query), do: "/api/tasks/next?" <> query
+
+    defp start_wait(conn, query) do
+      Task.async(fn ->
+        started = System.monotonic_time(:millisecond)
+        response = get(conn, next_task_path(query))
+        {response, System.monotonic_time(:millisecond) - started}
+      end)
+    end
+
+    defp timed_get(conn, query) do
+      started = System.monotonic_time(:millisecond)
+      response = get(conn, next_task_path(query))
+      {response, System.monotonic_time(:millisecond) - started}
+    end
+
+    # Polls, without a fixed sleep, until a waiting request has subscribed.
+    defp await_subscribed(board, attempts \\ 200)
+    defp await_subscribed(_board, 0), do: flunk("the request never started waiting")
+
+    defp await_subscribed(board, attempts) do
+      if Registry.lookup(Kanban.PubSub, "board:#{board.id}") == [] do
+        Process.sleep(10)
+        await_subscribed(board, attempts - 1)
+      else
+        :ok
+      end
+    end
+
+    # Polls until `count` requests are subscribed to the board.
+    defp await_waiters(board, count, attempts \\ 200)
+    defp await_waiters(_board, _count, 0), do: flunk("the requests never all started waiting")
+
+    defp await_waiters(board, count, attempts) do
+      if length(Registry.lookup(Kanban.PubSub, "board:#{board.id}")) < count do
+        Process.sleep(10)
+        await_waiters(board, count, attempts - 1)
+      else
+        :ok
+      end
+    end
+
+    defp open_task(column, user, title) do
+      {:ok, task} =
+        Tasks.create_task(column, %{
+          "title" => title,
+          "status" => "open",
+          "created_by_id" => user.id
+        })
+
+      task
+    end
+
+    test "returns immediately when a task is already claimable", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      task = open_task(ready_column, user, "Already ready")
+
+      {response, ms} = timed_get(conn, "wait=50")
+
+      assert json_response(response, 200)["data"]["id"] == task.id
+      assert get_resp_header(response, "x-stride-wait") == ["1"]
+      assert ms < 5_000
+    end
+
+    test "returns the task when one is moved to Ready during the wait", %{
+      conn: conn,
+      board: board,
+      column: backlog,
+      ready_column: ready_column,
+      user: user
+    } do
+      task = open_task(backlog, user, "Moved during the wait")
+      waiting = start_wait(conn, "wait=20")
+      await_subscribed(board)
+
+      {:ok, _moved} = Tasks.move_task(task, ready_column, 0)
+
+      {response, ms} = Task.await(waiting, 10_000)
+      assert json_response(response, 200)["data"]["id"] == task.id
+      assert get_resp_header(response, "x-stride-wait") == ["1"]
+      assert ms < 10_000
+    end
+
+    test "two waiting agents both wake with the same task and only one claim succeeds", %{
+      conn: conn,
+      board: board,
+      column: backlog,
+      ready_column: ready_column,
+      user: user
+    } do
+      task = open_task(backlog, user, "Watched by two")
+      first = start_wait(conn, "wait=20")
+      second = start_wait(conn, "wait=20")
+      await_waiters(board, 2)
+
+      {:ok, _moved} = Tasks.move_task(task, ready_column, 0)
+
+      for waiting <- [first, second] do
+        {response, _ms} = Task.await(waiting, 10_000)
+        assert json_response(response, 200)["data"]["id"] == task.id
+      end
+
+      claim = fn ->
+        post(conn, ~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => valid_before_doing_result()
+        })
+      end
+
+      assert json_response(claim.(), 200)["data"]["id"] == task.id
+      refute claim.().status == 200
+    end
+
+    test "returns the empty result after the wait expires", %{conn: conn} do
+      no_wait = conn |> get(~p"/api/tasks/next") |> json_response(404)
+
+      {response, ms} = timed_get(conn, "wait=1")
+
+      assert json_response(response, 404) == no_wait
+      assert get_resp_header(response, "x-stride-wait") == ["1"]
+      assert ms >= 1_000
+    end
+
+    test "a task on a board the token cannot see does not wake the request", %{
+      conn: conn,
+      board: board
+    } do
+      other_user = user_fixture()
+      other_board = ai_optimized_board_fixture(other_user)
+      other_ready = other_board |> Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+
+      waiting = start_wait(conn, "wait=1")
+      await_subscribed(board)
+
+      open_task(other_ready, other_user, "Someone else's task")
+      # A broadcast on the token's own board wakes it, but the re-run query
+      # still finds nothing claimable for this token.
+      Phoenix.PubSub.broadcast(Kanban.PubSub, "board:#{board.id}", {Kanban.Tasks, :noise, nil})
+
+      {response, ms} = Task.await(waiting, 10_000)
+      assert json_response(response, 404)["error"] =~ "No tasks available"
+      assert ms >= 1_000
+    end
+
+    test "a task needing a capability the token lacks does not satisfy the wait", %{
+      conn: conn,
+      board: board,
+      column: backlog,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(backlog, %{
+          "title" => "Needs devops",
+          "status" => "open",
+          "created_by_id" => user.id,
+          "required_capabilities" => ["devops"]
+        })
+
+      waiting = start_wait(conn, "wait=1")
+      await_subscribed(board)
+      {:ok, _moved} = Tasks.move_task(task, ready_column, 0)
+
+      {response, _ms} = Task.await(waiting, 10_000)
+      assert json_response(response, 404)["error"] =~ "No tasks available"
+    end
+
+    test "wait outside 1-50 is clamped or rejected with 422", %{conn: conn} do
+      for value <- ["0", "51", "-1", "abc", "1.5", "5abc", "", "+5"] do
+        {response, ms} = timed_get(conn, "wait=" <> URI.encode_www_form(value))
+
+        body = json_response(response, 422)
+        assert body["error"] == "wait must be a whole number of seconds from 1 to 50"
+        assert body["documentation"] =~ "get_tasks_next.md#long-polling"
+        assert get_resp_header(response, "x-stride-wait") == ["1"]
+        assert ms < 2_000
+      end
+
+      assert json_response(get(conn, next_task_path("wait[]=5")), 422)
+    end
+
+    test "without wait the endpoint behaves exactly as before", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      empty = get(conn, ~p"/api/tasks/next")
+
+      assert json_response(empty, 404) == %{
+               "error" => "No tasks available in Ready column matching your capabilities"
+             }
+
+      assert get_resp_header(empty, "x-stride-wait") == ["1"]
+
+      task = open_task(ready_column, user, "Plain next")
+      found = get(conn, ~p"/api/tasks/next")
+
+      assert json_response(found, 200)["data"]["id"] == task.id
+      assert get_resp_header(found, "x-stride-wait") == ["1"]
+    end
+
+    test "a token over its waiting cap gets 429 with retry-after", %{conn: conn, board: board} do
+      previous = Application.get_env(:kanban, :next_task_wait_max_per_token)
+      Application.put_env(:kanban, :next_task_wait_max_per_token, 1)
+
+      on_exit(fn ->
+        case previous do
+          nil -> Application.delete_env(:kanban, :next_task_wait_max_per_token)
+          value -> Application.put_env(:kanban, :next_task_wait_max_per_token, value)
+        end
+      end)
+
+      waiting = start_wait(conn, "wait=10")
+      await_subscribed(board)
+
+      {response, ms} = timed_get(conn, "wait=10")
+
+      assert json_response(response, 429)["error"] == "Too many requests"
+      assert get_resp_header(response, "retry-after") == ["6"]
+      assert get_resp_header(response, "x-stride-wait") == ["1"]
+      assert ms < 2_000
+
+      Task.shutdown(waiting, :brutal_kill)
+    end
+  end
+
+  describe "KanbanWeb.API.NextTaskWait.parse_wait/1" do
+    alias KanbanWeb.API.NextTaskWait
+
+    test "an absent wait means no waiting" do
+      assert NextTaskWait.parse_wait(nil) == :none
+    end
+
+    test "accepts whole seconds from 1 to 50" do
+      assert NextTaskWait.parse_wait("1") == {:ok, 1}
+      assert NextTaskWait.parse_wait("25") == {:ok, 25}
+      assert NextTaskWait.parse_wait("50") == {:ok, 50}
+    end
+
+    test "rejects anything else" do
+      for value <- ["0", "51", "-1", "+5", "1.5", "5abc", "abc", "", ["5"], %{"a" => "5"}] do
+        assert NextTaskWait.parse_wait(value) == {:error, :invalid_wait}, inspect(value)
+      end
+    end
+  end
 end

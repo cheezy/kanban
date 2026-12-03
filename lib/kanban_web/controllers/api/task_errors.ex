@@ -154,6 +154,16 @@ defmodule KanbanWeb.API.TaskErrors do
     )
   end
 
+  # W3010: GET /api/tasks/next?wait=N with a wait that is not a whole number
+  # of seconds from 1 to 50. The message never echoes the value sent.
+  def error_body(:invalid_wait) do
+    documented(
+      :unprocessable_entity,
+      "wait must be a whole number of seconds from 1 to 50",
+      :invalid_wait
+    )
+  end
+
   # W2231: the remaining reasons were rendered inline by TaskController's
   # next/claim/complete actions; their bodies are moved here verbatim.
   def error_body(:no_next_task) do

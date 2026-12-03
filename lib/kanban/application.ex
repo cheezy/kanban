@@ -15,6 +15,10 @@ defmodule Kanban.Application do
       {Kanban.RateLimiter, clean_period: :timer.minutes(10)},
       {DNSCluster, query: Application.get_env(:kanban, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Kanban.PubSub},
+      # Counts each API token's long-polling GET /api/tasks/next?wait=N
+      # requests so one token cannot hold too many open (W3010). Entries
+      # disappear with the request process that registered them.
+      {Registry, keys: :duplicate, name: Kanban.Tasks.NextTaskWaiters},
       # Feature flags (Kanban.FeatureFlags, W2907). Its cache-bust notifier
       # subscribes to Kanban.PubSub, so it must start after it; Kanban.Repo,
       # which stores the toggles, is already up.

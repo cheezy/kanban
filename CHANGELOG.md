@@ -5,6 +5,12 @@ All notable changes to the Kanban Board application will be documented in this f
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Long polling for the next task.** `GET /api/tasks/next` accepts `?wait=N` (1 to 50 seconds). When no task is claimable it holds the request open and answers as soon as one becomes claimable for the token, or with the usual 404 when the time runs out, so agents in continuous mode pick up new work within seconds and with fewer requests. Only changes on the token's own board wake it, no database connection is held while waiting, and one token may hold up to 10 waiting requests at once (a 429 beyond that). Any other `wait` is a 422, and without `wait` the endpoint is unchanged. Its 200, 404, 422 and 429 responses carry `x-stride-wait: 1` so plugins can detect support. See `docs/api/get_tasks_next.md`.
+
 ## [3.4.0] - 2026-11-29
 
 ### Added

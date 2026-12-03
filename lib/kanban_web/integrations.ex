@@ -310,7 +310,8 @@ defmodule KanbanWeb.Integrations do
           # Clone once somewhere
           git clone https://github.com/cheezy/stride-opencode.git /tmp/stride-opencode
 
-          # Copy the 7 skills (each is a directory with a SKILL.md)
+          # Copy the 7 skills (each is a directory with a SKILL.md; stride-workflow/ also
+          # carries continuous mode's two scripts, stride-wait.sh and stride-continuous.sh)
           mkdir -p .opencode/skills
           cp -R /tmp/stride-opencode/skills/. .opencode/skills/
 
@@ -318,7 +319,7 @@ defmodule KanbanWeb.Integrations do
           mkdir -p .opencode/agents
           cp /tmp/stride-opencode/agents/*.md .opencode/agents/
 
-          # Copy the 2 native commands (/create-tasks, /create-goals)
+          # Copy the 3 native commands (/create-tasks, /create-goals, /work-continuously)
           mkdir -p .opencode/commands
           cp /tmp/stride-opencode/commands/*.md .opencode/commands/
 

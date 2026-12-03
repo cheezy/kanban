@@ -204,7 +204,11 @@ defmodule Kanban.ApplicationTest do
     Enum.filter(links, &is_pid/1)
   end
 
-  defp assert_eventually(fun, attempts \\ 50)
+  # Up to 30 s, the session pool's own timeouts. Chrome exits asynchronously
+  # after a render, and on a loaded machine ChromicPDF's 1 s close_timeout can
+  # lapse first, so the exit regularly took longer than the 5 s this used to
+  # allow and failed the blocking hook's suite. A passing check returns at once.
+  defp assert_eventually(fun, attempts \\ 300)
   defp assert_eventually(fun, 0), do: assert(fun.())
 
   defp assert_eventually(fun, attempts) do

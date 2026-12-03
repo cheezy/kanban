@@ -44,6 +44,7 @@ defmodule Kanban.Tasks do
   alias Kanban.Tasks.Lifecycle
   alias Kanban.Tasks.MoveToBacklog
   alias Kanban.Tasks.MyWork
+  alias Kanban.Tasks.NextTaskWaiter
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Promote
   alias Kanban.Tasks.Queries
@@ -177,6 +178,13 @@ defmodule Kanban.Tasks do
 
   def get_next_task(agent_capabilities \\ [], board_id, user_id \\ nil),
     do: AgentQueries.get_next_task(agent_capabilities, board_id, user_id)
+
+  @doc """
+  Long-polls for the next claimable task (W3010); see
+  `Kanban.Tasks.NextTaskWaiter.await/4` for the options and return values.
+  """
+  def await_next_task(agent_capabilities, board_id, user_id, opts),
+    do: NextTaskWaiter.await(agent_capabilities, board_id, user_id, opts)
 
   # ── Agent workflow delegations ─────────────────────────────────────
 

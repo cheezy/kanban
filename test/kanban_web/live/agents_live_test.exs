@@ -2612,16 +2612,19 @@ defmodule KanbanWeb.AgentsLiveTest do
       {:ok, view, _html} = live(conn, ~p"/agents")
       view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
 
-      view
-      |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-      |> render_submit()
+      # Assert on the submit's own render: it is built before the 40 ms clear
+      # can fire, whereas a later has_element?/2 races the timer on a slow
+      # machine.
+      html =
+        view
+        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
+        |> render_submit()
 
-      assert has_element?(view, "[data-undo-affordance]")
+      assert html =~ "data-undo-affordance"
 
-      Process.sleep(80)
-
-      # A subsequent render reflects the timed clear; the affordance is gone.
-      refute render(view) =~ "data-undo-affordance"
+      # A later render reflects the timed clear; poll for it rather than
+      # sleeping a fixed time, so a delayed timer does not fail the test.
+      assert_undo_cleared(view)
     end
 
     test "a stale clear_undo token leaves the armed affordance in place",
@@ -3132,5 +3135,19 @@ defmodule KanbanWeb.AgentsLiveTest do
   defp backdate_target_inserted(%{id: id}, %NaiveDateTime{} = at) do
     from(t in Kanban.Targets.DeliveryTarget, where: t.id == ^id)
     |> Repo.update_all(set: [inserted_at: at])
+  end
+
+  # Polls the view until the undo affordance's timed clear has rendered, up to
+  # 5 s; refutes on the last try so a clear that never comes still fails.
+  defp assert_undo_cleared(view, attempts \\ 250)
+  defp assert_undo_cleared(view, 0), do: refute(render(view) =~ "data-undo-affordance")
+
+  defp assert_undo_cleared(view, attempts) do
+    if render(view) =~ "data-undo-affordance" do
+      Process.sleep(20)
+      assert_undo_cleared(view, attempts - 1)
+    else
+      :ok
+    end
   end
 end

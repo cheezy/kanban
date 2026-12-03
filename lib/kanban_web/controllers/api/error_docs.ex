@@ -248,6 +248,18 @@ defmodule KanbanWeb.API.ErrorDocs do
     }
   end
 
+  # (W3010) Rendered by GET /api/tasks/next when ?wait= is not 1-50 seconds.
+  def get_docs(:invalid_wait, _opts) do
+    %{
+      documentation: "#{@docs_base_url}/api/get_tasks_next.md#long-polling",
+      common_causes: [
+        "wait is below 1 or above 50",
+        "wait is not a plain whole number (a sign, a decimal point or trailing text)",
+        "Omit wait to get today's immediate answer"
+      ]
+    }
+  end
+
   # (D356) Rendered by POST /api/tasks when a work or defect task targets a
   # column whose WIP limit is full. Goals are exempt and never counted; tasks
   # nested under a goal skip the check when created but count once they exist.

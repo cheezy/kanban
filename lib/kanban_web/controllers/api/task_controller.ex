@@ -8,6 +8,7 @@ defmodule KanbanWeb.API.TaskController do
   alias KanbanWeb.API.BatchGoalCreation
   alias KanbanWeb.API.BoardWriteAccess
   alias KanbanWeb.API.ChangedFilesTransport
+  alias KanbanWeb.API.NextTaskWait
   alias KanbanWeb.API.TaskActions
   alias KanbanWeb.API.TaskCreation
   alias KanbanWeb.API.TaskErrors
@@ -218,7 +219,12 @@ defmodule KanbanWeb.API.TaskController do
 
   # W2231: next, claim and complete delegate to TaskActions, which the MCP
   # tools call too, so both transports share one validation path.
-  def next(conn, params), do: respond(conn, TaskActions.next_task(conn, params))
+  # W3010: every answer advertises the ?wait=N long-poll option, so a plugin
+  # can detect it from any response.
+  def next(conn, params) do
+    conn = put_resp_header(conn, "x-stride-wait", "1")
+    respond(conn, NextTaskWait.next_task(conn, params))
+  end
 
   def claim(conn, params), do: respond(conn, TaskActions.claim(conn, params))
 

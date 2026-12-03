@@ -14,7 +14,7 @@ Add the plugin to your project's `opencode.json` or global `~/.config/opencode/o
 
 OpenCode installs plugins automatically using **Bun** at startup, caching them under `~/.cache/opencode/node_modules/`. See [OpenCode's plugins docs](https://opencode.ai/docs/plugins/) for details.
 
-> **npm package status:** The `opencode-stride` npm package is not currently published. Use the `github:cheezy/stride-opencode` reference above. If you need pinning, add a ref: `github:cheezy/stride-opencode#v1.43.0` (branch, tag, or commit SHA). OpenCode's docs only document npm package names in `"plugin"`, but Bun resolves `github:owner/repo` references as npm-install targets, so this works.
+> **npm package status:** The `opencode-stride` npm package is not currently published. Use the `github:cheezy/stride-opencode` reference above. If you need pinning, add a ref: `github:cheezy/stride-opencode#v1.44.0` (branch, tag, or commit SHA). OpenCode's docs only document npm package names in `"plugin"`, but Bun resolves `github:owner/repo` references as npm-install targets, so this works.
 
 Alternatively, if you prefer not to auto-install, clone the repo into a local plugin directory:
 
@@ -38,7 +38,8 @@ Clone the repo and copy the skills/agents into your project:
 # Clone once somewhere
 git clone https://github.com/cheezy/stride-opencode.git /tmp/stride-opencode
 
-# Copy the 7 skills (each is a directory with a SKILL.md)
+# Copy the 7 skills (each is a directory with a SKILL.md; stride-workflow/ also
+# carries continuous mode's two scripts, stride-wait.sh and stride-continuous.sh)
 mkdir -p .opencode/skills
 cp -R /tmp/stride-opencode/skills/. .opencode/skills/
 
@@ -46,7 +47,7 @@ cp -R /tmp/stride-opencode/skills/. .opencode/skills/
 mkdir -p .opencode/agents
 cp /tmp/stride-opencode/agents/*.md .opencode/agents/
 
-# Copy the 2 native commands (/create-tasks, /create-goals)
+# Copy the 3 native commands (/create-tasks, /create-goals, /work-continuously)
 mkdir -p .opencode/commands
 cp /tmp/stride-opencode/commands/*.md .opencode/commands/
 

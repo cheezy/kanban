@@ -338,11 +338,27 @@
           },
           {
             "$ref": "#/components/parameters/ResponseView"
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "Long poll: when no task is claimable, wait up to this many seconds (1-50) for one, answering as soon as one becomes claimable for the token or with the usual 404 when the time runs out. Any other value is a 422. Absent answers at once.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Next task; TaskSummary under response_view=slim.",
+            "headers": {
+              "x-stride-wait": {
+                "$ref": "#/components/headers/StrideWait"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -368,7 +384,12 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "No task available matching your capabilities.",
+            "description": "No task available matching your capabilities. With wait, sent when nothing became claimable in time.",
+            "headers": {
+              "x-stride-wait": {
+                "$ref": "#/components/headers/StrideWait"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -380,8 +401,44 @@
           "406": {
             "$ref": "#/components/responses/NotAcceptable"
           },
+          "422": {
+            "description": "wait is not a whole number of seconds from 1 to 50.",
+            "headers": {
+              "x-stride-wait": {
+                "$ref": "#/components/headers/StrideWait"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "wait must be a whole number of seconds from 1 to 50"
+                }
+              }
+            }
+          },
           "429": {
-            "$ref": "#/components/responses/TooManyRequests"
+            "description": "Rate limited after repeated authentication failures, or, with wait, the token already holds its cap of waiting requests (10) and no task is claimable.",
+            "headers": {
+              "retry-after": {
+                "description": "Seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "x-stride-wait": {
+                "$ref": "#/components/headers/StrideWait"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -12229,6 +12286,12 @@
       },
       "PersonApiCacheControl": {
         "description": "`private, max-age=0, must-revalidate` when the response carries an `ETag`, so the app may keep it and revalidate it with `If-None-Match`; `private, no-store` otherwise (decided 2026-11-19).",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "StrideWait": {
+        "description": "Always 1: this server supports the wait parameter.",
         "schema": {
           "type": "string"
         }

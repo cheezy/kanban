@@ -47,20 +47,29 @@ defmodule KanbanWeb.API.TaskActions do
   def next_task(conn, params) do
     %{current_board: board, current_user: user, api_token: api_token} = conn.assigns
 
-    case Tasks.get_next_task(api_token.agent_capabilities || [], board.id, user.id) do
-      nil ->
-        {:error, :no_next_task}
+    next_task_result(
+      conn,
+      params,
+      Tasks.get_next_task(api_token.agent_capabilities || [], board.id, user.id)
+    )
+  end
 
-      task ->
-        emit_telemetry(conn, :next_task_fetched, %{task_id: task.id, priority: task.priority})
+  @doc """
+  The action result for a next-task lookup: `{:error, :no_next_task}` for
+  `nil`, otherwise the `:show` assigns. Shared with the long-poll path
+  (`KanbanWeb.API.NextTaskWait`, W3010) so both answer in the same shape.
+  """
+  def next_task_result(_conn, _params, nil), do: {:error, :no_next_task}
 
-        {:ok, :show,
-         [
-           task: task,
-           agent_skills_version: params["skills_version"],
-           response_view: view_for(params)
-         ]}
-    end
+  def next_task_result(conn, params, task) do
+    emit_telemetry(conn, :next_task_fetched, %{task_id: task.id, priority: task.priority})
+
+    {:ok, :show,
+     [
+       task: task,
+       agent_skills_version: params["skills_version"],
+       response_view: view_for(params)
+     ]}
   end
 
   @doc """

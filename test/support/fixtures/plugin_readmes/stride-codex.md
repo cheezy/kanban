@@ -59,6 +59,10 @@ cp stride-codex/hooks/hooks.json .agents/hooks/hooks.json
 # The Step 0 update check, and the version record it reads in a loose copy
 cp -p stride-codex/hooks/check-plugin-current.sh .agents/hooks/check-plugin-current.sh
 jq -r .version stride-codex/.codex-plugin/plugin.json > .agents/hooks/stride-codex.version
+
+# Continuous mode's wait script and opt-in helper
+cp -p stride-codex/hooks/stride-wait.sh .agents/hooks/stride-wait.sh
+cp -p stride-codex/hooks/stride-continuous.sh .agents/hooks/stride-continuous.sh
 ```
 
 For Windows manual installation, use `Copy-Item`:
@@ -80,6 +84,10 @@ Copy-Item stride-codex\hooks\hooks.json .agents\hooks\hooks.json
 # The Step 0 update check, and the version record it reads in a loose copy
 Copy-Item stride-codex\hooks\check-plugin-current.sh .agents\hooks\check-plugin-current.sh
 (Get-Content -Raw stride-codex\.codex-plugin\plugin.json | ConvertFrom-Json).version | Set-Content -NoNewline .agents\hooks\stride-codex.version
+
+# Continuous mode's wait script and opt-in helper
+Copy-Item stride-codex\hooks\stride-wait.sh .agents\hooks\stride-wait.sh
+Copy-Item stride-codex\hooks\stride-continuous.sh .agents\hooks\stride-continuous.sh
 ```
 
 Codex CLI discovers skills in `.agents/skills/` or `.codex/skills/` and agents in `.agents/agents/` automatically. **Hooks are the exception — `.agents/hooks/` is not a scanned location.** A `.agents/` install is a loose tree, not a plugin bundle, so the copied `hooks/hooks.json` is not picked up on its own and the handler must be registered once by hand; see [The Stride hook surface](#the-stride-hook-surface).

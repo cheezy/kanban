@@ -382,7 +382,9 @@ defmodule Kanban.Metrics.ThroughputRaceTest do
     |> Repo.all()
   end
 
-  defp await_lock_waiters(expected, attempts \\ 500)
+  # Up to 30 s: on a loaded machine the second session can take longer than
+  # the 5 s this used to allow to reach its lock wait. A match returns at once.
+  defp await_lock_waiters(expected, attempts \\ 3_000)
 
   defp await_lock_waiters(expected, 0),
     do: flunk("expected #{expected} sessions waiting on a lock, saw #{lock_waiters()}")
