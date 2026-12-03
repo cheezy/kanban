@@ -27,6 +27,12 @@ struct AppShell: View {
         }
         .tint(ColorToken.strideOrangeInk.color)
         .sheet(item: $router.sheet, content: sheet)
+        // A review's Request changes sheet, here rather than on the review
+        // screen, which a fold builds again (D492).
+        .requestChangesSheet(router.changesPresenter)
+        // A Now card's reply or hook attempt, here for the same reason: a
+        // fold builds the Now screen again (W2974 review).
+        .nowSheet(router.nowActions)
         .task(id: scenePhase) {
             if scenePhase == .active { await router.refresh() }
         }

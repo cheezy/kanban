@@ -72,4 +72,30 @@ struct HyphenationTests {
         // Seven letters, measured wider than six, so not a constant.
         #expect(given > oneLetterShorter + 1, "measured \(given), six letters \(oneLetterShorter)")
     }
+
+    @Test("a weight measures text as heavy as it is drawn")
+    func weightMeasuresHeavierText() {
+        // A notification sample's title is drawn semibold in the regular
+        // subheadline, so it is measured semibold (D489, W2974).
+        let word = "Benachrichtigungen"
+        let style = StrideTextStyle.subheadline
+        let regular = style.measurer(at: .large)(word)
+        let semibold = style.measurer(at: .large, weight: .semibold)(word)
+
+        #expect(semibold > regular + 1, "semibold \(semibold), regular \(regular)")
+    }
+
+    @Test("with no weight given, a style measures at its own weight")
+    func noWeightMeasuresTheStylesOwn() throws {
+        // Callout is medium, so a default of regular would measure it lighter.
+        let style = StrideTextStyle.callout
+        try #require(style.weight == .medium)
+        let word = "Benachrichtigungen"
+        let unset = style.measurer(at: .large)(word)
+        let own = style.measurer(at: .large, weight: .medium)(word)
+        let regular = style.measurer(at: .large, weight: .regular)(word)
+
+        #expect(abs(unset - own) < 0.01, "unset \(unset), medium \(own)")
+        #expect(unset > regular + 0.5, "unset \(unset), regular \(regular)")
+    }
 }

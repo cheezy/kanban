@@ -98,3 +98,49 @@ findings, by searching for `approveProblem`. The notice is now its own view,
 `ApproveProblemNotice`, which both screens show and the drawing test draws.
 Before changing how a decision's state shows, search for the state's type and
 every view that reads it, not only the files the draft touched.
+
+## A sheet the shell holds outlives its screen (D492, W2974)
+
+A fold of an iPhone Duo builds every screen under the layout switch again,
+so the review screen's Request changes sheet closed and opened again: its
+keyboard went, and once in four runs changes that landed meanwhile left it
+open, idle, over the decided review. The fix moved the sheet to the shell,
+through the router's one `RequestChangesPresenter`. The first review of the
+fix found what the move broke. While the sheet hung off the review screen, a
+sign-out or a route that replaced the stack took the screen away and the sheet
+with it. In the shell, the sheet stayed up after a sign-out, ready for the next
+person to see the last person's draft. It also stayed up over whatever screen a
+push, widget or link tap opened, with an owner that was gone, so its Send
+failed and no review could close it. `follow(_:)` and `open(destination:)` now
+close it. The second review round found that `open(destination:)` also closed a
+sheet that was sending, whose Cancel is off so its answer is not lost; a route
+now leaves a sending sheet, and the review's model, which the send keeps alive,
+closes it when the changes land (`routeKeepsASendingSheet`). The third round
+found two holes in that exception. A refusal left a sheet whose review a route
+had dropped: with the owner and the sheet's closures weak, the model went once
+the send returned, and the sheet read offline for good. The presenter now holds
+its owner while the sheet shows and lets go when it closes
+(`refusalAfterARoute`). And the router's shortcut builders counted only
+`router.sheet` as a sheet over the app, so R on a review a route opened under
+the sending sheet replaced it; they now count the Request changes sheet too
+(`sheetTurnsTheKeysOff`). A hoisted sheet joins every check the shell makes for
+its own sheets. The fourth round found the last two: no test caught the
+presenter keeping a closed sheet's review alive (`closedSheetLetsGo`), and the
+sheet's offline state came from the review screen's `.task`, which a route had
+taken away, so the sheet now follows the connection itself
+(`followConnection()`, `sheetFollowsTheConnection`). Whatever the screen did
+for the sheet while it showed, the hoisted sheet must now do for itself. The previews, which have no shell, built their models with the
+default presenter that nothing presented, so Request changes did nothing.
+They now present their own through `requestChangesSheet(_:)`. When you hoist
+anything a screen showed into the shell, list every way the screen went away
+and close the hoisted thing in each one.
+
+The W2974 review then found a second sheet under the switch: the Now screen
+presented a card's reply and View attempt sheets itself, so a fold closed a
+reply being typed and dropped its keyboard. `nowSheet(_:)` now presents
+`NowActions.sheet` from the shell beside `requestChangesSheet(_:)`;
+`open(destination:)` closes it unless the reply is sending
+(`NowSheet.isSending`), `isShellSheetOpen` counts it, and the Now preview
+presents it itself. `NowSheetRouteTests` and `FoldUITests`'
+`testAReplyStaysOpenThroughAFold` hold it. Grep every `.sheet(` under
+`Features/` when you hoist one: the first pass hoisted only Request changes.

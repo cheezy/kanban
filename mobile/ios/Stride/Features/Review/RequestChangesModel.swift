@@ -25,6 +25,7 @@ final class RequestChangesModel: Identifiable {
 
     @ObservationIgnored private let offline: @MainActor () -> Bool
     @ObservationIgnored private let submit: @MainActor (String) async -> RequestChangesProblem?
+    @ObservationIgnored private let follow: @MainActor () async -> Void
 
     init(
         identifier: String,
@@ -32,6 +33,7 @@ final class RequestChangesModel: Identifiable {
         agentName: String?,
         findings: [ReviewFinding],
         isOffline: @escaping @MainActor () -> Bool,
+        follow: @escaping @MainActor () async -> Void = {},
         send: @escaping @MainActor (String) async -> RequestChangesProblem?
     ) {
         self.identifier = identifier
@@ -39,6 +41,7 @@ final class RequestChangesModel: Identifiable {
         self.agentName = agentName
         self.findings = findings
         offline = isOffline
+        self.follow = follow
         submit = send
     }
 
@@ -46,6 +49,7 @@ final class RequestChangesModel: Identifiable {
     convenience init(
         content: ReviewContent,
         isOffline: @escaping @MainActor () -> Bool,
+        follow: @escaping @MainActor () async -> Void = {},
         send: @escaping @MainActor (String) async -> RequestChangesProblem?
     ) {
         self.init(
@@ -54,8 +58,16 @@ final class RequestChangesModel: Identifiable {
             agentName: content.agent?.name,
             findings: content.findings,
             isOffline: isOffline,
+            follow: follow,
             send: send
         )
+    }
+
+    /// Follows the connection while the sheet shows, until the caller stops,
+    /// so `isOffline` stays current after a route took the review's screen,
+    /// which followed it, away and left the sheet sending (W2974 review).
+    func followConnection() async {
+        await follow()
     }
 
     var isOffline: Bool { offline() }
@@ -90,8 +102,10 @@ final class RequestChangesModel: Identifiable {
         agentName.map { .reviewChangesFootnote(agent: $0) } ?? .reviewChangesFootnoteNoAgent
     }
 
-    /// Sends the notes. The review screen closes the sheet when they went
-    /// through, or when the review was decided or left the person's queue.
+    /// Sends the notes. The review that opened the sheet closes it, through
+    /// the shell's presenter, when they went through or when the review was
+    /// decided or resubmitted elsewhere or left the person's queue, even
+    /// after a route took the review's screen away.
     func send() async {
         guard canSend else { return }
 

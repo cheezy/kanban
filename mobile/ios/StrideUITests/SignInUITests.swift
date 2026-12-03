@@ -59,6 +59,12 @@ final class SignInUITests: XCTestCase {
         XCTAssertTrue(plans.isHittable)
         XCTAssertGreaterThanOrEqual(plans.frame.height, 44)
         XCTAssertFalse(button.exists)
+        // On the iPhone Duo's outer display the panel ends below the window,
+        // and the audit failed the contrast of "See the plans" half cut by
+        // its bottom edge (W2974), so the link is brought wholly into the
+        // audited part first, where it is judged in full.
+        let part = app.scroll(plans, intoAuditedPartOf: app.scrollViews.firstMatch)
+        XCTAssertTrue(part.contains(plans.frame), "See the plans is not wholly in view")
         try app.auditAccessibility()
     }
 

@@ -121,7 +121,12 @@ final class NotifyUITests: XCTestCase {
         try app.auditScrolling(downTo: notNow, inScrollViewTitled: "notify-title") { self.ignoringKnownIssues($0) }
         XCTAssertTrue(notNow.isHittable, "Jetzt nicht cannot be reached")
         XCTAssertEqual(notNow.label, "Jetzt nicht")
-        XCTAssertTrue(app.buttons["notify-turn-on"].label.contains("Benachrichtigungen aktivieren"))
+        let turnOn = app.buttons["notify-turn-on"]
+        XCTAssertTrue(turnOn.label.contains("Benachrichtigungen aktivieren"))
+        // Turn on sits above Jetzt nicht, so it shows with it, clear of the
+        // window's edges on the iPhone Duo's outer display too (W2974).
+        XCTAssertTrue(turnOn.isHittable, "Turn on cannot be reached")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(turnOn.frame), "Turn on runs past the window")
 
         notNow.tap()
         XCTAssertTrue(app.staticTexts["notify-title"].waitForNonExistence(timeout: 10), "the prompt stayed")

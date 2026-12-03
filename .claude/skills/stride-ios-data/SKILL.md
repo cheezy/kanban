@@ -91,6 +91,7 @@ checklist below every time; open a reference file when its topic comes up.
 - Start a stub that passes `Connectivity.offline` to show a screen offline in a UI test (W2805).
 - Key a same-case `NavigationStack` destination with `.id(<route's id>)` (W2799).
 - Present a model-owned sheet with `.sheet(item:)` on an `Identifiable` model with a stored `UUID` (W2800).
+- A sheet moved from a screen to the shell outlives the screen: close it wherever the screen used to take it away, a sign-out (`follow(_:)`) and a route opened over it (`open(destination:)`) unless it is still sending, hold its owner strongly while it shows so a refusal after its screen went still sends, count it as a sheet over the app for the keyboard shortcuts, and give a preview that has no shell its own presenter (`requestChangesSheet(_:)`, `nowSheet(_:)`) (D492 review, W2974). A Now card's reply sheet moved the same way after the review found the Now screen still presented it under the switch (`NowSheetRouteTests`, `testAReplyStaysOpenThroughAFold`, W2974).
 - Check `SharedViewAccessibilityTests.textPairs` before adding a pair, the pairs its diff loop builds too: a pair already there cannot fail alone, so its break proves nothing (W2800, W2969).
 - Draw a disabled control in `ink3`, never with `.opacity` (W2800).
 - Give a text button that can be off `NavButtonStyle` or `ChipButtonStyle`, not `.plain` (W2800).

@@ -217,7 +217,10 @@ extension XCUIApplication {
     /// alone also matches the Now filter's "Reviews" and the Boards column
     /// chips. It picks among them only once the shell shows one of them,
     /// waiting up to 30 seconds, since a call just after sign-in can come
-    /// while the app still shows its blank checking screen.
+    /// while the app still shows its blank checking screen. On an iPad whose
+    /// sidebar's lazy list has not made the row yet, as at the largest
+    /// German text, it drags the sidebar's column until the row can be hit
+    /// (`scrollSidebar(toward:)`, W2974).
     @MainActor
     func tabControl(_ label: String) -> XCUIElement {
         let shell = NSPredicate(
@@ -235,10 +238,48 @@ extension XCUIApplication {
             return tabBars.buttons.matching(starts).firstMatch
         }
         if isPad {
+            scrollSidebar(toward: sidebarRow)
             return sidebarRow
         }
         let column = NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "identifier IN %@", Self.tabSymbols), starts])
         return buttons.matching(column).firstMatch
+    }
+
+    /// Drags the iPad sidebar's own column slowly until `row` is made and
+    /// can be hit; a drag down the middle would scroll the detail. At the
+    /// accessibility sizes each row stacks its icon above its title (D491),
+    /// so upright at the largest German text the sidebar's lazy list had not
+    /// made the Agenten row yet (W2974), and at the largest text the
+    /// Settings row, the last, comes only after a few drags (W2816). It
+    /// drags first toward where the row must be: toward the side of the
+    /// window's middle the row sits on when the list has made it, up the list
+    /// when the list has made the Settings row, the last, without it, and
+    /// down it otherwise; then back the other
+    /// way, a bounded number of drags each. It stops once the window holds
+    /// the whole row, not only once the row can be hit, so a caller can read
+    /// the row's screenshot. The drags run down the column of a row that can
+    /// be hit, so a row the list holds off the screen never puts them
+    /// elsewhere; with none, there is no sidebar to drag.
+    @MainActor
+    func scrollSidebar(toward row: XCUIElement) {
+        let rows = NSPredicate(format: "identifier IN %@", ["sidebar-tab", "sidebar-board", "sidebar-settings"])
+        guard let anyRow = buttons.matching(rows).allElementsBoundByIndex.first(where: \.isHittable) else { return }
+
+        // Taken once: the row it was read from can leave the list.
+        let x = anyRow.frame.midX
+        let window = windows.firstMatch.frame
+        let origin = coordinate(withNormalizedOffset: .zero)
+        let low = origin.withOffset(CGVector(dx: x, dy: frame.height * 0.75))
+        let high = origin.withOffset(CGVector(dx: x, dy: frame.height * 0.3))
+        let towardEnd = row.exists
+            ? row.frame.midY > frame.midY
+            : !buttons["sidebar-settings"].exists
+        let first = towardEnd ? (low, high) : (high, low)
+        let back = (first.1, first.0)
+        for (from, to) in Array(repeating: first, count: 8) + Array(repeating: back, count: 8) {
+            if row.exists && row.isHittable && window.contains(row.frame) { return }
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
     }
 
     /// The SF Symbols of the four tabs, which name their buttons where the

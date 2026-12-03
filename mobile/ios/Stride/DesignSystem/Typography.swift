@@ -86,7 +86,7 @@ enum StrideTextStyle: CaseIterable, Sendable {
     func metrics(at textSize: UIContentSizeCategory) -> StrideTextMetrics {
         let traits = UITraitCollection(preferredContentSizeCategory: textSize)
         let pointSize = UIFontMetrics(forTextStyle: uiTextStyle).scaledValue(for: size, compatibleWith: traits)
-        let uiFont = uiFont(ofSize: pointSize)
+        let uiFont = uiFont(ofSize: pointSize, weight: weight)
 
         return StrideTextMetrics(
             pointSize: pointSize,
@@ -107,10 +107,12 @@ enum StrideTextStyle: CaseIterable, Sendable {
     /// A function giving the width of a text in the style at a text size, as
     /// `width(of:at:)` does, that builds the font once for every text it
     /// measures: `HyphenatingText` measures each word of every row it shows.
-    func measurer(at textSize: UIContentSizeCategory) -> (String) -> Double {
+    /// A `weight` measures text drawn heavier than the style, such as a
+    /// notification sample's semibold title in `subheadline`.
+    func measurer(at textSize: UIContentSizeCategory, weight: Font.Weight? = nil) -> (String) -> Double {
         let metrics = metrics(at: textSize)
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: uiFont(ofSize: metrics.pointSize),
+            .font: uiFont(ofSize: metrics.pointSize, weight: weight ?? self.weight),
             .kern: metrics.tracking,
         ]
         let upperCases = self.isUppercase
@@ -122,10 +124,10 @@ enum StrideTextStyle: CaseIterable, Sendable {
         }
     }
 
-    private func uiFont(ofSize pointSize: CGFloat) -> UIFont {
+    private func uiFont(ofSize pointSize: CGFloat, weight: Font.Weight) -> UIFont {
         let descriptor = UIFontDescriptor(fontAttributes: [
             .family: family,
-            .traits: [UIFontDescriptor.TraitKey.weight: uiWeight],
+            .traits: [UIFontDescriptor.TraitKey.weight: Self.uiWeight(weight)],
         ])
 
         return UIFont(descriptor: descriptor, size: pointSize)
@@ -147,7 +149,7 @@ enum StrideTextStyle: CaseIterable, Sendable {
         }
     }
 
-    private var uiWeight: UIFont.Weight {
+    private static func uiWeight(_ weight: Font.Weight) -> UIFont.Weight {
         switch weight {
         case .bold: .bold
         case .semibold: .semibold

@@ -24,8 +24,11 @@ struct NotifySampleStack: View {
 }
 
 /// One example notification: the app's tile, its title, "now" on the newest
-/// and its line under the title.
+/// and its line under the title. Both break a word too wide for its line
+/// with a hyphen (`HyphenatingText`): German "Überprüfung" broke mid-word
+/// with none on the iPhone Duo's outer display at the largest text (D489).
 private struct NotifySampleCard: View {
+    @Environment(\.locale) private var locale
     let sample: NotifySample
 
     var body: some View {
@@ -40,12 +43,9 @@ private struct NotifySampleCard: View {
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 5 }
                     .accessibilityHidden(true)
 
-                Text(sample.title)
-                    .textStyle(.subheadline)
-                    .fontWeight(.semibold)
+                HyphenatingText(text: sample.title.resolved(in: locale), style: .subheadline, weight: .semibold)
                     .foregroundStyle(ColorToken.ink.color)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 if sample.isNewest {
                     Text(.notifySampleNow)
@@ -55,8 +55,7 @@ private struct NotifySampleCard: View {
             }
 
             if let body = sample.body {
-                Text(body)
-                    .textStyle(.footnote)
+                HyphenatingText(text: body.resolved(in: locale), style: .footnote)
                     .foregroundStyle(ColorToken.ink2.color)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 30)

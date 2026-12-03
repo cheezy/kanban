@@ -80,6 +80,32 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(waitFor(reviewed, value: before == "1" ? "0" : "1", timeout: 10), "the row's switch did not turn: \(reviewed.frame) in the shown sheet's \(shown)")
     }
 
+    /// VoiceOver reads each quiet-hours time row's name once, at the normal
+    /// size and at the largest, where the picker goes under its name. There
+    /// the picker also took the name as its label, and every phone read
+    /// "Starts" twice at the accessibility sizes, as the drawn name and as
+    /// the picker; the walk of the iPhone Duo found it (W2974). The one
+    /// element named is the drawn text, never a picker that hides it.
+    @MainActor
+    func testATimeRowReadsItsNameOnce() {
+        for size in [nil, "UICTContentSizeCategoryAccessibilityXXXL"] {
+            let app = launchIntoSettings(textSize: size)
+            let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+            for (name, identifier) in [("Starts", "settings-quiet-start"), ("Ends", "settings-quiet-end")] {
+                let picker = app.datePickers[identifier]
+                XCTAssertTrue(picker.waitForExistence(timeout: 10), "no \(name) picker at \(size ?? "the normal size")")
+                let part = app.scroll(picker, intoAuditedPartOf: sheet, attempts: 30)
+                XCTAssertTrue(part.contains(picker.frame), "the \(name) picker \(picker.frame) is not in the shown part \(part)")
+                let named = app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ","))
+                XCTAssertEqual(named.count, 1, "\(name) is read \(named.count) times at \(size ?? "the normal size")")
+                XCTAssertTrue(app.staticTexts[name].exists, "the drawn \(name) is not what VoiceOver reads at \(size ?? "the normal size")")
+                XCTAssertFalse(picker.label.hasPrefix(name), "the \(name) picker names itself at \(size ?? "the normal size")")
+                XCTAssertTrue(picker.isHittable, "the \(name) picker cannot be reached at \(size ?? "the normal size")")
+            }
+        }
+    }
+
     /// The sheet shows the person, the presets with Custom chosen, the
     /// switches as saved and this device, and the audit passes in both
     /// appearances, each on a fresh launch so the audit never reads a screen
@@ -278,25 +304,13 @@ final class SettingsUITests: XCTestCase {
 
     /// The iPad sidebar's Settings row, its last. At the largest text in
     /// German the rows above it run past the screen's end, and the list has
-    /// not made the row yet, so this drags up the sidebar's own column until
-    /// the row can be hit; a drag down the middle would scroll the detail.
+    /// not made the row yet, so the sidebar's own column is dragged until
+    /// the row can be hit (`scrollSidebar(toward:)`).
     @MainActor
     private func sidebarSettingsRow(in app: XCUIApplication) -> XCUIElement {
         let row = app.buttons["sidebar-settings"]
-        let tab = app.buttons.matching(identifier: "sidebar-tab").firstMatch
-        XCTAssertTrue(tab.waitForExistence(timeout: 30), "no sidebar")
-
-        // Taken once: the first row leaves the list as the sidebar scrolls.
-        let x = tab.frame.midX
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        for _ in 0..<8 where !row.isHittable {
-            origin.withOffset(CGVector(dx: x, dy: app.frame.height * 0.75)).press(
-                forDuration: 0.05,
-                thenDragTo: origin.withOffset(CGVector(dx: x, dy: app.frame.height * 0.3)),
-                withVelocity: .slow,
-                thenHoldForDuration: 0.3
-            )
-        }
+        XCTAssertTrue(app.buttons.matching(identifier: "sidebar-tab").firstMatch.waitForExistence(timeout: 30), "no sidebar")
+        app.scrollSidebar(toward: row)
         return row
     }
 

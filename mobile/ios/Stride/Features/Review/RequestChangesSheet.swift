@@ -11,6 +11,7 @@ struct RequestChangesSheet: View {
     @ScaledMetric(relativeTo: .body) private var editorHeight = 150
 
     @Bindable var model: RequestChangesModel
+    @Namespace private var fieldNames
 
     var body: some View {
         ScrollView {
@@ -37,6 +38,9 @@ struct RequestChangesSheet: View {
         .presentationDragIndicator(.visible)
         // Notes on their way cannot be dropped, or their answer is lost.
         .interactiveDismissDisabled(model.isSending)
+        // The shell keeps the sheet when a route takes the review's screen,
+        // which followed the connection, away while the notes are sending.
+        .task { await model.followConnection() }
     }
 
     // MARK: Parts
@@ -125,7 +129,11 @@ struct RequestChangesSheet: View {
                 .textStyle(.footnote)
                 .fontWeight(.medium)
                 .foregroundStyle(ColorToken.ink2.color)
-                .accessibilityHidden(true)
+                // Visible to VoiceOver and paired with the editor, which keeps
+                // its own label too, as Capture's fields do: a label hidden
+                // from VoiceOver above its field is "potentially
+                // inaccessible text" to the audit (W2974 review).
+                .accessibilityLabeledPair(role: .label, id: "changes-text", in: fieldNames)
 
             TextEditor(text: $model.text)
                 .textStyle(.body)
@@ -141,6 +149,7 @@ struct RequestChangesSheet: View {
                 }
                 .disabled(model.isSending)
                 .accessibilityLabel(Text(.reviewChangesField))
+                .accessibilityLabeledPair(role: .content, id: "changes-text", in: fieldNames)
                 .accessibilityIdentifier("changes-text")
         }
     }

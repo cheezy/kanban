@@ -3,8 +3,10 @@ import SwiftUI
 /// The prompt's group of choices (`.group`): the two presets as rows with a
 /// check on the chosen one, and quiet hours as a switch, with its times and
 /// zone under it and, below the switch, what quiet hours hold
-/// (`QuietHoursNote`, W2970).
+/// (`QuietHoursNote`, W2970). A preset's name and note break a word too
+/// wide for its line with a hyphen (`HyphenatingText`, D489).
 struct NotifyChoices: View {
+    @Environment(\.locale) private var locale
     @Binding var mode: NotifyMode
     @Binding var quietHoursEnabled: Bool
     /// "22:00 to 7:00, United Kingdom Time".
@@ -58,11 +60,9 @@ struct NotifyChoices: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(choice.title)
-                        .textStyle(.body)
+                    HyphenatingText(text: choice.title.resolved(in: locale), style: .body)
                         .foregroundStyle(ColorToken.ink.color)
-                    Text(choice.detail)
-                        .textStyle(.footnote)
+                    HyphenatingText(text: choice.detail.resolved(in: locale), style: .footnote)
                         .foregroundStyle(ColorToken.ink3.color)
                 }
                 .fixedSize(horizontal: false, vertical: true)

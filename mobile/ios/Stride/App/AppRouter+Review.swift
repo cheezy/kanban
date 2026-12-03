@@ -39,7 +39,7 @@ extension AppRouter {
         ReviewQueueKeys(
             taskID: taskID,
             neighbours: reviewNeighbours(of: taskID),
-            isShellSheetOpen: sheet != nil,
+            isShellSheetOpen: isShellSheetOpen,
             isCovered: isReviewCovered(taskID, on: tab)
         ) { [weak self] shortcut in
             self?.moveReview(from: taskID, shortcut, on: tab)
@@ -50,7 +50,15 @@ extension AppRouter {
     /// the whole app turns it off, and a screen pushed over the file or
     /// another tab shown takes it away.
     func reviewFileKeys(for target: ReviewFileTarget, on tab: AppTab) -> ReviewFileKeys {
-        ReviewFileKeys(isShellSheetOpen: sheet != nil, isCovered: isCovered(.reviewFile(target), on: tab))
+        ReviewFileKeys(isShellSheetOpen: isShellSheetOpen, isCovered: isCovered(.reviewFile(target), on: tab))
+    }
+
+    /// Whether a sheet covers the whole app: a corner button's, a review's
+    /// Request changes sheet, which a route can leave sending over another
+    /// review, whose R would otherwise replace it, or a Now card's reply,
+    /// which a route can leave sending the same way (W2974 review).
+    private var isShellSheetOpen: Bool {
+        sheet != nil || changesSheet != nil || nowActions.sheet != nil
     }
 
     /// Whether the review `taskID` is out of sight.

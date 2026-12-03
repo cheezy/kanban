@@ -70,7 +70,11 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(picker.wait(for: \.label, toEqual: "Sales", timeout: 10), "the row did not open Sales")
         XCTAssertTrue(sales.isSelected, "the shown board's row is not selected")
         XCTAssertFalse(app.tabControl("Boards").isSelected, "the Boards row is selected beside the board's")
-        try app.auditAccessibility { $0.isOnLazyCard || self.ignoringSidebarContrast($0) }
+        // The audit's larger text pushes the iPad sidebar's Settings row out
+        // of its lazy list, as it does the cards.
+        try app.auditAccessibility {
+            $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut || self.ignoringSidebarContrast($0)
+        }
 
         let settings = app.buttons["sidebar-settings"]
         XCTAssertTrue(settings.exists, "no Settings row")
@@ -124,6 +128,40 @@ final class ShellUITests: XCTestCase {
                 $0.isNowFilterLabelClipped || $0.isBoardColumnLabelClipped || self.ignoringSidebarContrast($0)
             }
         }
+        try assertSidebarIconAboveTitle(app)
+    }
+
+    /// At the largest text a sidebar row puts its icon above its title, so
+    /// the title has the row's whole width: beside the icon in the iPhone
+    /// Duo's 235-point sidebar, German "Jetzt" broke mid-word (D491). The
+    /// row is one button, so its screenshot tells: its first line of ink,
+    /// the icon, has no wide gap, where an icon beside the title leaves the
+    /// label's spacing between them. A phone's tab bar has no sidebar row.
+    @MainActor
+    private func assertSidebarIconAboveTitle(_ app: XCUIApplication) throws {
+        app.revealSidebar()
+        let row = app.tabControl("Jetzt")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Jetzt tab")
+        guard row.identifier == "sidebar-tab" else {
+            // A phone's tab bar, or the Duo's column on its outer display;
+            // an iPad always shows the sidebar here.
+            XCTAssertFalse(app.isPad, "an iPad shows no sidebar row for Jetzt")
+            return
+        }
+        XCTAssertFalse(row.isSelected, "the Jetzt row is still picked, so its selection bar would join its first line")
+        // The row's screenshot must hold all of it, so bring it wholly on.
+        app.scrollSidebar(toward: row)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(row.frame), "the Jetzt row is not wholly on the screen")
+
+        let pixels = try ElementPixels(of: row)
+        let lines = ElementPixels.bands(pixels.rows(where: pixels.isNeutralInk), joiningGapsUpTo: Int(2 * pixels.scale))
+        let first = try XCTUnwrap(lines.first, "no ink in the Jetzt row")
+        let columns = pixels.columns(where: pixels.isNeutralInk, in: first)
+        let widest = zip(columns, columns.dropFirst()).map { $1 - $0 }.max() ?? 0
+        XCTAssertLessThanOrEqual(
+            Double(widest), 5 * pixels.scale,
+            "the Jetzt row's first line has a gap of \(widest) pixels, so its icon sits beside its title"
+        )
     }
 
     /// Opens each tab in turn, checks its title and audits it.
@@ -140,8 +178,11 @@ final class ShellUITests: XCTestCase {
             XCTAssertTrue(title.waitForExistence(timeout: 10))
             XCTAssertEqual(title.label, tab)
             // The audit's larger text pushes the lazy Now cards and Review
-            // rows off the screen.
-            try app.auditAccessibility { $0.isOnLazyCard || self.ignoringSidebarContrast($0) }
+            // rows off the screen, and the iPad sidebar's Settings row out of
+            // its lazy list.
+            try app.auditAccessibility {
+                $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut || self.ignoringSidebarContrast($0)
+            }
         }
     }
 

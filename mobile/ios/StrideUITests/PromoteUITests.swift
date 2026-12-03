@@ -33,7 +33,7 @@ final class PromoteUITests: XCTestCase {
             XCTAssertTrue(move.waitForExistence(timeout: 5), "no Move button")
             XCTAssertEqual(move.label, "Move 2 to Ready")
             XCTAssertTrue(move.isEnabled, "Move cannot be tapped")
-            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard }
+            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut }
             guard next == appearance else {
                 // Every card, the last ones scrolled to past the bar, and
                 // clear of it: one under the bar is still hittable (W2972).

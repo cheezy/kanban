@@ -29,7 +29,7 @@ struct ReviewWorkspaceView: View {
     }
 
     var body: some View {
-        @Bindable var review = model.review
+        let review = model.review
         Group {
             switch layout {
             case .sideBySide:
@@ -68,9 +68,6 @@ struct ReviewWorkspaceView: View {
         }
         .navigationTitle(Text(.tabReview))
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $review.changesSheet) { sheet in
-            RequestChangesSheet(model: sheet)
-        }
         .task { await model.load() }
         .task { await review.observe() }
         // A new file list, from a reload or a live update, starts again
@@ -199,7 +196,14 @@ struct ReviewWorkspaceView: View {
 
 #if DEBUG
 private struct ReviewWorkspacePreview: View {
-    @State private var model = Self.model()
+    @State private var presenter: RequestChangesPresenter
+    @State private var model: ReviewWorkspaceModel
+
+    init() {
+        let presenter = RequestChangesPresenter()
+        _presenter = State(initialValue: presenter)
+        _model = State(initialValue: Self.model(presenter: presenter))
+    }
 
     var body: some View {
         NavigationStack {
@@ -208,11 +212,12 @@ private struct ReviewWorkspacePreview: View {
                 Task { await model.load() }
             }
         }
+        .requestChangesSheet(presenter)
     }
 
-    static func model() -> ReviewWorkspaceModel {
+    static func model(presenter: RequestChangesPresenter) -> ReviewWorkspaceModel {
         let api = FixtureAPI().client
-        return ReviewWorkspaceModel(review: ReviewModel(taskID: 4812, api: api)) { target in
+        return ReviewWorkspaceModel(review: ReviewModel(taskID: 4812, api: api, presenter: presenter)) { target in
             DiffModel(target: target, api: api)
         }
     }

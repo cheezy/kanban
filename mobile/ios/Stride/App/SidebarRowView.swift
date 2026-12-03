@@ -6,7 +6,10 @@ import SwiftUI
 /// tint and draws white text on it when the sidebar has focus, which fails in
 /// dark, where the tint is light (W2790). A tab's count is a pill of ink on
 /// surface, and VoiceOver reads it as the tab's value, as it reads a badge.
+/// At the accessibility sizes a row's icon or avatar goes above its title
+/// (`SidebarLabelStyle`, D491).
 struct SidebarRowView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var boardIndent: CGFloat = 30
 
     let row: SidebarRow
@@ -35,10 +38,19 @@ struct SidebarRowView: View {
     private var label: some View {
         switch row {
         case .tab(let tab, let count, _):
-            HStack {
+            // At the accessibility sizes the icon goes above the title and
+            // the count under it, so the title has the row's whole width.
+            let stacks = typeSize.isAccessibilitySize
+            let layout = stacks
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout())
+            layout {
                 Label(tab.title, systemImage: tab.systemImage)
+                    .labelStyle(SidebarLabelStyle(stacks: stacks))
                     .accessibilityIdentifier("sidebar-tab-title")
-                Spacer()
+                if !stacks {
+                    Spacer()
+                }
                 if count > 0 {
                     Text(count, format: .number)
                         .textStyle(.footnote)
@@ -59,7 +71,10 @@ struct SidebarRowView: View {
                 .textStyle(.subheadline)
                 .padding(.leading, boardIndent)
         case .settings(let person):
-            HStack(spacing: 10) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 AgentAvatar(person, size: .small)
                     .accessibilityHidden(true)
                 Text(.shellSettings)

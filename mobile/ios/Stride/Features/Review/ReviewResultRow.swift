@@ -1,12 +1,16 @@
 import SwiftUI
 
 /// A label on the left and its result on the right, stacked under it at
-/// the accessibility text sizes.
+/// the accessibility text sizes. The label breaks a word too wide for its
+/// line with a hyphen (`HyphenatingText`): German "Sicherheitsprüfung" broke
+/// mid-word with none on the iPhone Duo's outer display at the largest text
+/// (D489, W2974).
 struct ReviewResultRow<Result: View>: View {
     let label: LocalizedStringResource
     @ViewBuilder let result: Result
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
 
     /// Side by side, with the label wrapping first, and stacked at the
     /// accessibility sizes. The choice follows the text size rather than
@@ -17,8 +21,7 @@ struct ReviewResultRow<Result: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         layout {
-            name
-                .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
+            name(fillsWidth: stacked == false)
             result
                 .layoutPriority(1)
         }
@@ -26,9 +29,8 @@ struct ReviewResultRow<Result: View>: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var name: some View {
-        Text(label)
-            .textStyle(.callout)
+    private func name(fillsWidth: Bool) -> some View {
+        HyphenatingText(text: label.resolved(in: locale), style: .callout, fillsWidth: fillsWidth)
             .foregroundStyle(ColorToken.ink.color)
             .fixedSize(horizontal: false, vertical: true)
     }

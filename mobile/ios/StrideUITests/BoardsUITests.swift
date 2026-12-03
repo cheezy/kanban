@@ -29,7 +29,7 @@ final class BoardsUITests: XCTestCase {
             // The audit's larger text pushes the cards after the first off
             // the screen, and the lazy list lets go of them, as in
             // ShellUITests; the German test audits them at the largest size.
-            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard }
+            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut }
             // Counted while scrolling: the iPhone Duo's outer display holds
             // four at once (W2972).
             XCTAssertEqual(app.labels(scrollingThrough: app.buttons.matching(identifier: "board-card")).count, 5)
@@ -78,7 +78,7 @@ final class BoardsUITests: XCTestCase {
             let empty = app.descendants(matching: .any)["board-column-empty"].firstMatch
             XCTAssertTrue(empty.label.contains("Nothing in Backlog."), "the empty column does not name Backlog")
             XCTAssertEqual(app.buttons.matching(identifier: "board-card").count, 0)
-            try app.auditAccessibility { self.ignoringKnownIssues($0) }
+            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnSidebarSettingsPushedOut }
         }
     }
 
@@ -103,7 +103,7 @@ final class BoardsUITests: XCTestCase {
                 app.buttons.matching(identifier: "board-card").firstMatch.waitForExistence(timeout: 10),
                 "the next board's cards did not show"
             )
-            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard }
+            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut }
         }
     }
 

@@ -52,7 +52,9 @@ Gesture recognizers inside scroll views, and how UI tests drag, find menu rows, 
   column, slowly, until the row can be hit. W2816 moved Settings into the
   sidebar and left this to CI; the full suite on the iOS 26.4 iPad found it
   (2026-11-30). A test that reaches any sidebar row at the largest text
-  needs the same.
+  needs the same: since W2974 the drag is `app.scrollSidebar(toward:)` in
+  `StubSignIn.swift`, which `tabControl` and `sidebarSettingsRow` both call,
+  and which drags first toward where the row must be.
 - `element.wait(for: \.value, toEqual: "1")` does not compile, because
   `value` is `Any?`; wait for a switch to turn on with an
   `XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"),

@@ -254,6 +254,13 @@ final class ReviewUITests: XCTestCase {
         XCTAssertTrue(approve.isHittable, "the Approve button after the files was not reached")
         let files = app.descendants(matching: .any)["review-files"].firstMatch
         XCTAssertLessThanOrEqual(files.frame.maxY, approve.frame.minY, "the buttons are not after the files")
+        // Request changes too, clear of the bars on every phone, the iPhone
+        // Duo's short outer display included (W2974).
+        let changes = app.buttons["review-request-changes"].firstMatch
+        XCTAssertTrue(changes.exists, "no Request changes button")
+        let changesPart = app.scroll(changes, intoAuditedPartOf: review, excusing: .navigationAndTab)
+        XCTAssertTrue(changesPart.contains(changes.frame), "Request changes was not scrolled into the audited part")
+        XCTAssertTrue(changes.isHittable, "Request changes after the files was not reached")
         // Dynamic Type was checked at the top; repeating it here ran past
         // the audit's time limit.
         try app.auditAccessibility(skipping: .dynamicType, ignoringKnownIssuesWithoutBar)

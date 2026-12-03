@@ -20,6 +20,7 @@ final class NowUITests: XCTestCase {
         // On an iPad the sidebar shows too, with the Now count.
         try app.auditAccessibility {
             $0.isUnderBarsContrast || $0.isOnSegmentCount || $0.isOnCardMonoText || $0.isOnSidebarRow
+                || $0.isOnSidebarSettingsPushedOut
         }
 
         let open = app.buttons["Open review"].firstMatch

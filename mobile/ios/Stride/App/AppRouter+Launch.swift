@@ -19,8 +19,10 @@ extension AppRouter {
     /// answers (`StubNotify`), and the Settings sheet's failed, offline and
     /// plan states (`StubSettings`), its changes kept by a stand-in server
     /// (`SettingsFixtureServer`) and its Sign out clearing the stub's store,
-    /// and each review decision refused as needing a plan, refused with
-    /// another 403 or answered 404 (`StubPlanRequired`).
+    /// each review decision refused as needing a plan, refused with
+    /// another 403 or answered 404 (`StubPlanRequired`), and a request for
+    /// changes held on its way until the device turns and back
+    /// (`StubHoldDecision`).
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         api: (any StrideAPI)? = StrideApp.api,
@@ -62,7 +64,8 @@ extension AppRouter {
                         ?? goalsAnswer(id, path) ?? notifyAnswer(id, path) ?? settingsAnswer(id, path)
                         ?? planAnswer(id, path)
                 },
-                onRequest: { id, _, body in settings?.receive(id, body: body) }
+                onRequest: { id, _, body in settings?.receive(id, body: body) },
+                hold: StubHoldDecision.hold(arguments: arguments)
             )
             let notify = StubNotify(arguments: arguments)
             let push = PushRegistration(api: fixtures.client, environment: .sandbox, memory: InMemoryPushTokenMemory())

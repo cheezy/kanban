@@ -48,6 +48,8 @@ final class ReviewWorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["review-title"].exists, "the decided review left the detail")
         XCTAssertFalse(app.staticTexts["review-workspace-approval-note"].exists, "the Face ID note stayed after the approval")
 
+        try assertPathUnderFlag(app)
+
         XCUIDevice.shared.orientation = .portrait
         let stacked = NSPredicate { _, _ in spec.frame.maxY <= diff.frame.minY }
         let turned = XCTNSPredicateExpectation(predicate: stacked, object: nil)
@@ -139,6 +141,54 @@ final class ReviewWorkspaceUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Lying down, the spec beside the queue is narrower than two tiles,
+    /// so a file row puts its path on a line of its own under its flag,
+    /// rather than beside it, where the pill broke into "flagge" and "d"
+    /// on the iPhone Duo's inner display (D490). The row is one element, so
+    /// its screenshot tells: the path's ink starts below the pill's red
+    /// text, where beside the pill it starts level with it or above.
+    @MainActor
+    private func assertPathUnderFlag(_ app: XCUIApplication) throws {
+        let flagged = app.anyElement("review-file-flagged")
+        XCTAssertTrue(flagged.waitForExistence(timeout: 10), "the spec lists no flagged file")
+        // Hittable is not enough: the row's screenshot must hold all of it,
+        // and on the iPad lying down a hittable row still ran past the
+        // window's bottom edge (W2974). The title sits in the header above
+        // the spec's own scroll view lying down, so find that by the spec.
+        let spec = app.scrollViews.containing(.any, identifier: "review-workspace-spec").firstMatch
+        let part = app.scroll(flagged, intoAuditedPartOf: spec, excusing: .navigationAndTab)
+        // Lying down the shortcut footer is a bottom inset over the spec's
+        // scroll view, which reaches under it, so a row in the part can still
+        // sit under the footer; drag it clear, as the inset lets the content.
+        let footer = app.anyElement("review-shortcuts")
+        if footer.exists, flagged.frame.maxY > footer.frame.minY {
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: part.minX + part.width * 0.4, dy: part.minY + part.height * 0.8))
+            let overlap = flagged.frame.maxY - footer.frame.minY
+            start.press(
+                forDuration: 0.05,
+                thenDragTo: start.withOffset(CGVector(dx: 0, dy: -(overlap + 60))),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.6
+            )
+        }
+        XCTAssertTrue(part.contains(flagged.frame), "the flagged file \(flagged.frame) is not wholly in \(part)")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(flagged.frame), "the flagged file is not wholly on the screen")
+        if footer.exists {
+            XCTAssertLessThanOrEqual(flagged.frame.maxY, footer.frame.minY, "the flagged file is under the shortcut footer")
+        }
+
+        let row = try ElementPixels(of: flagged)
+        // Past the selected row's orange bar at its leading edge.
+        let text = Int(12 * row.scale)..<row.width
+        let pill = try XCTUnwrap(
+            ElementPixels.bands(row.rows(where: ElementPixels.isRedInk, inColumns: text), joiningGapsUpTo: 4).first,
+            "no flag drawn"
+        )
+        let path = try XCTUnwrap(row.rows(where: row.isNeutralInk, inColumns: text).first, "no path drawn")
+        XCTAssertGreaterThanOrEqual(path, pill.upperBound, "the path starts at row \(path), beside the flag's rows \(pill)")
+    }
 
     /// The review and file screens' known issues, as `ReviewUITests` and
     /// `DiffUITests` ignore them, and the workspace's own

@@ -233,6 +233,37 @@ struct SnapshotTests {
         )
     }
 
+    @Test("a file row in a narrow spec column puts its path under a whole flag")
+    func narrowFileRowStacks() throws {
+        let path = "mobile/ios/Stride/Features/Review/ReviewFilesSection.swift"
+        let json = #"{"index": 0, "path": "\#(path)", "additions": 120, "deletions": 4, "truncated": false, "flagged": true}"#
+        let file = try JSONDecoder().decode(Components.Schemas.ReviewFile.self, from: Data(json.utf8))
+        // About the iPhone Duo's inner display's spec column beside the queue
+        // (256 points less the card's padding), at the default text size.
+        let row = ReviewFileRowView(file: ReviewFileRow(file), stacks: true)
+            .frame(width: 230, alignment: .leading)
+        let pill = StatusPill(.reviewFlagged, tone: .blocked)
+        let drawing = try Self.reviewPart(row, textSize: .large)
+        let pillAlone = try Self.reviewPart(pill, textSize: .large)
+        let fill = Self.rgb(of: .stBlockedSoft, in: .light)
+        let isFill: ([UInt8]) -> Bool = { pixel in zip(pixel, fill).allSatisfy { abs(Int($0) - Int($1)) <= 6 } }
+
+        // The flag is one pill as tall as one drawn alone, where squeezed
+        // beside the path it broke into "flagge" and "d" (D490). Its own
+        // letters leave a few rows with too little fill, so the gaps they
+        // make are joined, as for a line of text.
+        let pillRows = drawing.rows(where: isFill, atLeast: 20)
+        let pillBands = Self.bands(pillRows)
+        let alone = pillAlone.rows(where: isFill, atLeast: 20).count
+        #expect(pillBands.count == 1, "pill bands \(pillBands)")
+        #expect(abs(pillRows.count - alone) <= 2, "pill \(pillRows.count) rows, alone \(alone)")
+
+        // The path's ink, the row's only near-black, starts under the pill.
+        let lastPillRow = try #require(pillRows.last, "no pill drawn")
+        let firstPathRow = try #require(drawing.rows(where: Self.isInk).first, "no path drawn")
+        #expect(lastPillRow < firstPathRow, "the pill runs to row \(lastPillRow), the path starts at \(firstPathRow)")
+    }
+
     // MARK: Now
 
     @Test("a View attempt row puts its value under its name at the accessibility sizes")
@@ -375,6 +406,29 @@ struct SnapshotTests {
         #expect(largestCheck < largestTitle, "check to row \(largestCheck), title from row \(largestTitle)")
     }
 
+    @Test("a sidebar row puts its icon above its title at the accessibility sizes")
+    func sidebarRowStacks() throws {
+        // As wide as the iPhone Duo's inner display's sidebar, where German
+        // "Jetzt" broke mid-word beside its icon at the largest text (D491).
+        let row = SidebarRowView(row: .tab(.now, count: 0, isSelected: false), open: { _ in })
+            .frame(width: 235, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let normal = try Self.reviewPart(row, textSize: .large)
+        let largest = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+
+        // The tray's outline runs unbroken across its width, so a gap of
+        // more than 5 columns in the first band of ink is the one between
+        // the icon and a title beside it.
+        let titleBeside = { (drawing: Drawing) throws -> Bool in
+            let band = try #require(Self.bands(drawing.rows(where: Self.isInk), joiningGapsUpTo: 2).first)
+            let inked = drawing.columns(where: Self.isInk, in: band)
+            return zip(inked, inked.dropFirst()).contains { $1 - $0 > 5 }
+        }
+        #expect(try titleBeside(normal))
+        #expect(try titleBeside(largest) == false, "the title shares the icon's rows at the largest text")
+        #expect(Self.bands(largest.rows(where: Self.isInk), joiningGapsUpTo: 2).count >= 2)
+    }
+
     @Test("a Settings row's title breaks a word too wide for it with a hyphen")
     func settingsTitleHyphenates() throws {
         // Narrower than the word at the largest text, as the iPhone Duo's
@@ -390,6 +444,36 @@ struct SnapshotTests {
 
         #expect(lines.count == 2, "lines \(lines)")
         try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isInk)
+    }
+
+    @Test("a review check row's name breaks a word too wide for it with a hyphen")
+    func checkRowNameHyphenates() throws {
+        // "Sicherheitsprüfung" broke mid-word with no hyphen on the iPhone
+        // Duo's outer display at the largest text (D489). Stacked there, the
+        // name has the row's width to itself and still overruns it.
+        let row = ReviewResultRow(label: .reviewSecurity) { Text(verbatim: "") }
+            .frame(width: 270, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isInk)
+    }
+
+    @Test("a notification sample's title breaks a word too wide for it with a hyphen")
+    func notifySampleTitleHyphenates() throws {
+        // "Überprüfung" broke mid-word with no hyphen in the prompt's samples
+        // on the iPhone Duo's outer display at the largest text (D489). Not
+        // the newest, so no "now" sits after the title.
+        let sample = NotifySample(id: 0, title: .notifySampleReview(identifier: "W2701"), body: nil, isNewest: false)
+        let stack = NotifySampleStack(samples: [sample])
+            .frame(width: 300, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(stack, textSize: .accessibilityExtraExtraExtraLarge)
+        let lines = Self.bands(drawing.rows(where: Self.isInk))
+
+        #expect(lines.count >= 2, "lines \(lines)")
+        let hyphenated = try lines.dropLast().filter { try Self.endsInAHyphen(drawing, line: $0, where: Self.isInk) }
+        #expect(hyphenated.isEmpty == false, "no line ends in a hyphen: \(lines)")
     }
 
     @Test("a card section's heading breaks a word too wide for it with a hyphen")
@@ -799,15 +883,30 @@ struct SnapshotTests {
         where isInk: ([UInt8]) -> Bool,
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws -> Bool {
-        let end = try #require(drawing.columns(where: isInk, in: line).last, sourceLocation: sourceLocation)
+        let columns = drawing.columns(where: isInk, in: line)
+        let first = try #require(columns.first, sourceLocation: sourceLocation)
+        let end = try #require(columns.last, sourceLocation: sourceLocation)
         // Two columns in from the edge, past its anti-aliasing.
         let mark = drawing.rows(where: isInk, in: line, column: end - 2)
         guard let top = mark.first, let bottom = mark.last else { return false }
         let middle = Double(top + bottom) / 2 - Double(line.lowerBound)
 
+        // The bar's columns, back from the end to the first with no ink on
+        // its rows. A hyphen stands alone in them; an r's arm, which ends
+        // "zur" in a short bar too, runs into its stem, which has ink below
+        // the bar (W2974).
+        var start = end
+        while start > first, drawing.rows(where: isInk, in: top..<(bottom + 1), column: start - 1).isEmpty == false {
+            start -= 1
+        }
+        let bar = (top - 1)...(bottom + 1)
+        let alone = start > first && (start...end).allSatisfy { column in
+            drawing.rows(where: isInk, in: line, column: column).allSatisfy { bar.contains($0) }
+        }
+
         // A bar, where an n's stem runs two thirds of the line at the normal
         // size, and one bar, where an E's end is three.
-        return (1...10).contains(mark.count) && mark.count * 4 <= line.count && bottom - top + 1 == mark.count
+        return alone && (1...10).contains(mark.count) && mark.count * 4 <= line.count && bottom - top + 1 == mark.count
             && (0.25...0.75).contains(middle / Double(line.count))
     }
 

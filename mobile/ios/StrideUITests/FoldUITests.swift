@@ -12,6 +12,9 @@ import XCTest
 /// (W2972). Its tests open the review by taps, not with `launchIntoReview`
 /// (W3013): each checks the upright layout before anything opens, and on an
 /// iPad the file test opens the review only once the iPad lies on its side.
+/// The shell presents New task, the Request changes sheet and a Now card's
+/// reply outside the change, so none closes, and changes held on their way with
+/// `-StrideStubHoldDecision` land during it (W2974, D492).
 final class FoldUITests: XCTestCase {
     /// The Request changes sheet and its draft stay open when the shell
     /// changes layout and when it changes back.
@@ -26,16 +29,133 @@ final class FoldUITests: XCTestCase {
         requestChanges.tap()
         let chip = app.buttons["changes-add-patterns"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "the sheet did not open")
+        XCTAssertTrue(chip.wait(for: \.isHittable, toEqual: true, timeout: 10), "the sheet did not settle")
         chip.tap()
         let draft = "One view model reads the store directly."
         let text = app.textViews["changes-text"].firstMatch
         XCTAssertTrue(waitFor(text, value: draft), "the chip did not write the draft")
+        text.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "no keyboard for the draft")
 
+        // Presented by the review screen, which each layout builds again,
+        // the sheet closed and opened again with its draft, and the keyboard
+        // went with it; the shell presents it now (D492).
         try turnOnSide(app)
         XCTAssertTrue(waitFor(text, value: draft), "the draft went when the shell changed layout")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the sheet closed and opened again when the shell changed layout")
 
         try turnUpright(app)
         XCTAssertTrue(waitFor(text, value: draft), "the draft went when the shell changed back")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the sheet closed and opened again when the shell changed back")
+    }
+
+    /// A sheet the shell presents, New task with a title typed, stays open
+    /// with its title when the shell changes layout and when it changes
+    /// back: the shell holds the sheet outside the switch between the tab
+    /// bar and the sidebar, and the sheet keeps its model (W2974).
+    @MainActor
+    func testASheetStaysOpenThroughAFold() throws {
+        let app = try launchUpright()
+        openNewTask(app)
+        let title = app.textFields["capture-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "no title field")
+        XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 10), "the New task sheet did not settle")
+        title.tap()
+        let typed = "Show the board's name in the widget"
+        title.typeText(typed)
+        XCTAssertTrue(waitFor(title, value: typed), "the title was not typed")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "no keyboard for the title")
+
+        // A sheet each layout presented for itself came back with its
+        // title but closed and opened again, and the keyboard went with it
+        // (W2974 break-it); the shell's one sheet keeps the field typing.
+        try turnOnSide(app)
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "New task closed when the shell changed layout")
+        XCTAssertTrue(waitFor(title, value: typed), "the title went when the shell changed layout")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the sheet closed and opened again when the shell changed layout")
+
+        try turnUpright(app)
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "New task closed when the shell changed back")
+        XCTAssertTrue(waitFor(title, value: typed), "the title went when the shell changed back")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the sheet closed and opened again when the shell changed back")
+    }
+
+    /// A Now card's reply with text typed stays open, with its keyboard,
+    /// when the shell changes layout and when it changes back: the shell
+    /// presents it outside the switch, as it does New task, since a fold
+    /// builds the Now screen again (W2974 review).
+    @MainActor
+    func testAReplyStaysOpenThroughAFold() throws {
+        let app = try launchUpright()
+        let reply = app.buttons["Reply"].firstMatch
+        XCTAssertTrue(app.anyElement("now-cards").waitForExistence(timeout: 15), "no Now cards")
+        app.scroll(untilHittable: reply, clearOf: app.tabBars.firstMatch)
+        XCTAssertTrue(reply.isHittable, "the Reply button cannot be tapped")
+        reply.tap()
+        let field = app.textViews["reply-text"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the reply did not open")
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 10), "the reply did not settle")
+        field.tap()
+        let typed = "Keep the old column for now."
+        field.typeText(typed)
+        XCTAssertTrue(waitFor(field, value: typed), "the reply was not typed")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "no keyboard for the reply")
+
+        // Presented by the Now screen, which each layout builds again, the
+        // reply closed and opened again, and the keyboard went with it.
+        try turnOnSide(app)
+        XCTAssertTrue(waitFor(field, value: typed), "the reply went when the shell changed layout")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the reply closed and opened again when the shell changed layout")
+
+        try turnUpright(app)
+        XCTAssertTrue(waitFor(field, value: typed), "the reply went when the shell changed back")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the reply closed and opened again when the shell changed back")
+    }
+
+    /// Changes sent just before a fold keep sending through each new
+    /// layout, and land as the shell changes back. The stub
+    /// holds the request until the device turns on its side and back
+    /// upright (`-StrideStubHoldDecision`), so the changes land while the
+    /// upright turn builds the shell again; a screen that made its model
+    /// again would show an idle sheet and never the toast, and a sheet the
+    /// review screen presented once stayed open over the decided review
+    /// (D492). That they are sent once, not again by the rebuilt screen,
+    /// `ScreenModelsTests.sendingKept` proves by counting the requests
+    /// (W2974).
+    @MainActor
+    func testChangesSentThroughAFoldLandOnce() throws {
+        let app = try launchUpright(arguments: ["-StrideStubHoldDecision"])
+        openFirstReview(app)
+        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
+        let requestChanges = app.buttons["review-request-changes"].firstMatch
+        XCTAssertTrue(requestChanges.waitForExistence(timeout: 10), "no Request changes button")
+        requestChanges.tap()
+        let chip = app.buttons["changes-add-patterns"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "the sheet did not open")
+        XCTAssertTrue(chip.wait(for: \.isHittable, toEqual: true, timeout: 10), "the sheet did not settle")
+        chip.tap()
+        let send = app.buttons["changes-send"].firstMatch
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10), "Send did not turn on")
+        send.tap()
+        let cancel = app.buttons["changes-cancel"].firstMatch
+        XCTAssertTrue(cancel.wait(for: \.isEnabled, toEqual: false, timeout: 10), "the changes did not start sending")
+
+        try turnOnSide(app)
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet closed while the changes were on their way")
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the sheet lost its Cancel when the shell changed layout")
+        XCTAssertTrue(send.waitForExistence(timeout: 10), "the sheet lost its Send when the shell changed layout")
+        XCTAssertFalse(cancel.isEnabled, "the sheet forgot the changes on their way when the shell changed layout")
+        XCTAssertFalse(send.isEnabled, "the sheet could send the changes again after the shell changed layout")
+
+        // The changes land while the upright turn builds the shell again.
+        try turnUpright(app)
+        let toast = app.descendants(matching: .any).matching(identifier: "review-changes-toast")
+        XCTAssertTrue(toast.firstMatch.waitForExistence(timeout: 15), "the changes did not land")
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForNonExistence(timeout: 10), "the sheet stayed after the changes landed")
+        // The bar keeps Request changes, off, once the review is decided.
+        let again = app.buttons["review-request-changes"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 10), "the review's bar went after the changes landed")
+        XCTAssertFalse(again.isEnabled, "the review still offers Request changes")
     }
 
     /// The file screen still shows the file it paged to after each change.
@@ -77,11 +197,12 @@ final class FoldUITests: XCTestCase {
     /// iPhone Duo's inner display is, shows the sidebar before any turn, and
     /// the test skips there (W2972).
     @MainActor
-    private func launchUpright() throws -> XCUIApplication {
+    private func launchUpright(arguments: [String] = []) throws -> XCUIApplication {
         let orientation = XCUIDevice.shared.orientation
         addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
         XCUIDevice.shared.orientation = .portrait
-        let app = launchSignedIn(arguments: [XCUIApplication().isPad ? "-StrideStubNarrowLyingDown" : "-StrideStubWideLyingDown"])
+        let layout = XCUIApplication().isPad ? "-StrideStubNarrowLyingDown" : "-StrideStubWideLyingDown"
+        let app = launchSignedIn(arguments: [layout] + arguments)
         XCTAssertTrue(app.tabControl("Review").waitForExistence(timeout: 30), "the shell did not show")
         let sidebar = app.descendants(matching: .any).matching(identifier: "sidebar-tab").firstMatch
         try XCTSkipIf(!app.isPad && sidebar.exists, "this display is regular upright, so turning it changes nothing")

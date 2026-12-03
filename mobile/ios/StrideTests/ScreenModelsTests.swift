@@ -59,6 +59,37 @@ struct ScreenModelsTests {
         #expect(router.diffModel(for: DiffFixtures.target(index: 1), on: .review) !== file)
     }
 
+    @Test("a review held sending keeps its sending state when its screen is built again, and the changes land once")
+    func sendingKept() async throws {
+        let changesID = Operations.RequestMyReviewChanges.id
+        let heard = HeardRequests()
+        let gate = RequestGate()
+        defer { gate.open() }
+        let fixtures = heard.fixtures(hold: { id in if id == changesID { await gate.wait() } })
+        let router = AppRouter(api: fixtures.client)
+        router.push(.review(4812), on: .review)
+        let model = router.reviewModel(for: 4812, on: .review)
+        await model.load()
+        model.openRequestChanges()
+        let sheet = try #require(model.changesSheet)
+        sheet.text = "Fix it."
+
+        let sending = Task { await sheet.send() }
+        await gate.untilHeld()
+        let rebuilt = router.reviewModel(for: 4812, on: .review)
+
+        #expect(rebuilt === model)
+        #expect(rebuilt.changesSheet?.isSending == true)
+        #expect(rebuilt.isRequestingChanges)
+        #expect(rebuilt.canRequestChanges == false)
+        // Opened here too, before the send is awaited, or it never ends.
+        gate.open()
+        await sending.value
+
+        #expect(rebuilt.changesRequested)
+        #expect(heard.keys(of: changesID).count == 1)
+    }
+
     @Test("a file screen built again keeps the file it paged to")
     func filePageKept() async throws {
         let router = AppRouter(api: FixtureAPI().client)

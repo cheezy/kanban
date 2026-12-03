@@ -107,9 +107,17 @@ final class CaptureUITests: XCTestCase {
         let cancel = app.buttons["capture-cancel"].firstMatch
         let save = app.buttons["capture-save"].firstMatch
         XCTAssertTrue(cancel.isHittable, "Cancel cannot be tapped")
+        // Save under Cancel shows too, on the iPhone Duo's outer display as
+        // well (W2974).
+        XCTAssertTrue(save.isHittable, "Save cannot be tapped")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(save.frame), "Save runs past the window")
         XCTAssertLessThanOrEqual(heading.frame.maxY, cancel.frame.minY, "the title is not above Cancel")
         XCTAssertLessThanOrEqual(cancel.frame.maxY, save.frame.minY, "Cancel and Save share a line")
         XCTAssertEqual(cancel.frame.height, save.frame.height, accuracy: 1, "Cancel's label wraps")
+        // The labels drawn above the fields stay texts VoiceOver reads;
+        // hidden, the Duo's audit found "Titel" with no element (W2974).
+        XCTAssertTrue(app.staticTexts["Titel"].exists, "the title's label is hidden from VoiceOver")
+        XCTAssertTrue(app.staticTexts["Ein Satz dazu"].exists, "the about label is hidden from VoiceOver")
         try app.auditAccessibility { issue in issue.isBehindFormSheet || issue.isPastSheetEdge }
 
         // Each part below is audited once scrolled wholly into view, down

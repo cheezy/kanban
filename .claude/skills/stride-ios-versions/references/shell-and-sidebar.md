@@ -133,7 +133,9 @@ The tab bar, the iPad sidebar and the split views: how XCUI sees them and the Sw
 
 The review workspace made the iPad's Review tab a three-column split view, like Agents, so upright its sidebar folds behind the queue's button. `FoldUITests.testARequestChangesDraftSurvivesAFold` waited for a `sidebar-tab` row after turning the iPad back upright on the Review tab and failed "the shell did not show the sidebar", though the shell was regular again. Its wait now counts `review-workspace-spec`, which only the regular shell shows, as the sidebar. An iPad upright shows a file beside the spec, with no file screen and no Next file button to page, so `testAFileKeepsItsPageThroughAFold` opens the file on its side on an iPad, where `-StrideStubNarrowLyingDown` lays it out compact, then turns it upright, where the file screen sits over the workspace and hides its spec; with no tab bar in the window, the wait for the regular shell takes that as the sidebar.
 
-Lying down, with the sidebar, the queue and the workspace side by side on the iPad (A16), the audit failed "Dynamic Type font sizes are partially unsupported" on a queue row's `card-identifier` ("W121", y 590) and on the sidebar Settings row's avatar ("AE", y 634.75): its larger text pushes the last rows out of their lazy lists. `ReviewWorkspaceUITests` ignores them with `isOnLazyCard` and `isOnSidebarSettingsLyingDown` (iPad, lying down, Dynamic Type, inside `sidebar-settings` only); `ShellUITests` audits the row in full upright and at the largest text.
+Lying down, with the sidebar, the queue and the workspace side by side on the iPad (A16), the audit failed "Dynamic Type font sizes are partially unsupported" on a queue row's `card-identifier` ("W121", y 590) and on the sidebar Settings row's avatar ("AE", y 634.75): its larger text pushes the last rows out of their lazy lists. `ReviewWorkspaceUITests` ignores them with `isOnLazyCard` and `isOnSidebarSettingsPushedOut` (iPad, Dynamic Type, inside `sidebar-settings` only). Since the sidebar's rows stack at the accessibility sizes (D491), the audit pushes the Settings row out upright too, so every audit at the default text that shows the iPad sidebar passes `isOnSidebarSettingsPushedOut`: `ShellUITests`' each-tab and sidebar tests, `NowUITests`, `BoardsUITests` and `PromoteUITests` (W2974 review). The largest-text German tests audit it without the filter.
+
+Once the sidebar rows stacked their icon above their title at the accessibility sizes (D491, W2974), the iPad pass of `ShellUITests` with `--audits` failed the same Dynamic Type issue on the Settings row upright, in `testEachTabOpensWithVoiceOverLabels` and `testSidebarListsTheBoardsAndSettings`: the taller rows push it out of the lazy list too. The filter, renamed from `isOnSidebarSettingsLyingDown`, now applies on an iPad in either orientation; those two tests pass it beside `isOnLazyCard`, and the largest-text German test, with no larger text to push the row out, audits it without the filter (a first draft put it inside `ignoringSidebarContrast`, which the German test also uses, and the reviewer caught it). The same run failed `testTabsFitTheLargestTextInGerman` with "no Agenten tab": upright at the largest German text the lazy sidebar had not made the fourth row. `tabControl` now drags the iPad sidebar's own column slowly until the row exists and can be hit (`app.scrollSidebar(toward:)`, which `SettingsUITests.sidebarSettingsRow` calls too): first toward where the row must be (below the window's middle when the list has made it, toward the start when the list has made the Settings row without it, toward the end otherwise), then back, eight drags each way.
 
 ## The tab bar on an iPad in a compact window (W2817)
 
@@ -146,3 +148,26 @@ tab bar exists, and only then the sidebar row on an iPad, so the failure still
 names the sidebar.
 
 A phone turned on its side with `-StrideStubWideLyingDown` shows the Review tab's queue and the workspace too. `ReviewWorkspaceUITests.testALargeChangeThisDeviceMayNotApproveShowsTheNotice` first opened the review through `openFirstReview`, which taps the first queue row as soon as it exists: on the iPhone 18 Pro the tap picked nothing and the detail still asked for a pick 15 seconds later. Waiting for `review-workspace-pick` before the tap, as the iPad's test does, changed nothing: the tap, at a point inside the row, still picked nothing. The test now runs on the iPad only, with `-StrideStubLargeReview`, and the phone's case is a follow-up: check a queue tap on an iPhone Duo's inner display, whose regular width is real rather than the stub's (W2817).
+
+## The iPhone Duo's inner display: sidebar rows and the spec's files (D490, D491, W2974)
+
+The W2974 walk of the inner display (951 points, the sidebar about 235 points
+and the Review tab's queue beside the workspace) at the largest German text
+found two mid-word breaks the audit passed.
+
+- The sidebar's titles beside their icons broke ("Jetzt", "Boards"). At the
+  accessibility sizes the row now puts its icon or avatar above the title
+  through `SidebarLabelStyle(stacks:)` and the count pill under it, so the
+  title has the row's whole width; the drawn selection, the pill and the
+  VoiceOver reading stay as they were. `SnapshotTests.sidebarRowStacks`
+  draws it.
+- The spec's file rows broke the flag pill ("flagge d") and the path. The
+  first idea, a wider side-by-side threshold, could not work: the iPad (A16)
+  lying down leaves the detail 599 points (spec 228) and the Duo about 666
+  (spec 256), so the iPad, which looked right, is the narrower of the two.
+  The rows instead take the measured `tilesInOneColumn` signal the verdict
+  tiles already use: `ReviewFilesSection(stacksRows:)` gives each
+  `ReviewFileRowView` `stacks: true`, which puts the path on its own line,
+  and the pill and counts are `fixedSize` so they never break.
+  `SnapshotTests.narrowFileRowStacks` and `ReviewWorkspaceUITests`' iPad
+  test (the flagged row taller than 60 points) prove it.

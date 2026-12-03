@@ -11,6 +11,7 @@ struct CaptureView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .body) private var aboutHeight = 110
+    @Namespace private var fieldNames
 
     @State private var model: CaptureModel
     /// Called after a save, so the Boards tab can ask for its counts again.
@@ -205,7 +206,7 @@ struct CaptureView: View {
 
     private var titleField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            fieldLabel(.captureTitle)
+            fieldLabel(.captureTitle, of: "capture-title")
 
             TextField(text: $model.title) {
                 Text(.captureTitle)
@@ -218,6 +219,7 @@ struct CaptureView: View {
             .inputChrome()
             .disabled(model.isSaving)
             .accessibilityLabel(Text(.captureTitle))
+            .accessibilityLabeledPair(role: .content, id: "capture-title", in: fieldNames)
             .accessibilityIdentifier("capture-title")
 
             if let error = model.titleError {
@@ -232,7 +234,7 @@ struct CaptureView: View {
 
     private var aboutField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            fieldLabel(.captureAbout)
+            fieldLabel(.captureAbout, of: "capture-about")
 
             TextEditor(text: $model.about)
                 .textStyle(.callout)
@@ -244,18 +246,27 @@ struct CaptureView: View {
                 .inputChrome()
                 .disabled(model.isSaving)
                 .accessibilityLabel(Text(.captureAbout))
+                .accessibilityLabeledPair(role: .content, id: "capture-about", in: fieldNames)
                 .accessibilityIdentifier("capture-about")
         }
     }
 
-    /// The design's `.field label`, which VoiceOver hears as the field's label.
-    private func fieldLabel(_ text: LocalizedStringResource) -> some View {
+    /// The design's `.field label`, drawn above its field and tied to it
+    /// as a labeled pair, which names nothing. It stays visible to
+    /// VoiceOver: when it was hidden, the audit found German "Titel" with
+    /// no element at a scroll stop on the iPhone Duo's outer display at
+    /// the largest text, as a hidden Settings label was (W2974).
+    /// The field keeps its own label too, unlike the Settings time picker:
+    /// the pair names nothing on iOS, and a field with no name of its own
+    /// reads only what was typed once its placeholder goes, so the name
+    /// read again on the field is the lesser cost (W2974 review).
+    private func fieldLabel(_ text: LocalizedStringResource, of field: String) -> some View {
         Text(text)
             .textStyle(.footnote)
             .fontWeight(.medium)
             .foregroundStyle(ColorToken.ink2.color)
             .fixedSize(horizontal: false, vertical: true)
-            .accessibilityHidden(true)
+            .accessibilityLabeledPair(role: .label, id: field, in: fieldNames)
     }
 
     private var dictate: some View {

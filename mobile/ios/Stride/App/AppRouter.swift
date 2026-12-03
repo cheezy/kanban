@@ -21,6 +21,14 @@ final class AppRouter {
 
     var sheet: ShellSheet?
 
+    /// The Request changes sheet every review opens through, which the shell
+    /// shows outside the layout switch, so a fold keeps it open (D492).
+    let changesPresenter = RequestChangesPresenter()
+
+    /// The Request changes sheet shown, which the shell presents through
+    /// `changesPresenter`; only a review opens one.
+    var changesSheet: RequestChangesModel? { changesPresenter.sheet }
+
     /// The signed-in person, for the avatar. Nil until `/api/me` answers.
     private(set) var person: AgentAvatarContent?
 
@@ -114,7 +122,14 @@ final class AppRouter {
     func reviewModel(for taskID: Int, on tab: AppTab) -> ReviewModel {
         screenModels.review(taskID, on: tab, in: paths) {
             let flow = api.flatMap { api in approvals.map { ApproveFlow(api: api, signer: $0) } }
-            return ReviewModel(taskID: taskID, api: api, cache: cache, connectivity: connectivity, approvals: flow)
+            return ReviewModel(
+                taskID: taskID,
+                api: api,
+                cache: cache,
+                connectivity: connectivity,
+                approvals: flow,
+                presenter: changesPresenter
+            )
         }
     }
 
@@ -293,9 +308,18 @@ final class AppRouter {
 
     /// Opens `destination` from its tab's first screen. A corner button's
     /// sheet closes so the screen shows, except New task, which keeps the
-    /// person's draft.
+    /// person's draft. A review's Request changes sheet closes too, or it
+    /// would stay over the new screen, or over none once the review leaves
+    /// its stack, unless it is still sending, when its Cancel is off too, so
+    /// its answer is not lost. The presenter holds its review while it
+    /// shows, so the review closes it when the changes land, and a refusal
+    /// shows in the sheet with Send and Cancel working. A Now card's reply
+    /// or hook attempt, which the shell presents too, closes the same way,
+    /// and a reply on its way stays until the server answers.
     func open(destination: RouteDestination) -> URL? {
         if sheet != .newTask { sheet = nil }
+        if changesSheet?.isSending != true { changesPresenter.sheet = nil }
+        if nowActions.sheet?.isSending != true { nowActions.sheet = nil }
         switch destination {
         case .now(let cardID):
             selectedTab = .now
@@ -388,6 +412,7 @@ final class AppRouter {
         selectedTab = .now
         paths = TabPaths()
         sheet = nil
+        changesPresenter.sheet = nil
         person = nil
         now.forget()
         nowActions.forget()

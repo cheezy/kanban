@@ -132,3 +132,19 @@ the checklist now carries: fix on the iPhone and keep the iPad for one pass,
 fix every failure a run shows before the next, stop after two failed runs of
 one test to read its xcresult, and leave the last check to `after_doing`'s
 lines.
+
+## Walking the iPhone Duo's inner display (W2974)
+
+W2974 walked every screen on both Duo displays from a scratch UI test. Its
+first inner-display pass came back as 164 black images: `XCUIScreen.main`
+and `app.screenshot()` capture the outer display, which is dark while the
+Duo is open. The walk worked once the test asked the Mac for each shot: it
+wrote a request file holding the shot's name to the scratchpad and waited
+up to 20 seconds for the file to go, while a shell loop on the Mac ran
+`xcrun simctl io <UDID> screenshot --display=3 <name>.png` for each request,
+removed the file, and stopped when a `stop` file appeared. Run that test
+with `-parallel-testing-enabled NO`, or `mix ios.test` runs it on a clone
+whose posture the simulator tool never set, and boot the Duo again
+afterwards with `bootstatus -b`, since a run with clones shuts the original
+down. Contact sheets of the shots (a Swift script drawing them in a grid)
+made 40 screens readable in four images.

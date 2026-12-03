@@ -53,9 +53,6 @@ struct ReviewView: View {
                 decisions
             }
         }
-        .sheet(item: $model.changesSheet) { sheet in
-            RequestChangesSheet(model: sheet)
-        }
         .refreshable { await model.load() }
         .task { await model.load() }
         .task { await model.observe() }
@@ -133,6 +130,7 @@ struct ReviewView: View {
 #if DEBUG
 private struct ReviewPreview: View {
     let replacements: [String: Data]
+    @State private var presenter = RequestChangesPresenter()
 
     init(replacing replacements: [String: Data] = [:]) {
         self.replacements = replacements
@@ -140,8 +138,13 @@ private struct ReviewPreview: View {
 
     var body: some View {
         NavigationStack {
-            ReviewView(model: ReviewModel(taskID: 4812, api: FixtureAPI(replacing: replacements).client))
+            ReviewView(model: ReviewModel(
+                taskID: 4812,
+                api: FixtureAPI(replacing: replacements).client,
+                presenter: presenter
+            ))
         }
+        .requestChangesSheet(presenter)
     }
 }
 

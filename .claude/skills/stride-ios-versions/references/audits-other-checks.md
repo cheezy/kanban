@@ -76,3 +76,25 @@ The audit's checks other than contrast: Dynamic Type, clipped text, hit areas an
   iOS 26 only, now applies on every iOS (`isNowFilterLabelClipped`), as the
   Boards and Goals labels in the same medium-weight Geist already did
   (W2972).
+
+## Labels drawn above a control, W2974
+
+- The Settings time row at the largest text drew "Starts" above a picker that
+  also took "Starts" as its label, so XCUI found a text and a date picker both
+  named "Starts" and VoiceOver read the name twice. At the normal size the
+  system's picker draws its label beside it as a separate text and gives the
+  picker itself an empty label. Giving the stacked picker an `EmptyView`
+  label does the same, and `SettingsUITests.testATimeRowReadsItsNameOnce`
+  counts one "Starts" at both sizes. `.accessibilityElement(children:
+  .combine)` read "Starts, Starts" as an element of type other, and a
+  labelled pair still showed two elements.
+- Capture's "Titel" and "Ein Satz dazu" were hidden from VoiceOver, and the
+  German largest-text audit on the iPhone Duo once failed with "potentially
+  inaccessible text" and no element, then passed unchanged in a probe. That
+  is the hidden-label lesson above, so the labels are left visible to
+  VoiceOver rather than hidden. They are also paired with their fields
+  (`.accessibilityLabeledPair`), but the pair names nothing on iOS: with
+  the field's own label removed, XCUI showed the field with no name, and
+  VoiceOver would read only what was typed once the placeholder goes. So
+  each field keeps its own label, and the name is read on the label and on
+  the field, the lesser cost (W2974 review).

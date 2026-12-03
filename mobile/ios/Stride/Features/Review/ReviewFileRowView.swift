@@ -10,19 +10,31 @@ struct ReviewFileRowView: View {
     /// orange bar at its leading edge, as the queue marks its selected row;
     /// a bar, not a fill, keeps every ink on the card's own surface.
     var isSelected = false
+    /// Whether the path takes a line of its own whatever the text size, as
+    /// in the iPad workspace's narrow spec column.
+    var stacks = false
+
+    /// At the accessibility sizes, or in a narrow column, the path takes the
+    /// full width, with the flag above it and the counts below; beside them
+    /// it broke every few characters, and in the iPhone Duo's narrow spec
+    /// column the flag and the counts broke too ("flagge d", D490).
+    nonisolated static func pathOnItsOwnLine(narrowColumn: Bool, isAccessibilitySize: Bool) -> Bool {
+        narrowColumn || isAccessibilitySize
+    }
 
     var body: some View {
-        // At the accessibility sizes the path takes the full width, with the
-        // flag above it and the counts below; beside them it broke every few
-        // characters.
-        let stacked = typeSize.isAccessibilitySize
+        let stacked = Self.pathOnItsOwnLine(narrowColumn: stacks, isAccessibilitySize: typeSize.isAccessibilitySize)
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 8))
         layout {
+            // Beside the path the flag and the counts keep their width;
+            // on lines of their own they have the row's and may wrap.
             flag
+                .fixedSize(horizontal: !stacked, vertical: false)
             path
             HStack(spacing: 8) { counts }
+                .fixedSize(horizontal: !stacked, vertical: false)
         }
         .padding(.vertical, stacked ? 8 : 0)
         .frame(minHeight: 44)

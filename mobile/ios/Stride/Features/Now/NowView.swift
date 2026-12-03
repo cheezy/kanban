@@ -8,7 +8,7 @@ struct NowView: View {
     @Environment(\.openURL) private var openURL
 
     @Bindable var model: NowModel
-    @Bindable var actions: NowActions
+    let actions: NowActions
     let router: AppRouter
     let showsCornerButtons: Bool
 
@@ -24,14 +24,6 @@ struct NowView: View {
         }
         .background(ColorToken.bg.color)
         .refreshable { await model.load() }
-        .sheet(item: $actions.sheet) { sheet in
-            switch sheet {
-            case .reply(let reply):
-                ReplySheet(reply: reply) { await actions.send(reply) }
-            case .attempt(let attempt):
-                HookAttemptView(attempt: attempt)
-            }
-        }
         .toolbar(showsDetailBar ? .automatic : .hidden, for: .navigationBar)
     }
 
@@ -113,6 +105,7 @@ private struct NowPreview: View {
         NavigationStack {
             NowView(model: router.now, actions: router.nowActions, router: router, showsCornerButtons: true)
         }
+        .nowSheet(router.nowActions)
         .task { await router.now.load() }
     }
 }

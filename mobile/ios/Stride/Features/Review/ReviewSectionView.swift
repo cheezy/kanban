@@ -28,7 +28,9 @@ struct ReviewSectionView: View {
         case .checks:
             ReviewChecksSection(content: content)
         case .files:
-            ReviewFilesSection(content: content, selectedIndex: shownFileIndex, select: select)
+            // A column too narrow for two tiles is too narrow for a flag, a
+            // path and its counts on one line too (D490).
+            ReviewFilesSection(content: content, selectedIndex: shownFileIndex, stacksRows: tilesInOneColumn, select: select)
         }
     }
 }

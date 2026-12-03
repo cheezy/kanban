@@ -35,8 +35,12 @@ final class ReviewModel {
     private(set) var isRequestingChanges = false
     /// Changes were requested here, and the task waits for the agent.
     private(set) var changesRequested = false
-    /// The open Request changes sheet.
-    var changesSheet: RequestChangesModel?
+    /// The open Request changes sheet, this review's, which the shell shows
+    /// through the presenter it shares with every review (D492).
+    var changesSheet: RequestChangesModel? {
+        get { presenter.sheet(of: self) }
+        set { presenter.show(newValue, for: self) }
+    }
     /// The server refused to let this device approve the review shown, which
     /// it had said it could: when that review was requested.
     private(set) var refusedHere: RefusedReview?
@@ -55,6 +59,11 @@ final class ReviewModel {
     /// Nil where the device cannot approve, as in a build without a signer.
     @ObservationIgnored private let approvals: ApproveFlow?
     @ObservationIgnored private let changes: RequestChangesFlow?
+    /// Where this review's Request changes sheet shows: the router's one in
+    /// the app, and a preview's own, which it presents with
+    /// `requestChangesSheet(_:)`. A test that passes none gets one of its own
+    /// that nothing presents, through `StrideTests/Support/ReviewModel+Tests.swift`.
+    @ObservationIgnored private let presenter: RequestChangesPresenter
 
     /// Numbers each request, so an answer that set out before the one shown
     /// never replaces it, whichever arrives first.
@@ -68,9 +77,11 @@ final class ReviewModel {
         connectivity: Connectivity = .system,
         now: @escaping @Sendable () -> Date = { .now },
         approvals: ApproveFlow? = nil,
-        changes: RequestChangesFlow? = nil
+        changes: RequestChangesFlow? = nil,
+        presenter: RequestChangesPresenter
     ) {
         self.taskID = taskID
+        self.presenter = presenter
         self.api = api
         self.cache = cache
         self.connectivity = connectivity
@@ -266,6 +277,7 @@ final class ReviewModel {
         changesSheet = RequestChangesModel(
             content: content,
             isOffline: { [weak self] in self?.isOffline ?? true },
+            follow: { [weak self] in await self?.observe() },
             send: { [weak self] notes in
                 // A model gone with its screen sends nothing. Never write
                 // `self?.requestChanges(notes:) ?? .failed`: the optional

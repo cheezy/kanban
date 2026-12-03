@@ -167,3 +167,28 @@ How `FixtureAPI`, the fixtures, the debug stub launch arguments and the test dou
   their doc comments give; `SmokeUITests` taps on purpose.
 - The helpers wait for the sheet's button to be hittable, not just its title:
   the title shows while the sheet still slides in, and a tap then is lost.
+
+## Holding a decision through a fold (W2974)
+
+- `FoldUITests.testChangesSentThroughAFoldLandOnce` needs a request for
+  changes still sending while the shell changes from the tab bar to the
+  sidebar. `-StrideStubHoldDecision` (`Stride/Debug/StubHoldDecision.swift`)
+  passes the fixtures a `hold` that keeps `RequestMyReviewChanges` waiting
+  until `UIDevice` reports a landscape orientation and then a portrait one.
+  The turns release it, not a timer, so the test turns, sees the sheet still
+  sending in the sidebar layout, turns back and waits for "Changes
+  requested", which lands while the upright turn builds the shell again. In
+  the break-it's restored run the toast showed while the Request changes
+  sheet stayed open, idle, over the decided review: the review screen
+  presented the sheet, so each fold closed it and opened it again, and the
+  nil that should have closed it was lost while it opened. For a while the
+  stub waited for a face-up turn after, so the changes landed on a settled
+  shell; that only hid the race, and the user asked for it fixed in the task
+  rather than filed (D492). The shell now presents the sheet through the
+  router's `RequestChangesPresenter`, and the stub releases on the upright
+  turn again, so the test lands the changes mid-rebuild.
+- A real fold of the Duo turns nothing, so the stub would hold forever
+  there; it is for the turned iPhone and iPad of the UI tests only, and the
+  test skips on the Duo's outer display as the other fold tests do.
+- The unit test `ScreenModelsTests.sendingKept` covers the model half: the
+  router hands the held model to the rebuilt screen, and the changes land once.

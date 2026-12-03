@@ -10,7 +10,8 @@ import SwiftUI
 /// settle. VoiceOver reads the text without the soft hyphens. The words are
 /// measured only when the width, the text, the locale or the text size
 /// changes, never on every pass of `body`, with one font for all of them: a
-/// list such as the time zone picker draws hundreds of rows.
+/// list such as the time zone picker draws hundreds of rows. A `weight`
+/// draws and measures the text heavier than its style.
 struct HyphenatingText: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var textSize
@@ -20,11 +21,13 @@ struct HyphenatingText: View {
     let text: String
     let style: StrideTextStyle
     var fillsWidth = true
+    var weight: Font.Weight?
 
     var body: some View {
         // Until the marks for this text are made, the text shows unmarked.
         Text(verbatim: markedFrom == text ? marked : text)
             .textStyle(style)
+            .fontWeight(weight)
             .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
             .onGeometryChange(for: Double.self) { proxy in
                 proxy.size.width
@@ -39,7 +42,7 @@ struct HyphenatingText: View {
     }
 
     private func mark() {
-        let measure = style.measurer(at: UIContentSizeCategory(textSize))
+        let measure = style.measurer(at: UIContentSizeCategory(textSize), weight: weight)
         marked = Hyphenation.marked(text, locale: locale, width: width, measure: measure)
         markedFrom = text
     }

@@ -151,3 +151,44 @@ The test now counts the pixels past the midpoint in the note's rows and
 columns (`Drawing.count(where:in:columns:)`) and allows 20, in both
 appearances; a note in ink-2 puts 63 past it in dark and 226 in light, and
 one in ink about 900 (W2970).
+
+W2974 needed UI tests to prove a layout inside one accessibility element:
+the review workspace's file row and a sidebar row each read as one element
+with `children: .ignore`, so XCUI gives no frame for the flag, the path,
+the icon or the title. `StrideUITests/ElementPixels.swift` reads the
+element's screenshot as RGB rows instead. Its first version looked for
+near-black ink, which a dark run never draws, so it now takes neutral ink as
+any pixel with no hue far from the row's own top trailing corner, and red by
+hue (`st-blocked` in either appearance). The drawing test beside it,
+`narrowFileRowStacks`, first failed its own one-pill check: the pill's letters
+left a few fill rows under its 20-pixel floor, splitting the pill into three
+bands three rows apart. Joining gaps as for a line of text fixed it, and the
+check against a pill drawn alone still catches a pill on two lines.
+
+The iPad pass with `--audits` then failed `assertPathUnderFlag` with "the
+path starts at row 21, beside the flag's rows 35..<127", though the run's
+screen recording showed the path under the flag. 92 rows is the flag text's
+width, not a pill's height: the iPad lay on its side (`.landscapeLeft`) and
+the row's screenshot came back in the screen's upright frame, so its rows were
+the row's columns and the path's first ink, just left of the flag's text, read
+as row 21. `ElementPixels` now turns a screenshot whose shape is the
+element's turned a quarter back upright, by the device's orientation, and
+leaves one already upright alone.
+
+The next iPad run failed earlier, at the window check: `scroll(untilHittable:)`
+stops once the row can be hit, and lying down the flagged row was hittable
+with its lower part past the window's bottom edge. `assertPathUnderFlag` now
+brings it in with `scroll(_:intoAuditedPartOf:)` over the spec's scroll view
+and asserts the part holds it, as `assertSidebarIconAboveTitle` does for its
+row with `scrollSidebar(toward:)`. A row read through `ElementPixels` must be
+wholly on the screen, never only hittable.
+
+W2974's break-it put the notifications prompt's sample title back in plain
+`Text`, and `notifySampleTitleHyphenates` still passed. An ASCII dump of each
+line's last 60 columns showed why: the German title broke after "zur", and the
+r's arm, at its last column, is a short bar a third of the way down the line,
+which the hyphen check took for a hyphen. A hyphen stands alone in its
+columns, with a bare column on its rows before it; the r's arm runs into its
+stem, whose ink reaches below the bar. `endsInAHyphen` now walks back from the
+end to that bare column and takes the end for a hyphen only when every ink row
+in the walked columns lies on the bar.

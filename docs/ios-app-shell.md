@@ -52,6 +52,26 @@ A fold keeps a Request changes draft open and the file a diff screen paged to;
 a route that leaves its stack drops its model, so opening it again starts
 afresh, and a model asked for while its route is not on the stack is made
 but never kept. The sheets the router holds sit outside the switch and stay open:
+New task, Settings and the notifications prompt through `router.sheet`, and a
+review's Request changes sheet through `router.changesSheet`, which each
+`ReviewModel` opens through the router's one `RequestChangesPresenter`. A sheet
+a screen under the switch presented would close and open again on a fold: its
+keyboard went, and changes that landed meanwhile left it open, idle, over the
+decided review (D492). Since the sheet no longer goes with its review screen,
+a sign-out (`follow(_:)`) and a route opened over it (`open(destination:)`)
+close it. A route leaves a sheet that is still sending, as its disabled Cancel
+does, so its answer is not lost: the presenter holds the review's model while
+the sheet shows, so the model closes the sheet when the changes land, and a
+refusal shows in the sheet with Send and Cancel still working. While the sheet
+shows, every review's and file's keyboard shortcuts are off, so R on a review a
+route opened under it cannot replace it. The sheet follows the connection
+itself (`RequestChangesModel.followConnection()`), since the review screen that
+did is gone once a route leaves the sheet over another screen.
+A Now card's reply and View attempt sheets (`NowActions.sheet`) moved to the
+shell the same way, shown with `nowSheet(_:)`: the Now screen presented them
+under the switch, so a fold closed a reply with its keyboard. A route closes
+one unless a reply is still sending, and while one shows the review shortcuts
+are off too.
 
 
 - Switching tabs keeps each tab's stack.
@@ -729,7 +749,10 @@ which XCUI cannot do. `-StrideStubWideLyingDown` does the opposite on a phone,
 laying it out in a regular width while it lies on its side, so `FoldUITests`
 turns an iPhone to move from the tab bar to the sidebar and back, as folding an
 iPhone Duo does, and checks that a Request changes draft and a paged file
-stay. An iPad upright is already regular, so there `FoldUITests` launches with
+stay. `-StrideStubHoldDecision` holds a request for changes on its way until
+the device has turned on its side and back upright (`StubHoldDecision`), so
+`FoldUITests` sees changes sent before a fold land once, while the upright turn
+builds the shell again, and the sheet close. An iPad upright is already regular, so there `FoldUITests` launches with
 `-StrideStubNarrowLyingDown` and the turn moves it from the sidebar to the tab
 bar and back. A file screen keeps its page there too: the iPad opens it on
 its side, where the stub lays it out compact, and turns upright, where the file

@@ -534,6 +534,9 @@ struct ReviewWorkspaceTests {
         "the verdict tiles go one to a row only in a spec narrower than two tiles",
         arguments: [
             (ReviewWorkspaceLayout.sideBySide, Double(599), true),
+            // The iPhone Duo's inner display beside the queue, whose spec
+            // rows stack their paths too (D490).
+            (.sideBySide, 666, true),
             (.sideBySide, 816, true),
             (.sideBySide, 817, false),
             (.sideBySide, 864, false),
@@ -582,6 +585,16 @@ struct ReviewWorkspaceTests {
     ])
     func verdictTilesInOneColumn(narrowColumn: Bool, isAccessibilitySize: Bool, expected: Bool) {
         #expect(ReviewVerdictsSection.tilesInOneColumn(narrowColumn: narrowColumn, isAccessibilitySize: isAccessibilitySize) == expected)
+    }
+
+    @Test("a file row puts its path on its own line in a narrow column or at the accessibility sizes", arguments: [
+        (false, false, false),
+        (true, false, true),
+        (false, true, true),
+        (true, true, true),
+    ])
+    func filePathOnItsOwnLine(narrowColumn: Bool, isAccessibilitySize: Bool, expected: Bool) {
+        #expect(ReviewFileRowView.pathOnItsOwnLine(narrowColumn: narrowColumn, isAccessibilitySize: isAccessibilitySize) == expected)
     }
 
     @Test("only a floating toast casts a shadow")

@@ -175,3 +175,11 @@ The contrast audit's misjudgements on iOS 26 and 27, on the iPad and the iPhone 
   that line's contrast ("Claude · 1 hr, 35 mins · G11 …", `id=-`, type 48).
   `DecisionToast` takes `floats`, and the workspace passes `false`, which
   draws no shadow. A floating toast keeps it (W2817).
+- On the iPhone Duo's outer display (466 x 678 points) the Sign in screen's
+  locked panel is taller than the window, and its "See the plans" link sat
+  half below the bottom edge, inside the home indicator's strip. The audit
+  failed its contrast ("Contrast failed for SwiftUI.AccessibilityNode"),
+  judging a glyph cut by the edge. The excuse for the strip already covers
+  text that ends in it; the link started above it, so the test now scrolls
+  the link wholly into `scroll(_:intoAuditedPartOf:)`'s part and asserts
+  that before the audit, rather than widening the excuse (W2974).

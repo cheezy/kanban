@@ -7,6 +7,9 @@ struct ReviewFilesSection: View {
     let content: ReviewContent
     /// The index of the file the workspace shows.
     var selectedIndex: Int?
+    /// Whether each row puts its path on a line of its own, as in a narrow
+    /// column.
+    var stacksRows = false
     /// Shows a file beside the spec, in place of pushing its screen.
     var select: ((ReviewFileTarget) -> Void)?
 
@@ -41,17 +44,17 @@ struct ReviewFilesSection: View {
         if let target, let select {
             let isShown = file.isShown(at: selectedIndex)
             Button { select(target) } label: {
-                ReviewFileRowView(file: file, isSelected: isShown)
+                ReviewFileRowView(file: file, isSelected: isShown, stacks: stacksRows)
             }
             .buttonStyle(.plain)
             .accessibilitySelected(isShown)
         } else if let target {
             NavigationLink(value: AppRoute.reviewFile(target)) {
-                ReviewFileRowView(file: file)
+                ReviewFileRowView(file: file, stacks: stacksRows)
             }
             .buttonStyle(.plain)
         } else {
-            ReviewFileRowView(file: file)
+            ReviewFileRowView(file: file, stacks: stacksRows)
         }
     }
 }

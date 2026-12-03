@@ -149,3 +149,15 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   marks settle. `cardHeadingHyphenates`, `verdictTileHyphenates`,
   `verdictTileCountFollowsName` and `upperCaseStyleMeasuresCapitals` test
   it. The tile layout on the artboard is unchanged.
+- The W2974 walk of the Duo's outer display (466 points) at the largest
+  German text found the same break in the notifications prompt ("Über" and
+  "prüfung" in a sample's title, the body and the option notes) and in the
+  review's check names ("Sicherheits" and "prüfung"); D489, fixed in W2974.
+  The prompt's title, promise, option titles and notes, the samples' titles
+  and bodies, and `ReviewResultRow`'s name now go through `HyphenatingText`,
+  each resolved with `resource.resolved(in: locale)`. A sample's title is
+  semibold `subheadline`, wider than the style's regular weight, so
+  `HyphenatingText(weight:)` and `StrideTextStyle.measurer(at:weight:)`
+  measure it at the weight it is drawn; measured at the regular weight, a
+  word that only just fits would overrun. `checkRowNameHyphenates` and
+  `notifySampleTitleHyphenates` draw both.

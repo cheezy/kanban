@@ -541,24 +541,24 @@ extension XCUIAccessibilityAuditIssue {
         return diff.exists && diff.frame.contains(element.frame)
     }
 
-    /// A Dynamic Type issue on the iPad sidebar's Settings row while the
-    /// window lies on its side. There the row is the last of the sidebar's
-    /// lazy list, near the bottom of an 820-point window (its avatar's "AE"
-    /// at y 634.75 on the iOS 27.2 iPad (A16)), and the audit's larger text
-    /// pushes it out of the list, which lets go of it, as `isOnLazyCard`
-    /// says of the cards (W2817). Only on an iPad, only lying down, only
-    /// Dynamic Type and only inside `sidebar-settings`: `ShellUITests`
-    /// audits the row in full upright and at the largest text.
+    /// A Dynamic Type issue on the iPad sidebar's Settings row, the last of
+    /// the sidebar's lazy list: the audit's larger text pushes it out of the
+    /// list, which lets go of it, as `isOnLazyCard` says of the cards. Lying
+    /// down its avatar's "AE" sat at y 634.75 of an 820-point window on the
+    /// iOS 27.2 iPad (A16) (W2817). Upright, since the rows stack their icon
+    /// above their title at the accessibility sizes (D491), the same iPad's
+    /// `--audits` run failed it in `ShellUITests`' tests of each tab and of
+    /// the sidebar's rows, its "AE" at y 642 of the 1180-point window at the
+    /// default size (W2974). Only on an iPad, whose runs proved it, only
+    /// Dynamic Type and only inside `sidebar-settings`; the row's other
+    /// checks still run, and the largest-text German test, with no larger
+    /// text to push it out, audits its Dynamic Type too.
     @MainActor
-    var isOnSidebarSettingsLyingDown: Bool {
+    var isOnSidebarSettingsPushedOut: Bool {
         guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
         guard auditType == .dynamicType, let element, element.exists else { return false }
 
-        let app = XCUIApplication()
-        let window = app.windows.firstMatch.frame
-        guard window.width > window.height else { return false }
-
-        let row = app.descendants(matching: .any)["sidebar-settings"].firstMatch
+        let row = XCUIApplication().descendants(matching: .any)["sidebar-settings"].firstMatch
         return row.exists && row.frame.contains(element.frame)
     }
 
@@ -567,11 +567,11 @@ extension XCUIAccessibilityAuditIssue {
     /// beside the spec and, lying down, the queue and the sidebar beside it:
     /// the file's place and lines, the queue rows after the first and the
     /// sidebar's Settings row (W2817). Each is scoped to the iPad, and the
-    /// queue's and the sidebar's to an iPad lying down, where the runs met
-    /// them; a phone gets none of them.
+    /// queue's to an iPad lying down, where the runs met them; a phone gets
+    /// none of them.
     @MainActor
     var isKnownOnReviewWorkspace: Bool {
-        isOnWorkspaceFilePosition || isOnDiffLineOnIPad || isOnLazyCardLyingDown || isOnSidebarSettingsLyingDown
+        isOnWorkspaceFilePosition || isOnDiffLineOnIPad || isOnLazyCardLyingDown || isOnSidebarSettingsPushedOut
     }
 
     /// A Dynamic Type issue on a lazy list's later rows (`isOnLazyCard`) on

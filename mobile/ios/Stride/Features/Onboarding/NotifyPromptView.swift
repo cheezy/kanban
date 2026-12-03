@@ -22,14 +22,15 @@ struct NotifyPromptView: View {
                 NotifySampleStack(samples: model.samples)
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(.notifyTitle)
-                        .textStyle(.title)
+                    // A word too wide for its line breaks with a hyphen:
+                    // German broke mid-word with none on the iPhone Duo's
+                    // outer display at the largest text (D489, W2974).
+                    HyphenatingText(text: LocalizedStringResource.notifyTitle.resolved(in: locale), style: .title)
                         .foregroundStyle(ColorToken.ink.color)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("notify-title")
-                    Text(.notifyPromise)
-                        .textStyle(.body)
+                    HyphenatingText(text: LocalizedStringResource.notifyPromise.resolved(in: locale), style: .body)
                         .foregroundStyle(ColorToken.ink2.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
