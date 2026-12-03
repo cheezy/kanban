@@ -212,10 +212,22 @@ defmodule KanbanWeb.Plugs.AuthenticateDeviceTokenTest do
     end
   end
 
+  # Hammer's :fix_window buckets are aligned to the wall clock (div(now,
+  # scale)), so with the real one-minute window a minute that ends during a
+  # test's 20 failures starts a fresh count, and the request that should get
+  # 429 is let through. A window longer than the time since 1970 is always
+  # window 0 and never ends mid-test. The limit stays the real 20.
+  @single_window_ms to_timeout(day: 365 * 1_000)
+
   describe "call/2 once an address has failed too often" do
     setup do
       original = Application.get_env(:kanban, Kanban.RateLimit)
-      Application.put_env(:kanban, Kanban.RateLimit, enabled: true)
+
+      Application.put_env(:kanban, Kanban.RateLimit,
+        enabled: true,
+        api_token: %{scale_ms: @single_window_ms}
+      )
+
       on_exit(fn -> Application.put_env(:kanban, Kanban.RateLimit, original) end)
 
       attach_telemetry(@auth_failed)
@@ -230,7 +242,7 @@ defmodule KanbanWeb.Plugs.AuthenticateDeviceTokenTest do
       ip: ip,
       access_token: token
     } do
-      # :api_token allows 20 failed authentications a minute per address.
+      # :api_token allows 20 failed authentications a window per address.
       for _ <- 1..20 do
         assert from_ip(ip, "Bearer sdat_wrong").status == 401
       end
@@ -238,8 +250,10 @@ defmodule KanbanWeb.Plugs.AuthenticateDeviceTokenTest do
       conn = from_ip(ip, "Bearer " <> token)
 
       assert json_response(conn, 429) == %{"error" => "Too many requests"}
-      assert [retry_after] = get_resp_header(conn, "retry-after")
-      assert String.to_integer(retry_after) in 1..61
+      # The plug answers with the window length in whole seconds, plus one.
+      assert get_resp_header(conn, "retry-after") ==
+               [Integer.to_string(div(@single_window_ms, 1_000) + 1)]
+
       refute_authenticated(conn)
       assert get_resp_header(conn, "www-authenticate") == []
 
