@@ -16772,16 +16772,6 @@ msgstr[1] ""
 msgid "Programs for targets that ship together"
 msgstr ""
 
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Blog (experiment)"
-msgstr ""
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca, to the users it is on for."
-msgstr ""
-
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "About the author"

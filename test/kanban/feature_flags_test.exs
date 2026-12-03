@@ -23,8 +23,8 @@ defmodule Kanban.FeatureFlagsTest do
 
   defp on_for?(user), do: user |> Scope.for_user() |> FeatureFlags.enabled?(@flag)
 
-  test "flags/0 registers :mobile_app_preview, :blog and :google_ads_conversion, all off by default" do
-    assert FeatureFlags.flags() == [:mobile_app_preview, :blog, :google_ads_conversion]
+  test "flags/0 registers :mobile_app_preview and :google_ads_conversion, all off by default" do
+    assert FeatureFlags.flags() == [:mobile_app_preview, :google_ads_conversion]
 
     assert FeatureFlags.state(@flag) == :off
     refute FeatureFlags.enabled?(nil, @flag)
@@ -91,6 +91,15 @@ defmodule Kanban.FeatureFlagsTest do
     assert on_for?(user)
     refute on_for?(other)
     refute FeatureFlags.enabled?(nil, @flag)
+  end
+
+  # W3017 removed the blog flag, so a stray caller fails loudly instead of
+  # reading false.
+  test "enabled?/2 raises ArgumentError for :blog" do
+    for flag <- [:blog], scope <- [nil, user_scope_fixture()] do
+      error = assert_raise ArgumentError, fn -> FeatureFlags.enabled?(scope, flag) end
+      assert error.message =~ "unknown feature flag :blog"
+    end
   end
 
   test "an unknown flag name raises ArgumentError" do

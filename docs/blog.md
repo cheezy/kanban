@@ -1,6 +1,7 @@
 # Writing Blog Posts
 
-The blog at `/blog` is an experiment behind the `:blog` feature flag. Its posts
+The blog at `/blog` is public: every visitor, signed in or not, can read it,
+and search engines may index it. Its posts
 are markdown files committed to this repository and compiled into the app, so
 anyone who can open a pull request can write one. This page is for a new
 blogger: where a post and its author go, what the front matter must say, what
@@ -111,10 +112,11 @@ or capitals, and no hyphen at either end). The 150 to 160 character
 description is checked by the tests, as [Updating the tests](#updating-the-tests)
 describes, not by the parser.
 
-A post with `draft: true` is left out everywhere, including for people the
-flag is on for. There is no draft preview: to see a post on the site, set
-`draft: false` and use the flag, as [Previewing a post](#previewing-a-post)
-describes.
+A post with `draft: true` is left out everywhere: the index, its own page
+(which answers 404), the author pages, the feed and the sitemap. Drafts are
+the only way to keep a committed post off the site. There is no draft
+preview: to see a post, set `draft: false` locally, as
+[Previewing a post](#previewing-a-post) describes.
 
 ## Adding an author
 
@@ -142,8 +144,8 @@ Each author has a page at `/blog/authors/<id>`, linked from their name on
 every index card and post byline. It shows the photo, name, bio, the about
 text, the profile links (opening in a new tab, with `rel="me noopener"`) and
 the author's posts newest first, five per page like the index. An unknown id
-answers 404, and the page follows the `:blog` flag and sends noindex like the
-other blog pages. It is not in the sitemap. Its JSON-LD is a schema.org
+answers 404. Like the other blog pages it is public, sends no noindex and is
+listed in the sitemap. Its JSON-LD is a schema.org
 `Person` with the name, photo, profile links as `sameAs` and the page's URL.
 
 `KanbanWeb.Blog.Authors.Check` checks every entry when the app compiles. The
@@ -305,32 +307,27 @@ Some things are still pinned, so adding a post or an author fails
 
 ## Previewing a post
 
-The blog pages answer 404 unless the `:blog` flag is on for the visitor, so
-the way to see a post is to turn the flag on for your own account:
+The blog is public, so a post committed with `draft: false` is published to
+every visitor as soon as it is deployed. To see a post before that:
 
-1. Add the post with `draft: false` and run the app locally, or deploy it.
-2. Have a site admin open `/admin/feature-flags`, find **Blog (experiment)**,
-   and turn it on for your account, as [The admin page](feature-flags.md#the-admin-page)
-   in the feature flags guide describes.
-3. Sign in and open `/blog` or `/blog/<slug>`, or follow the **Blog** link in
-   the footer of any marketing page.
+1. Add the post with `draft: false` on your own branch.
+2. Run the app locally with `mix phx.server`.
+3. Open `/blog` or `/blog/<slug>`, or follow the **Blog** link in the footer
+   of any marketing page.
 
-The footer's **Blog** link follows the flag too: for anyone the flag is on
-for, it goes to `/blog` in the same tab; for everyone else it still opens the
-Stride posts on cheezyworld.ca in a new tab.
+Keep it out of `main` until it is ready, or commit it with `draft: true`,
+which keeps it off the site.
 
-Do not turn the flag on for everyone to preview a post: that publishes the
-blog to every visitor.
+## Search and the sitemap
 
-## Why the pages are hidden from search
-
-Every blog page, the author pages included, sends noindex through the
-`:put_noindex` pipeline in its own router scope, and none is in
-`KanbanWeb.SeoXML.public_paths/0`, so the sitemap does not list them. The posts are copies of posts published on
-cheezyworld.ca, and a second indexed copy would be duplicate content while the
-experiment runs. [Search and Social Tags](seo.md) covers noindex and the
-sitemap, and [the blog drafts README](blog/README.md) lists the steps for
-ending the experiment.
+Every blog page, the author pages included, is indexable: none sends noindex,
+and `KanbanWeb.Blog.sitemap_paths/0` adds `/blog`, every published post and
+every author page to `KanbanWeb.SeoXML.public_paths/0`, so the sitemap lists
+them. A draft is never in `KanbanWeb.Blog.posts/0`, so it is never in the
+sitemap. Each post page's canonical link is its own `/blog/<slug>` URL. The
+posts are copies of posts published on cheezyworld.ca, so the same text is
+indexable at both addresses. [Search and Social Tags](seo.md) covers noindex
+and the sitemap.
 
 ## The feed
 
@@ -344,18 +341,18 @@ a reader never receives the click-to-load video markup. Every value is
 XML-escaped and every URL is built from the endpoint URL, never from the
 request's Host header.
 
-The feed follows the `:blog` flag like the pages and answers 404 while the
-flag is off for the visitor. Its route is declared before `/blog/:slug`, in a
-scope of its own outside `:browser`, whose `accepts ["html"]` would refuse a
-feed reader's `Accept: application/rss+xml`; the scope still fetches the
-session and the current scope, so a signed-in previewer sees the feed when
-they see the pages. It sends noindex through `:put_noindex`. The index and
+The feed is public like the pages. Its route is declared
+before `/blog/:slug`, in a scope of its own that pipes through `:seo` rather
+than `:browser`, whose `accepts ["html"]` would refuse a feed reader's
+`Accept: application/rss+xml`. `:seo` fetches no session and sends the
+restrictive `default-src 'none'` content security policy, as the other feeds
+and `sitemap.xml` do. The feed itself is not in the sitemap. The index and
 every post page advertise it with a `rel="alternate"` link in the head, and
 the index shows a translated link to it under the heading.
 
 ## Not supported yet
 
-The experiment covers markdown posts, authors and their pages, tags that filter the index,
+The blog covers markdown posts, authors and their pages, tags that filter the index,
 search, an RSS feed, local images, YouTube and self-hosted videos. Tag
 filtering is by query string on the index (`/blog?tag=AI`), not a separate
 page per tag, and there is one feed for all posts, not one per tag.
@@ -366,8 +363,6 @@ It does not have:
 
 ## See also
 
-- [Feature Flags](feature-flags.md) for how the `:blog` flag is checked and
-  toggled.
 - [Publishing Guides on the Site](docs-site.md) for the `/docs` guides, the
   other markdown the app compiles in and renders.
 - [Documentation Link Contract](doc-link-contract.md) for the rules this

@@ -774,92 +774,12 @@ defmodule KanbanWeb.MarketingComponentsTest do
     end
   end
 
-  describe "the Blog link (W2895)" do
-    @blog_url "https://cheezyworld.ca/tags/stride/"
-
-    test "MarketingClosing.blog_url/0 returns the one configured blog URL" do
-      assert KanbanWeb.MarketingClosing.blog_url() == @blog_url
-    end
-
-    test "the desktop nav and the mobile menu render no Blog link; it lives in the footer" do
-      assigns = %{current_scope: nil}
-
-      html =
-        rendered_to_string(~H"""
-        <MarketingComponents.marketing_nav current_scope={@current_scope} />
-        """)
-
-      assert href_count(html, @blog_url) == 0
-      refute html =~ "Blog"
-    end
-
-    test "the footer renders a Blog link to the Stride tag page" do
+  describe "the footer Blog link (W2895, W3017)" do
+    defp footer_html do
       assigns = %{}
 
-      html =
-        rendered_to_string(~H"""
-        <KanbanWeb.MarketingClosing.marketing_footer />
-        """)
-
-      assert href_count(html, @blog_url) == 1
-
-      assert html
-             |> LazyHTML.from_fragment()
-             |> LazyHTML.query("footer a[href='#{@blog_url}']")
-             |> LazyHTML.text() =~ "Blog"
-    end
-
-    test "every Blog link opens in a new tab with rel noopener noreferrer" do
-      assigns = %{current_scope: nil}
-
-      html =
-        rendered_to_string(~H"""
-        <MarketingComponents.marketing_nav current_scope={@current_scope} />
-        <KanbanWeb.MarketingClosing.marketing_footer />
-        """)
-
-      links = html |> LazyHTML.from_fragment() |> LazyHTML.query("a[href='#{@blog_url}']")
-
-      assert Enum.count(links) == 1
-      assert LazyHTML.attribute(links, "target") == ["_blank"]
-      assert LazyHTML.attribute(links, "rel") == ["noopener noreferrer"]
-    end
-
-    test "the Blog link text renders translated under a non-English locale" do
-      Gettext.put_locale(KanbanWeb.Gettext, "ja")
-      on_exit(fn -> Gettext.put_locale(KanbanWeb.Gettext, "en") end)
-
-      assigns = %{current_scope: nil}
-
-      html =
-        rendered_to_string(~H"""
-        <MarketingComponents.marketing_nav current_scope={@current_scope} />
-        <KanbanWeb.MarketingClosing.marketing_footer />
-        """)
-
-      texts =
-        html
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query("a[href='#{@blog_url}']")
-        |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
-
-      assert texts == ["ブログ"]
-    end
-
-    test "docs/blog/README.md says the folder is a drafting area and where posts are published" do
-      readme = "../../../docs/blog/README.md" |> Path.expand(__DIR__) |> File.read!()
-
-      assert readme =~ "drafting area"
-      assert readme =~ "Posts: " <> KanbanWeb.MarketingClosing.blog_url()
-    end
-  end
-
-  describe "the footer Blog link and the :blog flag (W2952)" do
-    defp footer_html(scope) do
-      assigns = %{current_scope: scope}
-
       rendered_to_string(~H"""
-      <KanbanWeb.MarketingClosing.marketing_footer current_scope={@current_scope} />
+      <KanbanWeb.MarketingClosing.marketing_footer />
       """)
     end
 
@@ -870,71 +790,62 @@ defmodule KanbanWeb.MarketingComponentsTest do
       |> Enum.filter(&(&1 |> LazyHTML.text() |> String.trim() == "Blog"))
     end
 
-    test "with the flag off the Blog link goes to cheezyworld.ca in a new tab" do
-      html = footer_html(nil)
+    test "the desktop nav and the mobile menu render no Blog link; it lives in the footer" do
+      assigns = %{current_scope: nil}
 
-      assert [link] = blog_links(html)
-      assert LazyHTML.attribute(link, "href") == [KanbanWeb.MarketingClosing.blog_url()]
-      assert LazyHTML.attribute(link, "target") == ["_blank"]
+      html =
+        rendered_to_string(~H"""
+        <MarketingComponents.marketing_nav current_scope={@current_scope} />
+        """)
+
       assert href_count(html, "/blog") == 0
+      refute html =~ "Blog"
     end
 
-    test "with the flag on for everyone the Blog link goes to /blog in the same tab" do
-      :ok = Kanban.FeatureFlags.enable_for_everyone(:blog)
-      html = footer_html(nil)
+    test "the footer Blog link goes to /blog for a signed-out visitor" do
+      html = footer_html()
 
       assert [link] = blog_links(html)
       assert LazyHTML.attribute(link, "href") == ["/blog"]
       assert LazyHTML.attribute(link, "target") == []
-      assert href_count(html, KanbanWeb.MarketingClosing.blog_url()) == 0
+      refute html =~ "cheezyworld.ca"
     end
 
-    test "with the flag on for one user only that user's footer links to /blog" do
-      previewer = Kanban.AccountsFixtures.user_fixture()
-      other = Kanban.AccountsFixtures.user_fixture()
-      :ok = Kanban.FeatureFlags.enable_for_user(:blog, previewer)
-
-      assert previewer |> Kanban.Accounts.Scope.for_user() |> footer_html() |> href_count("/blog") ==
-               1
-
-      for scope <- [nil, Kanban.Accounts.Scope.for_user(other)] do
-        html = footer_html(scope)
-        assert href_count(html, "/blog") == 0
-        assert href_count(html, KanbanWeb.MarketingClosing.blog_url()) == 1
-      end
-    end
-
-    # A per-user gate, so the footer can only link /blog if the layout passed
-    # the signed-in scope: with no scope it would read the everyone gate.
-    test "the marketing layout passes the signed-in scope to the footer", %{conn: conn} do
-      previewer = Kanban.AccountsFixtures.user_fixture()
-      :ok = Kanban.FeatureFlags.enable_for_user(:blog, previewer)
-
+    test "the footer Blog link goes to /blog for a signed-in user", %{conn: conn} do
       footer_blog_links = fn conn ->
         conn
         |> get(~p"/privacy")
         |> html_response(200)
         |> LazyHTML.from_document()
         |> LazyHTML.query(~s|footer a[href="/blog"]|)
-        |> Enum.count()
       end
 
-      assert conn |> log_in_user(previewer) |> footer_blog_links.() == 1
-      assert footer_blog_links.(build_conn()) == 0
+      for conn <- [log_in_user(conn, Kanban.AccountsFixtures.user_fixture()), build_conn()] do
+        links = footer_blog_links.(conn)
+        assert Enum.count(links) == 1
+        assert LazyHTML.attribute(links, "target") == []
+      end
     end
 
-    test "the flag-on link text is translated" do
+    test "the Blog link text renders translated under a non-English locale" do
       Gettext.put_locale(KanbanWeb.Gettext, "ja")
       on_exit(fn -> Gettext.put_locale(KanbanWeb.Gettext, "en") end)
-      :ok = Kanban.FeatureFlags.enable_for_everyone(:blog)
 
       links =
-        nil
-        |> footer_html()
+        footer_html()
         |> LazyHTML.from_fragment()
         |> LazyHTML.query(~s|footer a[href="/blog"]|)
 
       assert links |> LazyHTML.text() |> String.trim() == "ブログ"
+    end
+
+    test "docs/blog/README.md says the folder is a drafting area and the blog is public" do
+      readme = "../../../docs/blog/README.md" |> Path.expand(__DIR__) |> File.read!()
+
+      assert readme =~ "drafting area"
+      assert readme =~ "Posts: https://cheezyworld.ca/tags/stride/"
+      assert readme =~ "The blog at `/blog` (W2950, W2951) is public"
+      refute readme =~ "blog_url"
     end
   end
 
@@ -969,7 +880,7 @@ defmodule KanbanWeb.MarketingComponentsTest do
       refute html =~ ~s|> Status <|
     end
 
-    test "opens the Integrations, Blog and GitHub links in a new tab" do
+    test "opens the Integrations and GitHub links in a new tab and Blog in the same tab" do
       assigns = %{}
 
       html =
@@ -978,9 +889,8 @@ defmodule KanbanWeb.MarketingComponentsTest do
         """)
 
       assert html =~ ~s|href="/integrations" target="_blank" rel="noopener"|
-
-      assert html =~
-               ~s|href="#{KanbanWeb.MarketingClosing.blog_url()}" target="_blank" rel="noopener noreferrer"|
+      assert html =~ ~s|href="/blog"|
+      refute html =~ ~s|href="/blog" target="_blank"|
 
       assert html =~
                ~s|href="#{KanbanWeb.MarketingClosing.github_url()}" target="_blank" rel="noopener noreferrer"|

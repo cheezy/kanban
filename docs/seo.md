@@ -124,10 +124,10 @@ session, each token and account LiveView declares it itself, and a nested
 scope adds the pipeline. `/users/log-in` and `/users/register` stay
 indexable, because people search for them.
 
-A public page that is still an experiment can be noindex too. The flag-gated
-blog at `/blog`, `/blog/:slug` and the author pages at `/blog/authors/:id`
-sits in its own router scope with `:put_noindex`, and it is deliberately left out of `SeoXML.public_paths/0` and
-the noindex test's public list until the experiment ends.
+The blog at `/blog`, `/blog/:slug` and the author pages at
+`/blog/authors/:id` is public and indexable: its router scope carries no
+`:put_noindex`, the noindex test's public list names its routes, and
+`Blog.sitemap_paths/0` adds its pages to the sitemap (see below).
 
 A LiveView can also assign `noindex: true` for one state, as
 `KanbanWeb.ResourcesLive.Show` does for an unknown guide id, which renders a
@@ -191,8 +191,10 @@ It also includes `/integrations` and one `/integrations/<runtime>` page per
 agent runtime, from `KanbanWeb.Integrations.sitemap_paths/0`
 ([Agent Integration Pages](integrations-pages.md)), and the `/compare` index
 with one `/compare/<competitor>` page per comparison, from
-`KanbanWeb.Comparisons.sitemap_paths/0` ([Comparison Pages](compare-pages.md)).
-Every `<loc>` comes from
+`KanbanWeb.Comparisons.sitemap_paths/0` ([Comparison Pages](compare-pages.md)),
+and `/blog` with every published post and every author page, from
+`KanbanWeb.Blog.sitemap_paths/0`, which never lists a draft
+([Writing Blog Posts](blog.md)). Every `<loc>` comes from
 `canonical_url/1`, so it matches the canonical the page renders, and is
 XML-escaped.
 
@@ -394,11 +396,11 @@ These run as part of `mix test`:
   covers the JSON-LD blocks and their escaping.
 - [`test/kanban_web/controllers/blog_controller_test.exs`](../test/kanban_web/controllers/blog_controller_test.exs)
   and [`test/kanban_web/controllers/blog_html_test.exs`](../test/kanban_web/controllers/blog_html_test.exs)
-  cover the flag-gated blog: the 404 gate, noindex on every blog page, the
-  translated titles and descriptions, and the `BlogPosting` and `Person`
-  structured data.
-  The W2951 case in `seo_noindex_test.exs` fails when the blog leaves
-  `:put_noindex`, enters the sitemap, or the noindex paragraph above is
+  cover the public blog: every page answering a signed-out visitor, the 404s
+  for unknown and draft posts, no noindex on any blog page, the translated
+  titles and descriptions, and the `BlogPosting` and `Person` structured data.
+  The W3017 case in `seo_noindex_test.exs` fails when a blog page gains
+  `:put_noindex` or leaves the sitemap, or the blog paragraph above is
   reworded.
 
 - [`test/kanban_web/controllers/docs_controller_test.exs`](../test/kanban_web/controllers/docs_controller_test.exs)

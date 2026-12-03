@@ -98,7 +98,8 @@ defmodule KanbanWeb.SeoControllerTest do
             ["/issue", "/resources", "/demo"] ++
             KanbanWeb.Docs.sitemap_paths() ++
             KanbanWeb.Integrations.sitemap_paths() ++
-            KanbanWeb.Comparisons.sitemap_paths() ++ how_to_paths
+            KanbanWeb.Comparisons.sitemap_paths() ++
+            KanbanWeb.Blog.sitemap_paths() ++ how_to_paths
         )
 
       locs = sitemap_locs(conn)
@@ -106,6 +107,21 @@ defmodule KanbanWeb.SeoControllerTest do
       assert Enum.sort(locs) == Enum.sort(expected)
       assert length(locs) == length(Enum.uniq(locs))
       assert Enum.all?(locs, &String.starts_with?(&1, Endpoint.url() <> "/"))
+    end
+
+    test "sitemap.xml lists /blog, every published post and every author page", %{conn: conn} do
+      locs = sitemap_locs(conn)
+
+      blog_paths =
+        ["/blog"] ++
+          Enum.map(KanbanWeb.Blog.posts(), &("/blog/" <> &1.slug)) ++
+          Enum.map(KanbanWeb.Blog.Authors.all(), &("/blog/authors/" <> &1.id))
+
+      for path <- blog_paths do
+        assert (Endpoint.url() <> path) in locs, "#{path} is not in the sitemap"
+      end
+
+      refute (Endpoint.url() <> "/blog/feed.xml") in locs
     end
 
     test "sitemap.xml lists no token, account or signed-in path", %{conn: conn} do

@@ -1,7 +1,7 @@
 defmodule KanbanWeb.BlogFeedXML do
   @moduledoc """
-  Builds the RSS 2.0 feed of the blog experiment at `/blog/feed.xml` (W2959),
-  which `KanbanWeb.BlogController` serves behind the `:blog` flag.
+  Builds the RSS 2.0 feed of the public blog at `/blog/feed.xml` (W2959),
+  which `KanbanWeb.BlogController` serves.
 
   The channel links to `/blog` and has one item per published post, newest
   first, from `KanbanWeb.Blog.posts/0`. Each item carries the post's title,

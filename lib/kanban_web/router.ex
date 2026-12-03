@@ -187,14 +187,6 @@ defmodule KanbanWeb.Router do
   # :well_known this fetches no session, sets no cookie and never redirects.
   # robots.txt is not in KanbanWeb.static_paths/0, so Plug.Static leaves it
   # to the router.
-  # The session and current scope for the blog feed (W2959), so its :blog flag
-  # check sees the same visitor as the blog pages, without :browser's accepts,
-  # CSRF and root-layout plugs, which a feed request has no use for.
-  pipeline :blog_feed do
-    plug :fetch_session
-    plug :fetch_current_scope_for_user
-  end
-
   pipeline :seo do
     plug :put_secure_browser_headers, %{
       "content-security-policy" => "default-src 'none'; frame-ancestors 'none'"
@@ -248,25 +240,23 @@ defmodule KanbanWeb.Router do
     get "/compare/:competitor", CompareController, :show
   end
 
-  # The blog's RSS feed (W2959), behind the same :blog flag as the pages. Not
-  # under :browser, whose accepts plug would refuse an Accept of
-  # application/rss+xml, but it fetches the session and the current scope so
-  # the flag is checked for the same visitor. Declared before /blog/:slug,
-  # which would otherwise take feed.xml as a slug.
+  # The blog's RSS feed (W2959). Under :seo rather than :browser, whose
+  # accepts plug would refuse an Accept of application/rss+xml, so it fetches
+  # no session and keeps :seo's restrictive content-security-policy. Declared
+  # before /blog/:slug, which would otherwise take feed.xml as a slug.
   scope "/", KanbanWeb do
-    pipe_through [:seo, :blog_feed, :put_noindex]
+    pipe_through :seo
 
     get "/blog/feed.xml", BlogController, :feed
   end
 
-  # The blog experiment (W2951), behind the :blog feature flag: BlogController
-  # answers 404 unless the flag is on for the visitor. :put_noindex keeps the
-  # blog pages out of search results while hidden, and they are deliberately not in
-  # KanbanWeb.SeoXML.public_paths/0. The slug is only looked up through
-  # KanbanWeb.Blog.fetch/1 and an author id through KanbanWeb.Blog.author/1.
-  # The author pages (W2960) are routed before /blog/:slug.
+  # The public blog (W2951, made public by W3017). Its pages are indexable and
+  # listed in the sitemap through KanbanWeb.Blog.sitemap_paths/0. The slug is
+  # only looked up through KanbanWeb.Blog.fetch/1 and an author id through
+  # KanbanWeb.Blog.author/1. The author pages (W2960) are routed before
+  # /blog/:slug.
   scope "/", KanbanWeb do
-    pipe_through [:browser_headers, :browser, :put_noindex, :put_analytics]
+    pipe_through [:browser_headers, :browser, :put_analytics]
 
     get "/blog", BlogController, :index
     get "/blog/authors/:id", BlogController, :author

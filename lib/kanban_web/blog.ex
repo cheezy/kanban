@@ -10,7 +10,8 @@ defmodule KanbanWeb.Blog do
   post, image or video being added or removed, so the catalog never goes stale.
 
   `fetch/1` looks a slug up in a compile-time map and never turns its input
-  into a file path. The blog is an experiment behind the `:blog` feature flag.
+  into a file path. The blog is public, and `sitemap_paths/0` lists its pages
+  in `/sitemap.xml`.
   """
 
   alias KanbanWeb.Blog.Authors
@@ -53,6 +54,17 @@ defmodule KanbanWeb.Blog do
   """
   @spec posts() :: [post()]
   def posts, do: @posts
+
+  @doc """
+  The paths `/sitemap.xml` lists for the blog: the `/blog` index, then every
+  published post, then every author page. Drafts are never in `posts/0`, so
+  no draft can reach the sitemap.
+  """
+  @spec sitemap_paths() :: [String.t()]
+  def sitemap_paths do
+    ["/blog" | Enum.map(@posts, &("/blog/" <> &1.slug))] ++
+      Enum.map(Authors.all(), &("/blog/authors/" <> &1.id))
+  end
 
   @doc """
   Looks a post up by slug. Any other value, including a path, is `:error`.

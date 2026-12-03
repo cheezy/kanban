@@ -1,23 +1,30 @@
 defmodule KanbanWeb.BlogControllerTest do
   @moduledoc """
-  The flag-gated blog experiment at /blog and /blog/:slug (W2951).
-
-  Feature flags are stored through the sandboxed repo with the cache off in
-  test, so toggling `:blog` here never leaks into another test.
+  The public blog at /blog, /blog/:slug, /blog/authors/:id and
+  /blog/feed.xml (W2951, public since W3017 removed its feature flag).
   """
   use KanbanWeb.ConnCase, async: true
 
   import Kanban.AccountsFixtures
 
-  alias Kanban.FeatureFlags
   alias KanbanWeb.Blog
+  alias KanbanWeb.Blog.FrontMatter
+  alias KanbanWeb.Blog.Loader
 
   # A pinned sample in index order (newest, how-much, then the AI Kanban
   # series' newest and oldest parts) for the per-path checks; the tests that
   # must cover every post loop over Blog.posts() instead.
   @sample_slugs ~w(why-the-stride-workflow-works tw-retreat-response how-much ai-kanban-part16 ai-kanban-part1)
   @paths ["/blog", "/blog/authors/cheezy" | Enum.map(@sample_slugs, &("/blog/" <> &1))]
-  @noindex ["noindex, nofollow"]
+  @posts_dir Path.expand("../../../priv/blog/posts", __DIR__)
+
+  # The slug of every post file in priv/blog/posts marked `draft: true`.
+  defp draft_slugs do
+    for file <- Loader.post_files(@posts_dir),
+        {fields, _body} = file |> File.read!() |> FrontMatter.parse!(file),
+        fields[:draft] == true,
+        do: fields.slug
+  end
 
   defp document(html), do: LazyHTML.from_document(html)
 
@@ -38,8 +45,7 @@ defmodule KanbanWeb.BlogControllerTest do
     conn = get(conn, path)
     html = html_response(conn, 404)
 
-    # Like every other public 404: no x-robots-tag that would tell the hidden
-    # experiment apart from a URL that does not exist.
+    # Like every other public 404: no x-robots-tag.
     assert get_resp_header(conn, "x-robots-tag") == []
 
     # The normal 404 page, not the marketing layout or a blog page.
@@ -49,15 +55,79 @@ defmodule KanbanWeb.BlogControllerTest do
     html
   end
 
-  describe "with :blog off" do
-    test "the index and the sample posts answer 404 to a signed-out visitor", %{conn: conn} do
-      for path <- @paths, do: assert_not_found(conn, path)
+  describe "public access (W3017)" do
+    test "GET /blog answers 200 for a signed-out visitor", %{conn: conn} do
+      html = conn |> get(~p"/blog") |> html_response(200)
+
+      assert count(html, ".stride-marketing [data-blog-index]") == 1
     end
 
-    test "the index and the sample posts answer 404 to a signed-in visitor", %{conn: conn} do
+    test "GET /blog/:slug and /blog/authors/:id answer 200 for a signed-out visitor", %{
+      conn: conn
+    } do
+      for path <- @paths do
+        assert conn |> get(path) |> html_response(200)
+      end
+    end
+
+    test "GET /blog/feed.xml answers 200 for a signed-out visitor", %{conn: conn} do
+      conn = get(conn, "/blog/feed.xml")
+
+      assert response(conn, 200) =~ "<rss"
+      assert response_content_type(conn, :xml) =~ "application/rss+xml"
+    end
+
+    test "a signed-in visitor gets the same pages", %{conn: conn} do
       conn = log_in_user(conn, user_fixture())
 
-      for path <- @paths, do: assert_not_found(conn, path)
+      for path <- ["/blog/feed.xml" | @paths] do
+        assert conn |> get(path) |> response(200)
+      end
+    end
+
+    test "an unknown slug, author or tag still answers 404", %{conn: conn} do
+      for path <- [
+            "/blog/unknown",
+            "/blog/authors/nobody",
+            "/blog?tag=Ruby",
+            "/blog?page=0"
+          ] do
+        assert_not_found(conn, path)
+      end
+    end
+
+    @tag :tmp_dir
+    test "a draft post still answers 404", %{conn: conn, tmp_dir: dir} do
+      # The catalog is the loader's output for priv/blog/posts. Copy those
+      # posts beside a draft made from one of them, so the loader's draft
+      # filter is exercised even while priv holds no draft.
+      for file <- Loader.post_files(@posts_dir),
+          do: File.cp!(file, Path.join(dir, Path.basename(file)))
+
+      [source | _] = Loader.post_files(@posts_dir)
+      {fields, _body} = source |> File.read!() |> FrontMatter.parse!(source)
+      draft_slug = "w3017-unpublished-draft"
+
+      draft =
+        source
+        |> File.read!()
+        |> String.replace("slug: '#{fields.slug}'", "slug: '#{draft_slug}'", global: false)
+        |> String.replace("draft: false", "draft: true", global: false)
+
+      dir |> Path.join("zz-w3017-draft.md") |> File.write!(draft)
+
+      loaded = dir |> Loader.load_posts() |> Enum.map(& &1.slug)
+      refute draft_slug in loaded
+      assert Enum.sort(loaded) == Blog.posts() |> Enum.map(& &1.slug) |> Enum.sort()
+
+      feed = conn |> get("/blog/feed.xml") |> response(200)
+
+      for slug <- [draft_slug | draft_slugs()] do
+        assert Blog.fetch(slug) == :error
+        assert_not_found(conn, "/blog/" <> slug)
+        refute ("/blog/" <> slug) in Blog.sitemap_paths()
+        refute feed =~ "/blog/" <> slug <> "<"
+      end
     end
 
     test "POST /blog answers 404 rather than crashing" do
@@ -65,33 +135,7 @@ defmodule KanbanWeb.BlogControllerTest do
     end
   end
 
-  describe "with :blog on for one user" do
-    test "that user sees the index and the sample posts and other visitors get 404", %{conn: conn} do
-      previewer = user_fixture()
-      other = user_fixture()
-      :ok = FeatureFlags.enable_for_user(:blog, previewer)
-
-      previewer_conn = log_in_user(build_conn(), previewer)
-
-      for path <- @paths do
-        assert previewer_conn |> get(path) |> html_response(200)
-      end
-
-      other_conn = log_in_user(build_conn(), other)
-
-      for path <- @paths do
-        assert_not_found(other_conn, path)
-        assert_not_found(conn, path)
-      end
-    end
-  end
-
-  describe "with :blog on for everyone" do
-    setup do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-      :ok
-    end
-
+  describe "the index and post pages" do
     test "the index pages list every post once, newest first, with title, date, author, avatar, tags and description",
          %{conn: conn} do
       posts = Blog.posts()
@@ -212,17 +256,19 @@ defmodule KanbanWeb.BlogControllerTest do
       assert_not_found(conn, "/blog/..%2Fposts")
     end
 
-    test "the index and the sample posts send noindex and none is in the sitemap", %{conn: conn} do
+    test "the index and the sample posts send no noindex and all are in the sitemap", %{
+      conn: conn
+    } do
+      sitemap = build_conn() |> get(~p"/sitemap.xml") |> response(200)
+
       for path <- @paths do
         conn = get(conn, path)
         html = html_response(conn, 200)
 
-        assert attributes(html, ~s(head meta[name="robots"]), "content") == @noindex
-        assert get_resp_header(conn, "x-robots-tag") == @noindex
+        assert none?(html, ~s(head meta[name="robots"]))
+        assert get_resp_header(conn, "x-robots-tag") == []
+        assert sitemap =~ "<loc>" <> KanbanWeb.Endpoint.url() <> path <> "</loc>"
       end
-
-      sitemap = build_conn() |> get(~p"/sitemap.xml") |> response(200)
-      refute sitemap =~ "/blog"
     end
 
     test "the index has a translated title and description", %{conn: conn} do
@@ -301,19 +347,10 @@ defmodule KanbanWeb.BlogControllerTest do
         refute conn |> get("/blog/" <> post.slug) |> html_response(200) =~ "stride-t:"
       end
     end
-
-    test "turning the flag off answers 404 on the next request", %{conn: conn} do
-      assert conn |> get(~p"/blog/how-much") |> html_response(200)
-
-      :ok = FeatureFlags.disable_for_everyone(:blog)
-
-      assert_not_found(build_conn(), "/blog/how-much")
-    end
   end
 
   describe "index pagination" do
     setup do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
       %{total: div(length(Blog.posts()) + 4, 5)}
     end
 
@@ -391,18 +428,10 @@ defmodule KanbanWeb.BlogControllerTest do
       assert conn |> post("/blog?page=2") |> html_response(404)
     end
 
-    test "the flag turned off between pages answers 404 on the next page", %{conn: conn} do
-      assert conn |> get(~p"/blog?page=1") |> html_response(200)
-
-      :ok = FeatureFlags.disable_for_everyone(:blog)
-
-      assert_not_found(build_conn(), "/blog?page=2")
-    end
-
-    test "every page sends noindex", %{conn: conn, total: total} do
+    test "every page sends no noindex", %{conn: conn, total: total} do
       for n <- 1..total do
         conn = get(conn, "/blog?page=#{n}")
-        assert get_resp_header(conn, "x-robots-tag") == @noindex
+        assert get_resp_header(conn, "x-robots-tag") == []
       end
     end
 
@@ -440,11 +469,6 @@ defmodule KanbanWeb.BlogControllerTest do
   end
 
   describe "tag filter" do
-    setup do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-      :ok
-    end
-
     defp tag_slugs(html), do: attributes(html, "[data-blog-link]", "data-blog-link")
 
     test "?tag=AI lists only AI posts and ?tag=ai lists the same", %{conn: conn} do
@@ -562,16 +586,9 @@ defmodule KanbanWeb.BlogControllerTest do
       end
     end
 
-    test "the flag gate runs before the filter", %{conn: conn} do
-      :ok = FeatureFlags.disable_for_everyone(:blog)
-
-      assert_not_found(build_conn(), "/blog?tag=AI")
-      assert_not_found(conn, "/blog?tag=Ruby")
-    end
-
-    test "every tag page sends noindex", %{conn: conn} do
+    test "every tag page sends no noindex", %{conn: conn} do
       conn = get(conn, ~p"/blog?tag=AI&page=2")
-      assert get_resp_header(conn, "x-robots-tag") == @noindex
+      assert get_resp_header(conn, "x-robots-tag") == []
     end
 
     test "tag labels on the index cards link to their filter", %{conn: conn} do
@@ -633,11 +650,6 @@ defmodule KanbanWeb.BlogControllerTest do
   end
 
   describe "search" do
-    setup do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-      :ok
-    end
-
     defp result_slugs(html), do: attributes(html, "[data-blog-link]", "data-blog-link")
 
     test "the index has a labelled GET search form with an empty box", %{conn: conn} do
@@ -739,11 +751,6 @@ defmodule KanbanWeb.BlogControllerTest do
       assert [_ | _] = result_slugs(html)
     end
 
-    test "the flag gate still runs before search", %{conn: conn} do
-      :ok = FeatureFlags.disable_for_everyone(:blog)
-      assert_not_found(conn, ~p"/blog?q=spend")
-    end
-
     for locale <- ~w(ja zh) do
       test "a #{locale} query against English posts answers 200 translated", %{conn: conn} do
         html =
@@ -775,22 +782,19 @@ defmodule KanbanWeb.BlogControllerTest do
   end
 
   describe "the RSS feed (W2959)" do
-    test "answers a bare 404, not a feed, while the flag is off", %{conn: conn} do
-      conn = get(conn, "/blog/feed.xml")
-
-      assert response(conn, 404) == "Not Found"
-      assert response_content_type(conn, :text) =~ "text/plain"
-      assert get_resp_header(conn, "x-robots-tag") == []
-    end
-
-    test "answers 200 as application/rss+xml with every post, newest first, when the flag is on",
+    test "answers 200 as application/rss+xml with every post, newest first, under :seo's CSP",
          %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
       conn = get(conn, "/blog/feed.xml")
 
       assert response(conn, 200)
       assert response_content_type(conn, :xml) =~ "application/rss+xml"
-      assert get_resp_header(conn, "x-robots-tag") == @noindex
+      assert get_resp_header(conn, "x-robots-tag") == []
+
+      assert get_resp_header(conn, "content-security-policy") == [
+               "default-src 'none'; frame-ancestors 'none'"
+             ]
+
+      assert get_resp_header(conn, "set-cookie") == []
 
       links =
         Regex.scan(~r{<link>[^<]*/blog/([^<]+)</link>}, conn.resp_body, capture: :all_but_first)
@@ -799,8 +803,6 @@ defmodule KanbanWeb.BlogControllerTest do
     end
 
     test "is served to a feed reader whose Accept names only RSS", %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-
       conn =
         conn
         |> put_req_header("accept", "application/rss+xml")
@@ -810,25 +812,7 @@ defmodule KanbanWeb.BlogControllerTest do
     end
 
     test "answers 200 to HEAD", %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-
       assert conn |> head("/blog/feed.xml") |> response(200)
-    end
-
-    test "follows the flag for a signed-in previewer like the pages", %{conn: conn} do
-      previewer = user_fixture()
-      :ok = FeatureFlags.enable_for_user(:blog, previewer)
-
-      assert build_conn() |> log_in_user(previewer) |> get("/blog/feed.xml") |> response(200)
-      assert conn |> get("/blog/feed.xml") |> response(404) == "Not Found"
-    end
-
-    test "answers 404 again once the flag is turned off", %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-      assert conn |> get("/blog/feed.xml") |> response(200)
-
-      :ok = FeatureFlags.disable_for_everyone(:blog)
-      assert build_conn() |> get("/blog/feed.xml") |> response(404) == "Not Found"
     end
 
     test "is not swallowed by /blog/:slug" do
@@ -838,7 +822,6 @@ defmodule KanbanWeb.BlogControllerTest do
 
     test "the index head has the rel=alternate feed link and the index a translated RSS link",
          %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
       html = conn |> get("/blog") |> html_response(200)
       feed_url = KanbanWeb.Endpoint.url() <> "/blog/feed.xml"
 
@@ -851,15 +834,12 @@ defmodule KanbanWeb.BlogControllerTest do
     end
 
     test "a post page advertises the feed too", %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
       html = conn |> get("/blog/how-much") |> html_response(200)
 
       assert count(html, ~s(link[rel="alternate"][type="application/rss+xml"])) == 1
     end
 
     test "every post page still answers 200 with the feed route in place", %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-
       for post <- Blog.posts() do
         assert conn |> get("/blog/" <> post.slug) |> html_response(200)
       end
@@ -875,12 +855,9 @@ defmodule KanbanWeb.BlogControllerTest do
 
     defp author_slugs(html), do: attributes(html, "[data-blog-link]", "data-blog-link")
 
-    defp author_page(conn, path) do
-      :ok = FeatureFlags.enable_for_user(:blog, user = user_fixture())
-      conn |> log_in_user(user) |> get(path)
-    end
+    defp author_page(conn, path), do: get(conn, path)
 
-    test "/blog/authors/cheezy shows photo, bio, about text, links and posts with the flag on",
+    test "/blog/authors/cheezy shows photo, bio, about text, links and posts to a signed-out visitor",
          %{conn: conn, author: author, posts: posts} do
       conn = author_page(conn, "/blog/authors/cheezy")
       html = html_response(conn, 200)
@@ -914,8 +891,8 @@ defmodule KanbanWeb.BlogControllerTest do
 
       assert html =~ ~r/<title[^>]*>\s*#{Regex.escape(escaped(author.name))} · Stride blog/
       assert attributes(html, ~s(head meta[name="description"]), "content") == [author.bio]
-      assert attributes(html, ~s(head meta[name="robots"]), "content") == @noindex
-      assert get_resp_header(conn, "x-robots-tag") == @noindex
+      assert none?(html, ~s(head meta[name="robots"]))
+      assert get_resp_header(conn, "x-robots-tag") == []
 
       [json] = html |> query(~s(script[type="application/ld+json"])) |> Enum.map(&LazyHTML.text/1)
       assert %{"@type" => "Person", "name" => name} = Jason.decode!(json)
@@ -924,7 +901,6 @@ defmodule KanbanWeb.BlogControllerTest do
 
     test "the author page paginates the author's posts", %{conn: conn, posts: posts, total: total} do
       assert total > 2
-      :ok = FeatureFlags.enable_for_everyone(:blog)
 
       first = conn |> get("/blog/authors/cheezy") |> html_response(200)
       assert none?(first, "[data-blog-newer]")
@@ -948,20 +924,13 @@ defmodule KanbanWeb.BlogControllerTest do
       assert_not_found(conn, "/blog/authors/cheezy?page[]=2")
     end
 
-    test "an unknown id and the flag off both answer 404", %{conn: conn} do
-      assert_not_found(conn, "/blog/authors/cheezy")
-      assert_not_found(log_in_user(build_conn(), user_fixture()), "/blog/authors/cheezy")
-
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-
+    test "an unknown id answers 404", %{conn: conn} do
       for path <- ["/blog/authors/nobody", "/blog/authors/Cheezy", "/blog/authors/..%2Fcheezy"] do
         assert_not_found(conn, path)
       end
     end
 
     test "the post byline and index card link to /blog/authors/cheezy", %{conn: conn} do
-      :ok = FeatureFlags.enable_for_everyone(:blog)
-
       index = conn |> get("/blog") |> html_response(200)
       cards = attributes(index, "[data-blog-card] [data-blog-author-link]", "href")
       assert length(cards) == count(index, "[data-blog-card]")
@@ -986,8 +955,6 @@ defmodule KanbanWeb.BlogControllerTest do
 
     for locale <- ~w(ja zh) do
       test "the #{locale} chrome is translated while the about text stays English", %{conn: conn} do
-        :ok = FeatureFlags.enable_for_everyone(:blog)
-
         html =
           conn
           |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})

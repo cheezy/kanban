@@ -130,9 +130,10 @@ defmodule Kanban.BlogDocsTest do
     assert feed =~ "`/blog/feed.xml`"
     assert feed =~ "RSS 2.0"
     assert feed =~ "`KanbanWeb.BlogFeedXML`"
-    assert feed =~ "`:blog` flag"
     assert feed =~ "before `/blog/:slug`"
-    assert feed =~ "`:put_noindex`"
+    assert feed =~ "`:seo`"
+    refute feed =~ "flag"
+    refute feed =~ "`:put_noindex`"
     assert {:module, KanbanWeb.BlogFeedXML} = Code.ensure_loaded(KanbanWeb.BlogFeedXML)
 
     [covered, missing] = "Not supported yet" |> section() |> String.split("It does not have:")
@@ -149,7 +150,8 @@ defmodule Kanban.BlogDocsTest do
     assert authors =~ "`javascript:`"
     assert authors =~ "`priv/static/images/blog/authors/`"
     assert authors =~ "`rel=\"me noopener\"`"
-    assert authors =~ "noindex"
+    assert authors =~ "sends no noindex"
+    assert authors =~ "listed in the sitemap"
     assert authors =~ "Never add an email address"
 
     assert {:module, KanbanWeb.Blog.Authors.Check} =

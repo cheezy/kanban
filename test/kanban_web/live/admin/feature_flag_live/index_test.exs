@@ -20,10 +20,8 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Feature flags",
     "Turn unreleased features on for chosen users or for everyone. A change applies the next time a page loads; no restart is needed.",
     "Mobile app preview",
-    "Blog (experiment)",
     "Google Ads conversion tracking",
     "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set.",
-    "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca, to the users it is on for.",
     "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes.",
     "Off",
     "On for everyone",
@@ -109,18 +107,31 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
       assert has_element?(view, "#flag-#{@flag}-user-#{user.id}", user.email)
     end
 
-    test "lists the Blog (experiment) flag, off, with its label and description", %{conn: conn} do
+    test "has no row for the removed blog flag (W3017)", %{conn: conn} do
       {:ok, view, _html} = live(conn, @path)
 
-      assert has_element?(view, "#flag-blog h2", "Blog (experiment)")
+      refute has_element?(view, "#flag-blog")
+      refute render(view) =~ "Blog (experiment)"
+    end
 
-      assert has_element?(
-               view,
-               "#flag-blog p",
-               "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca"
-             )
+    test "the removed blog flag's label and description leave every locale (W3017)" do
+      gettext_dir = Path.expand("../../../../../priv/gettext", __DIR__)
 
-      assert has_element?(view, "#flag-blog-state", "Off")
+      files = [
+        Path.join(gettext_dir, "default.pot")
+        | gettext_dir |> Path.join("*/LC_MESSAGES/default.po") |> Path.wildcard()
+      ]
+
+      assert length(files) == 8
+
+      for file <- files,
+          msgid <- [
+            "Blog (experiment)",
+            "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca, to the users it is on for."
+          ] do
+        refute File.read!(file) =~ ~s(msgid "#{msgid}"),
+               "#{Path.relative_to(file, gettext_dir)} still has #{msgid}"
+      end
     end
 
     test "lists the Google Ads conversion flag, off, with its label and description", %{

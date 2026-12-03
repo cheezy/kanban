@@ -16856,16 +16856,6 @@ msgstr[1] "No se puede eliminar esta columna: %{count} tareas de otras columnas 
 msgid "Programs for targets that ship together"
 msgstr "Programas para metas que se entregan juntas"
 
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Blog (experiment)"
-msgstr "Blog (experimento)"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca, to the users it is on for."
-msgstr "Muestra el blog en /blog, un experimento con entradas copiadas de cheezyworld.ca, a los usuarios para los que está activado."
-
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "About the author"

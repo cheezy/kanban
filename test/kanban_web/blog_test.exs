@@ -150,6 +150,36 @@ defmodule KanbanWeb.BlogTest do
     end
   end
 
+  describe "sitemap_paths/0" do
+    test "lists /blog, then every published post, then every author page, once each" do
+      paths = Blog.sitemap_paths()
+
+      assert paths ==
+               ["/blog"] ++
+                 Enum.map(Blog.posts(), &("/blog/" <> &1.slug)) ++
+                 Enum.map(Authors.all(), &("/blog/authors/" <> &1.id))
+
+      assert Enum.uniq(paths) == paths
+      assert length(paths) == 1 + length(Blog.posts()) + length(Authors.all())
+    end
+
+    test "every post path names a slug fetch/1 finds and every author path an author/1 finds" do
+      for "/blog/" <> rest <- Blog.sitemap_paths() do
+        case rest do
+          "authors/" <> id -> assert {:ok, _author} = Blog.author(id)
+          slug -> assert {:ok, _post} = Blog.fetch(slug)
+        end
+      end
+    end
+
+    test "names no feed and no query string" do
+      for path <- Blog.sitemap_paths() do
+        refute path =~ "?"
+        refute path == "/blog/feed.xml"
+      end
+    end
+  end
+
   describe "fetch/1" do
     test "returns every post by its slug" do
       for post <- Blog.posts() do

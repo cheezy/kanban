@@ -13,13 +13,12 @@ rolled out and then removed.
 calls the fun_with_flags library. Every screen, context or job that hides
 unreleased work asks it, through `Kanban.FeatureFlags.enabled?/2`.
 
-The `@flags` list in that module is the whole registry. Today it holds three
+The `@flags` list in that module is the whole registry. Today it holds two
 flags:
 
 | Flag | What it shows |
 |---|---|
 | `:mobile_app_preview` | The web screens that matter only once the Stride app ships: the push settings on `/users/notifications`, the Devices section of `/users/settings`, and the **Notification privacy** card on `/org/security`. [The mobile app preview](#the-mobile-app-preview) has the exact rules |
-| `:blog` | The blog experiment at `/blog`, file-based posts copied from cheezyworld.ca (`KanbanWeb.Blog`), for the users it is on for |
 | `:google_ads_conversion` | The Google Ads tag and its sign-up conversion (`KanbanWeb.GoogleAds`), only when `GOOGLE_ADS_TAG_ID` and `GOOGLE_ADS_SIGNUP_CONVERSION_LABEL` are both set. It turns on the consent prompt, the tag and the CSP widening on the five landing pages (`KanbanWeb.Plugs.PutGoogleAds`), the conversion and the Google Ads wording on `/privacy`; turning it off for everyone is the rollback. See [Google Ads Conversion Tracking](google-ads.md) |
 
 To add a flag:

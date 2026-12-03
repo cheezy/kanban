@@ -16764,16 +16764,6 @@ msgstr[0] "この列を削除できません: 他の列のタスク %{count} 件
 msgid "Programs for targets that ship together"
 msgstr "一緒にリリースするターゲットのためのプログラム"
 
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Blog (experiment)"
-msgstr "ブログ（試験運用）"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows the blog at /blog, an experiment with posts copied from cheezyworld.ca, to the users it is on for."
-msgstr "cheezyworld.ca からコピーした投稿を使った試験運用のブログを、有効になっているユーザーに /blog で表示します。"
-
 #: lib/kanban_web/controllers/blog_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "About the author"

@@ -1,6 +1,6 @@
 defmodule KanbanWeb.BlogController do
   @moduledoc """
-  Serves the blog experiment (W2951): `/blog` lists the posts and
+  Serves the public blog (W2951): `/blog` lists the posts and
   `/blog/:slug` renders one, under the marketing layout. The index pages five
   posts at a time through `?page=N` (W2956); a page that is not a positive
   integer, or is past the last one, answers 404 rather than redirecting.
@@ -17,11 +17,11 @@ defmodule KanbanWeb.BlogController do
   An id is only ever looked up with `KanbanWeb.Blog.author/1`, and an unknown
   one answers 404.
 
-  Every page answers 404 unless the `:blog` feature flag is on for the visitor's
-  current scope, so the experiment cannot be found by guessing the URL; a
-  signed-out visitor follows the everyone gate. Every post comes from the
-  compile-time catalog in `KanbanWeb.Blog`, so nothing is read from disk or
-  the database per request, and a slug is only ever looked up with
+  Every page is public, signed in or not (W3017 removed the feature flag
+  that hid it during the experiment). Every post comes from the compile-time
+  catalog in `KanbanWeb.Blog`, which leaves out draft posts, so
+  nothing is read from disk or the database per request, a draft answers 404
+  like an unknown slug, and a slug is only ever looked up with
   `KanbanWeb.Blog.fetch/1`.
 
   A post page is the one page whose Content Security Policy has a
@@ -30,22 +30,18 @@ defmodule KanbanWeb.BlogController do
   index, the 404 and every other page keep the default policy.
 
   `/blog/feed.xml` (W2959) is the RSS 2.0 feed of every published post, built
-  by `KanbanWeb.BlogFeedXML`, behind the same flag. It is routed outside the
-  `:browser` pipeline, whose `accepts ["html"]` would refuse a feed reader's
-  `Accept: application/rss+xml`, but it still fetches the session and the
-  current scope, so the flag is checked for the same visitor as the pages.
-  The index and post pages advertise it with a `rel="alternate"` link.
+  by `KanbanWeb.BlogFeedXML`. It is routed through the `:seo` pipeline with
+  the other feeds rather than `:browser`, whose `accepts ["html"]` would refuse
+  a feed reader's `Accept: application/rss+xml`. The index and post pages
+  advertise it with a `rel="alternate"` link.
   """
   use KanbanWeb, :controller
 
-  alias Kanban.FeatureFlags
   alias KanbanWeb.Blog
   alias KanbanWeb.BlogFeedXML
   alias KanbanWeb.Plugs.CspNonce
 
   @youtube_origin "https://www.youtube-nocookie.com"
-
-  plug :require_blog_flag
 
   plug :put_root_layout,
        [html: {KanbanWeb.Layouts, :marketing}] when action in [:index, :show, :author]
@@ -204,33 +200,10 @@ defmodule KanbanWeb.BlogController do
   defp index_description(%{name: name}),
     do: gettext("Posts from the Stride team tagged %{tag}.", tag: name)
 
-  # Answers 404 rather than redirecting when the flag is off, so the URL
-  # reveals nothing about the experiment.
-  defp require_blog_flag(conn, _opts) do
-    if FeatureFlags.enabled?(conn.assigns[:current_scope], :blog) do
-      conn
-    else
-      conn |> flag_off_not_found(action_name(conn)) |> halt()
-    end
-  end
-
-  # The feed's pipeline is :seo, whose CSP blocks the ErrorHTML page's
-  # stylesheet and scripts, so the feed answers a bare 404 instead.
-  defp flag_off_not_found(conn, :feed) do
-    conn
-    |> delete_resp_header("x-robots-tag")
-    |> put_resp_content_type("text/plain")
-    |> send_resp(:not_found, "Not Found")
-  end
-
-  defp flag_off_not_found(conn, _action), do: not_found(conn)
-
   # ErrorHTML renders a whole document, so the marketing root layout is
-  # switched off for it. The scope's :put_noindex header is dropped so the
-  # 404 matches every other public 404 and does not reveal the hidden blog.
+  # switched off for it.
   defp not_found(conn) do
     conn
-    |> delete_resp_header("x-robots-tag")
     |> put_status(:not_found)
     |> put_root_layout(false)
     |> put_view(html: KanbanWeb.ErrorHTML)

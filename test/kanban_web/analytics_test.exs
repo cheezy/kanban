@@ -342,9 +342,8 @@ defmodule KanbanWeb.AnalyticsTest do
       end
     end
 
-    test "the flag-gated blog pages render the script (W2951)" do
+    test "the blog pages render the script (W2951)" do
       configure()
-      :ok = Kanban.FeatureFlags.enable_for_everyone(:blog)
 
       for path <- ["/blog", "/blog/how-much", "/blog/tw-retreat-response"] do
         conn = get(build_conn(), path)

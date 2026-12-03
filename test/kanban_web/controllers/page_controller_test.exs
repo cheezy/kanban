@@ -35,10 +35,9 @@ defmodule KanbanWeb.PageControllerTest do
 
   test "GET / renders the Blog link in the footer only", %{conn: conn} do
     document = conn |> get(~p"/") |> html_response(200) |> LazyHTML.from_document()
-    blog_url = KanbanWeb.MarketingClosing.blog_url()
 
-    assert document |> LazyHTML.query("nav a[href='#{blog_url}']") |> Enum.count() == 0
-    assert document |> LazyHTML.query("footer a[href='#{blog_url}']") |> Enum.count() == 1
+    assert document |> LazyHTML.query("nav a[href='/blog']") |> Enum.count() == 0
+    assert document |> LazyHTML.query("footer a[href='/blog']") |> Enum.count() == 1
   end
 
   # W2462: each feature-grid card leads into the closest showcase section.
