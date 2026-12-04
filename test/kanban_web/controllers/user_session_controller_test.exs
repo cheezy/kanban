@@ -20,7 +20,8 @@ defmodule KanbanWeb.UserSessionControllerTest do
         })
 
       refute get_session(conn, :user_token)
-      assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == email
 
       user = Kanban.Repo.get_by!(Kanban.Accounts.User, email: email)
 
@@ -28,6 +29,64 @@ defmodule KanbanWeb.UserSessionControllerTest do
                user_id: user.id,
                context: "confirm"
              )
+    end
+
+    # W3019: the Meta Pixel sends the whole page address with every hit, so
+    # the email travels in the signed session and never in the URL.
+    test "register redirects to /users/confirmation-pending with no query", %{conn: conn} do
+      email = unique_user_email()
+
+      conn =
+        post(conn, ~p"/users/register", %{
+          "user" => %{"email" => email, "password" => valid_user_password()}
+        })
+
+      path = redirected_to(conn)
+      assert path == "/users/confirmation-pending"
+      assert URI.parse(path).query == nil
+      refute path =~ email
+      assert get_session(conn, :confirmation_email) == email
+      set_at = get_session(conn, :confirmation_email_at)
+      assert is_integer(set_at)
+      assert abs(System.system_time(:second) - set_at) < 5
+
+      page = conn |> recycle() |> get(path) |> html_response(200)
+      assert page =~ "Check your email"
+      assert page =~ email
+    end
+
+    test "a second sign-up in the same browser replaces the first email", %{conn: conn} do
+      first = unique_user_email()
+      second = unique_user_email()
+
+      conn =
+        post(conn, ~p"/users/register", %{
+          "user" => %{"email" => first, "password" => valid_user_password()}
+        })
+
+      assert get_session(conn, :confirmation_email) == first
+
+      conn =
+        conn
+        |> recycle()
+        |> post(~p"/users/register", %{
+          "user" => %{"email" => second, "password" => valid_user_password()}
+        })
+
+      assert get_session(conn, :confirmation_email) == second
+
+      page = conn |> recycle() |> get(redirected_to(conn)) |> html_response(200)
+      assert page =~ second
+      refute page =~ first
+    end
+
+    test "a failed registration puts no email in the session", %{conn: conn} do
+      conn =
+        post(conn, ~p"/users/register", %{
+          "user" => %{"email" => "invalid", "password" => "short"}
+        })
+
+      assert get_session(conn, :confirmation_email) == nil
     end
 
     test "returns error flash with invalid data", %{conn: conn} do
@@ -230,14 +289,60 @@ defmodule KanbanWeb.UserSessionControllerTest do
 
       refute get_session(conn, :user_token)
 
-      assert redirected_to(conn) ==
-               ~p"/users/confirmation-pending?email=#{unconfirmed_user.email}"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == unconfirmed_user.email
 
       assert Phoenix.Flash.get(conn.assigns.flash, :error) =~
                "confirm your account before signing in"
     end
 
-    test "URL-encodes an unconfirmed email containing a plus sign in the redirect", %{conn: conn} do
+    test "unconfirmed log-in redirects to /users/confirmation-pending with no query", %{
+      conn: conn,
+      unconfirmed_user: unconfirmed_user
+    } do
+      conn =
+        post(conn, ~p"/users/log-in", %{
+          "user" => %{"email" => unconfirmed_user.email, "password" => valid_user_password()}
+        })
+
+      path = redirected_to(conn)
+      assert path == "/users/confirmation-pending"
+      assert URI.parse(path).query == nil
+      refute path =~ unconfirmed_user.email
+
+      page = conn |> recycle() |> get(path) |> html_response(200)
+      assert page =~ "Check your email"
+      assert page =~ unconfirmed_user.email
+    end
+
+    test "an unconfirmed log-in replaces an earlier sign-up's session email", %{
+      conn: conn,
+      unconfirmed_user: unconfirmed_user
+    } do
+      conn =
+        conn
+        |> init_test_session(%{"confirmation_email" => unique_user_email()})
+        |> post(~p"/users/log-in", %{
+          "user" => %{"email" => unconfirmed_user.email, "password" => valid_user_password()}
+        })
+
+      assert get_session(conn, :confirmation_email) == unconfirmed_user.email
+    end
+
+    test "a wrong password puts no email in the session", %{
+      conn: conn,
+      unconfirmed_user: unconfirmed_user
+    } do
+      conn =
+        post(conn, ~p"/users/log-in", %{
+          "user" => %{"email" => unconfirmed_user.email, "password" => "wrong password"}
+        })
+
+      assert redirected_to(conn) == ~p"/users/log-in"
+      assert get_session(conn, :confirmation_email) == nil
+    end
+
+    test "carries an unconfirmed email containing a plus sign in the session", %{conn: conn} do
       email = "user+tag#{System.unique_integer()}@example.com"
       unconfirmed_user_fixture(email: email)
 
@@ -247,8 +352,8 @@ defmodule KanbanWeb.UserSessionControllerTest do
         })
 
       refute get_session(conn, :user_token)
-      assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
-      assert redirected_to(conn) =~ "%2B"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == email
     end
 
     test "renders the unconfirmed denial message on the confirmation-pending page", %{
@@ -306,8 +411,8 @@ defmodule KanbanWeb.UserSessionControllerTest do
 
       refute get_session(conn, :user_token)
 
-      assert redirected_to(conn) ==
-               ~p"/users/confirmation-pending?email=#{unconfirmed_user.email}"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == unconfirmed_user.email
 
       assert Phoenix.Flash.get(conn.assigns.flash, :error) =~
                "confirm your account before signing in"

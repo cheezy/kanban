@@ -19,9 +19,11 @@ defmodule KanbanWeb.Integration.ConfirmationFlowTest do
 
       conn = submit_form(form, conn)
 
-      # 2. Land on the confirmation-pending page with no session.
+      # 2. Land on the confirmation-pending page with no session. The email
+      #    travels in the signed session, never in the URL (W3019).
       refute get_session(conn, :user_token)
-      assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == email
 
       {:ok, _lv, pending_html} = live(conn, redirected_to(conn))
       assert pending_html =~ "Check your email"
@@ -38,7 +40,8 @@ defmodule KanbanWeb.Integration.ConfirmationFlowTest do
         })
 
       refute get_session(denied_conn, :user_token)
-      assert redirected_to(denied_conn) == ~p"/users/confirmation-pending?email=#{email}"
+      assert redirected_to(denied_conn) == ~p"/users/confirmation-pending"
+      assert get_session(denied_conn, :confirmation_email) == email
 
       assert Phoenix.Flash.get(denied_conn.assigns.flash, :error) =~
                "confirm your account before signing in"
@@ -70,6 +73,33 @@ defmodule KanbanWeb.Integration.ConfirmationFlowTest do
       boards_html = html_response(boards_conn, 200)
       assert boards_html =~ "Journey User"
       assert boards_html =~ ~p"/users/log-out"
+    end
+
+    @tag :capture_log
+    test "register then resend confirmation from confirmation-pending", %{conn: conn} do
+      email = unique_user_email()
+
+      {:ok, lv, _html} = live(conn, ~p"/users/register")
+
+      conn =
+        lv
+        |> form("#registration_form", user: valid_user_attributes(email: email))
+        |> submit_form(conn)
+
+      path = redirected_to(conn)
+      assert path == ~p"/users/confirmation-pending"
+      assert URI.parse(path).query == nil
+      assert_receive {:email, %Swoosh.Email{to: [{_, ^email}]}}
+
+      {:ok, pending_lv, pending_html} = live(conn, path)
+      assert pending_html =~ "Check your email"
+      assert pending_html =~ email
+
+      pending_lv |> element("button", "Resend confirmation email") |> render_click()
+
+      assert render(pending_lv) =~ "If your email is in our system"
+      assert_receive {:email, %Swoosh.Email{to: [{_, ^email}], html_body: html_body}}
+      assert html_body =~ "/users/confirm/"
     end
   end
 end

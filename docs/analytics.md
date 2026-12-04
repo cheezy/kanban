@@ -95,9 +95,9 @@ account page, such as `/users/forgot-password`.
 ```
 
 - `data-exclude-search` and `data-exclude-hash` keep the query string and the
-  fragment out of every URL Umami records. `/users/confirmation-pending`
-  carries the new account's email address in its query string, and other URLs
-  can carry tokens.
+  fragment out of every URL Umami records, because some URLs can carry
+  tokens. `/users/confirmation-pending` no longer carries the new account's
+  email in its URL: it arrives in the signed session (W3019).
 - `data-before-send` names a function in
   [`assets/js/analytics.js`](../assets/js/analytics.js) that also strips the
   query string and fragment from the page URL and the referrer before the
@@ -329,8 +329,9 @@ it, it:
 3. on a later Decline, updates consent to denied. It cannot unload gtag.js.
 
 `page_location` and `page_referrer` are sent with the query string and
-fragment removed (the confirmation-pending URL carries the new account's
-email): set with `gtag("set", ...)` for every hit, passed to config with
+fragment removed (a URL can carry a token; the confirmation-pending email
+travels in the signed session since W3019, never in the URL): set with
+`gtag("set", ...)` for every hit, passed to config with
 `url_passthrough: false` and `allow_ad_personalization_signals: false`, and
 passed again on the conversion event. Stripping `page_location` also drops a
 `gclid` from it. Google's conversion linker is expected to read the click id

@@ -13,9 +13,10 @@ defmodule KanbanWeb.Analytics do
   which `KanbanWeb.Plugs.PutAnalytics` (controllers) and
   `KanbanWeb.AnalyticsOnMount` (LiveViews) set. It is off by default, so a new
   signed-in page never loads it. The tracker is told to drop the query string
-  and the fragment (`data-exclude-search`, `data-exclude-hash`), because
-  `/users/confirmation-pending` carries an email address in its query string,
-  and to count only the canonical host (`data-domains`). `data-before-send`
+  and the fragment (`data-exclude-search`, `data-exclude-hash`), because a URL
+  can carry a token (the confirmation-pending email travels in the session
+  since W3019, never in the URL), and to count only the canonical host
+  (`data-domains`). `data-before-send`
   names the hook in `assets/js/analytics.js` that also strips them from the
   referrer. Nothing here identifies a visitor: no `umami.identify`, no
   `data-distinct-id`, no cookie. `docs/analytics.md` has the events and the

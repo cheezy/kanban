@@ -21,7 +21,8 @@ defmodule KanbanWeb.Integration.ConfirmationResendFlowTest do
       conn = submit_form(form, conn)
 
       refute get_session(conn, :user_token)
-      assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == email
       assert_receive {:email, %Swoosh.Email{html_body: first_html_body}}
       assert first_html_body =~ "/users/confirm/"
 
@@ -33,14 +34,17 @@ defmodule KanbanWeb.Integration.ConfirmationResendFlowTest do
         })
 
       refute get_session(denied_conn, :user_token)
-      assert redirected_to(denied_conn) == ~p"/users/confirmation-pending?email=#{email}"
+      assert redirected_to(denied_conn) == ~p"/users/confirmation-pending"
+      assert get_session(denied_conn, :confirmation_email) == email
 
       assert Phoenix.Flash.get(denied_conn.assigns.flash, :error) =~
                "confirm your account before signing in"
 
-      # 3. The resend page delivers a fresh confirmation email.
-      {:ok, pending_lv, pending_html} = live(conn, redirected_to(denied_conn))
+      # 3. The resend page delivers a fresh confirmation email. It is opened
+      #    with the denied log-in's session, which carries the email (W3019).
+      {:ok, pending_lv, pending_html} = live(denied_conn, redirected_to(denied_conn))
       assert pending_html =~ "Check your email"
+      assert pending_html =~ email
 
       pending_lv |> element("button", "Resend confirmation email") |> render_click()
 

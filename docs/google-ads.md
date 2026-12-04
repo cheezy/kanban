@@ -143,8 +143,10 @@ sends none.
 - No email address, user id, account detail, board, task or workspace data.
   Enhanced conversions are off.
 - No query string or fragment. `page_location` and `page_referrer` are
-  stripped for every hit, because the confirmation-pending URL carries the
-  new account's email. `url_passthrough` is off.
+  stripped for every hit, as a defence in depth: the confirmation-pending URL
+  no longer carries the new account's email, which travels in the signed
+  session instead (W3019), but other URLs can carry tokens. `url_passthrough`
+  is off.
 - No personalization signal. `allow_ad_personalization_signals` is false and
   `ad_personalization` is always denied.
 - No Google Analytics. `analytics_storage` is always denied, and no GA

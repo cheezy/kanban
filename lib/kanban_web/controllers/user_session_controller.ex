@@ -46,7 +46,20 @@ defmodule KanbanWeb.UserSessionController do
     # a resend button if the email never arrives.
     _ = Accounts.deliver_user_confirmation_instructions(user, &url(~p"/users/confirm/#{&1}"))
 
-    redirect(conn, to: ~p"/users/confirmation-pending?email=#{user.email}")
+    redirect_to_confirmation_pending(conn, user.email)
+  end
+
+  # The email reaches confirmation-pending in the signed session, never in the
+  # URL (W3019): a page address is read by every tag on the page, and the Meta
+  # Pixel sends it whole with every hit. Every registration and unconfirmed
+  # log-in overwrites the value, so an earlier sign-up's email is never shown.
+  # The time it was set goes with it: confirmation-pending ignores a value older
+  # than its max age, so on a shared browser the next person does not see it.
+  defp redirect_to_confirmation_pending(conn, email) do
+    conn
+    |> put_session(:confirmation_email, email)
+    |> put_session(:confirmation_email_at, System.system_time(:second))
+    |> redirect(to: ~p"/users/confirmation-pending")
   end
 
   def create(conn, %{"_action" => "confirmed"} = params) do
@@ -75,7 +88,7 @@ defmodule KanbanWeb.UserSessionController do
 
   defp do_create(conn, email, password, user_params, info, rate_key) do
     case Accounts.get_user_by_email_and_password(email, password) do
-      %{confirmed_at: nil} ->
+      %{confirmed_at: nil} = user ->
         # Only shown after the password verified, so this discloses nothing
         # to an attacker probing for registered emails.
         conn
@@ -85,7 +98,7 @@ defmodule KanbanWeb.UserSessionController do
             "You must confirm your account before signing in. Check your email for a confirmation link."
           )
         )
-        |> redirect(to: ~p"/users/confirmation-pending?email=#{email}")
+        |> redirect_to_confirmation_pending(user.email)
 
       nil ->
         # Invalid credentials — the brute-force signal. Count it against the

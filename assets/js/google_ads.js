@@ -11,9 +11,9 @@
 // nothing sends a page hit on a live navigation.
 //
 // Nothing sent to Google carries a query string or fragment: page_location and
-// page_referrer are stripped (the confirmation-pending URL carries the new
-// account's email), and url_passthrough stays off. No email, user id or board
-// data is ever sent.
+// page_referrer are stripped (a URL can carry a token; the confirmation-pending
+// email travels in the session since W3019, never in the URL), and
+// url_passthrough stays off. No email, user id or board data is ever sent.
 
 import {stripQuery} from "./analytics.js"
 import {EVENT_NAME, consentSignals, isLandingPath} from "./google_ads_consent.js"

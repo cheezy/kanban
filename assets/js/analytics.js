@@ -52,9 +52,10 @@ export function stripQuery(url) {
 }
 
 // data-before-send="strideAnalyticsBeforeSend": returns the payload with the
-// query string and fragment removed from url and referrer, so neither the
-// email on /users/confirmation-pending nor a token in a referring URL can
-// reach Umami even if the tracker keeps a referrer's query string.
+// query string and fragment removed from url and referrer, so no token in a
+// URL or a referring URL can reach Umami even if the tracker keeps a
+// referrer's query string. (The confirmation-pending email travels in the
+// session since W3019, never in the URL.)
 export function beforeSend(_type, payload) {
   if (!payload || typeof payload !== "object") return payload
 

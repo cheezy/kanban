@@ -102,7 +102,8 @@ defmodule KanbanWeb.WorkspaceLive.InvitationRegistrationTest do
         })
 
       conn = register(ctx.conn, "New.Person@example.test", token)
-      assert redirected_to(conn) =~ "/users/confirmation-pending"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == "New.Person@example.test"
 
       user = Repo.get_by!(User, email: "New.Person@example.test")
       assert Repo.get!(Invitation, invitation.id).registered_user_id == user.id
@@ -144,7 +145,8 @@ defmodule KanbanWeb.WorkspaceLive.InvitationRegistrationTest do
             {"nothing@example.test", nil}
           ] do
         conn = register(build_conn(), email, value)
-        assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
+        assert redirected_to(conn) == ~p"/users/confirmation-pending"
+        assert get_session(conn, :confirmation_email) == email
       end
 
       refute Repo.get!(Invitation, invitation.id).registered_user_id

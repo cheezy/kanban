@@ -449,6 +449,54 @@ defmodule KanbanWeb.AnalyticsTest do
       assert has_element?(view, "#analytics-signup-event[phx-hook=AnalyticsSignup]")
     end
 
+    # W3019 moved the email from the confirmation-pending URL into the session;
+    # the one-shot :analytics_signup flash still drives both conversions once.
+    test "registration still sends the Umami and Google Ads signup events once",
+         %{conn: conn} do
+      configure()
+      saved_ads = Application.fetch_env(:kanban, :google_ads)
+
+      on_exit(fn ->
+        case saved_ads do
+          {:ok, value} -> Application.put_env(:kanban, :google_ads, value)
+          :error -> Application.delete_env(:kanban, :google_ads)
+        end
+      end)
+
+      Application.put_env(:kanban, :google_ads,
+        tag_id: "AW-123456789",
+        signup_conversion_label: "AbC-12_xyz"
+      )
+
+      :ok = Kanban.FeatureFlags.enable_for_everyone(:google_ads_conversion)
+
+      email = unique_user_email()
+
+      conn =
+        post(conn, ~p"/users/register", %{
+          "user" => %{"email" => email, "password" => valid_user_password()}
+        })
+
+      path = redirected_to(conn)
+      assert path == ~p"/users/confirmation-pending"
+      refute path =~ email
+
+      first = conn |> recycle() |> get(path)
+      doc = document(first)
+      umami = LazyHTML.query(doc, "#analytics-signup-event")
+      ads = LazyHTML.query(doc, "#google-ads-signup-conversion")
+
+      assert Enum.count(umami) == 1
+      assert Enum.count(ads) == 1
+      assert html_response(first, 200) =~ email
+      refute LazyHTML.to_html(umami) =~ "@"
+      refute LazyHTML.to_html(ads) =~ "@"
+
+      reload = first |> recycle() |> get(path) |> document()
+      assert reload |> LazyHTML.query("#analytics-signup-event") |> Enum.count() == 0
+      assert reload |> LazyHTML.query("#google-ads-signup-conversion") |> Enum.count() == 0
+    end
+
     test "no signup element renders when Umami is not configured", %{conn: conn} do
       unconfigure()
       conn = register(conn)

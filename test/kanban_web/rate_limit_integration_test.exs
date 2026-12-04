@@ -112,12 +112,19 @@ defmodule KanbanWeb.RateLimitIntegrationTest do
     test "throttles repeated resends for the same email and stops issuing tokens", %{conn: conn} do
       user = unconfirmed_user_fixture()
 
+      # The email reaches the page in the session (W3019), keyed as before.
+      conn =
+        init_test_session(conn, %{
+          "confirmation_email" => user.email,
+          "confirmation_email_at" => System.system_time(:second)
+        })
+
       for _ <- 1..2 do
-        {:ok, lv, _html} = live(conn, ~p"/users/confirmation-pending?email=#{user.email}")
+        {:ok, lv, _html} = live(conn, ~p"/users/confirmation-pending")
         lv |> element("button", "Resend confirmation email") |> render_click()
       end
 
-      {:ok, lv, _html} = live(conn, ~p"/users/confirmation-pending?email=#{user.email}")
+      {:ok, lv, _html} = live(conn, ~p"/users/confirmation-pending")
       lv |> element("button", "Resend confirmation email") |> render_click()
 
       assert render(lv) =~ "Too many requests"

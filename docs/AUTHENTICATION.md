@@ -45,15 +45,21 @@ A user who never received (or deleted) the confirmation email has three ways
 back to a working resend button — no support intervention needed:
 
 1. **Try to sign in.** A login attempt with the correct password on an
-   unconfirmed account redirects straight to
-   `/users/confirmation-pending?email={email}`, which shows the resend button.
+   unconfirmed account redirects straight to `/users/confirmation-pending`,
+   which shows the resend button for that email. The email travels in the
+   signed session, never in the URL, so no analytics or ad tag on the page
+   can read it from the page address (W3019). The page uses it for thirty
+   minutes after it was set, and not at all once the account is confirmed, so
+   the next person on a shared browser gets the email-entry form instead.
    This is the natural path for a returning user who forgot the account was
    never confirmed.
 2. **Use the login-page link.** The login page has a **Resend confirmation
    email** link below the sign-in button that navigates to
    `/users/confirmation-pending` without requiring a failed sign-in.
-3. **Enter the email directly.** Visiting `/users/confirmation-pending` without
-   an `email` query parameter shows an email-entry form. Submitting an address
+3. **Enter the email directly.** Visiting `/users/confirmation-pending`
+   without an email carried in the session from a sign-up or an unconfirmed
+   log-in shows an email-entry form. The page never reads an email from the
+   URL: a leftover `?email=` query is ignored. Submitting an address
    sends a fresh confirmation link when the account exists and is unconfirmed.
 
 All three paths converge on the same resend mechanism: the response is neutral

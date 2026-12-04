@@ -4,8 +4,9 @@ defmodule KanbanWeb.UserLive.ConfirmationPending do
   # A token or account page: never in search results (W2890).
   on_mount {KanbanWeb.SeoOnMount, :noindex}
   # Loads the Umami tracker (W2897): a finished sign-up lands here, so the
-  # signup event is sent from this page. The query string carrying the email
-  # is excluded from what Umami records (KanbanWeb.Analytics).
+  # signup event is sent from this page. The email it shows arrives in the
+  # signed session, never in the URL (W3019), so no tag on the page can read it
+  # from the page address.
   on_mount {KanbanWeb.AnalyticsOnMount, :track}
 
   import KanbanWeb.AuthFrame
@@ -13,7 +14,14 @@ defmodule KanbanWeb.UserLive.ConfirmationPending do
   alias Kanban.Accounts
   alias Kanban.RateLimit
 
+  # Graphemes, as the registration changeset's validate_length counts them, so
+  # every address registration accepts is shown and accepted here. No byte cap:
+  # the session value is set by the server, and a typed value is bounded by the
+  # LiveView message size.
   @max_email_length 160
+  # A session email older than this is ignored, so on a shared browser the
+  # next person does not see an earlier sign-up's address (W3019).
+  @max_session_email_age 30 * 60
   @email_format ~r/^[^@,;\s]+@[^@,;\s]+$/
 
   @impl true
@@ -119,7 +127,7 @@ defmodule KanbanWeb.UserLive.ConfirmationPending do
   end
 
   @impl true
-  def mount(params, session, socket) do
+  def mount(_params, session, socket) do
     # Set by UserSessionController.register/2 on success only. The flash is
     # not cleared here: the connected mount must see it too, or the hook
     # element would vanish before it mounts. A reconnect gets no flash.
@@ -128,7 +136,10 @@ defmodule KanbanWeb.UserLive.ConfirmationPending do
       |> assign(:client_ip, KanbanWeb.ClientIp.from_session_or_socket(session, socket))
       |> assign(:signup_event, Phoenix.Flash.get(socket.assigns.flash, :analytics_signup) == true)
 
-    case validate_email_param(params) do
+    # The email comes only from the session UserSessionController set on a
+    # registration or an unconfirmed log-in. The URL is never read: a leftover
+    # ?email= query neither shows nor uses its address (W3019).
+    case session_email(session) do
       {:ok, email} ->
         {:ok, assign(socket, email: email)}
 
@@ -189,14 +200,35 @@ defmodule KanbanWeb.UserLive.ConfirmationPending do
     gettext("Too many requests. Please wait a few minutes and try again.")
   end
 
-  defp validate_email_param(%{"email" => email}) do
-    if valid_email?(email), do: {:ok, email}, else: :error
+  # UserSessionController sets both keys. The email is used only while it is
+  # fresh, well formed and its account is still unconfirmed: a confirmed account
+  # gets the resend form rather than "you won't be able to sign in". The session
+  # is this browser's own sign-up, so that difference names no other address.
+  defp session_email(%{"confirmation_email" => email, "confirmation_email_at" => set_at}) do
+    if fresh?(set_at) and valid_email?(email) and not confirmed_account?(email),
+      do: {:ok, email},
+      else: :error
   end
 
-  defp validate_email_param(_params), do: :error
+  defp session_email(_session), do: :error
 
-  defp valid_email?(email) when is_binary(email) and byte_size(email) <= @max_email_length do
-    Regex.match?(@email_format, email)
+  # A minute of slack for clock skew between the node that set it and this one.
+  defp fresh?(set_at) when is_integer(set_at) do
+    age = System.system_time(:second) - set_at
+    age >= -60 and age <= @max_session_email_age
+  end
+
+  defp fresh?(_set_at), do: false
+
+  defp confirmed_account?(email) do
+    case Accounts.get_user_by_email(email) do
+      %{confirmed_at: confirmed_at} when not is_nil(confirmed_at) -> true
+      _ -> false
+    end
+  end
+
+  defp valid_email?(email) when is_binary(email) do
+    String.length(email) <= @max_email_length and Regex.match?(@email_format, email)
   end
 
   defp valid_email?(_email), do: false

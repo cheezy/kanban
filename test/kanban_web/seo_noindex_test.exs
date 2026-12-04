@@ -193,9 +193,13 @@ defmodule KanbanWeb.SeoNoindexTest do
       |> get(~p"/users/two-factor")
       |> assert_noindex()
 
-      assert_noindex(
-        get(build_conn(), ~p"/users/confirmation-pending?email=someone@example.test")
-      )
+      build_conn()
+      |> init_test_session(%{
+        "confirmation_email" => "someone@example.test",
+        "confirmation_email_at" => System.system_time(:second)
+      })
+      |> get(~p"/users/confirmation-pending")
+      |> assert_noindex()
 
       assert_noindex(get(build_conn(), ~p"/users/forgot-password"))
 

@@ -95,7 +95,8 @@ defmodule KanbanWeb.UserLive.RegistrationTest do
       conn = submit_form(form, conn)
 
       refute get_session(conn, :user_token)
-      assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == email
 
       # Follow the redirect to the pending page and verify the copy
       {:ok, _lv, html} = live(conn, redirected_to(conn))

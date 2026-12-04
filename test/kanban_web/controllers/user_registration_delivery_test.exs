@@ -16,7 +16,8 @@ defmodule KanbanWeb.UserRegistrationDeliveryTest do
           "user" => %{"email" => email, "password" => valid_user_password()}
         })
 
-      assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
+      assert redirected_to(conn) == ~p"/users/confirmation-pending"
+      assert get_session(conn, :confirmation_email) == email
       assert_email_sent(subject: "Confirm your Stride account", to: [{"", email}])
     end
   end
@@ -43,7 +44,8 @@ defmodule KanbanWeb.UserRegistrationDeliveryTest do
               "user" => %{"email" => email, "password" => valid_user_password()}
             })
 
-          assert redirected_to(conn) == ~p"/users/confirmation-pending?email=#{email}"
+          assert redirected_to(conn) == ~p"/users/confirmation-pending"
+          assert get_session(conn, :confirmation_email) == email
           refute Phoenix.Flash.get(conn.assigns.flash, :error)
         end)
 
