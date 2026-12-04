@@ -142,6 +142,25 @@ conversion hits as fetch, beacon or image requests. Regional Google domains
 such as `google.ca` are not listed. If the staging check shows a CSP violation
 for either one, add the exact origin to `csp_sources/0` rather than a wildcard.
 
+### The Meta Pixel widening
+
+The Meta Pixel (`KanbanWeb.MetaPixel`, W3021) is widened by the same plug, on
+the same five routes, only when `KanbanWeb.MetaPixel.enabled?/1` is true for
+the visitor. `script-src` adds `https://connect.facebook.net`, and
+`connect-src` and `img-src` add `https://www.facebook.com`, from
+`KanbanWeb.MetaPixel.csp_sources/0`. No `frame-src` is added, because the
+pixel's noscript and iframe variants are never used, and `script-src` stays
+nonce-based.
+
+`put_policy/2` replaces the header, so `KanbanWeb.Plugs.PutGoogleAds` calls it
+once, with the sources of every enabled vendor merged per directive by
+`CspNonce.merge_sources/1` (a plain `++` would repeat `:script_src`, and the
+policy reads only the first). With Google Ads alone the header is exactly what
+it was before the Meta Pixel; with the Meta Pixel alone it carries only Meta's
+origins; with both, one header lists Google's origins and then Meta's; with
+neither, no route's policy changes. The plug assigns `:google_ads` and
+`:meta_pixel` per vendor.
+
 LiveView sends the header only with the first HTTP response, so live
 navigation keeps the first page's policy. From `/resources` to
 `/resources/:id` the widened policy stays. From `/users/log-in` to
@@ -303,7 +322,10 @@ pages of a live_session that holds a landing page render the prompt too:
 `/resources/:id` (with `/resources`), and `/users/log-in` and the token pages
 (with `/users/register`). They pipe through `:put_google_ads_prompt`
 (`KanbanWeb.Plugs.PutGoogleAdsPrompt`), which assigns `:google_ads_prompt`
-but neither widens the CSP nor assigns `:google_ads`. There the prompt stays
+but neither widens the CSP nor assigns `:google_ads`. When the Meta Pixel is
+enabled it assigns `:meta_pixel_prompt` as well, for the Meta Pixel's prompt
+that a later task renders; each assign follows its own vendor, so the Meta
+Pixel alone never renders the Google prompt. There the prompt stays
 hidden until a live navigation reaches a landing page, so a visitor who
 arrives on an article and then opens `/resources` is still asked.
 

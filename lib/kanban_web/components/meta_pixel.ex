@@ -13,12 +13,14 @@ defmodule KanbanWeb.MetaPixel do
   there is no conversion label to configure. The Conversions API (server-side
   events) is out of scope, and no Meta access token is read.
 
-  Nothing renders the pixel yet: the Content Security Policy, the consent
-  prompt and the tag itself come in later tasks. When they do, the pixel may
-  load only on the home page (`/`), `/pricing`, the `/resources` index and the
-  sign-up pages `/users/register` and `/users/confirmation-pending` (where the
-  conversion fires). `/resources/:id`, `/product`, `/about`, `/demo`, `/blog`,
-  `/users/log-in`, token, board, account and admin pages never load Meta code.
+  Nothing renders the pixel yet. When it is on, `KanbanWeb.Plugs.PutGoogleAds`
+  widens the Content Security Policy with `csp_sources/0` (W3021); the consent
+  prompt and the tag itself come in later tasks. The pixel may load only on the
+  home page (`/`), `/pricing`, the `/resources` index and the sign-up pages
+  `/users/register` and `/users/confirmation-pending` (where the conversion
+  fires), the five routes that plug runs on. `/resources/:id`, `/product`,
+  `/about`, `/demo`, `/blog`, `/users/log-in`, token, board, account and admin
+  pages never load Meta code.
   """
 
   alias Kanban.Accounts.Scope
@@ -62,4 +64,19 @@ defmodule KanbanWeb.MetaPixel do
   @spec enabled?(Scope.t() | nil) :: boolean()
   def enabled?(scope),
     do: config() != nil and FeatureFlags.enabled?(scope, :meta_pixel_conversion)
+
+  # The origins fbevents.js loads from and sends hits to (W3021). Exact https
+  # origins, never a wildcard. frame-src is left out: the pixel sends its hits
+  # as fetch, beacon or image requests, and the noscript and iframe variants
+  # are never used.
+  @script_origins ["https://connect.facebook.net"]
+  @hit_origins ["https://www.facebook.com"]
+
+  @doc """
+  The Content Security Policy sources the Meta Pixel needs, as options for
+  `KanbanWeb.Plugs.CspNonce.put_policy/2`.
+  """
+  @spec csp_sources() :: keyword([String.t()])
+  def csp_sources,
+    do: [script_src: @script_origins, connect_src: @hit_origins, img_src: @hit_origins]
 end

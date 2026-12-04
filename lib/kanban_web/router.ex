@@ -74,17 +74,20 @@ defmodule KanbanWeb.Router do
   end
 
   # Widens the CSP for the Google Ads tag (W2945) when
-  # KanbanWeb.GoogleAds.enabled?/1. Only the landing pages pipe through it:
-  # /, /pricing, /resources (the index only), /users/register and
-  # /users/confirmation-pending, each in a nested scope. Never added to
-  # :browser or to a whole scope, so no other page can load Google code.
+  # KanbanWeb.GoogleAds.enabled?/1 and for the Meta Pixel (W3021) when
+  # KanbanWeb.MetaPixel.enabled?/1, in one merged header. Only the landing
+  # pages pipe through it: /, /pricing, /resources (the index only),
+  # /users/register and /users/confirmation-pending, each in a nested scope.
+  # Never added to :browser or to a whole scope, so no other page can load
+  # Google or Meta code.
   pipeline :put_google_ads do
     plug KanbanWeb.Plugs.PutGoogleAds
   end
 
-  # Renders the hidden Google Ads consent prompt (W2946), without widening
-  # the CSP, on the other pages of a live_session that holds a landing page,
-  # so a live navigation from one of them to a landing page still finds it.
+  # Marks the other pages of a live_session that holds a landing page for
+  # each enabled vendor's hidden consent prompt (Google Ads W2946, Meta Pixel
+  # W3021), without widening the CSP, so a live navigation from one of them
+  # to a landing page still finds it.
   pipeline :put_google_ads_prompt do
     plug KanbanWeb.Plugs.PutGoogleAdsPrompt
   end

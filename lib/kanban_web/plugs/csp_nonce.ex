@@ -48,6 +48,24 @@ defmodule KanbanWeb.Plugs.CspNonce do
     put_resp_header(conn, "content-security-policy", policy(nonce, opts))
   end
 
+  @doc """
+  Merges several sources' option lists, such as each ad vendor's
+  `csp_sources/0`, into one list for `put_policy/2`, joining each key's
+  origins in the order given.
+
+  A plain `++` is not enough: it repeats a key such as `:script_src`, and
+  `policy/2` reads only the first one, so a second vendor's origins would be
+  silently dropped. One list comes back unchanged, and an empty list of lists
+  gives `[]`. Origins are not checked here; `put_policy/2` still raises on
+  anything that is not an exact https origin.
+  """
+  @spec merge_sources([keyword([String.t()])]) :: keyword([String.t()])
+  def merge_sources(source_lists) when is_list(source_lists) do
+    Enum.reduce(source_lists, [], fn sources, merged ->
+      Keyword.merge(merged, sources, fn _key, first, second -> first ++ second end)
+    end)
+  end
+
   # Returns a freshly-generated URL-safe Base64 nonce. Exposed for testing;
   # not part of the runtime API.
   @doc false

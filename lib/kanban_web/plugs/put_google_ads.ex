@@ -1,11 +1,17 @@
 defmodule KanbanWeb.Plugs.PutGoogleAds do
   @moduledoc """
-  Opts a landing page in to the Google Ads tag (W2945).
+  Opts a landing page in to the ad vendors' tags: Google Ads (W2945) and the
+  Meta Pixel (W3021). The name predates the Meta Pixel and is kept so the
+  router's `:put_google_ads` pipeline and its tests stay as they are.
 
-  When `KanbanWeb.GoogleAds.enabled?/1` is true for the visitor's scope, it
-  assigns `google_ads: true` and widens the Content Security Policy with
-  `KanbanWeb.GoogleAds.csp_sources/0` through
-  `KanbanWeb.Plugs.CspNonce.put_policy/2`. Otherwise it leaves the conn alone.
+  For each vendor that is on for the visitor's scope
+  (`KanbanWeb.GoogleAds.enabled?/1`, `KanbanWeb.MetaPixel.enabled?/1`), it
+  assigns `google_ads: true` or `meta_pixel: true`, and it widens the Content
+  Security Policy with the merged `csp_sources/0` of every enabled vendor in
+  one `KanbanWeb.Plugs.CspNonce.put_policy/2` call. `put_policy/2` replaces
+  the header, so a second call, or a second plug calling it, would drop the
+  first vendor's origins. With Google Ads alone the header is exactly what it
+  was before the Meta Pixel; with neither vendor on the conn is left alone.
 
   The router pipes only `/`, `/pricing`, `/resources` (the index, not
   `/resources/:id`), `/users/register` and `/users/confirmation-pending`
@@ -16,7 +22,7 @@ defmodule KanbanWeb.Plugs.PutGoogleAds do
   LiveView sends the policy only with the first HTTP response. Live navigation
   keeps that page's header: from `/resources` to `/resources/:id` the widened
   policy stays, and from `/users/log-in` to `/users/register` the default one
-  does. The tag must therefore not send hits after a live navigation away from
+  does. A tag must therefore not send hits after a live navigation away from
   a landing page, and cannot rely on loading after one.
   """
 
@@ -25,19 +31,31 @@ defmodule KanbanWeb.Plugs.PutGoogleAds do
   import Plug.Conn
 
   alias KanbanWeb.GoogleAds
+  alias KanbanWeb.MetaPixel
   alias KanbanWeb.Plugs.CspNonce
+
+  # Google first, so a Google-only header lists its origins exactly as before.
+  @vendors [google_ads: GoogleAds, meta_pixel: MetaPixel]
 
   @impl Plug
   def init(opts), do: opts
 
   @impl Plug
   def call(conn, _opts) do
-    if GoogleAds.enabled?(conn.assigns[:current_scope]) do
-      conn
-      |> assign(:google_ads, true)
-      |> CspNonce.put_policy(GoogleAds.csp_sources())
-    else
-      conn
+    case enabled_vendors(conn.assigns[:current_scope]) do
+      [] -> conn
+      vendors -> widen(conn, vendors)
     end
+  end
+
+  defp enabled_vendors(scope),
+    do: Enum.filter(@vendors, fn {_assign, vendor} -> vendor.enabled?(scope) end)
+
+  defp widen(conn, vendors) do
+    sources = vendors |> Enum.map(fn {_assign, vendor} -> vendor.csp_sources() end)
+
+    vendors
+    |> Enum.reduce(conn, fn {assign, _vendor}, conn -> assign(conn, assign, true) end)
+    |> CspNonce.put_policy(CspNonce.merge_sources(sources))
   end
 end

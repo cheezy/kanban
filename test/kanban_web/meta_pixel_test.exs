@@ -135,4 +135,29 @@ defmodule KanbanWeb.MetaPixelTest do
     refute GoogleAds.enabled?(nil)
     assert MetaPixel.enabled?(nil)
   end
+
+  test "meta pixel csp_sources lists exact https origins" do
+    sources = MetaPixel.csp_sources()
+
+    assert sources == [
+             script_src: ["https://connect.facebook.net"],
+             connect_src: ["https://www.facebook.com"],
+             img_src: ["https://www.facebook.com"]
+           ]
+
+    for {_key, origins} <- sources, origin <- origins do
+      assert origin =~ ~r/\Ahttps:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+\z/
+      refute origin =~ "*"
+    end
+
+    refute Keyword.has_key?(sources, :frame_src)
+
+    [script_src] =
+      KanbanWeb.Plugs.CspNonce.policy("n", sources)
+      |> String.split(";")
+      |> Enum.filter(&String.contains?(&1, "script-src"))
+
+    refute script_src =~ "unsafe-inline"
+    refute script_src =~ "unsafe-eval"
+  end
 end

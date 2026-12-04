@@ -5,6 +5,7 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
   import Plug.Test
 
   alias KanbanWeb.GoogleAds
+  alias KanbanWeb.MetaPixel
   alias KanbanWeb.Plugs.CspNonce
 
   describe "generate_nonce/0" do
@@ -299,6 +300,60 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
 
       assert policy == CspNonce.policy(nonce, GoogleAds.csp_sources())
       assert directives(policy)["script-src"] |> Enum.take(2) == ["'self'", "'nonce-#{nonce}'"]
+    end
+  end
+
+  describe "merge_sources/1 (W3021)" do
+    test "one list comes back unchanged" do
+      assert CspNonce.merge_sources([GoogleAds.csp_sources()]) == GoogleAds.csp_sources()
+    end
+
+    test "an empty list gives no sources and the default policy" do
+      assert CspNonce.merge_sources([]) == []
+      assert CspNonce.policy("n", CspNonce.merge_sources([])) == CspNonce.policy("n")
+    end
+
+    test "joins each key's origins in order, with no repeated key" do
+      merged = CspNonce.merge_sources([GoogleAds.csp_sources(), MetaPixel.csp_sources()])
+
+      assert Keyword.keys(merged) |> Enum.sort() == [:connect_src, :img_src, :script_src]
+
+      assert merged[:script_src] == [
+               "https://www.googletagmanager.com",
+               "https://connect.facebook.net"
+             ]
+
+      assert List.last(merged[:connect_src]) == "https://www.facebook.com"
+      assert List.last(merged[:img_src]) == "https://www.facebook.com"
+    end
+
+    test "pins the merged policy's exact origins" do
+      merged = CspNonce.merge_sources([GoogleAds.csp_sources(), MetaPixel.csp_sources()])
+
+      google_hits =
+        "https://www.google.com https://googleads.g.doubleclick.net " <>
+          "https://www.googleadservices.com https://www.googletagmanager.com"
+
+      assert CspNonce.policy("n", [analytics: false] ++ merged) ==
+               "default-src 'self'; " <>
+                 "script-src 'self' 'nonce-n' https://www.googletagmanager.com https://connect.facebook.net; " <>
+                 "connect-src 'self' #{google_hits} https://www.facebook.com; " <>
+                 "img-src 'self' data: blob: #{google_hits} https://www.facebook.com; " <>
+                 "style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'self'; " <>
+                 "form-action 'self'; object-src 'none'; frame-ancestors 'self'"
+    end
+
+    test "a plain ++ would drop the second vendor's origins, which merge_sources keeps" do
+      naive = CspNonce.policy("n", GoogleAds.csp_sources() ++ MetaPixel.csp_sources())
+
+      merged =
+        CspNonce.policy(
+          "n",
+          CspNonce.merge_sources([GoogleAds.csp_sources(), MetaPixel.csp_sources()])
+        )
+
+      refute naive =~ "facebook"
+      assert merged =~ "https://connect.facebook.net"
     end
   end
 

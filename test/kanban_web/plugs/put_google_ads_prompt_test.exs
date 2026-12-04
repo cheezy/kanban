@@ -1,20 +1,23 @@
 defmodule KanbanWeb.Plugs.PutGoogleAdsPromptTest do
   @moduledoc """
-  The prompt-only opt-in (W2946): the non-landing pages of a live_session
-  that holds a landing page render the hidden consent prompt, never with a
-  widened CSP.
+  The prompt-only opt-in (W2946, W3021): the non-landing pages of a
+  live_session that holds a landing page are marked for each enabled ad
+  vendor's hidden consent prompt, never with a widened CSP.
 
-  Google Ads is configured with fake values through the application
+  Google Ads and the Meta Pixel are configured with fake values through the application
   environment, so the module is not async; every test restores the
   environment it found.
   """
   use KanbanWeb.ConnCase, async: false
 
   alias Kanban.FeatureFlags
+  alias KanbanWeb.GoogleAdsConsent
   alias KanbanWeb.Plugs.PutGoogleAdsPrompt
 
   @flag :google_ads_conversion
   @config [tag_id: "AW-123456789", signup_conversion_label: "AbC-12_xyz"]
+  @meta_flag :meta_pixel_conversion
+  @meta_config [pixel_id: "1234567890"]
   @prompt_routes [
     "/invitations/:token",
     "/resources/:id",
@@ -26,17 +29,39 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsPromptTest do
   ]
 
   setup do
-    saved = Application.fetch_env(:kanban, :google_ads)
+    for key <- [:google_ads, :meta_pixel] do
+      saved = Application.fetch_env(:kanban, key)
 
-    on_exit(fn ->
-      case saved do
-        {:ok, value} -> Application.put_env(:kanban, :google_ads, value)
-        :error -> Application.delete_env(:kanban, :google_ads)
-      end
-    end)
+      on_exit(fn ->
+        case saved do
+          {:ok, value} -> Application.put_env(:kanban, key, value)
+          :error -> Application.delete_env(:kanban, key)
+        end
+      end)
 
-    Application.delete_env(:kanban, :google_ads)
+      Application.delete_env(:kanban, key)
+    end
+
     :ok
+  end
+
+  defp enable_google do
+    Application.put_env(:kanban, :google_ads, @config)
+    :ok = FeatureFlags.enable_for_everyone(@flag)
+  end
+
+  defp enable_meta do
+    Application.put_env(:kanban, :meta_pixel, @meta_config)
+    :ok = FeatureFlags.enable_for_everyone(@meta_flag)
+  end
+
+  defp with_csp(conn),
+    do: Plug.Conn.put_resp_header(conn, "content-security-policy", "default-src 'self'")
+
+  defp assert_untouched(result) do
+    refute Map.has_key?(result.assigns, :google_ads)
+    refute Map.has_key?(result.assigns, :meta_pixel)
+    assert Plug.Conn.get_resp_header(result, "content-security-policy") == ["default-src 'self'"]
   end
 
   defp call(conn), do: PutGoogleAdsPrompt.call(conn, PutGoogleAdsPrompt.init([]))
@@ -73,6 +98,43 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsPromptTest do
       :ok = FeatureFlags.enable_for_everyone(@flag)
 
       refute Map.has_key?(call(conn).assigns, :google_ads_prompt)
+    end
+
+    test "prompt plug sets the prompt assign for either vendor", %{conn: conn} do
+      enable_google()
+      result = conn |> with_csp() |> call()
+
+      assert result.assigns[:google_ads_prompt] == true
+      refute Map.has_key?(result.assigns, :meta_pixel_prompt)
+      assert_untouched(result)
+
+      :ok = FeatureFlags.disable_for_everyone(@flag)
+      enable_meta()
+      result = conn |> with_csp() |> call()
+
+      assert result.assigns[:meta_pixel_prompt] == true
+      refute Map.has_key?(result.assigns, :google_ads_prompt)
+      refute GoogleAdsConsent.render_prompt?(result.assigns)
+      assert_untouched(result)
+
+      :ok = FeatureFlags.enable_for_everyone(@flag)
+      result = conn |> with_csp() |> call()
+
+      assert result.assigns[:google_ads_prompt] == true
+      assert result.assigns[:meta_pixel_prompt] == true
+      assert_untouched(result)
+    end
+
+    test "with neither vendor enabled, no prompt assign", %{conn: conn} do
+      Application.put_env(:kanban, :google_ads, @config)
+      Application.put_env(:kanban, :meta_pixel, @meta_config)
+      :ok = FeatureFlags.disable_for_everyone(@flag)
+      :ok = FeatureFlags.disable_for_everyone(@meta_flag)
+      result = conn |> with_csp() |> call()
+
+      refute Map.has_key?(result.assigns, :google_ads_prompt)
+      refute Map.has_key?(result.assigns, :meta_pixel_prompt)
+      assert_untouched(result)
     end
   end
 

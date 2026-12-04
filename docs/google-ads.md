@@ -105,6 +105,12 @@ wildcard, no `frame-src` and no regional Google domain such as `google.ca` is
 added. If the staging check shows a CSP violation for another Google origin,
 add that exact origin to `csp_sources/0`.
 
+When the Meta Pixel is enabled too, the same plug adds its origins
+(`KanbanWeb.MetaPixel.csp_sources/0`) to the same header in one
+`put_policy/2` call, after Google's. The rows above are unchanged, and with
+Google Ads alone the header is exactly as before. See
+[The Meta Pixel widening](analytics.md#the-meta-pixel-widening).
+
 ## Consent
 
 Nothing loads from Google until the visitor accepts. The prompt
