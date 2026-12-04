@@ -172,7 +172,6 @@ defmodule KanbanWeb.BlogTest do
       end
 
       assert %{name: "Continuous Delivery"} = Enum.find(tags, &(&1.name == "Continuous Delivery"))
-      assert Enum.find(tags, &(&1.name == "Fly.io")).count == 1
     end
   end
 

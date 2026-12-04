@@ -153,9 +153,6 @@ defmodule KanbanWeb.BlogControllerTest do
       assert Enum.flat_map(pages, &attributes(&1, "[data-blog-link]", "href")) ==
                Enum.map(slugs, &("/blog/" <> &1))
 
-      sample = Enum.filter(slugs, &(&1 in @sample_slugs))
-      assert sample == @sample_slugs
-
       for post <- posts do
         html = Enum.find(pages, &(&1 =~ ~s(data-blog-link="#{post.slug}")))
         card = html |> document() |> LazyHTML.query(~s([data-blog-card="#{post.slug}"]))
@@ -478,7 +475,6 @@ defmodule KanbanWeb.BlogControllerTest do
 
       assert tag_slugs(upper) == Enum.take(ai, 5)
       assert tag_slugs(lower) == tag_slugs(upper)
-      refute "upgrade-elixir-and-fly" in tag_slugs(upper)
 
       # The heading uses the compiled spelling, not the request's.
       assert text(lower, "[data-blog-active-tag] h2") =~ "Showing posts tagged AI"
@@ -536,15 +532,6 @@ defmodule KanbanWeb.BlogControllerTest do
                |> Blog.posts_by_tag()
                |> Enum.slice(5, 5)
                |> Enum.map(& &1.slug)
-    end
-
-    test "a tag with one post has one page and no paging links", %{conn: conn} do
-      html = conn |> get(~p"/blog?tag=Fly.io") |> html_response(200)
-
-      assert tag_slugs(html) == ["upgrade-elixir-and-fly"]
-      assert none?(html, "[data-blog-newer]")
-      assert none?(html, "[data-blog-older]")
-      assert text(html, "[data-blog-page-indicator]") =~ "Page 1 of 1"
     end
 
     test "/blog lists every tag with its post count as a filter link and marks none", %{

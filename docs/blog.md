@@ -279,15 +279,9 @@ a post shows exists in `priv/static/images/blog/`. The controller test loads
 every post page and checks every card across the index's pages, which it
 counts from the number of posts.
 
-Some things are still pinned, so a post or an author that changes them fails
-`mix precommit` until you update them in the same change:
+Only the authors are still pinned, so a new author fails `mix precommit` until
+you update the tests in the same change:
 
-- The `tags/0` test expects `Fly.io` to be on exactly one post, and the tag
-  filter tests expect it on `upgrade-elixir-and-fly` alone. Update them if a
-  new post is tagged `Fly.io`.
-- `@sample_slugs` in `test/kanban_web/controllers/blog_controller_test.exs`
-  must stay in index order, so a new post that lands between its entries, or
-  a new newest post, means updating it.
 - A new author means updating the `Authors.all()` ids assertion in
   `test/kanban_web/blog_test.exs`, which pins them to exactly `["cheezy"]`,
   and the author-page tests in

@@ -65,8 +65,7 @@ defmodule Kanban.BlogDocsTest do
 
   # Each value the blog tests still pin, and the file that pins it.
   @pinned [
-    {"Authors.all()", "test/kanban_web/blog_test.exs"},
-    {"@sample_slugs", "test/kanban_web/controllers/blog_controller_test.exs"}
+    {"Authors.all()", "test/kanban_web/blog_test.exs"}
   ]
 
   test "Updating the tests names every value the blog tests still pin (W2954)" do
