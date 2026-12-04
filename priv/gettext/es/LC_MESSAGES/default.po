@@ -17630,3 +17630,13 @@ msgstr "Espera mientras nos volvemos a conectar"
 #, elixir-autogen, elixir-format
 msgid "Continue in the Stride app"
 msgstr "Continúa en la app de Stride"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Loads the Meta Pixel, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs META_PIXEL_ID to be set."
+msgstr "Carga el píxel de Meta, tras el consentimiento, en las páginas de inicio, precios, recursos y registro, e informa de los registros como conversiones. Requiere que META_PIXEL_ID esté definida."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Meta Pixel conversion tracking"
+msgstr "Seguimiento de conversiones del píxel de Meta"

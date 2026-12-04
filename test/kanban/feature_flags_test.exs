@@ -23,13 +23,28 @@ defmodule Kanban.FeatureFlagsTest do
 
   defp on_for?(user), do: user |> Scope.for_user() |> FeatureFlags.enabled?(@flag)
 
-  test "flags/0 registers :mobile_app_preview and :google_ads_conversion, all off by default" do
-    assert FeatureFlags.flags() == [:mobile_app_preview, :google_ads_conversion]
+  test "flags/0 registers :mobile_app_preview, :google_ads_conversion and :meta_pixel_conversion, all off by default" do
+    assert FeatureFlags.flags() == [
+             :mobile_app_preview,
+             :google_ads_conversion,
+             :meta_pixel_conversion
+           ]
 
     assert FeatureFlags.state(@flag) == :off
     refute FeatureFlags.enabled?(nil, @flag)
     assert FeatureFlags.state(:google_ads_conversion) == :off
     refute FeatureFlags.enabled?(nil, :google_ads_conversion)
+  end
+
+  test "feature flag registry lists :meta_pixel_conversion" do
+    assert :meta_pixel_conversion in FeatureFlags.flags()
+    assert FeatureFlags.state(:meta_pixel_conversion) == :off
+    refute FeatureFlags.enabled?(nil, :meta_pixel_conversion)
+    refute FeatureFlags.enabled?(user_scope_fixture(), :meta_pixel_conversion)
+
+    # The Meta flag is its own toggle: turning Google Ads on leaves it off.
+    assert FeatureFlags.enable_for_everyone(:google_ads_conversion) == :ok
+    refute FeatureFlags.enabled?(nil, :meta_pixel_conversion)
   end
 
   test "enabled?/2 is false for a user when the flag has no gates" do

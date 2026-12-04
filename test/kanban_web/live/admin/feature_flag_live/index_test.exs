@@ -22,6 +22,8 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Mobile app preview",
     "Google Ads conversion tracking",
     "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set.",
+    "Meta Pixel conversion tracking",
+    "Loads the Meta Pixel, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs META_PIXEL_ID to be set.",
     "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes.",
     "Off",
     "On for everyone",
@@ -152,6 +154,32 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
              )
 
       assert has_element?(view, "#flag-google_ads_conversion-state", "Off")
+    end
+
+    test "admin flag page lists the Meta flag with its translated label", %{conn: conn} do
+      label = "Meta Pixel conversion tracking"
+      {:ok, view, _html} = live(conn, @path)
+
+      assert has_element?(view, "#flag-meta_pixel_conversion h2", label)
+
+      assert has_element?(
+               view,
+               "#flag-meta_pixel_conversion p",
+               "Loads the Meta Pixel, after consent, on the home, pricing, resources and sign-up pages"
+             )
+
+      assert has_element?(view, "#flag-meta_pixel_conversion-state", "Off")
+
+      de_conn = Plug.Test.init_test_session(conn, %{"locale" => "de"})
+      {:ok, de_view, _html} = live(de_conn, @path)
+
+      translated =
+        Gettext.with_locale(KanbanWeb.Gettext, "de", fn ->
+          Gettext.gettext(KanbanWeb.Gettext, label)
+        end)
+
+      refute translated == label
+      assert has_element?(de_view, "#flag-meta_pixel_conversion h2", translated)
     end
 
     test "a flag with no gates shows the translated empty state", %{conn: conn} do

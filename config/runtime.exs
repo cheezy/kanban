@@ -358,6 +358,37 @@ end
 # End of the Google Ads block (test/kanban_web/google_ads_runtime_config_test.exs
 # cuts out and runs everything from its first comment line to this one)
 
+# Meta Pixel conversion (W3020): KanbanWeb.MetaPixel reads this, and the
+# pixel is on only when META_PIXEL_ID is set AND the :meta_pixel_conversion
+# feature flag is on. Nothing renders the pixel yet. The id is public (it is
+# printed in the HTML of the pages that load the pixel):
+#
+#   META_PIXEL_ID  the Meta Pixel id, 10 to 20 digits
+#
+# The sign-up conversion is Meta's standard CompleteRegistration event, so
+# there is no label to set, and no server-side Meta setting is read here.
+#
+# This runs in every environment. Unset, the Meta Pixel is off. The value is
+# trimmed, and a blank one counts as unset. A value that is not 10 to 20
+# digits stops the boot. The error names the variable and never prints its
+# value.
+case "META_PIXEL_ID" |> System.get_env("") |> String.trim() do
+  "" ->
+    :ok
+
+  meta_pixel_id ->
+    # The id is spliced into a data attribute and a script URL, so only
+    # digits may pass: no quote, angle bracket, whitespace or script text.
+    if !Regex.match?(~r/\A[0-9]{10,20}\z/, meta_pixel_id) do
+      raise "META_PIXEL_ID must be 10 to 20 digits. Its value is not shown here."
+    end
+
+    config :kanban, :meta_pixel, pixel_id: meta_pixel_id
+end
+
+# End of the Meta Pixel block (test/kanban_web/meta_pixel_runtime_config_test.exs
+# cuts out and runs everything from its first comment line to this one)
+
 # Slack community (W2973): the shareable invite link for the Stride
 # community's Slack workspace. KanbanWeb.SlackCommunity reads it, and the
 # confirmation page shows it whenever it is an https slack.com link. It
