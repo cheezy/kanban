@@ -774,55 +774,53 @@ defmodule KanbanWeb.MarketingComponentsTest do
     end
   end
 
-  describe "the footer Blog link (W2895, W3017)" do
-    defp footer_html do
-      assigns = %{}
+  describe "the nav Blog link (W2895, W3017)" do
+    defp nav_html(current_scope) do
+      assigns = %{current_scope: current_scope}
 
       rendered_to_string(~H"""
-      <KanbanWeb.MarketingClosing.marketing_footer />
+      <MarketingComponents.marketing_nav current_scope={@current_scope} />
       """)
     end
 
     defp blog_links(html) do
       html
       |> LazyHTML.from_fragment()
-      |> LazyHTML.query("footer a")
-      |> Enum.filter(&(&1 |> LazyHTML.text() |> String.trim() == "Blog"))
+      |> LazyHTML.query(~s|a[href="/blog"]|)
     end
 
-    test "the desktop nav and the mobile menu render no Blog link; it lives in the footer" do
-      assigns = %{current_scope: nil}
+    test "the desktop nav and the mobile menu each render one Blog link to /blog in the same tab" do
+      links = nav_html(nil) |> blog_links()
+
+      assert Enum.count(links) == 2
+      assert Enum.all?(links, &(&1 |> LazyHTML.text() |> String.trim() == "Blog"))
+      assert LazyHTML.attribute(links, "target") == []
+    end
+
+    test "the footer renders no Blog link" do
+      assigns = %{}
 
       html =
         rendered_to_string(~H"""
-        <MarketingComponents.marketing_nav current_scope={@current_scope} />
+        <KanbanWeb.MarketingClosing.marketing_footer />
         """)
 
-      assert href_count(html, "/blog") == 0
+      assert html |> blog_links() |> Enum.count() == 0
       refute html =~ "Blog"
     end
 
-    test "the footer Blog link goes to /blog for a signed-out visitor" do
-      html = footer_html()
-
-      assert [link] = blog_links(html)
-      assert LazyHTML.attribute(link, "href") == ["/blog"]
-      assert LazyHTML.attribute(link, "target") == []
-      refute html =~ "cheezyworld.ca"
-    end
-
-    test "the footer Blog link goes to /blog for a signed-in user", %{conn: conn} do
-      footer_blog_links = fn conn ->
-        conn
-        |> get(~p"/privacy")
-        |> html_response(200)
-        |> LazyHTML.from_document()
-        |> LazyHTML.query(~s|footer a[href="/blog"]|)
-      end
-
+    test "the nav Blog link goes to /blog for a signed-in user and a signed-out visitor", %{
+      conn: conn
+    } do
       for conn <- [log_in_user(conn, Kanban.AccountsFixtures.user_fixture()), build_conn()] do
-        links = footer_blog_links.(conn)
-        assert Enum.count(links) == 1
+        links =
+          conn
+          |> get(~p"/privacy")
+          |> html_response(200)
+          |> LazyHTML.from_document()
+          |> LazyHTML.query(~s|nav a[href="/blog"]|)
+
+        refute Enum.empty?(links)
         assert LazyHTML.attribute(links, "target") == []
       end
     end
@@ -831,12 +829,10 @@ defmodule KanbanWeb.MarketingComponentsTest do
       Gettext.put_locale(KanbanWeb.Gettext, "ja")
       on_exit(fn -> Gettext.put_locale(KanbanWeb.Gettext, "en") end)
 
-      links =
-        footer_html()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query(~s|footer a[href="/blog"]|)
+      texts =
+        nil |> nav_html() |> blog_links() |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
 
-      assert links |> LazyHTML.text() |> String.trim() == "ブログ"
+      assert texts == ["ブログ", "ブログ"]
     end
 
     test "docs/blog/README.md says the folder is a drafting area and the blog is public" do
@@ -880,7 +876,7 @@ defmodule KanbanWeb.MarketingComponentsTest do
       refute html =~ ~s|> Status <|
     end
 
-    test "opens the Integrations and GitHub links in a new tab and Blog in the same tab" do
+    test "opens the Integrations and GitHub links in a new tab" do
       assigns = %{}
 
       html =
@@ -889,8 +885,6 @@ defmodule KanbanWeb.MarketingComponentsTest do
         """)
 
       assert html =~ ~s|href="/integrations" target="_blank" rel="noopener"|
-      assert html =~ ~s|href="/blog"|
-      refute html =~ ~s|href="/blog" target="_blank"|
 
       assert html =~
                ~s|href="#{KanbanWeb.MarketingClosing.github_url()}" target="_blank" rel="noopener noreferrer"|

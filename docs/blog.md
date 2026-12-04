@@ -295,7 +295,7 @@ every visitor as soon as it is deployed. To see a post before that:
 
 1. Add the post with `draft: false` on your own branch.
 2. Run the app locally with `mix phx.server`.
-3. Open `/blog` or `/blog/<slug>`, or follow the **Blog** link in the footer
+3. Open `/blog` or `/blog/<slug>`, or follow the **Blog** link in the top navigation
    of any marketing page.
 
 Keep it out of `main` until it is ready, or commit it with `draft: true`,

@@ -87,7 +87,7 @@ defmodule KanbanWeb.MarketingClosing do
   @doc """
   Renders the landing-page footer: logo + wordmark + domain + copyright on
   the left, right-aligned links on the right: Integrations, Docs, Privacy,
-  Security, Blog and GitHub.
+  Security and GitHub.
 
   Based on lines ~374-391 of `landing.jsx`, whose links are Privacy,
   Security, Status and GitHub. It departs from the design in these ways:
@@ -98,17 +98,12 @@ defmodule KanbanWeb.MarketingClosing do
     * It does not link the `/compare` comparison pages (W2901) while their
       content is under review. The pages are still served and listed in the
       sitemap.
-    * The Blog link sits between Security and GitHub; the design does not
-      have it and W2895 added it.
     * There is no Status link (the design's line ~390), as there is no
       status page.
     * The logo is the `abstract-s-motion.svg` image, not the design's
       orange-to-violet "S" tile.
     * Below `md` it stacks into a column and the links wrap; the design is
       one desktop row.
-
-  The Blog link goes to the blog served at `/blog` in the same tab, like the
-  legal links, for every visitor, signed in or not.
 
   ## Examples
 
@@ -159,12 +154,6 @@ defmodule KanbanWeb.MarketingClosing do
           class="hover:opacity-70 transition-opacity focus-visible:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {gettext("Security")}
-        </.link>
-        <.link
-          href={~p"/blog"}
-          class="hover:opacity-70 transition-opacity focus-visible:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {gettext("Blog")}
         </.link>
         <.link
           href={github_url()}

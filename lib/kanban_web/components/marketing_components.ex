@@ -28,6 +28,9 @@ defmodule KanbanWeb.MarketingComponents do
       a dark "Start now" pill button.
     * Authenticated → renders a single dark "Go to boards" pill button.
 
+  The Blog link, after About in the desktop bar and the mobile menu, goes to
+  the blog served at `/blog` in the same tab, for every visitor.
+
   ## Examples
 
       <.marketing_nav current_scope={@current_scope} />
@@ -82,6 +85,9 @@ defmodule KanbanWeb.MarketingComponents do
         </.link>
         <.link href={~p"/about"} class="hover:opacity-70 transition-opacity">
           {gettext("About")}
+        </.link>
+        <.link href={~p"/blog"} class="hover:opacity-70 transition-opacity">
+          {gettext("Blog")}
         </.link>
       </div>
 
@@ -299,6 +305,12 @@ defmodule KanbanWeb.MarketingComponents do
       class="flex items-center min-h-11 px-4 text-[14px] hover:opacity-70 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
     >
       {gettext("About")}
+    </.link>
+    <.link
+      href={~p"/blog"}
+      class="flex items-center min-h-11 px-4 text-[14px] hover:opacity-70 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+    >
+      {gettext("Blog")}
     </.link>
 
     <hr class="my-2" style="border-color: var(--line);" />
