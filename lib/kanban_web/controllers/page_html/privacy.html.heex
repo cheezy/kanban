@@ -7,10 +7,11 @@
       <p class="text-sm text-base-content opacity-80 mb-10">
         {gettext("Last updated: %{date}",
           date:
-            if(@google_ads_enabled,
-              do: gettext("November 28, 2026"),
-              else: gettext("November 22, 2026")
-            )
+            cond do
+              @meta_pixel_enabled -> gettext("December 4, 2026")
+              @google_ads_enabled -> gettext("November 28, 2026")
+              true -> gettext("November 22, 2026")
+            end
         )}
       </p>
 
@@ -106,16 +107,19 @@
           </ul>
         </section>
 
-        <%!-- Also rendered for the Meta Pixel alone (W3022), so the prompt's
-             "How we use it" link and the choices control always have a home.
-             The Meta wording itself is W3024's, from the approved legal text. --%>
+        <%!-- Rendered for Google Ads, the Meta Pixel or both (W3022), so the
+             prompt's "How we use it" link and the choices control always have
+             a home. The Meta block is the owner-approved legal text (W3024):
+             the approved paragraph verbatim, plus the approved adaptations
+             (the page address sentence, the cookie facts and the Meta
+             recipient). Never quote the pixel id here. --%>
         <section
           :if={@google_ads_enabled or @meta_pixel_enabled}
           id="privacy-ad-measurement"
           class="mb-10"
         >
           <h2 class="text-2xl font-semibold text-base-content mb-4">
-            {if @google_ads_enabled,
+            {if @google_ads_enabled and !@meta_pixel_enabled,
               do: gettext("Google Ads measurement"),
               else: gettext("Ad measurement")}
           </h2>
@@ -178,7 +182,73 @@
               >{gettext("How Google uses information from sites that use its services")}</a>
             </li>
           </ul>
-          <p :if={@google_ads_enabled} class="leading-relaxed mb-4" style="color: var(--ink-2);">
+          <p
+            :if={@meta_pixel_enabled}
+            id="privacy-meta-pixel"
+            class="leading-relaxed mb-4"
+            style="color: var(--ink-2);"
+          >
+            <strong>{gettext("Meta Pixel.")}</strong>{KanbanWeb.Sentences.separator()}{KanbanWeb.Sentences.join(
+              [
+                gettext(
+                  "If you accept ad measurement, our landing pages and sign-up confirmation page load Meta's pixel."
+                ),
+                gettext(
+                  "It sends Meta the page address, the page you came from, your browser and device details, your IP address and a Meta cookie, and records a page view and, when you finish signing up, a completed registration."
+                ),
+                gettext("We send no name, email address or account details."),
+                gettext(
+                  "Meta may combine this with information it already holds about you, for example if you are signed in to Facebook or Instagram, under Meta's own privacy policy."
+                ),
+                gettext("If you decline or make no choice, the pixel is never loaded.")
+              ]
+            )}
+          </p>
+          <p
+            :if={@meta_pixel_enabled}
+            id="privacy-meta-details"
+            class="leading-relaxed mb-4"
+            style="color: var(--ink-2);"
+          >
+            {KanbanWeb.Sentences.join([
+              gettext(
+                "The page address is sent to Meta as is, including any ad click and campaign tags it carries, such as fbclid and utm parameters."
+              ),
+              gettext(
+                "If you accept, the pixel sets cookies in your browser (_fbp, and _fbc when you arrived by clicking one of our ads) that last up to 90 days."
+              )
+            ])}
+          </p>
+          <p :if={@meta_pixel_enabled} class="leading-relaxed mb-2" style="color: var(--ink-2);">
+            {gettext("Meta Platforms receives this data and handles it under its own policies:")}
+          </p>
+          <ul
+            :if={@meta_pixel_enabled}
+            class="list-disc list-inside space-y-2 mb-4 ml-4"
+            style="color: var(--ink-2);"
+          >
+            <li>
+              <a
+                id="privacy-meta-privacy-policy"
+                href="https://www.facebook.com/privacy/policy/"
+                rel="noopener noreferrer"
+                class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
+              >{gettext("Meta Privacy Policy")}</a>
+            </li>
+            <li>
+              <a
+                id="privacy-meta-cookie-policy"
+                href="https://www.facebook.com/privacy/policies/cookies/"
+                rel="noopener noreferrer"
+                class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
+              >{gettext("Meta Cookies Policy")}</a>
+            </li>
+          </ul>
+          <p
+            :if={@google_ads_enabled and !@meta_pixel_enabled}
+            class="leading-relaxed mb-4"
+            style="color: var(--ink-2);"
+          >
             {KanbanWeb.Sentences.join([
               gettext("Your choice is stored in this browser only, with the date you made it."),
               gettext(
@@ -187,8 +257,25 @@
               gettext("To remove cookies Google already set, clear them in your browser.")
             ])}
           </p>
-          <p :if={!@google_ads_enabled} class="leading-relaxed mb-4" style="color: var(--ink-2);">
-            {gettext("Your choice is stored in this browser only, with the date you made it.")}
+          <%!-- With Meta on, the decline clause is left out: it names only
+               Google's tag, and the Meta pixel is never loaded at all. --%>
+          <p
+            :if={@meta_pixel_enabled}
+            id="privacy-meta-choice"
+            class="leading-relaxed mb-4"
+            style="color: var(--ink-2);"
+          >
+            {KanbanWeb.Sentences.join([
+              gettext("Your choice is stored in this browser only, with the date you made it."),
+              gettext("You can change it here at any time."),
+              if(@google_ads_enabled,
+                do:
+                  gettext(
+                    "To remove cookies Google and Meta already set, clear them in your browser."
+                  ),
+                else: gettext("To remove cookies Meta already set, clear them in your browser.")
+              )
+            ])}
           </p>
           <KanbanWeb.GoogleAdsConsent.choices_control
             google_ads={@google_ads_enabled}
@@ -216,13 +303,16 @@
               )}
             </li>
           </ul>
-          <p :if={!@google_ads_enabled} class="text-base-content opacity-70 leading-relaxed">
+          <p
+            :if={!(@google_ads_enabled or @meta_pixel_enabled)}
+            class="text-base-content opacity-70 leading-relaxed"
+          >
             {gettext(
               "We do not sell your data. We do not use your workspace content to train AI models. We do not run advertising on Stride."
             )}
           </p>
           <p
-            :if={@google_ads_enabled}
+            :if={@google_ads_enabled or @meta_pixel_enabled}
             id="privacy-advertising"
             class="leading-relaxed"
             style="color: var(--ink-2);"
@@ -230,11 +320,25 @@
             {KanbanWeb.Sentences.join([
               gettext("We do not sell your data."),
               gettext("We do not use your workspace content to train AI models."),
-              gettext("We advertise Stride through Google Ads, but we show no ads in Stride.")
+              cond do
+                @google_ads_enabled and @meta_pixel_enabled ->
+                  gettext(
+                    "We advertise Stride through Google Ads and Meta, but we show no ads in Stride."
+                  )
+
+                @meta_pixel_enabled ->
+                  gettext("We advertise Stride through Meta, but we show no ads in Stride.")
+
+                true ->
+                  gettext("We advertise Stride through Google Ads, but we show no ads in Stride.")
+              end
             ])}{KanbanWeb.Sentences.separator()}<a
               href="#privacy-ad-measurement"
               class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
-            >{gettext("We measure our ads only as described in Google Ads measurement above.")}</a>
+            >{if @meta_pixel_enabled,
+              do: gettext("We measure our ads only as described in Ad measurement above."),
+              else:
+                gettext("We measure our ads only as described in Google Ads measurement above.")}</a>
           </p>
         </section>
 
@@ -267,10 +371,29 @@
             <li :if={@google_ads_enabled} id="privacy-sharing-google">
               <strong>{gettext("Google")}</strong>
               {KanbanWeb.Sentences.join([
-                gettext(
-                  " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Google receives the data described in Google Ads measurement above."
+                if(@meta_pixel_enabled,
+                  do:
+                    gettext(
+                      " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Google receives the data described in Ad measurement above."
+                    ),
+                  else:
+                    gettext(
+                      " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Google receives the data described in Google Ads measurement above."
+                    )
                 ),
                 gettext(
+                  "It never receives your email address, account details or workspace content."
+                )
+              ])}
+            </li>
+            <li :if={@meta_pixel_enabled} id="privacy-sharing-meta">
+              <strong>{gettext("Meta")}</strong>
+              {KanbanWeb.Sentences.join([
+                gettext(
+                  " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Meta receives the data described in Ad measurement above."
+                ),
+                pgettext(
+                  "Meta recipient",
                   "It never receives your email address, account details or workspace content."
                 )
               ])}
@@ -336,13 +459,16 @@
           <h2 class="text-2xl font-semibold text-base-content mb-4">
             {gettext("Cookies and local storage")}
           </h2>
-          <p :if={!@google_ads_enabled} class="text-base-content opacity-70 leading-relaxed">
+          <p
+            :if={!(@google_ads_enabled or @meta_pixel_enabled)}
+            class="text-base-content opacity-70 leading-relaxed"
+          >
             {gettext(
               "We use a small number of cookies and browser-local storage entries that are strictly necessary to operate the service: a session cookie to keep you signed in, a CSRF token to protect form submissions, and a preference entry that remembers your light/dark theme choice. We do not use third-party advertising or analytics cookies."
             )}
           </p>
           <p
-            :if={@google_ads_enabled}
+            :if={@google_ads_enabled or @meta_pixel_enabled}
             id="privacy-cookies"
             class="leading-relaxed"
             style="color: var(--ink-2);"
@@ -352,13 +478,28 @@
                 "We use a small number of cookies and browser-local storage entries that are strictly necessary to operate the service: a session cookie to keep you signed in, a CSRF token to protect form submissions, and a preference entry that remembers your light/dark theme choice."
               ),
               gettext("Our analytics use no cookies."),
-              gettext(
-                "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads also sets advertising cookies, and we store your choice and its date in this browser."
-              )
+              cond do
+                @google_ads_enabled and @meta_pixel_enabled ->
+                  gettext(
+                    "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads and the Meta Pixel also set advertising cookies, and we store your choice and its date in this browser."
+                  )
+
+                @meta_pixel_enabled ->
+                  gettext(
+                    "If you accept ad measurement on our home, pricing, resources or sign-up pages, the Meta Pixel also sets advertising cookies, and we store your choice and its date in this browser."
+                  )
+
+                true ->
+                  gettext(
+                    "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads also sets advertising cookies, and we store your choice and its date in this browser."
+                  )
+              end
             ])}{KanbanWeb.Sentences.separator()}<a
               href="#privacy-ad-measurement"
               class="text-[var(--ink)] hover:text-[var(--stride-orange)] underline font-medium"
-            >{gettext("See Google Ads measurement above.")}</a>
+            >{if @meta_pixel_enabled,
+              do: gettext("See Ad measurement above."),
+              else: gettext("See Google Ads measurement above.")}</a>
           </p>
         </section>
 

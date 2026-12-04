@@ -17549,3 +17549,129 @@ msgstr "已保存：已允许广告效果衡量。"
 #, elixir-autogen, elixir-format
 msgid "Saved: ad measurement is declined."
 msgstr "已保存：已拒绝广告效果衡量。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Google receives the data described in Ad measurement above."
+msgstr " — 如果您在我们的首页、价格、资源或注册页面上同意广告效果衡量，Google 会收到上文“广告效果衡量”中所述的数据。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Meta receives the data described in Ad measurement above."
+msgstr " — 如果您在我们的首页、价格、资源或注册页面上同意广告效果衡量，Meta 会收到上文“广告效果衡量”中所述的数据。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 4, 2026"
+msgstr "2026年12月4日"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads and the Meta Pixel also set advertising cookies, and we store your choice and its date in this browser."
+msgstr "如果您在我们的首页、价格、资源或注册页面上同意广告效果衡量，Google Ads 和 Meta Pixel 还会设置广告 cookie，我们也会在此浏览器中保存您的选择及其日期。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, the Meta Pixel also sets advertising cookies, and we store your choice and its date in this browser."
+msgstr "如果您在我们的首页、价格、资源或注册页面上同意广告效果衡量，Meta Pixel 还会设置广告 cookie，我们也会在此浏览器中保存您的选择及其日期。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept ad measurement, our landing pages and sign-up confirmation page load Meta's pixel."
+msgstr "如果您同意广告效果衡量，我们的着陆页和注册确认页面会加载 Meta 的像素代码。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept, the pixel sets cookies in your browser (_fbp, and _fbc when you arrived by clicking one of our ads) that last up to 90 days."
+msgstr "如果您同意，像素代码会在您的浏览器中设置有效期最长 90 天的 cookie（_fbp；如果您是点击我们的广告进入的，还有 _fbc）。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you decline or make no choice, the pixel is never loaded."
+msgstr "如果您拒绝或未做出选择，像素代码绝不会被加载。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "It sends Meta the page address, the page you came from, your browser and device details, your IP address and a Meta cookie, and records a page view and, when you finish signing up, a completed registration."
+msgstr "它会向 Meta 发送页面地址、您来自的页面、您的浏览器和设备详情、您的 IP 地址以及一个 Meta cookie，并记录一次页面浏览，以及您完成注册时的一次注册完成。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta"
+msgstr "Meta"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Cookies Policy"
+msgstr "Meta Cookie 政策"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Pixel."
+msgstr "Meta Pixel。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Platforms receives this data and handles it under its own policies:"
+msgstr "Meta Platforms 会收到这些数据，并按照其自己的政策处理："
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Privacy Policy"
+msgstr "Meta 隐私政策"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta may combine this with information it already holds about you, for example if you are signed in to Facebook or Instagram, under Meta's own privacy policy."
+msgstr "Meta 可能会将这些信息与其已掌握的您的信息相结合，例如您已登录 Facebook 或 Instagram 时，并依照 Meta 自己的隐私政策处理。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "See Ad measurement above."
+msgstr "请参阅上文“广告效果衡量”。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "The page address is sent to Meta as is, including any ad click and campaign tags it carries, such as fbclid and utm parameters."
+msgstr "页面地址会按原样发送给 Meta，包括其中携带的任何广告点击和推广活动标记，例如 fbclid 和 utm 参数。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "To remove cookies Google and Meta already set, clear them in your browser."
+msgstr "要删除 Google 和 Meta 已设置的 cookie，请在浏览器中清除它们。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "To remove cookies Meta already set, clear them in your browser."
+msgstr "要删除 Meta 已设置的 cookie，请在浏览器中清除它们。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We advertise Stride through Google Ads and Meta, but we show no ads in Stride."
+msgstr "我们通过 Google Ads 和 Meta 宣传 Stride，但不会在 Stride 中展示广告。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We advertise Stride through Meta, but we show no ads in Stride."
+msgstr "我们通过 Meta 宣传 Stride，但不会在 Stride 中展示广告。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We measure our ads only as described in Ad measurement above."
+msgstr "我们仅按上文“广告效果衡量”中所述的方式衡量我们的广告。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We send no name, email address or account details."
+msgstr "我们不会发送任何姓名、电子邮件地址或账户详情。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "You can change it here at any time."
+msgstr "您可以随时在此更改。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgctxt "Meta recipient"
+msgid "It never receives your email address, account details or workspace content."
+msgstr "它绝不会收到您的电子邮件地址、账户详情或工作区内容。"

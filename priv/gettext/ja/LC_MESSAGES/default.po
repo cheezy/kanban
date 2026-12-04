@@ -17546,3 +17546,129 @@ msgstr "保存しました：広告の効果測定を許可しています。"
 #, elixir-autogen, elixir-format
 msgid "Saved: ad measurement is declined."
 msgstr "保存しました：広告の効果測定を拒否しています。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Google receives the data described in Ad measurement above."
+msgstr " — ホーム、料金、リソース、サインアップの各ページで広告の効果測定に同意した場合、Google は上記の「広告の効果測定」に記載したデータを受け取ります。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid " — if you accept ad measurement on our home, pricing, resources or sign-up pages, Meta receives the data described in Ad measurement above."
+msgstr " — ホーム、料金、リソース、サインアップの各ページで広告の効果測定に同意した場合、Meta は上記の「広告の効果測定」に記載したデータを受け取ります。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 4, 2026"
+msgstr "2026年12月4日"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads and the Meta Pixel also set advertising cookies, and we store your choice and its date in this browser."
+msgstr "ホーム、料金、リソース、サインアップの各ページで広告の効果測定に同意した場合、Google 広告と Meta ピクセルが広告クッキーも設定し、ご選択とその日付をこのブラウザに保存します。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, the Meta Pixel also sets advertising cookies, and we store your choice and its date in this browser."
+msgstr "ホーム、料金、リソース、サインアップの各ページで広告の効果測定に同意した場合、Meta ピクセルが広告クッキーも設定し、ご選択とその日付をこのブラウザに保存します。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept ad measurement, our landing pages and sign-up confirmation page load Meta's pixel."
+msgstr "広告の効果測定に同意いただくと、当社のランディングページとサインアップ確認ページが Meta のピクセルを読み込みます。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you accept, the pixel sets cookies in your browser (_fbp, and _fbc when you arrived by clicking one of our ads) that last up to 90 days."
+msgstr "同意いただくと、ピクセルがお使いのブラウザに最長 90 日間有効なクッキー(_fbp。当社の広告をクリックして来られた場合は _fbc も)を設定します。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "If you decline or make no choice, the pixel is never loaded."
+msgstr "拒否した場合や選択していない場合、ピクセルは一切読み込まれません。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "It sends Meta the page address, the page you came from, your browser and device details, your IP address and a Meta cookie, and records a page view and, when you finish signing up, a completed registration."
+msgstr "ピクセルは Meta に、ページのアドレス、直前に閲覧していたページ、ブラウザとデバイスの詳細、IP アドレス、Meta のクッキーを送信し、ページビューと、サインアップを完了した際には登録完了を記録します。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta"
+msgstr "Meta"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Cookies Policy"
+msgstr "Meta Cookie ポリシー"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Pixel."
+msgstr "Meta ピクセル。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Platforms receives this data and handles it under its own policies:"
+msgstr "Meta Platforms はこのデータを受け取り、自社のポリシーに従って取り扱います:"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta Privacy Policy"
+msgstr "Meta プライバシーポリシー"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Meta may combine this with information it already holds about you, for example if you are signed in to Facebook or Instagram, under Meta's own privacy policy."
+msgstr "Meta は、たとえばお客様が Facebook や Instagram にログインしている場合など、すでに保有しているお客様の情報とこれを組み合わせることがあり、その取り扱いは Meta 自身のプライバシーポリシーに従います。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "See Ad measurement above."
+msgstr "上記の「広告の効果測定」をご覧ください。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "The page address is sent to Meta as is, including any ad click and campaign tags it carries, such as fbclid and utm parameters."
+msgstr "ページのアドレスは、fbclid や utm パラメータなど、含まれている広告クリックやキャンペーンのタグも含めて、そのまま Meta に送信されます。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "To remove cookies Google and Meta already set, clear them in your browser."
+msgstr "Google と Meta がすでに設定したクッキーを削除するには、ブラウザで消去してください。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "To remove cookies Meta already set, clear them in your browser."
+msgstr "Meta がすでに設定したクッキーを削除するには、ブラウザで消去してください。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We advertise Stride through Google Ads and Meta, but we show no ads in Stride."
+msgstr "Stride は Google 広告と Meta で宣伝していますが、Stride 内に広告は表示しません。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We advertise Stride through Meta, but we show no ads in Stride."
+msgstr "Stride は Meta で宣伝していますが、Stride 内に広告は表示しません。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We measure our ads only as described in Ad measurement above."
+msgstr "広告の測定は、上記の「広告の効果測定」に記載したとおりにのみ行います。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We send no name, email address or account details."
+msgstr "氏名、メールアドレス、アカウント情報は送信しません。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "You can change it here at any time."
+msgstr "ここでいつでも変更できます。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgctxt "Meta recipient"
+msgid "It never receives your email address, account details or workspace content."
+msgstr "メールアドレス、アカウント情報、ワークスペースのコンテンツを受け取ることはありません。"

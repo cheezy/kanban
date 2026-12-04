@@ -188,7 +188,8 @@ On staging, with the variables set and the flag on:
 5. In a new private window, decline instead. No request goes to a Google
    origin, and the browser console shows no CSP violation.
 6. Open `/privacy` and check that the Google Ads wording shows and the choice
-   can be changed there.
+   can be changed there. With the Meta Pixel on too, check that the page
+   names both Google and Meta.
 
 The conversion appears in Google Ads as a test conversion within a few hours.
 
@@ -202,7 +203,8 @@ The conversion appears in Google Ads as a test conversion within a few hours.
 
 To roll back, turn the flag off for everyone at `/admin/feature-flags`. The
 next page load renders no prompt, no tag, no conversion and no widened CSP,
-and `/privacy` returns to its Umami-only wording. No deploy is needed.
+and `/privacy` returns to its Umami-only wording (or, while the Meta Pixel is
+on, its Meta-only wording). No deploy is needed.
 Removing the secrets as well turns Google Ads off at the configuration level
 on the next deploy. Cookies Google already set stay in visitors' browsers
 until they expire or are cleared.

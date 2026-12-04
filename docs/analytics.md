@@ -293,7 +293,7 @@ trap focus or block the page, Accept and Decline have
 the same styling, and nothing is pre-selected. After a choice it closes and an
 "Ad measurement choices" pill reopens it. `/privacy` shows the same choice,
 and lets the visitor change it, in its `#privacy-ad-measurement` section,
-rendered only while Google Ads is enabled.
+rendered only while Google Ads or the Meta Pixel is enabled.
 
 While Google Ads is enabled, `/privacy` also gives the full disclosure
 (W2948): that section names Google LLC as the recipient, lists the pages, the
@@ -306,6 +306,23 @@ With the flag off, the page keeps its Umami-only wording and date.
 Google Ads") pins both states in English and the Google Ads wording in every
 locale, and checks that `README.md`, this file and `/security` do not deny
 the Google Ads cookies.
+
+While the Meta Pixel is enabled, the same section also carries the
+owner-approved Meta Pixel paragraph (W3024): what the pixel sends Meta and
+records, that it loads only after the visitor accepts, and that Meta may
+combine it with what it already holds. It adds that the page address is sent
+to Meta as is, with any ad click and campaign tags such as `fbclid` and `utm`
+(unlike Google, which receives it without the query string), the `_fbp` and
+`_fbc` cookies and their 90-day lifetime, Meta Platforms as the recipient,
+how to withdraw, and links to Meta's privacy and cookie policies. The section
+heading reads "Ad measurement" whenever the Meta Pixel is on, and the "How we
+use your information", "Data sharing" and "Cookies and local storage"
+sections name Meta, Google, or both, to match what is enabled. The
+last-updated date moves to December 4, 2026 while the Meta Pixel is on; with
+its flag off the page is exactly as above.
+`test/kanban_web/controllers/privacy_meta_pixel_test.exs` pins Meta only and
+both vendors in English, the Meta wording in every locale, and the page with
+the flag off.
 
 The choice is stored in `localStorage` under `stride:google-ads-consent` as
 `{"choice": "granted" | "denied", "version": "<consent version>", "at":
