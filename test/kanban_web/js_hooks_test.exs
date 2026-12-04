@@ -22,6 +22,7 @@ defmodule KanbanWeb.JsHooksTest do
     "assets/js/analytics.test.mjs",
     "assets/js/google_ads_consent.test.mjs",
     "assets/js/google_ads.test.mjs",
+    "assets/js/meta_pixel.test.mjs",
     "assets/js/blog_video.test.mjs"
   ]
 

@@ -42,6 +42,7 @@ import {install as installReleaseModalFocus} from "./release_modal_focus"
 import {install as installAnalytics, signupHook as analyticsSignupHook} from "./analytics"
 import {install as installGoogleAdsConsent} from "./google_ads_consent"
 import {install as installGoogleAds, signupHook as googleAdsSignupHook} from "./google_ads"
+import {install as installMetaPixel, signupHook as metaPixelSignupHook} from "./meta_pixel"
 import {install as installBlogVideo} from "./blog_video"
 
 const MyHooks = {
@@ -49,6 +50,8 @@ const MyHooks = {
   AnalyticsSignup: analyticsSignupHook(window),
   // Sends the Google Ads sign-up conversion once, only after consent (W2947).
   GoogleAdsSignup: googleAdsSignupHook(window),
+  // Sends the Meta Pixel CompleteRegistration once, only after consent (W3023).
+  MetaPixelSignup: metaPixelSignupHook(window),
   AutoDismissFlash,
   Sortable: SortableHook,
   ColumnSortable: ColumnSortableHook,
@@ -115,6 +118,11 @@ installGoogleAdsConsent(window, document)
 // the visitor accepted. After the consent module, whose choice it reads.
 // Does nothing on a page without the tag container.
 installGoogleAds(window, document)
+
+// The Meta Pixel (W3023): loads fbevents.js on the landing pages only after
+// the visitor accepted, with consent revoked first. After the consent module,
+// whose choice it reads. Does nothing on a page without the tag container.
+installMetaPixel(window, document)
 
 // Click-to-load YouTube players on blog posts (W2953): nothing loads from
 // YouTube until the reader presses play. Does nothing on other pages.

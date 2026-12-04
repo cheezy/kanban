@@ -276,8 +276,10 @@ and app-chrome layouts only while a vendor is enabled: the
 `:google_ads_conversion` flag with Google Ads configured, or the
 `:meta_pixel_conversion` flag with the Meta Pixel configured. It renders on
 the five landing pages, where `KanbanWeb.Plugs.PutGoogleAds` set the
-`:google_ads` or `:meta_pixel` assign, and, through `render_prompt?/1`, on the
-other pages of their live_sessions (described below), where it stays hidden
+`:google_ads` or `:meta_pixel` assign, and, through `render_prompt?/1` in the
+root and app-chrome layouts, on the other pages of their live_sessions
+(described below); the marketing layout renders it on landing pages only. On
+those other pages it stays hidden
 until a live navigation reaches a landing page. `prompt_vendor?/2` says which
 vendors the prompt covers; its wording names none of them.
 It renders hidden, and `assets/js/google_ads_consent.js` shows it when the visitor has no
@@ -353,9 +355,11 @@ through `metaConsent/1`:
 | Decline | revoke |
 
 `window.strideGoogleAdsConsent.meta()` returns that value, and the
-`stride:google-ads-consent` event's `detail` carries it as `meta`. Nothing
-loads `fbevents.js` or defines `fbq` yet: the Meta Pixel tag comes in a later
-task, and reads this value before it sends anything. The
+`stride:google-ads-consent` event's `detail` carries it as `meta`. The Meta
+Pixel tag (`assets/js/meta_pixel.js`, see "The Meta Pixel tag" below)
+queues a revoke on every page load and a grant only once the choice is
+Accept, and passes a choice that arrives after the pixel loaded through the
+same function. The
 consent module itself loads no Google script and pushes nothing to
 `dataLayer`. The tag (`assets/js/google_ads.js`, below) reads
 `window.strideGoogleAdsConsent.choice()`, or listens for the
@@ -368,8 +372,10 @@ shows again when one returns.
 
 The root layout is rendered only by the first full page load, so the other
 pages of a live_session that holds a landing page render the prompt too:
-`/resources/:id` (with `/resources`), and `/users/log-in` and the token pages
-(with `/users/register`). They pipe through `:put_google_ads_prompt`
+`/resources/:id` (with `/resources`), and `/users/log-in`,
+`/users/forgot-password`, `/users/two-factor` and the token pages
+`/invitations/:token`, `/users/confirm/:token` and
+`/users/reset-password/:token` (with `/users/register`). They pipe through `:put_google_ads_prompt`
 (`KanbanWeb.Plugs.PutGoogleAdsPrompt`), which assigns `:google_ads_prompt`
 but neither widens the CSP nor assigns `:google_ads`. When the Meta Pixel is
 enabled it assigns `:meta_pixel_prompt` as well. Each assign follows its own
@@ -427,6 +433,83 @@ enhanced conversions are off. `test/kanban_web/google_ads_routes_test.exs`
 pins the five pages. It fails if any other page it checks renders the tag
 container or a conversion: every sitemap page, an article, the signed-out
 and token pages and two signed-in pages.
+
+## The Meta Pixel tag
+
+`KanbanWeb.MetaPixel.tag_container/1` renders a hidden `#meta-pixel-tag`
+element, carrying the pixel id in `data-meta-pixel-id` and the request's CSP
+nonce, in the root, marketing and app-chrome layouts beside the Google tag
+container, only where `KanbanWeb.Plugs.PutGoogleAds` set `:meta_pixel`: `/`,
+`/pricing`, `/resources`, `/users/register` and
+`/users/confirmation-pending`. No page renders Meta's inline base code or its
+`noscript` image, which would send a hit without consent.
+`assets/js/meta_pixel.js`, bundled in `app.js` and installed after the
+consent module, does nothing without the container or with a malformed id.
+With it, it:
+
+1. defines `window.fbq` as Meta's base code does (a queue that
+   `fbevents.js` drains when it loads) and queues `fbq("consent", "revoke")`
+   first, on every page load;
+2. sets `fbq.disablePushState = true`, so history changes and LiveView
+   navigation send no PageView, and queues
+   `fbq("set", "autoConfig", false, <pixel id>)`, so no button clicks or page
+   metadata are collected;
+3. once the visitor's choice is granted (`window.strideGoogleAdsConsent.choice()`
+   at load, or a later `stride:google-ads-consent` event), and only while the
+   path is a landing page, queues `fbq("consent", "grant")`,
+   `fbq("init", <pixel id>)` with no user data, and one
+   `fbq("track", "PageView")`, then inserts
+   `https://connect.facebook.net/en_US/fbevents.js` with the nonce, once per
+   full page load, unless the page address or the referrer could carry a token
+   or an id (below);
+4. on a later Decline, in this tab or another, queues `fbq("consent",
+   "revoke")` through `metaConsent/1`. It cannot unload `fbevents.js`.
+
+Advanced matching stays off: `init` carries only the pixel id, and no email,
+user id or board data is passed to any `fbq` call. The confirmation-pending
+address carries no query (the email travels in the signed session since
+W3019), so the page URL Meta records holds no email. Landing-page query
+strings such as `fbclid` and `utm_*` do reach Meta with the page URL.
+
+Unlike the Google tag, which strips the query from `page_location` and
+`page_referrer`, `fbevents.js` sends the whole page address and referrer with
+every event and cannot be told to strip them. So `meta_pixel.js` does not load
+it at all (`addressSafe/2`) when the address has any query parameter other
+than `fbclid` and `utm_*`, or when the referrer is a page of this site other
+than the five landing pages (`isLandingPath/1`), or a landing page whose query
+holds anything else. A referrer from another site is allowed. The allow-list
+refuses token pages (`/invitations/:token`, `/users/reset-password/:token`)
+and signed-in pages (`/boards/:id/goals/:goal_id`, `/org/audit/streaming/:id`)
+alike, and every route added later, so no board, goal or task id and no token
+reaches Meta as the referrer. An invitation sign-up
+(`/users/register?invitation_token=...`, and confirmation-pending after it,
+whose referrer is that address) sends no Meta conversion, and neither does a
+full page load that came from another page of this site, such as `/product`.
+`test/kanban_web/meta_pixel_routes_test.exs` fails when `LANDING_PATHS` in
+`google_ads_consent.js` names any page but the five, or one that takes a path
+parameter.
+
+While the Meta Pixel is enabled, `/privacy` says so: it names Meta Platforms
+as the recipient and says that the page address reaches Meta as is, with any
+`fbclid` and `utm` tags (W3024, see "Google Ads consent" above).
+Automatic Advanced Matching must also stay off in Events Manager, or Meta
+would hash the register form's email itself.
+
+The conversion reuses the one-shot `:analytics_signup` flash, as the Google
+one does. `KanbanWeb.UserLive.ConfirmationPending` renders
+`KanbanWeb.MetaPixel.signup_conversion/1` beside the Google element: a hidden
+`#meta-pixel-signup-conversion` element with `phx-hook="MetaPixelSignup"` and
+no data attributes, only while the Meta Pixel is on for the visitor. The hook
+sends `fbq("track", "CompleteRegistration")`, with no parameters, once per
+page load, only when the choice is granted and the pixel loaded; a visitor
+who accepts on that page after it mounted sends it then. Nothing is sent from
+the server or from the register POST, and the Conversions API is not used.
+`test/kanban_web/meta_pixel_routes_test.exs` pins the five pages: it fails if
+any other page it checks renders Meta markup. The browser side is tested in
+`assets/js/meta_pixel.test.mjs`.
+
+One question is open for the owner before release: whether to set Meta's
+Limited Data Use option.
 
 ## Follow-ups
 

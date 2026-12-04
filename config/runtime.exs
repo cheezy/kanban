@@ -360,8 +360,8 @@ end
 
 # Meta Pixel conversion (W3020): KanbanWeb.MetaPixel reads this, and the
 # pixel is on only when META_PIXEL_ID is set AND the :meta_pixel_conversion
-# feature flag is on. Nothing renders the pixel yet. The id is public (it is
-# printed in the HTML of the pages that load the pixel):
+# feature flag is on. The id is public (it is printed in the HTML of the
+# pages that load the pixel):
 #
 #   META_PIXEL_ID  the Meta Pixel id, 10 to 20 digits
 #

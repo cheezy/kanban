@@ -15,6 +15,8 @@ defmodule KanbanWeb.Layouts do
   import KanbanWeb.MarketingClosing
   import KanbanWeb.SeoComponents
 
+  # Called as MetaPixel.tag_container/1: GoogleAds already imports that name.
+  alias KanbanWeb.MetaPixel
   alias KanbanWeb.NotificationBell
   alias KanbanWeb.OrganizationTwoFactorBanner
   alias KanbanWeb.SideNav

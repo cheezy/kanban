@@ -4,6 +4,9 @@ defmodule KanbanWeb.MetaPixelTest do
   environment and `enabled?/1` needs both the config and the
   `:meta_pixel_conversion` flag, which switches apart from Google Ads.
 
+  `tag_container/1` and `signup_conversion/1` render the two hidden elements
+  `assets/js/meta_pixel.js` reads (W3023).
+
   The Meta Pixel (and Google Ads, for the independence test) is configured with
   fake values through the application environment, so the module is not async;
   every test restores the environment it found.
@@ -11,6 +14,7 @@ defmodule KanbanWeb.MetaPixelTest do
   use Kanban.DataCase, async: false
 
   import Kanban.AccountsFixtures
+  import Phoenix.LiveViewTest
 
   alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
@@ -159,5 +163,77 @@ defmodule KanbanWeb.MetaPixelTest do
 
     refute script_src =~ "unsafe-inline"
     refute script_src =~ "unsafe-eval"
+  end
+
+  describe "tag_container/1" do
+    test "renders the hidden container with the pixel id and nonce when enabled and configured" do
+      configure()
+
+      doc =
+        render_component(&MetaPixel.tag_container/1, enabled: true, nonce: "abc123")
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("div#meta-pixel-tag")
+
+      assert LazyHTML.attribute(doc, "data-meta-pixel-id") == [@pixel_id]
+      assert LazyHTML.attribute(doc, "nonce") == ["abc123"]
+      assert LazyHTML.attribute(doc, "hidden") == [""]
+    end
+
+    test "renders nothing on a non-landing page, without config or with malformed config" do
+      configure()
+      assert render_component(&MetaPixel.tag_container/1, enabled: false) == ""
+      assert render_component(&MetaPixel.tag_container/1, %{}) == ""
+
+      Application.delete_env(:kanban, :meta_pixel)
+      assert render_component(&MetaPixel.tag_container/1, enabled: true) == ""
+
+      configure(pixel_id: ~s(1234567890"><script>))
+      assert render_component(&MetaPixel.tag_container/1, enabled: true) == ""
+    end
+
+    test "never renders a script" do
+      configure()
+      html = render_component(&MetaPixel.tag_container/1, enabled: true, nonce: "n")
+
+      refute html =~ "<script"
+      refute html =~ "fbevents"
+      refute html =~ "<noscript"
+      refute html =~ "<img"
+    end
+  end
+
+  describe "signup_conversion/1" do
+    test "renders the MetaPixelSignup hook element with no data when the Meta Pixel is on" do
+      configure()
+      :ok = FeatureFlags.enable_for_everyone(@flag)
+
+      html = render_component(&MetaPixel.signup_conversion/1, scope: nil)
+      el = html |> LazyHTML.from_fragment() |> LazyHTML.query("#meta-pixel-signup-conversion")
+
+      assert LazyHTML.attribute(el, "phx-hook") == ["MetaPixelSignup"]
+      assert LazyHTML.attribute(el, "hidden") == [""]
+      refute html =~ "data-"
+      refute html =~ @pixel_id
+    end
+
+    test "renders nothing when the flag is off for the scope or the Meta Pixel is not configured" do
+      configure()
+      assert render_component(&MetaPixel.signup_conversion/1, scope: user_scope_fixture()) == ""
+
+      :ok = FeatureFlags.enable_for_everyone(@flag)
+      Application.delete_env(:kanban, :meta_pixel)
+      assert render_component(&MetaPixel.signup_conversion/1, scope: nil) == ""
+    end
+
+    test "follows a user gate" do
+      configure()
+      user = user_fixture()
+      :ok = FeatureFlags.enable_for_user(@flag, user)
+
+      assert render_component(&MetaPixel.signup_conversion/1, scope: Scope.for_user(user)) =~
+               "meta-pixel-signup-conversion"
+
+      assert render_component(&MetaPixel.signup_conversion/1, scope: nil) == ""
+    end
   end
 end

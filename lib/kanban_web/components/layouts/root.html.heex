@@ -83,6 +83,8 @@
 
     <%!-- The Google Ads tag loads from here after consent (W2947). --%>
     <.tag_container enabled={assigns[:google_ads] == true} nonce={assigns[:csp_nonce]} />
+    <%!-- The Meta Pixel loads from here after consent (W3023). --%>
+    <MetaPixel.tag_container enabled={assigns[:meta_pixel] == true} nonce={assigns[:csp_nonce]} />
     {@inner_content}
   </body>
 </html>

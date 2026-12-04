@@ -115,7 +115,9 @@ Google Ads alone the header is exactly as before. See
 
 Nothing loads from Google until the visitor accepts. The prompt
 (`KanbanWeb.GoogleAdsConsent`) asks on the landing pages. When the Meta Pixel
-is enabled too, the same prompt and the same choice cover both vendors. The
+is enabled too, the same prompt and the same choice cover both vendors, and
+the Meta Pixel tag loads only after the same Accept (see
+[The Meta Pixel tag](analytics.md#the-meta-pixel-tag)). The
 prompt uses the owner-approved generic wording, which names no vendor, for
 every vendor set; `/privacy`, reached by its "How we use it" link, names the
 vendors. The visitor can
