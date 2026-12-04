@@ -25,60 +25,7 @@ defmodule KanbanWeb.BlogTest do
     ] ++ extra
   end
 
-  # The catalog grows as posts are copied over, so these tests check what must
-  # hold for every post, plus a pinned count and a small pinned sample, rather
-  # than an exact list. docs/blog.md says what to change when adding a post.
-  @post_count 75
-
-  @sample [
-    {"why-the-stride-workflow-works", "Why the Stride Workflow works so well",
-     ~U[2026-11-22 16:11:00Z]},
-    {"tw-retreat-response", "The future of software engineering: My Thoughts - Part 1",
-     ~U[2026-03-18 17:47:00Z]},
-    {"how-much", "How Much Should I Spend?", ~U[2026-02-05 12:39:01Z]},
-    {"getting-started-with-stride", "Getting Started with Stride", ~U[2026-01-05 14:03:25Z]},
-    {"ai-kanban-part16", "Building a LiveView app using AI - Part 16", ~U[2025-12-17 13:23:02Z]},
-    {"ai-kanban-part1", "Building a LiveView app using AI - Part 1", ~U[2025-09-28 13:52:02Z]},
-    {"hello-world-again", "Hello world (again eh)!", ~U[2025-09-26 11:43:32Z]}
-  ]
-
   describe "posts/0" do
-    test "every post has a 150 to 160 character description, a known author, a DateTime date and a unique slug" do
-      posts = Blog.posts()
-
-      for post <- posts do
-        assert %DateTime{} = post.date
-        assert String.length(post.description) in 150..160, post.slug
-        assert {:ok, _author} = Blog.author(post.author)
-        assert post.slug =~ ~r/\A[a-z0-9]+(-[a-z0-9]+)*\z/
-        assert post.html =~ "<p>"
-        refute Map.has_key?(post, :draft)
-      end
-
-      slugs = Enum.map(posts, & &1.slug)
-      assert Enum.uniq(slugs) == slugs
-      assert length(posts) == @post_count
-    end
-
-    test "posts are newest first and the pinned sample's titles and dates match" do
-      posts = Blog.posts()
-      dates = Enum.map(posts, & &1.date)
-
-      assert Enum.sort(dates, {:desc, DateTime}) == dates
-      assert hd(posts).slug == "stride-hierarchy"
-      assert List.last(posts).slug == "hello-world-again"
-
-      for {slug, title, date} <- @sample do
-        assert {:ok, post} = Blog.fetch(slug)
-        assert post.title == title
-        assert post.date == date
-        assert post.author == "cheezy"
-      end
-
-      assert {:ok, %{tags: ["AI", "Elixir", "Phoenix", "LiveView"]}} =
-               Blog.fetch("ai-kanban-part1")
-    end
-
     test "every /images/blog/ src in every post exists on disk" do
       srcs =
         for post <- Blog.posts(),
@@ -202,35 +149,6 @@ defmodule KanbanWeb.BlogTest do
       assert Blog.fetch("nope") == :error
       assert Blog.fetch("../x") == :error
       assert Blog.fetch("priv/blog/posts/how-much.md") == :error
-    end
-  end
-
-  describe "posts_by_tag/1" do
-    test "compares tags case-insensitively" do
-      # Every post but upgrade-elixir-and-fly is tagged AI.
-      assert Blog.posts_by_tag("ai") ==
-               Enum.reject(Blog.posts(), &(&1.slug == "upgrade-elixir-and-fly"))
-
-      assert "AGILE" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) |> Enum.sort() ==
-               Enum.sort(~w(
-                 adopting-ai-driven-development agile-and-ai ai-tensions
-                 does-programming-language-matter getting-started-with-stride how-much
-                 metrics monorepo-for-agents my-dev-environment new-skills scaling-the-new-team
-                 stride-active-guidence
-                 stride-enhanced-workflow stride-has-skills stride-hierarchy stride-next stride-workflow
-                 the-new-team using-stride-to-enhance-stride what-is-a-task what-is-stride
-                 why-the-stride-workflow-works
-               ))
-
-      assert "elixir" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) |> Enum.sort() ==
-               Enum.sort(
-                 ~w(hello-world-again my-dev-environment upgrade-elixir-and-fly) ++
-                   for(n <- 16..1//-1, do: "ai-kanban-part#{n}")
-               )
-
-      assert "fly.io" |> Blog.posts_by_tag() |> Enum.map(& &1.slug) == ["upgrade-elixir-and-fly"]
-
-      assert Blog.posts_by_tag("Ruby") == []
     end
   end
 

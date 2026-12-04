@@ -108,9 +108,9 @@ fails the build.
 The parser also checks a little of what the keys say: a blank `title`, `slug`
 or `description` fails the build, and so does a `slug` that is not lower-case
 letters and digits joined by single hyphens (no spaces, slashes, underscores
-or capitals, and no hyphen at either end). The 150 to 160 character
-description is checked by the tests, as [Updating the tests](#updating-the-tests)
-describes, not by the parser.
+or capitals, and no hyphen at either end). Neither the parser nor the tests
+check the description's length, so keep it to 150 to 160 characters yourself:
+search results cut a longer one short.
 
 A post with `draft: true` is left out everywhere: the index, its own page
 (which answers 404), the author pages, the feed and the sitemap. Drafts are
@@ -273,26 +273,15 @@ Raw HTML in a post is not an error: it is escaped and shows as text.
 ## Updating the tests
 
 The blog's tests check what must hold for every post rather than an exact
-list, so most of a new post is covered without editing a test.
-`test/kanban_web/blog_test.exs` checks that every post has a description of
-150 to 160 characters, a known author, a `DateTime` date and a unique slug;
-that posts are newest first; that every `/blog/` link names a post that exists;
-and that every image a post shows exists in `priv/static/images/blog/`. The
-controller test loads every post page and checks every card across the
-index's pages, which it counts from the number of posts.
+list, so adding a post needs no test change. `test/kanban_web/blog_test.exs`
+checks that every `/blog/` link names a post that exists and that every image
+a post shows exists in `priv/static/images/blog/`. The controller test loads
+every post page and checks every card across the index's pages, which it
+counts from the number of posts.
 
-Some things are still pinned, so adding a post or an author fails
+Some things are still pinned, so a post or an author that changes them fails
 `mix precommit` until you update them in the same change:
 
-- `@post_count` in `test/kanban_web/blog_test.exs` is the number of published
-  posts. Add one for each post you add.
-- The pinned sample in `@sample`, in the same file, names the newest post and
-  the oldest. If the new post is newer than `why-the-stride-workflow-works` or older
-  than `hello-world-again`, update the `hd` and `List.last` assertions in the
-  newest-first test, and add the post to `@sample` if it should be pinned.
-- The `posts_by_tag/1` test pins the posts tagged `Agile`, `Elixir` and
-  `Fly.io`, and expects every post except `upgrade-elixir-and-fly` to be
-  tagged `AI`. Update it if the new post changes those lists.
 - The `tags/0` test expects `Fly.io` to be on exactly one post, and the tag
   filter tests expect it on `upgrade-elixir-and-fly` alone. Update them if a
   new post is tagged `Fly.io`.
