@@ -251,17 +251,35 @@ variables, and confirm a signed-in board page loads no tracker.
 > [Google Ads Conversion Tracking](google-ads.md). This section and the next
 > go deeper into the consent module and the tag.
 
-> **Changing the wording.** The prompt and the `/privacy` section use the
-> approved consent wording (version `2026-11-28`). When any of it changes,
-> change `@consent_version` in `KanbanWeb.GoogleAdsConsent` as well, so every
-> visitor is asked again under the new wording.
+> **Changing the wording.** The prompt and its saved messages use the
+> owner-approved generic consent wording (2026-12-04), and the `/privacy`
+> section the approved wording for Google Ads. The base version is
+> `2026-12-04` (W3022, which made the prompt vendor-aware), and the version a
+> stored choice must match adds the enabled vendor set (`consent_version/1`):
+> `2026-12-04:google`, `2026-12-04:meta` or `2026-12-04:google+meta`. When
+> any of the wording changes, change `@consent_version` in
+> `KanbanWeb.GoogleAdsConsent` as well, so every visitor is asked again under
+> the new wording.
+
+One prompt and one stored choice cover every enabled ad measurement vendor:
+Google Ads, the Meta Pixel, or both. The prompt's paragraph and its saved
+messages use the same generic wording for every vendor set and name no
+vendor: "May we use advertising cookies to measure whether our ads lead to
+sign-ups? They are set only if you accept, and you can change your choice at
+any time." The vendors are named on `/privacy`, which the prompt's "How we
+use it" link opens. Because the version carries the vendor set,
+turning the Meta Pixel on after a visitor accepted the Google-only wording
+asks that visitor again.
 
 `KanbanWeb.GoogleAdsConsent.consent_prompt/1` renders in the root, marketing
-and app-chrome layouts only while the `:google_ads_conversion` flag is on and
-Google Ads is configured: on the five landing pages, where
-`KanbanWeb.Plugs.PutGoogleAds` set the `:google_ads` assign, and, through
-`render_prompt?/1`, on the other pages of their live_sessions (described
-below), where it stays hidden until a live navigation reaches a landing page.
+and app-chrome layouts only while a vendor is enabled: the
+`:google_ads_conversion` flag with Google Ads configured, or the
+`:meta_pixel_conversion` flag with the Meta Pixel configured. It renders on
+the five landing pages, where `KanbanWeb.Plugs.PutGoogleAds` set the
+`:google_ads` or `:meta_pixel` assign, and, through `render_prompt?/1`, on the
+other pages of their live_sessions (described below), where it stays hidden
+until a live navigation reaches a landing page. `prompt_vendor?/2` says which
+vendors the prompt covers; its wording names none of them.
 It renders hidden, and `assets/js/google_ads_consent.js` shows it when the visitor has no
 valid stored choice. It is a non-modal region, never a dialog. On phones it
 sits in the page flow between the nav and the page, so it never covers the
@@ -306,7 +324,21 @@ The choice maps to Google Consent Mode v2 signals:
 | Decline | denied | denied | denied | denied |
 
 `ad_personalization` and `analytics_storage` are always denied: the tag is for
-conversion measurement only, never remarketing or Google Analytics. The
+conversion measurement only, never remarketing or Google Analytics.
+
+The same choice maps to the Meta Pixel's consent call, `fbq("consent", …)`,
+through `metaConsent/1`:
+
+| Choice | Meta Pixel consent |
+| --- | --- |
+| No choice | revoke |
+| Accept | grant |
+| Decline | revoke |
+
+`window.strideGoogleAdsConsent.meta()` returns that value, and the
+`stride:google-ads-consent` event's `detail` carries it as `meta`. Nothing
+loads `fbevents.js` or defines `fbq` yet: the Meta Pixel tag comes in a later
+task, and reads this value before it sends anything. The
 consent module itself loads no Google script and pushes nothing to
 `dataLayer`. The tag (`assets/js/google_ads.js`, below) reads
 `window.strideGoogleAdsConsent.choice()`, or listens for the
@@ -323,9 +355,9 @@ pages of a live_session that holds a landing page render the prompt too:
 (with `/users/register`). They pipe through `:put_google_ads_prompt`
 (`KanbanWeb.Plugs.PutGoogleAdsPrompt`), which assigns `:google_ads_prompt`
 but neither widens the CSP nor assigns `:google_ads`. When the Meta Pixel is
-enabled it assigns `:meta_pixel_prompt` as well, for the Meta Pixel's prompt
-that a later task renders; each assign follows its own vendor, so the Meta
-Pixel alone never renders the Google prompt. There the prompt stays
+enabled it assigns `:meta_pixel_prompt` as well. Each assign follows its own
+vendor, and the layouts render the one shared prompt when either is set,
+versioned for the vendors that are. There the prompt stays
 hidden until a live navigation reaches a landing page, so a visitor who
 arrives on an article and then opens `/resources` is still asked.
 

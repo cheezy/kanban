@@ -75,7 +75,10 @@
         current_scope={@current_scope}
         current_locale={Gettext.get_locale(KanbanWeb.Gettext)}
       />
-      <.consent_prompt google_ads={render_prompt?(assigns)} />
+      <.consent_prompt
+        google_ads={prompt_vendor?(assigns, :google_ads)}
+        meta_pixel={prompt_vendor?(assigns, :meta_pixel)}
+      />
     </div>
 
     <%!-- The Google Ads tag loads from here after consent (W2947). --%>

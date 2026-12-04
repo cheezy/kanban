@@ -14,8 +14,11 @@ defmodule KanbanWeb.MetaPixel do
   events) is out of scope, and no Meta access token is read.
 
   Nothing renders the pixel yet. When it is on, `KanbanWeb.Plugs.PutGoogleAds`
-  widens the Content Security Policy with `csp_sources/0` (W3021); the consent
-  prompt and the tag itself come in later tasks. The pixel may load only on the
+  widens the Content Security Policy with `csp_sources/0` (W3021), and the
+  shared ad measurement prompt (`KanbanWeb.GoogleAdsConsent`) covers the Meta
+  Pixel, in wording that names no vendor, and maps the visitor's choice to its
+  consent grant or revoke (W3022);
+  the tag itself comes in a later task. The pixel may load only on the
   home page (`/`), `/pricing`, the `/resources` index and the sign-up pages
   `/users/register` and `/users/confirmation-pending` (where the conversion
   fires), the five routes that plug runs on. `/resources/:id`, `/product`,

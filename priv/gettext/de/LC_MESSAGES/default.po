@@ -16913,6 +16913,7 @@ msgid "Accept"
 msgstr "Akzeptieren"
 
 #: lib/kanban_web/components/google_ads_consent.ex
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ad measurement"
 msgstr "Anzeigenmessung"
@@ -16954,23 +16955,8 @@ msgstr "So nutzen wir es"
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
-msgid "May we use a Google Ads cookie to measure whether our ads lead to sign-ups? It is set only if you accept, it is never used for personalized ads or remarketing, and you can change your choice at any time."
-msgstr "Dürfen wir ein Google-Ads-Cookie verwenden, um zu messen, ob unsere Anzeigen zu Registrierungen führen? Es wird nur gesetzt, wenn Sie zustimmen, nie für personalisierte Werbung oder Remarketing verwendet, und Sie können Ihre Wahl jederzeit ändern."
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
 msgid "No choice yet"
 msgstr "Noch keine Auswahl"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is allowed."
-msgstr "Gespeichert: Google-Ads-Messung ist erlaubt."
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is declined."
-msgstr "Gespeichert: Google-Ads-Messung ist abgelehnt."
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
@@ -17645,3 +17631,18 @@ msgstr "Lädt nach der Einwilligung das Meta-Pixel auf der Startseite, der Preis
 #, elixir-autogen, elixir-format
 msgid "Meta Pixel conversion tracking"
 msgstr "Meta-Pixel-Conversion-Tracking"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "May we use advertising cookies to measure whether our ads lead to sign-ups? They are set only if you accept, and you can change your choice at any time."
+msgstr "Dürfen wir Werbe-Cookies verwenden, um zu messen, ob unsere Anzeigen zu Registrierungen führen? Sie werden nur gesetzt, wenn Sie zustimmen, und Sie können Ihre Wahl jederzeit ändern."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is allowed."
+msgstr "Gespeichert: Anzeigenmessung ist erlaubt."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is declined."
+msgstr "Gespeichert: Anzeigenmessung ist abgelehnt."

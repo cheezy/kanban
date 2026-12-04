@@ -12,9 +12,9 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsPrompt do
   `google_ads_prompt: true`, so the layout renders the prompt hidden, and
   `assets/js/google_ads_consent.js` shows it only while the path is a landing
   page. When `KanbanWeb.MetaPixel.enabled?/1` is true it assigns
-  `meta_pixel_prompt: true` for the Meta Pixel's prompt, which a later task
-  renders. Each assign follows its own vendor, so the Meta Pixel alone never
-  renders the Google prompt.
+  `meta_pixel_prompt: true`. Each assign follows its own vendor: the layouts
+  render one shared prompt when either is set, versioned for the vendors that
+  are (`KanbanWeb.GoogleAdsConsent.prompt_vendor?/2`, W3022).
 
   Unlike `KanbanWeb.Plugs.PutGoogleAds`, it never widens the Content Security
   Policy and never assigns `:google_ads` or `:meta_pixel`, so these pages

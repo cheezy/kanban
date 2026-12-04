@@ -106,11 +106,20 @@
           </ul>
         </section>
 
-        <section :if={@google_ads_enabled} id="privacy-ad-measurement" class="mb-10">
+        <%!-- Also rendered for the Meta Pixel alone (W3022), so the prompt's
+             "How we use it" link and the choices control always have a home.
+             The Meta wording itself is W3024's, from the approved legal text. --%>
+        <section
+          :if={@google_ads_enabled or @meta_pixel_enabled}
+          id="privacy-ad-measurement"
+          class="mb-10"
+        >
           <h2 class="text-2xl font-semibold text-base-content mb-4">
-            {gettext("Google Ads measurement")}
+            {if @google_ads_enabled,
+              do: gettext("Google Ads measurement"),
+              else: gettext("Ad measurement")}
           </h2>
-          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+          <p :if={@google_ads_enabled} class="leading-relaxed mb-4" style="color: var(--ink-2);">
             {KanbanWeb.Sentences.join([
               gettext(
                 "On our home, pricing, resources, sign-up and sign-up confirmation pages we ask whether we may use Google Ads to measure whether our ads lead to sign-ups."
@@ -120,7 +129,7 @@
               )
             ])}
           </p>
-          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+          <p :if={@google_ads_enabled} class="leading-relaxed mb-4" style="color: var(--ink-2);">
             {KanbanWeb.Sentences.join([
               gettext(
                 "If you accept, those pages load Google's tag, and Google Ads sets cookies in your browser (such as _gcl_au, and _gcl_aw when you arrived by clicking one of our ads) that last up to 90 days."
@@ -134,7 +143,7 @@
               gettext("Google may also read or set its own cookies on its own domains.")
             ])}
           </p>
-          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+          <p :if={@google_ads_enabled} class="leading-relaxed mb-4" style="color: var(--ink-2);">
             {KanbanWeb.Sentences.join([
               gettext(
                 "We never use this for personalized ads or remarketing, and we never send Google your email address, your account details, or any board or task data."
@@ -144,10 +153,14 @@
               )
             ])}
           </p>
-          <p class="leading-relaxed mb-2" style="color: var(--ink-2);">
+          <p :if={@google_ads_enabled} class="leading-relaxed mb-2" style="color: var(--ink-2);">
             {gettext("Google LLC receives this data and handles it under its own policies:")}
           </p>
-          <ul class="list-disc list-inside space-y-2 mb-4 ml-4" style="color: var(--ink-2);">
+          <ul
+            :if={@google_ads_enabled}
+            class="list-disc list-inside space-y-2 mb-4 ml-4"
+            style="color: var(--ink-2);"
+          >
             <li>
               <a
                 id="privacy-google-privacy-policy"
@@ -165,7 +178,7 @@
               >{gettext("How Google uses information from sites that use its services")}</a>
             </li>
           </ul>
-          <p class="leading-relaxed mb-4" style="color: var(--ink-2);">
+          <p :if={@google_ads_enabled} class="leading-relaxed mb-4" style="color: var(--ink-2);">
             {KanbanWeb.Sentences.join([
               gettext("Your choice is stored in this browser only, with the date you made it."),
               gettext(
@@ -174,7 +187,13 @@
               gettext("To remove cookies Google already set, clear them in your browser.")
             ])}
           </p>
-          <KanbanWeb.GoogleAdsConsent.choices_control />
+          <p :if={!@google_ads_enabled} class="leading-relaxed mb-4" style="color: var(--ink-2);">
+            {gettext("Your choice is stored in this browser only, with the date you made it.")}
+          </p>
+          <KanbanWeb.GoogleAdsConsent.choices_control
+            google_ads={@google_ads_enabled}
+            meta_pixel={@meta_pixel_enabled}
+          />
         </section>
 
         <section class="mb-10">

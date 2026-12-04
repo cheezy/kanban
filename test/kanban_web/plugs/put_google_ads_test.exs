@@ -278,7 +278,10 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsTest do
 
       assert conn.assigns.meta_pixel == true
       refute Map.has_key?(conn.assigns, :google_ads)
-      refute GoogleAdsConsent.render_prompt?(conn.assigns)
+      # One shared prompt (W3022), here for the Meta Pixel alone.
+      assert GoogleAdsConsent.render_prompt?(conn.assigns)
+      assert GoogleAdsConsent.prompt_vendor?(conn.assigns, :meta_pixel)
+      refute GoogleAdsConsent.prompt_vendor?(conn.assigns, :google_ads)
       assert policy == CspNonce.policy(nonce, MetaPixel.csp_sources())
       refute policy =~ @google_hosts
 

@@ -114,11 +114,16 @@ Google Ads alone the header is exactly as before. See
 ## Consent
 
 Nothing loads from Google until the visitor accepts. The prompt
-(`KanbanWeb.GoogleAdsConsent`) asks on the landing pages. The visitor can
+(`KanbanWeb.GoogleAdsConsent`) asks on the landing pages. When the Meta Pixel
+is enabled too, the same prompt and the same choice cover both vendors. The
+prompt uses the owner-approved generic wording, which names no vendor, for
+every vendor set; `/privacy`, reached by its "How we use it" link, names the
+vendors. The visitor can
 change the choice later from the **Ad measurement choices** pill or from the
 `/privacy` page. The choice is kept in this browser only, with its date and
-the consent version. Changing the prompt wording means changing
-`@consent_version`, so every visitor is asked again.
+the consent version. The version carries the enabled vendor set, so turning
+the Meta Pixel on or off asks every visitor again. Changing the prompt wording
+means changing `@consent_version`, so every visitor is asked again.
 
 The choice maps to Consent Mode v2:
 

@@ -16863,6 +16863,7 @@ msgid "Accept"
 msgstr "Accepter"
 
 #: lib/kanban_web/components/google_ads_consent.ex
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ad measurement"
 msgstr "Mesure publicitaire"
@@ -16904,23 +16905,8 @@ msgstr "Comment nous l’utilisons"
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
-msgid "May we use a Google Ads cookie to measure whether our ads lead to sign-ups? It is set only if you accept, it is never used for personalized ads or remarketing, and you can change your choice at any time."
-msgstr "Pouvons-nous utiliser un cookie Google Ads pour mesurer si nos annonces mènent à des inscriptions ? Il n’est déposé que si vous acceptez, n’est jamais utilisé pour la publicité personnalisée ni le remarketing, et vous pouvez modifier votre choix à tout moment."
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
 msgid "No choice yet"
 msgstr "Aucun choix pour l’instant"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is allowed."
-msgstr "Enregistré : la mesure Google Ads est autorisée."
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is declined."
-msgstr "Enregistré : la mesure Google Ads est refusée."
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
@@ -17595,3 +17581,18 @@ msgstr "Charge le pixel Meta, après consentement, sur les pages d'accueil, de t
 #, elixir-autogen, elixir-format
 msgid "Meta Pixel conversion tracking"
 msgstr "Suivi des conversions du pixel Meta"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "May we use advertising cookies to measure whether our ads lead to sign-ups? They are set only if you accept, and you can change your choice at any time."
+msgstr "Pouvons-nous utiliser des cookies publicitaires pour mesurer si nos annonces mènent à des inscriptions ? Ils ne sont déposés que si vous acceptez, et vous pouvez modifier votre choix à tout moment."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is allowed."
+msgstr "Enregistré : la mesure publicitaire est autorisée."
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is declined."
+msgstr "Enregistré : la mesure publicitaire est refusée."

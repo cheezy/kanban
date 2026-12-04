@@ -16824,6 +16824,7 @@ msgid "Accept"
 msgstr ""
 
 #: lib/kanban_web/components/google_ads_consent.ex
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ad measurement"
 msgstr ""
@@ -16865,22 +16866,7 @@ msgstr ""
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
-msgid "May we use a Google Ads cookie to measure whether our ads lead to sign-ups? It is set only if you accept, it is never used for personalized ads or remarketing, and you can change your choice at any time."
-msgstr ""
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
 msgid "No choice yet"
-msgstr ""
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is allowed."
-msgstr ""
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is declined."
 msgstr ""
 
 #: lib/kanban_web/components/google_ads_consent.ex
@@ -17555,4 +17541,19 @@ msgstr ""
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Meta Pixel conversion tracking"
+msgstr ""
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "May we use advertising cookies to measure whether our ads lead to sign-ups? They are set only if you accept, and you can change your choice at any time."
+msgstr ""
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is allowed."
+msgstr ""
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is declined."
 msgstr ""

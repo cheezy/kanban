@@ -12,11 +12,16 @@ import {
   readChoice,
   writeChoice,
   consentSignals,
+  metaConsent,
   transition,
   install
 } from "./google_ads_consent.js"
 
-const VERSION = "2026-11-28"
+// The page's version carries the enabled vendor set
+// (KanbanWeb.GoogleAdsConsent.consent_version/1).
+const VERSION = "2026-12-04:google"
+const PREVIOUS_VERSION = "2026-11-28"
+const BOTH_VERSION = "2026-12-04:google+meta"
 
 function memoryStorage(initial = {}) {
   const data = {...initial}
@@ -66,6 +71,20 @@ test("Decline and unknown values map to all four signals denied", () => {
   for (const choice of ["denied", null, undefined, "yes", "GRANTED", 1]) {
     assert.deepEqual({...consentSignals(choice)}, DENIED)
   }
+})
+
+test("metaConsent maps granted to grant and everything else to revoke", () => {
+  assert.equal(metaConsent("granted"), "grant")
+  for (const choice of ["denied", null, undefined, "yes", "GRANTED", 1]) {
+    assert.equal(metaConsent(choice), "revoke", String(choice))
+  }
+})
+
+test("a choice stored under the previous consent version reads as no choice", () => {
+  const storage = memoryStorage(stored("granted", PREVIOUS_VERSION))
+  assert.equal(readChoice(storage, VERSION), null)
+  assert.deepEqual({...consentSignals(readChoice(storage, VERSION))}, DENIED)
+  assert.equal(metaConsent(readChoice(storage, VERSION)), "revoke")
 })
 
 test("consentSignals returns a fresh frozen object", () => {
@@ -198,12 +217,12 @@ function fakeElement(attrs = {}, parent = null) {
   return el
 }
 
-function fakePage({path = "/", storage = memoryStorage(), withPrompt = true, withControl = false} = {}) {
+function fakePage({path = "/", storage = memoryStorage(), withPrompt = true, withControl = false, version = VERSION} = {}) {
   const all = []
   const add = (attrs, parent) => { const el = fakeElement(attrs, parent); all.push(el); return el }
 
   const prompt = withPrompt
-    ? add({"data-google-ads-consent": "", "data-consent-version": VERSION, "data-saved-granted": "Saved: allowed", "data-saved-denied": "Saved: declined", hidden: ""})
+    ? add({"data-google-ads-consent": "", "data-consent-version": version, "data-saved-granted": "Saved: allowed", "data-saved-denied": "Saved: declined", hidden: ""})
     : null
   const heading = prompt ? add({"data-google-ads-consent-heading": ""}, prompt) : null
   if (prompt) prompt.querySelector = (sel) => (sel === "[data-google-ads-consent-heading]" ? heading : null)
@@ -213,7 +232,7 @@ function fakePage({path = "/", storage = memoryStorage(), withPrompt = true, wit
   const pill = prompt ? add({"data-google-ads-consent-pill": "", hidden: ""}) : null
 
   const control = withControl
-    ? add({"data-google-ads-consent-control": "", "data-consent-version": VERSION, "data-saved-granted": "Saved: allowed", "data-saved-denied": "Saved: declined", hidden: ""})
+    ? add({"data-google-ads-consent-control": "", "data-consent-version": version, "data-saved-granted": "Saved: allowed", "data-saved-denied": "Saved: declined", hidden: ""})
     : null
   const controlDecline = control ? add({"data-google-ads-consent-choice": "denied"}, control) : null
   const current = control
@@ -287,7 +306,53 @@ test("Accept stores the choice, closes the prompt, announces and publishes grant
   assert.equal(page.status.textContent, "Saved: allowed")
   assert.equal(page.events.at(-1).type, EVENT_NAME)
   assert.equal(page.events.at(-1).detail.signals.ad_storage, "granted")
+  assert.equal(page.events.at(-1).detail.meta, "grant")
   assert.equal(page.win.strideGoogleAdsConsent.choice(), "granted")
+  assert.equal(page.win.strideGoogleAdsConsent.meta(), "grant")
+})
+
+test("Decline publishes the Meta revoke and every Google signal denied", () => {
+  const page = fakePage({version: BOTH_VERSION})
+  install(page.win, page.doc)
+  assert.equal(page.win.strideGoogleAdsConsent.meta(), "revoke")
+  page.doc.fire("click", {target: page.decline})
+
+  assert.equal(readChoice(page.storage, BOTH_VERSION), "denied")
+  assert.equal(page.events.at(-1).detail.meta, "revoke")
+  assert.deepEqual({...page.events.at(-1).detail.signals}, DENIED)
+  assert.equal(page.win.strideGoogleAdsConsent.meta(), "revoke")
+})
+
+test("the consent API is frozen and adds meta beside choice and signals", () => {
+  const page = fakePage()
+  install(page.win, page.doc)
+  const api = page.win.strideGoogleAdsConsent
+  assert.ok(Object.isFrozen(api))
+  assert.deepEqual(Object.keys(api).sort(), ["choice", "meta", "signals"])
+})
+
+test("turning the Meta Pixel on after a Google-only Accept asks again", () => {
+  const storage = memoryStorage(stored("granted", VERSION))
+  const page = fakePage({storage, version: BOTH_VERSION})
+  const handle = install(page.win, page.doc)
+
+  assert.equal(handle.state(), "asking")
+  assert.equal(isHidden(page.prompt), false)
+  assert.equal(page.win.strideGoogleAdsConsent.choice(), null)
+  assert.equal(page.win.strideGoogleAdsConsent.meta(), "revoke")
+  assert.deepEqual({...page.win.strideGoogleAdsConsent.signals()}, DENIED)
+})
+
+test("a choice made in one tab is honoured by a second tab that loads afterwards", () => {
+  const storage = memoryStorage()
+  const first = fakePage({path: "/pricing", storage, version: BOTH_VERSION})
+  install(first.win, first.doc)
+  first.doc.fire("click", {target: first.accept})
+
+  const second = fakePage({path: "/", storage, version: BOTH_VERSION})
+  const handle = install(second.win, second.doc)
+  assert.equal(handle.state(), "chosen")
+  assert.equal(second.win.strideGoogleAdsConsent.meta(), "grant")
 })
 
 test("a choice made on one landing page is honoured on another without asking again", () => {
@@ -371,12 +436,18 @@ test("a prompt loaded on a non-landing page stays hidden until a live navigation
 })
 
 test("throwing storage still applies the choice for this page view and keeps the page working", () => {
-  const page = fakePage({storage: throwingStorage()})
+  const page = fakePage({storage: throwingStorage(), version: BOTH_VERSION})
   const handle = install(page.win, page.doc)
   assert.equal(handle.state(), "asking")
+  assert.equal(page.win.strideGoogleAdsConsent.meta(), "revoke")
   page.doc.fire("click", {target: page.accept})
   assert.equal(handle.state(), "chosen")
   assert.equal(page.win.strideGoogleAdsConsent.choice(), "granted")
+  assert.equal(page.win.strideGoogleAdsConsent.meta(), "grant")
+
+  const reload = fakePage({storage: throwingStorage(), version: BOTH_VERSION})
+  install(reload.win, reload.doc)
+  assert.equal(reload.win.strideGoogleAdsConsent.meta(), "revoke")
 })
 
 test("the privacy control changes the stored choice and shows the current one", () => {

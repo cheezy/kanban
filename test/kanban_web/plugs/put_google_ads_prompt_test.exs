@@ -114,7 +114,10 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsPromptTest do
 
       assert result.assigns[:meta_pixel_prompt] == true
       refute Map.has_key?(result.assigns, :google_ads_prompt)
-      refute GoogleAdsConsent.render_prompt?(result.assigns)
+      # One shared prompt (W3022), here for the Meta Pixel alone.
+      assert GoogleAdsConsent.render_prompt?(result.assigns)
+      assert GoogleAdsConsent.prompt_vendor?(result.assigns, :meta_pixel)
+      refute GoogleAdsConsent.prompt_vendor?(result.assigns, :google_ads)
       assert_untouched(result)
 
       :ok = FeatureFlags.enable_for_everyone(@flag)

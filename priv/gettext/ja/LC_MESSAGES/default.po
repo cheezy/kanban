@@ -16816,6 +16816,7 @@ msgid "Accept"
 msgstr "同意する"
 
 #: lib/kanban_web/components/google_ads_consent.ex
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ad measurement"
 msgstr "広告の効果測定"
@@ -16857,23 +16858,8 @@ msgstr "利用方法"
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
-msgid "May we use a Google Ads cookie to measure whether our ads lead to sign-ups? It is set only if you accept, it is never used for personalized ads or remarketing, and you can change your choice at any time."
-msgstr "広告が登録につながったかを測定するために、Google 広告の Cookie を使用してもよろしいですか？Cookie は同意した場合にのみ設定され、パーソナライズ広告やリマーケティングには一切使用されません。選択はいつでも変更できます。"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
 msgid "No choice yet"
 msgstr "まだ選択されていません"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is allowed."
-msgstr "保存しました：Google 広告の効果測定を許可しました。"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is declined."
-msgstr "保存しました：Google 広告の効果測定を拒否しました。"
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
@@ -17545,3 +17531,18 @@ msgstr "同意を得た後、ホーム、料金、リソース、登録の各ペ
 #, elixir-autogen, elixir-format
 msgid "Meta Pixel conversion tracking"
 msgstr "Meta ピクセルのコンバージョン測定"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "May we use advertising cookies to measure whether our ads lead to sign-ups? They are set only if you accept, and you can change your choice at any time."
+msgstr "広告がご登録につながっているかを測定するために、広告用の Cookie を使用してもよろしいですか？Cookie は同意された場合にのみ設定され、選択はいつでも変更できます。"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is allowed."
+msgstr "保存しました：広告の効果測定を許可しています。"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is declined."
+msgstr "保存しました：広告の効果測定を拒否しています。"

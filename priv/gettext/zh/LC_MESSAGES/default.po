@@ -16819,6 +16819,7 @@ msgid "Accept"
 msgstr "接受"
 
 #: lib/kanban_web/components/google_ads_consent.ex
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "Ad measurement"
 msgstr "广告效果衡量"
@@ -16860,23 +16861,8 @@ msgstr "我们如何使用它"
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
-msgid "May we use a Google Ads cookie to measure whether our ads lead to sign-ups? It is set only if you accept, it is never used for personalized ads or remarketing, and you can change your choice at any time."
-msgstr "我们可以使用 Google Ads Cookie 来衡量我们的广告是否带来了注册吗？只有在您接受后才会设置该 Cookie，它绝不会用于个性化广告或再营销，您可以随时更改您的选择。"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
 msgid "No choice yet"
 msgstr "尚未选择"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is allowed."
-msgstr "已保存：已允许 Google Ads 效果衡量。"
-
-#: lib/kanban_web/components/google_ads_consent.ex
-#, elixir-autogen, elixir-format
-msgid "Saved: Google Ads measurement is declined."
-msgstr "已保存：已拒绝 Google Ads 效果衡量。"
 
 #: lib/kanban_web/components/google_ads_consent.ex
 #, elixir-autogen, elixir-format
@@ -17548,3 +17534,18 @@ msgstr "在用户同意后，于首页、价格、资源和注册页面加载 Me
 #, elixir-autogen, elixir-format
 msgid "Meta Pixel conversion tracking"
 msgstr "Meta Pixel 转化跟踪"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "May we use advertising cookies to measure whether our ads lead to sign-ups? They are set only if you accept, and you can change your choice at any time."
+msgstr "我们可以使用广告 Cookie 来衡量我们的广告是否带来注册吗？只有在您接受后才会设置这些 Cookie，您可以随时更改您的选择。"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is allowed."
+msgstr "已保存：已允许广告效果衡量。"
+
+#: lib/kanban_web/components/google_ads_consent.ex
+#, elixir-autogen, elixir-format
+msgid "Saved: ad measurement is declined."
+msgstr "已保存：已拒绝广告效果衡量。"

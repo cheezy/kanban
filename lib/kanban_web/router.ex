@@ -85,8 +85,9 @@ defmodule KanbanWeb.Router do
   end
 
   # Marks the other pages of a live_session that holds a landing page for
-  # each enabled vendor's hidden consent prompt (Google Ads W2946, Meta Pixel
-  # W3021), without widening the CSP, so a live navigation from one of them
+  # the hidden consent prompt of each enabled vendor (Google Ads W2946, Meta
+  # Pixel W3021; one shared prompt since W3022), without widening the CSP, so a
+  # live navigation from one of them
   # to a landing page still finds it.
   pipeline :put_google_ads_prompt do
     plug KanbanWeb.Plugs.PutGoogleAdsPrompt

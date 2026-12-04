@@ -74,7 +74,10 @@
     <%!-- Pinned at every width: #app-shell fills the viewport and scrolls its own
          <main>, so an in-flow prompt before it would overflow the page. --%>
     <div :if={render_prompt?(assigns)} class="stride-marketing stride-consent-pinned">
-      <.consent_prompt google_ads={render_prompt?(assigns)} />
+      <.consent_prompt
+        google_ads={prompt_vendor?(assigns, :google_ads)}
+        meta_pixel={prompt_vendor?(assigns, :meta_pixel)}
+      />
     </div>
 
     <%!-- The Google Ads tag loads from here after consent (W2947). --%>

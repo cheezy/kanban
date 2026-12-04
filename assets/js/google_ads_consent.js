@@ -1,11 +1,18 @@
-// Google Ads consent (W2946). docs/analytics.md, "Google Ads consent".
+// Ad measurement consent (W2946; Meta Pixel added by W3022). docs/analytics.md,
+// "Google Ads consent".
 //
-// KanbanWeb.GoogleAdsConsent renders a hidden prompt on the Google Ads landing
-// pages and a choices control on /privacy. This file owns the visitor's stored
-// choice and maps it to Google Consent Mode v2 signals. It loads no Google
-// script and pushes nothing to dataLayer: the tag task reads
-// window.strideGoogleAdsConsent, or listens for the stride:google-ads-consent
-// event, and loads the tag only when the choice is granted.
+// KanbanWeb.GoogleAdsConsent renders a hidden prompt on the ad measurement
+// landing pages and a choices control on /privacy. One stored choice covers
+// every enabled vendor. This file owns that choice and maps it to Google
+// Consent Mode v2 signals and to the Meta Pixel's consent grant or revoke. It
+// loads no Google or Meta script, pushes nothing to dataLayer and defines no
+// fbq: the tag tasks read window.strideGoogleAdsConsent, or listen for the
+// stride:google-ads-consent event, and load a tag only when the choice is
+// granted.
+//
+// The consent-text version on the page carries the enabled vendor set
+// (KanbanWeb.GoogleAdsConsent.consent_version/1), so a choice made before a
+// vendor was turned on reads as no choice and the visitor is asked again.
 //
 // The stored value holds the choice, the consent-text version and a
 // timestamp, nothing that identifies the visitor. No stored choice, a choice
@@ -91,6 +98,12 @@ export function consentSignals(choice) {
   }
 
   return Object.freeze(signals)
+}
+
+// The Meta Pixel's consent call, fbq("consent", <this>): Accept grants, and
+// Decline, no choice or anything else revokes. Meta has no partial signals.
+export function metaConsent(choice) {
+  return choice === "granted" ? "grant" : "revoke"
 }
 
 // The prompt's display state.
@@ -195,7 +208,7 @@ export function install(win, doc) {
   const publish = () => {
     const choice = currentChoice()
     try {
-      win.dispatchEvent(new win.CustomEvent(EVENT_NAME, {detail: {choice, signals: consentSignals(choice)}}))
+      win.dispatchEvent(new win.CustomEvent(EVENT_NAME, {detail: {choice, signals: consentSignals(choice), meta: metaConsent(choice)}}))
     } catch (_error) {
       // A page without CustomEvent still gets the choice through signals().
     }
@@ -215,7 +228,8 @@ export function install(win, doc) {
 
   win.strideGoogleAdsConsent = Object.freeze({
     choice: () => currentChoice(),
-    signals: () => consentSignals(currentChoice())
+    signals: () => consentSignals(currentChoice()),
+    meta: () => metaConsent(currentChoice())
   })
 
   doc.addEventListener("click", (event) => {
