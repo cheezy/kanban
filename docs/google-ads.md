@@ -17,7 +17,9 @@ with access to the container could publish any script to the site without a
 deploy or a code review. The tag id is always an `AW-` id.
 
 Umami analytics is separate and unchanged. [Analytics](analytics.md) covers
-Umami and goes deeper into the consent module, the tag and the CSP.
+Umami and goes deeper into the consent module, the tag and the CSP. The Meta
+Pixel shares this page's landing plug, CSP header and consent prompt, behind
+its own flag; [Meta Pixel Conversion Tracking](meta-pixel.md) covers it.
 
 ## Configuration
 
@@ -42,8 +44,10 @@ Configuration alone renders nothing. The `:google_ads_conversion` flag must
 also be on for the visitor. Signed-out visitors see only the flag's everyone
 gate, so production rollout means turning the flag on for everyone.
 `KanbanWeb.GoogleAds.enabled?/1` is true only when Google Ads is configured and
-the flag is on. The prompt, the tag, the CSP widening, the conversion and the
-Google Ads wording on `/privacy` all follow it. Toggle it at
+the flag is on. The tag, Google's origins in the CSP widening, the conversion
+and the Google Ads wording on `/privacy` all follow it. So does the consent
+prompt, which is shared with the Meta Pixel and also shows while
+`:meta_pixel_conversion` is on. Toggle it at
 `/admin/feature-flags`, as [Feature Flags](feature-flags.md) describes.
 
 ## Which pages load the tag
@@ -91,8 +95,10 @@ shown there, so the visitor's choice is ready for that page load.
 
 ## The Content Security Policy
 
-Only the five routes widen the policy, through `KanbanWeb.Plugs.PutGoogleAds`
-and `KanbanWeb.GoogleAds.csp_sources/0`, and only while Google Ads is enabled:
+Only the five routes widen the policy, through `KanbanWeb.Plugs.PutGoogleAds`,
+which despite its name serves both ad vendors. Google's origins come from
+`KanbanWeb.GoogleAds.csp_sources/0` and are added only while Google Ads is
+enabled:
 
 | Directive | Added origins |
 | --- | --- |
@@ -109,15 +115,18 @@ When the Meta Pixel is enabled too, the same plug adds its origins
 (`KanbanWeb.MetaPixel.csp_sources/0`) to the same header in one
 `put_policy/2` call, after Google's. The rows above are unchanged, and with
 Google Ads alone the header is exactly as before. See
-[The Meta Pixel widening](analytics.md#the-meta-pixel-widening).
+[The Meta Pixel widening](analytics.md#the-meta-pixel-widening) and
+[Meta Pixel Conversion Tracking](meta-pixel.md#the-content-security-policy).
 
 ## Consent
 
 Nothing loads from Google until the visitor accepts. The prompt
-(`KanbanWeb.GoogleAdsConsent`) asks on the landing pages. When the Meta Pixel
-is enabled too, the same prompt and the same choice cover both vendors, and
-the Meta Pixel tag loads only after the same Accept (see
-[The Meta Pixel tag](analytics.md#the-meta-pixel-tag)). The
+(`KanbanWeb.GoogleAdsConsent`) asks on the landing pages. Despite its name it
+is the shared ad measurement prompt: when the Meta Pixel is enabled too, the
+same prompt and the same choice cover both vendors, and the Meta Pixel tag
+loads only after the same Accept (see
+[The Meta Pixel tag](analytics.md#the-meta-pixel-tag) and
+[Meta Pixel Conversion Tracking](meta-pixel.md#consent)). The
 prompt uses the owner-approved generic wording, which names no vendor, for
 every vendor set; `/privacy`, reached by its "How we use it" link, names the
 vendors. The visitor can
@@ -204,9 +213,12 @@ The conversion appears in Google Ads as a test conversion within a few hours.
 4. Point the Google Ads final URLs at the four landing pages.
 
 To roll back, turn the flag off for everyone at `/admin/feature-flags`. The
-next page load renders no prompt, no tag, no conversion and no widened CSP,
-and `/privacy` returns to its Umami-only wording (or, while the Meta Pixel is
-on, its Meta-only wording). No deploy is needed.
+next page load renders no Google tag, no Google conversion and none of
+Google's CSP origins, and `/privacy` returns to its Umami-only wording (or,
+while the Meta Pixel is on, its Meta-only wording). With the Meta Pixel off,
+no prompt and no widened CSP render at all. While the Meta Pixel is on, the
+prompt and Meta's origins stay, and the prompt asks every visitor again
+because the vendor set in the consent version changed. No deploy is needed.
 Removing the secrets as well turns Google Ads off at the configuration level
 on the next deploy. Cookies Google already set stay in visitors' browsers
 until they expire or are cleared.

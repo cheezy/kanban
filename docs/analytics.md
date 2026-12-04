@@ -182,7 +182,10 @@ Page views are sent by the tracker itself. The events are:
 
 The Google Ads sign-up conversion is not a Umami event: it goes to Google,
 from the `GoogleAdsSignup` hook on the same page, and only after the visitor
-accepted ad measurement. "The Google Ads tag" below describes it.
+accepted ad measurement. "The Google Ads tag" below describes it. The Meta
+Pixel's `CompleteRegistration` conversion is not a Umami event either: it goes
+to Meta, from the `MetaPixelSignup` hook on the same page, under the same
+consent. "The Meta Pixel tag" below describes it.
 
 Every property is a fixed string or a runtime slug that must match
 `^[a-z0-9-]{1,40}$`. No event carries an email address, a token, a user or
@@ -435,6 +438,11 @@ container or a conversion: every sitemap page, an article, the signed-out
 and token pages and two signed-in pages.
 
 ## The Meta Pixel tag
+
+[Meta Pixel Conversion Tracking](meta-pixel.md) is the operator's guide: its
+configuration and flag, the ad destination URL rule, the Events Manager
+settings that must stay off, and how to verify, roll out and roll back. This
+section describes the browser code.
 
 `KanbanWeb.MetaPixel.tag_container/1` renders a hidden `#meta-pixel-tag`
 element, carrying the pixel id in `data-meta-pixel-id` and the request's CSP
