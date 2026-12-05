@@ -27,7 +27,8 @@ defmodule Kanban.Release do
   email (W2416), and `reseed_audit_stream_cursors/0` (`/1` for `dry_run`), the audit streaming
   repair after a logical database move, described under "Re-seeding audit
   streaming after a logical database move" in
-  `docs/audit-log-database-roles.md` (W2714).
+  `docs/audit-log-database-roles.md` (W2714), and `purge_reviewed_diffs/1`,
+  the one-time removal of stored diffs on tasks not awaiting review (W2990).
 
   Log lines from this module carry reason atoms and exception types only,
   never the admin URL, its host or its password.
@@ -42,6 +43,7 @@ defmodule Kanban.Release do
   alias Kanban.Notifications.Announcement
   alias Kanban.Release.InternalOrganization
   alias Kanban.Release.LaunchAnnouncement
+  alias Kanban.Release.ReviewedDiffsPurge
   alias Kanban.Repo
   alias Kanban.Tasks.SecurityConsiderationsScan
   alias Kanban.Workspaces.Export.Importer
@@ -328,6 +330,16 @@ defmodule Kanban.Release do
 
     if counts.busy > 0, do: Logger.warning(line), else: Logger.info(line)
   end
+
+  @doc """
+  Clears the stored diff of every task not awaiting review, through the app
+  Repo — the release counterpart of `mix kanban.purge_reviewed_diffs`. Runs
+  `Kanban.Release.ReviewedDiffsPurge.run/1`; pass `dry_run: true` first to
+  count and write nothing. Run it with `bin/kanban eval`:
+
+      Kanban.Release.purge_reviewed_diffs(dry_run: true) |> IO.inspect()
+  """
+  defdelegate purge_reviewed_diffs(opts \\ []), to: ReviewedDiffsPurge, as: :run
 
   @doc """
   Logs one warning naming the reasons when the audit log is degraded.

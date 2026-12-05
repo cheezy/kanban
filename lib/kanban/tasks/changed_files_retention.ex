@@ -122,6 +122,20 @@ defmodule Kanban.Tasks.ChangedFilesRetention do
   def servable?(task), do: Reviews.pending_review?(task) and Map.get(task, :status) != :completed
 
   @doc """
+  The tasks for which `servable?/1` holds, as a query: its SQL form, built on
+  `Kanban.Reviews.pending_review_query/1`. `Kanban.Tasks.ChangedFilesPurge`
+  clears the diff of every task outside it.
+  """
+  @spec servable_query() :: Ecto.Query.t()
+  def servable_query do
+    import Ecto.Query
+
+    Kanban.Tasks.Task
+    |> Reviews.pending_review_query()
+    |> where([t], t.status != :completed)
+  end
+
+  @doc """
   `task`'s `changed_files` when `servable?/1` holds, else `[]`. The task API
   (`KanbanWeb.API.TaskJSON`) renders the diff through this, so no response
   hands out a diff once the review is over, even to the task's owner (W2988).

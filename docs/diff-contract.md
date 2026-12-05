@@ -132,6 +132,19 @@ Plugin maintainers SHOULD prefer the encoded form for the diff upload when targe
 - Omit `diff` on individual entries where capture failed or was skipped.
 - Skip `changed_files` for tasks the plugin classifies as "no diff worth showing" (docs-only edits, generated-file-only changes).
 
+## Purging stored diffs (one-time)
+
+The clearing rules above only stop new diffs from outliving a review. Diffs stored before them (on Done tasks, decided reviews and tasks that never needed review) are removed by a one-time, idempotent purge (W2990). It clears `changed_files` on every task that holds a diff and is not waiting in Review for a decision; a task waiting in Review keeps its diff.
+
+1. Check how long database backups are kept. **Backups taken before the run still contain the diffs** until they expire; the purge cannot reach them.
+2. Dry run first, and note the count it prints. It changes nothing:
+   - with Mix: `mix kanban.purge_reviewed_diffs --dry-run`
+   - in a release: `bin/kanban eval 'Kanban.Release.purge_reviewed_diffs(dry_run: true) |> IO.inspect()'`
+3. Run it for real: `mix kanban.purge_reviewed_diffs`, or `bin/kanban eval 'Kanban.Release.purge_reviewed_diffs() |> IO.inspect()'`. The Mix task prints the count before it clears and how many it cleared after; the release function returns `{:ok, %{matched: n, cleared: m}}` and logs one line of counts.
+4. Run the dry run again. It should report nothing to clear.
+
+The purge clears in batches (`--batch-size`, default 500, at most 10,000), one short `UPDATE` each, and re-checks the rule in every `UPDATE`, so a task that enters Review while it runs keeps its diff. It prints and logs counts only, never a diff, a path or a task title. Clearing cannot be undone.
+
 ## See also
 
 - [`PUT /api/tasks/:id/changed_files`](api/put_tasks_id_changed_files.md) — the dedicated upload endpoint and the only endpoint that **stores** this field (as of W777/W778); a review decision, switching `needs_review` off, a move to Done or archiving clears it.

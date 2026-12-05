@@ -9,6 +9,7 @@ defmodule Kanban.Tasks do
   - `Tasks.CreationSupport` - Helpers shared by the two creation paths
   - `Tasks.Lifecycle` - Update, delete, assignment cascade
   - `Tasks.Archiving` - Archive, unarchive, bulk archive
+  - `Tasks.ChangedFilesPurge` - One-time purge of diffs on tasks not awaiting review
   - `Tasks.Positioning` - Movement, reordering, WIP limits
   - `Tasks.Dependencies` - Blocking, circular deps, dependency tree
   - `Tasks.Goals` - Goal hierarchy, promotion, parent tracking
@@ -33,6 +34,7 @@ defmodule Kanban.Tasks do
   alias Kanban.Tasks.Archiving
   alias Kanban.Tasks.BoardLookup
   alias Kanban.Tasks.BulkActions
+  alias Kanban.Tasks.ChangedFilesPurge
   alias Kanban.Tasks.Comments
   alias Kanban.Tasks.Creation
   alias Kanban.Tasks.Dependencies
@@ -113,6 +115,7 @@ defmodule Kanban.Tasks do
   defdelegate update_task(task, attrs, opts), to: Lifecycle
   defdelegate api_update_task(task, attrs), to: Lifecycle
   defdelegate update_changed_files(task, changed_files), to: Lifecycle
+  defdelegate purge_reviewed_diffs(opts \\ []), to: ChangedFilesPurge, as: :purge
   defdelegate count_cascade_affected_children(task, new_assigned_to_id), to: Lifecycle
   defdelegate delete_task(task), to: Lifecycle
 

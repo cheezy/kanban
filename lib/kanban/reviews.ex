@@ -278,7 +278,12 @@ defmodule Kanban.Reviews do
 
   # --- Query helpers ---------------------------------------------------------
 
-  defp pending_review_query(query) do
+  @doc """
+  Narrows `query` (on tasks) to pending reviews: the SQL form of
+  `pending_review?/1`. Joins the task's column as the named binding `:column`.
+  """
+  @spec pending_review_query(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def pending_review_query(query) do
     from(t in query,
       join: c in assoc(t, :column),
       as: :column,
