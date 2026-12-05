@@ -77,15 +77,15 @@ defmodule Kanban.Forecasts.ForecastingDocsTest do
       assert @words[word] == depth
     end
 
-    # W2982: the estimate is the stored p85 date with a lead-time fallback, and
+    # W2982: the estimate is the stored p50 date with a lead-time fallback, and
     # the throughput backfill runs on deploy with the manual command kept.
-    test "describes the stored p85 estimate and its lead-time fallback", %{doc: doc} do
+    test "describes the stored p50 estimate and its lead-time fallback", %{doc: doc} do
       section = section!(doc, "Feature flag")
 
-      assert section =~ ~r/estimated completion date is its stored p85 date/
+      assert section =~ ~r/estimated completion date is its stored p50 date/
       assert section =~ ~r/at-risk is derived from\s+that same date/
       assert section =~ "Kanban.Targets.ForecastEstimates"
-      assert section =~ ~r/no stored row, a row with no p85\s+date, or a stale row/
+      assert section =~ ~r/no stored row, a row with no p50\s+date, or a stale row/
       assert section =~ ~r/`beyond_horizon` row/
       assert section =~ ~r/median\s+lead-time estimate/
     end

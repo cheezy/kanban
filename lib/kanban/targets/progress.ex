@@ -126,7 +126,7 @@ defmodule Kanban.Targets.Progress do
   read and the query stays a range scan on `(column_id, completed_at)`
   however long a board has run. Starting on the same UTC day as the forecast
   sample matters (D488): a subject whose only completion falls early on that
-  edge day gets a stored forecast with no p85 date, and its lead-time fallback
+  edge day gets a stored forecast with no p50 date, and its lead-time fallback
   must see that same completion rather than come back blank. A board whose only completed work is older
   than the window contributes no sample, so a target paced only by it has a
   `nil` estimate — the same "nothing to learn from" outcome as a board with no
@@ -139,7 +139,7 @@ defmodule Kanban.Targets.Progress do
 
   ## Stored forecast estimate (W2982)
 
-  Each estimable target's estimate is the stored Monte Carlo forecast's p85
+  Each estimable target's estimate is the stored Monte Carlo forecast's p50
   date, read for the whole batch in one query by
   `Kanban.Targets.ForecastEstimates`. Only targets with no stored date go into
   the lead-time sample, so a batch whose targets all have one runs no lead-time
@@ -277,7 +277,7 @@ defmodule Kanban.Targets.Progress do
   `test/kanban/targets/delivery_rollup_query_count_test.exs` and
   `test/kanban_web/live/agents_live_query_count_test.exs` can see.
 
-  Each estimate is the stored forecast's p85 date where one is current (see
+  Each estimate is the stored forecast's p50 date where one is current (see
   the moduledoc's "Stored forecast estimate").
   """
   @spec summarize_targets(Scope.t() | nil, [DeliveryTarget.t()], DateTime.t()) ::
@@ -424,7 +424,7 @@ defmodule Kanban.Targets.Progress do
   # the target-detail drill-down (a batch of one) — so the estimate a badge is
   # derived from can never be path-dependent (D123 / W1951).
   #
-  # Stored p85 dates are read first (one query) and only
+  # Stored p50 dates are read first (one query) and only
   # the targets without one go into the lead-time sample, so a batch whose
   # targets all have a stored date runs no lead-time query at all.
   defp summarize_batch(triples, now) do

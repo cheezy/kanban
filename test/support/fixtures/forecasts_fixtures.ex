@@ -1,7 +1,7 @@
 defmodule Kanban.ForecastsFixtures do
   @moduledoc """
   Test helpers that store `Kanban.Forecasts` rows directly, so a read-path test
-  can pin the exact p85 date a target or program reads without running a
+  can pin the exact p50 date (the estimate) a target or program reads without running a
   simulation.
   """
 
@@ -14,21 +14,23 @@ defmodule Kanban.ForecastsFixtures do
   alias Kanban.TasksFixtures
 
   @doc """
-  Stores a forecast row for `target` whose p85 date is `p85_date` (`nil` stores
-  a row with no dates, as a `no_throughput` recompute does).
+  Stores a forecast row for `target` whose p50 date is `p50_date`, with its
+  p85 and p95 dates one and two days later (`nil` stores a row with no dates,
+  as a `no_throughput` recompute does). Pass `attrs` to override any field.
   """
-  def target_forecast_fixture(%DeliveryTarget{id: id}, p85_date, attrs \\ %{}) do
+  def target_forecast_fixture(%DeliveryTarget{id: id}, p50_date, attrs \\ %{}) do
     %TargetForecast{target_id: id}
-    |> struct!(forecast_fields(p85_date, attrs))
+    |> struct!(forecast_fields(p50_date, attrs))
     |> Repo.insert!()
   end
 
   @doc """
-  Stores a forecast row for `program` whose p85 date is `p85_date`.
+  Stores a forecast row for `program` whose p50 date is `p50_date`, laid out
+  as `target_forecast_fixture/3` lays out a target's.
   """
-  def program_forecast_fixture(%Program{id: id}, p85_date, attrs \\ %{}) do
+  def program_forecast_fixture(%Program{id: id}, p50_date, attrs \\ %{}) do
     %ProgramForecast{program_id: id}
-    |> struct!(forecast_fields(p85_date, attrs))
+    |> struct!(forecast_fields(p50_date, attrs))
     |> Repo.insert!()
   end
 
@@ -73,11 +75,11 @@ defmodule Kanban.ForecastsFixtures do
     })
   end
 
-  defp forecast_fields(%Date{} = p85_date, attrs) do
+  defp forecast_fields(%Date{} = p50_date, attrs) do
     Enum.into(attrs, %{
-      p50_date: Date.add(p85_date, -1),
-      p85_date: p85_date,
-      p95_date: Date.add(p85_date, 1),
+      p50_date: p50_date,
+      p85_date: Date.add(p50_date, 1),
+      p95_date: Date.add(p50_date, 2),
       remaining: 1,
       sample_days: 28,
       trials: 1000,

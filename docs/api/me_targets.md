@@ -87,13 +87,13 @@ are left out; they stay on the web.
 - `status`, `estimated_completion_date`, `completed` and `total` are the
   target's delivery rollup, the same read behind the delivery health band on
   `/agents`. `estimated_completion_date` is `null` when there is no estimate.
-- `estimated_completion_date` is the 85th-percentile (p85) date of the
+- `estimated_completion_date` is the 50th-percentile (p50) date of the
   target's stored Monte Carlo forecast ([Forecasting](../forecasting.md)),
   the same date the web shows. When the target has no stored forecast, its
-  forecast has no p85 date (no throughput yet, or past the simulation
-  horizon), or the stored row is stale (its p85 date is before yesterday,
+  forecast has no p50 date (no throughput yet, or past the simulation
+  horizon), or the stored row is stale (its p50 date is before yesterday,
   UTC), the date falls back to the median lead-time projection from the
-  boards' last 90 days of completions. A p85 date of yesterday (UTC) is
+  boards' last 90 days of completions. A p50 date of yesterday (UTC) is
   served as today (UTC), since open work cannot finish in the past. It is
   `null` when neither gives a date, such as when the target has no remaining
   work or its boards have no completions in the last 90 days. The field's name, type and `YYYY-MM-DD` format are

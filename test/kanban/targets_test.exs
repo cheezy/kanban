@@ -2286,36 +2286,51 @@ defmodule Kanban.TargetsTest do
     @lead_time_sql "EXTRACT(EPOCH"
     @target_forecast_sql "\"target_forecasts\""
 
-    test "list_targets_with_status/2 uses the stored p85 date as the estimate",
+    test "list_targets_with_status/2 uses the stored p50 date as the estimate",
          %{scope: scope, user: user, column: column} do
-      # History alone would project today + 2; the stored p85 wins.
+      # History alone would project today + 2; the stored p50 wins, not the
+      # later p85.
       completed_with_lead(column, 2)
       target = target_with_remaining(scope, column, user, 1)
-      p85 = Date.add(@estimate_today, 9)
-      target_forecast_fixture(target, p85)
+      p50 = Date.add(@estimate_today, 9)
+      target_forecast_fixture(target, p50, %{p85_date: Date.add(@estimate_today, 20)})
 
       assert [summary] = Targets.list_targets_with_status(scope, @estimate_now)
-      assert summary.estimated_completion_date == p85
+      assert summary.estimated_completion_date == p50
       assert summary.status == :on_track
 
       assert [with_goals] = Targets.list_targets_with_status_and_goals(scope, @estimate_now)
-      assert with_goals.estimated_completion_date == p85
+      assert with_goals.estimated_completion_date == p50
 
       assert %{summary: drill_down} = Targets.get_target_progress(scope, target.id, @estimate_now)
-      assert drill_down.estimated_completion_date == p85
+      assert drill_down.estimated_completion_date == p50
     end
 
-    test "a p85 date after the target date reads at_risk on every path",
+    test "a p50 date after the target date reads at_risk on every path",
          %{scope: scope, user: user, column: column} do
       target = target_with_remaining(scope, column, user, 1)
-      p85 = Date.add(target.target_date, 1)
-      target_forecast_fixture(target, p85)
+      p50 = Date.add(target.target_date, 1)
+      target_forecast_fixture(target, p50)
 
       assert [summary] = Targets.list_targets_with_status(scope, @estimate_now)
-      assert {summary.status, summary.estimated_completion_date} == {:at_risk, p85}
+      assert {summary.status, summary.estimated_completion_date} == {:at_risk, p50}
 
       assert %{summary: drill_down} = Targets.get_target_progress(scope, target, @estimate_now)
-      assert {drill_down.status, drill_down.estimated_completion_date} == {:at_risk, p85}
+      assert {drill_down.status, drill_down.estimated_completion_date} == {:at_risk, p50}
+    end
+
+    test "a p50 date on the target date reads on_track even when the p85 date is after it",
+         %{scope: scope, user: user, column: column} do
+      target = target_with_remaining(scope, column, user, 1)
+
+      target_forecast_fixture(target, target.target_date, %{
+        p85_date: Date.add(target.target_date, 5)
+      })
+
+      assert [summary] = Targets.list_targets_with_status(scope, @estimate_now)
+
+      assert {summary.status, summary.estimated_completion_date} ==
+               {:on_track, target.target_date}
     end
 
     test "without a stored forecast, the bounded lead-time estimate is unchanged",
@@ -2363,12 +2378,12 @@ defmodule Kanban.TargetsTest do
       viewer = user_fixture()
       assert {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, user)
 
-      p85 = Date.add(@estimate_today, 12)
-      target_forecast_fixture(target, p85)
+      p50 = Date.add(@estimate_today, 12)
+      target_forecast_fixture(target, p50)
 
       viewer_scope = Scope.for_user(viewer)
       assert [summary] = Targets.list_targets_with_status(viewer_scope, @estimate_now)
-      assert summary.estimated_completion_date == p85
+      assert summary.estimated_completion_date == p50
       assert {summary.completed, summary.total} == {0, 1}
     end
 
@@ -2389,15 +2404,12 @@ defmodule Kanban.TargetsTest do
       assert count_matching(read, @lead_time_sql) == 1
     end
 
-    test "a beyond_horizon row with no p85 date shows the lead-time estimate",
+    test "a beyond_horizon row with no p50 date shows the lead-time estimate",
          %{scope: scope, user: user, column: column} do
       for days <- [1, 2, 4], do: completed_with_lead(column, days)
       beyond = target_with_remaining(scope, column, user, 2)
 
-      target_forecast_fixture(beyond, nil, %{
-        outcome: "beyond_horizon",
-        p50_date: Date.add(@estimate_today, 30)
-      })
+      target_forecast_fixture(beyond, nil, %{outcome: "beyond_horizon"})
 
       assert [%{estimated_completion_date: estimate}] =
                Targets.list_targets_with_status(scope, @estimate_now)
@@ -2410,7 +2422,7 @@ defmodule Kanban.TargetsTest do
       # D488: at 10:00Z the forecast sample starts at midnight UTC on
       # 2026-04-08, the first of the 90 complete UTC days ending yesterday.
       # A completion at 00:30Z that day counts toward the stored forecast, so
-      # the lead-time fallback beside its p85-less row must count it too —
+      # the lead-time fallback beside its p50-less row must count it too —
       # the old now-minus-90-days start (10:00Z) dropped it and left a blank.
       now = ~U[2026-07-07 10:00:00Z]
       assert {~D[2026-04-08], ~D[2026-07-06]} = Kanban.Forecasts.Compute.window(now)
@@ -2419,10 +2431,7 @@ defmodule Kanban.TargetsTest do
       completed_at(column, ~U[2026-04-07 23:59:59Z], 9 * 86_400)
       target = target_with_remaining(scope, column, user, 1)
 
-      target_forecast_fixture(target, nil, %{
-        outcome: "beyond_horizon",
-        p50_date: Date.add(@estimate_today, 30)
-      })
+      target_forecast_fixture(target, nil, %{outcome: "beyond_horizon"})
 
       assert [%{estimated_completion_date: nil}] = Targets.list_targets_with_status(scope, now)
 
@@ -2450,7 +2459,7 @@ defmodule Kanban.TargetsTest do
       assert [%{estimated_completion_date: ^both}] = Targets.list_targets_with_status(scope, now)
     end
 
-    test "a stored p85 date before yesterday is stale and falls back to the lead-time estimate",
+    test "a stored p50 date before yesterday is stale and falls back to the lead-time estimate",
          %{scope: scope, user: user, column: column} do
       for days <- [1, 2, 4], do: completed_with_lead(column, days)
       stale = target_with_remaining(scope, column, user, 2)
@@ -2464,7 +2473,7 @@ defmodule Kanban.TargetsTest do
       assert count_matching(read, @lead_time_sql) == 1
     end
 
-    test "yesterday's stored p85 date reads as today until the recompute, with no lead-time query",
+    test "yesterday's stored p50 date reads as today until the recompute, with no lead-time query",
          %{scope: scope, user: user, column: column} do
       for days <- [10, 20, 40], do: completed_with_lead(column, days)
       target = target_with_remaining(scope, column, user, 2)

@@ -73,14 +73,14 @@ The part of Targets I'm most pleased with is the estimate, because nobody has to
 
 Stride already knows how much work its teams finish. Every night it counts how many Tasks were completed on each Board that day. To estimate a Target, it takes the Boards behind the Target's Goals and their daily counts for the last 90 days, and runs a **Monte Carlo simulation**. The simulation plays out the future one day at a time. For each simulated day, it picks one of those 90 real days at random and assumes the teams finish that many Tasks again. When the simulated work runs out, that simulated future has a finish date.
 
-One possible future isn't a forecast, so Stride plays out 1,000 of them. Some are lucky and some aren't. The estimate is the date by which **85 of every 100** simulated futures are finished. That is the estimated completion date.
+One possible future isn't a forecast, so Stride plays out 1,000 of them. Some are lucky and some aren't. The estimate is the date by which **50 of every 100** simulated futures are finished: the middle of the range, with half of the futures finishing earlier and half later. That is the estimated completion date.
 
 Working from real days keeps the real variation in: the days nobody finished anything, and the days three agents finished at once. And because Stride counts Tasks finished per day rather than how long each one took, it sees work done in parallel. A Board where many agents work at the same time gets a forecast that reflects that.
 
 Here is how it works with some numbers. Suppose that over the last 90 days these teams finished nothing on 45 days, one Task on 30 days, two on 12 and three on 3. That is 63 Tasks in 90 days, about 0.7 a day.
 
-- **Web Release** has 3 Tasks left. Starting from December 1, 85 of every 100 simulated futures finish by **December 7**, well before its January 15 date. It is on track.
-- **Partner API v2** has 12 Tasks left. 85 of every 100 simulated futures finish by **December 23**. Its date is December 20, so Stride marks the estimate **Slipped** and the Target **At-risk**.
+- **Web Release** has 3 Tasks left. Starting from December 1, 50 of every 100 simulated futures finish by **December 7**, well before its January 15 date. It is on track.
+- **Partner API v2** has 12 Tasks left. 50 of every 100 simulated futures finish by **December 23**. Its date is December 20, so Stride marks the estimate **Slipped** and the Target **At-risk**.
 
 Nobody typed in an estimate, a velocity or a story point. Stride runs the forecast again a minute after a Task in the Target is finished, and every hour in any case. If the team speeds up, the estimate gets earlier. If new Tasks are added to a Goal, it gets later. And if the Boards haven't finished any Tasks in the last 90 days, Stride shows no estimate at all rather than inventing one.
 
@@ -94,7 +94,7 @@ The last level is for the biggest efforts. A launch often needs several Targets 
 
 ![The Mobile Launch Program with its three Targets and a pooled estimate of January 2](/img/hierarchy-program.png)
 
-A Program doesn't hold Goals or Tasks of its own. Its numbers come from every Goal of every Target in it, pooled together as if they were one large Target: each Board's daily counts are used once, and all the remaining work is added up. That pooling matters. Take the Mobile Launch Program, whose three releases are built by the same teams, with the same history as above. On their own, Web Release estimates December 7, Android Release December 11 and iOS Release December 16. But each of those forecasts assumes the teams work on that release alone. Together the three have 16 Tasks left, and 85 of every 100 simulated futures finish them by **December 30**. That isn't a bug. Each Target on its own looks fine, but the releases compete for the same people. A Program shows you the total you would otherwise have to work out in your head.
+A Program doesn't hold Goals or Tasks of its own. Its numbers come from every Goal of every Target in it, pooled together as if they were one large Target: each Board's daily counts are used once, and all the remaining work is added up. That pooling matters. Take the Mobile Launch Program, whose three releases are built by the same teams, with the same history as above. On their own, Web Release estimates December 7, Android Release December 11 and iOS Release December 16. But each of those forecasts assumes the teams work on that release alone. Together the three have 16 Tasks left, and 50 of every 100 simulated futures finish them by **December 30**. That isn't a bug. Each Target on its own looks fine, but the releases compete for the same people. A Program shows you the total you would otherwise have to work out in your head.
 
 A Target can be in only one Program at a time, so its work is never counted twice. And Programs don't nest: a Program holds Targets and nothing else, which keeps the hierarchy easy to reason about.
 

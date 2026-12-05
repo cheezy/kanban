@@ -225,16 +225,16 @@ defmodule KanbanWeb.TargetsStripTest do
       assert count_dividers(html) == 3
     end
 
-    # W2983: since W2982 the summary's estimate is the stored forecast's p85
+    # W2983: since W2982 the summary's estimate is the stored forecast's p50
     # date when one exists and the lead-time estimate otherwise. The card
     # renders whichever date the summary carries and never derives its own.
     test "shows the summary's estimate date, whatever its source" do
-      forecast_p85 = ~D[2026-12-17]
+      forecast_p50 = ~D[2026-12-17]
       lead_time_estimate = ~D[2026-12-05]
 
       html =
         render_targets([
-          entry(%{estimated_completion_date: forecast_p85}),
+          entry(%{estimated_completion_date: forecast_p50}),
           entry(%{
             target: %{id: 2, name: "Beta", target_date: ~D[2026-12-31]},
             estimated_completion_date: lead_time_estimate

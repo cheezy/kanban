@@ -497,13 +497,13 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
   describe "estimated_completion_date (W2984)" do
     test "programs carry the stored forecast estimate", ctx do
       {program, target} = program_with_history!(ctx)
-      p85 = Date.add(today(), 150)
-      target_p85 = Date.add(today(), 120)
-      program_forecast_fixture(program, p85)
-      target_forecast_fixture(target, target_p85)
+      p50 = Date.add(today(), 150)
+      target_p50 = Date.add(today(), 120)
+      program_forecast_fixture(program, p50)
+      target_forecast_fixture(target, target_p50)
 
       assert estimates(ctx.phone, program) ==
-               {Date.to_iso8601(p85), Date.to_iso8601(p85), Date.to_iso8601(target_p85)}
+               {Date.to_iso8601(p50), Date.to_iso8601(p50), Date.to_iso8601(target_p50)}
     end
 
     test "a program with no stored forecast returns the lead-time estimate", ctx do
@@ -517,7 +517,7 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
         assert Date.compare(date, Date.add(today(), 5)) != :gt
       end
 
-      # A stale stored row (p85 before yesterday, UTC) falls back as well.
+      # A stale stored row (p50 before yesterday, UTC) falls back as well.
       program_forecast_fixture(program, Date.add(today(), -10))
       assert estimates(ctx.phone, program) == {estimate, estimate, target_estimate}
     end

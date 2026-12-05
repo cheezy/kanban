@@ -109,7 +109,7 @@ defmodule Kanban.Targets.DeliveryRollupQueryCountTest do
 
   test "stored dates are read once and the lead-time query is skipped",
        %{scope: scope, doing: doing} do
-    # W2982. Every target has a stored p85 date, so the whole set reads one
+    # W2982. Every target has a stored p50 date, so the whole set reads one
     # target_forecasts query and needs no lead-time sample.
     for name <- ["T1", "T2", "T3"] do
       target = delivery_target_fixture(scope.user, %{name: name})

@@ -64,8 +64,8 @@ if they were one big target:
   to do, or when those boards have no tasks completed in that window to
   learn from.
 - When a stored throughput forecast exists, the estimate is instead the
-  stored program forecast's 85th-percentile (p85) date, and each member
-  target row shows its own stored target forecast's p85 date. The status
+  stored program forecast's 50th-percentile (p50) date, and each member
+  target row shows its own stored target forecast's p50 date. The status
   reads at risk when that same date is after the target date. A program or
   target with no stored forecast date, or a stale one from before yesterday
   (UTC), falls back to the median lead-time estimate above. Every viewer who can

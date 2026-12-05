@@ -162,7 +162,7 @@ defmodule KanbanWeb.BoardLive.IndexTest do
   end
 
   # W2983: since W2982 a summary's :estimated_completion_date is the stored
-  # forecast's p85 date when one exists. The strips render the summary as is,
+  # forecast's p50 date when one exists. The strips render the summary as is,
   # so the page must show that date and the at-risk badge must agree with it.
   describe "stored forecast estimate on the strips (W2983)" do
     setup [:register_and_log_in_user]
@@ -183,20 +183,20 @@ defmodule KanbanWeb.BoardLive.IndexTest do
 
       target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
 
-      target_p85 = Date.add(today, 9)
+      target_p50 = Date.add(today, 9)
       # After the program's target date, so the badge reads at-risk on the
       # forecast alone and the card must highlight the same slip.
-      program_p85 = Date.add(today, 31)
-      target_forecast_fixture(target, target_p85)
-      program_forecast_fixture(program, program_p85)
+      program_p50 = Date.add(today, 31)
+      target_forecast_fixture(target, target_p50)
+      program_forecast_fixture(program, program_p50)
 
       {:ok, lv, _html} = live(conn, ~p"/boards")
 
-      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(target_p85))
+      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(target_p50))
       refute has_element?(lv, "[data-target-card] [data-estimate-slipped]")
       assert has_element?(lv, "[data-target-card]", "On-track")
 
-      assert has_element?(lv, "[data-program-card] [data-estimated-date]", est(program_p85))
+      assert has_element?(lv, "[data-program-card] [data-estimated-date]", est(program_p50))
       assert has_element?(lv, "[data-program-card] [data-estimate-slipped]")
       assert has_element?(lv, "[data-program-card]", "At-risk")
     end
@@ -217,25 +217,25 @@ defmodule KanbanWeb.BoardLive.IndexTest do
       goal = goal_on_target(doing, target)
       _open_child = task_fixture(doing, %{parent_id: goal.id})
 
-      first_p85 = Date.add(today, 9)
-      recomputed_p85 = Date.add(today, 14)
-      forecast = target_forecast_fixture(target, first_p85)
+      first_p50 = Date.add(today, 9)
+      recomputed_p50 = Date.add(today, 14)
+      forecast = target_forecast_fixture(target, first_p50)
 
       {:ok, lv, _html} = live(conn, ~p"/boards")
-      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(first_p85))
+      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(first_p50))
 
       forecast
       |> Ecto.Changeset.change(
-        p50_date: Date.add(recomputed_p85, -1),
-        p85_date: recomputed_p85,
-        p95_date: Date.add(recomputed_p85, 1)
+        p50_date: recomputed_p50,
+        p85_date: Date.add(recomputed_p50, 1),
+        p95_date: Date.add(recomputed_p50, 2)
       )
       |> Repo.update!()
 
       send(lv.pid, :refresh_metrics)
 
-      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(recomputed_p85))
-      refute has_element?(lv, "[data-target-card] [data-estimated-date]", est(first_p85))
+      assert has_element?(lv, "[data-target-card] [data-estimated-date]", est(recomputed_p50))
+      refute has_element?(lv, "[data-target-card] [data-estimated-date]", est(first_p50))
     end
 
     test "a target with no stored forecast shows the lead-time estimate",

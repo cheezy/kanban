@@ -21,12 +21,12 @@ defmodule Kanban.Targets.ForecastEstimatesTest do
   @now ~U[2026-07-01 12:00:00Z]
 
   describe "stored/3" do
-    test "keys each estimable subject's p85 date by id, in one call" do
+    test "keys each estimable subject's p50 date by id, in one call" do
       test_pid = self()
 
       list_rows = fn ids ->
         send(test_pid, {:listed, ids})
-        %{1 => %{p85_date: ~D[2026-08-01]}, 2 => %{p85_date: ~D[2026-08-09]}}
+        %{1 => %{p50_date: ~D[2026-08-01]}, 2 => %{p50_date: ~D[2026-08-09]}}
       end
 
       assert ForecastEstimates.stored([paced(1, 3), paced(2, 1), paced(1, 3)], @now, list_rows) ==
@@ -43,19 +43,19 @@ defmodule Kanban.Targets.ForecastEstimatesTest do
       assert ForecastEstimates.stored([], @now, list_rows) == %{}
     end
 
-    test "drops a subject with no row or a nil p85 date" do
-      list_rows = fn _ids -> %{1 => %{p85_date: nil}, 3 => %{p85_date: ~D[2026-09-01]}} end
+    test "drops a subject with no row or a nil p50 date" do
+      list_rows = fn _ids -> %{1 => %{p50_date: nil}, 3 => %{p50_date: ~D[2026-09-01]}} end
 
       assert ForecastEstimates.stored([paced(1, 2), paced(2, 2), paced(3, 2)], @now, list_rows) ==
                %{3 => ~D[2026-09-01]}
     end
 
-    test "drops a p85 date before yesterday (UTC), reads yesterday's as today, keeps today's" do
+    test "drops a p50 date before yesterday (UTC), reads yesterday's as today, keeps today's" do
       list_rows = fn _ids ->
         %{
-          1 => %{p85_date: ~D[2026-06-29]},
-          2 => %{p85_date: ~D[2026-06-30]},
-          3 => %{p85_date: ~D[2026-07-01]}
+          1 => %{p50_date: ~D[2026-06-29]},
+          2 => %{p50_date: ~D[2026-06-30]},
+          3 => %{p50_date: ~D[2026-07-01]}
         }
       end
 
@@ -64,7 +64,7 @@ defmodule Kanban.Targets.ForecastEstimatesTest do
     end
 
     test "judges staleness on now's UTC date, not the viewer's own date" do
-      list_rows = fn _ids -> %{1 => %{p85_date: ~D[2026-07-01]}} end
+      list_rows = fn _ids -> %{1 => %{p50_date: ~D[2026-07-01]}} end
 
       # 23:30Z on 1 July is already 2 July in Auckland; the row computed
       # earlier on the same UTC day is fresh and keeps its date.
@@ -77,6 +77,36 @@ defmodule Kanban.Targets.ForecastEstimatesTest do
       behind = DateTime.shift_zone!(~U[2026-07-02 01:00:00Z], "America/Los_Angeles")
       assert DateTime.to_date(behind) == ~D[2026-07-01]
       assert ForecastEstimates.stored([paced(1, 2)], behind, list_rows) == %{1 => ~D[2026-07-02]}
+    end
+  end
+
+  describe "stored/3 reads the p50 date, not the p85 date" do
+    test "a row with distinct p50 and p85 dates yields the p50 date" do
+      list_rows = fn _ids ->
+        %{1 => %{p50_date: ~D[2026-08-01], p85_date: ~D[2026-08-20], p95_date: ~D[2026-09-04]}}
+      end
+
+      assert ForecastEstimates.stored([paced(1, 2)], @now, list_rows) == %{1 => ~D[2026-08-01]}
+    end
+
+    test "a row with a nil p50 date but a p85 date falls back" do
+      list_rows = fn _ids ->
+        %{1 => %{p50_date: nil, p85_date: ~D[2026-08-20], p95_date: ~D[2026-09-04]}}
+      end
+
+      assert ForecastEstimates.stored([paced(1, 2)], @now, list_rows) == %{}
+    end
+
+    test "staleness is judged on the p50 date, whatever the p85 date" do
+      list_rows = fn _ids ->
+        %{
+          1 => %{p50_date: ~D[2026-06-29], p85_date: ~D[2026-07-10]},
+          2 => %{p50_date: ~D[2026-06-30], p85_date: ~D[2026-06-28]}
+        }
+      end
+
+      assert ForecastEstimates.stored([paced(1, 2), paced(2, 2)], @now, list_rows) ==
+               %{2 => ~D[2026-07-01]}
     end
   end
 
@@ -113,16 +143,46 @@ defmodule Kanban.Targets.ForecastEstimatesTest do
       assert ForecastEstimates.for_targets([{without_row, [], [], 1}], @now) == %{}
     end
 
-    test "a beyond_horizon row with no p85 date yields no stored estimate" do
+    test "read the p50 date of a stored row whose p85 date differs" do
       user = user_fixture()
       target = delivery_target_fixture(user)
       program = program_fixture(user)
-      beyond = %{outcome: "beyond_horizon", p50_date: ~D[2026-12-01]}
+      distinct = %{p85_date: ~D[2026-10-01], p95_date: ~D[2026-11-01]}
+      target_forecast_fixture(target, ~D[2026-08-15], distinct)
+      program_forecast_fixture(program, ~D[2026-09-15], distinct)
+
+      assert ForecastEstimates.for_targets([{target, [], [], 1}], @now) ==
+               %{target.id => ~D[2026-08-15]}
+
+      assert ForecastEstimates.for_programs([{program, [], [], 1}], @now) ==
+               %{program.id => ~D[2026-09-15]}
+    end
+
+    test "a beyond_horizon row with no p50 date yields no stored estimate" do
+      user = user_fixture()
+      target = delivery_target_fixture(user)
+      program = program_fixture(user)
+      beyond = %{outcome: "beyond_horizon"}
       target_forecast_fixture(target, nil, beyond)
       program_forecast_fixture(program, nil, beyond)
 
       assert ForecastEstimates.for_targets([{target, [], [], 1}], @now) == %{}
       assert ForecastEstimates.for_programs([{program, [], [], 1}], @now) == %{}
+    end
+
+    test "a beyond_horizon row whose p85 and p95 fell past the horizon keeps its p50 date" do
+      user = user_fixture()
+      target = delivery_target_fixture(user)
+      program = program_fixture(user)
+      beyond = %{outcome: "beyond_horizon", p85_date: nil, p95_date: nil}
+      target_forecast_fixture(target, ~D[2026-12-01], beyond)
+      program_forecast_fixture(program, ~D[2026-12-02], beyond)
+
+      assert ForecastEstimates.for_targets([{target, [], [], 1}], @now) ==
+               %{target.id => ~D[2026-12-01]}
+
+      assert ForecastEstimates.for_programs([{program, [], [], 1}], @now) ==
+               %{program.id => ~D[2026-12-02]}
     end
   end
 end

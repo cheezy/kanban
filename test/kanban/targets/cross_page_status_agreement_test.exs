@@ -233,9 +233,9 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
   end
 
   describe "cross-page forecast agreement with a stored forecast (W2982)" do
-    test "a stored p85 on the target date clears the lead-time slip on every path", ctx do
+    test "a stored p50 on the target date clears the lead-time slip on every path", ctx do
       # The lead-time estimate alone would be Jul 27 and read :at_risk; the
-      # stored p85 of Jul 26 (today, on the target date) replaces it on every
+      # stored p50 of Jul 26 (today, on the target date) replaces it on every
       # surface, badge and date.
       target = slipping_target(ctx.user, ctx.doing, @slip_target_date)
       target_forecast_fixture(target, ~D[2026-07-26])
@@ -255,7 +255,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       end
     end
 
-    test "a stored p85 after the target date reads :at_risk on every path", ctx do
+    test "a stored p50 after the target date reads :at_risk on every path", ctx do
       # Non-vacuity control: with no slip from lead time (target date Jul 28,
       # lead estimate Jul 27), only the stored Jul 29 can raise :at_risk.
       target = slipping_target(ctx.user, ctx.doing, ~D[2026-07-28])

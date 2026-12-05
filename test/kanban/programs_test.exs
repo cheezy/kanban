@@ -786,25 +786,25 @@ defmodule Kanban.ProgramsTest do
       put_member(target, program)
     end
 
-    test "program summaries use the stored program p85 date", ctx do
+    test "program summaries use the stored program p50 date", ctx do
       program = program_fixture(ctx.user, %{target_date: ~D[2026-07-20]})
       target = estimable_member(ctx.user, program, ctx.column, 2)
 
-      program_p85 = Date.add(@forecast_today, 21)
-      target_p85 = Date.add(@forecast_today, 8)
-      program_forecast_fixture(program, program_p85)
-      target_forecast_fixture(target, target_p85)
+      program_p50 = Date.add(@forecast_today, 21)
+      target_p50 = Date.add(@forecast_today, 8)
+      program_forecast_fixture(program, program_p50, %{p85_date: Date.add(@forecast_today, 40)})
+      target_forecast_fixture(target, target_p50, %{p85_date: Date.add(@forecast_today, 30)})
 
       assert [summary] = Programs.list_programs_with_status(ctx.scope, @forecast_now)
-      assert summary.estimated_completion_date == program_p85
-      # The p85 date is after the program's target date, so the badge agrees.
+      assert summary.estimated_completion_date == program_p50
+      # The p50 date is after the program's target date, so the badge agrees.
       assert summary.status == :at_risk
 
       assert %{summary: detail, targets: [row]} =
                Programs.get_program_progress(ctx.scope, program, @forecast_now)
 
-      assert detail.estimated_completion_date == program_p85
-      assert row.estimated_completion_date == target_p85
+      assert detail.estimated_completion_date == program_p50
+      assert row.estimated_completion_date == target_p50
     end
 
     test "programs with stored forecasts read one row query per kind and no lead-time query",
@@ -839,13 +839,13 @@ defmodule Kanban.ProgramsTest do
       # D488: at 10:00Z the forecast sample starts at midnight UTC on
       # 2026-04-08. The member's only completion, at 00:30Z that day, counts
       # toward the stored rows, so the lead-time fallback beside their
-      # p85-less rows must count it too, on the summary and the member row.
+      # p50-less rows must count it too, on the summary and the member row.
       now = ~U[2026-07-07 10:00:00Z]
       assert {~D[2026-04-08], _} = Kanban.Forecasts.Compute.window(now)
 
       program = program_fixture(ctx.user)
       target = estimable_member(ctx.user, program, ctx.column, 1)
-      beyond = %{outcome: "beyond_horizon", p50_date: Date.add(@forecast_today, 30)}
+      beyond = %{outcome: "beyond_horizon"}
       program_forecast_fixture(program, nil, beyond)
       target_forecast_fixture(target, nil, beyond)
 

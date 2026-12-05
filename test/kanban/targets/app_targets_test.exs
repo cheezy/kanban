@@ -140,7 +140,7 @@ defmodule Kanban.Targets.AppTargetsTest do
       scope: scope,
       doing: doing
     } do
-      # The lead-time estimate alone would be Jul 27; the stored p85 (W2982)
+      # The lead-time estimate alone would be Jul 27; the stored p50 (W2982)
       # replaces it, and the risk reason must name that same date (W2984).
       target = delivery_target_fixture(scope.user, %{target_date: ~D[2026-07-26]})
       slipping_goal!(doing, target)

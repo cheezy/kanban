@@ -16,7 +16,7 @@ defmodule Kanban.Notifications.TargetStatusWorker do
       slip notifies again;
     * an unchanged status does nothing, so re-running a sweep is harmless.
 
-  The estimate behind each status is the stored forecast's p85 date where one
+  The estimate behind each status is the stored forecast's p50 date where one
   is current (`Kanban.Targets.ForecastEstimates`), else the lead-time estimate.
   `Kanban.Forecasts` computes that date over all of a target's or program's
   member goals, including goals on boards the owner cannot see: one forecast

@@ -30,7 +30,7 @@ defmodule Kanban.Programs.Progress do
 
   ## Stored forecast estimate (W2982)
 
-  A program's estimate is its stored program forecast's p85 date and each
+  A program's estimate is its stored program forecast's p50 date and each
   member row's is its stored target forecast's (`Kanban.Forecasts`), with the
   lead-time estimate only as the fallback for one with no current stored date.
   The stored rows are read once per kind for the whole list, and only the
@@ -83,7 +83,7 @@ defmodule Kanban.Programs.Progress do
   for the whole list. The member rows are the summaries
   `Kanban.Targets.list_targets_with_status/2` gives those targets.
 
-  Each estimate is the stored forecast's p85 date where one is current (see
+  Each estimate is the stored forecast's p50 date where one is current (see
   the moduledoc's "Stored forecast estimate").
   """
   @spec summarize_programs(

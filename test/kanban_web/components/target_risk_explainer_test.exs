@@ -147,7 +147,7 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
     end
 
     # W2983: the rollup entry's estimate is the summary's, which is the stored
-    # forecast's p85 date since W2982. The explainer names that date and
+    # forecast's p50 date since W2982. The explainer names that date and
     # decides the slip from it, the same comparison the at-risk badge makes.
     test "explains a slip by the summary's estimate" do
       slipping =

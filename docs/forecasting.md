@@ -145,21 +145,22 @@ deletes its row.
 ## Feature flag
 
 Nothing on this page is behind a feature flag. Each target's and program's
-estimated completion date is its stored p85 date, and at-risk is derived from
+estimated completion date is its stored p50 date, and at-risk is derived from
 that same date, on every surface that shows an estimate.
 `Kanban.Targets.ForecastEstimates` reads the rows in one query per kind for a
-whole list, and a target or program with no stored row, a row with no p85
+whole list, and a target or program with no stored row, a row with no p50
 date, or a stale row keeps the median lead-time estimate. Staleness is judged
-on the UTC date, since rows are computed on UTC days: a p85 date before
+on the UTC date, since rows are computed on UTC days: a p50 date before
 yesterday (UTC) is stale, and one of yesterday (UTC), the last row before the
 next recompute, is shown as today (UTC), so the first sweep after midnight
 does not fall back and notify a slip that the recompute takes back an hour
-later. A `beyond_horizon` row whose p85 fell past the simulation
-horizon stores no p85 date, so it shows the lead-time estimate too; one where
-only p95 fell past keeps its p85 date and shows it. The lead-time sample
+later. A `beyond_horizon` row whose p50 fell past the simulation
+horizon stores no p50 date, so it shows the lead-time estimate too; one where
+only p85 or p95 fell past keeps its p50 date and shows it. The p85 and p95
+dates are still computed and stored, but they do not drive the estimate. The lead-time sample
 starts at midnight UTC on the first day of the throughput sample for the
 reading UTC day, so for a row computed that day any completion that fed it
-also feeds the fallback, and a row with no p85 date does not fall back to a
+also feeds the fallback, and a row with no p50 date does not fall back to a
 blank estimate when history exists. A row computed the day before sampled one
 earlier day, so until its next recompute a subject whose only completion is
 on that earlier day can still show no estimate.

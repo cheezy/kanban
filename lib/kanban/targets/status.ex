@@ -115,7 +115,7 @@ defmodule Kanban.Targets.Status do
       batched sample (see the "Estimated completion" and "Batched lead-time
       sample" sections of `Kanban.Targets.Progress`). The archive gate is the
       one caller that passes `nil`, deliberately — it reads only `:complete`.
-    * Where a current stored forecast exists, the estimate is its p85 date
+    * Where a current stored forecast exists, the estimate is its p50 date
       (`Kanban.Targets.ForecastEstimates`), chosen in `Kanban.Targets.Progress`;
       this module only ever receives the date, so the same strict `:gt` test
       applies to it and the badge agrees with the date shown.

@@ -70,7 +70,7 @@ defmodule Kanban.ProgramsDocsTest do
     pooled = section("The pooled numbers")
 
     for text <- [
-          "85th-percentile (p85) date",
+          "50th-percentile (p50) date",
           "at risk when that same date is after the target date",
           "falls back to the median lead-time",
           "the progress counts stay the viewer's own"

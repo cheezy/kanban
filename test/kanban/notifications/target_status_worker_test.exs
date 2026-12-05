@@ -223,7 +223,7 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
   end
 
   describe "perform/1 with a stored forecast (W2982)" do
-    test "a stored p85 date after the target date notifies at_risk", ctx do
+    test "a stored p50 date after the target date notifies at_risk", ctx do
       target = target_with_open_goal(ctx.owner, ctx.doing)
       target_forecast_fixture(target, Date.add(@target_date, 3))
 
@@ -233,7 +233,7 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
       assert watermark(target) == "at_risk"
     end
 
-    test "a stored p85 date on the target date records on_track silently", ctx do
+    test "a stored p50 date on the target date records on_track silently", ctx do
       target = target_with_open_goal(ctx.owner, ctx.doing)
       target_forecast_fixture(target, @target_date)
 

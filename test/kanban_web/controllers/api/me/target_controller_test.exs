@@ -586,10 +586,10 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
   describe "estimated_completion_date (W2984)" do
     test "targets carry the stored forecast estimate", ctx do
       target = target_with_history!(ctx, %{target_date: Date.add(today(), 300)})
-      p85 = Date.add(today(), 150)
-      target_forecast_fixture(target, p85)
+      p50 = Date.add(today(), 150)
+      target_forecast_fixture(target, p50)
 
-      assert estimates(ctx.phone, target) == {Date.to_iso8601(p85), Date.to_iso8601(p85)}
+      assert estimates(ctx.phone, target) == {Date.to_iso8601(p50), Date.to_iso8601(p50)}
     end
 
     test "a target with no stored forecast returns the lead-time estimate", ctx do
@@ -600,7 +600,7 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       assert Date.compare(date, today()) != :lt
       assert Date.compare(date, Date.add(today(), 5)) != :gt
 
-      # A stale stored row (p85 before yesterday, UTC) falls back to the same
+      # A stale stored row (p50 before yesterday, UTC) falls back to the same
       # lead-time estimate rather than showing its old date.
       target_forecast_fixture(target, Date.add(today(), -10))
       assert estimates(ctx.phone, target) == {estimate, estimate}
@@ -617,14 +617,14 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
     test "the slipped risk reason names the same date as estimated_completion_date", ctx do
       target = target_with_history!(ctx, %{target_date: Date.add(today(), 20)})
       backdate_target!(target, 80)
-      p85 = Date.add(today(), 40)
-      target_forecast_fixture(target, p85)
+      p50 = Date.add(today(), 40)
+      target_forecast_fixture(target, p50)
 
       assert %{"data" => %{"target" => row, "risk" => %{"slipped" => slipped}}} =
                ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
 
       assert row["status"] == "at_risk"
-      assert row["estimated_completion_date"] == Date.to_iso8601(p85)
+      assert row["estimated_completion_date"] == Date.to_iso8601(p50)
       assert slipped["estimate"] == row["estimated_completion_date"]
       assert slipped["target_date"] == Date.to_iso8601(target.target_date)
     end
