@@ -141,3 +141,88 @@ CI's Xcode 27.2, and its nightly Xcode 26.6 and iOS 26.5 job, against this Mac's
 - In a `@MainActor` test suite a `static let` is main-actor isolated, so a
   `@Sendable` closure such as `FixtureAPI(answering:status:)` cannot read it;
   mark the constant `nonisolated` (W2802).
+
+## Releases (W2822)
+
+- The TestFlight upload has its own workflow, `ios-release.yml`, started by
+  an `ios-v*` tag. It is not a job of `ios.yml` because that workflow reads
+  no secret (a fork's pull request runs it), `ios-rerun.yml` reruns it by
+  name, and it starts on branch pushes only. `docs/ios-release.md` has the
+  steps, the secrets and what a person sets up.
+- Nothing about the release could be run on this Mac: rvm's Ruby 2.6.0 is an
+  Intel binary, the system Ruby is 2.6.10 with Bundler 1.17, and fastlane
+  2.242.0 needs a newer Bundler, so there is no fastlane and no
+  `Gemfile.lock`. The Fastfile was checked with `/usr/bin/ruby -c`, which is
+  why it keeps to Ruby 2.6 syntax, and every action's option names were read
+  from fastlane's source at the pinned tag
+  (`raw.githubusercontent.com/fastlane/fastlane/<version>/...`). Three things
+  the source showed that memory had wrong or lacked: a lane's Ruby runs
+  inside `fastlane/` while each action runs in its parent; fastlane prints
+  the lane context when a lane fails, so the lanes take no key as a value and
+  each action finds the key file through `APP_STORE_CONNECT_API_KEY_PATH`;
+  and `latest_testflight_build_number` counts a build still processing, so
+  the upload need not wait for processing to keep build numbers apart.
+  W2822's exploratory session corrected two things the docs first claimed:
+  an upload Apple has not listed yet can still give the next run its number
+  (Apple refuses that upload; a rerun fixes it), and the decoded key does
+  reach the disk, since fastlane's upload writes it owner-only into a
+  temporary directory for Apple's tool and removes it
+  (`fastlane_core/itunes_transporter.rb`, `prepare` and `cleanup`).
+- GitHub keeps one pending run in a concurrency group: a third run queued
+  while a second waits cancels the second. `ios-release.yml` uses one group
+  for tags and manual runs, so the docs say to push one tag at a time.
+- Xcode's cloud-managed signing was the first plan and was dropped: with
+  `-allowProvisioningUpdates` and an API key, a fresh runner asks Apple for a
+  new development certificate on each run, and later runs fail because the
+  account's certificate has no private key on the new machine (Apple
+  developer forums, threads 695759 and 764554). fastlane match reads one
+  stored distribution certificate instead.
+- The two checks before the build are scripts (`release_check.sh`,
+  `release_preflight.sh`) so that ExUnit runs them. The preflight is given
+  `${{ secrets.NAME != '' }}`, "true" or "false", so it has no value to
+  print.
+- XcodeGen puts a `PrivacyInfo.xcprivacy` found in a target's source
+  directory into the bundle's resources with no `project.yml` change;
+  `ReleaseConfigTests` reads it from the built app and both extensions.
+
+The second exploratory session ran the guards against edits of the workflow
+and found the class the first set could not see: a test that looks for a
+line passes when a line is added. Appending `; env | base64` to the lane's
+command, a second trigger after a blank line, a job-level `permissions`
+block and `&& false` on the merge-base check each left every test green.
+More presence checks would only have chased the examples, so the code of
+`ios-release.yml` and of the Fastfile, comment lines left out, is pinned by
+its SHA-256 in `@reviewed` (`test/kanban/ios_release_test.exs`). A change to
+either fails with the new digest and the rules to read the change against.
+The same session showed `release_check.sh` reading the version with a `sed`
+that a second `MARKETING_VERSION` in another spelling, or one set only in a
+target, got past; it now counts every line that sets it and takes only the
+quoted one in the top-level `settings`' `base`. When the release test passed
+500 lines, the scripts' tests moved to
+`test/kanban/ios_release_scripts_test.exs` and the manifests' to
+`test/kanban/ios_privacy_manifests_test.exs`; both are in the guard list of
+`test/ios_elixir_checks.sh`. The third session found the manifests' name
+lists missing spellings (`stat(`, `fstatat`, `NSUserDefaults`, `AppStorage`
+without its `@`, `addSuite(named:)`); since the Swift names none of them, a
+sample test shows each list catches each spelling.
+
+The security review and the task review both doubted the doc's claim that no
+secret is ever written to a log, from what they remembered of fastlane. The
+source at the pinned 2.242.0 settled it (`match/lib/match/runner.rb`,
+`match/lib/match/storage/git_storage.rb`,
+`fastlane_core/lib/fastlane_core/print_table.rb` and `command_executor.rb`):
+match prints the repository's address in its summary table, git names it
+when a clone fails and fastlane's own message quotes it, all without
+`--verbose`, while the authorization goes to git through git's environment
+and is never printed. Older versions put it on git's command line and
+printed the command, so the claim holds only for the pin. GitHub's masking
+was the one thing hiding the address, so the Fastfile now stops unless
+`MATCH_GIT_URL` is a plain https address, and the doc says what is printed
+instead of "none". Its test compiles the Fastfile's own Ruby pattern as an
+Elixir one and tries addresses against it. The task review also found that a
+manual run started on a release tag passed the "from main only" check, which
+looked at the tag's name; the step now takes the event's name, and its test
+extracts the `if` from the workflow and runs it under bash with each event
+and ref. With those two tests the release test passed 500 lines again, and
+the Fastfile's and the Gemfile's tests moved to
+`test/kanban/ios_release_fastfile_test.exs`.

@@ -14,7 +14,7 @@ How the iOS hook mode runs, what the Elixir checks cost, and how earlier tasks l
   on the iPad where a screen differs, are the evidence: run them before
   completing. `mix ios.recorded` still checks the record by hand.
 - `ios_elixir_checks.sh` stays fast only while every file changed against main is
-  under `mobile/` (or is `ios.yml` or `ios-rerun.yml`, this skill or one of its topic skills,
+  under `mobile/` (or is `ios.yml`, `ios-rerun.yml` or `ios-release.yml`, this skill or one of its topic skills,
   `.claude/skills/stride-ios/` since W2798 and `.claude/skills/stride-ios-*/`
   since W2803) or is one of the app's string files:
   `lib/kanban/mobile/strings/msgids.ex`, a screen's

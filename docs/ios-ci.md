@@ -4,7 +4,10 @@ This document is for anyone who changes the iOS app's CI or reads a failed
 run of it. Two workflows run it:
 [ios.yml](../.github/workflows/ios.yml) builds and tests the app, and
 [ios-rerun.yml](../.github/workflows/ios-rerun.yml) reruns an `ios.yml` run
-whose jobs never got a runner. The design is section 15.1 of
+whose jobs never got a runner. A third,
+[ios-release.yml](../.github/workflows/ios-release.yml), signs the app and
+uploads it to TestFlight when an `ios-v*` tag is pushed; it runs no test, and
+[iOS Release](ios-release.md) describes it. The design is section 15.1 of
 [the phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), and
 [mobile/ios/CLAUDE.md](../mobile/ios/CLAUDE.md) lists the names the workflow
 relies on.
@@ -263,6 +266,18 @@ large-change test opens nothing outside the app.
 Runs of `ios.yml` that taught the iOS app something, newest first. The rules
 they led to are in the [stride-ios-versions skill](../.claude/skills/stride-ios-versions/SKILL.md),
 and their lessons in its [CI reference](../.claude/skills/stride-ios-versions/references/ci.md).
+
+### W2822: releases get a workflow of their own (2026-12-05)
+
+Signing and the TestFlight upload went into a new workflow,
+`ios-release.yml`, not into `ios.yml`, for three reasons. `ios.yml` reads no
+secret, so a pull request from a fork runs it, and a release job would end
+that. `ios-rerun.yml` reruns a failed `ios.yml` run by the workflow's name,
+and a release must never be sent again by a rerun nobody asked for. And
+`ios.yml` starts on branch pushes only, so a tag never starts it. `ios.yml`
+changed in its header comment alone, and every pin on it holds.
+[iOS Release](ios-release.md) has the rest. No release has run yet, and CI
+was not run for this change.
 
 ### W2821: the gate runs the section 19.2 flows (2026-12-05)
 

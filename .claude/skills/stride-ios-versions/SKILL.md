@@ -13,6 +13,14 @@ the checklist; the stories behind each line are in the reference files below.
 
 **CI and Xcode**
 - Say in the completion notes that CI was not run (no push) and that iOS 26 was left to its nightly iOS 26.5 job (W3015).
+- Put nothing that reads a secret in `ios.yml`: releases run from `ios-release.yml` on an `ios-v*` tag, pinned by `test/kanban/ios_release_test.exs`, and a step there gets a secret only through its own `env`, never a command line or an expression in its script (W2822).
+- After any change to the code of `ios-release.yml` or the Fastfile, read it against "The secrets" in `docs/ios-release.md` and record the new digest in `@reviewed` (`ios_release_test.exs`): a guard that looks for a line passes when a line is added, such as a step that prints its environment, so the code's digest is pinned (W2822).
+- Give each new message a release stops with (an `::error::` line, a `UI.user_error!`) its row in the failure table of `docs/ios-release.md`; the release test fails without one (W2822).
+- No Mac here runs fastlane (no Ruby 3): keep the Fastfile to Ruby 2.6 syntax, check it with `/usr/bin/ruby -c`, read every option name from fastlane's source at the tag `Gemfile` pins rather than from memory, and say in the notes that the lanes have not run (W2822).
+- Before writing that a tool never logs a secret, read what the tool itself prints in its source at the pinned version: match prints the repository's address in its summary and on a failed clone, so `MATCH_GIT_URL` must be a plain https address, which the Fastfile checks, and the claim holds only for the pin (W2822 reviews).
+- Tell a manual run from a tag's push by `github.event_name`, never by whether the ref is a tag: a manual run can start on a release tag. Test a step's shell check by extracting it from the workflow and running it under bash (W2822 review).
+- Sign a release with fastlane match, never Xcode's cloud-managed signing: on a fresh runner that asks Apple for a new development certificate each run and later runs fail (W2822).
+- When an extension links StrideKit, check what its binary refers to with `nm -u` on its `.debug.dylib` before writing its privacy manifest: both extensions refer to `NSUserDefaults` through StrideKit and declare it (W2822).
 - Expect CI to run Xcode 27.2 on the `xcode-27` image, the UI tests on `UI_TEST_WORKERS` simulator clones (shard 0, the gate's tests, on one), and one nightly iPhone job on Xcode 26.6 and iOS 26.5 (W3015).
 - Expect the gate to run `SmokeUITests` and one named test for each section 19.2 flow, with no audit; rename a gate test in `ios.yml` and `@gate_flows` (`repository_layout_test.exs`) together, and give the gate only a test that opens no other app (W2821).
 - Call no helper that can skip from a gate test (`launchOnIPadLyingDown`, `turnIPadOnItsSide`, any helper that names `XCTSkip` or calls one that does): the pin test collects them from `StrideUITests/*.swift` and refuses the call (W2821 review).

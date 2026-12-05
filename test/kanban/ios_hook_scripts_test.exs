@@ -20,6 +20,7 @@ defmodule Kanban.IosHookScriptsTest do
       git!(repo, ["commit", "--quiet", "-m", "task"])
       write!(repo, ".github/workflows/ios.yml")
       write!(repo, ".github/workflows/ios-rerun.yml")
+      write!(repo, ".github/workflows/ios-release.yml")
       write!(repo, ".stride.md")
 
       assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
@@ -200,7 +201,8 @@ defmodule Kanban.IosHookScriptsTest do
 
       missing =
         for path <- @root |> Path.join("test/**/*_test.exs") |> Path.wildcard(),
-            File.read!(path) =~ ~r{mobile/(ios|android|shared)/|workflows/ios(-rerun)?\.yml},
+            File.read!(path) =~
+              ~r{mobile/(ios|android|shared)/|workflows/ios(-rerun|-release)?\.yml},
             relative = Path.relative_to(path, @root),
             not Enum.any?(guards, &String.starts_with?(relative, &1)),
             do: relative

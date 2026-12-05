@@ -1144,7 +1144,7 @@ kanban/
 │   └── android/
 │       ├── CLAUDE.md  settings.gradle.kts  gradle/libs.versions.toml
 │       ├── app/  core/  feature/  widget/
-└── .github/workflows/  elixir.yml  ios.yml  ios-rerun.yml  android.yml
+└── .github/workflows/  elixir.yml  ios.yml  ios-rerun.yml  ios-release.yml  android.yml
 ```
 
 **Shared sources of truth.** The web app stays the source. Generators make the app copies, and a test fails when a copy is out of date, the same pattern as `test/kanban/telemetry_docs_test.exs`.
@@ -1184,6 +1184,7 @@ kanban/
 | `elixir.yml` | Linux | every push; pull requests except `mobile/**` | the existing suite, plus the new contract, fixture and generator tests |
 | `ios.yml` | macOS | `mobile/ios/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/`; nightly on main | on one iPhone and one iPad simulator, each found or created and named by UDID: the `gate` suite (pushes and pull requests) generates the project, builds, and runs Swift Testing, the snapshot tests, `SmokeUITests` and one UI test for each flow of section 19.2, with no accessibility audit; the nightly `full` suite runs every XCUITest suite with its audits and blocks nothing ([docs/ios-ci.md](../ios-ci.md#where-each-test-is-a-gate)) |
 | `ios-rerun.yml` | Linux | an `ios.yml` run that ends failed or cancelled | rerun the run once when every job that did not pass never got a runner; never a job that started ([docs/ios-ci.md](../ios-ci.md)) |
+| `ios-release.yml` | macOS | a pushed `ios-v*` tag, or a manual run from main | the one iOS workflow that reads secrets: checks the tag and the secrets, then signs the Release build with fastlane `match` and uploads it to TestFlight; a manual run renews the certificate and the profiles and uploads nothing ([docs/ios-release.md](../ios-release.md)) |
 | `android.yml` | Linux | `mobile/android/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/` | Gradle build, ktlint, unit tests, screenshot tests, instrumented UI tests on an emulator |
 
 **Pinned toolchains.** Each app job pins its toolchain: the Xcode version, the JDK, and the Android Gradle Plugin through the version catalog.
@@ -1193,7 +1194,7 @@ kanban/
 ### 15.2 Signing and secrets
 
 - **Where secrets live:** in the GitHub Actions secrets, never in the repository.
-  - iOS: an App Store Connect API key, with fastlane `match` or Xcode Cloud managed signing.
+  - iOS: an App Store Connect API key, with fastlane `match` or Xcode Cloud managed signing. As built (W2822): fastlane `match`, with the key and match's passphrase as secrets of a `testflight` environment ([docs/ios-release.md](../ios-release.md#what-signs-the-build)).
   - Android: the upload keystore, with Play App Signing holding the release key.
 - **Server-side push credentials:** the APNs `.p8` key and the FCM service account are Fly secrets, read in `config/runtime.exs`.
 - **Separate push sandboxes.** The review app (`kanban-review`) uses the APNs sandbox and a separate Firebase project, so test pushes never reach production devices.
@@ -1202,7 +1203,7 @@ kanban/
 
 | Platform | Beta | Production | Notes |
 |---|---|---|---|
-| iOS and iPadOS | TestFlight; internal testers first, then external testers, which needs Apple's beta review | App Store | privacy manifest (`PrivacyInfo.xcprivacy`); App Privacy answers: account data and identifiers only, no tracking; `ITSAppUsesNonExemptEncryption` false (HTTPS only) |
+| iOS and iPadOS | TestFlight; internal testers first, then external testers, which needs Apple's beta review | App Store | privacy manifest (`PrivacyInfo.xcprivacy`); App Privacy answers: account data and identifiers only, no tracking (as built, W2822: the manifest also lists other user content, since the app sends what the person types, and other data types, for the device details sent at sign-in and the notification settings; [docs/ios-release.md](../ios-release.md#the-privacy-manifest-and-the-encryption-flag)); `ITSAppUsesNonExemptEncryption` false (HTTPS only) |
 | Android | Play Console internal testing, then closed testing | production, with a staged rollout | Data safety form; register Stride's developer account as an **organization**, which avoids the 12-tester, 14-day closed-test rule for new personal accounts |
 
 **Store rules to remember:**

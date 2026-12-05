@@ -1,0 +1,9 @@
+# The gems of the iOS release (docs/ios-release.md). fastlane signs, builds and
+# uploads the app from .github/workflows/ios-release.yml, which installs only
+# what Gemfile.lock pins. To change the version, edit it here, run
+# `bundle lock` in this folder with Ruby 3.1 or later and commit both files.
+# First read "What fastlane prints" in docs/ios-release.md: what keeps the
+# match repository's authorization out of the log was read at this version.
+source "https://rubygems.org"
+
+gem "fastlane", "2.242.0"

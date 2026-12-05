@@ -1,0 +1,172 @@
+# frozen_string_literal: true
+
+# Signs, builds and uploads the iOS and iPadOS app.
+# .github/workflows/ios-release.yml runs these lanes, and
+# docs/ios-release.md says how a release goes and what a person sets up first.
+#
+# This file holds no secret and no identifier of its own. The version and the
+# bundle ids are read from project.yml, and fastlane's actions read the rest
+# from the environment the workflow gives them:
+#
+#   APP_STORE_CONNECT_API_KEY_PATH  the App Store Connect API key, as
+#                                   fastlane's JSON key file, outside the
+#                                   checkout
+#   MATCH_GIT_URL                   the private repository that holds the
+#                                   encrypted certificate and profiles
+#   MATCH_PASSWORD                  what they are encrypted with
+#   MATCH_GIT_BASIC_AUTHORIZATION   what reads and writes that repository
+#
+# No lane takes the key, or any of these, as a value: each action finds its
+# own in the environment, so nothing here can print one. fastlane prints the
+# lane context when a lane fails, and all that these lanes put there is the
+# profile names and the path of the build.
+#
+# fastlane itself prints the repository's address: in the summary match
+# starts with, and in what git answers when a clone fails. So before_all
+# reads that one value, to refuse an address with a user name or a token in
+# it, and prints nothing of it. What reads the repository goes to git through
+# git's environment, never on its command line (fastlane 2.242.0,
+# match/lib/match/storage/git_storage.rb).
+#
+# Ruby in a Fastfile runs inside fastlane/ and each action in its parent,
+# mobile/ios, so project.yml is "../project.yml" here and the project is
+# "Stride.xcodeproj" to an action. Keep to Ruby 2.6 syntax: the Macs this
+# repository is written on have no newer Ruby, and `/usr/bin/ruby -c` is the
+# only check the file gets before a release runs it.
+
+require "yaml"
+
+default_platform(:ios)
+
+PROJECT = "Stride.xcodeproj"
+SCHEME = "Stride"
+SIGNED_TARGET_TYPES = %w[application app-extension].freeze
+
+# An https address with a host and a path, and no user name, token or query
+# in it.
+MATCH_ADDRESS = %r{\Ahttps://[^/@?#\s]+/[^@?#\s]+\z}.freeze
+
+# What project.yml says of the release: the version, the app's bundle id and
+# the bundle id of every target that is signed, by target name.
+def release_settings
+  spec = YAML.safe_load(File.read(File.join("..", "project.yml")))
+  base = spec.fetch("settings").fetch("base")
+  app = base.fetch("STRIDE_BUNDLE_ID")
+
+  bundle_ids = spec.fetch("targets").each_with_object({}) do |(name, target), found|
+    next unless SIGNED_TARGET_TYPES.include?(target["type"])
+
+    bundle_id = target.fetch("settings").fetch("base").fetch("PRODUCT_BUNDLE_IDENTIFIER")
+    found[name] = bundle_id.sub("$(STRIDE_BUNDLE_ID)", app)
+  end
+
+  { version: base.fetch("MARKETING_VERSION"), app: app, bundle_ids: bundle_ids }
+end
+
+# One more than the newest build of this version that App Store Connect has,
+# a build it is still processing included, or 1 for a version's first build.
+# This is the lane's first call to Apple, so a key that is wrong, expired or
+# revoked stops the release here, before the build.
+def next_build_number(release)
+  latest = latest_testflight_build_number(
+    app_identifier: release[:app],
+    version: release[:version],
+    initial_build_number: 0
+  )
+
+  # The server reads the build from the app's version header as one to nine
+  # digits (Kanban.Devices.AppPolicy), and StrideKit's AppVersion sends it so.
+  unless latest.to_s =~ /\A\d{1,9}\z/ && latest.to_i < 999_999_999
+    UI.user_error!("The newest build number on App Store Connect is not a whole number of at most nine digits")
+  end
+
+  latest.to_i + 1
+end
+
+# The options every match call shares. The certificate and the profiles are
+# for the App Store, which TestFlight uses too.
+def match_options(release)
+  {
+    type: "appstore",
+    app_identifier: release[:bundle_ids].values,
+    storage_mode: "git",
+    git_branch: "main"
+  }
+end
+
+# Signs each target of the generated project by hand with the profile match
+# installed for its bundle id. project.yml itself names no team and no
+# profile; the generated project is not committed.
+def sign_with_match_profiles(release)
+  profiles = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING]
+
+  release[:bundle_ids].each do |target, bundle_id|
+    update_code_signing_settings(
+      path: PROJECT,
+      use_automatic_signing: false,
+      targets: [target],
+      build_configurations: ["Release"],
+      team_id: ENV.fetch("sigh_#{bundle_id}_appstore_team-id"),
+      code_sign_identity: "Apple Distribution",
+      profile_name: profiles.fetch(bundle_id)
+    )
+  end
+end
+
+platform :ios do
+  before_all do
+    # Verbose mode prints each command match runs and all that git answers,
+    # the repository's address among it.
+    if FastlaneCore::Globals.verbose?
+      UI.user_error!("Run the release lanes without --verbose, which prints the match repository's address")
+    end
+
+    # match prints the address in every run, so it may hold nothing that
+    # reads the repository. The message names the secret and prints none of
+    # it.
+    unless ENV["MATCH_GIT_URL"].to_s.match?(MATCH_ADDRESS)
+      UI.user_error!("MATCH_GIT_URL must be an https address with no user name or token in it")
+    end
+
+    opt_out_usage
+    skip_docs
+  end
+
+  desc "Build the app for the App Store and upload it to TestFlight"
+  lane :beta do
+    release = release_settings
+    build_number = next_build_number(release)
+
+    setup_ci
+    sync_code_signing(match_options(release).merge(readonly: true))
+    sign_with_match_profiles(release)
+
+    build_app(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      clean: true,
+      export_method: "app-store",
+      output_directory: "build/release",
+      output_name: "Stride.ipa",
+      buildlog_path: "build/release/logs",
+      disable_package_automatic_updates: true,
+      xcargs: "-skipPackagePluginValidation CURRENT_PROJECT_VERSION=#{build_number}"
+    )
+
+    # App Store Connect goes on processing the build after the upload, and
+    # writes to the team when it refuses one.
+    upload_to_testflight(
+      app_identifier: release[:app],
+      skip_waiting_for_build_processing: true
+    )
+  end
+
+  desc "Create or renew the distribution certificate and the App Store profiles"
+  lane :signing do
+    release = release_settings
+
+    setup_ci
+    sync_code_signing(match_options(release).merge(readonly: false, renew_expired_certs: true))
+  end
+end

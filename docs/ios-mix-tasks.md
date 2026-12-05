@@ -125,7 +125,9 @@ mix ios.deploy --open
 That app is Simulator, or Device Hub from Xcode 27. Quitting Device Hub also
 shuts down the simulators that are running, even one that Claude's panel shows.
 
-`mix ios.deploy` does not upload to TestFlight or the App Store.
+`mix ios.deploy` does not upload to TestFlight or the App Store. A pushed
+`ios-v*` tag does that, through the release workflow
+([iOS Release](ios-release.md)).
 
 ### On a connected iPhone or iPad
 

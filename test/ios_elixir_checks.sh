@@ -2,7 +2,8 @@
 # Runs the Phoenix checks an iOS task needs. The iOS hook set (.ios_dev.md)
 # runs it before each task commit.
 #
-# A task that changed only mobile/, the iOS workflows (ios.yml, ios-rerun.yml) and the
+# A task that changed only mobile/, the iOS workflows (ios.yml, ios-rerun.yml and
+# ios-release.yml) and the
 # stride-ios skills (the core and its stride-ios-* topic skills) runs the
 # ExUnit tests that read those files. Nothing in the Phoenix app reads the
 # skills, which every iOS task adds its lessons to. A task that also changed
@@ -28,6 +29,10 @@ guards=(
   test/kanban/claude_skill_gate_test.exs
   test/kanban/docs_relative_links_test.exs
   test/kanban/ios_hook_scripts_test.exs
+  test/kanban/ios_privacy_manifests_test.exs
+  test/kanban/ios_release_fastfile_test.exs
+  test/kanban/ios_release_scripts_test.exs
+  test/kanban/ios_release_test.exs
   test/kanban/mobile_api_docs_test.exs
   test/kanban/repository_layout_test.exs
   test/kanban/stride_hooks_contract_test.exs
@@ -50,7 +55,7 @@ ios_only() {
 
   while IFS= read -r path; do
     case "$path" in
-      '' | mobile/* | .github/workflows/ios.yml | .github/workflows/ios-rerun.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/*) ;;
+      '' | mobile/* | .github/workflows/ios.yml | .github/workflows/ios-rerun.yml | .github/workflows/ios-release.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/*) ;;
       priv/gettext/mobile.pot | priv/gettext/*/LC_MESSAGES/mobile.po) ;;
       lib/kanban/mobile/strings/msgids.ex | lib/kanban/mobile/strings/*_msgids.ex | test/kanban/mobile/strings_test.exs)
         if [ -f "$path" ]; then string_sources+=("$path"); fi

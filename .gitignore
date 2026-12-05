@@ -104,6 +104,9 @@ priv/repo/seed_metrics_data.exs
 /mobile/**/*.apk
 /mobile/**/*.aab
 /mobile/**/fastlane/report.xml
+/mobile/**/fastlane/README.md
+/mobile/ios/.bundle/
+/mobile/ios/vendor/bundle/
 /mobile/**/fastlane/test_output/
 
 # Signing keys, their passwords and machine-local SDK paths are deliberately

@@ -55,8 +55,13 @@ what to do after a failed run.
 Each one is skipped while its project file is missing: `ios.yml` looks for
 `ios/project.yml`, which exists, so it builds and tests the app. `android.yml`
 looks for `android/settings.gradle.kts`, which does not exist yet, so it reports
-its build jobs as skipped. The workflows use
-no secrets, so pull requests from forks run them too. The names each workflow
+its build jobs as skipped. Those two workflows use
+no secrets, so pull requests from forks run them too.
+[ios-release.yml](../.github/workflows/ios-release.yml) is the one app
+workflow that reads secrets: it runs only for a pushed `ios-v*` tag or a
+manual run from main, signs the iOS app and uploads it to TestFlight
+([docs/ios-release.md](../docs/ios-release.md)); never add a secret to the
+other two. The names each workflow
 relies on are in [ios/CLAUDE.md](ios/CLAUDE.md) and
 [android/CLAUDE.md](android/CLAUDE.md); change a workflow when you change one
 of those names.

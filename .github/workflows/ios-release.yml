@@ -1,0 +1,182 @@
+name: iOS release
+
+# Signs the iOS and iPadOS app and uploads it to TestFlight (design:
+# docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md, sections 15.2 and 15.3).
+# docs/ios-release.md says how a release goes, what a person sets up first
+# and what to do when a run fails.
+#
+# It runs in one of two ways:
+#
+#   a pushed tag  ios-v and the version, such as ios-v1.0.0 or
+#                 ios-v1.0.0-beta.2. The beta lane of
+#                 mobile/ios/fastlane/Fastfile asks App Store Connect for the
+#                 next build number, reads the certificate and the profiles
+#                 with fastlane match, builds the Release configuration and
+#                 uploads it.
+#   a manual run  From main only. The signing lane creates or renews the
+#                 certificate and the profiles in the match repository, and
+#                 uploads nothing.
+#
+# This is the one iOS workflow that reads secrets, which is why it is not a
+# job of ios.yml: that one stays without secrets, so a pull request from a
+# fork runs it, and ios-rerun.yml reruns it by name. Nothing here runs on a
+# pull request, a branch push or a schedule.
+#
+# The checks in the first steps stop a mistake, such as a tag on a commit
+# that is not on main. They cannot stop misuse, because whoever pushes a tag
+# pushes this file with it. The control is the `testflight` environment,
+# which holds the secrets and limits which tags and branches may use them.
+#
+# Each secret reaches only the step that needs it, through that step's env,
+# and never a command line. The two checks are given no secret at all. The
+# App Store Connect key is written outside the checkout and removed whatever
+# happened. The job keeps no artifact: xcodebuild's log names the team and
+# the profiles, and the IPA is a signed build.
+#
+# Its only action is actions/checkout, pinned as ios.yml pins it. fastlane
+# comes from mobile/ios/Gemfile.lock on the runner's own Ruby, so nothing
+# unpinned runs beside the secrets.
+on:
+  push:
+    tags:
+      - "ios-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, so two tags never ask for the same build number.
+# A release that has started is never cancelled.
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+# The Xcode and XcodeGen that ios.yml tests with; a test keeps them equal.
+env:
+  XCODE_VERSION: "27.2"
+  XCODEGEN_VERSION: "2.47.0"
+  XCODEGEN_SHA256: "6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd"
+  # Bundler installs what Gemfile.lock names, or nothing.
+  BUNDLE_FROZEN: "true"
+  FASTLANE_OPT_OUT_USAGE: "YES"
+  FASTLANE_SKIP_UPDATE_CHECK: "1"
+  FASTLANE_HIDE_CHANGELOG: "1"
+  FASTLANE_SKIP_DOCS: "1"
+
+jobs:
+  release:
+    name: ${{ github.event_name == 'push' && 'Upload to TestFlight' || 'Renew the signing' }}
+    # A runner GitHub hosts and discards after the job. That is what removes
+    # the keychain, the profiles and the signed build: the last step removes
+    # only the key file (docs/ios-release.md).
+    runs-on: xcode-27
+    # A guard against a hung run; a build and an upload take well under it.
+    timeout-minutes: 90
+    environment: testflight
+    env:
+      LANE: ${{ github.event_name == 'push' && 'beta' || 'signing' }}
+
+    steps:
+      # The whole history, so the tagged commit can be looked for on main.
+      # The checkout's token is not kept: no later step pushes or fetches.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The tag reaches the shell through env, never through an expression
+      # in the script, because a tag's name can hold shell characters. A run
+      # that no pushed tag started is a manual one, and it runs from main
+      # only: one started on a release tag would renew the signing from that
+      # tag's commit.
+      - name: Check the tag
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" != "push" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::A manual run renews the signing, and runs from main only."
+            exit 1
+          fi
+          version="$(bash mobile/ios/scripts/release_check.sh "$TAG")"
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::This commit is not on main, so nothing is released from it."
+            exit 1
+          fi
+          echo "Version $version, the $LANE lane."
+
+      # Each value is "true" or "false", never the secret, so a run in a
+      # fork, where none is set, names them all and stops.
+      - name: Check the secrets
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID != '' }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 != '' }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL != '' }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD != '' }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION != '' }}
+        run: |
+          bash mobile/ios/scripts/release_preflight.sh \
+            APP_STORE_CONNECT_KEY_ID \
+            APP_STORE_CONNECT_ISSUER_ID \
+            APP_STORE_CONNECT_KEY_BASE64 \
+            MATCH_GIT_URL \
+            MATCH_PASSWORD \
+            MATCH_GIT_BASIC_AUTHORIZATION
+
+      - name: Select Xcode
+        run: |
+          echo "DEVELOPER_DIR=/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer" >> "$GITHUB_ENV"
+          "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer/usr/bin/xcodebuild" -version
+
+      # As ios.yml installs it: the checksum decides whether the download is
+      # used.
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Generate the project
+        run: xcodegen generate --spec mobile/ios/project.yml
+
+      # The gems go outside the checkout, on the runner's own Ruby.
+      - name: Install fastlane
+        working-directory: mobile/ios
+        run: |
+          ruby -e 'abort("::error::The release needs Ruby 3.1 or later, and this runner has #{RUBY_VERSION} (docs/ios-release.md).") if Gem::Version.new(RUBY_VERSION) < Gem::Version.new("3.1")'
+          echo "BUNDLE_PATH=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
+          BUNDLE_PATH="$RUNNER_TEMP/bundle" bundle install
+
+      # fastlane's JSON key file, which every action of the lane finds
+      # through APP_STORE_CONNECT_API_KEY_PATH. It holds the key as the
+      # secret holds it, in base64; only fastlane's upload decodes it, into
+      # a file of its own that it removes (docs/ios-release.md). jq reads
+      # the three values from its environment.
+      - name: Write the App Store Connect key
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          jq -n '{key_id: env.KEY_ID, issuer_id: env.ISSUER_ID, key: env.KEY_BASE64, is_key_content_base64: true, in_house: false}' \
+            > "$RUNNER_TEMP/asc/api_key.json"
+          echo "APP_STORE_CONNECT_API_KEY_PATH=$RUNNER_TEMP/asc/api_key.json" >> "$GITHUB_ENV"
+
+      - name: Run the lane
+        working-directory: mobile/ios
+        env:
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: bundle exec fastlane ios "$LANE"
+
+      - name: Remove the App Store Connect key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

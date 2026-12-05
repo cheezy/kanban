@@ -301,8 +301,9 @@ XcodeGen.
 [`test/ios_elixir_checks.sh`](../test/ios_elixir_checks.sh) looks at everything
 the task branch changed since it left `main`:
 
-- When only `mobile/`, the iOS workflows (`.github/workflows/ios.yml` and
-  `.github/workflows/ios-rerun.yml`) and the `stride-ios` skills
+- When only `mobile/`, the iOS workflows (`.github/workflows/ios.yml`,
+  `.github/workflows/ios-rerun.yml` and `.github/workflows/ios-release.yml`)
+  and the `stride-ios` skills
   (`.claude/skills/stride-ios/` and its topic skills,
   `.claude/skills/stride-ios-*/`) changed, it runs the ExUnit tests that read
   those files, such as the fixture and contract checks. Every iOS task adds its

@@ -1,0 +1,379 @@
+# iOS Release
+
+This document is for whoever sends a build of the iOS and iPadOS app to
+TestFlight, sets up what that needs, or reads a failed release run. One
+workflow does it,
+[ios-release.yml](../.github/workflows/ios-release.yml), with the lanes in
+[mobile/ios/fastlane/Fastfile](../mobile/ios/fastlane/Fastfile). The design is
+sections 15.2 and 15.3 of
+[the phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), and
+[iOS CI](ios-ci.md) describes the workflows that test the app.
+
+No release has run yet. The workflow, the lanes and the checks are written
+and tested as far as they can be without Apple's records and the
+repository's secrets; [What is not done yet](#what-is-not-done-yet) lists what
+a person still has to supply, and [Release run history](#release-run-history)
+is where the first run is recorded.
+
+## What a release does
+
+A release starts when a tag is pushed whose name is `ios-v` and the app's
+version, such as `ios-v1.0.0`. A label may follow the version, such as
+`ios-v1.0.0-beta.2`, so that several builds of one version can each have a
+tag. The job runs on a macOS runner and does this, in order:
+
+1. Checks the tag. Its version must be the `MARKETING_VERSION` in
+   [project.yml](../mobile/ios/project.yml), the tagged commit must be on
+   `main`, and `mobile/ios/Gemfile.lock` must exist
+   ([release_check.sh](../mobile/ios/scripts/release_check.sh)).
+2. Checks that every secret it reads is set, and names each one that is not
+   ([release_preflight.sh](../mobile/ios/scripts/release_preflight.sh)).
+3. Selects the Xcode that `ios.yml` tests with and generates the Xcode
+   project from `project.yml`.
+4. Installs fastlane from `Gemfile.lock`.
+5. Runs the `beta` lane, which:
+   - asks App Store Connect for the newest build number of this version and
+     adds one, so the first build of a version is 1;
+   - reads the distribution certificate and the three provisioning profiles
+     from the match repository, without changing them;
+   - builds the Release configuration, signed with those profiles;
+   - uploads the build to TestFlight.
+
+The lane does not wait for App Store Connect to finish processing the build.
+Apple writes to the team by email when processing refuses a build.
+
+A release uploads one binary. The build that testers try on TestFlight is the
+same one a person later submits to the App Store in App Store Connect, so
+there is no second lane for the App Store.
+
+## What signs the build
+
+The build is signed with [fastlane match](https://docs.fastlane.tools/actions/match/).
+match keeps one distribution certificate and one App Store provisioning
+profile for each of the app's three bundle ids, encrypted, in a private git
+repository. A release reads them; it never creates or changes one.
+
+Xcode's own cloud-managed signing was the other choice the design allows. It
+was not used because a build on a fresh runner asks Apple for a new
+development certificate each time, and later runs then fail when the
+account's certificate has no private key on the new machine. Apple's
+developer forums describe the failure in
+[thread 695759](https://developer.apple.com/forums/thread/695759) and
+[thread 764554](https://developer.apple.com/forums/thread/764554).
+
+The three bundle ids come from `project.yml`: the app's `STRIDE_BUNDLE_ID`,
+and the same with `.widgets` and `.notification-service` for the two
+extensions. The Fastfile reads them from there, so no identifier is written
+twice. `project.yml` itself names no team and no profile: the lane sets them
+on the generated project, which is never committed.
+
+## Set up once
+
+Only a person with access to the Apple developer account and to this
+repository's settings can do these. Nothing in the repository creates an App
+Store Connect record.
+
+**At Apple**
+
+1. Register the three bundle ids as App IDs. The app needs App Groups, Push
+   Notifications and Associated Domains; each extension needs App Groups.
+   Register the app group `group.` followed by the app's bundle id, and add it
+   to all three.
+2. Create the app's record in App Store Connect, with the app's bundle id.
+3. Create an App Store Connect API key for the team (Users and Access,
+   Integrations). The App Manager role is enough to upload a build and to
+   create certificates and profiles. Note the key id and the issuer id, and
+   download the `.p8` file, which Apple offers once.
+4. Answer the App Privacy questions to match
+   [the privacy manifest](#the-privacy-manifest-and-the-encryption-flag).
+5. Add the internal testers who should receive each build.
+
+**On GitHub**
+
+1. Create a private repository for match. It starts empty.
+2. Create a token that can read and write that one repository.
+3. In this repository, create an environment named `testflight`. Limit it to
+   the `main` branch and to tags that match `ios-v*`, and add the six secrets
+   of [the next section](#the-secrets) to the environment rather than to the
+   repository.
+4. Add a tag ruleset so that only the people who release can create an
+   `ios-v*` tag.
+
+The workflow checks the tag and the commit, and those checks stop a mistake.
+They cannot stop misuse, because whoever pushes a tag pushes the workflow file
+with it. The environment's limits and the tag ruleset are what control who
+can use the secrets.
+
+**In the repository**
+
+1. Commit `mobile/ios/Gemfile.lock`. On a Mac with Ruby 3.1 or later, run
+   `bundle lock` in `mobile/ios`, then
+   `bundle lock --add-platform arm64-darwin` so the runner's platform is in
+   it, and commit the file. The Macs this repository is written on have no
+   such Ruby yet, so the file is missing and the release stops at its first
+   step until it exists.
+2. Give the app an icon. `project.yml` sets `ASSETCATALOG_COMPILER_APPICON_NAME`
+   to nothing, and App Store Connect refuses a build with no icon. The first
+   step of a release warns about it and goes on.
+
+**Create the certificate and the profiles**
+
+Run the workflow by hand: Actions, iOS release, Run workflow, on `main`. A
+manual run uploads nothing. It runs the `signing` lane, which creates the
+distribution certificate and the three profiles at Apple and stores them,
+encrypted, in the match repository. Run it again when a certificate or a
+profile has expired, or after adding an extension.
+
+## The secrets
+
+The release reads six secrets, all from the `testflight` environment. None is
+in the repository. Five are never written to a log. The sixth, the match
+repository's address, is printed by fastlane and masked by GitHub, as
+[What fastlane prints](#what-fastlane-prints) says.
+
+| Secret | What it holds |
+|---|---|
+| `APP_STORE_CONNECT_KEY_ID` | The API key's id. |
+| `APP_STORE_CONNECT_ISSUER_ID` | The issuer id shown above the list of API keys. |
+| `APP_STORE_CONNECT_KEY_BASE64` | The `.p8` file in base64, on one line: the output of `base64 -i AuthKey_<id>.p8`. |
+| `MATCH_GIT_URL` | The https address of the match repository, alone: no user name, token or query in it. |
+| `MATCH_PASSWORD` | A passphrase you choose. match encrypts the repository's files with it. |
+| `MATCH_GIT_BASIC_AUTHORIZATION` | What reads and writes the match repository: `<user>:<token>` in base64. |
+
+How each one is handled:
+
+- The step that checks them is told only whether each is set, never its
+  value.
+- The three App Store Connect values are written to one file outside the
+  checkout, which only the runner's user can read, and the file is removed
+  when the job ends, whether it passed or failed. In that file the key stays
+  in base64. The upload is the one place it is decoded: Apple's upload tool
+  reads the key from a file, so fastlane writes it to one that only the
+  runner's user can read, in a temporary directory of its own, and removes it
+  when the upload ends. A run cancelled or timed out during the upload can
+  leave that file, and GitHub discards the runner with it.
+- The three match values reach only the step that runs the lane, through its
+  environment. The workflow puts no secret on a command line.
+- The Fastfile hands no secret to an action as a value. It reads one, the
+  match repository's address, only to check its shape, and prints none of it.
+- The job keeps no artifact. Xcode's build log names the team and the
+  profiles, and the build itself is signed.
+- The job runs on a runner GitHub hosts and discards when the job ends. That
+  is what removes the temporary keychain with the certificate in it, the
+  installed profiles, the signed build and Xcode's logs: the job's last step
+  removes only the App Store Connect key file. Never move the release to a
+  runner that outlives the job, or one `ios.yml` also uses, without adding
+  steps that remove all of those whatever happened.
+
+### What fastlane prints
+
+fastlane prints the match repository's address in three places, read from
+the source of fastlane 2.242.0:
+
+- match starts with a summary table of its options, and the address is one
+  of them. The authorization is marked sensitive there, and the table shows a
+  label in place of it. The password is not one of match's options, so the
+  table never holds it. On CI the table does not wrap a
+  long value onto several lines, so the address is printed whole.
+- When the clone fails, fastlane prints what git answered, and git names the
+  address it could not reach.
+- When the clone leaves no directory, fastlane's own message quotes the
+  address.
+
+GitHub masks a secret's exact value in the log, so the address shows as
+`***`. That masking is the only thing that hides it, and it hides only the
+exact value. So the address must be one that would give nothing away if it
+showed: the Fastfile stops, before match runs, unless `MATCH_GIT_URL` is an
+https address with no user name, token or query in it.
+
+What reads the repository, `MATCH_GIT_BASIC_AUTHORIZATION`, never reaches a
+command line or the log: fastlane hands it to git through git's environment.
+git gets the address as an argument of `git clone`.
+
+Run with `--verbose`, fastlane also prints each command match runs and all
+of git's output, so the Fastfile stops when it is run that way.
+
+All of this holds for the fastlane the `Gemfile` pins. Before changing that
+pin, read `match/lib/match/runner.rb`, `match/lib/match/storage/git_storage.rb`,
+`fastlane_core/lib/fastlane_core/print_table.rb` and
+`fastlane_core/lib/fastlane_core/command_executor.rb` again at the new
+version: fastlane has in the past put the authorization on git's command line
+and printed that command when a clone failed. Whatever the version, give the
+token in `MATCH_GIT_BASIC_AUTHORIZATION` access to the match repository
+alone, so that a leak of it reaches nothing else.
+
+## Cut a release
+
+1. Set `MARKETING_VERSION` in `mobile/ios/project.yml` when the version
+   changes, and merge that to `main`.
+2. Run the whole scheme with its audits on a Mac, once:
+   `MIX_ENV=test mix ios.test --audits` ([iOS Mix Tasks](ios-mix-tasks.md)).
+   The release itself runs no test.
+3. Tag a commit on `main` and push the tag:
+
+   ```bash
+   git tag ios-v1.0.0-beta.1
+   ```
+
+   ```bash
+   git push origin ios-v1.0.0-beta.1
+   ```
+
+4. Watch the run under Actions, iOS release. When it passes, the build shows
+   in App Store Connect under TestFlight once Apple has processed it.
+
+Only one release runs at a time. A second tag waits for the first run to end.
+GitHub keeps only one run waiting: a third run started while the second
+waits takes its place and the second is cancelled. A manual run counts as a
+run here too. So push one tag at a time, and run a cancelled run again from
+its page under Actions.
+
+## When a release fails
+
+| What the run shows | Why | What to do |
+|---|---|---|
+| "The secret … is not set", once for each | The secret is missing from the `testflight` environment. A run in a fork has none, so it lists all six and stops. | Add the secret. In a fork, nothing: a fork cannot release. |
+| "A release tag is ios-v and a version" | The tag's name is not `ios-v`, three numbers and an optional label. | Delete the tag and push one with the right name. |
+| "The tag is for version …, but MARKETING_VERSION … is …" | The tag and `project.yml` disagree. | Change the version on `main`, or tag with the version it has. |
+| "This commit is not on main" | The tag points at a commit of another branch. | Merge first, then tag the commit on `main`. |
+| "A manual run renews the signing, and runs from main only" | The workflow was run by hand on another branch, or on a tag, a release tag included. | Run it again and pick `main`. |
+| "mobile/ios/project.yml is missing", or "mobile/ios/project.yml must set MARKETING_VERSION once" | The first step cannot read the version: the file is gone, its `MARKETING_VERSION` is not three numbers in quotes, or a second line sets it, in a target or a configuration, where Xcode would build that version and not the one the tag was checked against. | Set it as `MARKETING_VERSION: "1.0.0"`, on one line only, in the `base` of the file's top-level `settings`. |
+| The run is cancelled before its first step | Another run was started while this one waited, and GitHub keeps one waiting. | Run it again from its page under Actions. |
+| "Run the release lanes without --verbose" | Someone added `--verbose` to the lane's command. It prints the match repository's address. | Take it out. |
+| "MATCH_GIT_URL must be an https address with no user name or token in it" | The secret is not a plain https address: it has a user name, a token or a query in it, or is an ssh address. fastlane prints the address, so the lane stops before match runs. | Set the secret to the address alone, such as `https://github.com/<owner>/<repository>.git`. What reads the repository belongs in `MATCH_GIT_BASIC_AUTHORIZATION`. If the old value held a token, revoke that token. |
+| "mobile/ios/Gemfile.lock is missing or names no fastlane" | fastlane's gems are not pinned: the lock file is not committed, or it is empty or was made without the `Gemfile`. | Commit the lock file, as [Set up once](#set-up-once) says. |
+| "The release needs Ruby 3.1 or later" | The runner's own Ruby is too old. | Add a pinned Ruby setup step to the workflow, and its pin to `test/kanban/ios_release_test.exs`. |
+| The lane stops at the build number with an authentication error | The API key is wrong, expired or revoked. This is the lane's first call to Apple, so it fails before the build. A manual run has no build number step and stops inside match instead, whose own message advises its read-only mode: ignore that advice. | Create a new key and replace the three App Store Connect secrets. |
+| "The newest build number on App Store Connect is not a whole number of at most nine digits" | The newest build Apple lists for this version has a number the lane will not count from: one with a dot in it, or 999999999 or more. It came from outside the workflow. The server reads at most nine digits of a build number. | Raise `MARKETING_VERSION`, whose builds are counted from 1 again, and tag that version. |
+| "Your certificate … is not valid", or "No code signing identity found" | The distribution certificate has expired (Apple's last a year), or the match repository holds none yet. | Run the workflow by hand to create or renew it, then push a new tag. |
+| match passes, and the build or the upload fails on the signature | The certificate was revoked at Apple before its end date. match checks only the date. | Untried: remove the certificate's files from the match repository, run the workflow by hand, then push a new tag. |
+| match finds no profile, or the build fails on a profile or an entitlement | A profile is missing or expired, or an App ID lacks a capability the entitlements ask for. | Fix the App ID at Apple, run the workflow by hand, then push a new tag. |
+| The upload is refused because the build number is in use | Two uploads used one number of one version: an upload from outside the workflow, or a run that asked for its number before Apple listed the upload of the run before it. | Run the job again: it asks for the number again. |
+| The upload is refused for a missing icon | The app has no icon yet. | Add one, as [Set up once](#set-up-once) says. |
+| The run passes, and Apple's email reports a problem | App Store Connect found it while processing, such as an API whose reason the privacy manifest lacks. | Fix it and release again. |
+
+Run a failed job again only after its cause is fixed. A second run of the same
+tag asks App Store Connect for the build number again. The number is the
+newest one Apple lists for the version, plus one, and the lane keeps no count
+of its own. The upload does not wait for Apple to process the build, so a run
+that asks before Apple lists the upload before it gets that upload's number,
+and Apple refuses its upload. Nothing is lost: run it again.
+
+## The privacy manifest and the encryption flag
+
+Each of the three bundles carries a privacy manifest, `PrivacyInfo.xcprivacy`,
+in [Stride](../mobile/ios/Stride/PrivacyInfo.xcprivacy),
+[StrideWidgets](../mobile/ios/StrideWidgets/PrivacyInfo.xcprivacy) and
+[StrideNotificationService](../mobile/ios/StrideNotificationService/PrivacyInfo.xcprivacy).
+
+- **No tracking.** `NSPrivacyTracking` is false, and no tracking domain is
+  listed.
+- **What the app collects.** The app's manifest lists the name, the email
+  address, the user id, the device id, other user content and other data
+  types. Each is linked to the person and used only to run the app. The
+  design's section 15.3 says "account data and identifiers only"; two are
+  added to that. Other user content is what the person types: new tasks,
+  replies and requests for changes. Other data types are what sign-in sends
+  about the device (its name and class, its model, its OS and app version,
+  its language and time zone) and the notification settings, which the
+  server keeps with the person's account and devices. The App Privacy
+  answers in App Store Connect must say the same, and a person confirms the
+  list when answering them: Apple names no data type for a device's model or
+  time zone, so whether to declare them is that person's call, and the
+  manifest declares them to be safe. The server also records the address a
+  sign-in came from, which the app does not send as data.
+- **Keeping the list true.** No test can tell that the app has started to
+  send a new kind of data. `ReleaseConfigTests` pins the list as written, so
+  whoever adds a field about the person or the device to a request adds its
+  type to the manifest and to that test in the same change.
+- **What the extensions collect.** Nothing: neither sends anything itself.
+- **Required-reason APIs.** All three declare `UserDefaults` with the reason
+  `CA92.1`, which covers defaults that only the app itself reads and writes.
+  The app keeps the last board picked and whether the notifications prompt
+  was answered there, and StrideKit, which both extensions link, keeps the
+  push token's digest.
+
+`ITSAppUsesNonExemptEncryption` is false in the app's
+[Info.plist](../mobile/ios/Stride/Info.plist). The app uses HTTPS, the
+Keychain, the approval signature and SHA-256 hashing (the sign-in challenge
+and the push token's digest), each of which is exempt, so App Store Connect
+asks no export question for a build.
+
+`ReleaseConfigTests` reads the built app and both extensions and fails when a
+manifest declares tracking, collects something else or loses its reason, or
+when the flag is missing or true.
+[test/kanban/ios_privacy_manifests_test.exs](../test/kanban/ios_privacy_manifests_test.exs)
+fails when the Swift names a required-reason API that the manifests do not declare.
+It reads the app's own Swift by name, from Apple's list of those APIs as it
+stood in December 2026. It does not read the Swift packages the app links,
+none of which ships a manifest or names such an API today, and it does not
+inspect the Release build that App Store Connect inspects: Apple's email
+after an upload is the last check.
+
+## What the tests cover
+
+[test/kanban/ios_release_test.exs](../test/kanban/ios_release_test.exs) pins
+the workflow,
+[test/kanban/ios_release_fastfile_test.exs](../test/kanban/ios_release_fastfile_test.exs)
+reads the Fastfile and the Gemfile, and
+[test/kanban/ios_release_scripts_test.exs](../test/kanban/ios_release_scripts_test.exs)
+runs both scripts:
+
+- The workflow starts only for an `ios-v*` tag or a manual run, grants read
+  access only, runs one release at a time and uses the `testflight`
+  environment.
+- A manual run is refused anywhere but on `main`, a release tag included. The
+  test runs the step's own check with each event and ref.
+- Every secret is named only as an expression in a step's environment, the
+  values reach two steps only, and no script holds an expression.
+- The key file is written outside the checkout and removed whatever happened,
+  and the workflow prints nothing and keeps no artifact.
+- The workflow builds with the Xcode and XcodeGen that `ios.yml` pins.
+- `release_check.sh` accepts and refuses the right tags, refuses a
+  `project.yml` that sets the version twice or outside its base settings and
+  a lock file that names no fastlane, and `release_preflight.sh` names each
+  missing secret without printing a value.
+- The Fastfile holds no secret, bundle id or team, reads the signed targets
+  from `project.yml`, and only its `signing` lane changes the certificate and
+  the profiles.
+- The Fastfile stops before either lane when it is run verbose, and when the
+  match repository's address is not a plain https one. The test reads the
+  Fastfile's own pattern and tries addresses with a user name, a token and a
+  query against it.
+- Every message a release stops with, in the workflow, the two scripts and
+  the Fastfile, has a row in [When a release fails](#when-a-release-fails)
+  that quotes its first words. Give a new message its row in the same change.
+
+Those tests look for lines that must be there, and none of them can see a
+line that is added: a step that prints its environment passes every one. So
+the test also holds the SHA-256 of the code of `ios-release.yml` and of the
+Fastfile, with comment lines left out, as `@reviewed`. Any change to the code
+of either fails the test, whose message prints the new digest. When it fails
+on your change, read the change against [The secrets](#the-secrets): no step
+or lane may print, store or send a secret, no new step may be given one, and
+nothing may start the workflow but an `ios-v*` tag or a manual run. Then
+record the new digest in `@reviewed`, in the same commit. The digest proves
+only that someone was stopped and told to look, so the look is the check. A
+change to a comment needs no new digest.
+
+The Fastfile itself has never run. The Macs this repository is written on
+have no Ruby that fastlane supports, so it is checked for syntax only, with
+`/usr/bin/ruby -c mobile/ios/fastlane/Fastfile`, and its option names were
+read from fastlane 2.242.0's source. Keep it to Ruby 2.6 syntax so that check
+still works.
+
+## What is not done yet
+
+- No release has run, so the upload, the signing on a fresh runner and the
+  runner's own Ruby are untried.
+- `mobile/ios/Gemfile.lock` is not committed.
+- The app has no icon.
+- The Apple records, the match repository, the `testflight` environment and
+  its secrets do not exist yet.
+- External testers, Apple's beta review and the App Store submission stay
+  manual, in App Store Connect.
+
+## Release run history
+
+Nothing yet. Record the first run here, with its run id, what failed and what
+was changed.

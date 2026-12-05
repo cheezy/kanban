@@ -46,7 +46,8 @@ name: iOS CI
 # Package.swift pins the plugin's exact version.
 #
 # The workflow uses no secrets, so a pull request from a fork runs it the same
-# way as a branch in this repository. Signing arrives with the app releases.
+# way as a branch in this repository. ios-release.yml signs the app and
+# uploads it to TestFlight, and is the one iOS workflow that reads any.
 #
 # The last path, !mobile/**/*.md, keeps a change to Markdown alone (a README
 # or CLAUDE.md under mobile/) from starting a run. GitHub applies the patterns
