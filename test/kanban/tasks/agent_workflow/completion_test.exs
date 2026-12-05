@@ -297,6 +297,35 @@ defmodule Kanban.Tasks.AgentWorkflow.CompletionTest do
       assert is_nil(recompleted.reviewed_by_id)
     end
 
+    test "the resubmission's diff, uploaded before the re-completion, is stored", ctx do
+      task = create_open_task(ctx.ready, ctx.user, %{"needs_review" => true})
+      claimed = claim_for(task, ctx.user, ctx.board)
+
+      {:ok, completed, _hooks} =
+        AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      round_one = [%{"path" => "lib/a.ex", "diff" => "+round one"}]
+      assert {:ok, _} = Kanban.Tasks.update_changed_files(completed, round_one)
+
+      reviewed =
+        completed
+        |> Repo.preload([:column])
+        |> set_review_status(:changes_requested, ctx.user)
+
+      {:ok, back_in_doing} = AgentWorkflow.mark_reviewed(reviewed, ctx.user)
+      assert Repo.reload!(task).changed_files == []
+
+      # The plugin's after_doing hook uploads before the completion call.
+      round_two = [%{"path" => "lib/a.ex", "diff" => "+round two"}]
+      assert {:ok, _} = Kanban.Tasks.update_changed_files(back_in_doing, round_two)
+
+      {:ok, recompleted, _hooks} =
+        AgentWorkflow.complete_task(back_in_doing, ctx.user, valid_complete_params(), "Claude")
+
+      assert is_nil(recompleted.review_status)
+      assert Repo.reload!(task).changed_files == round_two
+    end
+
     test "stamps review_requested_at on completion and moves it on resubmission", ctx do
       task = create_open_task(ctx.ready, ctx.user, %{"needs_review" => true})
       claimed = claim_for(task, ctx.user, ctx.board)

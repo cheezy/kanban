@@ -947,6 +947,26 @@ defmodule KanbanWeb.ReviewLiveTest do
       refute html =~ "data-review-queue-item-id=\"#{task.id}\""
       assert html =~ "data-review-queue-empty"
     end
+
+    test "approving from the queue removes the diff from the task", %{conn: conn, user: user} do
+      %{column: column} = setup_review_column(user)
+
+      task =
+        pending_task!(column, %{
+          identifier: "W204",
+          changed_files: with_diffs(["lib/a.ex", "lib/b.ex"])
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+
+      view
+      |> element("[data-review-detail-header-approve]")
+      |> render_click()
+
+      reloaded = Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
+      assert reloaded.review_status == :approved
+      assert reloaded.changed_files == []
+    end
   end
 
   describe "request_changes event" do
@@ -990,6 +1010,26 @@ defmodule KanbanWeb.ReviewLiveTest do
 
       refute html =~ "data-review-queue-item-id=\"#{task.id}\""
       assert html =~ "data-review-queue-empty"
+    end
+
+    test "requesting changes from the queue removes the diff from the task",
+         %{conn: conn, user: user} do
+      %{column: column} = setup_review_column(user)
+      task = pending_task!(column, %{identifier: "W309", changed_files: with_diffs(["lib/a.ex"])})
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+
+      view
+      |> element("[data-review-detail-header-request-changes]")
+      |> render_click()
+
+      view
+      |> form("[data-review-request-changes-form]", review: %{notes: "Please fix the thing."})
+      |> render_submit()
+
+      reloaded = Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
+      assert reloaded.review_status == :changes_requested
+      assert reloaded.changed_files == []
     end
 
     test "submitting Request changes with blank notes shows an error and keeps the task",

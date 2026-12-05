@@ -4,11 +4,13 @@ defmodule Kanban.Reviews.ReviewCommit do
   `Kanban.Reviews.request_changes_review/3`, kept apart so `Kanban.Reviews`
   stays the queue's read API plus those two entry points.
 
-  `perform/4` runs one review in a transaction: it locks the task row, reads
+  `perform/5` runs one review in a transaction: it locks the task row, reads
   the task again as a pending review (`Kanban.Reviews.get_pending_review/2`,
   so a task decided, moved out of Review or archived since the caller loaded
   it is refused with `:not_found`), checks board-write access, writes the
-  review fields, moves the task when the review approves it
+  review fields and clears the task's `changed_files` in the same update (a
+  diff exists only while a human needs it for the review, so a rolled-back
+  review keeps it), moves the task when the review approves it
   (`Kanban.Tasks.AgentWorkflow.mark_reviewed/3`) and writes the audit row as
   its last write (`Kanban.Reviews.Audit.record/4`).
 
@@ -140,7 +142,8 @@ defmodule Kanban.Reviews.ReviewCommit do
   # longer pending and is refused with `:not_found`. The audit row is the last
   # write, so any refusal rolls back before it and a committed review always
   # has exactly one row. `fetched` is the fresh record with its column, which
-  # the row's board id and change size read.
+  # the row's board id and change size read; it is loaded before the review
+  # write clears `changed_files`, so the audit row still sizes the diff.
   defp commit!(scope, task, user, base_attrs, opts, context) do
     with :ok <- lock_task_row(task.id),
          {:ok, fetched} <- Reviews.get_pending_review(scope, task.id),
@@ -199,8 +202,12 @@ defmodule Kanban.Reviews.ReviewCommit do
       |> Map.put(:reviewed_at, DateTime.utc_now() |> DateTime.truncate(:second))
       |> Map.put(:reviewed_by_id, user.id)
 
+    # Forced, not cast: the caller's struct can predate a diff uploaded since
+    # it was loaded, and a cast of `[]` over a struct already holding `[]`
+    # writes nothing, leaving that later diff on the decided task.
     task
     |> Task.changeset(attrs)
+    |> Ecto.Changeset.force_change(:changed_files, [])
     |> Repo.update()
   end
 

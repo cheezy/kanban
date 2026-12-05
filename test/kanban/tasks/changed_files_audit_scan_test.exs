@@ -98,4 +98,27 @@ defmodule Kanban.Tasks.ChangedFilesAuditScanTest do
     assert ChangedFilesAudit.scan_missing_diffs() == []
     refute_received {:telemetry, ^ref, _measurements, _metadata}
   end
+
+  test "ignores a decided review whose diff the decision cleared", %{review: review, ref: ref} do
+    for status <- [:changes_requested, :approved, :rejected] do
+      review
+      |> task_in(%{actual_files_changed: "lib/a.ex", changed_files: []})
+      |> Ecto.Changeset.change(review_status: status)
+      |> Repo.update!()
+    end
+
+    assert ChangedFilesAudit.scan_missing_diffs() == []
+    refute_received {:telemetry, ^ref, _measurements, _metadata}
+  end
+
+  test "still alerts on a pending review whose diff is missing", %{review: review} do
+    task =
+      review
+      |> task_in(%{actual_files_changed: "lib/a.ex", changed_files: []})
+      |> Ecto.Changeset.change(review_status: :pending)
+      |> Repo.update!()
+
+    assert [%{id: id}] = ChangedFilesAudit.scan_missing_diffs()
+    assert id == task.id
+  end
 end

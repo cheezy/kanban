@@ -5,6 +5,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   deprecated straight-to-Done path, and the board-write check that authorizes
   either.
 
+  Both review moves clear the task's `changed_files` in their transaction: a
+  diff exists only while a human needs it for the review.
+
   Every move records itself in the task's history
   (`Kanban.Tasks.History.record_move/3`) inside the transaction that moves the
   task: an approved review and the deprecated `mark_done/2` from Review to
@@ -25,6 +28,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   outside the agent workflow call the facade, never this module.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   alias Kanban.Columns
   alias Kanban.Hooks.Metadata
   alias Kanban.Repo
@@ -36,6 +41,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Queries
+  alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
 
   require Logger
@@ -171,6 +177,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
         position: next_position
       }
 
+      clear_changed_files(task)
+
       case GoalCompletion.finalize_child(task, done_attrs) do
         {:ok, tag, completed_goal_id} ->
           History.record_move(task, task.column, done_column)
@@ -180,6 +188,14 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           Repo.rollback(changeset)
       end
     end)
+  end
+
+  # A decided review keeps no diff. Written to the row rather than through the
+  # struct, which can predate a diff uploaded since it was loaded; runs in the
+  # move's transaction, so a rolled-back move keeps the diff.
+  defp clear_changed_files(%Task{id: id}) do
+    from(t in Task, where: t.id == ^id)
+    |> Repo.update_all(set: [changed_files: []])
   end
 
   defp move_to_doing(task, user, board_id, opts) do
@@ -207,12 +223,14 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
       next_position = Positioning.get_next_position_locked(doing_column)
 
       changeset =
-        Ecto.Changeset.change(task, %{
+        task
+        |> Ecto.Changeset.change(%{
           status: :in_progress,
           reviewed_by_id: user.id,
           column_id: doing_column.id,
           position: next_position
         })
+        |> Ecto.Changeset.force_change(:changed_files, [])
 
       case Repo.update(changeset) do
         {:ok, updated_task} ->

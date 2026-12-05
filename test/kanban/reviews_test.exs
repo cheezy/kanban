@@ -1561,6 +1561,158 @@ defmodule Kanban.ReviewsTest do
     end
   end
 
+  describe "a decided review's diff" do
+    setup %{board: board} do
+      done = column_fixture(board, %{name: "Done", position: 2})
+      doing = column_fixture(board, %{name: "Doing", position: 3})
+      %{done: done, doing: doing}
+    end
+
+    defp diffed_pending_task!(column) do
+      column
+      |> pending_task!()
+      |> with_diffs!()
+      |> Ecto.Changeset.change(%{review_report: "Reviewer's report"})
+      |> Repo.update!()
+    end
+
+    test "approve_review/3 leaves changed_files == []", %{column: column, user: user} do
+      task = diffed_pending_task!(column)
+      assert [_, _] = task.changed_files
+
+      assert {:ok, approved} = user |> Scope.for_user() |> Reviews.approve_review(task)
+
+      assert approved.changed_files == []
+      reloaded = Repo.reload!(task)
+      assert reloaded.changed_files == []
+      assert reloaded.review_status == :approved
+      assert reloaded.review_report == "Reviewer's report"
+    end
+
+    test "the audit row still sizes the diff the approval cleared",
+         %{column: column, user: user} do
+      task = diffed_pending_task!(column)
+
+      assert {:ok, _} = user |> Scope.for_user() |> Reviews.approve_review(task)
+
+      assert [%{metadata: %{"files" => 2}}] = AuditLog.list_events(action: :review_approved)
+    end
+
+    test "request_changes_review/3 leaves changed_files == []", %{column: column, user: user} do
+      task = diffed_pending_task!(column)
+
+      assert {:ok, changed} =
+               user
+               |> Scope.for_user()
+               |> Reviews.request_changes_review(task, review_notes: "Cover the error path")
+
+      assert changed.changed_files == []
+      reloaded = Repo.reload!(task)
+      assert reloaded.changed_files == []
+      assert reloaded.review_status == :changes_requested
+      assert reloaded.review_notes == "Cover the error path"
+      assert reloaded.review_report == "Reviewer's report"
+    end
+
+    test "Approving a task that already has no diffs succeeds", %{column: column, user: user} do
+      task = pending_task!(column)
+      assert task.changed_files == []
+
+      assert {:ok, _} = user |> Scope.for_user() |> Reviews.approve_review(task)
+      assert Repo.reload!(task).changed_files == []
+    end
+
+    test "A failed review commit leaves changed_files untouched (rollback)",
+         %{column: column, user: user, done: done} do
+      task = diffed_pending_task!(column)
+      Repo.delete!(done)
+
+      assert {:error, :column_not_found} =
+               user |> Scope.for_user() |> Reviews.approve_review(task)
+
+      reloaded = Repo.reload!(task)
+      assert reloaded.changed_files == task.changed_files
+      assert reloaded.review_status == nil
+    end
+
+    test "a caller's rolled-back transaction keeps the diff", %{column: column, user: user} do
+      task = diffed_pending_task!(column)
+
+      assert {:error, :caller_rolled_back} =
+               Kanban.Telemetry.AfterCommit.after_commit(fn ->
+                 Repo.transaction(fn ->
+                   {:ok, _} =
+                     user
+                     |> Scope.for_user()
+                     |> Reviews.request_changes_review(task, review_notes: "x")
+
+                   Repo.rollback(:caller_rolled_back)
+                 end)
+               end)
+
+      assert Repo.reload!(task).changed_files == task.changed_files
+    end
+
+    test "a task deleted while its review is open is refused without touching anything",
+         %{column: column, user: user} do
+      task = diffed_pending_task!(column)
+      Repo.delete!(task)
+
+      assert {:error, :not_found} = user |> Scope.for_user() |> Reviews.approve_review(task)
+    end
+
+    test "after requesting changes, the resubmission's upload is stored",
+         %{column: column, user: user} do
+      task = diffed_pending_task!(column)
+      scope = Scope.for_user(user)
+
+      assert {:ok, changed} = Reviews.request_changes_review(scope, task, review_notes: "Redo")
+      assert {:ok, returned} = Kanban.Tasks.AgentWorkflow.mark_reviewed(changed, user)
+      assert returned.changed_files == []
+
+      fresh = [%{"path" => "lib/c.ex", "diff" => "+fixed"}]
+      assert {:ok, _} = task |> Repo.reload!() |> Tasks.update_changed_files(fresh)
+      assert Repo.reload!(task).changed_files == fresh
+    end
+
+    test "an upload after approval is discarded, so the Done task keeps no diff",
+         %{column: column, user: user} do
+      task = diffed_pending_task!(column)
+
+      assert {:ok, _approved} = user |> Scope.for_user() |> Reviews.approve_review(task)
+
+      late = [%{"path" => "lib/c.ex", "diff" => "+late"}]
+      assert {:discarded, returned} = Tasks.update_changed_files(task, late)
+      assert returned.review_status == :approved
+      assert Repo.reload!(task).changed_files == []
+    end
+
+    test "a decision clears a diff uploaded after the caller loaded the task",
+         %{column: column, user: user} do
+      stale = column |> pending_task!() |> Repo.reload!()
+      assert stale.changed_files == []
+      later = [%{"path" => "lib/late.ex", "diff" => "+uploaded after load"}]
+      assert {:ok, _} = Tasks.update_changed_files(stale, later)
+
+      assert {:ok, _} = user |> Scope.for_user() |> Reviews.approve_review(stale)
+      assert Repo.reload!(stale).changed_files == []
+    end
+
+    test "requesting changes clears a diff uploaded after the caller loaded the task",
+         %{column: column, user: user} do
+      stale = column |> pending_task!() |> Repo.reload!()
+      later = [%{"path" => "lib/late.ex", "diff" => "+uploaded after load"}]
+      assert {:ok, _} = Tasks.update_changed_files(stale, later)
+
+      assert {:ok, _} =
+               user
+               |> Scope.for_user()
+               |> Reviews.request_changes_review(stale, review_notes: "x")
+
+      assert Repo.reload!(stale).changed_files == []
+    end
+  end
+
   describe "review_notes_too_long?/1" do
     test "the cap is 10,000, the task comment cap" do
       assert Reviews.review_notes_max_length() == 10_000

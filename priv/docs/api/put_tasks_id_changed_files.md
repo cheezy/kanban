@@ -1,10 +1,12 @@
 # PUT /api/tasks/:id/changed_files
 
-Upload the per-file diff snapshot for a task. This is the **sole writer** for `tasks.changed_files`; the completion endpoint never stores a `changed_files` value it receives in its body, though it still validates one (see the Notes below).
+Upload the per-file diff snapshot for a task. This is the only endpoint that **stores** a diff in `tasks.changed_files`; a review decision clears it (see [A decided review](#notes)), and the completion endpoint never stores a `changed_files` value it receives in its body, though it still validates one (see the Notes below).
 
 The endpoint is intentionally separate from completion: it lets the agent's hook upload a diff snapshot independently of the completion request, and protects the snapshot from being clobbered by a stale `changed_files: []` in a late-arriving completion body.
 
 **A task that does not need review stores no diff.** When the task's stored `needs_review` is `false`, the upload is authorized and validated exactly as below, then discarded: nothing is written, and the `200` response carries `discarded: true` (see [Discarded upload](#success-200-ok--discarded-upload)). A diff exists only to support a human review, and some companies will not let code leave the company.
+
+**A decided review removes the diff, and an approved task stores none.** Approving a review or requesting changes removes the task's diff, and an upload to an approved task is discarded the same way (see [A decided review](#notes)).
 
 The diff encoding rules — truncation marker, binary placeholder, 500-line cap — are defined once in [docs/diff-contract.md](../diff-contract.md). This page is a *contract* doc; do not duplicate encoding rules here.
 
@@ -162,7 +164,7 @@ so an unauthorized caller receives the same 403 under either view.
 
 ### Success (200 OK) — discarded upload
 
-When the task's stored `needs_review` is `false`, nothing is stored and both
+When the task's stored `needs_review` is `false`, or its stored `review_status` is `approved`, nothing is stored and both
 views add `discarded: true` at the top level, beside `data`. `data` keeps its
 usual shape for the view; under the full view `data.changed_files` is whatever
 was stored before (normally `[]`), never the upload.
@@ -184,10 +186,13 @@ was stored before (normally `[]`), never the upload.
 }
 ```
 
+`data.needs_review` and `data.review_status` are the stored values, so they
+show which rule discarded the upload.
+
 The response is a `200`, not an error, so a plugin that retries on failure
 treats the upload as delivered and does not retry. The decision reads the
-stored task; a `needs_review` value in the request body is ignored. A response
-for a task that needs review never carries the `discarded` key. The upload is
+stored task; a `needs_review` or `review_status` value in the request body is
+ignored. A response for a stored upload never carries the `discarded` key. The upload is
 still validated first, so a malformed payload is the same `422` whether or not
 the task needs review, and authorization still runs first, so a caller without
 write access gets the same `403` and learns nothing about the task.
@@ -295,7 +300,7 @@ curl -X PUT \
 
 ### Re-upload after a `changes_requested` review
 
-After a `changes_requested` review, a caller with owner or modify access to the board — the original assignee or a reviewer — can re-upload an updated snapshot without re-claiming, whatever column the task is in:
+After a `changes_requested` review, a caller with owner or modify access to the board — the original assignee or a reviewer — can re-upload an updated snapshot without re-claiming, whatever column the task is in. The decision removed the previous diff, so the upload is stored as the next round's diff; the plugin makes it from the `after_doing` hook, before the completion that resets the review:
 
 ```bash
 curl -X PUT \
@@ -307,8 +312,9 @@ curl -X PUT \
 
 ## Notes
 
-- **The PUT endpoint is the only writer.** The completion endpoint at `PATCH /api/tasks/:id/complete` no longer mutates `tasks.changed_files`. Sending `changed_files` in the completion body is tolerated for backwards compatibility and never stored, but it is still validated: a malformed value is rejected with `422` in strict mode, the production default, and logged as a warning in grace mode. See [patch_tasks_id_complete.md](patch_tasks_id_complete.md) for the migration note.
+- **The PUT endpoint is the only endpoint that stores a diff.** A review decision clears it (see below). The completion endpoint at `PATCH /api/tasks/:id/complete` no longer mutates `tasks.changed_files`. Sending `changed_files` in the completion body is tolerated for backwards compatibility and never stored, but it is still validated: a malformed value is rejected with `422` in strict mode, the production default, and logged as a warning in grace mode. See [patch_tasks_id_complete.md](patch_tasks_id_complete.md) for the migration note.
 - **Stored only for tasks that need review.** An upload to a task with `needs_review: false` is never stored, in the database or in logs or telemetry: it is validated, then discarded with `200` and `discarded: true`. A diff stored while the task still needed review is not removed when `needs_review` later becomes `false`. If a task's `needs_review` later becomes `true`, the next upload is stored.
+- **A decided review.** Approving a review or requesting changes, from the review queue or through `PATCH /api/tasks/:id/mark_reviewed`, sets the task's `changed_files` to `[]` in the same transaction as the decision, so a rolled-back decision keeps the diff. An upload to an approved task is validated, then discarded with `200` and `discarded: true`, so a late or retried upload never puts a diff back on a Done task. A task with changes requested or rejected still stores an upload, because the resubmission's diff is uploaded before the completion that resets the review; last-write-wins replaces anything stored in between.
 - **Last-write-wins.** Repeated PUTs overwrite. The empty list (`[]`) is a legitimate explicit-clear value on a task that needs review.
 - **No status transition.** This endpoint does not move the task between columns or change `status`. Use the completion endpoint for that.
 - **Race-safe.** Because the completion endpoint cannot write the field, an agent's completion request finishing after the hook's PUT cannot clobber the snapshot.

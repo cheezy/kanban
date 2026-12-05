@@ -22,7 +22,8 @@ defmodule Kanban.Reviews.ConcurrentReviewRaceTest do
   And it proves that a phone's approval and a tablet's request for changes,
   sent at once in either order, decide the review once: the one that takes
   the lock first wins, the other is refused as already decided, and one
-  decision audit row is written.
+  decision audit row is written. Every race leaves the decided task with no
+  diff (`changed_files == []`).
 
   ## Running
 
@@ -98,7 +99,8 @@ defmodule Kanban.Reviews.ConcurrentReviewRaceTest do
       |> Tasks.update_task(%{
         needs_review: true,
         completed_at: DateTime.utc_now() |> DateTime.truncate(:second),
-        completed_by_agent: "Claude"
+        completed_by_agent: "Claude",
+        changed_files: [%{"path" => "lib/a.ex", "diff" => "+a"}]
       })
 
     %{user: user, board: board, task: task}
@@ -119,6 +121,7 @@ defmodule Kanban.Reviews.ConcurrentReviewRaceTest do
 
     assert [{:ok, _approved}] = Enum.filter(outcomes, &match?({:ok, _}, &1))
     assert [{:error, _refused}] = Enum.reject(outcomes, &match?({:ok, _}, &1))
+    assert Repo.get!(Task, task.id).changed_files == []
 
     assert [_one] =
              [action: :review_approved]
@@ -275,7 +278,9 @@ defmodule Kanban.Reviews.ConcurrentReviewRaceTest do
       assert {:error, {:conflict, :already_decided, _task}} = results[loser]
 
       expected = if winner == :approve, do: :approved, else: :changes_requested
-      assert Repo.get!(Task, task.id).review_status == expected
+      decided = Repo.get!(Task, task.id)
+      assert decided.review_status == expected
+      assert decided.changed_files == []
 
       decisions =
         [:review_approved, :review_changes_requested]

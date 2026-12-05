@@ -734,7 +734,7 @@ fi
 ## See Also
 
 - [POST /api/tasks/claim](post_tasks_claim.md) - Claim a task to start working
-- [PUT /api/tasks/:id/changed_files](put_tasks_id_changed_files.md) - Upload the per-file diff snapshot (sole writer for `changed_files`)
+- [PUT /api/tasks/:id/changed_files](put_tasks_id_changed_files.md) - Upload the per-file diff snapshot (the only endpoint that stores `changed_files`)
 - [PATCH /api/tasks/:id/mark_reviewed](patch_tasks_id_mark_reviewed.md) - Mark task as reviewed after completion
 - [POST /api/tasks/:id/unclaim](post_tasks_id_unclaim.md) - Unclaim if you can't complete
 - [Diff Contract](../diff-contract.md) - Encoding rules (truncation marker, binary placeholder, 500-line cap)

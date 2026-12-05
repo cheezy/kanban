@@ -10,6 +10,7 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
 
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow
+  alias Kanban.Tasks.Task
 
   describe "mark_reviewed/2" do
     setup ctx do
@@ -47,6 +48,59 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
 
       # Match this task's event on the board-scoped "agents:#{board_id}" topic (D125).
       assert_receive {:agent_event, %{kind: :complete, task_id: ^task_id}}
+    end
+
+    test "an approved review that still carries a diff reaches Done without it", ctx do
+      task =
+        ctx.in_review_task
+        |> Ecto.Changeset.change(changed_files: [%{"path" => "lib/a.ex", "diff" => "+a"}])
+        |> Repo.update!()
+        |> set_review_status(:approved, ctx.user)
+
+      assert {:ok, done_task, _hooks} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+      assert done_task.column_id == ctx.done.id
+      assert Repo.reload!(task).changed_files == []
+    end
+
+    test "a changes-requested review that still carries a diff returns to Doing without it",
+         ctx do
+      task =
+        ctx.in_review_task
+        |> Ecto.Changeset.change(changed_files: [%{"path" => "lib/a.ex", "diff" => "+a"}])
+        |> Repo.update!()
+        |> set_review_status(:changes_requested, ctx.user)
+
+      assert {:ok, doing_task} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+      assert doing_task.column_id == ctx.doing.id
+      assert Repo.reload!(task).changed_files == []
+    end
+
+    test "both decisions clear a diff uploaded after the caller loaded the task", ctx do
+      for {verdict, column_id} <- [approved: ctx.done.id, changes_requested: ctx.doing.id] do
+        task = create_open_task(ctx.ready, ctx.user, %{"needs_review" => true})
+        claimed = claim_for(task, ctx.user, ctx.board)
+
+        {:ok, completed, _} =
+          AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+        stale = completed |> Repo.preload([:column]) |> set_review_status(verdict, ctx.user)
+        assert stale.changed_files == []
+        upload_behind_the_struct(stale, [%{"path" => "lib/late.ex", "diff" => "+late"}])
+
+        assert AgentWorkflow.mark_reviewed(stale, ctx.user) |> elem(0) == :ok
+        reloaded = Repo.reload!(stale)
+        assert reloaded.column_id == column_id
+        assert reloaded.changed_files == []
+      end
+    end
+
+    # Another session's committed upload, leaving the caller's struct stale.
+    defp upload_behind_the_struct(%Task{id: id}, files) do
+      {1, _} =
+        from(t in Task, where: t.id == ^id)
+        |> Repo.update_all(set: [changed_files: files])
     end
 
     test "changes_requested moves the task back to Doing with status :in_progress", ctx do

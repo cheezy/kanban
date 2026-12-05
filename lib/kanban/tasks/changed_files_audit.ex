@@ -92,6 +92,10 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
       as: :column,
       where: ^Columns.name_matches(:column, @review_column_name),
       where: is_nil(t.archived_at),
+      # A decided review clears its diff (Kanban.Reviews.ReviewCommit), and a
+      # changes-requested task stays in Review, so only an undecided review
+      # can be missing one.
+      where: is_nil(t.review_status) or t.review_status == :pending,
       preload: [column: c]
     )
     |> Repo.all()

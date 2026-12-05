@@ -122,6 +122,34 @@ defmodule Kanban.Tasks.LifecycleTest do
       assert Repo.reload!(loaded).changed_files == [@entry]
     end
 
+    test "stores unless the review is approved", %{column: column} do
+      for review_status <- [nil, :pending, :changes_requested, :rejected] do
+        task = task_fixture(column, %{needs_review: true})
+        set_stored_review_status(task, review_status)
+
+        assert {:ok, _} = Tasks.update_changed_files(task, [@entry])
+        assert Repo.reload!(task).changed_files == [@entry]
+      end
+    end
+
+    test "discards once the review is approved (W2986)", %{column: column} do
+      loaded = task_fixture(column, %{needs_review: true})
+      set_stored_review_status(loaded, :approved)
+
+      assert {:discarded, returned} = Tasks.update_changed_files(loaded, [@entry])
+      assert returned.changed_files == []
+      assert returned.needs_review
+      assert returned.review_status == :approved
+      assert Repo.reload!(loaded).changed_files == []
+    end
+
+    defp set_stored_review_status(%Task{id: id}, value) do
+      {1, _} =
+        Task
+        |> where([t], t.id == ^id)
+        |> Repo.update_all(set: [review_status: value])
+    end
+
     # A second session's committed write, leaving the caller's struct stale.
     defp set_stored_needs_review(%Task{id: id}, value) do
       {1, _} =

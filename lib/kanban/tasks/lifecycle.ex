@@ -134,6 +134,14 @@ defmodule Kanban.Tasks.Lifecycle do
   loaded: the write is one `UPDATE ... WHERE needs_review = true`, so the flag
   is read when the row is written, and a change to it committed after the
   caller loaded the task still decides.
+
+  An approved task (`review_status: :approved`) stores no diff either
+  (W2986): the approval clears the diff, and a late or retried upload arriving
+  afterwards is discarded the same way, so a Done task never gets a diff back.
+  A task with changes requested or rejected still stores an upload, because
+  the plugin uploads the resubmission's diff before the completion that resets
+  the review; last-write-wins then replaces anything stored in between. A
+  discarded task carries the row's stored `needs_review` and `review_status`.
   """
   @spec update_changed_files(Task.t(), list()) ::
           {:ok, Task.t()} | {:discarded, Task.t()} | {:error, Ecto.Changeset.t()}
@@ -151,16 +159,38 @@ defmodule Kanban.Tasks.Lifecycle do
 
   # The stored flag is read by the UPDATE itself rather than from `task`, so a
   # needs_review change committed between the caller's load and this write
-  # decides (W2985). A discard returns the task as loaded, never the uploaded
-  # list, which would carry the diff back to the caller.
+  # decides (W2985). An approved task keeps no diff either, so a late or
+  # retried upload after the approval is discarded (W2986). A changes-requested
+  # task still stores: the plugin uploads the resubmission's diff in the
+  # after_doing hook, before the completion resets the review. A discard
+  # returns the task as loaded, never the uploaded list, which would carry the
+  # diff back to the caller.
   defp store_if_needs_review(%Task{id: id} = task, changed_files) do
     now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
 
-    from(t in Task, where: t.id == ^id and t.needs_review == true)
+    from(t in Task,
+      where: t.id == ^id and t.needs_review == true,
+      where: is_nil(t.review_status) or t.review_status != :approved
+    )
     |> Repo.update_all(set: [changed_files: changed_files, updated_at: now])
     |> case do
       {1, _} -> {:ok, %{task | changed_files: changed_files, needs_review: true, updated_at: now}}
-      {0, _} -> {:discarded, %{task | needs_review: false}}
+      {0, _} -> {:discarded, with_stored_review_state(task)}
+    end
+  end
+
+  # A discard can come from either guard, so the returned task carries the
+  # row's own needs_review and review_status rather than a guessed value. A
+  # row gone since the caller loaded it keeps the struct as loaded.
+  defp with_stored_review_state(%Task{id: id} = task) do
+    from(t in Task, where: t.id == ^id, select: {t.needs_review, t.review_status})
+    |> Repo.one()
+    |> case do
+      {needs_review, review_status} ->
+        %{task | needs_review: needs_review, review_status: review_status}
+
+      nil ->
+        task
     end
   end
 
