@@ -195,8 +195,6 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// (`isKnownOnReviewWorkspace`).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnCardMonoText || issue.isOnSidebarRow || issue.isOnCriteriaTile
-            || issue.isOnReviewContrastMisjudgedOnIOS26 || issue.isFileNameTitle || issue.isOnFlaggedPill
-            || issue.isKnownOnReviewWorkspace
+        issue.isKnownOnReviewScreenWithoutBar || issue.isFileNameTitle || issue.isOnFlaggedPill
     }
 }

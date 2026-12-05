@@ -138,11 +138,9 @@ final class KeyboardShortcutUITests: XCTestCase {
 
         openNewTask(app)
         let heading = app.staticTexts["sheet-title"]
-        // The form sheet's title shows before it finishes sliding in; in the
-        // whole suite on the iPad a Cancel tapped then was lost and the sheet
-        // stayed. Press nothing until Cancel can be hit.
+        // `openNewTask` has waited until Cancel can be hit, so no key is
+        // pressed while the form sheet still slides in.
         let cancel = app.buttons["capture-cancel"].firstMatch
-        XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 10), "New task's Cancel cannot be tapped")
         app.typeKey("j", modifierFlags: [])
         // An empty field reports its placeholder as its value, so check only
         // that the letter is not in it.

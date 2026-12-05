@@ -2,9 +2,10 @@ import StrideKit
 import SwiftUI
 
 /// One file of a pending review: its header, the server-highlighted diff
-/// with each reviewer note under its line, and Back to verdicts and Next
-/// file. A horizontal swipe on the diff pages between the files too, and VoiceOver has
-/// Next file and Previous file as actions, so nothing rests on the swipe.
+/// with each reviewer note under its line, and Back to verdicts, Previous
+/// file and Next file. A horizontal swipe on the diff pages between the files
+/// too, and VoiceOver has Next file and Previous file as actions, so nothing
+/// rests on the swipe.
 /// F on a hardware keyboard shows the next file, as Next file does.
 /// The server's text is shown as plain text, never run or linked.
 struct DiffView: View {
@@ -35,7 +36,13 @@ struct DiffView: View {
                 // At the accessibility text sizes the buttons follow the
                 // diff rather than covering half the screen.
                 if typeSize.isAccessibilitySize, model.state != .loading {
-                    DiffBottomBar(canPage: model.canPage, inline: true, back: { dismiss() }, next: { page(.next) })
+                    DiffBottomBar(
+                        canPage: model.canPage,
+                        inline: true,
+                        back: { dismiss() },
+                        previous: { page(.previous) },
+                        next: { page(.next) }
+                    )
                 }
             }
             .padding(.horizontal, 16)
@@ -48,7 +55,12 @@ struct DiffView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             if !typeSize.isAccessibilitySize, model.state != .loading {
-                DiffBottomBar(canPage: model.canPage, back: { dismiss() }, next: { page(.next) })
+                DiffBottomBar(
+                    canPage: model.canPage,
+                    back: { dismiss() },
+                    previous: { page(.previous) },
+                    next: { page(.next) }
+                )
             }
         }
         // Only while there is another file to go to.

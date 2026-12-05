@@ -383,6 +383,17 @@ extension XCUIAccessibilityAuditIssue {
         UIDevice.current.userInterfaceIdiom == .pad && auditType == .elementDetection && element == nil
     }
 
+    /// A system dialog's glass shows the screen behind it blurred, out of
+    /// VoiceOver's reach while the dialog shows. In dark, on the iPhone 18
+    /// Pro, the audit took the blurred Settings rows behind the sign-out
+    /// question for text with no accessibility element ("potentially
+    /// inaccessible text", no element), though it passed the same question
+    /// in light (W2819). Only for an audit made while a system dialog shows.
+    @MainActor
+    var isBehindSystemDialog: Bool {
+        auditType == .elementDetection && element == nil
+    }
+
     /// On an iPad at the largest text, scrolled to the end of a long Backlog,
     /// the card cut off at the top edge has left the lazy list, so its
     /// half-drawn text has no element, and the audit reports "potentially
@@ -523,6 +534,51 @@ extension XCUIAccessibilityAuditIssue {
             .allElementsBoundByIndex.contains { $0.frame.contains(frame) }
     }
 
+    /// A contrast issue on the file header's added and removed counts,
+    /// "+3 −1", on an iPad: at the largest text below the accessibility
+    /// sizes, in dark, the iOS 27.2 iPad (A16)'s audit failed a crop of the
+    /// lone "−1", `st-blocked` on `bg`, which measures 8:1 there, and
+    /// passed the same header at the default text (2026-12-04, W2819).
+    /// `SharedViewAccessibilityTests` holds both counts' inks to 4.5:1 on
+    /// `bg` in both themes, and the iPhones still audit them. The counts
+    /// are one element whose two texts the audit still reaches, so the
+    /// issue's element is the counts or lies inside them.
+    @MainActor
+    var isOnDiffCountsOnIPad: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
+        guard auditType == .contrast, let element, element.exists else { return false }
+        if element.identifier == "diff-counts" { return true }
+
+        let counts = XCUIApplication().descendants(matching: .any)["diff-counts"].firstMatch
+        return counts.exists && counts.frame.contains(element.frame)
+    }
+
+    /// A contrast issue on a review file row's added or removed count,
+    /// "+120 −4", on an iPad: at the default text, in light, the iOS 27.2
+    /// iPad (A16)'s audit failed a crop of the lone "−4", `st-blocked` on
+    /// `surface`, which the tokens give 7.8:1 there, in two `ReviewUITests`
+    /// tests of one run, after passing the same rows in earlier runs
+    /// (2026-12-04, W2819). `SharedViewAccessibilityTests` holds both
+    /// counts' inks to 4.5:1 on `surface` in both themes, and the iPhones
+    /// still audit them. The row is one element, and the issue's element
+    /// is an unnamed node the run recorded no label for, so it is told by
+    /// its place alone: inside a file row, in the row's trailing half, and
+    /// no wider than a count; the row's path and flag, on its leading
+    /// side, are still audited.
+    @MainActor
+    var isOnReviewFileCountOnIPad: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
+        guard auditType == .contrast, let element, element.exists else { return false }
+
+        let frame = element.frame
+        guard frame.width <= 80 else { return false }
+
+        return XCUIApplication().descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["review-file", "review-file-flagged"]))
+            .allElementsBoundByIndex
+            .contains { $0.frame.contains(frame) && frame.minX >= $0.frame.midX }
+    }
+
     /// A contrast issue on the file's place, "1 of 14", in the iPad review
     /// workspace's file beside the spec: short mono text in `ink-3` on `bg`,
     /// which `SharedViewAccessibilityTests` holds to 4.5:1. The audit failed
@@ -572,6 +628,88 @@ extension XCUIAccessibilityAuditIssue {
     @MainActor
     var isKnownOnReviewWorkspace: Bool {
         isOnWorkspaceFilePosition || isOnDiffLineOnIPad || isOnLazyCardLyingDown || isOnSidebarSettingsPushedOut
+    }
+
+    /// `isOnAttemptRowValue`, on an iPad only, where the runs met it, as
+    /// `NowUITests` and `AccessibilityAuditUITests` ignore it (W2794, W2819).
+    @MainActor
+    var isOnAttemptRowValueOnIPad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && isOnAttemptRowValue
+    }
+
+    /// The Boards tab's known issues, which `BoardsUITests` and
+    /// `PromoteUITests` ignore: the content under the bars, the chips'
+    /// counts, the short mono identifier, the iPad sidebar's rows, and the
+    /// Boards initials and label chips on an iPad (W2819 review).
+    @MainActor
+    var isKnownOnBoardsTab: Bool {
+        isUnderBarsContrast || isOnSegmentCount || isOnCardMonoText || isOnSidebarRow
+            || isOnBoardsSmallTextOnIPad
+    }
+
+    /// The tabs' known issues, which `ShellUITests` and
+    /// `LocalisationUITests` ignore: the Boards tab's, which hold the
+    /// other tabs' too, and the Agents tab's small status text on iOS 26
+    /// (W2819).
+    @MainActor
+    var isKnownOnTabs: Bool {
+        isKnownOnBoardsTab || isOnStatusTextMisjudgedOnIOS26
+    }
+
+    /// A sheet's known issues, which `SettingsUITests`,
+    /// `RequestChangesUITests`, `AccessibilityAuditUITests` and
+    /// `LocalisationUITests` ignore: the
+    /// shell dimmed behind an iPad's form sheet, text past that sheet's
+    /// edge, and text the screen's edge cuts (W2972, W2819).
+    @MainActor
+    var isKnownOnSheet: Bool {
+        isBehindFormSheet || isPastSheetEdge || isCutByScreenEdge
+    }
+
+    /// The read-only task's known issues, which `TaskUITests` and
+    /// `AccessibilityAuditUITests` ignore: the content under the bars, the
+    /// short mono identifier and the iPad's sidebar rows (W2819).
+    @MainActor
+    var isKnownOnTaskScreen: Bool {
+        isUnderBarsContrast || isOnCardMonoText || isOnSidebarRow
+    }
+
+    /// The Goal screen's known issues, which `GoalUITests` and
+    /// `AccessibilityAuditUITests` ignore: the content under the bars, the
+    /// iPad's sidebar rows, the list's Goals count beside the goal and the
+    /// identifier line iOS 26 misjudges (W2819).
+    @MainActor
+    var isKnownOnGoalScreen: Bool {
+        isKnownOnAgentsTab
+    }
+
+    /// The review screen's known issues where no bar is pinned over its
+    /// content, as at the largest text: the content under the bars, a
+    /// card's short mono text, the iPad's sidebar rows, the acceptance
+    /// tile's mono count, a file row's count on an iPad, the elements iOS
+    /// 26 misjudges and the iPad review workspace's (W2817). `ReviewUITests`
+    /// and `ReviewWorkspaceUITests` ignore them (W2819 review).
+    @MainActor
+    var isKnownOnReviewScreenWithoutBar: Bool {
+        isUnderBarsContrast || isOnCardMonoText || isOnSidebarRow || isOnCriteriaTile
+            || isOnReviewFileCountOnIPad || isOnReviewContrastMisjudgedOnIOS26 || isKnownOnReviewWorkspace
+    }
+
+    /// The same, and text under the review's pinned bottom bar, which
+    /// `ReviewUITests`, `LargeChangeUITests` and `RequestChangesUITests`
+    /// ignore (W2819 review).
+    @MainActor
+    var isKnownOnReviewScreen: Bool {
+        isKnownOnReviewScreenWithoutBar || isUnderReviewBottomBar
+    }
+
+    /// The known issues on the Agents tab's screens, which `AgentsUITests`,
+    /// `TargetUITests` and `StatusColumnsUITests` ignore and the Goal screen
+    /// shares: the content under the bars, the iPad's sidebar rows, a
+    /// segment's count and the status text iOS 26 misjudges (W2819 review).
+    @MainActor
+    var isKnownOnAgentsTab: Bool {
+        isUnderBarsContrast || isOnSidebarRow || isOnSegmentCount || isOnStatusTextMisjudgedOnIOS26
     }
 
     /// A Dynamic Type issue on a lazy list's later rows (`isOnLazyCard`) on

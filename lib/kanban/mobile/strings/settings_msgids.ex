@@ -39,6 +39,7 @@ defmodule Kanban.Mobile.Strings.SettingsMsgids do
       dpgettext_noop("mobile", "settings_quiet_ends", "Ends"),
       dpgettext_noop("mobile", "settings_time_zone", "Time zone"),
       dpgettext_noop("mobile", "settings_time_zone_search", "Search time zones"),
+      dpgettext_noop("mobile", "settings_time_zone_search_prompt", "Search"),
       dpgettext_noop("mobile", "settings_time_zone_none", "No time zone matches “%{query}”")
     ]
   end

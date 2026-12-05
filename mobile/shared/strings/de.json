@@ -448,6 +448,7 @@
     "settings_time_zone": "Zeitzone",
     "settings_time_zone_none": "Keine Zeitzone passt zu „{query}“",
     "settings_time_zone_search": "Zeitzonen suchen",
+    "settings_time_zone_search_prompt": "Suchen",
     "settings_updates": "Aktualisierungen",
     "settings_zone_unknown": "Stride kennt diese Zeitzone nicht, daher wurde sie nicht gespeichert.",
     "shell_close": "Schließen",

@@ -98,7 +98,7 @@ final class NowUITests: XCTestCase {
         // The hook's output is never on the phone, so there is nothing to open.
         XCTAssertFalse(app.buttons["View log"].exists)
         try app.auditAccessibility { issue in
-            issue.isBehindFormSheet || (UIDevice.current.userInterfaceIdiom == .pad && issue.isOnAttemptRowValue)
+            issue.isBehindFormSheet || issue.isOnAttemptRowValueOnIPad
         }
 
         app.buttons["Close"].firstMatch.tap()

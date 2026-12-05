@@ -448,6 +448,7 @@
     "settings_time_zone": "Fuseau horaire",
     "settings_time_zone_none": "Aucun fuseau horaire ne correspond à « {query} »",
     "settings_time_zone_search": "Rechercher un fuseau horaire",
+    "settings_time_zone_search_prompt": "Rechercher",
     "settings_updates": "Mises à jour",
     "settings_zone_unknown": "Stride ne connaît pas ce fuseau horaire, donc il n’a pas été enregistré.",
     "shell_close": "Fermer",

@@ -15,12 +15,12 @@ final class GoalUITests: XCTestCase {
         addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
             XCUIDevice.shared.appearance = next
-            let app = openGoal(.open)
+            let app = openGoal("open")
 
             XCTAssertEqual(app.staticTexts["goal-identifier"].label, "G88 · Mobile")
             XCTAssertEqual(app.staticTexts["goal-title"].label, "Ship the Stride app")
             XCTAssertEqual(app.staticTexts["goal-agents"].label, "Claude and Codex")
-            XCTAssertTrue(element(app, "goal-progress").label.contains("4 of 9 done"), "the bar: \(element(app, "goal-progress").label)")
+            XCTAssertTrue(app.anyElement("goal-progress").label.contains("4 of 9 done"), "the bar: \(app.anyElement("goal-progress").label)")
             XCTAssertEqual(app.staticTexts["goal-part-of"].label, "Part of 1.0 launch")
             XCTAssertTrue(app.navigationBars["G88"].exists, "the bar's title is not the identifier")
             try app.auditAccessibility { self.ignoringKnownIssues($0) }
@@ -38,10 +38,10 @@ final class GoalUITests: XCTestCase {
     /// they all fit on the screen together.
     @MainActor
     func testGroupsFollowTheWebsOrder() {
-        let app = openGoal(.empty, textSize: "UICTContentSizeCategoryS")
+        let app = openGoal("empty", textSize: "UICTContentSizeCategoryS")
 
         let names = ["backlog", "ready", "doing", "review", "done"]
-        let tops = names.map { element(app, "goal-group-\($0)").frame.minY }
+        let tops = names.map { app.anyElement("goal-group-\($0)").frame.minY }
         XCTAssertEqual(tops, tops.sorted(), "the groups are not in the web's order: \(tops)")
         XCTAssertEqual(Set(tops).count, 5, "two groups share a place: \(tops)")
     }
@@ -50,7 +50,7 @@ final class GoalUITests: XCTestCase {
     /// its review, and Back returns to the goal.
     @MainActor
     func testAReviewableTaskOpensItsReview() {
-        let app = openGoal(.open)
+        let app = openGoal("open")
 
         let task = row(app, "W2765")
         app.scroll(untilHittable: task)
@@ -65,7 +65,7 @@ final class GoalUITests: XCTestCase {
     /// column, open the read-only task.
     @MainActor
     func testOtherTasksOpenTheReadOnlyTask() {
-        let app = openGoal(.open)
+        let app = openGoal("open")
 
         for identifier in ["D640", "W2763"] {
             let task = row(app, identifier)
@@ -82,9 +82,9 @@ final class GoalUITests: XCTestCase {
     /// archived line.
     @MainActor
     func testAGoalWithNoTasksShowsEmptyGroups() throws {
-        let app = openGoal(.empty)
+        let app = openGoal("empty")
 
-        XCTAssertTrue(element(app, "goal-progress").exists, "no bar")
+        XCTAssertTrue(app.anyElement("goal-progress").exists, "no bar")
         XCTAssertFalse(app.staticTexts["goal-agents"].exists, "an agents line shows")
         let empty = app.staticTexts.matching(identifier: "goal-group-empty")
         XCTAssertEqual(empty.count, 5, "not five empty groups")
@@ -114,7 +114,7 @@ final class GoalUITests: XCTestCase {
     /// 404, and the screen drops the goal and shows the gone line.
     @MainActor
     func testAGoalArchivedWhileOpenGoesOnRefresh() {
-        let app = openGoal(.rug)
+        let app = openGoal("rug")
 
         let title = app.staticTexts["goal-title"]
         let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -133,32 +133,20 @@ final class GoalUITests: XCTestCase {
     /// clips and the audit passes, at the top and at the end.
     @MainActor
     func testReadsInGermanAtTheLargestText() throws {
-        let app = openGoal(.open, locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let app = openGoal("open", locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
 
         XCTAssertEqual(app.staticTexts["goal-part-of"].label, "Teil von 1.0 launch")
-        try app.auditAccessibility { self.ignoringKnownIssues($0) }
+        // Without the default-text excuse for the iPad sidebar's Settings
+        // row: there is no larger text to push it out with.
+        try app.auditAccessibility { $0.isKnownOnGoalScreen }
 
         let archived = app.staticTexts["goal-archived"]
         app.scroll(untilHittable: archived)
         XCTAssertEqual(archived.label, "2 archiviert")
-        try app.auditAccessibility(skipping: [.dynamicType, .textClipped]) { self.ignoringKnownIssues($0) }
+        try app.auditAccessibility(skipping: [.dynamicType, .textClipped]) { $0.isKnownOnGoalScreen }
     }
 
     // MARK: Helpers
-
-    private enum Stub: String {
-        case open
-        case empty
-        case rug
-    }
-
-    /// Opens the stub's goal signed in and waits for its title.
-    @MainActor
-    private func openGoal(_ stub: Stub, locale: String = "en", textSize: String? = nil) -> XCUIApplication {
-        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: ["-StrideStubGoal", stub.rawValue])
-        XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 30), "the goal did not show")
-        return app
-    }
 
     /// The task row whose label starts with `identifier`.
     @MainActor
@@ -193,18 +181,15 @@ final class GoalUITests: XCTestCase {
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), "Close did not close the task")
     }
 
-    /// The element of any kind marked `identifier`.
-    @MainActor
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any)[identifier].firstMatch
-    }
-
     /// The iPad's sidebar rows and the list's Goals count beside the goal,
     /// the content under the bars and the identifier line iOS 26 misjudges,
-    /// as the other screens' tests ignore them.
+    /// as the other screens' tests ignore them, and at the default text
+    /// the iPad sidebar's Settings row, which the audit's larger text
+    /// pushes out of its lazy list: three default-text tests here failed
+    /// its Dynamic Type check on the iOS 27.2 iPad (A16), 2026-12-04
+    /// (D491, W2819).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSidebarRow || issue.isOnSegmentCount
-            || issue.isOnStatusTextMisjudgedOnIOS26
+        issue.isKnownOnGoalScreen || issue.isOnSidebarSettingsPushedOut
     }
 }

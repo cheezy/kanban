@@ -2,7 +2,8 @@ import SwiftUI
 
 /// This device, Sign out of this device, and the link to the others on the
 /// web. Sign out shows even offline or without the plan, since it needs
-/// neither.
+/// neither. Its question hangs on the button, so the system's action sheet
+/// comes from it.
 struct SettingsDeviceSection: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
@@ -12,6 +13,13 @@ struct SettingsDeviceSection: View {
     let canSignOut: Bool
     let devicesURL: URL?
     let askToSignOut: () -> Void
+    /// The question shows, as the system's action sheet.
+    @Binding var isConfirmingSignOut: Bool
+    /// The question shows as an alert, as it does at the accessibility text
+    /// sizes, where an iPad's action sheet, a narrow popover, cut its answer
+    /// (W2819).
+    @Binding var isConfirmingSignOutInAlert: Bool
+    let signOut: () -> Void
 
     var body: some View {
         SettingsGroup(.settingsThisDevice, identifier: "settings-this-device") {
@@ -31,10 +39,30 @@ struct SettingsDeviceSection: View {
                 .buttonStyle(SignOutButtonStyle())
                 .disabled(!canSignOut)
                 .accessibilityIdentifier("settings-sign-out")
+                .confirmationDialog(
+                    Text(.settingsSignOutTitle),
+                    isPresented: $isConfirmingSignOut,
+                    titleVisibility: .visible
+                ) {
+                    signOutAnswers
+                } message: {
+                    Text(.settingsSignOutMessage)
+                }
+                .alert(Text(.settingsSignOutTitle), isPresented: $isConfirmingSignOutInAlert) {
+                    signOutAnswers
+                } message: {
+                    Text(.settingsSignOutMessage)
+                }
             if let devicesURL {
                 SettingsDivider()
                 SettingsLinkRow(title: .settingsManageDevices, url: devicesURL, identifier: "settings-manage-devices")
             }
         }
+    }
+
+    /// Sign out, and Cancel, which only closes the question.
+    @ViewBuilder private var signOutAnswers: some View {
+        Button(role: .destructive, action: signOut) { Text(.settingsSignOutConfirm) }
+        Button(role: .cancel) {} label: { Text(.settingsCancel) }
     }
 }

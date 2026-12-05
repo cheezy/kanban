@@ -39,9 +39,7 @@ final class ShellUITests: XCTestCase {
 
         // Upright, the Agents tab's list and detail fold the sidebar behind
         // the list's button, which brings it back.
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .portrait
+        standUpright()
         app.tabControl("Agents").tap()
         XCTAssertTrue(app.staticTexts["status-detail-empty"].waitForExistence(timeout: 15), "the Agents tab shows no detail")
         XCTAssertTrue(now.wait(for: \.isHittable, toEqual: false, timeout: 10), "the Agents tab kept the sidebar out")
@@ -194,7 +192,6 @@ final class ShellUITests: XCTestCase {
     /// (`isOnStatusTextMisjudgedOnIOS26`). Only those issues are ignored.
     @MainActor
     private func ignoringSidebarContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnCardMonoText || issue.isOnSidebarRow
-            || issue.isOnBoardsSmallTextOnIPad || issue.isOnStatusTextMisjudgedOnIOS26
+        issue.isKnownOnTabs
     }
 }

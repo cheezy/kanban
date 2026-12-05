@@ -31,8 +31,15 @@ final class SettingsModel {
     private(set) var isPlanRequired = false
     private(set) var notice: SettingsNotice?
     private(set) var isSigningOut = false
-    /// The Sign out confirmation shows.
+    /// The Sign out confirmation shows, as the system's action sheet.
     var isConfirmingSignOut = false
+    /// The Sign out confirmation shows as an alert, as it does at the
+    /// accessibility text sizes: an iPad shows the action sheet as a popover
+    /// 256 points wide, and at the largest German text its message ran
+    /// under the answer, whose second line the window's bottom edge cut,
+    /// where an alert sits in the middle of the window, scrolls its message
+    /// and keeps its answers whole (W2819).
+    var isConfirmingSignOutInAlert = false
     /// The Time zone list shows.
     var isPickingZone = false
 
@@ -320,10 +327,17 @@ final class SettingsModel {
 
     // MARK: Signing out
 
-    func askToSignOut() {
+    /// Asks before signing out: in an alert when `inAlert`, which the view
+    /// passes at the accessibility text sizes, and otherwise in the action
+    /// sheet.
+    func askToSignOut(inAlert: Bool = false) {
         guard canSignOut else { return }
 
-        isConfirmingSignOut = true
+        if inAlert {
+            isConfirmingSignOutInAlert = true
+        } else {
+            isConfirmingSignOut = true
+        }
     }
 
     /// Clears the push token, revokes the device and wipes what it keeps;
@@ -335,6 +349,7 @@ final class SettingsModel {
 
         isSigningOut = true
         isConfirmingSignOut = false
+        isConfirmingSignOutInAlert = false
         dropPending()
         let signedOut = await deviceSignOut.run(online: isOnline)
         if signedOut == false { isSigningOut = false }

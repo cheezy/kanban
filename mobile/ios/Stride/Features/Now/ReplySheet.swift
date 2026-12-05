@@ -24,10 +24,12 @@ struct ReplySheet: View {
 
                 task
 
+                // The drawn label stays visible to VoiceOver, and the field keeps
+                // its own: hidden, the audit finds text with no element at some
+                // scroll stops, as `CaptureView`'s title did (W2974, W2819).
                 Text(.nowReplyField)
                     .textStyle(.label)
                     .foregroundStyle(ColorToken.ink2.color)
-                    .accessibilityHidden(true)
 
                 TextEditor(text: $reply.text)
                     .textStyle(.body)

@@ -96,8 +96,6 @@ final class LargeChangeUITests: XCTestCase {
     /// and the iPad review workspace's (W2817).
     @MainActor
     private func ignoringKnownContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnCardMonoText || issue.isOnSidebarRow || issue.isOnCriteriaTile
-            || issue.isOnReviewContrastMisjudgedOnIOS26 || issue.isUnderReviewBottomBar
-            || issue.isKnownOnReviewWorkspace
+        issue.isKnownOnReviewScreen
     }
 }

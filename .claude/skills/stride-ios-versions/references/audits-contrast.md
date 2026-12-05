@@ -29,7 +29,21 @@ The contrast audit's misjudgements on iOS 26 and 27, on the iPad and the iPhone 
   `st-blocked-soft`, about 7:1 in dark) failed in dark on the iOS 27.2 iPad
   and both iOS 26.4 simulators while the iOS 27.2 iPhone passed it, so a run
   on the iPhone alone, as `after_doing` does, misses it; `isOnFlaggedPill`
-  ignores it by its identifier (W2797). The issue text says only "Contrast
+  ignores it by its identifier (W2797). The header's counts beside the pill
+  went the same way: at xxxLarge in dark the iOS 27.2 iPad (A16) failed a
+  crop of the lone "−1" (`st-blocked` on `bg`, 8:1) and passed the same
+  header at the default text, while the iPhone 18 Pro and the iPhone Duo
+  passed it at xxxLarge; `isOnDiffCountsOnIPad` ignores the counts on an
+  iPad only, and `SharedViewAccessibilityTests` now holds `st-done` on `bg`
+  beside `st-blocked` (2026-12-04, W2819). The review's file rows went
+  the same way later that day: at the default text in light the iPad failed
+  a crop of the lone "−4" in "+120 −4" (`st-blocked` on `surface`) in two
+  `ReviewUITests` tests of one run, after passing the same rows in earlier
+  runs. A row is one element with no child to name, so
+  `isOnReviewFileCountOnIPad` tells the count by its place: inside a
+  `review-file` or `review-file-flagged` row, in its trailing half, no wider
+  than 80 points; it is part of `isKnownOnReviewScreenWithoutBar`, on an
+  iPad only (W2819). The issue text says only "Contrast
   failed for SwiftUI.AccessibilityNode"; the element screenshot names it.
   Each failing audit here reported a single issue, so a new filter can
   uncover the next misjudged element: after adding one,

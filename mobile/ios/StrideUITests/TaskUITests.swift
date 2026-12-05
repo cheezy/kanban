@@ -116,21 +116,19 @@ final class TaskUITests: XCTestCase {
         XCTAssertTrue(comment.waitForExistence(timeout: 10), "no comment")
         let screen = app.windows.firstMatch.frame
         XCTAssertTrue(screen.intersects(comment.frame), "the screen did not open at the comments")
-        try app.auditAccessibility(ignoringKnownIssues)
+        // Without the default-text excuse for the iPad sidebar's Settings
+        // row: there is no larger text to push it out with.
+        try app.auditAccessibility { $0.isKnownOnTaskScreen }
     }
 
     /// The short mono identifier, the iPad's sidebar rows and the content
     /// under the bars, as the other screens' tests ignore them.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnCardMonoText || issue.isOnSidebarRow
-    }
-
-    @MainActor
-    private func openTask(_ state: String, locale: String = "en", textSize: String? = nil) -> XCUIApplication {
-        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: ["-StrideStubOpenTask", state])
-        let name = app.staticTexts["task-name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 30), "the task did not open")
-        return app
+        // At the default text the audit's larger text also pushes the iPad
+        // sidebar's Settings row out of its lazy list: every default-text
+        // test here failed its Dynamic Type check on the row's "AE" on the
+        // iOS 27.2 iPad (A16), 2026-12-04 (D491, W2819).
+        issue.isKnownOnTaskScreen || issue.isOnSidebarSettingsPushedOut
     }
 }

@@ -94,7 +94,7 @@ final class RequestChangesUITests: XCTestCase {
         // its edge above is audited once scrolled into view: the chip, then
         // the rest of the sheet down to its footnote, the dictation hint
         // between them.
-        let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+        let sheet = app.sheetScrollView
         // The field covers the sheet's middle and scrolls on its own, so
         // the drags run in the sheet's left margin.
         for target in [app.buttons["changes-add-patterns"].firstMatch, app.staticTexts["changes-footnote"]] {
@@ -234,7 +234,7 @@ final class RequestChangesUITests: XCTestCase {
     @discardableResult
     private func sendTheFindingIntoNoProblem(_ app: XCUIApplication) -> XCUIElement {
         XCTAssertTrue(app.staticTexts["sheet-title"].exists, "the sheet is not open")
-        let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+        let sheet = app.sheetScrollView
         let chip = app.buttons["changes-add-patterns"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no chip for the failed Patterns verdict")
         let chipPart = app.scroll(chip, intoAuditedPartOf: sheet, excusing: .none, across: 0.03)
@@ -257,15 +257,13 @@ final class RequestChangesUITests: XCTestCase {
     /// screen behind it showing above the iPhone Duo's top edge (W2972).
     @MainActor
     private func ignoringSheetIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isBehindFormSheet || issue.isPastSheetEdge || issue.isOnCardMonoText || issue.isCutByScreenEdge
+        issue.isKnownOnSheet || issue.isOnCardMonoText
     }
 
     /// The review screen's known issues, as `ReviewUITests` ignores them,
     /// and the iPad review workspace's (W2817).
     @MainActor
     private func ignoringKnownContrast(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnCardMonoText || issue.isOnSidebarRow || issue.isOnCriteriaTile
-            || issue.isOnReviewContrastMisjudgedOnIOS26 || issue.isUnderReviewBottomBar
-            || issue.isKnownOnReviewWorkspace
+        issue.isKnownOnReviewScreen
     }
 }

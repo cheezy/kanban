@@ -247,7 +247,6 @@ final class AgentsUITests: XCTestCase {
     /// screens' tests ignore them.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnSidebarRow
-            || issue.isOnStatusTextMisjudgedOnIOS26
+        issue.isKnownOnAgentsTab
     }
 }

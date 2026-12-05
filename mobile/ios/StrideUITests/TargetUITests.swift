@@ -17,18 +17,18 @@ final class TargetUITests: XCTestCase {
             let app = openTarget(.open)
 
             XCTAssertEqual(app.staticTexts["target-name"].label, "1.0 launch")
-            XCTAssertTrue(element(app, "target-status").label.contains("At-risk"), "the pill: \(element(app, "target-status").label)")
-            XCTAssertFalse(element(app, "target-archived").exists, "a live target shows Archived")
+            XCTAssertTrue(app.anyElement("target-status").label.contains("At-risk"), "the pill: \(app.anyElement("target-status").label)")
+            XCTAssertFalse(app.anyElement("target-archived").exists, "a live target shows Archived")
             let dates = app.staticTexts["target-dates"].label
             XCTAssertTrue(dates.contains("Dec 15, 2026") && dates.contains("Dec 19, 2026"), "the dates: \(dates)")
-            XCTAssertTrue(element(app, "target-risk").exists, "no risk box")
+            XCTAssertTrue(app.anyElement("target-risk").exists, "no risk box")
             let slip = app.staticTexts["target-risk-slip"].label
             XCTAssertTrue(slip.contains("Dec 19, 2026") && slip.contains("Dec 15, 2026"), "the slip sentence: \(slip)")
-            let stalled = element(app, "target-risk-stalled").label
+            let stalled = app.anyElement("target-risk-stalled").label
             XCTAssertTrue(stalled.contains("G88 · Ship the Stride app"), "the stalled goal: \(stalled)")
             XCTAssertTrue(stalled.contains("Claude") && stalled.contains("Stuck"), "the stalled agent: \(stalled)")
-            XCTAssertTrue(element(app, "target-work-done").label.contains("30% · 6 of 20 tasks"), "work done")
-            XCTAssertTrue(element(app, "target-estimated-finish").label.contains("Dec 19, 2026"), "estimated finish")
+            XCTAssertTrue(app.anyElement("target-work-done").label.contains("30% · 6 of 20 tasks"), "work done")
+            XCTAssertTrue(app.anyElement("target-estimated-finish").label.contains("Dec 19, 2026"), "estimated finish")
             XCTAssertTrue(app.buttons["target-open-on-web"].exists, "no Open on the web button")
             try app.auditAccessibility { self.ignoringKnownIssues($0) }
 
@@ -66,9 +66,9 @@ final class TargetUITests: XCTestCase {
     func testASlippedEstimateAloneShowsTheBoxWithoutGoals() throws {
         let app = openTarget(.slipOnly)
 
-        XCTAssertTrue(element(app, "target-risk").exists, "no risk box")
+        XCTAssertTrue(app.anyElement("target-risk").exists, "no risk box")
         XCTAssertTrue(app.staticTexts["target-risk-slip"].exists, "no slip sentence")
-        XCTAssertFalse(element(app, "target-risk-stalled").exists, "a stalled goal shows")
+        XCTAssertFalse(app.anyElement("target-risk-stalled").exists, "a stalled goal shows")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
@@ -83,10 +83,10 @@ final class TargetUITests: XCTestCase {
             XCUIDevice.shared.appearance = next
             let app = openTarget(.archived)
 
-            let archived = element(app, "target-archived")
+            let archived = app.anyElement("target-archived")
             XCTAssertTrue(archived.exists, "no Archived pill")
             XCTAssertEqual(archived.label, "Archived")
-            XCTAssertTrue(element(app, "target-status").label.contains("At-risk"), "the status pill went")
+            XCTAssertTrue(app.anyElement("target-status").label.contains("At-risk"), "the status pill went")
             try app.auditAccessibility { self.ignoringKnownIssues($0) }
         }
     }
@@ -97,7 +97,7 @@ final class TargetUITests: XCTestCase {
     func testAnArchivedTargetReadsInGermanAtTheLargestText() throws {
         let app = openTarget(.archived, locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
 
-        XCTAssertEqual(element(app, "target-archived").label, "Archiviert")
+        XCTAssertEqual(app.anyElement("target-archived").label, "Archiviert")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
@@ -111,7 +111,7 @@ final class TargetUITests: XCTestCase {
         XCTAssertTrue(empty.exists, "no empty line")
         XCTAssertFalse(app.buttons["target-goal"].exists, "a goal row shows")
         XCTAssertFalse(app.staticTexts["target-goals-summary"].exists, "a goals summary shows")
-        XCTAssertFalse(element(app, "target-risk").exists, "an on-track target shows the risk box")
+        XCTAssertFalse(app.anyElement("target-risk").exists, "an on-track target shows the risk box")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
@@ -133,7 +133,7 @@ final class TargetUITests: XCTestCase {
 
         let app = openTarget(.viewer)
         XCTAssertEqual(app.staticTexts["target-name"].label, "1.0 launch")
-        XCTAssertTrue(element(app, "target-progress").exists, "the target's progress does not show")
+        XCTAssertTrue(app.anyElement("target-progress").exists, "the target's progress does not show")
         XCTAssertTrue(app.buttons["target-open-on-web"].exists, "no Open on the web button for a viewer")
         XCTAssertFalse(app.staticTexts["target-not-found"].exists, "the not-found line shows")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
@@ -157,7 +157,7 @@ final class TargetUITests: XCTestCase {
                 "This target can't be opened. It is gone, or you can no longer see it."
             )
             XCTAssertFalse(app.staticTexts["target-name"].exists, "the target's name shows")
-            XCTAssertFalse(element(app, "target-progress").exists, "the target's progress shows")
+            XCTAssertFalse(app.anyElement("target-progress").exists, "the target's progress shows")
             XCTAssertFalse(app.buttons["target-open-on-web"].exists, "the web button shows")
             try app.auditAccessibility { self.ignoringKnownIssues($0) }
         }
@@ -199,7 +199,7 @@ final class TargetUITests: XCTestCase {
     func testReadsInGermanAtTheLargestText() throws {
         let app = openTarget(.open, locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
 
-        XCTAssertTrue(element(app, "target-status").label.contains("Gefährdet"), "the pill is not in German")
+        XCTAssertTrue(app.anyElement("target-status").label.contains("Gefährdet"), "the pill is not in German")
         try app.auditAccessibility { self.ignoringKnownIssues($0) }
 
         let footer = app.staticTexts["target-footer"]
@@ -237,19 +237,12 @@ final class TargetUITests: XCTestCase {
         return app
     }
 
-    /// The element of any kind marked `identifier`.
-    @MainActor
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any)[identifier].firstMatch
-    }
-
     /// The iPad's sidebar rows and the list's Goals count beside the
     /// target, and the content under the bars, as the other screens' tests
     /// ignore them, and on iOS 26 the screen's small status text
     /// (`isOnStatusTextMisjudgedOnIOS26`).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSidebarRow || issue.isOnSegmentCount
-            || issue.isOnStatusTextMisjudgedOnIOS26
+        issue.isKnownOnAgentsTab
     }
 }

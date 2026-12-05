@@ -66,7 +66,7 @@ final class SettingsUITests: XCTestCase {
         // shorter than the screen, and a drag from 80% down the window landed
         // on the dimmed screen below it, while a phone's scroll view reaches
         // below the window, where a tap turns nothing (W2972).
-        let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+        let sheet = app.sheetScrollView
         XCTAssertTrue(sheet.exists, "no Settings sheet")
         let shown = app.scroll(reviewed, intoAuditedPartOf: sheet)
         XCTAssertTrue(
@@ -97,7 +97,7 @@ final class SettingsUITests: XCTestCase {
     func testATimeRowReadsItsNameOnce() {
         for size in [nil, "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = launchIntoSettings(textSize: size)
-            let sheet = app.scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+            let sheet = app.sheetScrollView
             for (name, identifier) in [("Starts", "settings-quiet-start"), ("Ends", "settings-quiet-end")] {
                 let picker = app.datePickers[identifier]
                 XCTAssertTrue(picker.waitForExistence(timeout: 10), "no \(name) picker at \(size ?? "the normal size")")
@@ -279,18 +279,31 @@ final class SettingsUITests: XCTestCase {
         app.scroll(untilHittable: signOut)
 
         signOut.tap()
-        XCTAssertTrue(confirmButton(in: app).waitForExistence(timeout: 10), "Sign out did not ask")
-        cancelDialog(in: app)
-        XCTAssertTrue(confirmButton(in: app).waitForNonExistence(timeout: 10), "Cancel kept the question")
-        XCTAssertTrue(app.staticTexts["sheet-title"].exists, "Cancel closed Settings")
+        XCTAssertTrue(app.dialogButton("Sign out").waitForExistence(timeout: 10), "Sign out did not ask")
+        // The action sheet hung on the button, at every size below the
+        // accessibility ones; `AccessibilityAuditUITests` asserts the alert
+        // at the largest text (`SettingsModel.isConfirmingSignOutInAlert`).
+        XCTAssertFalse(app.alerts.firstMatch.exists, "the question is an alert at the default text")
+        app.cancelDialog()
+        XCTAssertTrue(app.dialogButton("Sign out").waitForNonExistence(timeout: 10), "Cancel kept the question")
+        // Waited for: the sheet under a question comes back into reach a
+        // moment after the question's buttons go (W2819).
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "Cancel closed Settings")
 
+        // Hittable, not only there: the sheet's button comes back into
+        // reach a moment after the question goes, and the question shows
+        // while it still comes up (W2818).
+        XCTAssertTrue(signOut.wait(for: \.isHittable, toEqual: true, timeout: 10), "Sign out cannot be tapped again")
         signOut.tap()
-        let confirm = confirmButton(in: app)
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Sign out did not ask again")
+        let confirm = app.dialogButton("Sign out")
+        XCTAssertTrue(confirm.wait(for: \.isHittable, toEqual: true, timeout: 10), "Sign out did not ask again, or its answer cannot be tapped")
         confirm.tap()
 
         XCTAssertTrue(app.buttons["Sign in"].firstMatch.waitForExistence(timeout: 30), "no Sign in screen after Sign out")
-        XCTAssertFalse(app.staticTexts["sheet-title"].exists, "Settings stayed after Sign out")
+        // Waited for: with the animations on, as an audited run has them, an
+        // iPad shows Sign in behind the form sheet while the sheet still
+        // slides away (W2819).
+        XCTAssertTrue(app.staticTexts["sheet-title"].waitForNonExistence(timeout: 10), "Settings stayed after Sign out")
     }
 
     // MARK: Helpers
@@ -332,29 +345,11 @@ final class SettingsUITests: XCTestCase {
         app.switches["settings-switch-\(event)"].value as? String
     }
 
-    /// The dialog's Sign out, not the sheet's Sign out of this device.
-    @MainActor
-    private func confirmButton(in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label == %@", "Sign out")).firstMatch
-    }
-
-    /// Cancel on an iPhone's action sheet; on an iPad the dialog is a
-    /// popover with no Cancel, which a tap outside it closes.
-    @MainActor
-    private func cancelDialog(in app: XCUIApplication) {
-        let cancel = app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
-        if cancel.exists {
-            cancel.tap()
-        } else {
-            app.otherElements["PopoverDismissRegion"].firstMatch.tap()
-        }
-    }
-
     /// The shell dimmed behind an iPad's form sheet, and on an iPad, whose
     /// form sheet is shorter than the screen, text past the sheet's edge,
     /// and text cut by the screen's edge (`isCutByScreenEdge`, W2972).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isBehindFormSheet || issue.isPastSheetEdge || issue.isCutByScreenEdge
+        issue.isKnownOnSheet
     }
 }

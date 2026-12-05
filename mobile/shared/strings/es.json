@@ -448,6 +448,7 @@
     "settings_time_zone": "Zona horaria",
     "settings_time_zone_none": "Ninguna zona horaria coincide con «{query}»",
     "settings_time_zone_search": "Buscar zonas horarias",
+    "settings_time_zone_search_prompt": "Buscar",
     "settings_updates": "Novedades",
     "settings_zone_unknown": "Stride no conoce esa zona horaria, así que no se guardó.",
     "shell_close": "Cerrar",

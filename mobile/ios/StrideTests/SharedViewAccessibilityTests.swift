@@ -143,6 +143,9 @@ struct SharedViewAccessibilityTests {
         pairs += TargetStatus.allCases.map { (.ink2, $0.tone.fill) }
         // The reply and attempt sheets' problems, on the screen's background.
         pairs += [(.stBlocked, .bg), (.ink2, .bg), (.ink3, .bg), (.ink, .bg)]
+        // The file header's added count, beside its removed one in
+        // stBlocked, on the screen's background (W2819).
+        pairs += [(.stDone, .bg)]
         // The Approved toast: its text and Next in surface, and its checkmark,
         // on ink.
         pairs += [(.surface, .ink), (.stDoneSoft, .ink)]

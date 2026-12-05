@@ -79,6 +79,7 @@ the stories and measurements behind each line.
 - Put drawing tests in `SnapshotTests` or `SharedViewSnapshotTests`, or update `ios.yml` and `mobile/ios/CLAUDE.md` (W2789).
 - Keep `SmokeUITests` to sign in, each tab, a review and no audit; give a new tab a row in its `tabs` list.
 - Draw a component padded, with a width, top-aligned, and a tall `height:` under 2730; allow 5 points of card shadow; match German times loosely.
+- Draw a tall part in a window tall enough to hold it, and dump it to PNG once to check: SwiftUI squeezes content taller than the window, its rows draw over each other and the lines read wrongly. The German prompt's choices at the largest text need about 2100 points, and in 1600 the quiet hours test counted 2 hyphenated lines against 2 on the iPad (`reviewPart(height:)`, D487's test, W2819).
 - Look for an ellipsis with a temporary `UIGraphicsImageRenderer` PNG test, deleted before the commit (W2789).
 - Give a `Text` beside an image `.fixedSize(horizontal: false, vertical: true)`; prove wrapping by drawing two widths.
 - Draw widget faces at the smallest widget's size, inset 40, in German at `.xxLarge` and the largest size; put caps in a drawn view (W2815).
@@ -94,10 +95,16 @@ the stories and measurements behind each line.
 - Hold a decision on its way through a fold with `-StrideStubHoldDecision`, which releases the request for changes when the device has lain on its side and come back upright, never after a time, so the test waits on what it does. The changes land while the upright turn builds the shell again: with the sheet presented by the review screen, once in four runs it stayed open over the decided review, until the shell presented it (`FoldUITests`, D492, W2974).
 - Prove a sheet the shell holds outside the layout switch by the keyboard: a sheet each layout presented for itself came back after a fold with its model and its typed title, so only `app.keyboards` going showed it had closed and opened again (`testASheetStaysOpenThroughAFold`, and the Request changes draft's test after D492, W2974).
 - Store arrays, never lazy views, in a `[String: Any]` fixture: `Array(x.reversed())` (W2809).
+- Name the issues several suites ignore on one kind of screen once, in `AccessibilityAudit.swift` (`isKnownOnSheet`, `isKnownOnTaskScreen`, `isKnownOnGoalScreen`, `isKnownOnAgentsTab`, `isKnownOnReviewScreen`, `isKnownOnBoardsTab`, `isKnownOnTabs`, `isOnAttemptRowValueOnIPad`), and call that from each suite; a private copy of the same expression drifts (W2819 review).
+- Name a text size after `UICTContentSizeCategory` only as UIKit does: `XS`, `S`, `M`, `L`, `XL`, `XXL`, `XXXL`, and `AccessibilityM` to `AccessibilityXXXL`. Any other name, such as `ExtraExtraExtraLarge`, launches at the default text and the test passes without its size; in a test at a size no other test uses, also assert something only that size can pass, as the pinned file bar's test compares the file place's height with the default text's (W2819 skill review) `lesson:unknown-text-size`
+- Put a wait every caller of a shared step needs inside the step: `openNewTask` waits until the sheet's Cancel can be hit, where two suites each had their own copy of that wait (W2819 review).
+- Leave no `XCTContext.runActivity` with an empty body in a test: it only logs and can never fail; assert the value, with the measurement in the message (the pinned file bar's width, W2819 review).
+- Prove a label style by pixels: XCUI reports a button's label for `.iconOnly` and `.titleAndIcon` alike, so the stacked file bar's "Previous file" in words is proved by `fileBarStacksWhenNarrow` counting its line's ink against the arrow alone (W2819 review).
+- Before a run, measure whether a bar's words fit with CoreText on the Mac (the variable Geist at its weight, the style's size times the system body size over 17): W2819 checked every locale's widest word against the pinned file bar's label room at xxxLarge without a simulator run. Measure at the layout's own threshold too, with everything that shares the label's room (Next file's chevron and gap): at exactly 375 points "Siguiente" fits by under 2 points. Prove a word fits by measuring it in a unit test with the app's own `StrideTextStyle.measurer(at:weight:)` against the room (`DiffBarLayoutTests.wordsFitAtTheNarrowestSideBySide`), never by the drawing's height: a word broken a letter short leaves its last letter on the next line with the next word, and the bar is as tall (W2819 skill review).
 - Add a new lazy card list to `lazyLists` in `AccessibilityAudit.swift` and reuse `card-identifier` and `card-age` (W2795).
 - Prove a state was not delivered by counting deliveries (`LiveChannel.deliveries(of:)`), never by waiting (W2797).
 - Set a UI test's zone with `launchSignedIn(environment: ["TZ": ...])` and its region with `-AppleLocale` (W2811).
-- Close an iPad `confirmationDialog` popover with `app.otherElements["PopoverDismissRegion"]` (W2814).
+- Close a `confirmationDialog` with `app.cancelDialog()` (W2814): hung on a control it is a popover with no Cancel, on an iPad and on an iOS 27 phone too, and the helper waits until Cancel or a button in the popover can be hit, then taps Cancel or the middle of the wider gap above or below the popover's frame. Never tap a `PopoverDismissRegion` element or a fixed point: over an iPad's form sheet three elements carry that identifier, the first three screens wide and tall, so its middle is the window's middle, which the popover covered, and its corner is off the screen; a tap in a phone's status-bar corner closes nothing (W2819).
 - Make an offline stub fail the reads with `FixtureAPI(unreachable:)` as well as pass `Connectivity.offline` (W2814).
 - With a stand-in server, answer `replacing[id] ?? server.answer(id)`; give `PlanRequired` its `error`, `feature` and `message` (W2814).
 - Have a delegate-callback double hand over in a `Task` it keeps, and await that task (W2811).
@@ -139,7 +146,7 @@ the stories and measurements behind each line.
 
 **Flaky UI tests**
 - Prove an audit misjudgement from the xcresult's screenshots before filtering it (W2810).
-- Filter an audit by element identifier and one audit type, with evidence in a comment; never ignore an issue with no element.
+- Filter an audit by element identifier and one audit type, with evidence in a comment; never ignore an issue with no element, apart from the screen behind an iPad's form sheet (`isBehindFormSheet`), behind a system dialog while it shows (`isBehindSystemDialog`, W2819) and a lazy list's card cut off at an iPad's top edge at the largest text (`isLazyRowPastTopEdgeOnIPad`, W2804).
 - Audit only a settled screen.
 - Find a flake by repeating one test (`-test-iterations 10 -run-tests-until-failure`); never call it fixed because a retry passed.
 - When a probe will not reproduce a flake, stall the suspect step with a short sleep in a scratch copy (W2812).
@@ -149,6 +156,7 @@ the stories and measurements behind each line.
 - On the iPad, run only the changed UI suites whose screens differ on an iPad, with no `timeout` and let the run finish, however long: a long run is not a failure, and the runs W2818, W2970 and W2969 killed at 900 seconds left an unreadable xcresult and had to be run again (user, 2026-12-02). Leave the unit suites to the iPhone, where they already passed.
 - On the iPad, run SettingsUITests alone or only its changed tests: with NotifyUITests beside it the run passed 900 seconds twice and printed nothing, since `mix ios.test` writes its log only at the end (W2970).
 - Change an iPad's size class in a UI test with `-StrideStubNarrowLyingDown` and a turn (W2816).
+- Turn the device with `layOnItsSide()` or, in a test that turns it itself or needs it upright from some point on, call `standUpright()` there (`StubSignIn.swift`): both turn back to `.portrait` in their teardown, never to the orientation read before the turn, and no test keeps its own copy: a clone of the iPad stayed on its side after `DiffUITests`, whose tests call the helper once or twice, and `TargetUITests` then failed seven audits lying down. When a whole suite fails its audits after a suite that turns the device, look at the app screenshot's shape first (W2819).
 
 ## References
 

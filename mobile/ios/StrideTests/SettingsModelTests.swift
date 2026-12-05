@@ -379,6 +379,20 @@ struct SettingsModelTests {
         #expect(model.isConfirmingSignOut == false)
     }
 
+    @Test("Sign out asks in an alert when told to and in the action sheet otherwise, and signing out closes either", arguments: [true, false])
+    func asksToSignOut(inAlert: Bool) async throws {
+        let model = try Self.model(server: try SettingsFixtureServer())
+        await model.load()
+
+        model.askToSignOut(inAlert: inAlert)
+        #expect(model.isConfirmingSignOutInAlert == inAlert)
+        #expect(model.isConfirmingSignOut != inAlert)
+
+        await model.signOut()
+        #expect(model.isConfirmingSignOutInAlert == false)
+        #expect(model.isConfirmingSignOut == false)
+    }
+
     @Test("offline, sign out skips the server and still wipes")
     func signOutOffline() async throws {
         let container = try TemporaryContainer()

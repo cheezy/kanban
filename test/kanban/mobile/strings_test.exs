@@ -237,7 +237,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 358
+      assert length(pot_keys(:string)) == 359
       assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do
@@ -271,7 +271,7 @@ defmodule Kanban.Mobile.StringsTest do
             key
           end
 
-        assert length(compared) == 63, "#{locale} compared only #{length(compared)} strings"
+        assert length(compared) == 64, "#{locale} compared only #{length(compared)} strings"
       end
     end
 

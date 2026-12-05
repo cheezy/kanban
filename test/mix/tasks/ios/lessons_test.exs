@@ -75,7 +75,10 @@ defmodule Mix.Tasks.Ios.LessonsTest do
      ~S|XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))|},
     {"wait-for-app-to-leave", @ui,
      ~S|predicate: NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue),|},
-    {"flick-before-audit", @ui, ~S|start.press(forDuration: 0.05, thenDragTo: end)|}
+    {"flick-before-audit", @ui, ~S|start.press(forDuration: 0.05, thenDragTo: end)|},
+    {"unknown-text-size", @ui,
+     ~S|let app = openFile(locale: "de", textSize: "UICTContentSizeCategoryExtraExtraExtraLarge")|},
+    {"unknown-text-size", @ui, ~S|launchSignedIn(textSize: "UICTContentSizeCategoryLarge")|}
   ]
 
   for {{id, path, line}, index} <- Enum.with_index(@broken) do
@@ -118,7 +121,10 @@ defmodule Mix.Tasks.Ios.LessonsTest do
     {@app, ~S|let lock = MutexBox(value: 0)|},
     {@ui, ~S|XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30))|},
     {@ui,
-     ~S|start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.6)|}
+     ~S|start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.6)|},
+    {@ui, ~S|let app = openFile(locale: "de", textSize: "UICTContentSizeCategoryXXXL")|},
+    {@ui, ~S|launchSignedIn(textSize: "UICTContentSizeCategoryAccessibilityXXXL")|},
+    {@ui, ~S|/// `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryL`, the default.|}
   ]
 
   for {{path, line}, index} <- Enum.with_index(@kept) do

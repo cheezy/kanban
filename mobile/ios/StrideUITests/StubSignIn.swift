@@ -1,6 +1,9 @@
 import XCTest
 
 extension XCTestCase {
+    /// The largest accessibility text size, as a launch argument names it.
+    static let largestText = "UICTContentSizeCategoryAccessibilityXXXL"
+
     /// Launches the app with the stub sign-in, in the given language and
     /// text size, and taps Sign in, which the stub always allows. The screens
     /// after it answer from the shared fixtures. `arguments` go to the app
@@ -26,7 +29,13 @@ extension XCTestCase {
         app.turnAnimationsOffUnlessAuditing()
         app.launch()
 
-        let signIn = app.buttons[locale == "de" ? "Anmelden" : "Sign in"].firstMatch
+        // The Sign in button's label in the locales the tests launch in.
+        let label = switch locale {
+        case "de": "Anmelden"
+        case "ja": "サインイン"
+        default: "Sign in"
+        }
+        let signIn = app.buttons[label].firstMatch
         XCTAssertTrue(signIn.waitForExistence(timeout: 30))
         signIn.tap()
         XCTAssertTrue(signIn.waitForNonExistence(timeout: 30))
@@ -72,6 +81,26 @@ extension XCTestCase {
         return app
     }
 
+    /// Launches the app signed in straight onto the read-only task in
+    /// `state` (`-StrideStubOpenTask`), on Boards.
+    @MainActor
+    func openTask(_ state: String, locale: String = "en", textSize: String? = nil) -> XCUIApplication {
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: ["-StrideStubOpenTask", state])
+        let name = app.staticTexts["task-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 30), "the task did not open")
+        return app
+    }
+
+    /// Launches the app signed in straight onto the Goal screen of the
+    /// stub's goal in `state` (`-StrideStubGoal`), with any further
+    /// `arguments`, and waits for its title.
+    @MainActor
+    func openGoal(_ state: String, locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
+        let app = launchSignedIn(locale: locale, textSize: textSize, arguments: ["-StrideStubGoal", state] + arguments)
+        XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 30), "the goal did not show")
+        return app
+    }
+
     /// Launches the app signed in on an iPad lying down, where the review
     /// queue shows beside the review workspace, and turns it back after the
     /// test. Every review is a large change a tablet may approve unless
@@ -93,21 +122,42 @@ extension XCTestCase {
         layOnItsSide()
     }
 
-    /// Turns the device on its side, and back upright when the test ends.
+    /// Turns the device on its side, and back upright when the test ends:
+    /// to `.portrait`, never to the orientation read before the turn. A
+    /// test that calls this twice reads the turned device the second time,
+    /// and on the iOS 27.2 iPad (A16) a simulator clone stayed on its side
+    /// after `DiffUITests`, so `TargetUITests` ran lying down on it and
+    /// seven of its audits failed (2026-12-04, W2819).
     @MainActor
     func layOnItsSide() {
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .landscapeLeft
     }
 
-    /// Opens the New task sheet from the button named `label`.
+    /// Stands the device upright now, for a test that turns it itself or
+    /// needs it upright from that point on, and again when the test ends:
+    /// to `.portrait` both times, never to the orientation read before,
+    /// which would put back a turn an earlier test left (W2819 skill
+    /// review).
+    @MainActor
+    func standUpright() {
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Opens the New task sheet from the button named `label`, and waits
+    /// until its Cancel can be tapped: the sheet's title shows while it
+    /// still slides in, and a key, a tap, a drag or an audit then meets a
+    /// moving screen; in the whole suite on the iPad a Cancel tapped then
+    /// was lost and the sheet stayed (W2818).
     @MainActor
     func openNewTask(_ app: XCUIApplication, label: String = "New task") {
         let button = app.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 30), "no \(label) button")
         button.tap()
         XCTAssertTrue(app.staticTexts["sheet-title"].waitForExistence(timeout: 10), "the sheet did not open")
+        let cancel = app.buttons["capture-cancel"].firstMatch
+        XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: 10), "the New task sheet did not settle")
     }
 
     /// Whether `element`'s label becomes `label` within `timeout` seconds,
@@ -203,6 +253,54 @@ extension XCTestCase {
 }
 
 extension XCUIApplication {
+    /// The scroll view of the sheet in front, which holds its title.
+    @MainActor
+    var sheetScrollView: XCUIElement {
+        scrollViews.containing(.staticText, identifier: "sheet-title").firstMatch
+    }
+
+    /// A question's button, by its whole label, such as a dialog's Sign out
+    /// and not the sheet's Sign out of this device.
+    @MainActor
+    func dialogButton(_ label: String) -> XCUIElement {
+        buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// Closes a question without answering it: the button labelled `cancel`
+    /// on an alert and on an action sheet that has one; a dialog hung on a
+    /// control is a popover with no Cancel, on an iPad and on an iOS 27
+    /// phone too, which a tap outside it closes (W2814). The tap goes to
+    /// the middle of the window's wider gap above or below the popover,
+    /// worked out from the popover's frame, never to a
+    /// `PopoverDismissRegion` element or a fixed point: over an iPad's form
+    /// sheet three elements carry that identifier, the first one three
+    /// screens wide and tall around the window, so its middle is the
+    /// window's middle, which a popover from a button in the middle of the
+    /// sheet covers, and its corner is off the screen; and a tap in the
+    /// screen's top corner, in a phone's status bar, closes nothing. Each
+    /// kept the question (W2819). It waits first until Cancel, or else a
+    /// button in the popover, can be hit: a question shows while it still
+    /// comes up, when a tap is lost (W2818).
+    @MainActor
+    func cancelDialog(labelled cancel: String = "Cancel") {
+        let button = dialogButton(cancel)
+        let popover = popovers.firstMatch
+        let settled = NSPredicate { _, _ in
+            button.exists ? button.isHittable : popover.exists && popover.buttons.firstMatch.isHittable
+        }
+        let waited = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 10)
+        XCTAssertEqual(waited, .completed, "no Cancel button and no popover to close, or the question did not settle")
+        if button.exists {
+            button.tap()
+            return
+        }
+        let window = windows.firstMatch.frame
+        let above = popover.frame.minY - window.minY
+        let below = window.maxY - popover.frame.maxY
+        let y = above >= below ? window.minY + above / 2 : popover.frame.maxY + below / 2
+        coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.midX, dy: y)).tap()
+    }
+
     /// A tab by the start of its label, which may carry a badge: the tab bar
     /// item on a phone, and on an iPad the sidebar row, a button the shell
     /// marks `sidebar-tab`, unless the iPad shows the tab bar, as it does in
@@ -435,7 +533,10 @@ extension XCUIApplication {
         guard !row.isHittable else { return }
 
         let toggle = navigationBars.buttons.matching(
-            NSPredicate(format: "identifier == %@ OR label CONTAINS[c] %@ OR label CONTAINS[c] %@", "ToggleSidebar", "sidebar", "Seitenleiste")
+            NSPredicate(
+                format: "identifier == %@ OR label CONTAINS[c] %@ OR label CONTAINS[c] %@ OR label CONTAINS %@",
+                "ToggleSidebar", "sidebar", "Seitenleiste", "サイドバー"
+            )
         ).firstMatch
         // Tapped only once it can be hit: on CI's iPad a tap on a toggle
         // still coming in went nowhere (see `ShellUITests`).

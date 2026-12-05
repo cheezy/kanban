@@ -406,6 +406,7 @@
     "settings_time_zone": "时区",
     "settings_time_zone_none": "没有与“{query}”匹配的时区",
     "settings_time_zone_search": "搜索时区",
+    "settings_time_zone_search_prompt": "搜索",
     "settings_updates": "动态",
     "settings_zone_unknown": "Stride 无法识别该时区，因此未保存。",
     "shell_close": "关闭",

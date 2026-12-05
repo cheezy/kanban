@@ -23,8 +23,12 @@ that keep costing time. What held up, and how it applies here:
   element and the audit type together, and others warn that a broad filter
   hides the next real regression. Ours already do this; keep each one to an
   identifier and one audit type, with the measured evidence in its comment.
-  Never ignore an issue that has no element, apart from the documented form
-  sheet one.
+  Never ignore an issue that has no element, apart from the three documented
+  ones: the dimmed screen behind an iPad's form sheet (`isBehindFormSheet`),
+  the screen blurred behind a system dialog's glass, only in an audit
+  made while the dialog shows (`isBehindSystemDialog`, W2819), and, on an
+  iPad at the largest text, the card of a lazy list cut off at the screen's
+  top edge (`isLazyRowPastTopEdgeOnIPad`, `PromoteUITests`, W2804).
 - **Audit only a settled screen.** The audit reads only what is on screen
   when it is called, so call it after the screen's last change, as the
   relaunch-per-appearance rule does. A lazy list is not settled under the
@@ -114,3 +118,26 @@ the tree after them, and the completion was refused until a second run. Any
 tracked file counts, Swift or not: write the skill lessons and the docs before
 the last run starts, and keep completion notes in the scratchpad.
 
+## A device left on its side fails the next suite (W2819)
+
+W2819's iPad pass with `--audits` failed seven of `TargetUITests`' ten tests
+on Dynamic Type issues (the sidebar's "AE" avatar, the German risk box's
+heading), a suite that had passed on the iPad earlier the same day. The
+failures' app screenshots were wider than tall: the simulator clone lay on
+its side. On that clone `TargetUITests` ran after `DiffUITests`, whose
+`openFile` lays an iPad down with `layOnItsSide`, and two of its tests call
+it twice. The helper read `XCUIDevice.shared.orientation` before the turn and
+put that value back in a teardown block; a second call in one test reads the
+turned device. Whether the blocks ran out of order or the clone's first
+reading was not a real orientation was not proved; the clone stayed turned
+either way. `layOnItsSide` now always turns back to `.portrait`. The
+skill review then found the same read-and-put-back in `FoldUITests`,
+`StatusColumnsUITests` and `ShellUITests`, which stood the device upright
+first and so would have put back a turn an earlier suite left, and a private
+copy of the old `layOnItsSide` in
+`StatusColumnsUITests.testLyingDownShowsAllThreeColumnsFromTheStart`. They
+now call `standUpright()`, which sets `.portrait` at once and again in its
+teardown, or `layOnItsSide()`; no test reads the orientation any more.
+`LocalisationUITests` ran on the same turned clone and passed, so a
+passing suite does not show the device was upright: read the screenshot's
+shape.

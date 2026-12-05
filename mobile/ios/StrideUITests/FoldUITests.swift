@@ -191,16 +191,14 @@ final class FoldUITests: XCTestCase {
     // MARK: Helpers
 
     /// Launches the app upright with the stub that changes the layout on its
-    /// side and signs in, turning the device back as it was after the test.
+    /// side and signs in, turning the device upright again after the test.
     /// It checks the upright layout first, so the turn on its side proves a
     /// change: a phone display already regular upright, as an unfolded
     /// iPhone Duo's inner display is, shows the sidebar before any turn, and
     /// the test skips there (W2972).
     @MainActor
     private func launchUpright(arguments: [String] = []) throws -> XCUIApplication {
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .portrait
+        standUpright()
         let layout = XCUIApplication().isPad ? "-StrideStubNarrowLyingDown" : "-StrideStubWideLyingDown"
         let app = launchSignedIn(arguments: [layout] + arguments)
         XCTAssertTrue(app.tabControl("Review").waitForExistence(timeout: 30), "the shell did not show")

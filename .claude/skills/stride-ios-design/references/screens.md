@@ -88,7 +88,9 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   system settings link is always enabled; the device's date is the locale's
   abbreviated date with the year, with "your admin can sign it out" only for
   a member who is not the Organization's admin; and a link to the web's
-  device list follows Sign out, which asks in a confirmation dialog. The
+  device list follows Sign out, which asks in a confirmation dialog, or in an
+  alert at the accessibility text sizes, where an iPad's 256-point dialog
+  popover cut its answer at the largest German text (W2819). The
   Settings artboard's iOS branch draws this and its as-built note lists the
   undrawn states; the Android branch stays as designed.
 - `.buttonStyle(.plain)` fades a disabled button's label, which took a
@@ -175,3 +177,15 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   `quietHoursZoneHyphenatesInSettings` draw it. The prompt's quiet hours
   switch still sits beside its text at the accessibility sizes, unlike
   Settings' `SettingsSwitchRow`; the line now breaks there with a hyphen.
+- The Time zone list's search field shows the one word "Search", not the
+  artboard's "Search time zones": a field's placeholder stays on one line,
+  and the longer one was cut short at the accessibility sizes. VoiceOver
+  still reads "Search time zones" (W2819).
+- The file screen's pinned bar has three buttons, not the artboard's two:
+  Back to verdicts, Previous file as an arrow alone, a tap target wide, and
+  Next file, so a file is never reached by a swipe alone. At the
+  accessibility sizes the three stack at the end of the diff and Previous
+  file reads in words. A pinned bar narrower than 375 points, an iPad's
+  narrowest window, stacks them too (`DiffBarLayout`): at 320 points the
+  worded buttons have 86 points for their words, and Spanish "veredictos"
+  measures 99 at the largest text below the accessibility sizes (W2819).

@@ -192,3 +192,15 @@ columns, with a bare column on its rows before it; the r's arm runs into its
 stem, whose ink reaches below the bar. `endsInAHyphen` now walks back from the
 end to that bare column and takes the end for a hyphen only when every ink row
 in the walked columns lies on the bar.
+
+**A part taller than its window (W2819).** `quietHoursZoneHyphenatesInThePrompt`
+(D487) draws the prompt's whole group of choices in German at the largest text
+and counts the lines that end in a hyphen, with a long zone and with "UTC". It
+passed on the iPhone 18 Pro and failed on every run of the iOS 27.2 iPad (A16)
+with 2 lines against 2. A PNG dump of both drawings showed why: the group is
+about 2100 points tall there and `reviewPart` drew it in a window of 1600, so
+SwiftUI squeezed the rows, the second option's note drew over "Ruhezeiten" and
+the zone's line, and the line bands joined differently in the two drawings.
+`reviewPart` now takes a `height:` and the test draws 2700 points; the dump
+then showed every row apart and the test passed on the iPad. Dump a tall
+drawing once before trusting what a test reads from it.

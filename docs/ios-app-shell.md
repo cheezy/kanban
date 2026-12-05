@@ -533,10 +533,16 @@ above the diff. VoiceOver reads each line as "Added, line 2", "Removed, line 2"
 or "Line 1", with its text as the value. A capped diff says so, and a binary
 file says it has no diff to show.
 
-**Back to verdicts** returns to the review, and **Next file** and a swipe move
-through the files that have a stored diff, wrapping at either end; with one such
-file, Next file is disabled. At the accessibility text sizes the two buttons
-follow the diff, stacked, as the review's do. The model keeps each file in the
+**Back to verdicts** returns to the review, and **Previous file**, **Next file**
+and a swipe move through the files that have a stored diff, wrapping at either
+end, so no file is reached by a swipe alone; with one such file, Previous file
+and Next file are disabled. Pinned under the diff, Previous file is its arrow
+alone, a tap target wide, and VoiceOver reads its name. At the accessibility
+text sizes the three buttons follow the diff, stacked, each in words, as the
+review's do, and a pinned bar narrower than 375 points, as in an iPad's
+narrowest window, stacks them the same way (`DiffBarLayout`): beside Previous
+file the two worded buttons have too little room there for the longest
+locales' words above the default text size. The model keeps each file in the
 cache under `.reviewFile(taskID:index:filesVersion:)`, which is stored only while
 its review is cached, and shows the cached copy with the offline banner while
 offline. A 409 means the files changed: the model reloads the review, stores
@@ -719,7 +725,7 @@ launches straight into the queue's first review, audits it in light and dark and
 file; its Next test opens the review from the queue. `DiffModelTests` covers the diff screen's notes, header, highlighting,
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,
 audits it in light and dark and in German at the largest text, and pages with
-Next file and a swipe. Add `-StrideStubOpenURL` followed by an address to hand it to the app at launch, as iOS hands over a universal link (`StubOpenURL`). `RouteResolverTests` covers each push event, each web path, the paths that stay in the browser, a decided review, a cleared card, the target a person may not view, archived, gone and unreachable tasks and goals, a board outside the person's boards and the offline fallbacks; `RouteOpeningTests` covers where the router opens each destination, Now's focus, the sheets, a sign-out during the check, the inbox and the notification delegate; and `RouteUITests` opens a review and a mention's comments from a link. `AppRouterTests` covers the screen
+Previous file, Next file and a swipe. Add `-StrideStubOpenURL` followed by an address to hand it to the app at launch, as iOS hands over a universal link (`StubOpenURL`). `RouteResolverTests` covers each push event, each web path, the paths that stay in the browser, a decided review, a cleared card, the target a person may not view, archived, gone and unreachable tasks and goals, a board outside the person's boards and the offline fallbacks; `RouteOpeningTests` covers where the router opens each destination, Now's focus, the sheets, a sign-out during the check, the inbox and the notification delegate; and `RouteUITests` opens a review and a mention's comments from a link. `AppRouterTests` covers the screen
 choice, the stacks and the badge, and `ShellUITests` opens every tab in light
 and dark, the two sheets and the German tab names at the largest text size,
 auditing each for accessibility, hides the iPad's sidebar and brings it

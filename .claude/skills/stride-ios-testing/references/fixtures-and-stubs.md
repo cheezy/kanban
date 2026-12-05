@@ -93,8 +93,31 @@ How `FixtureAPI`, the fixtures, the debug stub launch arguments and the test dou
   answers the settings from `SettingsFixtureServer`, which keeps each saved
   change, so a UI test can close the sheet and find the change again. On an
   iPad a `confirmationDialog` is a popover with no Cancel button; close it
-  with `app.otherElements["PopoverDismissRegion"]` (`SettingsUITests`,
-  W2814).
+  with `app.cancelDialog()` (`SettingsUITests`, W2814). A dialog hung on a
+  control is a popover with no Cancel on an iOS 27 phone too, so the helper
+  taps Cancel where there is one and otherwise the middle of the wider gap
+  above or below the popover's frame. Never tap an
+  `app.otherElements["PopoverDismissRegion"]` element or a fixed point: over
+  an iPad's form sheet three elements carry that identifier, and the first
+  match is three screens wide and tall, so its middle is the window's
+  middle, which a popover hung on a button in the middle of the sheet
+  covers, and its corner is off the screen; a tap in the screen's top
+  corner, a phone's status bar, closes nothing (W2819). The helper waits
+  first, up to ten seconds, until Cancel or a button in the popover can be
+  hit, so no caller taps a question that is still coming up or reads the
+  popover's frame too early (W2819 skill review, round 6).
+- The text size a UI test launches at is the value after
+  `-UIPreferredContentSizeCategoryName`, and UIKit knows only
+  `UICTContentSizeCategoryXS`, `S`, `M`, `L` (the default), `XL`, `XXL`,
+  `XXXL`, and `UICTContentSizeCategoryAccessibilityM` to `AccessibilityXXXL`.
+  W2819's pinned file bar test passed
+  `UICTContentSizeCategoryExtraExtraExtraLarge`, the Swift constant's name
+  rather than its value: the app launched at the default text, every
+  assertion passed, and its runs on the iPhone, the iPad and the iPhone Duo
+  proved nothing about xxxLarge until the ninth skill review read the name
+  against UIKit's.
+  `mix ios.lessons` now refuses an unknown name (`unknown-text-size`), and
+  the test asserts the file place draws taller than at the default text.
 - An offline stub must make the reads fail as well as pass
   `Connectivity.offline` to the router: the fixtures still answer, so the
   screen loads and its nothing-saved state never shows. `offline` fails the

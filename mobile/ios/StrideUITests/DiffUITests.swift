@@ -69,6 +69,36 @@ final class DiffUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "Back to verdicts did not return")
     }
 
+    /// Previous file and Next file page both ways with no swipe, so no file
+    /// is reached by a swipe alone (W2819). The large review has fourteen
+    /// files, the third with no diff to open, so Previous file from the first
+    /// wraps to the last, where Next file would show the second.
+    @MainActor
+    func testPreviousAndNextFileButtonsPageWithoutASwipe() throws {
+        let app = openFile(arguments: ["-StrideStubLargeReview"])
+        let position = app.staticTexts["diff-position"]
+        XCTAssertEqual(position.label, "1 of 14")
+
+        let previous = app.buttons["diff-previous"]
+        XCTAssertTrue(previous.waitForExistence(timeout: 10), "no Previous file button")
+        XCTAssertEqual(previous.label, "Previous file")
+        XCTAssertTrue(previous.isEnabled, "Previous file is off with other files to show")
+        XCTAssertGreaterThanOrEqual(previous.frame.width, 44, "Previous file is narrower than a tap target")
+        XCTAssertGreaterThanOrEqual(previous.frame.height, 44, "Previous file is shorter than a tap target")
+
+        previous.tap()
+        XCTAssertTrue(waitFor(position, label: "14 of 14"), "Previous file did not wrap to the last file")
+
+        previous.tap()
+        XCTAssertTrue(waitFor(position, label: "13 of 14"), "Previous file did not show the file before")
+
+        app.buttons["diff-next"].tap()
+        XCTAssertTrue(waitFor(position, label: "14 of 14"), "Next file did not show the file after")
+
+        app.buttons["diff-next"].tap()
+        XCTAssertTrue(waitFor(position, label: "1 of 14"), "Next file did not wrap to the first file")
+    }
+
     /// A fast flick that starts on the code scrolls the screen. A slow drag
     /// scrolled even while the sideways swipe held up every fast flick, and so
     /// did a drag at XCUI's `.fast`; the flick here runs at 5000 points a
@@ -109,7 +139,8 @@ final class DiffUITests: XCTestCase {
     }
 
     /// At the largest text, in German, where labels run longest, the buttons
-    /// follow the diff instead of being pinned over it, and every line wraps.
+    /// follow the diff instead of being pinned over it, each on its own line
+    /// with Previous file in words, and every line wraps.
     @MainActor
     func testFitsTheLargestTextInGerman() throws {
         let app = openFile(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
@@ -121,18 +152,104 @@ final class DiffUITests: XCTestCase {
         app.scroll(untilHittable: back, to: 0.1)
         XCTAssertTrue(back.isHittable, "the buttons after the diff were not reached")
         XCTAssertLessThanOrEqual(code.frame.maxY, back.frame.minY, "the buttons are not after the diff")
+
+        let previous = app.buttons["diff-previous"]
+        let next = app.buttons["diff-next"]
+        XCTAssertEqual(previous.label, "Vorherige Datei")
+        XCTAssertEqual(next.label, "Nächste Datei")
+        XCTAssertLessThanOrEqual(back.frame.maxY, previous.frame.minY, "Previous file is not on its own line under Back to verdicts")
+        XCTAssertLessThanOrEqual(previous.frame.maxY, next.frame.minY, "Next file is not on its own line under Previous file")
+        let scrollView = app.scrollViews.containing(.any, identifier: "diff-code").firstMatch
+        let part = app.scroll(next, intoAuditedPartOf: scrollView)
+        XCTAssertTrue(part.contains(next.frame), "the last button was not brought into the audited part")
         try app.auditAccessibility(skipping: .dynamicType, ignoringKnownIssues)
+    }
+
+    /// At the default text, in German, the pinned bar keeps its three buttons
+    /// side by side inside the window, Previous file a tap target wide and
+    /// Next file on one line: its height is the arrow-only button's, which a
+    /// second line would pass.
+    @MainActor
+    func testThePinnedBarFitsGermanAtTheDefaultText() throws {
+        let app = openFile(locale: "de")
+        assertPinnedBarSideBySide(in: app)
+        let previous = app.buttons["diff-previous"]
+        let next = app.buttons["diff-next"]
+        XCTAssertLessThanOrEqual(next.frame.height, previous.frame.height + 2, "Next file wraps onto a second line")
+        try app.auditAccessibility(ignoringKnownIssues)
+    }
+
+    /// At the largest text below the accessibility sizes, the last at which
+    /// the bar stays pinned, its three German buttons are still side by side
+    /// inside the window; the worded ones may take a second line there.
+    /// The file's place is measured at the default text first and must
+    /// draw taller here, which proves the launch took the size: a size name
+    /// UIKit does not know launches at the default text, and the first
+    /// draft of this test passed one (W2819 skill review).
+    @MainActor
+    func testThePinnedBarFitsGermanAtTheLargestPinnedText() throws {
+        let placeAtDefault = openFile(locale: "de").staticTexts["diff-position"]
+        XCTAssertTrue(placeAtDefault.waitForExistence(timeout: 10), "no file place at the default text")
+        let defaultHeight = placeAtDefault.frame.height
+
+        let app = openFile(locale: "de", textSize: "UICTContentSizeCategoryXXXL")
+        assertPinnedBarSideBySide(in: app)
+        let place = app.staticTexts["diff-position"]
+        XCTAssertTrue(place.waitForExistence(timeout: 10), "no file place at the larger text")
+        XCTAssertGreaterThan(
+            place.frame.height, defaultHeight,
+            "the file's place is \(place.frame.height) points tall, no taller than at the default text: the text size did not take"
+        )
+        try app.auditAccessibility(ignoringKnownIssues)
+    }
+
+    /// The pinned bar's three buttons read in German, sit side by side
+    /// inside the window without running under each other, and Previous
+    /// file, drawn as an arrow alone, is a tap target wide and tall.
+    @MainActor
+    private func assertPinnedBarSideBySide(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let window = app.windows.firstMatch.frame
+        let back = app.buttons["diff-back"]
+        let previous = app.buttons["diff-previous"]
+        let next = app.buttons["diff-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "no Next file button", file: file, line: line)
+        XCTAssertEqual(back.label, "Zurück zu den Urteilen", file: file, line: line)
+        XCTAssertEqual(previous.label, "Vorherige Datei", file: file, line: line)
+        XCTAssertEqual(next.label, "Nächste Datei", file: file, line: line)
+        // Side by side only from 375 points (`DiffBarLayout.sideBySideWidth`);
+        // the message keeps the measured width, which shows how near a
+        // narrow display is to stacking the bar.
+        let bar = app.anyElement("diff-bottom-bar")
+        XCTAssertGreaterThanOrEqual(
+            bar.frame.width, 375, "the pinned bar is \(Int(bar.frame.width)) points wide, narrower than a bar side by side",
+            file: file, line: line
+        )
+
+        XCTAssertEqual(
+            back.frame.midY, previous.frame.midY, accuracy: 2, "Back to verdicts and Previous file are not side by side",
+            file: file, line: line
+        )
+        XCTAssertEqual(
+            previous.frame.midY, next.frame.midY, accuracy: 2, "Previous file and Next file are not side by side",
+            file: file, line: line
+        )
+        XCTAssertGreaterThanOrEqual(back.frame.minX, window.minX, "Back to verdicts starts outside the window", file: file, line: line)
+        XCTAssertLessThanOrEqual(back.frame.maxX, previous.frame.minX, "Back to verdicts runs under Previous file", file: file, line: line)
+        XCTAssertLessThanOrEqual(previous.frame.maxX, next.frame.minX, "Previous file runs under Next file", file: file, line: line)
+        XCTAssertLessThanOrEqual(next.frame.maxX, window.maxX, "Next file ends outside the window", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(previous.frame.width, 44, "Previous file is narrower than a tap target", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(previous.frame.height, 44, "Previous file is shorter than a tap target", file: file, line: line)
     }
 
     /// The content under the bars, which iOS fades on purpose, and an
     /// iPad sidebar row, as the other screens' tests ignore them, the
-    /// title, which is the file's name, and the flagged pill, a diff line on
-    /// an iPad and the bar's buttons on iOS 26, whose contrast the audit
-    /// misjudges.
+    /// title, which is the file's name, and the flagged pill, a diff line
+    /// and the header's counts on an iPad and the bar's buttons on iOS 26,
+    /// whose contrast the audit misjudges.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isUnderBarsContrast || issue.isOnSidebarRow || issue.isFileNameTitle || issue.isOnFlaggedPill
-            || issue.isOnDiffLineOnIPad || issue.isOnReviewContrastMisjudgedOnIOS26
+            || issue.isOnDiffLineOnIPad || issue.isOnDiffCountsOnIPad || issue.isOnReviewContrastMisjudgedOnIOS26
     }
 
     /// Opens the flagged file on its own screen. An iPad shows a review's
@@ -141,12 +258,12 @@ final class DiffUITests: XCTestCase {
     /// lays it on its side with `-StrideStubNarrowLyingDown`, which lays the
     /// shell out compact there, and turns it back after.
     @MainActor
-    private func openFile(locale: String = "en", textSize: String? = nil) -> XCUIApplication {
+    private func openFile(locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
         let isPad = XCUIApplication().isPad
         if isPad {
             layOnItsSide()
         }
-        let app = launchIntoReview(locale: locale, textSize: textSize, arguments: isPad ? ["-StrideStubNarrowLyingDown"] : [])
+        let app = launchIntoReview(locale: locale, textSize: textSize, arguments: arguments + (isPad ? ["-StrideStubNarrowLyingDown"] : []))
         openFlaggedFile(app)
         return app
     }

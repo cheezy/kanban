@@ -145,8 +145,7 @@ final class BoardsUITests: XCTestCase {
     /// them, and the iPad's misjudged initials badge and label chip.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnCardMonoText || issue.isOnSidebarRow
-            || issue.isOnBoardsSmallTextOnIPad
+        issue.isKnownOnBoardsTab
     }
 
     @MainActor

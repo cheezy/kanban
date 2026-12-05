@@ -67,7 +67,9 @@ undo each other.
   server would refuse them.
 - **The Time zone list** (`TimeZonePicker`) lists every zone iOS knows by its
   city and its localized name, searched by either or by its identifier,
-  ignoring case and accents (`TimeZoneSearch`). Choosing one saves it.
+  ignoring case and accents (`TimeZoneSearch`). Choosing one saves it. The
+  search field shows the one word **Search**, which fits its single line at
+  every text size, and VoiceOver reads it as "Search time zones".
 - **A refused or failed save goes back.** The change is dropped, so its
   switch or time goes back to what the server holds, and a notice says why: a
   422 on the zone or a quiet-hours time names it, and anything else, a failed
@@ -90,7 +92,17 @@ While nothing can change, the rows are drawn with their text in `ink-3`
 
 ## Sign out of this device
 
-**Sign out of this device** asks first, then `DeviceSignOut` runs, in order:
+**Sign out of this device** asks first, in the system's action sheet, or at
+the accessibility text sizes in an alert (`SettingsModel.askToSignOut(inAlert:)`,
+`isConfirmingSignOutInAlert`): an iPad shows the action sheet as a popover
+256 points wide, where at the largest German text the message ran under the
+answer and the window's bottom edge cut the answer's second line, while an
+alert sits in the middle of the window, scrolls its message and keeps its
+answers whole. The action sheet hangs on the Sign out button
+(`SettingsDeviceSection`), so its popover comes from the button; on iOS 27.2
+a phone shows it as a popover from the button too, 240 points wide on the
+iPhone 18 Pro, with no Cancel button, and a tap outside it closes it. Then
+`DeviceSignOut` runs, in order:
 
 1. `PushRegistration.unregister()`, which clears the push token on the server
    while the device's token still works.

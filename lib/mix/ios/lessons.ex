@@ -272,6 +272,15 @@ defmodule Mix.Ios.Lessons do
         "A drag with no `withVelocity:` coasts to a different stop each run, so an audit hang (-56) " <>
           "comes and goes; drag with `withVelocity: .slow, thenHoldForDuration: 0.6`",
         "stride-ios-versions, Before you write (W2814)"
+      ),
+      rule(
+        "unknown-text-size",
+        ~r/UICTContentSizeCategory(?!(?:XS|S|M|L|XL|XXL|XXXL|Accessibility(?:M|L|XL|XXL|XXXL))\b)/,
+        [:ui_test],
+        "UIKit knows only the sizes XS, S, M, L, XL, XXL, XXXL and AccessibilityM to AccessibilityXXXL " <>
+          "after `UICTContentSizeCategory`; any other name launches the app at the default text, " <>
+          "so the test passes without the size it names",
+        "stride-ios-testing, Before you write (W2819)"
       )
     ]
   end

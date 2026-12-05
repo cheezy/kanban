@@ -29,7 +29,7 @@ final class StatusColumnsUITests: XCTestCase {
 
             XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 15), "the goal did not open beside the list")
             XCTAssertFalse(app.staticTexts["status-detail-empty"].exists, "the empty line stayed beside the goal")
-            XCTAssertTrue(element(app, "agent-row").exists, "the list went")
+            XCTAssertTrue(app.anyElement("agent-row").exists, "the list went")
             try app.auditAccessibility { self.ignoringKnownIssues($0) }
         }
     }
@@ -52,36 +52,32 @@ final class StatusColumnsUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), "Close did not close the task")
         XCTAssertTrue(app.staticTexts["goal-title"].isHittable, "the goal did not stay after Close")
-        XCTAssertTrue(element(app, "agent-row").exists, "the list went after Close")
+        XCTAssertTrue(app.anyElement("agent-row").exists, "the list went after Close")
     }
 
     /// Turning the iPad keeps the goal in the detail: lying down shows the
     /// sidebar beside the list, and upright again the goal is still there.
     @MainActor
     func testTurningTheIPadKeepsTheSelection() {
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .portrait
+        standUpright()
         let app = openGoal()
 
         XCUIDevice.shared.orientation = .landscapeLeft
         let now = app.tabControl("Now")
         XCTAssertTrue(now.wait(for: \.isHittable, toEqual: true, timeout: 10), "lying down hides the sidebar")
         XCTAssertTrue(app.staticTexts["goal-title"].exists, "the goal went when the iPad turned")
-        XCTAssertTrue(element(app, "agent-row").exists, "the list went when the iPad turned")
+        XCTAssertTrue(app.anyElement("agent-row").exists, "the list went when the iPad turned")
 
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 10), "the goal went when the iPad turned back")
-        XCTAssertTrue(element(app, "agent-row").exists, "the list went when the iPad turned back")
+        XCTAssertTrue(app.anyElement("agent-row").exists, "the list went when the iPad turned back")
     }
 
     /// An iPad already lying down when the Agents tab opens shows the
     /// sidebar beside the list and the goal, without a turn to set it.
     @MainActor
     func testLyingDownShowsAllThreeColumnsFromTheStart() {
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .landscapeLeft
+        layOnItsSide()
         let app = openGoal()
 
         XCTAssertTrue(app.tabControl("Now").wait(for: \.isHittable, toEqual: true, timeout: 10), "the sidebar is hidden lying down")
@@ -94,9 +90,7 @@ final class StatusColumnsUITests: XCTestCase {
     /// lies on its side, so turning it changes the width.
     @MainActor
     func testATaskSheetSurvivesTheTabBar() {
-        let orientation = XCUIDevice.shared.orientation
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = orientation }
-        XCUIDevice.shared.orientation = .portrait
+        standUpright()
         let app = openGoal(arguments: ["-StrideStubNarrowLyingDown"])
 
         let task = app.buttons.matching(NSPredicate(format: "identifier == 'goal-task' AND label BEGINSWITH %@", "D640")).firstMatch
@@ -117,27 +111,25 @@ final class StatusColumnsUITests: XCTestCase {
 
     // MARK: Helpers
 
-    /// Opens the stub's goal G88 in the detail, signed in, and waits for it.
+    /// Opens the stub's goal G88 in the detail, signed in, and waits for it
+    /// and for the list beside it.
     @MainActor
     private func openGoal(arguments: [String] = []) -> XCUIApplication {
-        let app = launchSignedIn(arguments: ["-StrideStubGoal", "open"] + arguments)
-        XCTAssertTrue(app.staticTexts["goal-title"].waitForExistence(timeout: 30), "the goal did not show")
-        XCTAssertTrue(element(app, "agent-row").waitForExistence(timeout: 15), "the list did not show beside the goal")
+        let app = openGoal("open", arguments: arguments)
+        XCTAssertTrue(app.anyElement("agent-row").waitForExistence(timeout: 15), "the list did not show beside the goal")
         return app
-    }
-
-    /// The first element of any kind marked `identifier`.
-    @MainActor
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any)[identifier].firstMatch
     }
 
     /// The sidebar rows, the switch's counts, the content under the bars and
     /// the status text iOS 26 misjudges, as `AgentsUITests` and
-    /// `GoalUITests` ignore them on the same two columns.
+    /// `GoalUITests` ignore them on the same two columns, and the iPad
+    /// sidebar's Settings row, which the audit's larger text pushes out of
+    /// its lazy list: `testAGoalOpensBesideTheList` failed its Dynamic Type
+    /// check once on the iOS 27.2 iPad (A16), 2026-12-04, after passing
+    /// there earlier the same day (W2819). Both audits here run at the
+    /// default text.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnSidebarRow
-            || issue.isOnStatusTextMisjudgedOnIOS26
+        issue.isKnownOnAgentsTab || issue.isOnSidebarSettingsPushedOut
     }
 }

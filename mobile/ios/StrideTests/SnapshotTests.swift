@@ -183,7 +183,7 @@ struct SnapshotTests {
 
     /// A part of a screen, such as a review screen's tile or a Settings
     /// row, in a phone's column, at the top left of the drawing.
-    private static func reviewPart(_ view: some View, textSize: UIContentSizeCategory) throws -> Drawing {
+    private static func reviewPart(_ view: some View, textSize: UIContentSizeCategory, height: Int = 1600) throws -> Drawing {
         let column = view
             .padding(16)
             .frame(width: 390)
@@ -192,7 +192,7 @@ struct SnapshotTests {
             // the part on every device, whatever its status bar's height.
             .ignoresSafeArea()
 
-        return try Drawing(of: column, textSize: textSize, width: 390, height: 1600)
+        return try Drawing(of: column, textSize: textSize, width: 390, height: height)
     }
 
     @Test("a verdict tile puts its name under its mark at the accessibility sizes")
@@ -323,6 +323,112 @@ struct SnapshotTests {
             )
         }
         _ = await sending.value
+    }
+
+    /// With one file there is nothing to page to: Previous file and Next
+    /// file draw off, with no more than a few edge pixels nearer ink than
+    /// ink-3, and Back to verdicts draws as it does beside files to page
+    /// through (W2819).
+    @Test("the file bar's paging buttons draw off when there is one file", arguments: [UIUserInterfaceStyle.light, .dark])
+    func fileBarPagingOff(style: UIUserInterfaceStyle) throws {
+        let paging = try Drawing(of: DiffBottomBar(canPage: true, back: {}, previous: {}, next: {}), in: style, height: 200)
+        let alone = try Drawing(of: DiffBottomBar(canPage: false, back: {}, previous: {}, next: {}), in: style, height: 200)
+        let ink3 = Int(Self.rgb(of: .ink3, in: style)[1])
+        let ink = Int(Self.rgb(of: .ink, in: style)[1])
+        // Past the halfway mark from ink-3 to ink: darker in light, lighter
+        // in dark. A few edge pixels may pass it where nothing is drawn in
+        // ink, since an iPad draws edges up to about 11 off an ink (W2970).
+        let halfway = (ink3 + ink) / 2
+        let isPastInk3: ([UInt8]) -> Bool = { pixel in
+            style == .dark ? Int(pixel[1]) > halfway : Int(pixel[1]) < halfway
+        }
+        let fewEdgePixels = 3
+        // The bar is 390 points wide, with 16-point margins and 8 between
+        // its buttons: Back to verdicts 16..<165, Previous file 173..<217 and
+        // Next file 225..<374. Each is read 8 points inside its sides.
+        let rows = 0..<200
+        let counts = [24..<157, 181..<209, 233..<366].map { columns in
+            (
+                paging: paging.count(where: isPastInk3, in: rows, columns: columns),
+                alone: alone.count(where: isPastInk3, in: rows, columns: columns)
+            )
+        }
+        let back = try #require(counts.first)
+        let previous = try #require(counts.dropFirst().first)
+        let next = try #require(counts.last)
+
+        #expect(back.paging >= 20, "Back to verdicts draws \(back.paging) pixels of ink")
+        #expect(back.alone == back.paging, "Back to verdicts changes with one file: \(back.alone) against \(back.paging)")
+        // The thin arrow alone drew 17 such pixels on the iPhone 18 Pro,
+        // one pixel to a point, and more on the iPad.
+        #expect(previous.paging >= 10, "Previous file's arrow draws \(previous.paging) pixels of ink")
+        #expect(previous.alone <= fewEdgePixels, "Previous file stays on with one file: \(previous.alone) pixels of ink")
+        // Next file is filled with ink while it can page.
+        #expect(next.paging >= 1000, "Next file draws \(next.paging) pixels of ink")
+        #expect(next.alone <= fewEdgePixels, "Next file stays on with one file: \(next.alone) pixels of ink")
+    }
+
+    /// In a window narrower than a phone, such as an iPad's 320-point one,
+    /// the pinned file bar stacks its three buttons, each on its own line,
+    /// so no word has to break: the bar is over twice as tall as side by
+    /// side (W2819).
+    @Test("the file bar stacks its buttons in a window narrower than a phone")
+    func fileBarStacksWhenNarrow() throws {
+        let bar = DiffBottomBar(canPage: true, back: {}, previous: {}, next: {})
+        let wide = try Drawing(of: bar, width: 390, height: 400)
+        let narrow = try Drawing(of: bar, width: 320, height: 400)
+        try #require(wide.firstDrawnRow >= 0 && narrow.firstDrawnRow >= 0)
+
+        let wideHeight = wide.lastDrawnRow - wide.firstDrawnRow
+        let narrowHeight = narrow.lastDrawnRow - narrow.firstDrawnRow
+        // Three 44-point buttons and two 8-point gaps against one button.
+        #expect(wideHeight < 100, "the bar is \(wideHeight) points tall at a phone's width")
+        #expect(narrowHeight >= wideHeight + 90, "the narrow bar is \(narrowHeight) points tall against \(wideHeight)")
+
+        // Stacked, Previous file shows its words beside its arrow: its line,
+        // the 44 points 8 above Next file's filled one, draws several times
+        // the ink the arrow alone draws in the bar side by side (columns
+        // 181..<209, as `fileBarPagingOff` reads them).
+        let ink3 = Int(Self.rgb(of: .ink3, in: .light)[1])
+        let ink = Int(Self.rgb(of: .ink, in: .light)[1])
+        let isPastInk3: ([UInt8]) -> Bool = { Int($0[1]) < (ink3 + ink) / 2 }
+        let arrow = wide.count(where: isPastInk3, in: 0..<400, columns: 181..<209)
+        let nextTop = try #require(narrow.rows(where: isPastInk3, atLeast: 100).first)
+        let words = narrow.count(where: isPastInk3, in: (nextTop - 52)..<(nextTop - 8), columns: 24..<296)
+        #expect(arrow >= 10, "Previous file's arrow draws \(arrow) pixels of ink side by side")
+        #expect(words >= arrow * 4, "stacked, Previous file draws \(words) pixels of ink against \(arrow) for its arrow alone")
+    }
+
+    /// At the narrowest bar that stays side by side and the largest text
+    /// below the accessibility sizes, the larger text takes and the three
+    /// buttons stay side by side, in English and in Spanish, whose words
+    /// are the widest. Whether each word fits its button, so that none
+    /// breaks in its middle, is not read from the drawing: a word broken a
+    /// letter short can leave the bar as tall. `DiffBarLayoutTests`
+    /// measures the words (W2819 skill review).
+    @Test("the file bar stays side by side at its narrowest at the largest pinned text")
+    func fileBarStaysSideBySideAtItsNarrowest() throws {
+        let bar = DiffBottomBar(canPage: true, back: {}, previous: {}, next: {})
+        let width = Int(DiffBarLayout.sideBySideWidth)
+        let english = try Drawing(of: bar, textSize: .extraExtraExtraLarge, width: width, height: 400)
+        let spanish = try Drawing(
+            of: bar.environment(\.locale, Locale(identifier: "es")),
+            textSize: .extraExtraExtraLarge,
+            width: width,
+            height: 400
+        )
+        let atDefault = try Drawing(of: bar, width: width, height: 400)
+        try #require(english.firstDrawnRow >= 0 && spanish.firstDrawnRow >= 0 && atDefault.firstDrawnRow >= 0)
+
+        let englishHeight = english.lastDrawnRow - english.firstDrawnRow
+        let spanishHeight = spanish.lastDrawnRow - spanish.firstDrawnRow
+        let defaultHeight = atDefault.lastDrawnRow - atDefault.firstDrawnRow
+        // The larger text took and wrapped: two lines stand taller than the
+        // default text's one, and the three buttons are still side by side.
+        #expect(englishHeight > defaultHeight + 10, "the bar is \(englishHeight) points tall at xxxLarge against \(defaultHeight)")
+        #expect(englishHeight < 100, "the bar is \(englishHeight) points tall at \(width) points wide: it stacked")
+        #expect(spanishHeight > defaultHeight + 10, "the Spanish bar is \(spanishHeight) points tall at xxxLarge against \(defaultHeight)")
+        #expect(spanishHeight < 100, "the Spanish bar is \(spanishHeight) points tall at \(width) points wide: it stacked")
     }
 
     /// Orange or orange ink, which only a switch's track or a mode's check
@@ -745,10 +851,15 @@ struct SnapshotTests {
             .environment(\.locale, Locale(identifier: "de"))
         }
 
-        let long = try Self.reviewPart(choices(zone: "Nordamerikanische Ostküstenzeit"), textSize: .accessibilityExtraExtraExtraLarge)
-        let short = try Self.reviewPart(choices(zone: "UTC"), textSize: .accessibilityExtraExtraExtraLarge)
+        // Drawn 2700 points tall: in 1600 the group did not fit on an iPad,
+        // which squeezed its rows over each other, so the lines read wrongly
+        // (2 against 2 on the iOS 27.2 iPad (A16), W2819).
+        let long = try Self.reviewPart(choices(zone: "Nordamerikanische Ostküstenzeit"), textSize: .accessibilityExtraExtraExtraLarge, height: 2700)
+        let short = try Self.reviewPart(choices(zone: "UTC"), textSize: .accessibilityExtraExtraExtraLarge, height: 2700)
 
-        #expect(try Self.hyphenatedLines(in: long) > Self.hyphenatedLines(in: short))
+        let longCount = try Self.hyphenatedLines(in: long)
+        let shortCount = try Self.hyphenatedLines(in: short)
+        #expect(longCount > shortCount, "the long zone leaves \(longCount) lines ending in a hyphen against \(shortCount)")
     }
 
     @Test("the Settings quiet hours line breaks a German zone with a hyphen")
@@ -772,7 +883,9 @@ struct SnapshotTests {
         let long = try Self.reviewPart(row(zone: "Nordamerikanische Ostküstenzeit"), textSize: .accessibilityExtraExtraExtraLarge)
         let short = try Self.reviewPart(row(zone: "UTC"), textSize: .accessibilityExtraExtraExtraLarge)
 
-        #expect(try Self.hyphenatedLines(in: long) > Self.hyphenatedLines(in: short))
+        let longCount = try Self.hyphenatedLines(in: long)
+        let shortCount = try Self.hyphenatedLines(in: short)
+        #expect(longCount > shortCount, "the long zone leaves \(longCount) lines ending in a hyphen against \(shortCount)")
     }
 
     /// How many lines of ink-3 or darker text end in a hyphen, leaving out

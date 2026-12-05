@@ -43,7 +43,10 @@ struct SettingsView: View {
                     signOutLabel: model.signOutLabel,
                     canSignOut: model.canSignOut,
                     devicesURL: model.devicesURL,
-                    askToSignOut: model.askToSignOut
+                    askToSignOut: { model.askToSignOut(inAlert: typeSize.isAccessibilitySize) },
+                    isConfirmingSignOut: $model.isConfirmingSignOut,
+                    isConfirmingSignOutInAlert: $model.isConfirmingSignOutInAlert,
+                    signOut: { Task { await model.signOut() } }
                 )
                 Text(.settingsFollowsIos)
                     .textStyle(.footnote)
@@ -60,20 +63,6 @@ struct SettingsView: View {
         .background(ColorToken.bg.color)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(model.isSigningOut)
-        .confirmationDialog(
-            Text(.settingsSignOutTitle),
-            isPresented: $model.isConfirmingSignOut,
-            titleVisibility: .visible
-        ) {
-            Button(role: .destructive) {
-                Task { await model.signOut() }
-            } label: {
-                Text(.settingsSignOutConfirm)
-            }
-            Button(role: .cancel) {} label: { Text(.settingsCancel) }
-        } message: {
-            Text(.settingsSignOutMessage)
-        }
         .sheet(isPresented: $model.isPickingZone) {
             TimeZonePicker(selected: model.values?.timeZone, search: TimeZoneSearch(), choose: model.setZone)
         }

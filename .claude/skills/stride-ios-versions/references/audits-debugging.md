@@ -56,3 +56,13 @@ How to see which element an audit failed and run UI tests so the result can be t
   `ReviewWorkspaceView.body` and `FlowLayout`, a width read with
   `onGeometryChange` feeding the layout it measured (see `stride-ios`'s
   working-a-task reference). Stop the run and boot the simulator again after.
+- `mix ios.test` runs the UI tests on parallel simulator clones, and for
+  those tests `mobile/ios/build/ios.test.log` ends with the totals and no
+  failure text. W2819's first audited run failed 3 of 25 tests and the log
+  named none of their assertions. The xcresult has them: take the newest
+  bundle under `~/Library/Developer/Xcode/DerivedData/Stride-*/Logs/Test`,
+  then `xcrun xcresulttool get test-results summary --path <bundle>` for the
+  failure messages, `... tests` for each test's id, `... activities
+  --test-id <id>` for its steps, and `xcrun xcresulttool export attachments
+  --path <bundle> --output-path <scratch dir> --only-failures` for the
+  screenshots and the audit's issue texts (W2819).

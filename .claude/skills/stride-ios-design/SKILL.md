@@ -71,6 +71,10 @@ stories behind each line.
 - Keep the deliberate contrast departures: avatar soft and ink pairs, diff line numbers in `ink-3`, the `st-blocked` bar segment
 - Draw the toast's Next action in `surface`, semibold and underlined, on `ink` (W2799)
 - Give every text field `.inputChrome()`, with its `line-input` border (W2814)
+- Keep a text field's placeholder to a word or two, and name the field in full with `.accessibilityLabel`: a placeholder never wraps, and "Search time zones" was cut short at the accessibility sizes (`TimeZonePicker`, W2819)
+- Measure a pinned bar's words against the narrowest window the app can have, an iPad's 320 points, not only a phone: a third button took 52 points from the file bar's two worded ones, and "veredictos" and "Siguiente" no longer fit there above the default text, so the bar stacks below 375 points (`DiffBarLayout`, W2819 review); at exactly 375 points "Siguiente" fits beside Next file's chevron by under 2 points at xxxLarge, so measure any longer word or added button at that width before it ships
+- Ask a question whose answer must stay whole in an `alert` at the accessibility sizes, from a second model flag, and keep the `confirmationDialog` for the other sizes, hung on the button that asks (`SettingsDeviceSection`): an iPad shows the dialog as a popover 256 points wide, and at the largest German text the sign-out answer's second line ran past the window's bottom edge (`SettingsModel.isConfirmingSignOutInAlert`, W2819)
+- Give an action a swipe does a button as well: the file screen pages with Previous file and Next file as well as a swipe (`DiffBottomBar`, W2819)
 - Set `CountSegmentBar`'s `stacksFrom` so no chip label clips at large sizes; a stacked label wraps instead of shrinking (W2803, W2810)
 
 **Screens and states**

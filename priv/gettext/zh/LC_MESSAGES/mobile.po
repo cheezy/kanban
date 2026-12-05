@@ -2452,3 +2452,9 @@ msgstr "下一个和上一个审核"
 msgctxt "review_shortcut_previous"
 msgid "Previous review"
 msgstr "上一个审核"
+
+#: lib/kanban/mobile/strings/settings_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "settings_time_zone_search_prompt"
+msgid "Search"
+msgstr "搜索"

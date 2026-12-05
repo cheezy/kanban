@@ -26,13 +26,17 @@ struct TimeZonePicker: View {
                 .foregroundStyle(ColorToken.ink.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("zone-title")
-            TextField(text: $query) { Text(.settingsTimeZoneSearch) }
+            // The field shows the one word and is named in full for
+            // VoiceOver: a field's placeholder stays on one line, and "Search
+            // time zones" was cut short at the accessibility sizes (W2819).
+            TextField(text: $query) { Text(.settingsTimeZoneSearchPrompt) }
                 .textStyle(.body)
                 .foregroundStyle(ColorToken.ink.color)
                 .autocorrectionDisabled()
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .inputChrome()
+                .accessibilityLabel(Text(.settingsTimeZoneSearch))
                 .accessibilityIdentifier("zone-search")
 
             ScrollView {

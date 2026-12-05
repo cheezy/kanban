@@ -448,6 +448,7 @@
     "settings_time_zone": "Fuso horário",
     "settings_time_zone_none": "Nenhum fuso horário corresponde a “{query}”",
     "settings_time_zone_search": "Pesquisar fusos horários",
+    "settings_time_zone_search_prompt": "Pesquisar",
     "settings_updates": "Atualizações",
     "settings_zone_unknown": "O Stride não conhece esse fuso horário, então ele não foi salvo.",
     "shell_close": "Fechar",

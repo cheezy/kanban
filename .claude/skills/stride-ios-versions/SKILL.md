@@ -56,6 +56,8 @@ the checklist; the stories behind each line are in the reference files below.
 - Run a new UI audit with `--audits` on the 26.4 simulators in both appearances, and on the iPad, before completing (W2790, W2793, W2796).
 - Read the failed element's screenshot or `AUDIT-ISSUE` line, then ignore only that element by an identifier on its container; a darker ink does not fix a misjudged thin glyph (W2793, W2794, W2797).
 - After adding an audit filter, rerun the whole suite on every simulator: it can uncover the next misjudged element (W2797).
+- Run a test at a text size no other test of that screen uses on the iPad as well as the iPhone, with `--audits`: the file screen at xxxLarge passed on the iPhone 18 Pro and the iPhone Duo, and the iPad's audit failed the header's "−1" count from a crop there (`isOnDiffCountsOnIPad`, W2819).
+- Excuse a short count inside a row that is one element by its place in the row, on the device whose run failed it: the iPad failed the review file row's lone "−4" at the default text in light, and `isOnReviewFileCountOnIPad` takes only an element in the row's trailing half no wider than a count (W2819).
 - Read the issue's frame against the screen by hand before filtering anything (W2801).
 - Give an element with no identifier (`id=-`) one first, on the `Text` itself (2026-11-29).
 - Draw a decorative marker as a shape, never a lone `Text("•")` (W2802).
@@ -89,6 +91,16 @@ the checklist; the stories behind each line are in the reference files below.
 - Write `XCUIScreen.main.screenshot()` and the issues to the scratchpad before an audit to see what it saw (W2804).
 - Audit a sheet before tapping its field, and never focus a sheet's field when it opens (W2800, W2803).
 - Never hide from VoiceOver a control's label drawn beside or above it: the audit reports "potentially inaccessible text" with no element at some scroll stops. Make the whole row a switch with `.accessibilityRepresentation` (`SettingsSwitchRow`); for a `DatePicker` leave the drawn label visible (`SettingsTimeRow`), since its representation keeps a frame of its own, and give the picker under it an `EmptyView` label, as the system's picker beside its name already has, or VoiceOver reads the name twice (W2974); for a text field leave the drawn label visible and keep the field's own label too, since `.accessibilityLabeledPair` names nothing on iOS and XCUI showed the field unnamed without it (`CaptureView`, W2974); prove either with a stop-by-stop sweep (W2972).
+- Audit a system `confirmationDialog` or `alert` with `skipping: .dynamicType`: the system draws it, and the audit fails its title as a `UILabel` whose font size cannot change (the sign-out question, in its action sheet and in its alert on the iPhone 18 Pro, W2819).
+- Keep a `TextField`'s placeholder to a word or two and name the field in full with `.accessibilityLabel`: a placeholder never wraps, and the audit failed "Search time zones" as text that may clip at larger sizes, at the default size in English (`TimeZonePicker`, W2819).
+- Match a text drawn in the upper-case `label` style without case (`label ==[c] %@`): XCUI reads the drawn capitals, so `staticTexts["Ihre Antwort"]` did not exist while "IHRE ANTWORT" did (W2819).
+- While a system `confirmationDialog` shows, also ignore the "potentially inaccessible text" issue with no element (`isBehindSystemDialog`): its glass shows the screen behind it blurred, and in dark on a phone the audit took that blur for text (W2819).
+- Expect an iPad to show a `confirmationDialog` as a popover 256 points wide beside its button: at the largest German text the sign-out question's message ran under its answer and the window's bottom edge cut the answer, so assert the window contains the answer's frame, and ask in an `alert` at the accessibility sizes (W2819).
+- After an alert's Cancel, wait for the sheet under it (`waitForExistence`) before asserting on it: its elements come back into reach a moment after the alert's buttons go (W2819).
+- After an action that closes a sheet, wait for the sheet's element to go (`waitForNonExistence`), never assert `exists` is false at once: with the animations on, as an audited run has them, an iPad shows Sign in behind the form sheet while the sheet still slides away, and `testSignOutAsksFirst` failed "Settings stayed after Sign out" twice (W2819).
+- On a phone, scroll to a sheet's button again after an alert over the sheet closes: the sheet came back at its top, and Sign out was below the window (W2819).
+- Pass `isOnSidebarSettingsPushedOut` in a default-text audit beside the iPad sidebar only where an iPad run fails without it: `TaskUITests` and `GoalUITests` lacked it and failed seven tests on the iPad's Settings row, while `TargetUITests`, `AgentsUITests` and `GoalsUITests` passed all their audits there without it. The judgement comes and goes: `StatusColumnsUITests` passed without it in one iPad run and failed `testAGoalOpensBesideTheList` on the Settings row in the next, so it passes the excuse too; when a suite beside the sidebar fails on that row once, add the excuse to its default-text audits rather than rerun (iOS 27.2 iPad (A16), 2026-12-04, W2819).
+- Type a short value in a test that audits a one-line field after typing: once the keyboard is away the field shows only the start of a longer value, with an ellipsis, and the clipped-text check fails it, as it would any one-line field (New task's title at the largest text, W2819).
 - Expect a Boards column chip's and a Goals filter's medium-weight Geist label to be failed as clipped on any device, and their filters apply on every iOS; the Now filter's label is failed only before iOS 26 and on the iPhone Duo's outer display, and its filter applies only there (W2797, W2803, W2810, W2972).
 
 **Finding what failed**
@@ -99,6 +111,7 @@ the checklist; the stories behind each line are in the reference files below.
 - Write a scratch test's dumped issues to a scratchpad file; `print` does not reach the log (W2790, W2793).
 - Dump the issues' identifiers in a scratch copy before writing an ignore, rather than guessing from the screenshot (W2793).
 - Search this skill before trying a fix it may already rule out (W2797).
+- After a run whose UI tests ran on simulator clones, read each failure from the xcresult, not `mobile/ios/build/ios.test.log`, which holds no failure text for them: `xcrun xcresulttool get test-results summary --path <bundle>`, then `tests`, `activities --test-id <id>` and `export attachments --only-failures`, on the newest bundle under DerivedData's `Logs/Test` (W2819).
 
 **Tabs, sidebar and split view**
 - Draw the sidebar's selection yourself: plain button rows, `stride-orange-ink` on `stride-orange-soft`, and the `.isSelected` trait (W2790).
