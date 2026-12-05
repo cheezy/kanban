@@ -356,9 +356,32 @@ defmodule Kanban.Notifications.EventsTest do
       assert n.board_id == ctx.board.id
       assert n.task_id == task.id
       assert n.actor_name == "Ada Owner"
-      assert n.dedupe_key == "task_reviewed:#{task.id}:#{DateTime.to_unix(task.reviewed_at)}"
+
+      assert n.dedupe_key ==
+               "task_reviewed:#{task.id}:#{DateTime.to_unix(task.reviewed_at)}:approved"
+
       assert is_nil(n.body)
       assert_enqueued(worker: EmailWorker, args: %{notification_id: n.id})
+    end
+
+    test "two outcomes in the same second are two notifications; a repeat is one", ctx do
+      changes =
+        reviewed(ctx, %{
+          completed_by_id: ctx.editor.id,
+          review_status: :changes_requested,
+          review_notes: "Add a test"
+        })
+
+      approved = reviewed(ctx, %{completed_by_id: ctx.editor.id})
+      assert changes.reviewed_at == approved.reviewed_at
+
+      assert :ok = Events.task_reviewed(changes, ctx.owner)
+      assert :ok = Events.task_reviewed(approved, ctx.owner)
+      assert :ok = Events.task_reviewed(approved, ctx.owner)
+
+      assert [first, second] = :task_reviewed |> rows() |> Enum.sort_by(& &1.id)
+      assert first.metadata == %{"outcome" => "changes_requested"}
+      assert second.metadata == %{"outcome" => "approved"}
     end
 
     test "falls back to the assignee when there is no completer", ctx do

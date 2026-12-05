@@ -289,6 +289,19 @@ defmodule Kanban.Mobile.StringsTest do
                %{"one" => "{count} Ziel", "other" => "{count} Ziele"}
     end
 
+    # French typography uses the typographic apostrophe (U+2019), and one
+    # screen must not show the character two ways.
+    test "the French strings never use the straight apostrophe" do
+      %{"strings" => strings, "plurals" => plurals} = Strings.build!(@gettext)["fr"]
+
+      texts =
+        Map.to_list(strings) ++
+          for {key, forms} <- plurals, text <- Map.values(forms), do: {key, text}
+
+      assert [] == for({key, text} <- texts, String.contains?(text, "'"), do: key)
+      assert Enum.any?(texts, fn {_key, text} -> String.contains?(text, "\u2019") end)
+    end
+
     test "the locale list matches priv/gettext and the Gettext backend" do
       dirs =
         @gettext
@@ -474,7 +487,59 @@ defmodule Kanban.Mobile.StringsTest do
         {fn d ->
            write_pot!(d, entry("hello", "Hello"))
            write_po!(d, "de", hello, nil)
-         end, ~r/de Plural-Forms header is missing/}
+         end, ~r/de Plural-Forms header is missing/},
+        # A mobile.po whose msgid is out of step with the template: one that
+        # lost a placeholder, one only reworded, and one of the other kind.
+        {fn d ->
+           domain!(
+             d,
+             entry("file_in", "%{name} in %{folder}"),
+             entry("file_in", "%{name}", "%{name}")
+           )
+         end, ~r/de file_in does not have mobile\.pot's msgid; run MIX_ENV=test mix gettext/},
+        {fn d ->
+           domain!(
+             d,
+             entry("file_in", "%{name} in %{folder}"),
+             entry("file_in", "%{name} inside %{folder}", "%{name} in %{folder}")
+           )
+         end, ~r/de file_in does not have mobile\.pot's msgid/},
+        {fn d ->
+           domain!(
+             d,
+             plural("tasks", "One task", "%{count} tasks", ["", ""]),
+             entry("tasks", "One task", "Eine Aufgabe")
+           )
+         end, ~r/de tasks does not have mobile\.pot's msgid/},
+        {fn d ->
+           domain!(
+             d,
+             entry("tasks", "One task"),
+             plural("tasks", "One task", "%{count} tasks", ["Eine Aufgabe", "%{count} Aufgaben"])
+           )
+         end, ~r/de tasks does not have mobile\.pot's msgid/},
+        {fn d ->
+           domain!(
+             d,
+             plural("progress", "One task", "%{done} of %{count} tasks", ["", ""]),
+             plural("progress", "One task", "%{count} tasks", ["Eine", "%{count} Aufgaben"])
+           )
+         end, ~r/de progress does not have mobile\.pot's msgid/},
+        # A plural the apps could not vary: nothing in it is the count.
+        {fn d ->
+           domain!(
+             d,
+             plural("no_count", "task", "tasks", ["", ""]),
+             plural("no_count", "task", "tasks", ["Aufgabe", "Aufgaben"])
+           )
+         end, ~r/de no_count is a plural without a %\{count\} placeholder/},
+        {fn d ->
+           domain!(
+             d,
+             plural("no_count", "%{n} task", "%{n} tasks", ["", ""]),
+             plural("no_count", "%{n} task", "%{n} tasks", ["%{n} Aufgabe", "%{n} Aufgaben"])
+           )
+         end, ~r/de no_count is a plural without a %\{count\} placeholder/}
       ]
 
       cases
@@ -520,10 +585,10 @@ defmodule Kanban.Mobile.StringsTest do
       two = plural("tasks", "One task", "%{count} tasks", ["Eine Aufgabe", "%{count} Aufgaben"])
       one = plural("tasks", "One task", "%{count} tasks", ["%{count} 件のタスク"])
 
-      for locale <- ~w(de en es fr pt), do: write_po!(dir, locale, two)
+      for locale <- ~w(de en es), do: write_po!(dir, locale, two)
       for locale <- ~w(ja zh), do: write_po!(dir, locale, one)
 
-      for locale <- ~w(de en es fr pt) do
+      for locale <- ~w(de en es) do
         assert Strings.parse!(dir, locale)["plurals"] == %{
                  "tasks" => %{"one" => "Eine Aufgabe", "other" => "{count} Aufgaben"}
                }
@@ -536,6 +601,42 @@ defmodule Kanban.Mobile.StringsTest do
       end
 
       assert Strings.parse!(dir, "de")["strings"] == %{}
+    end
+  end
+
+  describe "a one form without its count" do
+    # The apps choose a form by the CLDR rules, which give fr and pt `one`
+    # for zero as well as one, so "Une tâche" would be shown for no task.
+    @tag :tmp_dir
+    test "fails in fr and pt, whatever their Plural-Forms header says", %{tmp_dir: dir} do
+      write_pot!(dir, plural("tasks", "One task", "%{count} tasks", ["", ""]))
+      dropped = plural("tasks", "One task", "%{count} tasks", ["Une tâche", "%{count} tâches"])
+      kept = plural("tasks", "One task", "%{count} tasks", ["%{count} tâche", "%{count} tâches"])
+
+      for locale <- ~w(fr pt) do
+        write_po!(dir, locale, dropped)
+
+        assert_raise ArgumentError,
+                     ~r/mobile\.strings: #{locale} tasks drops placeholders: count/,
+                     fn ->
+                       Strings.parse!(dir, locale)
+                     end
+
+        write_po!(dir, locale, kept)
+
+        assert Strings.parse!(dir, locale)["plurals"]["tasks"] ==
+                 %{"one" => "{count} tâche", "other" => "{count} tâches"}
+      end
+    end
+
+    @tag :tmp_dir
+    test "an other form never drops it", %{tmp_dir: dir} do
+      write_pot!(dir, plural("tasks", "One task", "%{count} tasks", ["", ""]))
+      write_po!(dir, "en", plural("tasks", "One task", "%{count} tasks", ["One task", "Tasks"]))
+
+      assert_raise ArgumentError, ~r/en tasks drops placeholders: count/, fn ->
+        Strings.parse!(dir, "en")
+      end
     end
   end
 

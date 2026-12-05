@@ -257,7 +257,10 @@ approve
   not issued to this device for this review, the task fields the review
   screen shows, the description or a section verdict's status changed since,
   or the signature does not verify),
-  `expired` or `reused`; request a new challenge for any of them.
+  `expired` or `reused`; request a new challenge for any of them. A
+  challenge is kept for a day after its 2 minutes ran out, so a nonce
+  presented within that day is told `expired` or `reused`; after that it is
+  deleted and the same nonce reads `invalid`, as one never issued.
   Each refusal writes an `approval_signature_rejected` audit event with the
   reason, never the nonce or the signature:
 
@@ -278,12 +281,15 @@ approve
   approve and [request changes](me_review_request_changes.md) requests,
   together, in a minute. Each approval takes two, so a device can approve ten
   reviews a minute. The limit is per device: another
-  device of the same person is not affected.
+  device of the same person is not affected. One request is answered past
+  the limit: the retry of an approval that landed, sent with the same
+  `Idempotency-Key`, gets that approval's `200` and body, so a lost answer
+  is never turned into an error.
 
 ## Telemetry and retention
 
 A phone refused by the guard emits `[:kanban, :review, :phone_approval_refused]`,
 and a refused signature emits `[:kanban, :review, :approval_signature_rejected]`
-([telemetry](../telemetry.md#app-approval-events)). Expired challenges, used or
-not, are deleted daily at 03:53 UTC. Stored `Idempotency-Key` results expire
+([telemetry](../telemetry.md#app-approval-events)). Challenges that expired more than a
+day ago, used or not, are deleted daily at 03:53 UTC. Stored `Idempotency-Key` results expire
 after 24 hours and are deleted hourly.

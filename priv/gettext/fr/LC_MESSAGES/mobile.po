@@ -27,7 +27,7 @@ msgstr "Bloqué"
 #, elixir-autogen, elixir-format
 msgctxt "target_risk_slip"
 msgid "Finishing at the current pace would land %{estimate}, after the %{target_date} target. Reduce remaining work or move the target date."
-msgstr "Au rythme actuel, l'achèvement tomberait le %{estimate}, après la date cible du %{target_date}. Réduisez le travail restant ou déplacez la date cible."
+msgstr "Au rythme actuel, l’achèvement tomberait le %{estimate}, après la date cible du %{target_date}. Réduisez le travail restant ou déplacez la date cible."
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
@@ -103,13 +103,13 @@ msgstr[1] "Cibles · %{count} à risque"
 #, elixir-autogen, elixir-format
 msgctxt "update_required_action"
 msgid "Open the App Store"
-msgstr "Ouvrir l'App Store"
+msgstr "Ouvrir l’App Store"
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "update_required_message"
 msgid "This version of Stride is no longer supported. Update the app to continue."
-msgstr "Cette version de Stride n'est plus prise en charge. Mettez l'app à jour pour continuer."
+msgstr "Cette version de Stride n’est plus prise en charge. Mettez l’app à jour pour continuer."
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
@@ -619,7 +619,7 @@ msgstr "%{waiting} · %{held_up}"
 #, elixir-autogen, elixir-format
 msgctxt "now_action_failed"
 msgid "That did not go through. Try again."
-msgstr "Cela n'a pas abouti. Réessayez."
+msgstr "Cela n’a pas abouti. Réessayez."
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
@@ -643,7 +643,7 @@ msgstr "Chargement de la tentative"
 #, elixir-autogen, elixir-format
 msgctxt "now_attempt_no_output"
 msgid "The hook's output is not shown on the phone. It can hold secrets or internal paths."
-msgstr "La sortie du hook n'est pas affichée sur le téléphone. Elle peut contenir des secrets ou des chemins internes."
+msgstr "La sortie du hook n’est pas affichée sur le téléphone. Elle peut contenir des secrets ou des chemins internes."
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
@@ -655,7 +655,7 @@ msgstr "Non signalé"
 #, elixir-autogen, elixir-format
 msgctxt "now_attempt_title"
 msgid "Last after_goal attempt"
-msgstr "Dernière tentative d'after_goal"
+msgstr "Dernière tentative d’after_goal"
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
@@ -703,7 +703,7 @@ msgstr "Réponse envoyée"
 #, elixir-autogen, elixir-format
 msgctxt "now_reply_too_long"
 msgid "A reply can be up to 10,000 characters."
-msgstr "Une réponse peut contenir jusqu'à 10 000 caractères."
+msgstr "Une réponse peut contenir jusqu’à 10 000 caractères."
 
 #: lib/kanban/mobile/strings/msgids.ex
 #, elixir-autogen, elixir-format
@@ -1229,7 +1229,7 @@ msgstr "Modifications demandées. %{identifier} attend que l’agent reprenne le
 #, elixir-autogen, elixir-format
 msgctxt "review_changes_too_long"
 msgid "A note can be up to 10,000 characters."
-msgstr "Une note peut contenir jusqu'à 10 000 caractères."
+msgstr "Une note peut contenir jusqu’à 10 000 caractères."
 
 #: lib/kanban/mobile/strings/review_msgids.ex
 #, elixir-autogen, elixir-format
@@ -1267,7 +1267,7 @@ msgstr "Commentaires"
 #, elixir-autogen, elixir-format
 msgctxt "task_criteria"
 msgid "Acceptance criteria"
-msgstr "Critères d'Acceptation"
+msgstr "Critères d’Acceptation"
 
 #: lib/kanban/mobile/strings/task_msgids.ex
 #, elixir-autogen, elixir-format
@@ -1747,7 +1747,7 @@ msgstr "Dernière activité %{time}"
 #, elixir-autogen, elixir-format
 msgctxt "agent_no_activity"
 msgid "No activity yet"
-msgstr "Aucune activité pour l'instant"
+msgstr "Aucune activité pour l’instant"
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
@@ -1773,7 +1773,7 @@ msgstr[1] "%{busy} sur %{count} occupés"
 #, elixir-autogen, elixir-format
 msgctxt "agents_empty"
 msgid "No agents yet. An agent shows here once it claims a task on one of your boards."
-msgstr "Aucun agent pour l'instant. Un agent apparaît ici dès qu'il prend une tâche sur l'un de vos tableaux."
+msgstr "Aucun agent pour l’instant. Un agent apparaît ici dès qu’il prend une tâche sur l’un de vos tableaux."
 
 #: lib/kanban/mobile/strings/agents_msgids.ex
 #, elixir-autogen, elixir-format
@@ -1833,13 +1833,13 @@ msgstr "Échéance le %{date} · est. %{estimate}"
 #, elixir-autogen, elixir-format
 msgctxt "targets_empty"
 msgid "No targets yet. A target shows here once you or a teammate sets one on the web."
-msgstr "Aucune cible pour l'instant. Une cible s'affiche ici dès que vous ou un membre de votre équipe en fixez une sur le web."
+msgstr "Aucune cible pour l’instant. Une cible s’affiche ici dès que vous ou un membre de votre équipe en fixez une sur le web."
 
 #: lib/kanban/mobile/strings/targets_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "targets_footer"
 msgid "Status as the web shows it, in your time zone. Pull down to refresh."
-msgstr "Statut tel que le web l'affiche, dans votre fuseau horaire. Tirez vers le bas pour actualiser."
+msgstr "Statut tel que le web l’affiche, dans votre fuseau horaire. Tirez vers le bas pour actualiser."
 
 #: lib/kanban/mobile/strings/targets_msgids.ex
 #, elixir-autogen, elixir-format
@@ -1887,13 +1887,13 @@ msgstr "Chargement de la cible"
 #, elixir-autogen, elixir-format
 msgctxt "target_no_goals"
 msgid "No goals in this target yet."
-msgstr "Aucun objectif dans cette cible pour l'instant."
+msgstr "Aucun objectif dans cette cible pour l’instant."
 
 #: lib/kanban/mobile/strings/target_screen_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "target_not_found"
 msgid "This target can't be opened. It is gone, or you can no longer see it."
-msgstr "Impossible d'ouvrir cette cible. Elle n'existe plus, ou vous ne pouvez plus la voir."
+msgstr "Impossible d’ouvrir cette cible. Elle n’existe plus, ou vous ne pouvez plus la voir."
 
 #: lib/kanban/mobile/strings/target_screen_msgids.ex
 #, elixir-autogen, elixir-format
@@ -1923,13 +1923,13 @@ msgstr "Travail fait"
 #, elixir-autogen, elixir-format
 msgctxt "goal_gone"
 msgid "This goal is gone, or you can no longer see it."
-msgstr "Cet objectif n'existe plus, ou vous ne pouvez plus le voir."
+msgstr "Cet objectif n’existe plus, ou vous ne pouvez plus le voir."
 
 #: lib/kanban/mobile/strings/goal_screen_msgids.ex
 #, elixir-autogen, elixir-format
 msgctxt "goal_loading"
 msgid "Loading the goal"
-msgstr "Chargement de l'objectif"
+msgstr "Chargement de l’objectif"
 
 #: lib/kanban/mobile/strings/goal_screen_msgids.ex
 #, elixir-autogen, elixir-format
@@ -2255,7 +2255,7 @@ msgstr "Cette modification n’a pas été enregistrée. Vérifiez votre connexi
 #, elixir-autogen, elixir-format
 msgctxt "settings_notify_me"
 msgid "Notify me"
-msgstr "M'avertir pour"
+msgstr "M’avertir pour"
 
 #: lib/kanban/mobile/strings/settings_msgids.ex
 #, elixir-autogen, elixir-format

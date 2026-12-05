@@ -673,25 +673,31 @@ defmodule Kanban.Reviews.ApprovalTest do
   end
 
   describe "purge_challenges/2 and ApprovalChallengePurgeWorker" do
-    test "deletes expired challenges, used or not, and keeps live ones", ctx do
+    test "deletes challenges that expired over a day ago, used or not, and keeps the rest",
+         ctx do
       task = pending_task!(ctx.review)
       now = DateTime.utc_now() |> DateTime.truncate(:second)
+      day = Approval.purge_after_seconds()
+      assert day == 86_400
 
-      expired = challenge!(ctx, task, DateTime.add(now, -300, :second))
-      used = challenge!(ctx, task, DateTime.add(now, -200, :second))
+      old = challenge!(ctx, task, DateTime.add(now, -day - 300, :second))
+      used = challenge!(ctx, task, DateTime.add(now, -day - 200, :second))
 
       ApprovalChallenge
       |> where([c], c.id == ^used.id)
       |> Repo.update_all(set: [used_at: now])
 
+      # Expired, but within the day: kept, so a late retry still reads expired.
+      expired = challenge!(ctx, task, DateTime.add(now, -300, :second))
       live = challenge!(ctx, task, now)
+      kept = Enum.sort([expired.id, live.id])
 
       assert Approval.purge_challenges(now, 1) == 2
-      assert challenge_ids() == [live.id]
-      refute Repo.get(ApprovalChallenge, expired.id)
+      assert Enum.sort(challenge_ids()) == kept
+      refute Repo.get(ApprovalChallenge, old.id)
 
       assert :ok = perform_job(ApprovalChallengePurgeWorker, %{})
-      assert challenge_ids() == [live.id]
+      assert Enum.sort(challenge_ids()) == kept
       assert ApprovalChallengePurgeWorker.__opts__()[:queue] == :maintenance
     end
 

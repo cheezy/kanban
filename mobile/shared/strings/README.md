@@ -55,7 +55,8 @@ generators use as the resource name, so rewording a string never renames its
 resource. The status keys (`target_status_on_track` and the others) match the
 status enums the API sends. gettext's `%{name}` placeholders become `{name}`,
 a neutral form each app's generator maps to its own format. A `one` plural
-form may leave out `{count}`. Keys are sorted at every level so the files diff
+form may leave out `{count}` in de, en and es; in fr and pt, where the apps
+also choose `one` for zero, it keeps it. Keys are sorted at every level so the files diff
 cleanly.
 
 The status labels and the risk explainer strings read the same as the web's

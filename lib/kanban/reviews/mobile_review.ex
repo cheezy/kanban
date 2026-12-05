@@ -36,20 +36,23 @@ defmodule Kanban.Reviews.MobileReview do
   (reason `:issue`, or `:security` for a security issue), or when the
   security section names it: the text of a consideration whose status is
   not `mitigated` or `not_applicable` (so `partial`, `unmitigated` or none),
-  or the section note when the section failed (reason `:security`). Paths are
-  compared after `normalize_file/1`: `./path`, `path:12`, `path:12:3`,
-  `path:12-15`, `path#L12`, `lib\\a.ex` and `lib//a.ex` all name the same file,
-  and so does an issue path that ends in `/` plus the listed path, such as a
-  `b/`-prefixed diff path or an absolute one; an issue names only the
-  longest listed path it matches (`issue_path/2`). Security text may name a file
-  as `path` or `./path`. Two stored entries that normalize to one path are
-  one file. An issue that names no listed file flags nothing, and an older
+  or the section note when the section failed (reason `:security`). An
+  issue's file is compared after `normalize_file/1`: `./path`, `path:12`,
+  `path:12:3`, `path:12-15`, `path#L12`, `lib\\a.ex` and `lib//a.ex` all name
+  the same file, and so does an issue path that ends in `/` plus the listed
+  path, such as a `b/`-prefixed diff path or an absolute one; an issue names
+  only the longest listed path it matches (`issue_path/2`). Security text may
+  name a file as `path` or `./path`. A stored entry's path is a file's name
+  (`MobileGuard.normalize_path/1`): two entries whose paths differ only in
+  spelling (`./a.ex`, `a.ex`) are one file, and a trailing `:12` is part of
+  the name, not a location. An issue that names no listed file flags nothing, and an older
   `reviewer_result` whose issues carry no `file` leaves every file unflagged,
   in diff order.
 
   `size` counts every stored diff, an entry with no usable path included, so
   the phone limit never misses a diff; `files` lists only the entries with a
-  path, so its counts can sum to less than `size.changed_lines`. A security
+  path, so its counts can sum to less than `size.changed_lines`, and
+  `size.files_unknown` is then set, which makes the change a large one. A security
   issue whose severity is not `critical`, `important` or `minor` counts as
   `minor` in `security_findings`, as `/review` groups it. A criterion whose
   text is a number keeps it as a string, and one with no usable text keeps its
@@ -314,7 +317,13 @@ defmodule Kanban.Reviews.MobileReview do
 
   # --- Files and flags --------------------------------------------------------
 
-  defp file_rows(%Task{changed_files: [_ | _] = entries}) do
+  # The stored entries when any is usable, as MobileGuard counts them
+  # (`stored_files?/1`), else the paths `actual_files_changed` lists.
+  defp file_rows(%Task{} = task) do
+    if MobileGuard.stored_files?(task), do: stored_rows(task), else: listed_rows(task)
+  end
+
+  defp stored_rows(%Task{changed_files: entries}) do
     entries
     |> Enum.with_index()
     |> Enum.flat_map(fn {entry, index} -> entry_row(entry, index) end)
@@ -322,9 +331,9 @@ defmodule Kanban.Reviews.MobileReview do
     |> ordered_rows()
   end
 
-  # The same paths MobileGuard counts, so size.files matches the rows; a
-  # count in place of paths lists nothing (size.files_unknown says why).
-  defp file_rows(%Task{actual_files_changed: text}) when is_binary(text) do
+  # The same paths MobileGuard counts, so size.files matches the rows; text
+  # that is not a list of paths lists nothing (size.files_unknown says why).
+  defp listed_rows(%Task{actual_files_changed: text}) do
     case MobileGuard.listed_files(text) do
       {:ok, paths} ->
         Enum.map(
@@ -336,8 +345,6 @@ defmodule Kanban.Reviews.MobileReview do
         []
     end
   end
-
-  defp file_rows(%Task{}), do: []
 
   defp ordered_rows({paths, rows}) do
     paths
@@ -354,8 +361,9 @@ defmodule Kanban.Reviews.MobileReview do
 
   defp entry_row(_entry, _index), do: []
 
-  defp entry_path(%{"path" => path}), do: normalize_file(path)
-  defp entry_path(%{path: path}), do: normalize_file(path)
+  # A stored path is a file's name: a trailing ":12" is part of it.
+  defp entry_path(%{"path" => path}), do: MobileGuard.normalize_path(path)
+  defp entry_path(%{path: path}), do: MobileGuard.normalize_path(path)
   defp entry_path(_entry), do: nil
 
   defp entry_stats(entry) do
@@ -469,7 +477,7 @@ defmodule Kanban.Reviews.MobileReview do
     Regex.match?(~r/(?<![\w\/.-])(?:\.\/)?#{Regex.escape(path)}(?![\w\/-]|\.\w)/, text)
   end
 
-  @doc "See `Kanban.Reviews.MobileGuard.normalize_file/1`, which the size count shares."
+  @doc "See `Kanban.Reviews.MobileGuard.normalize_file/1`, which `listed_files/1` shares."
   @spec normalize_file(term()) :: String.t() | nil
   defdelegate normalize_file(file), to: MobileGuard
 

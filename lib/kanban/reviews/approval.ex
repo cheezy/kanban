@@ -119,6 +119,10 @@ defmodule Kanban.Reviews.Approval do
 
   @purge_batch_size 1000
 
+  # How long a challenge is kept after its 2 minutes ran out, so that
+  # presenting it late is still refused as `:expired` or `:reused`.
+  @purge_after_seconds 24 * 60 * 60
+
   @fingerprint_message "review_fingerprint is required: the review_fingerprint the review detail returned, 64 lowercase hexadecimal characters."
 
   @type conflict :: :already_decided | :resubmitted | :edited
@@ -227,24 +231,35 @@ defmodule Kanban.Reviews.Approval do
   end
 
   @doc """
-  Deletes the approval challenges whose 2 minutes ran out before `now`, used
-  or not, `batch_size` rows per statement. Returns the number deleted. A used
-  challenge is kept until then so that presenting it again is refused as
-  `:reused`.
+  Deletes the approval challenges whose 2 minutes ran out more than
+  `purge_after_seconds/0` (a day) before `now`, used or not, `batch_size`
+  rows per statement. Returns the number deleted. A challenge is kept until
+  then so that presenting it again is refused for what happened to it,
+  `:reused` or `:expired`; once it is deleted the same nonce is `:invalid`,
+  as one that was never issued.
   """
   @spec purge_challenges(DateTime.t(), pos_integer()) :: non_neg_integer()
   def purge_challenges(%DateTime{} = now, batch_size \\ @purge_batch_size)
       when is_integer(batch_size) and batch_size > 0 do
-    purge(DateTime.truncate(now, :second), batch_size, 0)
+    cutoff = now |> DateTime.truncate(:second) |> DateTime.add(-@purge_after_seconds, :second)
+    purge(cutoff, batch_size, 0)
   end
 
-  defp purge(now, batch_size, removed) do
+  @doc "How many seconds an expired challenge is kept before the purge deletes it."
+  @spec purge_after_seconds() :: pos_integer()
+  def purge_after_seconds, do: @purge_after_seconds
+
+  defp purge(cutoff, batch_size, removed) do
     ids =
-      from(c in ApprovalChallenge, where: c.expires_at < ^now, select: c.id, limit: ^batch_size)
+      from(c in ApprovalChallenge,
+        where: c.expires_at < ^cutoff,
+        select: c.id,
+        limit: ^batch_size
+      )
 
     case from(c in ApprovalChallenge, where: c.id in subquery(ids)) |> Repo.delete_all() do
       {count, _rows} when count < batch_size -> removed + count
-      {count, _rows} -> purge(now, batch_size, removed + count)
+      {count, _rows} -> purge(cutoff, batch_size, removed + count)
     end
   end
 

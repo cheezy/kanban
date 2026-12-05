@@ -176,16 +176,29 @@ has changed (see [the file route](me_review_file.md#errors)).
 `size` counts the change as the large-change guard does (design §7.6): the
 files, the added plus deleted lines of the stored diffs, and whether any diff
 was cut at the cap. `size.files` counts the same paths `files` lists, under the
-same spellings, so `./lib/a.ex` and `lib/a.ex:40` are one file. A task that
-stored no diffs has its files counted from the list it named, split on commas,
-semicolons, newlines and spaces. When that list is a count rather than paths
-(such as `14 files`), `files` is empty, `size.files` is `0` and
-`size.files_unknown` is `true`: the change cannot be shown to be small.
-`size` counts every stored diff, including an entry with no
-usable path, which `files` leaves out, so the files' counts can add up to less
-than `changed_lines`. `large_change` is `true` above the phone limits that
-[GET /api/me](get_me.md) returns, when the files are unknown, or when a diff
-was cut.
+same spellings, so `./lib/a.ex` and `lib/a.ex` are one file. A stored entry's
+path is the file's name as it stands, so `data/t:1` and `data/t:2` are two
+files.
+
+What the guard cannot read is never small:
+
+- A task that stored no diffs has its files counted from the list it named,
+  split on commas, semicolons, newlines and spaces, with list markers
+  (`- `, `1. `) and quotes dropped, and a trailing location such as
+  `lib/a.ex:40` read as its file. When that list holds anything that is not
+  a path, such as a count (`14 files`, `14.`) or a sentence, `files` is
+  empty, `size.files` is `0` and `size.files_unknown` is `true`.
+- A stored diff with no usable path (`./`, `:12`) makes the files unknown in
+  the same way, since the app could not list or open it.
+- A stored diff that is not a plain unified patch (a combined, context or
+  word diff, a `--stat` summary, a patch indented by its sender, a hunk
+  header that does not parse) has lines the guard cannot count.
+- A diff whose last line is the truncation marker, with or without
+  whitespace around it, was cut at the cap.
+
+`large_change` is `true` above the phone limits that
+[GET /api/me](get_me.md) returns, and in each of those four cases. A tablet
+and the web may still approve such a change.
 
 `approvable_here` says whether **this device** may approve the review: a phone
 may not approve a large change, and a tablet may approve any change.

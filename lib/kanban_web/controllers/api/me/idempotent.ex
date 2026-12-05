@@ -107,6 +107,25 @@ defmodule KanbanWeb.API.Me.Idempotent do
     end
   end
 
+  @doc """
+  Answers the stored result of `key` when there is one and `replayable`
+  returns `:ok`: `{:ok, conn}`, else `:none`. Nothing is run and nothing is
+  stored. The controller uses it for a request the rate limit refused, so
+  the retry of a decision that already landed still gets its first answer.
+  """
+  @spec replay_stored(Plug.Conn.t(), IdempotencyKey.t() | nil, replayable()) ::
+          {:ok, Plug.Conn.t()} | :none
+  def replay_stored(%Plug.Conn{} = conn, %IdempotencyKey{} = key, replayable) do
+    with {:ok, nonce} <- Nonces.find_replay(key),
+         %Plug.Conn{} = answered <- replay(conn, nonce, replayable) do
+      {:ok, answered}
+    else
+      _none_or_refused -> :none
+    end
+  end
+
+  def replay_stored(%Plug.Conn{}, nil, _replayable), do: :none
+
   defp decide_once(conn, key, decide, replayable) do
     case decide.(key) do
       {:ok, task} -> json(conn, key.render.(task))

@@ -22,7 +22,9 @@ defmodule Kanban.Notifications.Events do
       the same second (completion, review and re-completion within a second)
       collapse into one notification;
     * claim_expired uses `claim_expires_at` (a new claim gets a new key);
-    * task_reviewed uses `reviewed_at`, which every review restamps;
+    * task_reviewed uses `reviewed_at`, which every review restamps, and
+      the outcome, so a request for changes and an approval of the
+      resubmitted work in the same second are two notifications;
     * task_unclaimed uses the released claim's `claimed_at` (`updated_at`
       for an in-progress task that was never claimed through the API);
     * goal_completed uses the goal's `completed_at`;
@@ -284,7 +286,8 @@ defmodule Kanban.Notifications.Events do
 
   defp notify_task_reviewed(task, reviewer, recipient_id) do
     board_id = board_id_for(task)
-    dedupe_key = "task_reviewed:#{task.id}:#{unix(task.reviewed_at)}"
+    outcome = outcome(task.review_status)
+    dedupe_key = "task_reviewed:#{task.id}:#{unix(task.reviewed_at)}:#{outcome}"
 
     attrs =
       task
@@ -292,7 +295,7 @@ defmodule Kanban.Notifications.Events do
       |> Map.merge(%{
         body: review_body(task),
         actor_name: actor_name(reviewer),
-        metadata: %{"outcome" => outcome(task.review_status)}
+        metadata: %{"outcome" => outcome}
       })
 
     Notifications.notify(:task_reviewed, [%{id: recipient_id}], attrs)

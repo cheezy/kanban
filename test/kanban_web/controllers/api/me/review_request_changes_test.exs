@@ -738,4 +738,37 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesRateLimitTest do
     assert [_seconds] = get_resp_header(limited, "retry-after")
     assert Repo.aggregate(Nonce, :count) == 0
   end
+
+  test "past the limit, the retry of a decision that landed gets its first answer", ctx do
+    requested_at = ~U[2026-11-18 09:30:00Z]
+
+    {:ok, task} =
+      Kanban.Tasks.update_task(ctx.task, %{needs_review: true, completed_by_agent: "Claude"})
+
+    task
+    |> Ecto.Changeset.change(%{review_requested_at: requested_at})
+    |> Repo.update!()
+
+    post = fn key, notes ->
+      body = %{"review_requested_at" => "2026-11-18T09:30:00Z", "notes" => notes}
+
+      build_conn()
+      |> put_req_header("authorization", "Bearer " <> ctx.phone)
+      |> put_req_header("content-type", "application/json")
+      |> put_req_header("idempotency-key", key)
+      |> post("/api/me/reviews/#{task.id}/request_changes", Jason.encode!(body))
+    end
+
+    # The one request the limit allows lands the decision.
+    first = "landed-key" |> post.("Fix it") |> json_response(200)
+    assert to_string(Repo.reload!(task).review_status) == "changes_requested"
+
+    # Its retry is past the limit and is still answered with the first result.
+    assert "landed-key" |> post.("Fix it") |> json_response(200) == first
+
+    # Nothing else is: another key, or the same key bound to other notes.
+    assert "other-key" |> post.("Fix it") |> json_response(429)
+    assert "landed-key" |> post.("Other notes") |> json_response(429)
+    assert Repo.aggregate(Nonce, :count) == 1
+  end
 end

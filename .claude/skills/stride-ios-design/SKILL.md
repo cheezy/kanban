@@ -40,6 +40,9 @@ stories behind each line.
 - Run `MIX_ENV=test mix gettext.extract --merge`, translate in all seven `priv/gettext/<locale>/LC_MESSAGES/mobile.po` files, run `MIX_ENV=test mix mobile.strings`, and commit all of it
 - Replace each new block's msgstr and delete its `#, fuzzy` line in all seven files; then check no fuzzy flag is left (W2790, W2796)
 - Copy the web's `default.po` translation word for word for a msgid the web also has (W2790)
+- Write French with the typographic apostrophe (U+2019), never the straight one: `strings_test.exs` fails on a straight one in any French app string, and a msgid the web shares gets the same character in fr `default.po` (W2821 charter r9)
+- Keep `%{count}` in a French or Portuguese `one` form: the apps choose `one` for zero there too, and `Strings.parse!/2` refuses a count-less one outside de, en and es (W2821 charter r9)
+- Never edit a `msgid` in a `mobile.po` by hand: `Strings.parse!/2` refuses a message whose msgid or kind differs from `mobile.pot`'s; rerun `MIX_ENV=test mix gettext.extract --merge` (W2821 charter r9)
 - Give a verb the web uses as a status ("Open") its own app-only key and translations (W2812)
 - Add a key the web lacks to `@app_only` in `test/kanban/mobile/strings_test.exs` and bump its counts in the same change
 - Write `zh` as `zh-Hans` in the catalog and in `.lproj` names
