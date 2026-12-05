@@ -1,42 +1,56 @@
 # The Stride Mobile Apps
 
-> **Coming soon.** The Stride apps for iPhone, iPad and Android are not
-> released yet, and they are not in the App Store or on Google Play. This guide
-> describes how they will work, from the parts of Stride that are already
-> built. The screens may change before the first release.
+> **Built, not released yet.** The Stride app for iPhone and iPad is built
+> and is being tested before its first beta. It is not on TestFlight or in the
+> App Store yet. The Android app is still to come and is not on Google Play.
+> This guide describes the iPhone and iPad app, and its screens may still
+> change before the first release.
 
-The Stride apps will be for the people who own, work on and review boards:
-they will let you act on what your agents are waiting for from your phone or
-tablet. They are not for agents. Agents keep using the API with their API
-token, and the apps will never use one. The design behind the apps is in
+The Stride apps are for the people who own, work on and review boards: they
+let you act on what your agents are waiting for from your phone or tablet.
+They are not for agents. Agents keep using the API with their API token, and
+the apps never use one. The design behind the apps is in
 [Native Mobile Apps, Phase 1](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md).
 
 ## What the apps do
 
-- **Now** will list the decisions waiting on you, ordered by how much each one
+The app has four tabs, **Now**, **Review**, **Boards** and **Agents**. On a
+phone they sit in a tab bar. In a wide window, as on an iPad used full screen,
+they are the rows of a sidebar; a narrow iPad window, such as Slide Over or a
+narrow split view, keeps the tab bar.
+
+- **Now** lists the decisions waiting on you, ordered by how much each one
   holds up: reviews, tasks an agent released, claims that expired, goals whose
   `after_goal` hook failed, and Ready columns that are empty while an agent is
-  idle.
-- **Review** will show a task's review verdicts first, then the acceptance
+  idle. Its tab shows how many are waiting.
+- **Review** shows a task's review verdicts first, then the acceptance
   criteria, the security review, the behaviour matrix and the changed files,
-  with the flagged ones first. You will approve or request changes from there.
-- **Boards** will show each board's column counts and idle agents, and let you
+  with the flagged ones first. You approve or request changes from there.
+- **Boards** shows each board's column counts and idle agents, and lets you
   move several Backlog tasks to Ready in one step.
-- **Agents** will show what each agent is working on and how its goals are
+- **Agents** shows what each agent is working on and how its goals are
   moving.
-- **Capture** will add a work task or a defect to a board's Backlog.
-- **Targets and Goals** will show whether your delivery targets are on track
-  and how each goal's tasks are moving.
+- **New task** adds a work task or a defect to a board's Backlog. It sits in
+  the top corner of Now with the tab bar, and above the sidebar in a wide
+  window.
+- **Targets and Goals**, on the Agents tab, show whether your delivery targets
+  are on track and how each goal's tasks are moving.
+- **The Home Screen widget** shows how many decisions wait on you, and in its
+  medium size the first three of them. It never shows a task's title
+  ([iOS Widget](ios-widget.md)).
 
-You will not approve anything straight from a notification: a notification
-will open the app on the decision. The apps will not create accounts, so you sign
-up on the web first. Six kinds of Stride link will open the app instead of the
-browser once it is installed
+What you have opened stays readable when you lose your connection, marked as a
+saved copy, and is wiped when you sign out ([iOS Cache](ios-cache.md)).
+
+You never approve anything straight from a notification: a notification opens
+the app on the decision. The app does not create accounts, so you sign up on
+the web first. Six kinds of Stride link open the app instead of the browser
+once it is installed
 ([which links open the app](universal-links.md#which-links-open-the-app)).
 
 ## Signing in
 
-**Sign in** in the app will open a secure browser window on Stride's own
+**Sign in** in the app opens a secure browser window on Stride's own
 sign-in page, so the app never sees your password. The window shares Safari's
 sign-ins, and your Organization's single sign-on and two-factor rules apply
 exactly as they do on the web. On an iPhone or iPad, set a passcode first: the
@@ -55,7 +69,8 @@ will ask you to sign in again, and every device signs in again at least every
 
 ## Notifications and quiet hours
 
-The apps will send push notifications for the events you choose:
+The app sends push notifications for the events you choose, once you allow
+them when it asks after your first sign-in:
 
 - **Decisions only**, the default, pushes when a review is requested, a task is
   released, a claim expires or a goal's hook fails.
@@ -63,8 +78,9 @@ The apps will send push notifications for the events you choose:
   target's status changing and being mentioned.
 
 Each of those eight can also be switched on or off on its own, in the Push
-column of your notification preferences on the web, and in the app's Settings
-once the app is out.
+column of your notification preferences on the web, and in the app's
+Settings, which your avatar opens, or the last row of the sidebar in a wide
+window ([iOS Settings](ios-settings.md)).
 
 A push shows only the kind of event, the task's identifier and title, a
 target's name and date, and counts. It never shows review notes, hook output,
@@ -75,20 +91,21 @@ from pushes, so they read, for example, "W2701 is ready for review"
 **Quiet hours** are off until you turn them on. Then they run from 22:00 to
 07:00 unless you choose other times. They follow the time zone in your push
 settings, which is set from your first device and does not move when you
-travel. A push due during quiet hours is held, not sent later, and if
-decisions are still waiting when quiet hours end, one summary push tells you
-how many
+travel. A decision push due during quiet hours is held, not sent later, and
+if decisions are still waiting when quiet hours end, one summary push tells you
+how many. An update push, such as a review being recorded or a mention, waits
+and is sent once quiet hours are over
 ([quiet hours](push-notifications.md#quiet-hours)).
 
 ## Reviewing on a phone
 
-A review will show what the reviewer found before the code: the summary, the
+A review shows what the reviewer found before the code: the summary, the
 verdicts, the acceptance criteria, the security review, the behaviour matrix,
-and the changed files with the flagged ones first. Opening a file will show its
-diff with the reviewer's notes on the lines they are about. You will only see
+and the changed files with the flagged ones first. Opening a file shows its
+diff with the reviewer's notes on the lines they are about. You only see
 reviews on boards you can change.
 
-Approving will need Face ID, a fingerprint or your device passcode. The device
+Approving needs Face ID, a fingerprint or your device passcode. The device
 signs the approval with a key it keeps for that, and Stride checks the
 signature, so an approval needs that device's key as well as your sign-in. A
 retried approval or change request, such as one sent again on a poor
@@ -97,8 +114,8 @@ connection, is only recorded once.
 ### The size limit
 
 A phone can approve a change of up to 10 files and 500 changed lines. A larger
-change, or one whose size Stride cannot tell, is a large change: the app will
-ask you to approve it on a tablet or on the web. You can still request changes
+change, or one whose size Stride cannot tell, is a large change: the app asks
+you to approve it on a tablet or on the web. You can still request changes
 on the phone, whatever the size, and a tablet can approve any change. Stride
 decides this on the server, not in the app
 ([size and approvable_here](api/me_reviews.md#size-and-approvable_here)).
@@ -110,15 +127,17 @@ or the title.
 
 ## The status screens
 
-- **Targets** will list every delivery target you can see, with its status (on
+The status screens are on the Agents tab, beside the agents.
+
+- **Targets** lists every delivery target you can see, with its status (on
   track, at risk, missed or complete), its target date, its estimated
   completion, its task counts and whether you own it. The status is the web's,
   worked out in your phone's time zone.
-- **A target** will show its goals and, when it is at risk, why: an estimate
+- **A target** shows its goals and, when it is at risk, why: an estimate
   that slipped past the target date, or goals whose agents are stuck or dormant.
-- **A goal** will show its tasks grouped by column, with the agent on each and
+- **A goal** shows its tasks grouped by column, with the agent on each and
   how long it has been in its column.
-- **Goals** will list every goal on your boards, filtered to open, done or no
+- **Goals** lists every goal on your boards, filtered to open, done or no
   target, with how many of its reviews are waiting on you and whether its hook
   failed.
 
@@ -138,10 +157,11 @@ only the targets you own.
 ## Devices and revoking
 
 Each phone or tablet you sign in is a device, named on the confirmation page.
-You will see your devices in the app's Settings, and on the web in the Devices
-section of your account settings, which appears once you have a device signed
-in, or while the mobile app preview is on for you. Revoke a device there if you
-lose it or stop using it. Signing out in the app will revoke that device too.
+You see the device you are using in the app's Settings, and all your devices
+on the web in the Devices section of your account settings, which appears once
+you have a device signed in, or while the mobile app preview is on for you.
+Revoke a device there if you lose it or stop using it. Signing out in the app
+revokes that device too.
 
 Your Organization's admins can see and revoke a member's devices from the
 member's **Devices** button on the Organization page. Revoking a device signs
@@ -154,13 +174,13 @@ revoked it, or Stride revoked it because a token was used twice
 
 The apps are part of the Organization plan
 ([plans](organizations.md#plans)). Anyone with a Stride account can sign in.
-Without the plan, the app will show what it does, that it is part of the
+Without the plan, the app shows what it does, that it is part of the
 Organization plan, and a link to the pricing page. Stride checks the plan on
 every request, and a board outside your Organization never appears in the app.
 You can always see your devices and sign out, with or without the plan.
 
 Where plans are not enforced, as on a self-hosted Stride, everything in the app
-will be unlocked.
+is unlocked.
 
 ## For operators and developers
 
@@ -171,6 +191,16 @@ will be unlocked.
 - [iOS App Shell](ios-app-shell.md) covers the iOS app's tabs, corner buttons and Now badge.
 - [iOS Cache](ios-cache.md) covers what the iOS app keeps for reading offline and when it is wiped.
 - [iOS Widget](ios-widget.md) covers the iOS Home Screen widget and what it reads.
+- [iOS Settings](ios-settings.md) covers the iOS app's Settings sheet and how it
+  saves a change.
+- [iOS Push Registration](ios-push-registration.md) covers how the iOS app asks
+  to send notifications and registers the device for them.
+- [iOS Live Channel](ios-live-channel.md) covers how the iOS app gets live
+  updates.
+- [iOS Mix Tasks](ios-mix-tasks.md) covers building, testing and starting the
+  iOS app from the repository.
+- [iOS Release](ios-release.md) covers how the iOS app is signed and uploaded
+  to TestFlight.
 - [Push Notifications](push-notifications.md) covers the push senders and the
   settings that turn each platform on.
 - [Universal Links and App Links](universal-links.md) covers the files that

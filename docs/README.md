@@ -33,7 +33,7 @@ read Organizations and Workspaces, the first entry under Organization admins.
 - [Webhooks and Slack](webhooks.md) — Send a board's task events to your own systems or a Slack or Discord channel, and verify webhook signatures.
 - [Two-Factor Authentication](TWO-FACTOR-AUTHENTICATION.md) — Add a second sign-in factor to your account.
 - [Programs](programs.md) — Group delivery targets into a program with one date, a pooled status and estimate, and where programs show on the web, in email and in the API.
-- [The Stride Mobile Apps](mobile-apps.md) — Coming soon: what the iPhone, iPad and Android apps will do, signing in, notifications and quiet hours, reviewing on a phone, the status screens, devices and the Organization plan.
+- [The Stride Mobile Apps](mobile-apps.md) — The iPhone and iPad app, built and not yet released: what it does, signing in, notifications and quiet hours, reviewing on a phone, the status screens, devices and the Organization plan. The Android app is still to come.
 
 ## AI agent integrators
 

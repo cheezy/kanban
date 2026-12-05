@@ -163,8 +163,10 @@ job emits.
 ### Mobile app development
 
 The native iPhone, iPad and Android apps live in `mobile/`, beside the Phoenix
-app at the repository root. `mobile/ios/` has a project that builds and shows
-an empty screen so far. `mobile/android/` holds only its `CLAUDE.md` rules,
+app at the repository root. `mobile/ios/` holds the iPhone and iPad app, which
+is built and being tested before its first beta; it is not on TestFlight or in
+the App Store yet ([iOS Release](docs/ios-release.md)). `mobile/android/` holds
+only its `CLAUDE.md` rules,
 because the iOS app comes first
 ([phased delivery](docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#20-phased-delivery)),
 and its build and run steps will be added here with its project. The
@@ -175,7 +177,12 @@ side the apps call is described in [the person API](docs/api/me.md).
   and XcodeGen 2.47.0, the versions CI pins in `.github/workflows/ios.yml`.
   The Xcode project is generated from `mobile/ios/project.yml` and never
   committed, so generate it again after pulling a change to that file or adding
-  a source file. The apps target iOS and iPadOS 17.
+  a source file. The apps target iOS and iPadOS 17. On a clean Mac, install
+  Xcode from Apple, open it once to accept its licence, add the iOS 27.2
+  simulator runtime under Xcode's **Settings > Components**, and install
+  XcodeGen with `brew install xcodegen`. Homebrew installs its current
+  XcodeGen; check `xcodegen --version` against the 2.47.0 CI pins, and take
+  that release from XcodeGen's GitHub releases, as CI does, if they differ.
 - **Android needs JDK 17** (Temurin in CI) and the Android SDK, with an
   emulator image like CI's: API 35, `google_apis`, `x86_64`, the `pixel_7`
   profile, as pinned in `.github/workflows/android.yml`. The app targets
@@ -234,9 +241,14 @@ above, on `http://localhost:4000`. What is already true on the server side:
   also once you have a signed-in device, or for Push one a push can reach
   ([the mobile app preview](docs/feature-flags.md#the-mobile-app-preview)).
 
-How each app is pointed at a local server, rather than the hosted one, is not
-settled yet: nothing in the repository sets it. It will be documented with each
-app's project.
+The iOS app talks only to the hosted Stride: StrideKit's
+`StrideClient.serverURL` is fixed, and nothing in the repository points the
+app at a local server. To see its screens without a server, start a debug
+build with `-StrideStubSignIn allow`, which signs in through the fixtures in
+`mobile/shared/fixtures/`
+([seeing the screen without a server](docs/ios-sign-in.md#seeing-the-screen-without-a-server)).
+How the Android app is pointed at a local server will be documented with its
+project.
 
 ---
 
@@ -530,7 +542,7 @@ Start with the [documentation index](docs/README.md). It lists every doc in `doc
 - [AI Workflow Guide](docs/AI-WORKFLOW.md) - Complete API workflow for agents
 - [Agent Hook Execution Guide](docs/AGENT-HOOK-EXECUTION-GUIDE.md) - Deep dive into hooks
 - [Review Workflow](docs/REVIEW-WORKFLOW.md) - Mastering the review process
-- [The Stride Mobile Apps](docs/mobile-apps.md) - Coming soon: what the iPhone, iPad and Android apps will do, signing in, notifications, reviewing on a phone and devices
+- [The Stride Mobile Apps](docs/mobile-apps.md) - The iPhone and iPad app, built and not yet released: what it does, signing in, notifications, reviewing on a phone and devices
 - [Unclaim Tasks Guide](docs/UNCLAIM-TASKS.md) - When and how to unclaim tasks
 - [Webhooks and Slack](docs/webhooks.md) - Send a board's task events to your own systems or a Slack or Discord channel, and verify webhook signatures
 - [Stride MCP Server](docs/MCP.md) - Use Stride through its Model Context Protocol server instead of hand-built API calls
