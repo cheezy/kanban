@@ -151,8 +151,12 @@ CI's Xcode 27.2, and its nightly Xcode 26.6 and iOS 26.5 job, against this Mac's
   steps, the secrets and what a person sets up.
 - Nothing about the release could be run on this Mac: rvm's Ruby 2.6.0 is an
   Intel binary, the system Ruby is 2.6.10 with Bundler 1.17, and fastlane
-  2.242.0 needs a newer Bundler, so there is no fastlane and no
-  `Gemfile.lock`. The Fastfile was checked with `/usr/bin/ruby -c`, which is
+  2.242.0 needs a newer Bundler, so there is no fastlane. Since 2026-12-05
+  Homebrew's keg-only `ruby@3.4` is installed (`/opt/homebrew/opt/ruby@3.4/bin`,
+  not on the PATH), and `Gemfile.lock` was made with it. The shell profile
+  sets rvm's `GEM_HOME` and `GEM_PATH`, and Bundler then reads rvm's gems as
+  installed locally, so run it under `env -u GEM_HOME -u GEM_PATH`. The
+  Fastfile was checked with `/usr/bin/ruby -c`, which is
   why it keeps to Ruby 2.6 syntax, and every action's option names were read
   from fastlane's source at the pinned tag
   (`raw.githubusercontent.com/fastlane/fastlane/<version>/...`). Three things

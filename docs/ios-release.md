@@ -109,9 +109,12 @@ can use the secrets.
 1. Commit `mobile/ios/Gemfile.lock`. On a Mac with Ruby 3.1 or later, run
    `bundle lock` in `mobile/ios`, then
    `bundle lock --add-platform arm64-darwin` so the runner's platform is in
-   it, and commit the file. The Macs this repository is written on have no
-   such Ruby yet, so the file is missing and the release stops at its first
-   step until it exists.
+   it, and commit the file. It was first made on 2026-12-05 with Homebrew's
+   keg-only `ruby@3.4` (Ruby 3.4.13, Bundler 4.1.0), called by its path
+   `/opt/homebrew/opt/ruby@3.4/bin` with `GEM_HOME` and `GEM_PATH` unset, so
+   the gems of an rvm Ruby on the Mac stay out of it. Make it the same way
+   after changing the `Gemfile`. It records Bundler 4.1.0, which the runner
+   installs for itself before the gems.
 2. Give the app an icon. `project.yml` sets `ASSETCATALOG_COMPILER_APPICON_NAME`
    to nothing, and App Store Connect refuses a build with no icon. The first
    step of a release warns about it and goes on.
@@ -357,7 +360,7 @@ only that someone was stopped and told to look, so the look is the check. A
 change to a comment needs no new digest.
 
 The Fastfile itself has never run. The Macs this repository is written on
-have no Ruby that fastlane supports, so it is checked for syntax only, with
+have no fastlane installed, so it is checked for syntax only, with
 `/usr/bin/ruby -c mobile/ios/fastlane/Fastfile`, and its option names were
 read from fastlane 2.242.0's source. Keep it to Ruby 2.6 syntax so that check
 still works.
@@ -365,11 +368,9 @@ still works.
 ## What is not done yet
 
 - No release has run, so the upload, the signing on a fresh runner and the
-  runner's own Ruby are untried.
-- `mobile/ios/Gemfile.lock` is not committed.
+  runner's own Ruby are untried, as is the runner installing the Bundler
+  4.1.0 that `mobile/ios/Gemfile.lock` records.
 - The app has no icon.
-- The Apple records, the match repository, the `testflight` environment and
-  its secrets do not exist yet.
 - External testers, Apple's beta review and the App Store submission stay
   manual, in App Store Connect.
 
