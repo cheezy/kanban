@@ -16,6 +16,7 @@ defmodule Kanban.Tasks.Task.Changesets do
 
   alias Kanban.ChangesetText
   alias Kanban.Reviews
+  alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.Task.ArchiveChangeset
   alias Kanban.Tasks.Task.Capabilities
   alias Kanban.Tasks.Task.EmbedValidations
@@ -230,6 +231,9 @@ defmodule Kanban.Tasks.Task.Changesets do
     )
     |> unique_constraint([:column_id, :position])
     |> unique_constraint(:identifier)
+    # A task whose review is dropped, or that is archived, keeps no diff (W2987).
+    |> ChangedFilesRetention.on_review_dropped()
+    |> ChangedFilesRetention.on_archive()
   end
 
   # Strict allow-list of fields mutable via the public PATCH /api/tasks/:id endpoint.
@@ -394,5 +398,7 @@ defmodule Kanban.Tasks.Task.Changesets do
     |> MapFieldValidations.validate_behaviour_test_matrix_completeness()
     |> LengthValidations.validate_varchar_255_lengths()
     |> LengthValidations.validate_varchar_255_array_element_lengths()
+    # needs_review true -> false drops the diff (W2987).
+    |> ChangedFilesRetention.on_review_dropped()
   end
 end

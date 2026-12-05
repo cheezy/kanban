@@ -3121,6 +3121,60 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert Tasks.get_task!(task.id).dependencies == []
     end
 
+    test "a read-only member cannot clear a diff by switching needs_review off (W2987)", %{
+      board: board,
+      user: owner,
+      column: column
+    } do
+      {:ok, task} =
+        Tasks.create_task(column, %{
+          "title" => "Awaiting review",
+          "needs_review" => true,
+          "created_by_id" => owner.id
+        })
+
+      diff = [%{"path" => "lib/foo.ex", "status" => "modified", "diff" => "@@ -1 +1 @@\n"}]
+      assert {:ok, _} = Tasks.update_changed_files(task, diff)
+
+      reader = user_fixture()
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, reader, :read_only, owner)
+
+      {:ok, {_t, reader_token}} =
+        ApiTokens.create_api_token(reader, board, %{"name" => "Reader Token"})
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer #{reader_token}")
+        |> patch(~p"/api/tasks/#{task.id}", task: %{"needs_review" => false})
+
+      assert json_response(conn, 403)
+      stored = Tasks.get_task!(task.id)
+      assert stored.needs_review
+      assert stored.changed_files == diff
+    end
+
+    test "switching needs_review off through PATCH clears the diff (W2987)", %{
+      conn: conn,
+      user: owner,
+      column: column
+    } do
+      {:ok, task} =
+        Tasks.create_task(column, %{
+          "title" => "Awaiting review",
+          "needs_review" => true,
+          "created_by_id" => owner.id
+        })
+
+      diff = [%{"path" => "lib/foo.ex", "status" => "modified", "diff" => "@@ -1 +1 @@\n"}]
+      assert {:ok, _} = Tasks.update_changed_files(task, diff)
+
+      conn = patch(conn, ~p"/api/tasks/#{task.id}", task: %{"needs_review" => false})
+
+      assert json_response(conn, 200)
+      assert Tasks.get_task!(task.id).changed_files == []
+    end
+
     test "returns 403 for a read-only board member (D109)", %{
       board: board,
       user: owner,

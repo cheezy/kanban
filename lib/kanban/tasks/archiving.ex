@@ -261,6 +261,8 @@ defmodule Kanban.Tasks.Archiving do
         set: [
           archived_at: archived_at,
           archive_reason: :completed,
+          # An archived task keeps no diff (W2987).
+          changed_files: [],
           updated_at: archived_at
         ]
       )

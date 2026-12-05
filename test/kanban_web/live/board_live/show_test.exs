@@ -1092,6 +1092,32 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       refute render(show_live) =~ "Failed to move task"
     end
 
+    test "Dragging a reviewed task to Done on the board LiveView leaves no diff (W2987)", %{
+      conn: conn,
+      user: user
+    } do
+      board = board_fixture(user)
+      review = column_fixture(board, %{name: "Review"})
+      done = column_fixture(board, %{name: "Done"})
+      task = task_fixture(review, %{needs_review: true})
+      diff = [%{"path" => "lib/foo.ex", "status" => "modified", "diff" => "@@ -1 +1 @@\n"}]
+      assert {:ok, _} = Kanban.Tasks.update_changed_files(task, diff)
+
+      {:ok, show_live, _html} = live(conn, ~p"/boards/#{board}")
+
+      show_live
+      |> render_hook("move_task", %{
+        "task_id" => to_string(task.id),
+        "old_column_id" => to_string(review.id),
+        "new_column_id" => to_string(done.id),
+        "new_position" => 0
+      })
+
+      stored = Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
+      assert stored.column_id == done.id
+      assert stored.changed_files == []
+    end
+
     test "a move returning {:error, :conflict} shows the conflict flash and the view stays alive",
          %{conn: conn, user: user} do
       board = board_fixture(user)

@@ -28,20 +28,18 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   outside the agent workflow call the facade, never this module.
   """
 
-  import Ecto.Query, only: [from: 2]
-
   alias Kanban.Columns
   alias Kanban.Hooks.Metadata
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.GoalCompletion
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.GoalTelemetry
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Queries
-  alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskTelemetry
 
   require Logger
@@ -111,6 +109,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
             column_id: done_column.id,
             position: next_position
           })
+          |> ChangedFilesRetention.clear()
 
         case Repo.update(changeset) do
           {:ok, updated_task} ->
@@ -177,8 +176,6 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
         position: next_position
       }
 
-      clear_changed_files(task)
-
       case GoalCompletion.finalize_child(task, done_attrs) do
         {:ok, tag, completed_goal_id} ->
           History.record_move(task, task.column, done_column)
@@ -188,14 +185,6 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           Repo.rollback(changeset)
       end
     end)
-  end
-
-  # A decided review keeps no diff. Written to the row rather than through the
-  # struct, which can predate a diff uploaded since it was loaded; runs in the
-  # move's transaction, so a rolled-back move keeps the diff.
-  defp clear_changed_files(%Task{id: id}) do
-    from(t in Task, where: t.id == ^id)
-    |> Repo.update_all(set: [changed_files: []])
   end
 
   defp move_to_doing(task, user, board_id, opts) do

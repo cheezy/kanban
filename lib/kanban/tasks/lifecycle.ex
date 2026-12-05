@@ -12,6 +12,7 @@ defmodule Kanban.Tasks.Lifecycle do
   alias Kanban.Repo
   alias Kanban.Tasks.Assignees
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.DbErrors
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
@@ -52,7 +53,12 @@ defmodule Kanban.Tasks.Lifecycle do
   assignee who was disabled later, or clearing the assignee, still saves.
   """
   def update_task(%Task{} = task, attrs, opts \\ []) do
-    changeset = task |> Task.changeset(attrs) |> Assignees.validate_enabled_assignee()
+    changeset =
+      task
+      |> Task.changeset(attrs)
+      |> Assignees.validate_enabled_assignee()
+      |> ChangedFilesRetention.on_move_to_done()
+
     changeset = validate_dependencies(changeset)
     assignment_changed? = Map.has_key?(changeset.changes, :assigned_to_id)
 
@@ -138,6 +144,8 @@ defmodule Kanban.Tasks.Lifecycle do
   An approved task (`review_status: :approved`) stores no diff either
   (W2986): the approval clears the diff, and a late or retried upload arriving
   afterwards is discarded the same way, so a Done task never gets a diff back.
+  An upload to a task in a Done-stage column or to an archived task is
+  discarded too (W2987): no review follows either, however the task got there.
   A task with changes requested or rejected still stores an upload, because
   the plugin uploads the resubmission's diff before the completion that resets
   the review; last-write-wins then replaces anything stored in between. A
@@ -160,7 +168,9 @@ defmodule Kanban.Tasks.Lifecycle do
   # The stored flag is read by the UPDATE itself rather than from `task`, so a
   # needs_review change committed between the caller's load and this write
   # decides (W2985). An approved task keeps no diff either, so a late or
-  # retried upload after the approval is discarded (W2986). A changes-requested
+  # retried upload after the approval is discarded (W2986), and so is one
+  # arriving after the task reached a Done column or was archived (W2987),
+  # since no review can follow either. A changes-requested
   # task still stores: the plugin uploads the resubmission's diff in the
   # after_doing hook, before the completion resets the review. A discard
   # returns the task as loaded, never the uploaded list, which would carry the
@@ -168,9 +178,13 @@ defmodule Kanban.Tasks.Lifecycle do
   defp store_if_needs_review(%Task{id: id} = task, changed_files) do
     now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
 
+    done_column_ids = ChangedFilesRetention.done_column_ids(id)
+
     from(t in Task,
       where: t.id == ^id and t.needs_review == true,
-      where: is_nil(t.review_status) or t.review_status != :approved
+      where: is_nil(t.review_status) or t.review_status != :approved,
+      where: is_nil(t.archived_at),
+      where: t.column_id not in ^done_column_ids
     )
     |> Repo.update_all(set: [changed_files: changed_files, updated_at: now])
     |> case do
@@ -179,7 +193,7 @@ defmodule Kanban.Tasks.Lifecycle do
     end
   end
 
-  # A discard can come from either guard, so the returned task carries the
+  # A discard can come from any guard, so the returned task carries the
   # row's own needs_review and review_status rather than a guessed value. A
   # row gone since the caller loaded it keeps the struct as loaded.
   defp with_stored_review_state(%Task{id: id} = task) do

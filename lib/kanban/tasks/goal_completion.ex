@@ -26,6 +26,7 @@ defmodule Kanban.Tasks.GoalCompletion do
 
   alias Ecto.Multi
   alias Kanban.Repo
+  alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.Task
 
   @doc """
@@ -115,10 +116,19 @@ defmodule Kanban.Tasks.GoalCompletion do
 
   defp build_done_multi(child, done_attrs) do
     Multi.new()
-    |> Multi.update(:child, Ecto.Changeset.change(child, done_attrs))
+    |> Multi.update(:child, done_changeset(child, done_attrs))
     |> Multi.run(:goal_check, fn repo, %{child: updated_child} ->
       check_parent_goal_complete(repo, updated_child)
     end)
+  end
+
+  # A task reaching Done keeps no diff (W2987): this one write covers the
+  # auto-Done /complete path and an approved review alike, and runs in the
+  # move's transaction, so a rolled-back move keeps the diff.
+  defp done_changeset(child, done_attrs) do
+    child
+    |> Ecto.Changeset.change(done_attrs)
+    |> ChangedFilesRetention.clear()
   end
 
   # Row-locks the parent goal under the current transaction and inspects

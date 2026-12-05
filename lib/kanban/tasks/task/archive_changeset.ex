@@ -15,6 +15,8 @@ defmodule Kanban.Tasks.Task.ArchiveChangeset do
 
   import Ecto.Changeset
 
+  alias Kanban.Tasks.ChangedFilesRetention
+
   @archive_reasons_requiring_note [:wontdo, :deferred, :cancelled]
 
   @doc """
@@ -22,7 +24,8 @@ defmodule Kanban.Tasks.Task.ArchiveChangeset do
   archive-metadata fields plus `archived_at`, runs `validate_archive_fields/1`,
   and declares the relevant FK + check constraints — but skips the unrelated
   full-task validations so archiving a task does NOT retroactively reject
-  pre-existing inconsistent state on unrelated fields.
+  pre-existing inconsistent state on unrelated fields. Archiving also clears
+  the task's diff (`Kanban.Tasks.ChangedFilesRetention.on_archive/1`, W2987).
 
   See `Kanban.Tasks.Archiving.archive_task/2` for the caller.
   """
@@ -37,6 +40,7 @@ defmodule Kanban.Tasks.Task.ArchiveChangeset do
     ])
     |> Kanban.ChangesetText.validate_storable([:archive_note])
     |> validate_archive_fields()
+    |> ChangedFilesRetention.on_archive()
     |> foreign_key_constraint(:archived_by_id)
     |> foreign_key_constraint(:duplicate_of_id)
     |> check_constraint(:duplicate_of_id,

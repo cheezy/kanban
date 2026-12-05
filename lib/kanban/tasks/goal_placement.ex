@@ -26,6 +26,7 @@ defmodule Kanban.Tasks.GoalPlacement do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Columns.Stage
   alias Kanban.Notifications.Events
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
@@ -198,7 +199,8 @@ defmodule Kanban.Tasks.GoalPlacement do
       |> Repo.update_all(set: [position: task.position + 1, updated_at: now])
     end)
 
-    is_done = String.downcase(target_column.name) == "done"
+    # The same Done rule as every other move, so a padded "Done " counts (W2987).
+    is_done = Stage.known_stage(target_column.name) == :done
 
     updates =
       if is_done do
@@ -206,6 +208,8 @@ defmodule Kanban.Tasks.GoalPlacement do
           position: target_position,
           completed_at: DateTime.utc_now(),
           status: :completed,
+          # A task reaching Done keeps no diff (W2987).
+          changed_files: [],
           updated_at: now
         ]
       else

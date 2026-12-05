@@ -31,6 +31,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Forecasts
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.ColumnRenumbering
   alias Kanban.Tasks.GoalPlacement
@@ -269,14 +270,22 @@ defmodule Kanban.Tasks.Positioning do
   @doc """
   Determines the status updates for a task moved into `column`, from the
   column's stage (see `Kanban.Columns.Stage`). A blocked task keeps its status.
+
+  A move into a Done-stage column also clears the task's diff, blocked or not
+  (`Kanban.Tasks.ChangedFilesRetention.for_stage/1`, W2987), so every
+  `update_all` move that applies these updates — board drags, bulk moves and
+  the goal promotions in `Kanban.Tasks.Goals` — drops it in the same write.
   """
   def determine_status_for_column(column, task) do
-    if task.status == :blocked do
-      %{completed_at: nil}
-    else
-      column |> Stage.for_column() |> status_for_stage(task)
-    end
+    stage = Stage.for_column(column)
+
+    task
+    |> status_updates(stage)
+    |> Map.merge(ChangedFilesRetention.for_stage(stage))
   end
+
+  defp status_updates(%{status: :blocked}, _stage), do: %{completed_at: nil}
+  defp status_updates(task, stage), do: status_for_stage(stage, task)
 
   defp status_for_stage(:not_started, _task), do: %{status: :open, completed_at: nil}
   defp status_for_stage(:in_progress, _task), do: %{status: :in_progress, completed_at: nil}
