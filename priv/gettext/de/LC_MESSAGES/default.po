@@ -17772,3 +17772,8 @@ msgstr "Sie können sie hier jederzeit ändern."
 msgctxt "Meta recipient"
 msgid "It never receives your email address, account details or workspace content."
 msgstr "Meta erhält nie Ihre E-Mail-Adresse, Ihre Kontodaten oder Ihre Workspace-Inhalte."
+
+#: lib/kanban_web/live/task_live/view_component.ex
+#, elixir-autogen, elixir-format
+msgid "Diffs are removed once the review is over."
+msgstr "Diffs werden entfernt, sobald das Review abgeschlossen ist."

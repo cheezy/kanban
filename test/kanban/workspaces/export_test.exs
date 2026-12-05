@@ -403,6 +403,31 @@ defmodule Kanban.Workspaces.ExportTest do
       refute bytes =~ "billing-contact-zed@example.com"
     end
 
+    test "The export serializer writes no changed_files", ctx do
+      ctx = seed_workspace(ctx)
+
+      # A diff on a task still awaiting review: exports leave the company, so
+      # even a diff the review still needs stays out (W2988).
+      {1, _} =
+        Kanban.Tasks.Task
+        |> Ecto.Query.where([t], t.id == ^ctx.first.id)
+        |> Repo.update_all(
+          set: [
+            needs_review: true,
+            changed_files: [%{"path" => "lib/a.ex", "diff" => "+W2988 export marker"}]
+          ]
+        )
+
+      refute :changed_files in Serializer.fields(:tasks)
+
+      archive = run_export(ctx).file_path
+      files = read_archive(archive)
+
+      assert files["tasks.json"] != []
+      refute Enum.any?(files["tasks.json"], &Map.has_key?(&1, "changed_files"))
+      refute archive |> raw_archive() |> Map.values() |> Enum.join() =~ "W2988 export marker"
+    end
+
     test "an empty workspace exports empty files", ctx do
       files = read_archive(run_export(ctx).file_path)
 

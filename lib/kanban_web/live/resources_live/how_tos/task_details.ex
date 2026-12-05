@@ -87,7 +87,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.TaskDetails do
           %{
             title: "Changed Files and the Diff",
             content:
-              "**Changed files** lists every file the agent changed. Click a file to open its diff under it, and click it again to close it.\n\nA long diff stops with **Diff truncated at 500 lines.** and, for a GitHub repository, offers **View full diff in repo**. A file without a diff says **No diff available for this file.**, and an image or other binary file says **Binary file changed — no diff preview.**\n\nRead the diff with the acceptance criteria and the matrix beside it: each criterion should show up in the change, and each test the matrix names should be in the list.",
+              "**Changed files** lists every file the agent changed while the task waits in Review. Click a file to open its diff under it, and click it again to close it. Once the review is over, the diff is removed and the section says **Diffs are removed once the review is over.**\n\nA long diff stops with **Diff truncated at 500 lines.** and, for a GitHub repository, offers **View full diff in repo**. A file without a diff says **No diff available for this file.**, and an image or other binary file says **Binary file changed — no diff preview.**\n\nRead the diff with the acceptance criteria and the matrix beside it: each criterion should show up in the change, and each test the matrix names should be in the list.",
             image: "/images/resources/guides/reading-a-tasks-details-step-8.png",
             image_width: 721,
             image_height: 342

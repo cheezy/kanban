@@ -187,57 +187,120 @@ defmodule KanbanWeb.ReviewReportHelpers.PanelsTest do
     end
   end
 
-  describe "changed_files_panel_visible?/1 (W1962)" do
-    test "true for a completed task with a non-empty changed_files list" do
-      assert Panels.changed_files_panel_visible?(%{
-               review_status: nil,
-               status: :completed,
-               changed_files: [%{"path" => "lib/foo.ex"}]
-             })
+  # A task waiting in the Review column, as Completion.move_to_review leaves
+  # it: still :in_progress, with no review verdict yet (W2988).
+  defp in_review(attrs \\ %{}) do
+    Map.merge(
+      %{
+        needs_review: true,
+        archived_at: nil,
+        review_status: nil,
+        status: :in_progress,
+        column: %{name: "Review"},
+        changed_files: [%{"path" => "lib/foo.ex"}]
+      },
+      attrs
+    )
+  end
+
+  describe "changed_files_panel_visible?/1 (W2988)" do
+    test "true for a task awaiting review in the Review column with a diff" do
+      assert in_review() |> Panels.changed_files_panel_visible?()
     end
 
-    test "false when changed_files is the schema default empty list, or nil" do
-      for changed_files <- [[], nil] do
-        refute Panels.changed_files_panel_visible?(%{
-                 review_status: :approved,
-                 status: :completed,
-                 changed_files: changed_files
-               })
+    test "true while a review is :pending" do
+      assert %{review_status: :pending} |> in_review() |> Panels.changed_files_panel_visible?()
+    end
+
+    test "changed_files_panel_visible? is false for a task not in Review" do
+      refute %{column: %{name: "Doing"}} |> in_review() |> Panels.changed_files_panel_visible?()
+
+      refute %{column: %{name: "Done"}, status: :completed}
+             |> in_review()
+             |> Panels.changed_files_panel_visible?()
+
+      refute %{review_status: :approved} |> in_review() |> Panels.changed_files_panel_visible?()
+
+      refute %{review_status: :changes_requested}
+             |> in_review()
+             |> Panels.changed_files_panel_visible?()
+
+      refute %{archived_at: ~U[2026-01-01 00:00:00Z]}
+             |> in_review()
+             |> Panels.changed_files_panel_visible?()
+
+      refute %{needs_review: false} |> in_review() |> Panels.changed_files_panel_visible?()
+    end
+
+    test "false for a completed task even if it still sits in a column named Review" do
+      refute %{status: :completed} |> in_review() |> Panels.changed_files_panel_visible?()
+    end
+
+    test "false when the column is not loaded" do
+      refute %{column: %Ecto.Association.NotLoaded{}}
+             |> in_review()
+             |> Panels.changed_files_panel_visible?()
+    end
+
+    test "false when changed_files is empty, nil, missing or not a list" do
+      for changed_files <- [[], nil, "lib/foo.ex"] do
+        refute %{changed_files: changed_files}
+               |> in_review()
+               |> Panels.changed_files_panel_visible?()
+      end
+
+      refute in_review() |> Map.delete(:changed_files) |> Panels.changed_files_panel_visible?()
+    end
+  end
+
+  describe "changed_files_removed_note_visible?/1 (W2988)" do
+    test "true for a completed task that needed review, whether or not a diff remains" do
+      for changed_files <- [[], [%{"path" => "lib/foo.ex"}]] do
+        assert %{status: :completed, column: %{name: "Done"}, changed_files: changed_files}
+               |> in_review()
+               |> Panels.changed_files_removed_note_visible?()
       end
     end
 
-    test "false when changed_files is missing entirely or not a list" do
-      refute Panels.changed_files_panel_visible?(%{
-               review_status: :approved,
-               status: :completed
-             })
-
-      refute Panels.changed_files_panel_visible?(%{
-               review_status: :approved,
-               status: :completed,
-               changed_files: "lib/foo.ex"
-             })
+    test "true once a review verdict is recorded" do
+      for review_status <- [:approved, :changes_requested, :rejected] do
+        assert %{review_status: review_status}
+               |> in_review()
+               |> Panels.changed_files_removed_note_visible?()
+      end
     end
 
-    test "false for an open task even with a non-empty changed_files list" do
-      refute Panels.changed_files_panel_visible?(%{
-               review_status: nil,
-               status: :open,
-               changed_files: [%{"path" => "lib/foo.ex"}]
-             })
+    test "false while the diff panel is showing" do
+      refute %{review_status: :pending}
+             |> in_review()
+             |> Panels.changed_files_removed_note_visible?()
+    end
+
+    test "false for a task still awaiting review with no diff" do
+      refute %{review_status: :pending, changed_files: []}
+             |> in_review()
+             |> Panels.changed_files_removed_note_visible?()
+    end
+
+    test "false for a task that never needed review" do
+      refute %{needs_review: false, status: :completed, column: %{name: "Done"}}
+             |> in_review()
+             |> Panels.changed_files_removed_note_visible?()
+    end
+
+    test "false for a task that has not reached review or done" do
+      refute %{column: %{name: "Doing"}}
+             |> in_review()
+             |> Panels.changed_files_removed_note_visible?()
+
+      refute Panels.changed_files_removed_note_visible?(%{})
     end
 
     test "accepts a string-keyed task map" do
-      assert Panels.changed_files_panel_visible?(%{
-               "review_status" => nil,
+      assert Panels.changed_files_removed_note_visible?(%{
+               "needs_review" => true,
                "status" => "completed",
-               "changed_files" => [%{"path" => "lib/foo.ex"}]
-             })
-
-      refute Panels.changed_files_panel_visible?(%{
-               "review_status" => nil,
-               "status" => "in_progress",
-               "changed_files" => [%{"path" => "lib/foo.ex"}]
+               "review_status" => nil
              })
     end
   end
@@ -246,7 +309,10 @@ defmodule KanbanWeb.ReviewReportHelpers.PanelsTest do
     # Every panel predicate must agree with review_or_done?/1 on the gate half,
     # for every status/review_status combination — which is only guaranteed
     # while they all delegate to it rather than restating the boolean.
-    test "all three panel predicates agree with review_or_done?/1 on the gate" do
+    #
+    # changed_files_panel_visible?/1 is deliberately absent: W2988 narrowed the
+    # diff to the review itself rather than to review-or-done.
+    test "the review-or-done panel predicates agree with review_or_done?/1 on the gate" do
       for review_status <- [nil, :pending, :approved, :changes_requested, :rejected],
           status <- [:open, :in_progress, :blocked, :completed] do
         task = %{
@@ -260,7 +326,6 @@ defmodule KanbanWeb.ReviewReportHelpers.PanelsTest do
         gate = Panels.review_or_done?(task)
 
         assert Panels.completion_panel_visible?(task) == gate
-        assert Panels.changed_files_panel_visible?(task) == gate
         assert Explorer.explorer_panel_visible?(task) == gate
       end
     end

@@ -136,7 +136,8 @@ The task is not transitioned. `status` and `column_id` are unchanged by this end
 
 Returns an acknowledgement carrying the task's identity and status fields.
 `changed_files` is **omitted from the response only** — it is still persisted,
-and `GET /api/tasks/:id` still returns it in full.
+and `GET /api/tasks/:id` returns it in full once the task waits in Review
+(see the [Notes](#notes)).
 
 The slim envelope is a bare `{"data": {...}}` — it also omits the top-level
 `current_skills_version` key that the full view carries, matching the other
@@ -166,8 +167,8 @@ so an unauthorized caller receives the same 403 under either view.
 
 When the task's stored `needs_review` is `false`, its stored `review_status` is `approved`, it sits in a Done column, or it is archived, nothing is stored and both
 views add `discarded: true` at the top level, beside `data`. `data` keeps its
-usual shape for the view; under the full view `data.changed_files` is whatever
-was stored before (normally `[]`), never the upload.
+usual shape for the view; under the full view `data.changed_files` is `[]`,
+never the upload, since a task whose upload is discarded is past its review.
 
 ```json
 {
@@ -320,6 +321,7 @@ curl -X PUT \
 - **Last-write-wins.** Repeated PUTs overwrite. The empty list (`[]`) is a legitimate explicit-clear value on a task that needs review.
 - **No status transition.** This endpoint does not move the task between columns or change `status`. Use the completion endpoint for that.
 - **Race-safe.** Because the completion endpoint cannot write the field, an agent's completion request finishing after the hook's PUT cannot clobber the snapshot.
+- **A diff is served only while its review can happen.** Every other response built on the full task view renders `changed_files` as `[]` unless the task waits in Review for a decision, so even the task's owner gets no stored diff in Doing, after changes are requested, or once the review is over. This endpoint's full view echoes the diff from your own request when it is stored, never the stored copy. The workspace export never includes it.
 - **Validation is reused.** The 422 envelope and per-entry shape come from `Kanban.Tasks.CompletionValidation.validate_changed_files/1` — the same validator used by the completion gate.
 
 ## See Also

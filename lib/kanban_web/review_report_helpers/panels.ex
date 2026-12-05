@@ -21,9 +21,14 @@ defmodule KanbanWeb.ReviewReportHelpers.Panels do
   across modules — so this small duplication is what keeps the two modules
   independent instead of pointing them at each other.
 
+  `Kanban.Tasks.ChangedFilesRetention.servable?/1` is called only as a pure
+  predicate, never for a query.
+
   Every function is pure: no DB access, no scope resolution. These are
   display predicates and must not become an authorization decision point.
   """
+
+  alias Kanban.Tasks.ChangedFilesRetention
 
   # The completion fields worth rendering, and so the ones that make the
   # Completion section worth showing. The first four are exactly the set the
@@ -69,12 +74,15 @@ defmodule KanbanWeb.ReviewReportHelpers.Panels do
   `status` is `:completed`.
 
   This is the ONE definition of that gate (W1962). Every panel predicate that
-  needs it — `completion_panel_visible?/1`, `changed_files_panel_visible?/1`
-  and `KanbanWeb.ReviewReportHelpers.Explorer.explorer_panel_visible?/1` —
+  needs it — `completion_panel_visible?/1`,
+  `changed_files_removed_note_visible?/1` and
+  `KanbanWeb.ReviewReportHelpers.Explorer.explorer_panel_visible?/1` —
   calls this rather than restating the boolean, so refining the rule refines
   every panel at once instead of letting them drift apart.
 
   The gate is deliberately NOT keyed off the column name or `needs_review`.
+  `changed_files_panel_visible?/1` is the one panel predicate that does not
+  read it, since W2988 narrowed the diff to the review itself.
   Note `status` and `review_status` are independent, so an `:in_progress`
   task IS review-or-done once `review_status` is set — which is the intended
   behaviour, not an oversight: `AgentWorkflow.Review.move_to_doing/4` returns a
@@ -118,8 +126,19 @@ defmodule KanbanWeb.ReviewReportHelpers.Panels do
   end
 
   @doc """
-  True when the changed-files section should render: the task is
-  review-or-done AND its `changed_files` list is non-empty (W1962).
+  True when the changed-files section should render: the task's diff may be
+  handed out, by `Kanban.Tasks.ChangedFilesRetention.servable?/1` (the task
+  waits in Review for a decision), AND its `changed_files` list is
+  non-empty. The task API renders the diff through the same rule, so the
+  view and the API never disagree.
+
+  W1962 gated this on `review_or_done?/1`; W2988 narrowed it to the review
+  itself, because a diff exists only to support that review and is cleared
+  once it is over. So this one predicate does read the column, through
+  `servable?/1`, and needs the task's `:column` loaded and atom keys.
+  A task that holds a diff anywhere else, such as a Done task from before
+  the clearing rules existed, shows `changed_files_removed_note_visible?/1`
+  instead.
 
   `changed_files` defaults to `[]` rather than `nil` in `Kanban.Tasks.Task`,
   so the empty-list check is the meaningful one; `nil` and non-list values
@@ -127,7 +146,22 @@ defmodule KanbanWeb.ReviewReportHelpers.Panels do
   """
   @spec changed_files_panel_visible?(map()) :: boolean()
   def changed_files_panel_visible?(task) do
-    review_or_done?(task) and has_changed_files?(task)
+    ChangedFilesRetention.servable?(task) and has_changed_files?(task)
+  end
+
+  @doc """
+  True when the changed-files section should show the note that diffs are
+  removed after review instead of a diff (W2988): the task needed review,
+  has reached review or done by `review_or_done?/1`, and is no longer
+  awaiting review by `Kanban.Tasks.ChangedFilesRetention.servable?/1`. A task
+  still awaiting review gets no note even when it has no diff, since its
+  review is not over. A task with `needs_review: false` never had a diff, so
+  it gets no note either. Pure; no DB access.
+  """
+  @spec changed_files_removed_note_visible?(map()) :: boolean()
+  def changed_files_removed_note_visible?(task) do
+    fetch_field(task, :needs_review) == true and review_or_done?(task) and
+      not ChangedFilesRetention.servable?(task)
   end
 
   # Only ever reached through the panel predicates above, whose `and`

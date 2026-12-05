@@ -3112,12 +3112,14 @@ defmodule KanbanWeb.BoardLive.ShowTest do
     test "clicking a changed file in the task modal renders its diff in place",
          %{conn: conn, user: user} do
       board = board_fixture(user)
-      column = column_fixture(board)
+      # The panel shows only while the task waits in Review (W2988).
+      column = column_fixture(board, %{name: "Review"})
 
       task =
         task_fixture(column, %{
-          status: :completed,
-          completed_at: DateTime.utc_now() |> DateTime.truncate(:second),
+          needs_review: true,
+          status: :in_progress,
+          review_status: nil,
           changed_files: [
             %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old foo\n+new foo"},
             %{"path" => "test/foo_test.exs", "diff" => "@@ -1 +1 @@\n+added assertion"}

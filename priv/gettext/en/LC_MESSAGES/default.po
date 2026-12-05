@@ -17683,3 +17683,8 @@ msgstr ""
 msgctxt "Meta recipient"
 msgid "It never receives your email address, account details or workspace content."
 msgstr ""
+
+#: lib/kanban_web/live/task_live/view_component.ex
+#, elixir-autogen, elixir-format
+msgid "Diffs are removed once the review is over."
+msgstr "Diffs are removed once the review is over."

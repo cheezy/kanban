@@ -2797,10 +2797,19 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
     setup do
       user = user_fixture()
       board = board_fixture(user)
-      column = column_fixture(board)
+      # The diff shows only while the task awaits review, which
+      # Kanban.Reviews.pending_review?/1 reads from the column name (W2988).
+      column = column_fixture(board, %{name: "Review"})
+      done_column = column_fixture(board, %{name: "Done"})
       reviewer = user_fixture()
 
-      %{user: user, board: board, column: column, reviewer: reviewer}
+      %{user: user, board: board, column: column, done_column: done_column, reviewer: reviewer}
+    end
+
+    # A task waiting in the Review column, as Completion.move_to_review leaves
+    # it: still :in_progress, with no review verdict yet.
+    defp in_review do
+      %{needs_review: true, status: :in_progress, review_status: nil}
     end
 
     @changed_files [
@@ -2850,8 +2859,8 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
       socket
     end
 
-    test "renders the section and every changed file for a completed task", %{column: column} do
-      task = changed_files_task(column, completed())
+    test "The task view for a task in Review still shows the diff", %{column: column} do
+      task = changed_files_task(column, in_review())
 
       html = render_changed_files_task(task)
 
@@ -2859,16 +2868,43 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
       assert html =~ "data-review-diff-panel"
       assert html =~ "lib/foo.ex"
       assert html =~ "test/foo_test.exs"
+      refute html =~ "data-changed-files-removed-note"
     end
 
-    test "renders the section for a task in review that never reached :completed",
-         %{column: column, reviewer: reviewer} do
-      task = changed_files_task(column, approved_review(reviewer))
+    test "The task view for a Done task shows the removed-after-review note",
+         %{done_column: done_column} do
+      # A diff still stored from before the clearing rules existed stays
+      # hidden until cleanup runs.
+      task = changed_files_task(done_column, Map.put(completed(), :needs_review, true))
 
       html = render_changed_files_task(task)
 
       assert html =~ "Changed files"
-      assert html =~ "data-review-diff-panel"
+      assert html =~ "data-changed-files-removed-note"
+      assert html =~ "Diffs are removed once the review is over."
+      refute html =~ "data-review-diff-panel"
+      refute html =~ "lib/foo.ex"
+      refute html =~ "new foo"
+    end
+
+    test "an approved task shows the note, not its diff", %{column: column, reviewer: reviewer} do
+      task = changed_files_task(column, approved_review(reviewer))
+
+      html = render_changed_files_task(task)
+
+      assert html =~ "data-changed-files-removed-note"
+      refute html =~ "data-review-diff-panel"
+      refute html =~ "lib/foo.ex"
+    end
+
+    test "a Done task that never needed review shows neither the diff nor the note",
+         %{done_column: done_column} do
+      task = changed_files_task(done_column, Map.put(completed(), :needs_review, false))
+
+      html = render_changed_files_task(task)
+
+      refute html =~ "data-review-diff-panel"
+      refute html =~ "data-changed-files-removed-note"
     end
 
     test "omits the section for an :open task carrying changed files", %{column: column} do
@@ -2880,26 +2916,19 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
       refute html =~ "lib/foo.ex"
     end
 
-    test "omits the section for an :in_progress task with review_status nil", %{column: column} do
-      task = changed_files_task(column, %{status: :in_progress, review_status: nil})
-
-      html = render_changed_files_task(task)
-
-      refute html =~ "data-review-diff-panel"
-    end
-
-    test "omits the section for a completed task whose changed_files is empty",
+    test "omits the section for a task in Review whose changed_files is empty",
          %{column: column} do
-      task = task_fixture(column, Map.merge(%{changed_files: []}, completed()))
+      task = task_fixture(column, Map.merge(%{changed_files: []}, in_review()))
 
       html = render_changed_files_task(task)
 
       refute html =~ "data-review-diff-panel"
+      refute html =~ "data-changed-files-removed-note"
     end
 
     test "file rows are targeted at this component, not the parent LiveView",
          %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
 
       html = render_changed_files_task(task)
 
@@ -2911,7 +2940,7 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
 
     test "the panel inherits the theme-aware diff tokens from the task view root",
          %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
 
       html = render_changed_files_task(task)
 
@@ -2924,7 +2953,7 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
 
     test "selecting a file stores that file's whole changed_files entry",
          %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
 
       socket = task.id |> build_view_socket() |> select_file("lib/foo.ex")
 
@@ -2934,7 +2963,7 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
 
     test "a path absent from the task's changed_files selects nothing and is not echoed",
          %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
 
       socket = task.id |> build_view_socket() |> select_file("lib/ghost.ex")
 
@@ -2943,7 +2972,7 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
     end
 
     test "clicking the already-selected file collapses it", %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
 
       socket = task.id |> build_view_socket() |> select_file("lib/foo.ex")
       assert socket.assigns.selected_changed_file
@@ -2954,8 +2983,8 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
 
     test "the selection is cleared when the component is updated for a different task",
          %{column: column} do
-      task = changed_files_task(column, completed())
-      other = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
+      other = changed_files_task(column, in_review())
 
       socket = task.id |> build_view_socket() |> select_file("lib/foo.ex")
       assert socket.assigns.selected_changed_file
@@ -2971,7 +3000,7 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
 
     test "the selection survives a re-render of the SAME task with other assigns changed",
          %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
 
       socket = task.id |> build_view_socket() |> select_file("lib/foo.ex")
 
@@ -2990,7 +3019,7 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
     end
 
     test "a caller cannot seed the selection through the assigns map", %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
       injected = %{"path" => "lib/injected.ex", "diff" => "+ never resolved"}
 
       # On first mount the caller's value is dropped outright.
@@ -3018,7 +3047,7 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
 
     test "an event with a missing or non-binary path leaves the selection untouched",
          %{column: column} do
-      task = changed_files_task(column, completed())
+      task = changed_files_task(column, in_review())
 
       socket = task.id |> build_view_socket() |> select_file("lib/foo.ex")
 
@@ -3097,13 +3126,38 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
 
     test "the changed-files section title renders translated in every non-English locale",
          %{column: column} do
-      task = changed_files_task(column, completed())
+      # A completed task that needed review shows the section with the
+      # removed-after-review note (W2988), so the title still renders.
+      task = changed_files_task(column, Map.put(completed(), :needs_review, true))
 
       for {locale, title} <- @changed_files_titles do
         html = with_locale(locale, fn -> render_changed_files_task(task) end)
 
         assert html =~ title, "#{locale} did not render the translated changed-files title"
         refute html =~ "Changed files", "#{locale} leaked the untranslated English title"
+      end
+    end
+
+    @removed_note_texts [
+      {"de", "Diffs werden entfernt, sobald das Review abgeschlossen ist."},
+      {"es", "Los diffs se eliminan cuando termina la revisión."},
+      {"fr", "Les diffs sont supprimés une fois la revue terminée."},
+      {"ja", "差分はレビューが終わると削除されます。"},
+      {"pt", "Os diffs são removidos quando a revisão termina."},
+      {"zh", "审核结束后，差异会被删除。"}
+    ]
+
+    test "the removed-after-review note renders translated in every non-English locale",
+         %{column: column} do
+      task = changed_files_task(column, Map.put(completed(), :needs_review, true))
+
+      for {locale, text} <- @removed_note_texts do
+        html = with_locale(locale, fn -> render_changed_files_task(task) end)
+
+        assert html =~ text, "#{locale} did not render the translated removed-after-review note"
+
+        refute html =~ "Diffs are removed once the review is over.",
+               "#{locale} leaked the untranslated English note"
       end
     end
   end

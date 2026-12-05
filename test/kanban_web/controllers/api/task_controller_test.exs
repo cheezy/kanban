@@ -7069,7 +7069,7 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert response["id"] == task.id
     end
 
-    test "response_view=slim still persists the diff, readable in full via GET",
+    test "response_view=slim still persists the diff, which GET withholds outside Review",
          %{conn: conn, task: task} do
       payload = %{
         "changed_files" => [
@@ -7084,10 +7084,9 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert [stored] = Tasks.get_task!(task.id).changed_files
       assert stored["path"] == "lib/persisted.ex"
 
+      # W2988: stored, but a task not waiting in Review is never served it.
       fetched = json_response(get(conn, ~p"/api/tasks/#{task.id}"), 200)["data"]
-      assert [served] = fetched["changed_files"]
-      assert served["path"] == "lib/persisted.ex"
-      assert served["diff"] == "@@ -1 +1 @@\n-old\n+new"
+      assert fetched["changed_files"] == []
     end
 
     test "an absent response_view returns a body identical to an explicit full",

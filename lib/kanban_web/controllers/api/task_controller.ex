@@ -299,8 +299,19 @@ defmodule KanbanWeb.API.TaskController do
   defp render_changed_files_response(conn, outcome, task, value, view) do
     emit_changed_files_persisted(conn, outcome, task, value)
     template = if view == :slim, do: :ack, else: :show
-    render(conn, template, task: task, discarded: outcome == :discarded)
+
+    render(conn, template,
+      task: task,
+      discarded: outcome == :discarded,
+      uploaded_changed_files: uploaded_echo(outcome, value)
+    )
   end
+
+  # W2988: a stored diff is served only while its task waits in Review, so the
+  # full view echoes the upload from the request the caller just sent, never
+  # from the task, and only when it was stored.
+  defp uploaded_echo(:ok, value), do: value
+  defp uploaded_echo(:discarded, _value), do: nil
 
   defp emit_changed_files_persisted(conn, :ok, task, value) do
     emit_telemetry(conn, :task_changed_files_persisted, %{

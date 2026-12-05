@@ -10,7 +10,8 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
     only: [
       review_panel_visible?: 1,
       completion_panel_visible?: 1,
-      changed_files_panel_visible?: 1
+      changed_files_panel_visible?: 1,
+      changed_files_removed_note_visible?: 1
     ]
 
   import KanbanWeb.TaskLive.Components.ActualVsEstimatedSection
@@ -417,6 +418,16 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
                 on_file_click="select_changed_file"
                 target={@myself}
               />
+            <% end %>
+
+            <%= if changed_files_removed_note_visible?(@task) do %>
+              <SectionHead.section_head title={gettext("Changed files")} />
+              <p
+                data-changed-files-removed-note
+                style="margin: 0; font-size: 12.5px; color: var(--ink-2);"
+              >
+                {gettext("Diffs are removed once the review is over.")}
+              </p>
             <% end %>
 
             <%= if @task.type == :goal && length(@task.children || []) > 0 do %>

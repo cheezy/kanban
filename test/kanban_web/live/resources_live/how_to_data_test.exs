@@ -3258,7 +3258,11 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
       # When the agent's sections appear.
       assert panels =~ "review_or_done?(task) and has_completion_content?(task)"
-      assert panels =~ "review_or_done?(task) and has_changed_files?(task)"
+
+      assert panels =~
+               "ChangedFilesRetention.servable?(task) and has_changed_files?(task)"
+
+      assert details =~ "**Diffs are removed once the review is over.**"
 
       assert File.read!("lib/kanban_web/review_report_helpers/explorer.ex") =~
                "has_explorer_result?(task) and Panels.review_or_done?(task)"

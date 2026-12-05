@@ -105,6 +105,82 @@ defmodule Kanban.Tasks.ChangedFilesRetentionTest do
     end
   end
 
+  # A task struct waiting in Review, as Completion.move_to_review leaves it
+  # (W2988): still :in_progress, no verdict, with a diff.
+  defp awaiting_review(attrs \\ %{}) do
+    struct(
+      Task,
+      Map.merge(
+        %{
+          needs_review: true,
+          archived_at: nil,
+          review_status: nil,
+          status: :in_progress,
+          column: %Kanban.Columns.Column{name: "Review"},
+          changed_files: @diff
+        },
+        attrs
+      )
+    )
+  end
+
+  describe "servable?/1 (W2988)" do
+    test "true only while the task waits in Review for a decision" do
+      assert awaiting_review() |> ChangedFilesRetention.servable?()
+      assert %{review_status: :pending} |> awaiting_review() |> ChangedFilesRetention.servable?()
+    end
+
+    test "false before Review and after changes are requested or the task is rejected" do
+      refute %{column: %Kanban.Columns.Column{name: "Doing"}}
+             |> awaiting_review()
+             |> ChangedFilesRetention.servable?()
+
+      for review_status <- [:changes_requested, :rejected] do
+        refute %{review_status: review_status}
+               |> awaiting_review()
+               |> ChangedFilesRetention.servable?()
+      end
+    end
+
+    test "false when the column is not loaded" do
+      refute %{column: %Ecto.Association.NotLoaded{}}
+             |> awaiting_review()
+             |> ChangedFilesRetention.servable?()
+    end
+
+    test "false once the review is over or cannot happen" do
+      refute %{needs_review: false} |> awaiting_review() |> ChangedFilesRetention.servable?()
+      refute %{review_status: :approved} |> awaiting_review() |> ChangedFilesRetention.servable?()
+      refute %{status: :completed} |> awaiting_review() |> ChangedFilesRetention.servable?()
+
+      refute %{archived_at: ~U[2026-01-01 00:00:00Z]}
+             |> awaiting_review()
+             |> ChangedFilesRetention.servable?()
+
+      refute %{column: %Kanban.Columns.Column{name: " done "}}
+             |> awaiting_review()
+             |> ChangedFilesRetention.servable?()
+
+      refute ChangedFilesRetention.servable?(%{})
+    end
+  end
+
+  describe "servable_changed_files/1 (W2988)" do
+    test "returns the diff while servable, else an empty list" do
+      assert awaiting_review() |> ChangedFilesRetention.servable_changed_files() == @diff
+
+      assert %{status: :completed}
+             |> awaiting_review()
+             |> ChangedFilesRetention.servable_changed_files() ==
+               []
+
+      assert %{changed_files: nil}
+             |> awaiting_review()
+             |> ChangedFilesRetention.servable_changed_files() ==
+               []
+    end
+  end
+
   describe "needs_review transitions" do
     setup do
       user = user_fixture()

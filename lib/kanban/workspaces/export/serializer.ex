@@ -40,6 +40,13 @@ defmodule Kanban.Workspaces.Export.Serializer do
   listed imports without it. A task's `created_via` (W2760, `"mobile"` for a
   task captured in the Stride app) was added this way, so a task from an
   older archive imports with none.
+
+  A task's `changed_files` diff is never exported, even for a task still
+  awaiting review: a diff exists only to support that review, and an export
+  leaves the company (W2988). Dropping it did not change the version, since
+  a row without it imports with the field's default `[]`, exactly as a task
+  with no diff, and this importer drops it from older archives that still
+  carry it (`decode_rows/2`). So the import reads every archive as before.
   """
 
   @format "stride-workspace-export"
@@ -136,7 +143,6 @@ defmodule Kanban.Workspaces.Export.Serializer do
       :review_notes,
       :review_report,
       :workflow_steps,
-      :changed_files,
       :explorer_result,
       :reviewer_result,
       :reviewed_by_id,

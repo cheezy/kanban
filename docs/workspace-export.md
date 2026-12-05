@@ -46,6 +46,13 @@ was exported has no such key, and its tasks import with none. Adding the
 field did not change the archive's `format_version`, so an older Stride
 instance still imports a new archive and leaves the field out.
 
+A task's row never holds its diff (`changed_files`), even for a task still
+waiting in Review: a diff exists only for that review, and an archive leaves
+the company. Archives written before this change may still carry it; an
+import drops it, so every imported task starts with no diff. Dropping the
+field did not change the archive's `format_version`, since a row without it
+imports exactly as a task with no diff.
+
 An attachment's row in `attachments.json` holds its id, task, comment,
 uploader, file name, content type, size, sha256 and upload time. It never
 holds where the file is stored: an import stores every file again under a

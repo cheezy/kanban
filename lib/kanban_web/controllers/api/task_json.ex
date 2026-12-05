@@ -1,5 +1,6 @@
 defmodule KanbanWeb.API.TaskJSON do
   alias Kanban.Hooks.Environment
+  alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.Task
   alias KanbanWeb.API.ErrorDocs
   alias KanbanWeb.API.LockedTaskFields
@@ -102,8 +103,19 @@ defmodule KanbanWeb.API.TaskJSON do
     |> maybe_add_skills_version(assigns)
     |> maybe_add_comment_count(assigns)
     |> maybe_add_discarded(assigns)
+    |> maybe_echo_upload(assigns)
     |> LockedTaskFields.put_warnings(assigns)
   end
+
+  # W2988: PUT /api/tasks/:id/changed_files echoes the diff the caller just
+  # uploaded, taken from its own request rather than the task, so the upload
+  # can be confirmed on a task not yet in Review without a stored diff being
+  # served outside review.
+  defp maybe_echo_upload(%{data: data} = body, %{uploaded_changed_files: files})
+       when is_list(files),
+       do: %{body | data: Map.put(data, :changed_files, files)}
+
+  defp maybe_echo_upload(body, _assigns), do: body
 
   # W2985: PUT /api/tasks/:id/changed_files on a needs_review=false task stores
   # nothing; the flag rides at the envelope root, next to data, and only on
@@ -432,7 +444,7 @@ defmodule KanbanWeb.API.TaskJSON do
       required_capabilities: task.required_capabilities,
       actual_complexity: task.actual_complexity,
       actual_files_changed: task.actual_files_changed,
-      changed_files: task.changed_files,
+      changed_files: ChangedFilesRetention.servable_changed_files(task),
       time_spent_minutes: task.time_spent_minutes,
       human_task: task.human_task,
       needs_review: task.needs_review,

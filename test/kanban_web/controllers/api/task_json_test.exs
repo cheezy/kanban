@@ -44,6 +44,7 @@ defmodule KanbanWeb.API.TaskJSONTest do
 
   use KanbanWeb.ConnCase
 
+  import Ecto.Query, only: [where: 3]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
 
@@ -872,6 +873,99 @@ defmodule KanbanWeb.API.TaskJSONTest do
 
       assert review_fields_in(slim) == expected_set(@ack_review_fields),
              field_diff(review_fields_in(slim), expected_set(@ack_review_fields))
+    end
+  end
+
+  describe "changed_files outside review (W2988)" do
+    @w2988_diff [
+      %{"path" => "lib/secret_change.ex", "diff" => "@@ -1 +1 @@\n-old\n+W2988 marker"}
+    ]
+
+    defp task_in(board, column_name, attrs) do
+      column = board |> Columns.list_columns() |> Enum.find(&(&1.name == column_name))
+      {:ok, task} = Tasks.create_task(column, %{"title" => "W2988 #{column_name} task"})
+
+      {1, _} =
+        Task
+        |> where([t], t.id == ^task.id)
+        |> Kanban.Repo.update_all(set: [{:changed_files, @w2988_diff} | attrs])
+
+      task
+    end
+
+    test "TaskJSON omits changed_files for a task not awaiting review", %{
+      conn: conn,
+      board: board
+    } do
+      task =
+        task_in(board, "Done",
+          needs_review: true,
+          status: :completed,
+          completed_at: DateTime.utc_now() |> DateTime.truncate(:second)
+        )
+
+      body = response(get(conn, ~p"/api/tasks/#{task.id}"), 200)
+      assert Jason.decode!(body)["data"]["changed_files"] == []
+      refute body =~ "W2988 marker"
+
+      index = response(get(conn, ~p"/api/tasks"), 200)
+      refute index =~ "W2988 marker"
+    end
+
+    test "an approved task and a task that never needed review serve no diff", %{
+      conn: conn,
+      board: board
+    } do
+      approved = task_in(board, "Review", needs_review: true, review_status: :approved)
+      unreviewed = task_in(board, "Doing", needs_review: false)
+
+      for task <- [approved, unreviewed] do
+        body = response(get(conn, ~p"/api/tasks/#{task.id}"), 200)
+        assert Jason.decode!(body)["data"]["changed_files"] == []
+        refute body =~ "W2988 marker"
+      end
+    end
+
+    test "a task awaiting review in the Review column still serves its diff", %{
+      conn: conn,
+      board: board
+    } do
+      task = task_in(board, "Review", needs_review: true)
+
+      data = json_response(get(conn, ~p"/api/tasks/#{task.id}"), 200)["data"]
+      assert data["changed_files"] == @w2988_diff
+    end
+
+    test "TaskJSON omits changed_files for a Doing task that has not reached Review", %{
+      conn: conn,
+      board: board
+    } do
+      task = task_in(board, "Doing", needs_review: true)
+
+      data = json_response(get(conn, ~p"/api/tasks/#{task.id}"), 200)["data"]
+      assert data["changed_files"] == []
+    end
+
+    test "TaskJSON omits changed_files for a task sent back for changes", %{
+      conn: conn,
+      board: board
+    } do
+      task = task_in(board, "Review", needs_review: true, review_status: :changes_requested)
+
+      data = json_response(get(conn, ~p"/api/tasks/#{task.id}"), 200)["data"]
+      assert data["changed_files"] == []
+    end
+
+    test "TaskJSON omits changed_files from the task list, whose column is not loaded", %{
+      conn: conn,
+      board: board
+    } do
+      task = task_in(board, "Review", needs_review: true)
+
+      tasks = json_response(get(conn, ~p"/api/tasks"), 200)["data"]
+      listed = Enum.find(tasks, &(&1["id"] == task.id))
+      assert listed, "the task must be listed"
+      refute listed["changed_files"] == @w2988_diff
     end
   end
 

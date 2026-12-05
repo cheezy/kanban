@@ -26,6 +26,7 @@ defmodule Kanban.Tasks.ChangedFilesRetention do
   alias Kanban.Columns.Column
   alias Kanban.Columns.Stage
   alias Kanban.Repo
+  alias Kanban.Reviews
 
   @doc """
   Clears `changed_files` on `changeset` unconditionally.
@@ -102,6 +103,32 @@ defmodule Kanban.Tasks.ChangedFilesRetention do
     |> Repo.all()
     |> Enum.filter(fn {_id, name} -> Stage.known_stage(name) == :done end)
     |> Enum.map(fn {id, _name} -> id end)
+  end
+
+  @doc """
+  True when `task`'s diff may be handed out, that is only while the task waits
+  in Review for a human decision (W2988): `Kanban.Reviews.pending_review?/1`
+  holds (`needs_review` is `true`, the task is not archived, its
+  `review_status` is `nil` or `:pending` and its column is named Review) and
+  the task is not `:completed`.
+
+  Every other task gets nothing: one still in Doing, one sent back for
+  changes, a decided or Done task, and a Done task that still holds a diff
+  from before the clearing rules existed, which stays hidden until cleanup
+  runs. Pure and fail-closed: an unloaded column is never read, so it never
+  qualifies.
+  """
+  @spec servable?(map()) :: boolean()
+  def servable?(task), do: Reviews.pending_review?(task) and Map.get(task, :status) != :completed
+
+  @doc """
+  `task`'s `changed_files` when `servable?/1` holds, else `[]`. The task API
+  (`KanbanWeb.API.TaskJSON`) renders the diff through this, so no response
+  hands out a diff once the review is over, even to the task's owner (W2988).
+  """
+  @spec servable_changed_files(map()) :: list()
+  def servable_changed_files(task) do
+    if servable?(task), do: task.changed_files || [], else: []
   end
 
   @doc """

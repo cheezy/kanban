@@ -17745,3 +17745,8 @@ msgstr "Você pode alterá-la aqui a qualquer momento."
 msgctxt "Meta recipient"
 msgid "It never receives your email address, account details or workspace content."
 msgstr "Ela nunca recebe seu endereço de e-mail, os dados da sua conta nem o conteúdo do seu espaço de trabalho."
+
+#: lib/kanban_web/live/task_live/view_component.ex
+#, elixir-autogen, elixir-format
+msgid "Diffs are removed once the review is over."
+msgstr "Os diffs são removidos quando a revisão termina."
