@@ -182,6 +182,7 @@ defmodule Kanban.DecisionsTest do
                  files: 0,
                  files_unknown: false,
                  changed_lines: 0,
+                 lines_unknown: false,
                  truncated: false,
                  large_change: false
                }

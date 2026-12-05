@@ -26,6 +26,7 @@ defmodule KanbanWeb.InboxChannelTest do
   alias Kanban.Notifications.Notification
   alias Kanban.Organizations
   alias Kanban.Repo
+  alias Kanban.Reviews
   alias Kanban.Tasks
   alias Kanban.Workspaces
   alias KanbanWeb.API.Me.DecisionJSON
@@ -224,6 +225,22 @@ defmodule KanbanWeb.InboxChannelTest do
         assert_decisions_until(&("review:task:#{second.id}" in item_ids(&1)))
 
       assert "review:task:#{first.id}" in item_ids(payload)
+    end
+
+    test "a request for changes pushes the list without the decided review", ctx do
+      decided = pending_task!(ctx.cols["Review"])
+      waiting = pending_task!(ctx.cols["Review"])
+      join!(ctx.device)
+      assert_push "decisions", payload
+      assert "review:task:#{decided.id}" in item_ids(payload)
+
+      assert {:ok, _task} =
+               Reviews.request_changes_review(ctx.scope, decided, review_notes: "Add a test")
+
+      payload = assert_decisions_until(&("review:task:#{decided.id}" not in item_ids(&1)))
+
+      assert item_ids(payload) == ["review:task:#{waiting.id}"]
+      assert payload == expected(ctx.scope)
     end
 
     test "an unchanged rebuild pushes nothing", ctx do

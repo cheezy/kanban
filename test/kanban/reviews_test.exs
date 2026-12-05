@@ -1127,6 +1127,36 @@ defmodule Kanban.ReviewsTest do
       assert task_id == task.id
     end
 
+    # A request for changes leaves the task where it is, so nothing else
+    # tells an open board or a reviewer's `me:inbox` that the review is over.
+    test "request_changes_review broadcasts the review on the board's topic, once",
+         %{column: column, user: user, board: board} do
+      task = pending_task!(column)
+      task_id = task.id
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{board.id}")
+
+      assert {:ok, _} =
+               user
+               |> Scope.for_user()
+               |> Reviews.request_changes_review(task, review_notes: "Needs another pass")
+
+      assert_receive {Kanban.Tasks, :task_reviewed,
+                      %{id: ^task_id, review_status: :changes_requested}}
+
+      refute_receive {Kanban.Tasks, :task_reviewed, _task}, 50
+    end
+
+    test "a refused request for changes broadcasts nothing",
+         %{column: column, user: user, board: board} do
+      task = pending_task!(column)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{board.id}")
+
+      assert {:error, :review_notes_required} =
+               user |> Scope.for_user() |> Reviews.request_changes_review(task, [])
+
+      refute_receive {Kanban.Tasks, _event, _task}, 50
+    end
+
     # Documents a known limitation rather than desired behaviour: only the
     # review's own transaction is waited for, so an enclosing transaction that
     # rolls back afterwards does not take the emitted events back.

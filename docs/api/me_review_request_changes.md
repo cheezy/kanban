@@ -136,7 +136,8 @@ Idempotency-Key: 4f8e2a6c-1b3d-4e5f-8a7b-9c0d1e2f3a4b
 - The key is 1 to 255 visible ASCII characters. An empty, longer or otherwise
   malformed key, or the header sent twice, is
   `400 {"error": "Bad Request", "message": "Idempotency-Key must be sent at most once, as 1 to 255 visible ASCII characters, such as a UUID."}`.
-- A replayed retry still counts against the device's rate limit.
+- A replayed retry still counts against the device's rate limit, and is
+  answered with the first result even when it is over that limit.
 
 Stride stores only a SHA-256 hash of the key, together with the decision and
 the task, in the `device_nonces` table, and never logs the key. An hourly job
@@ -163,4 +164,6 @@ deletes expired keys.
   retry with shorter notes and the same key is a new request.
 - `429 {"error": "rate_limited", "message": "..."}`, with a `retry-after`
   header in seconds, when this device has sent more than 20 challenge,
-  approve and request changes requests, together, in a minute.
+  approve and request changes requests, together, in a minute. The retry of
+  a request that landed, with the same `Idempotency-Key`, is answered with
+  its first `200` instead.

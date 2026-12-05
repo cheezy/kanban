@@ -53,7 +53,10 @@ defmodule KanbanWeb.API.Me.ReviewController do
 
   All three count against the device's `:review_approval` rate limit
   (`Kanban.RateLimit`) before anything is looked up, and answer `429` with
-  `retry-after` once it is reached.
+  `retry-after` once it is reached. One request is answered past the limit:
+  the retry of a decision that already landed, sent with the same
+  `Idempotency-Key`, gets its stored answer. It still counts against the
+  limit, and it runs nothing.
 
   `approve` and `request_changes` take an optional `Idempotency-Key` header
   (`KanbanWeb.API.Me.Idempotent`): a retry with the same key within 24 hours
@@ -148,10 +151,31 @@ defmodule KanbanWeb.API.Me.ReviewController do
   defp decide(conn, task_id, action, render, decision) do
     %{current_device: device} = conn.assigns
 
-    with :ok <- approval_rate_limit(device),
-         {:ok, id} <- parse_id(task_id),
+    case approval_rate_limit(device) do
+      :ok ->
+        with {:ok, id} <- parse_id(task_id),
+             {:ok, key} <- Idempotent.key(conn, device, action, id, render),
+             do: run_decision(conn, key, render, id, decision)
+
+      limited ->
+        replay_or(conn, task_id, action, render, limited)
+    end
+  end
+
+  # Past the rate limit only a stored result is answered: the retry of a
+  # decision that landed, whose first answer the device never got. Anything
+  # else is the 429.
+  defp replay_or(conn, task_id, action, render, limited) do
+    %{current_scope: scope, current_device: device} = conn.assigns
+
+    with {:ok, id} <- parse_id(task_id),
          {:ok, key} <- Idempotent.key(conn, device, action, id, render),
-         do: run_decision(conn, key, render, id, decision)
+         {:ok, answered} <-
+           Idempotent.replay_stored(conn, key, fn -> DecisionChecks.replayable(scope, id) end) do
+      answered
+    else
+      _not_a_replay -> limited
+    end
   end
 
   defp run_decision(conn, key, render, id, decision) do

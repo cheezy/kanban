@@ -15,7 +15,8 @@ defmodule Kanban.Reviews.ReviewCommit do
   Everything the review causes outside the database waits for the commit:
   the completion and goal telemetry the move emits, the audit event's
   telemetry and log line (`Kanban.AuditLog.event/2` defers them), the
-  completer's notification, the webhooks, the forecast recompute of an
+  completer's notification, the board broadcast of a review that did not
+  move the task, the webhooks, the forecast recompute of an
   approved task's target and program (`Kanban.Forecasts.Worker`), the review
   telemetry and the first-action count (`Kanban.Decisions.ActedOn.reviewed/3`, read from the
   locked task) all go through `Kanban.Telemetry.AfterCommit`. A caller that runs the review inside
@@ -57,6 +58,7 @@ defmodule Kanban.Reviews.ReviewCommit do
     |> run_transaction(task, user, base_attrs, opts, context)
     |> after_commit(fn task ->
       Events.task_reviewed(task, user)
+      broadcast_unmoved(task, moved?)
       emit_reviewed_webhooks(task, moved?)
       enqueue_forecast(task, moved?)
 
@@ -88,6 +90,16 @@ defmodule Kanban.Reviews.ReviewCommit do
   end
 
   defp after_commit(error, _fun), do: error
+
+  # A review that moved the task was broadcast by the move. One that left it
+  # in place, a request for changes, changed only review fields, so it is
+  # broadcast here: open boards, and every reviewer's device following
+  # `me:inbox`, then drop the review they still showed as waiting. The
+  # webhook is emitted below.
+  defp broadcast_unmoved(_task, true), do: :ok
+
+  defp broadcast_unmoved(task, false),
+    do: Broadcaster.broadcast_task_change(task, :task_reviewed, webhook: false)
 
   # When the review also moved the task, its webhook event was held back
   # inside the transaction (`webhook: false` below) and is emitted here,

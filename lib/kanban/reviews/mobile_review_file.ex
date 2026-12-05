@@ -15,7 +15,7 @@ defmodule Kanban.Reviews.MobileReviewFile do
 
   The file returned carries:
 
-    * `index`, `path` (normalized as `MobileReview.normalize_file/1` does),
+    * `index`, `path` (normalized as `MobileGuard.normalize_path/1` does),
       `language` (`Kanban.Reviews.DiffHighlighter.language/1`) and
       `file_count`, the number of files the review detail lists, for the
       screen's "1 of 6";
@@ -214,7 +214,7 @@ defmodule Kanban.Reviews.MobileReviewFile do
   defp add(nil, nil), do: nil
   defp add(a, b), do: (a || 0) + (b || 0)
 
-  defp entry_path(entry), do: entry |> entry_value(:path) |> MobileReview.normalize_file()
+  defp entry_path(entry), do: entry |> entry_value(:path) |> MobileGuard.normalize_path()
 
   defp entry_value(entry, key), do: Map.get(entry, Atom.to_string(key)) || Map.get(entry, key)
 

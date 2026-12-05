@@ -4354,7 +4354,7 @@ msgstr "Démarré"
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Acceptance criteria"
-msgstr "Critères d'Acceptation"
+msgstr "Critères d’Acceptation"
 
 #: lib/kanban_web/components/acceptance_checklist.ex
 #, elixir-autogen, elixir-format
@@ -7164,7 +7164,7 @@ msgstr "Utilisez ce formulaire pour gérer les cibles de livraison et leurs obje
 #: lib/kanban_web/live/target_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "No goals in this target yet."
-msgstr "Aucun objectif dans cette cible pour l'instant."
+msgstr "Aucun objectif dans cette cible pour l’instant."
 
 #: lib/kanban_web/live/target_live/archived.ex
 #: lib/kanban_web/live/target_live/show.ex
@@ -8251,7 +8251,7 @@ msgstr "Achèvement estimé — après la date cible"
 #: lib/kanban_web/components/target_risk_explainer.ex
 #, elixir-autogen, elixir-format
 msgid "Finishing at the current pace would land %{estimate}, after the %{target_date} target. Reduce remaining work or move the target date."
-msgstr "Au rythme actuel, l'achèvement tomberait le %{estimate}, après la date cible du %{target_date}. Réduisez le travail restant ou déplacez la date cible."
+msgstr "Au rythme actuel, l’achèvement tomberait le %{estimate}, après la date cible du %{target_date}. Réduisez le travail restant ou déplacez la date cible."
 
 #: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/program_target_row.ex
@@ -15490,7 +15490,7 @@ msgstr "Chaque événement"
 #: lib/kanban_web/live/user_live/push_settings_components.ex
 #, elixir-autogen, elixir-format
 msgid "Notify me"
-msgstr "M'avertir pour"
+msgstr "M’avertir pour"
 
 #: lib/kanban_web/live/user_live/push_settings_components.ex
 #, elixir-autogen, elixir-format

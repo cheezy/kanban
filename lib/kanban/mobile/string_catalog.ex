@@ -23,6 +23,12 @@ defmodule Kanban.Mobile.StringCatalog do
   `LocalizedStringResource.targetStatusOnTrack`, and a string with arguments is a
   function of them, such as `.targetGoalCount(3)`.
 
+  `render/1` raises `ArgumentError`, naming the locale and the key, when the
+  locales do not hold the same keys as English, each as the same kind, when a
+  plural does not count by `{count}`, or when a text names an argument its
+  English text lacks. `Kanban.Mobile.Strings.parse!/2` refuses a domain that
+  would fail here, so this speaks only for strings that came another way.
+
   `test/kanban/mobile/string_catalog_test.exs` fails while the committed catalog
   is stale. Refresh it with `MIX_ENV=test mix mobile.strings`, and never edit it
   by hand or in Xcode.
@@ -58,6 +64,8 @@ defmodule Kanban.Mobile.StringCatalog do
   """
   @spec render(%{String.t() => Strings.locale_strings()}) :: String.t()
   def render(strings_by_locale) do
+    check!(strings_by_locale)
+
     entries =
       strings_by_locale
       |> singular_entries()
@@ -71,6 +79,69 @@ defmodule Kanban.Mobile.StringCatalog do
       })
 
     Jason.encode!(catalog, pretty: true) <> "\n"
+  end
+
+  defp check!(strings_by_locale) do
+    source =
+      Map.get(strings_by_locale, @source_locale) ||
+        invalid!(@source_locale, "strings", "are missing")
+
+    check_keys!(strings_by_locale, source)
+    check_strings!(strings_by_locale, texts(source, "strings"))
+    check_plurals!(strings_by_locale, texts(source, "plurals"))
+  end
+
+  defp check_keys!(strings_by_locale, source) do
+    for {locale, strings} <- strings_by_locale, kind <- ~w(strings plurals) do
+      same_keys!(locale, kind, texts(source, kind), texts(strings, kind))
+    end
+  end
+
+  defp check_strings!(strings_by_locale, source_strings) do
+    for {key, text} <- source_strings, {locale, strings} <- strings_by_locale do
+      known_arguments!(locale, key, [strings["strings"][key]], arguments(text))
+    end
+  end
+
+  defp check_plurals!(strings_by_locale, source_plurals) do
+    for {key, forms} <- source_plurals,
+        expected = plural_arguments!(key, forms),
+        {locale, strings} <- strings_by_locale do
+      known_arguments!(locale, key, Map.values(strings["plurals"][key]), expected)
+    end
+  end
+
+  defp texts(strings, kind), do: Map.get(strings, kind, %{})
+
+  defp same_keys!(locale, kind, source, own) do
+    case {Map.keys(source) -- Map.keys(own), Map.keys(own) -- Map.keys(source)} do
+      {[], []} -> :ok
+      {[key | _], _} -> invalid!(locale, key, "is missing from its #{kind}")
+      {[], [key | _]} -> invalid!(locale, key, "is in its #{kind} but not in English's")
+    end
+  end
+
+  defp plural_arguments!(key, %{"other" => text}) do
+    arguments = arguments(text)
+
+    if @plural_argument in arguments,
+      do: arguments,
+      else:
+        invalid!(@source_locale, key, "is a plural without a {#{@plural_argument}} placeholder")
+  end
+
+  defp plural_arguments!(key, _forms), do: invalid!(@source_locale, key, "has no other form")
+
+  defp known_arguments!(locale, key, texts, expected) do
+    case texts |> Enum.flat_map(&arguments/1) |> Enum.reject(&(&1 in expected)) do
+      [] -> :ok
+      [unknown | _] -> invalid!(locale, key, "names {#{unknown}}, which the English text lacks")
+    end
+  end
+
+  @spec invalid!(String.t(), String.t(), String.t()) :: no_return()
+  defp invalid!(locale, key, reason) do
+    raise ArgumentError, "mobile.strings: #{locale} #{key} #{reason}"
   end
 
   defp singular_entries(strings_by_locale) do

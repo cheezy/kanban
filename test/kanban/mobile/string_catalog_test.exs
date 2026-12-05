@@ -118,6 +118,101 @@ defmodule Kanban.Mobile.StringCatalogTest do
            }
   end
 
+  describe "render/1 with strings that did not come through Strings.parse!/2" do
+    defp render_plurals(en, de) do
+      StringCatalog.render(%{
+        "en" => %{"strings" => %{}, "plurals" => en},
+        "de" => %{"strings" => %{}, "plurals" => de}
+      })
+    end
+
+    test "names the key of a plural that does not count by {count}" do
+      forms = %{"one" => "task", "other" => "tasks"}
+
+      assert_raise ArgumentError,
+                   "mobile.strings: en no_count is a plural without a {count} placeholder",
+                   fn ->
+                     render_plurals(%{"no_count" => forms}, %{"no_count" => forms})
+                   end
+
+      forms = %{"one" => "{n} task", "other" => "{n} tasks"}
+
+      assert_raise ArgumentError,
+                   ~r/en no_count is a plural without a \{count\} placeholder/,
+                   fn ->
+                     render_plurals(%{"no_count" => forms}, %{"no_count" => forms})
+                   end
+
+      assert_raise ArgumentError, "mobile.strings: en tasks has no other form", fn ->
+        forms = %{"one" => "{count} task"}
+        render_plurals(%{"tasks" => forms}, %{"tasks" => forms})
+      end
+    end
+
+    test "names the locale whose key is of another kind or missing" do
+      plural = %{"one" => "{count} task", "other" => "{count} tasks"}
+
+      assert_raise ArgumentError,
+                   "mobile.strings: de tasks is in its strings but not in English's",
+                   fn ->
+                     StringCatalog.render(%{
+                       "en" => %{"strings" => %{}, "plurals" => %{"tasks" => plural}},
+                       "de" => %{"strings" => %{"tasks" => "Aufgabe"}, "plurals" => %{}}
+                     })
+                   end
+
+      assert_raise ArgumentError, "mobile.strings: de tasks is missing from its strings", fn ->
+        StringCatalog.render(%{
+          "en" => %{"strings" => %{"tasks" => "Task"}},
+          "de" => %{"strings" => %{}, "plurals" => %{"tasks" => plural}}
+        })
+      end
+
+      assert_raise ArgumentError,
+                   "mobile.strings: de bye is in its strings but not in English's",
+                   fn ->
+                     StringCatalog.render(%{
+                       "en" => %{"strings" => %{"hello" => "Hello"}},
+                       "de" => %{"strings" => %{"hello" => "Hallo", "bye" => "Tschüss"}}
+                     })
+                   end
+
+      assert_raise ArgumentError, "mobile.strings: en strings are missing", fn ->
+        StringCatalog.render(%{"de" => %{"strings" => %{"hello" => "Hallo"}}})
+      end
+    end
+
+    test "names the locale whose text has an argument the English text lacks" do
+      assert_raise ArgumentError,
+                   "mobile.strings: de file_in names {folder}, which the English text lacks",
+                   fn ->
+                     StringCatalog.render(%{
+                       "en" => %{"strings" => %{"file_in" => "{name}"}},
+                       "de" => %{"strings" => %{"file_in" => "{name} in {folder}"}}
+                     })
+                   end
+
+      assert_raise ArgumentError, ~r/de tasks names \{done\}, which the English text lacks/, fn ->
+        render_plurals(
+          %{"tasks" => %{"one" => "{count} task", "other" => "{count} tasks"}},
+          %{"tasks" => %{"one" => "{count} Aufgabe", "other" => "{done} von {count}"}}
+        )
+      end
+    end
+
+    test "a translation may leave out an argument the English text has" do
+      catalog =
+        %{
+          "en" => %{"strings" => %{"file_in" => "{name} in {folder}"}},
+          "de" => %{"strings" => %{"file_in" => "{folder}"}}
+        }
+        |> StringCatalog.render()
+        |> JSON.decode!()
+
+      assert catalog["strings"]["file_in"]["localizations"]["de"]["stringUnit"]["value"] == "%2$@"
+    end
+  end
+
   test "render/1 sorts the keys at every level and ends in a newline" do
     catalog = %{"b" => "B", "c" => "C", "a" => "A"} |> strings() |> StringCatalog.render()
 

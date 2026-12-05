@@ -137,8 +137,28 @@ a decision about CI cost, not a fix for this task.
 
 ## Other findings
 
-The charters also found 16 things in code this goal did not change. They are
-recorded outside this public repository until each is fixed or closed.
+The charters also found 16 things in code this goal did not change. All 16
+were fixed after the goal closed, each with a test that fails without its fix:
+
+- **The phone's large-change guard (8).** A stored diff the guard cannot read
+  as a unified patch, a stored diff with no usable path, a truncation marker
+  with whitespace around it, and a named file list that holds anything but
+  paths now make the change large on a phone instead of small. A hunk header
+  that misstates its length no longer changes the count, file names ending
+  like a location (`data/t:1`) stay separate files, and list markers are no
+  longer counted as files
+  ([reviews API](../api/me_reviews.md#size-and-approvable_here)).
+- **Retries and expired challenges (2).** The retry of a decision that landed
+  is answered with its first result even past the rate limit, and an expired
+  challenge keeps reading `expired` for a day
+  ([approval API](../api/me_review_approval.md)).
+- **Two reviewers (2).** A request for changes now reaches `me:inbox` and open
+  boards, and a request for changes and an approval in the same second are
+  two notifications ([channels](../api/me_channels.md)).
+- **The mobile strings (4).** The generator checks each translation against
+  `mobile.pot`'s own text, names the locale and key for every domain it
+  refuses, keeps the count in a French or Portuguese `one` form, and the
+  French strings use one apostrophe throughout.
 
 ## Not explored
 

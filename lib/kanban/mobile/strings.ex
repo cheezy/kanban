@@ -33,10 +33,20 @@ defmodule Kanban.Mobile.Strings do
 
   `parse!/2` raises `ArgumentError`, naming the locale and the key, when a
   file is missing, a key is missing, unknown, duplicated or malformed, a
-  message is fuzzy or obsolete, a translation is empty, a plural has the wrong
-  number of forms, the `Plural-Forms` rule is not one of the three these
-  locales use, a translation loses or invents a placeholder, or a translation
-  holds a brace that is not part of a `%{name}` placeholder.
+  message's `msgid` (or its being a plural) differs from `mobile.pot`'s, a
+  message is fuzzy or obsolete, a translation is empty, a plural does not
+  count by `%{count}` or has the wrong number of forms, the `Plural-Forms`
+  rule is not one of the three these locales use, a translation loses or
+  invents a placeholder, or a translation holds a brace that is not part of a
+  `%{name}` placeholder.
+
+  The placeholders a translation must keep are those of its `msgid`, and the
+  `msgid` is `mobile.pot`'s, so a `mobile.po` left out of step with the
+  template cannot ship a string that lost an argument.
+
+  A `one` form may leave out `%{count}` ("One task" rather than "1 task") in
+  de, en and es only. In fr and pt the apps' plural rules also choose `one`
+  for zero, whatever the `.po` header says, so there the form keeps its count.
   """
   alias Expo.Message
   alias Expo.Message.Plural
@@ -49,6 +59,8 @@ defmodule Kanban.Mobile.Strings do
   @source_path "priv/gettext"
   @output_dir "mobile/shared/strings"
 
+  @merge_hint "run MIX_ENV=test mix gettext.extract --merge"
+
   @key_re ~r/^[a-z][a-z0-9_]*$/
   @placeholder_re ~r/%\{([a-z_][a-z0-9_]*)\}/
 
@@ -59,6 +71,11 @@ defmodule Kanban.Mobile.Strings do
     [1, 0, 1] => ~w(one other),
     [0, 0, 1] => ~w(one other)
   }
+
+  # The locales whose `one` form is chosen for exactly one. The apps choose a
+  # form by the CLDR rules, which give fr and pt `one` for zero as well.
+  @one_is_exactly_one ~w(de en es)
+  @plural_argument "count"
 
   @type locale_strings :: %{String.t() => term()}
 
@@ -97,6 +114,7 @@ defmodule Kanban.Mobile.Strings do
 
     reject_obsolete!(po, locale)
     compare_keys!(keys!(pot, locale), keys!(po, locale), locale)
+    compare_sources!(pot, po, locale)
     categories = plural_categories!(po, locale)
 
     po.messages
@@ -166,6 +184,25 @@ defmodule Kanban.Mobile.Strings do
     end
   end
 
+  # The keys match by now. A message whose English text, or whose being a
+  # plural, differs from the template's was edited by hand or missed a merge:
+  # its placeholders would be checked against the wrong text.
+  defp compare_sources!(pot, po, locale) do
+    expected = Map.new(pot.messages, &{key_or_msgid(&1), source(&1)})
+
+    Enum.each(po.messages, fn message ->
+      key = key_or_msgid(message)
+
+      if source(message) != expected[key],
+        do: invalid!(locale, key, "does not have mobile.pot's msgid; #{@merge_hint}")
+    end)
+  end
+
+  defp source(%Singular{msgid: msgid}), do: {:string, IO.iodata_to_binary(msgid)}
+
+  defp source(%Plural{msgid: msgid, msgid_plural: msgid_plural}),
+    do: {:plural, IO.iodata_to_binary(msgid), IO.iodata_to_binary(msgid_plural)}
+
   defp plural_categories!(po, locale) do
     case Messages.get_header(po, "Plural-Forms") do
       [] -> invalid!(locale, "Plural-Forms", "header is missing")
@@ -197,12 +234,8 @@ defmodule Kanban.Mobile.Strings do
   defp entry!(%Plural{} = message, locale, categories) do
     key = key_or_msgid(message)
     reject_fuzzy!(message, locale, key)
-    forms = plural_forms(message)
-
-    if length(forms) != length(categories),
-      do: invalid!(locale, key, "has #{length(forms)} plural forms, not #{length(categories)}")
-
-    expected = message.msgid_plural |> IO.iodata_to_binary() |> placeholders()
+    forms = plural_forms!(message, length(categories), locale, key)
+    expected = counted_placeholders!(message, locale, key)
 
     texts =
       categories
@@ -212,15 +245,32 @@ defmodule Kanban.Mobile.Strings do
     {:plural, key, texts}
   end
 
-  defp plural_forms(%Plural{msgstr: msgstr}) do
-    msgstr
-    |> Enum.sort()
-    |> Enum.map(fn {_index, text} -> IO.iodata_to_binary(text) end)
+  defp plural_forms!(%Plural{msgstr: msgstr}, wanted, locale, key) do
+    forms =
+      msgstr
+      |> Enum.sort()
+      |> Enum.map(fn {_index, text} -> IO.iodata_to_binary(text) end)
+
+    if length(forms) == wanted,
+      do: forms,
+      else: invalid!(locale, key, "has #{length(forms)} plural forms, not #{wanted}")
   end
 
-  # A `one` form may leave out the count ("One task" rather than "1 task").
+  # The apps vary a plural by its count, so its English text must name one.
+  defp counted_placeholders!(%Plural{msgid_plural: msgid_plural}, locale, key) do
+    expected = msgid_plural |> IO.iodata_to_binary() |> placeholders()
+
+    if @plural_argument in expected,
+      do: expected,
+      else: invalid!(locale, key, "is a plural without a %{#{@plural_argument}} placeholder")
+  end
+
+  # A `one` form may leave out the count ("One task" rather than "1 task")
+  # where it is chosen for exactly one.
   defp plural_form!({category, text}, expected, locale, key) do
-    droppable = if category == "one", do: ["count"], else: []
+    droppable =
+      if category == "one" and locale in @one_is_exactly_one, do: [@plural_argument], else: []
+
     check_text!(text, locale, key)
     check_placeholders!(text, expected, droppable, locale, key)
     {category, neutral(text)}

@@ -155,6 +155,7 @@ defmodule Kanban.Reviews.MobileReviewTest do
                files: 3,
                files_unknown: false,
                changed_lines: 7,
+               lines_unknown: false,
                truncated: true,
                large_change: true
              }

@@ -67,8 +67,9 @@ removed or renamed.
 
 `me:inbox` listens to the person's notification topic and to the task topic
 of every board it covers. Any message on them asks for a rebuild: a task
-created, moved, claimed, completed or reviewed, a membership change, a new
-notification or a notification marked read.
+created, moved, claimed, completed or reviewed (approved, or sent back with
+a request for changes, which leaves the task where it is), a membership
+change, a new notification or a notification marked read.
 
 `me:agents` listens to the agents feed of every board it covers (a task
 created, claimed, completed or reviewed), to each of those boards'
