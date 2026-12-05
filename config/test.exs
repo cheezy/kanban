@@ -194,6 +194,10 @@ config :fun_with_flags, :cache, enabled: false
 config :kanban, Kanban.Webhooks.Transport,
   req_options: [plug: {Req.Test, Kanban.Webhooks.Transport}]
 
+# Diff backfill mix task (W2989): its API requests go to a Req.Test stub.
+config :kanban, Mix.Tasks.Kanban.BackfillChangedFiles,
+  req_options: [plug: {Req.Test, Mix.Tasks.Kanban.BackfillChangedFiles}, retry: false]
+
 config :kanban, Kanban.Webhooks.DeliveryWorker, resolver: {Kanban.WebhooksFixtures, :resolve}
 config :kanban, Kanban.Webhooks, resolver: {Kanban.WebhooksFixtures, :resolve}
 

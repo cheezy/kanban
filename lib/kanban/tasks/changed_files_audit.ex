@@ -15,6 +15,12 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
   empty (the diff was lost). A legitimate no-op change — both empty — is never
   flagged, and a task that did upload its diff is never flagged.
 
+  Only a task that still waits for a human review decision is expected to
+  carry a diff (`expects_diff?/1`). A task that does not need review, a
+  decided review and a completed task have no diff on purpose: the server
+  discards or clears it (W2985, W2986, W2990), so none of them is ever
+  flagged (W2989).
+
   The upstream fix for *why* the diff went missing lives in the plugin hook
   (task D127: target the changed_files upload by the `/complete` URL task id).
   This module is the server-side safety net for when it still slips through.
@@ -22,14 +28,13 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
 
   import Ecto.Query, warn: false
 
-  alias Kanban.Columns
   alias Kanban.Repo
+  alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.Task
 
   require Logger
 
   @telemetry_event [:kanban, :task, :changed_files_missing]
-  @review_column_name "Review"
 
   @doc """
   Audits a review-bound task for a missing `changed_files` diff.
@@ -58,16 +63,35 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
   end
 
   @doc """
-  Whether a task's diff is missing: it recorded changed files
-  (`actual_files_changed` is non-empty) but has no `changed_files` diff.
+  Whether a task's diff is missing: the task is expected to carry one
+  (`expects_diff?/1`), it recorded changed files (`actual_files_changed` is
+  non-empty) but it has no `changed_files` diff.
 
-  Returns `false` for a genuine no-op change (both empty) and for a task that
-  did upload its diff.
+  Returns `false` for a genuine no-op change (both empty), for a task that
+  did upload its diff, and for a task whose diff is absent on purpose.
   """
   @spec diff_missing?(Task.t()) :: boolean()
   def diff_missing?(%Task{} = task) do
-    files_changed?(task.actual_files_changed) and empty_changed_files?(task.changed_files)
+    expects_diff?(task) and files_changed?(task.actual_files_changed) and
+      empty_changed_files?(task.changed_files)
   end
+
+  @doc """
+  Whether a task is expected to carry a `changed_files` diff: it needs review,
+  has no review decision yet (`review_status` is `nil` or `:pending`) and is
+  not `:completed`.
+
+  A task that does not need review (including one whose `needs_review` was
+  turned off while it sat in Review), a decided review and a completed task
+  hold no diff by policy, so a missing diff there is never a lost upload.
+  Uses only the task's own fields, so it never needs the column loaded.
+  """
+  @spec expects_diff?(Task.t()) :: boolean()
+  def expects_diff?(%Task{needs_review: true, review_status: review_status, status: status})
+      when review_status in [nil, :pending],
+      do: status != :completed
+
+  def expects_diff?(%Task{}), do: false
 
   @doc """
   Scans every task currently in a Review column (its name matched as
@@ -82,22 +106,18 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
   `[:kanban, :task, :changed_files_missing]` telemetry event and warning via
   `audit_review_bound_task/2` — no second alerting path.
 
+  Only tasks still awaiting a review decision are scanned
+  (`Kanban.Tasks.ChangedFilesRetention.servable_query/0`): a task that does
+  not need review, a decided review and a completed task have no diff on
+  purpose (W2989).
+
   Returns the list of diff-missing review tasks (each with `:column`
   preloaded), so a caller (a Mix task, a scheduled job) can report them.
   """
   @spec scan_missing_diffs() :: [Task.t()]
   def scan_missing_diffs do
-    from(t in Task,
-      join: c in assoc(t, :column),
-      as: :column,
-      where: ^Columns.name_matches(:column, @review_column_name),
-      where: is_nil(t.archived_at),
-      # A decided review clears its diff (Kanban.Reviews.ReviewCommit), and a
-      # changes-requested task stays in Review, so only an undecided review
-      # can be missing one.
-      where: is_nil(t.review_status) or t.review_status == :pending,
-      preload: [column: c]
-    )
+    ChangedFilesRetention.servable_query()
+    |> preload([column: c], column: c)
     |> Repo.all()
     |> Enum.filter(&diff_missing?/1)
     |> Enum.map(fn task -> audit_review_bound_task(task, task.column.board_id) end)

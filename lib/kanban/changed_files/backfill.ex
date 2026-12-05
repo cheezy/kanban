@@ -55,6 +55,23 @@ defmodule Kanban.ChangedFiles.Backfill do
   def needs_backfill?(_), do: false
 
   @doc """
+  Whether a task, as the task API renders it (string keys), still awaits a
+  review decision and so may hold a diff (W2989): `"needs_review"` is `true`,
+  `"review_status"` is `nil` or `"pending"` and `"status"` is not
+  `"completed"`.
+
+  A task that does not need review, a decided review and a completed (Done)
+  task hold no diff by policy, so a backfill must never re-store one there.
+  Fail-closed: any other shape is not awaiting review.
+  """
+  @spec awaiting_review?(term()) :: boolean()
+  def awaiting_review?(%{"needs_review" => true, "review_status" => review_status} = task)
+      when review_status in [nil, "pending"],
+      do: Map.get(task, "status") != "completed"
+
+  def awaiting_review?(_task), do: false
+
+  @doc """
   Builds the `changed_files` entry list for `paths`, asking `diff_fun` for each
   path's diff.
 

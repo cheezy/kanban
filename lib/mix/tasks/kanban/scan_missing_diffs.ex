@@ -9,6 +9,10 @@ defmodule Mix.Tasks.Kanban.ScanMissingDiffs do
   `Kanban.Tasks.ChangedFilesAudit.scan_missing_diffs/0`, so existing gaps
   (not just newly-completing tasks) are surfaced.
 
+  Only tasks still awaiting a review decision are reported: a task that does
+  not need review, a decided review and a Done task have no diff on purpose,
+  so none of them is ever listed as missing one (W2989).
+
   This is the standing-alert counterpart to the completion-time safety net
   added in D128 — run it on demand or from a scheduler to catch diffs that
   slipped through before the net existed.

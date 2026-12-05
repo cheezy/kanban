@@ -41,8 +41,11 @@ defmodule Kanban.Tasks.ChangedFilesAuditScanTest do
     ref
   end
 
+  # A review-bound task by default; pass `needs_review: false` to override.
   defp task_in(column, attrs) do
-    {:ok, task} = column |> task_fixture() |> Tasks.update_task(attrs)
+    {:ok, task} =
+      column |> task_fixture() |> Tasks.update_task(Map.merge(%{needs_review: true}, attrs))
+
     task
   end
 
@@ -120,5 +123,39 @@ defmodule Kanban.Tasks.ChangedFilesAuditScanTest do
 
     assert [%{id: id}] = ChangedFilesAudit.scan_missing_diffs()
     assert id == task.id
+  end
+
+  test "Audit skips a task in Review whose needs_review was turned off", %{
+    review: review,
+    ref: ref
+  } do
+    review
+    |> task_in(%{actual_files_changed: "lib/a.ex", changed_files: []})
+    |> Ecto.Changeset.change(needs_review: false)
+    |> Repo.update!()
+
+    assert ChangedFilesAudit.scan_missing_diffs() == []
+    refute_received {:telemetry, ^ref, _measurements, _metadata}
+  end
+
+  test "Scan does not list no-review or decided tasks", %{review: review, ref: ref} do
+    task_in(review, %{needs_review: false, actual_files_changed: "lib/a.ex", changed_files: []})
+
+    review
+    |> task_in(%{actual_files_changed: "lib/b.ex", changed_files: []})
+    |> Ecto.Changeset.change(status: :completed)
+    |> Repo.update!()
+
+    review
+    |> task_in(%{actual_files_changed: "lib/c.ex", changed_files: []})
+    |> Ecto.Changeset.change(review_status: :approved)
+    |> Repo.update!()
+
+    awaiting = task_in(review, %{actual_files_changed: "lib/d.ex", changed_files: []})
+
+    assert [%{id: id}] = ChangedFilesAudit.scan_missing_diffs()
+    assert id == awaiting.id
+    assert_received {:telemetry, ^ref, %{count: 1}, %{task_id: ^id}}
+    refute_received {:telemetry, ^ref, _measurements, _metadata}
   end
 end

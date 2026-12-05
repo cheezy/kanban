@@ -16,6 +16,53 @@ defmodule Kanban.ChangedFiles.BackfillTest do
     end
   end
 
+  describe "awaiting_review?/1" do
+    test "true for a task awaiting a review decision" do
+      assert Backfill.awaiting_review?(%{
+               "needs_review" => true,
+               "review_status" => nil,
+               "status" => "in_progress"
+             })
+
+      assert Backfill.awaiting_review?(%{
+               "needs_review" => true,
+               "review_status" => "pending",
+               "status" => "in_progress"
+             })
+    end
+
+    test "false for a task that does not need review" do
+      refute Backfill.awaiting_review?(%{
+               "needs_review" => false,
+               "review_status" => nil,
+               "status" => "in_progress"
+             })
+    end
+
+    test "false for a decided review" do
+      for review_status <- ["approved", "changes_requested", "rejected"] do
+        refute Backfill.awaiting_review?(%{
+                 "needs_review" => true,
+                 "review_status" => review_status,
+                 "status" => "in_progress"
+               })
+      end
+    end
+
+    test "false for a Done (completed) task" do
+      refute Backfill.awaiting_review?(%{
+               "needs_review" => true,
+               "review_status" => nil,
+               "status" => "completed"
+             })
+    end
+
+    test "false for a map missing the review fields, or a non-map" do
+      refute Backfill.awaiting_review?(%{"status" => "in_progress"})
+      refute Backfill.awaiting_review?(nil)
+    end
+  end
+
   describe "build_entries/2" do
     test "maps each path through the diff_fun into a changed_files entry" do
       diff_fun = fn

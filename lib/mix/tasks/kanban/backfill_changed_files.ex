@@ -27,6 +27,11 @@ defmodule Mix.Tasks.Kanban.BackfillChangedFiles do
 
   It refuses to overwrite a task that already has a valid `changed_files`
   (the "backfill only the empty ones" rule) — re-running is a safe no-op.
+
+  It also skips, without uploading anything, every task that is not awaiting
+  a review decision (`Kanban.ChangedFiles.Backfill.awaiting_review?/1`): a
+  task that does not need review, a decided review and a Done task have no
+  diff on purpose, and a backfill must never restore one (W2989).
   """
   use Mix.Task
 
@@ -43,6 +48,7 @@ defmodule Mix.Tasks.Kanban.BackfillChangedFiles do
 
   defp backfill(args) do
     with {:ok, ctx} <- prepare(args),
+         :ok <- ensure_awaiting_review(ctx.remote),
          :ok <- ensure_backfill_needed(ctx.remote) do
       do_backfill(ctx)
     end
@@ -113,6 +119,16 @@ defmodule Mix.Tasks.Kanban.BackfillChangedFiles do
       {:ok, %{status: 200, body: %{"data" => data}}} -> {:ok, data}
       {:ok, %{status: status, body: body}} -> {:error, {:http, status, body}}
       {:error, reason} -> {:error, {:request_failed, reason}}
+    end
+  end
+
+  defp ensure_awaiting_review(remote) do
+    if Backfill.awaiting_review?(remote) do
+      :ok
+    else
+      {:skip,
+       "Skipped #{remote["identifier"]}: the task is not awaiting review, so its diff " <>
+         "stays removed."}
     end
   end
 
@@ -199,11 +215,17 @@ defmodule Mix.Tasks.Kanban.BackfillChangedFiles do
     end
   end
 
+  # `config :kanban, Mix.Tasks.Kanban.BackfillChangedFiles, req_options: [...]`
+  # is merged into every request; the test environment routes them to a
+  # `Req.Test` stub, so no test reaches a real server.
   defp req(config, path) do
-    Req.new(
-      url: "#{config.url}#{path}",
-      headers: [{"authorization", "Bearer #{config.token}"}]
+    [url: "#{config.url}#{path}", headers: [{"authorization", "Bearer #{config.token}"}]]
+    |> Keyword.merge(
+      :kanban
+      |> Application.get_env(__MODULE__, [])
+      |> Keyword.get(:req_options, [])
     )
+    |> Req.new()
   end
 
   defp fail({:missing_config, var}) do
