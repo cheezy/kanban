@@ -1,0 +1,135 @@
+import Foundation
+import SwiftUI
+import Testing
+
+@testable import Stride
+@testable import StrideKit
+
+/// The Boards tab, and the Agents tab's three sides.
+extension ScreenCase {
+    static let boards: [ScreenCase] = [
+        ScreenCase("Boards", "board", pad: .column(640), inGerman: true) {
+            await boardsScreen(ScreenFixtures.replacing(try FixtureAPI.boardsAcrossWorkspaces)) {
+                $0.state == .board && $0.columnState == .cards
+            }
+        },
+        ScreenCase("Boards", "loading") {
+            await boardsScreen(ScreenFixtures.held(), loads: false) { $0.state == .loading }
+        },
+        ScreenCase("Boards", "no boards") {
+            await boardsScreen(ScreenFixtures.answering(Operations.ListMyBoards.id, #"{"data": []}"#)) { $0.state == .empty }
+        },
+        ScreenCase("Boards", "nothing saved") {
+            await boardsScreen(ScreenFixtures.unreachable(Operations.ListMyBoards.id)) { $0.state == .nothingSaved }
+        },
+        ScreenCase("Boards", "empty column") {
+            await boardsScreen(ScreenFixtures.replacing(try FixtureAPI.emptyBoardColumn)) {
+                $0.state == .board && $0.columnState == .empty
+            }
+        },
+        ScreenCase("Boards", "column loading") {
+            let column = ScreenFixtures.holding { $0 == Operations.GetMyBoardColumn.id }
+            let model = BoardsModel(api: column, connectivity: ScreenFixtures.online)
+            let loading = Task { await model.load() }
+            await waitUntil { model.state == .board }
+
+            return ScreenSubject(BoardsView(model: model), retaining: [HeldLoad(loading)]) {
+                model.state == .board && model.columnState == .loading
+            }
+        },
+        ScreenCase("Boards", "column nothing saved") {
+            await boardsScreen(ScreenFixtures.unreachable(Operations.GetMyBoardColumn.id)) {
+                $0.state == .board && $0.columnState == .nothingSaved
+            }
+        },
+    ]
+
+    static let agents: [ScreenCase] = [
+        ScreenCase("Agents", "roster", pad: .column(640), inGerman: true) {
+            await agentsScreen(ScreenFixtures.api) { $0.state == .roster }
+        },
+        ScreenCase("Agents", "loading") {
+            await agentsScreen(ScreenFixtures.held(), loads: false) { $0.state == .loading }
+        },
+        ScreenCase("Agents", "empty") {
+            let nobody = #"{"data": {"agents": [], "goals": []}}"#
+            return await agentsScreen(ScreenFixtures.answering(Operations.ListMyAgents.id, nobody)) { $0.state == .empty }
+        },
+        ScreenCase("Agents", "nothing saved") {
+            await agentsScreen(ScreenFixtures.unreachable(Operations.ListMyAgents.id)) { $0.state == .nothingSaved }
+        },
+    ]
+
+    static let targets: [ScreenCase] = [
+        ScreenCase("Targets", "list", pad: .column(640), inGerman: true) {
+            await agentsScreen(ScreenFixtures.api, side: .targets) { $0.targets.state == .list }
+        },
+        ScreenCase("Targets", "loading") {
+            await agentsScreen(ScreenFixtures.held(), side: .targets, loads: false) { $0.targets.state == .loading }
+        },
+        ScreenCase("Targets", "empty") {
+            let none = ScreenFixtures.answering(Operations.ListMyTargets.id, #"{"data": {"targets": []}}"#)
+            return await agentsScreen(none, side: .targets) { $0.targets.state == .empty }
+        },
+        ScreenCase("Targets", "nothing saved") {
+            await agentsScreen(ScreenFixtures.unreachable(Operations.ListMyTargets.id), side: .targets) {
+                $0.targets.state == .nothingSaved
+            }
+        },
+        ScreenCase("Targets", "one archived") {
+            await agentsScreen(ScreenFixtures.replacing(try FixtureAPI.targetsWithOneArchived), side: .targets) {
+                $0.targets.state == .list
+            }
+        },
+    ]
+
+    static let goals: [ScreenCase] = [
+        ScreenCase("Goals", "list", pad: .column(640), inGerman: true) {
+            await agentsScreen(ScreenFixtures.api, side: .goals) { $0.goalList.state == .list }
+        },
+        ScreenCase("Goals", "loading") {
+            await agentsScreen(ScreenFixtures.held(), side: .goals, loads: false) { $0.goalList.state == .loading }
+        },
+        ScreenCase("Goals", "empty") {
+            let none = FixtureAPI(answeringPath: StubGoals.pathAnswer(arguments: [StubGoals.argument, StubGoals.empty.rawValue]))
+            return await agentsScreen(none.client, side: .goals) { $0.goalList.state == .empty }
+        },
+        ScreenCase("Goals", "nothing saved") {
+            await agentsScreen(ScreenFixtures.unreachable(Operations.ListMyGoals.id), side: .goals) {
+                $0.goalList.state == .nothingSaved
+            }
+        },
+    ]
+
+    @MainActor
+    private static func boardsScreen(
+        _ api: any StrideAPI,
+        loads: Bool = true,
+        holds: @escaping @MainActor (BoardsModel) -> Bool
+    ) async -> ScreenSubject {
+        let model = BoardsModel(api: api, connectivity: ScreenFixtures.online)
+        if loads { await model.load() }
+
+        return ScreenSubject(BoardsView(model: model)) { holds(model) }
+    }
+
+    /// The Agents tab on `side`, with that side's list loaded as the shell
+    /// loads it.
+    @MainActor
+    private static func agentsScreen(
+        _ api: any StrideAPI,
+        side: AgentsSide = .agents,
+        loads: Bool = true,
+        holds: @escaping @MainActor (AgentsModel) -> Bool
+    ) async -> ScreenSubject {
+        let model = AgentsModel(api: api, connectivity: ScreenFixtures.online)
+        model.side = side
+        if loads {
+            await model.load()
+            await model.targets.load()
+            await model.goalList.load()
+        }
+
+        return ScreenSubject(AgentsView(model: model, open: { _ in })) { model.side == side && holds(model) }
+    }
+}

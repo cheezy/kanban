@@ -173,6 +173,7 @@ read the operator section of Audit Log Streaming, under Organization admins.
 - [iOS Mix Tasks](ios-mix-tasks.md) — How `mix ios.test` and `mix ios.deploy` test the native iOS app and start it on a simulator or a connected device.
 - [Claude Code Skill Gate](claude-skill-gate.md) — The hooks that refuse an edit until the skills it needs are loaded, the skill map, the review gate and its two agents, and how to read a refusal or turn the gate off.
 - [iOS Push Registration](ios-push-registration.md) — The Turn on notifications prompt the iOS app shows once after the first sign-in, how it asks for permission and the push token, and how the token reaches only the device endpoint.
+- [iOS Screen Drawings](ios-screen-drawings.md) — How `ScreenSnapshotTests` draws every screen and state of the iOS app in both themes, at the largest text and on iPad without stored images, and how to add a screen or a state.
 - [iOS Widget](ios-widget.md) — The Home Screen widget's small and medium sizes, what each state shows, why it shows no titles, where it reads the decisions and when it reloads.
 - [iOS Settings](ios-settings.md) — The Settings sheet the iOS app opens from the avatar: the notification settings, quiet hours in their zone, and Sign out of this device, which revokes the device and wipes what it keeps.
 - [iOS Sign-in](ios-sign-in.md) — How the iOS app signs a device in with PKCE and the approval key, where each part lives, and how to see the Sign in screen without a server.

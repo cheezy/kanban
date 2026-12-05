@@ -90,14 +90,52 @@ How the `Drawing` snapshot tests work, their pixel helpers, the suites CI runs, 
   (`replyCancelWaitsWhileSending`, W2797).
 - `Drawing` takes no locale; wrap the view in
   `.environment(\.locale, Locale(identifier: "de"))`, as the previews do.
-- CI runs the drawing suites `SnapshotTests` and `SharedViewSnapshotTests`
-  (W2789) on both iPhone and iPad: `ios.yml` skips them in its unit step and
+- CI runs the drawing suites `SnapshotTests`, `SharedViewSnapshotTests`
+  (W2789) and `ScreenSnapshotTests` (W2820) on both iPhone and iPad: `ios.yml`
+  skips them in its unit step and
   runs them alone in its Snapshot step, in each device's first job (the
   gate's one job, or the full suite's first shard). A new
   drawing suite under another name
   runs on the iPhone only unless `ios.yml` gets matching skip and only-testing
-  lines, so put drawing tests in one of those suites or update the workflow and
-  the "Keep the names CI uses" bullet of `mobile/ios/CLAUDE.md`.
+  lines, so put drawing tests in one of those suites or update the workflow,
+  the "Keep the names CI uses" bullet of `mobile/ios/CLAUDE.md` and the suite
+  list in `app_workflows_test.exs`, which fails when a suite it lists is
+  missing from either step.
+- `ScreenSnapshotTests` draws every screen in every state from a table of
+  `ScreenCase` values (`StrideTests/Snapshots/`), with no stored image: each
+  drawing is held to its background token, its ink, no wide surface of the
+  other appearance, the same extent in light and dark, a different drawing
+  at the largest text (and more rows in a tall drawing, which shows a
+  scrolled screen whole), a different drawing per state and in German, and on an iPad
+  its readable column or its sidebar. A new screen or state gets a
+  `ScreenCase` in the file of its feature, and its list a place in
+  `ScreenCase.all` (W2820).
+- A `Drawing` is made without a suspension, so a hosted screen's own `.task`
+  runs only once the test next suspends, after that screen's drawings: it
+  cannot change one, and a check of the model's state after the drawings
+  (`ScreenSubject.holds`) catches only what drawing itself changes, as an
+  `onAppear` can. W2820's first comments claimed it caught the task's reload,
+  and the skill review found nothing suspends there. A `ScreenCase` still
+  builds a fixture server that answers the same however often it is asked. A
+  loading state uses `ScreenFixtures.held()`, whose requests wait on a
+  `RequestGate` until the asking task is cancelled and are answered from the
+  fixtures then; `ScreenFixtures.holding` holds only chosen operations, with
+  the load started in a `Task` the subject keeps (`HeldLoad`), as the Boards
+  tab's loading column does. An offline Settings or New task sheet waits on
+  the model's own `observe()` before it draws (W2820).
+- Check an iPad layout in both of its drawings, upright and lying down: a
+  check on the lying-down one alone passes a screen that draws the compact
+  layout upright. Compare the shell with a compact width of the same size
+  for each (W2820 skill review).
+- A window's width does not set its size class: a phone's simulator stays
+  compact at 1180 points, so pass `Drawing(sizeClass: .regular)`, which sets
+  the window's `traitOverrides.horizontalSizeClass`, to draw the sidebar, the
+  split views and a readable column. Beside a sidebar the top left corner is
+  the sidebar's glass, so read the screen's background at `trailingCorner`
+  (W2820).
+- A whole screen is a million pixels: read it in place (`drawnColumns(in:)`,
+  `lightShare(in:)`), never through the per-pixel closures, and expect about
+  2.4 seconds a screen for four drawings and their checks (W2820).
 - `SmokeUITests` is CI's only UI gate, so keep it to what every Xcode answers
   the same: sign in, open each tab and see an element only its content shows,
   open a review, and no audit. `app_workflows_test.exs` fails when it

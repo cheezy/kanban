@@ -942,10 +942,7 @@ struct SnapshotTests {
 
     /// The red, green and blue of a colour token in one appearance.
     private static func rgb(of token: ColorToken, in style: UIUserInterfaceStyle) -> [UInt8] {
-        let color = UIColor(resource: token.resource).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
-        let parts = Contrast.components(of: color)
-
-        return [parts.red, parts.green, parts.blue].map { UInt8(($0 * 255).rounded()) }
+        token.rgb(in: style)
     }
 
     /// The fixture's first target, "1.0 launch" unless `name` gives another,

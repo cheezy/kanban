@@ -41,6 +41,26 @@ defmodule Kanban.AppWorkflowsTest do
       end
     end
 
+    # The drawing suites run on both devices, in the Snapshot tests step. One
+    # the Swift Testing step does not skip runs twice on the iPhone, and one
+    # the Snapshot tests step does not name never runs on the iPad (W2820).
+    test "ios.yml runs every drawing suite in its Snapshot tests step alone" do
+      workflow = read!(".github/workflows/ios.yml")
+      [unit] = Regex.run(~r/- name: Swift Testing\n.*?(?=\n      - name: |\z)/s, workflow)
+      [drawing] = Regex.run(~r/- name: Snapshot tests\n.*?(?=\n      - name: |\z)/s, workflow)
+
+      for suite <- ["SnapshotTests", "SharedViewSnapshotTests", "ScreenSnapshotTests"] do
+        assert unit =~ ~r/-skip-testing:StrideTests\/#{suite}( |$)/m,
+               "ios.yml's Swift Testing step does not skip #{suite}"
+
+        assert drawing =~ ~r/-only-testing:StrideTests\/#{suite}( |$)/m,
+               "ios.yml's Snapshot tests step does not run #{suite}"
+      end
+
+      suite_file = "mobile/ios/StrideTests/Snapshots/ScreenSnapshotTests.swift"
+      assert read!(suite_file) =~ "struct ScreenSnapshotTests"
+    end
+
     # In the full suite the XCUITests run in UI_TEST_SHARDS jobs per device,
     # each running the suites mobile/ios/scripts/ui_test_shard.sh deals it,
     # since together they ran past the job's hour on one runner. A suite in no

@@ -8,12 +8,14 @@ struct Drawing {
     let pixels: [UInt8]
     /// The bitmap's width, one pixel to a point.
     let width: Int
-    private let height: Int
+    /// The bitmap's height, one pixel to a point.
+    let height: Int
 
     init(
         of view: some View,
         in style: UIUserInterfaceStyle = .light,
         textSize: UIContentSizeCategory = .large,
+        sizeClass: UIUserInterfaceSizeClass? = nil,
         width: Int = 390,
         height: Int = 844
     ) throws {
@@ -22,6 +24,12 @@ struct Drawing {
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         window.overrideUserInterfaceStyle = style
         window.traitOverrides.preferredContentSizeCategory = textSize
+        // A window's width does not set its size class: a phone's stays
+        // compact however wide the window, so a drawing that needs the
+        // sidebar or a phone's column says which (W2820).
+        if let sizeClass {
+            window.traitOverrides.horizontalSizeClass = sizeClass
+        }
         window.rootViewController = UIHostingController(rootView: view)
         window.isHidden = false
         defer { window.isHidden = true }
@@ -55,6 +63,10 @@ struct Drawing {
 
     /// The red, green and blue of the top left corner, where no view draws.
     var corner: [UInt8] { pixel(x: 0, y: 0) }
+
+    /// The top right corner's, which shows a screen's background where a
+    /// sidebar fills the top left (W2820).
+    var trailingCorner: [UInt8] { pixel(x: width - 1, y: 0) }
 
     /// The darkest and lightest green.
     var darkest: UInt8 { greens.min() ?? 255 }
@@ -90,6 +102,20 @@ struct Drawing {
         guard let first = columns.first, let last = columns.last else { return 0 }
 
         return last - first + 1
+    }
+
+    /// The first and last column that hold such a pixel within `rows`, or nil
+    /// when none does, such as how far a screen's content reaches toward the
+    /// window's edges. It reads the bitmap in place, since a whole screen is
+    /// a million pixels (W2820).
+    func drawnColumns(in rows: Range<Int>) -> ClosedRange<Int>? {
+        let rows = rows.clamped(to: 0..<height)
+        let drawn = { (column: Int) in rows.contains { isDrawn(x: column, y: $0) } }
+        guard let first = (0..<width).first(where: drawn), let last = (0..<width).last(where: drawn) else {
+            return nil
+        }
+
+        return first...last
     }
 
     /// How many bands of rows inside a filled shape, such as a verdict tile,
@@ -167,6 +193,19 @@ struct Drawing {
         let columns = columns.clamped(to: 0..<width)
 
         return rows.reduce(0) { total, row in total + columns.count { matches(pixel(x: $0, y: row)) } }
+    }
+
+    /// The share of the pixels in `rows` whose green is above the middle,
+    /// from 0 to 1, such as how much of a dark screen a light surface
+    /// covers. It reads the bitmap in place (W2820).
+    func lightShare(in rows: Range<Int>) -> Double {
+        let rows = rows.clamped(to: 0..<height)
+        guard !rows.isEmpty else { return 0 }
+
+        let light = stride(from: rows.lowerBound * width * 4 + 1, to: rows.upperBound * width * 4, by: 4)
+            .count { pixels[$0] > 127 }
+
+        return Double(light) / Double(rows.count * width)
     }
 
     private var greens: [UInt8] {

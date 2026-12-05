@@ -98,7 +98,8 @@ tested. Each job:
    its UDID in `SIM_UDID`.
 3. Builds once, then tests on `id=$SIM_UDID`.
 4. Runs Swift Testing in the iPhone's first job only and the drawing suites
-   (`SnapshotTests`, `SharedViewSnapshotTests`) in each device's first job.
+   (`SnapshotTests`, `SharedViewSnapshotTests` and `ScreenSnapshotTests`, which
+   draws every screen in every state) in each device's first job.
    The gate then runs `SmokeUITests`; a full-suite shard runs its share of
    `StrideUITests`, which
    [ui_test_shard.sh](../mobile/ios/scripts/ui_test_shard.sh) deals out by
