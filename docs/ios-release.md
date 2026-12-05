@@ -115,9 +115,14 @@ can use the secrets.
    the gems of an rvm Ruby on the Mac stay out of it. Make it the same way
    after changing the `Gemfile`. It records Bundler 4.1.0, which the runner
    installs for itself before the gems.
-2. Give the app an icon. `project.yml` sets `ASSETCATALOG_COMPILER_APPICON_NAME`
-   to nothing, and App Store Connect refuses a build with no icon. The first
-   step of a release warns about it and goes on.
+2. Give the app an icon. App Store Connect refuses a build with no icon, and
+   the first step of a release warns when `project.yml` sets
+   `ASSETCATALOG_COMPILER_APPICON_NAME` to nothing, then goes on. The icon is
+   the `AppIcon` set in `mobile/ios/Stride/Resources/Images.xcassets`: the
+   web's Apple touch icon (`priv/static/images/apple-touch-icon.svg`) drawn
+   at 1024 pixels on white with
+   `rsvg-convert -w 1024 -h 1024 -b white`, with no alpha channel. Draw it
+   again the same way when the touch icon changes.
 
 **Create the certificate and the profiles**
 
@@ -252,7 +257,7 @@ its page under Actions.
 | match passes, and the build or the upload fails on the signature | The certificate was revoked at Apple before its end date. match checks only the date. | Untried: remove the certificate's files from the match repository, run the workflow by hand, then push a new tag. |
 | match finds no profile, or the build fails on a profile or an entitlement | A profile is missing or expired, or an App ID lacks a capability the entitlements ask for. | Fix the App ID at Apple, run the workflow by hand, then push a new tag. |
 | The upload is refused because the build number is in use | Two uploads used one number of one version: an upload from outside the workflow, or a run that asked for its number before Apple listed the upload of the run before it. | Run the job again: it asks for the number again. |
-| The upload is refused for a missing icon | The app has no icon yet. | Add one, as [Set up once](#set-up-once) says. |
+| The upload is refused for a missing icon | `project.yml` no longer names the `AppIcon` set, or the set lost its 1024-pixel image. | Restore it, as [Set up once](#set-up-once) says. |
 | The run passes, and Apple's email reports a problem | App Store Connect found it while processing, such as an API whose reason the privacy manifest lacks. | Fix it and release again. |
 
 Run a failed job again only after its cause is fixed. A second run of the same
@@ -370,7 +375,6 @@ still works.
 - No release has run, so the upload, the signing on a fresh runner and the
   runner's own Ruby are untried, as is the runner installing the Bundler
   4.1.0 that `mobile/ios/Gemfile.lock` records.
-- The app has no icon.
 - External testers, Apple's beta review and the App Store submission stay
   manual, in App Store Connect.
 

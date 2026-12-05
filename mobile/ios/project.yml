@@ -69,8 +69,10 @@ targets:
         # info_plist_catalog_test.exs fails when this one differs.
         INFOPLIST_KEY_NSFaceIDUsageDescription: "Stride uses Face ID to confirm your approvals."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        # The app has no icon yet; the asset catalog would otherwise require one.
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # The web's Apple touch icon (priv/static/images/apple-touch-icon.svg),
+        # drawn at 1024 pixels on white with no alpha, as App Store Connect
+        # requires; iOS makes the smaller sizes and rounds the corners.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
     dependencies:
