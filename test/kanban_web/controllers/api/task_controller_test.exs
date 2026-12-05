@@ -6854,7 +6854,8 @@ defmodule KanbanWeb.API.TaskControllerTest do
           "title" => "Review-stage task",
           "status" => "in_progress",
           "assigned_to_id" => assignee.id,
-          "created_by_id" => assignee.id
+          "created_by_id" => assignee.id,
+          "needs_review" => true
         })
 
       # uploader is a legitimate reviewer: a board member with :modify access.
@@ -7154,6 +7155,171 @@ defmodule KanbanWeb.API.TaskControllerTest do
 
       refute Map.has_key?(json_response(conn2, 200)["data"], "changed_files")
       assert Tasks.get_task!(task.id).changed_files == []
+    end
+  end
+
+  # W2985: a needs_review=false task stores no diff. The upload is still
+  # authorized and validated, then answered 200 with discarded: true so an
+  # older plugin treats it as delivered and does not retry.
+  describe "PUT /api/tasks/:id/changed_files on a task that does not need review" do
+    setup %{board: board, user: user} do
+      doing_column = board |> Columns.list_columns() |> Enum.find(&(&1.name == "Doing"))
+
+      {:ok, task} =
+        Tasks.create_task(doing_column, %{
+          "title" => "No Review Task",
+          "status" => "in_progress",
+          "claimed_at" => DateTime.utc_now(),
+          "claim_expires_at" => DateTime.add(DateTime.utc_now(), 3600, :second),
+          "assigned_to_id" => user.id,
+          "created_by_id" => user.id,
+          "needs_review" => false
+        })
+
+      %{task: task, doing_column: doing_column}
+    end
+
+    @diff_entry %{"path" => "lib/secret.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
+
+    test "PUT /api/tasks/:id/changed_files on a needs_review=false task returns 200 with discarded: true and stores nothing",
+         %{conn: conn, task: task} do
+      full =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => [@diff_entry]})
+
+      body = json_response(full, 200)
+
+      assert body["discarded"] == true
+      assert body["data"]["id"] == task.id
+      assert body["data"]["changed_files"] == []
+
+      slim =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files?response_view=slim", %{
+          "changed_files" => [@diff_entry]
+        })
+
+      slim_body = json_response(slim, 200)
+      assert slim_body["discarded"] == true
+      assert slim_body["data"]["identifier"] == task.identifier
+      refute Map.has_key?(slim_body["data"], "changed_files")
+
+      assert Tasks.get_task!(task.id).changed_files == []
+    end
+
+    test "PUT /api/tasks/:id/changed_files on a needs_review=true task stores the diff exactly as today",
+         %{conn: conn, doing_column: doing_column, user: user} do
+      {:ok, task} =
+        Tasks.create_task(doing_column, %{
+          "title" => "Review Task",
+          "status" => "in_progress",
+          "assigned_to_id" => user.id,
+          "created_by_id" => user.id,
+          "needs_review" => true
+        })
+
+      conn =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => [@diff_entry]})
+
+      body = json_response(conn, 200)
+
+      refute Map.has_key?(body, "discarded")
+      assert [%{"path" => "lib/secret.ex"}] = body["data"]["changed_files"]
+      assert [%{"path" => "lib/secret.ex"}] = Tasks.get_task!(task.id).changed_files
+    end
+
+    test "PUT /api/tasks/:id/changed_files with an invalid payload on a needs_review=false task still returns the existing 422",
+         %{conn: conn, task: task} do
+      not_a_list =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => "nope"})
+
+      assert json_response(not_a_list, 422)["error"] == "completion validation failed"
+
+      bad_base64 =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{
+          "changed_files" => %{"encoding" => "base64", "data" => "not valid base64 !!!"}
+        })
+
+      assert json_response(bad_base64, 422)["error"] == "completion validation failed"
+
+      nul =
+        conn
+        |> put_req_header("content-type", "application/json")
+        |> put(
+          ~p"/api/tasks/#{task.id}/changed_files",
+          ~s([{"path": "lib/nul.ex", "diff": "@@ -1 +1 @@\\n-old\\u0000\\n+new"}])
+        )
+
+      assert json_response(nul, 422)["errors"]["changed_files"] == [
+               "contains characters that are not allowed"
+             ]
+
+      assert Tasks.get_task!(task.id).changed_files == []
+    end
+
+    test "discards a base64-encoded envelope too", %{conn: conn, task: task} do
+      encoded = [@diff_entry] |> Jason.encode!() |> Base.encode64()
+
+      conn =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{
+          "changed_files" => %{"encoding" => "base64", "data" => encoded}
+        })
+
+      assert json_response(conn, 200)["discarded"] == true
+      assert Tasks.get_task!(task.id).changed_files == []
+    end
+
+    test "ignores a needs_review value sent in the request body", %{conn: conn, task: task} do
+      conn =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{
+          "changed_files" => [@diff_entry],
+          "needs_review" => true
+        })
+
+      assert json_response(conn, 200)["discarded"] == true
+      assert Tasks.get_task!(task.id).changed_files == []
+    end
+
+    test "stores the next upload once the task's needs_review flips to true",
+         %{conn: conn, task: task} do
+      first =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => [@diff_entry]})
+
+      assert json_response(first, 200)["discarded"] == true
+
+      {:ok, _} = task.id |> Tasks.get_task!() |> Tasks.update_task(%{needs_review: true})
+
+      second =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => [@diff_entry]})
+
+      second_body = json_response(second, 200)
+      refute Map.has_key?(second_body, "discarded")
+      assert [%{"path" => "lib/secret.ex"}] = Tasks.get_task!(task.id).changed_files
+    end
+
+    test "emits no persisted telemetry event for a discarded upload", %{conn: conn, task: task} do
+      attach_telemetry([:kanban, :api, :task_changed_files_persisted])
+
+      conn =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => [@diff_entry]})
+
+      assert json_response(conn, 200)["discarded"] == true
+      refute_received {:telemetry_event, [:kanban, :api, :task_changed_files_persisted], _, _}
+    end
+
+    test "a caller without write access still gets 403, not discarded",
+         %{task: task, board: board} do
+      other_user = user_fixture(%{email: "no-review-other@example.com"})
+
+      {:ok, {_token_struct, plain_token}} =
+        ApiTokens.create_api_token(other_user, board, %{"name" => "Other Token"})
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer #{plain_token}")
+        |> put(~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => [@diff_entry]})
+
+      body = json_response(conn, 403)
+      refute Map.has_key?(body, "discarded")
     end
   end
 

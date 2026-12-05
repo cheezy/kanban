@@ -1040,7 +1040,7 @@
         },
         "responses": {
           "200": {
-            "description": "Updated task, or TaskAck under response_view=slim.",
+            "description": "Updated task, or TaskAck under response_view=slim. For a task with needs_review=false nothing is stored and the body carries discarded: true.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7209,6 +7209,10 @@
             "type": "integer",
             "minimum": 0,
             "description": "Number of comments on the task. Present only on the full view of GET /api/tasks/{id} and the MCP get-task tool; fetch them with GET /api/tasks/{id}/comments."
+          },
+          "discarded": {
+            "type": "boolean",
+            "description": "Present, and always true, only on a PUT /api/tasks/{id}/changed_files response for a task with needs_review=false: the upload was accepted and validated but not stored."
           }
         }
       },
@@ -7324,6 +7328,10 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/TaskAck"
+          },
+          "discarded": {
+            "type": "boolean",
+            "description": "Present, and always true, only on a PUT /api/tasks/{id}/changed_files response for a task with needs_review=false: the upload was accepted and validated but not stored."
           }
         }
       },

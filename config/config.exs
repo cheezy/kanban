@@ -113,7 +113,9 @@ config :error_tracker,
 # code_challenge on /oauth/token, and "approval_public_key" the key a device
 # registers there (W2746); "token" already covers refresh_token. "nonce" and
 # "signature" cover the approval nonce and its signature an app approval
-# sends to /api/me/reviews/:task_id/approve (W2754).
+# sends to /api/me/reviews/:task_id/approve (W2754). "changed_files" keeps a
+# task's uploaded diff out of the logged params, so a needs_review: false
+# task's diff, which is never stored, is not logged either (W2985).
 config :phoenix, :filter_parameters, [
   "password",
   "token",
@@ -122,7 +124,8 @@ config :phoenix, :filter_parameters, [
   "code",
   "approval_public_key",
   "nonce",
-  "signature"
+  "signature",
+  "changed_files"
 ]
 
 # ErrorTracker stores raw query strings, params and headers, which

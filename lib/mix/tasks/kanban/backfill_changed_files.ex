@@ -138,8 +138,8 @@ defmodule Mix.Tasks.Kanban.BackfillChangedFiles do
     url = "/api/tasks/#{task}/changed_files"
 
     case req(config, url) |> Req.merge(json: %{"changed_files" => envelope}) |> Req.put() do
-      {:ok, %{status: 200}} ->
-        Mix.shell().info("Backfilled #{identifier}: uploaded #{count} changed file(s).")
+      {:ok, %{status: 200, body: body}} ->
+        body |> upload_message(identifier, count) |> Mix.shell().info()
         :ok
 
       {:ok, %{status: status, body: body}} ->
@@ -148,6 +148,21 @@ defmodule Mix.Tasks.Kanban.BackfillChangedFiles do
       {:error, reason} ->
         fail({:request_failed, reason})
     end
+  end
+
+  @doc """
+  The line printed after a `200` from the changed_files PUT. A `200` with
+  `discarded: true` means the server validated the diff and stored nothing,
+  because the task does not need review (W2985), so it is never reported as
+  an upload.
+  """
+  @spec upload_message(term(), String.t(), non_neg_integer()) :: String.t()
+  def upload_message(%{"discarded" => true}, identifier, _count) do
+    "Skipped #{identifier}: the task does not need review, so the server discarded the diff."
+  end
+
+  def upload_message(_body, identifier, count) do
+    "Backfilled #{identifier}: uploaded #{count} changed file(s)."
   end
 
   defp paths(remote) do

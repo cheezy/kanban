@@ -261,9 +261,14 @@ defmodule KanbanWeb.API.TaskController do
     # ChangedFilesTransport.decode_and_validate_changed_files/1).
     payload = params["changed_files"] || params["_json"]
 
+    # Success is a 3-tuple tagged :ok (stored) or :discarded (W2985); every
+    # failure is an {:error, reason} 2-tuple.
     case persist_changed_files(conn, id_or_identifier, payload) do
-      {:ok, task, value} -> render_changed_files_response(conn, task, value, view_for(params))
-      error -> TaskErrors.handle_task_error(conn, error)
+      {outcome, task, value} ->
+        render_changed_files_response(conn, outcome, task, value, view_for(params))
+
+      error ->
+        TaskErrors.handle_task_error(conn, error)
     end
   end
 
@@ -273,31 +278,40 @@ defmodule KanbanWeb.API.TaskController do
 
     with {:ok, task} <- fetch_and_verify_task(id_or_identifier, board),
          :ok <- authorize_changed_files(task, user),
-         {:ok, value} <- ChangedFilesTransport.decode_and_validate_changed_files(payload),
-         {:ok, updated} <- Tasks.update_changed_files(task, value) do
-      {:ok, updated, value}
+         {:ok, value} <- ChangedFilesTransport.decode_and_validate_changed_files(payload) do
+      task |> Tasks.update_changed_files(value) |> with_changed_files_value(value)
     end
   end
+
+  defp with_changed_files_value({:error, _} = error, _value), do: error
+  defp with_changed_files_value({outcome, task}, value), do: {outcome, task, value}
 
   # W2056: the view is resolved from the request but applied HERE, on the
   # success path only — `persist_changed_files/2` has already authorized the
   # write, so an unauthorized caller is rejected before any view exists to
   # choose. Slim never widens what a caller can read: it strictly removes the
   # echoed `changed_files` from a response that caller was already entitled to.
-  defp render_changed_files_response(conn, task, value, view) do
-    # `task` is already preloaded (column, assigned_to, …) because
-    # `fetch_and_verify_task/2` loads via `get_task_for_view`; the no-op
-    # `Ecto.Changeset.change/2` preserves those associations. No refetch.
+  # `task` is already preloaded (column, assigned_to, …) because
+  # `fetch_and_verify_task/2` loads via `get_task_for_view`. No refetch.
+  #
+  # W2985: a needs_review=false task stores nothing, and the 200 says so with
+  # `discarded: true` so an older plugin does not retry.
+  defp render_changed_files_response(conn, outcome, task, value, view) do
+    emit_changed_files_persisted(conn, outcome, task, value)
+    template = if view == :slim, do: :ack, else: :show
+    render(conn, template, task: task, discarded: outcome == :discarded)
+  end
+
+  defp emit_changed_files_persisted(conn, :ok, task, value) do
     emit_telemetry(conn, :task_changed_files_persisted, %{
       task_id: task.id,
       file_count: length(value || [])
     })
-
-    case view do
-      :slim -> render(conn, :ack, task: task)
-      :full -> render(conn, :show, task: task)
-    end
   end
+
+  # Nothing was persisted, and the discarded payload must not be recorded
+  # anywhere else, so a discard emits no event.
+  defp emit_changed_files_persisted(_conn, :discarded, _task, _value), do: :ok
 
   # changed_files write access: the task's assignee, OR an authorized reviewer
   # (a board member with :owner/:modify access). The old clause allowed ANY

@@ -56,6 +56,25 @@ defmodule Mix.Tasks.Kanban.BackfillChangedFilesTest do
     end
   end
 
+  describe "upload_message/3" do
+    test "reports the upload when the server stored the diff" do
+      assert BackfillChangedFiles.upload_message(%{"data" => %{}}, "W1", 3) ==
+               "Backfilled W1: uploaded 3 changed file(s)."
+    end
+
+    test "reports a skip, never an upload, when the server discarded the diff" do
+      message = BackfillChangedFiles.upload_message(%{"discarded" => true}, "W1", 3)
+
+      assert message =~ "Skipped W1"
+      refute message =~ "uploaded"
+    end
+
+    test "treats a non-map body as stored" do
+      assert BackfillChangedFiles.upload_message("", "W2", 0) ==
+               "Backfilled W2: uploaded 0 changed file(s)."
+    end
+  end
+
   defp put_or_delete(var, nil), do: System.delete_env(var)
   defp put_or_delete(var, value), do: System.put_env(var, value)
 end

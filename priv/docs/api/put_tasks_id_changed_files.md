@@ -4,6 +4,8 @@ Upload the per-file diff snapshot for a task. This is the **sole writer** for `t
 
 The endpoint is intentionally separate from completion: it lets the agent's hook upload a diff snapshot independently of the completion request, and protects the snapshot from being clobbered by a stale `changed_files: []` in a late-arriving completion body.
 
+**A task that does not need review stores no diff.** When the task's stored `needs_review` is `false`, the upload is authorized and validated exactly as below, then discarded: nothing is written, and the `200` response carries `discarded: true` (see [Discarded upload](#success-200-ok--discarded-upload)). A diff exists only to support a human review, and some companies will not let code leave the company.
+
 The diff encoding rules — truncation marker, binary placeholder, 500-line cap — are defined once in [docs/diff-contract.md](../diff-contract.md). This page is a *contract* doc; do not duplicate encoding rules here.
 
 ## Authentication
@@ -30,7 +32,7 @@ Authorization: Bearer <your_api_token>
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `changed_files` | array | Yes | Array of per-file diff entries. An empty array (`[]`) is a valid explicit-clear value. See [diff-contract.md](../diff-contract.md) for the per-entry shape. |
+| `changed_files` | array | Yes | Array of per-file diff entries. An empty array (`[]`) is a valid explicit-clear value on a task that needs review; on one that does not it is discarded like any other upload. See [diff-contract.md](../diff-contract.md) for the per-entry shape. |
 
 ### Per-Entry Shape
 
@@ -158,6 +160,38 @@ all omit it too).
 Authorization is unaffected: the view is selected after the write is authorized,
 so an unauthorized caller receives the same 403 under either view.
 
+### Success (200 OK) — discarded upload
+
+When the task's stored `needs_review` is `false`, nothing is stored and both
+views add `discarded: true` at the top level, beside `data`. `data` keeps its
+usual shape for the view; under the full view `data.changed_files` is whatever
+was stored before (normally `[]`), never the upload.
+
+```json
+{
+  "data": {
+    "id": 2819,
+    "identifier": "W777",
+    "title": "...",
+    "status": "in_progress",
+    "parent_id": 2800,
+    "needs_review": false,
+    "review_status": null,
+    "complexity": "small",
+    "priority": "high"
+  },
+  "discarded": true
+}
+```
+
+The response is a `200`, not an error, so a plugin that retries on failure
+treats the upload as delivered and does not retry. The decision reads the
+stored task; a `needs_review` value in the request body is ignored. A response
+for a task that needs review never carries the `discarded` key. The upload is
+still validated first, so a malformed payload is the same `422` whether or not
+the task needs review, and authorization still runs first, so a caller without
+write access gets the same `403` and learns nothing about the task.
+
 ### Unauthorized (401)
 
 The `Authorization` header is missing, or does not start with `Bearer `:
@@ -274,7 +308,8 @@ curl -X PUT \
 ## Notes
 
 - **The PUT endpoint is the only writer.** The completion endpoint at `PATCH /api/tasks/:id/complete` no longer mutates `tasks.changed_files`. Sending `changed_files` in the completion body is tolerated for backwards compatibility and never stored, but it is still validated: a malformed value is rejected with `422` in strict mode, the production default, and logged as a warning in grace mode. See [patch_tasks_id_complete.md](patch_tasks_id_complete.md) for the migration note.
-- **Last-write-wins.** Repeated PUTs overwrite. The empty list (`[]`) is a legitimate explicit-clear value.
+- **Stored only for tasks that need review.** An upload to a task with `needs_review: false` is never stored, in the database or in logs or telemetry: it is validated, then discarded with `200` and `discarded: true`. A diff stored while the task still needed review is not removed when `needs_review` later becomes `false`. If a task's `needs_review` later becomes `true`, the next upload is stored.
+- **Last-write-wins.** Repeated PUTs overwrite. The empty list (`[]`) is a legitimate explicit-clear value on a task that needs review.
 - **No status transition.** This endpoint does not move the task between columns or change `status`. Use the completion endpoint for that.
 - **Race-safe.** Because the completion endpoint cannot write the field, an agent's completion request finishing after the hook's PUT cannot clobber the snapshot.
 - **Validation is reused.** The 422 envelope and per-entry shape come from `Kanban.Tasks.CompletionValidation.validate_changed_files/1` — the same validator used by the completion gate.

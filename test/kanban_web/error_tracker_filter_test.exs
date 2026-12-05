@@ -298,6 +298,43 @@ defmodule KanbanWeb.ErrorTrackerFilterTest do
     assert sanitized["request.query"] == ""
   end
 
+  test "filters a failing changed_files upload's diff, wrapped or as a bare array" do
+    wrapped =
+      ErrorTrackerFilter.sanitize(%{
+        "request.path" => "/api/tasks/W2985/changed_files",
+        "request.query" => "",
+        "request.params" => %{
+          "id" => "W2985",
+          "changed_files" => [%{"path" => "lib/a.ex", "diff" => "W2985-probe-diff"}]
+        }
+      })
+
+    assert wrapped["request.params"] == %{"id" => "W2985", "changed_files" => "[FILTERED]"}
+
+    bare =
+      ErrorTrackerFilter.sanitize(%{
+        "request.path" => "//api/tasks/42/ch%61nged_files",
+        "request.params" => %{
+          "id" => "42",
+          "_json" => [%{"path" => "lib/a.ex", "diff" => "W2985-probe-diff"}]
+        }
+      })
+
+    assert bare["request.params"] == %{"id" => "42", "_json" => "[REDACTED]"}
+  end
+
+  test "leaves a _json param on another API route as it is" do
+    params = %{"_json" => [%{"title" => "W2985 probe"}]}
+
+    sanitized =
+      ErrorTrackerFilter.sanitize(%{
+        "request.path" => "/api/tasks/batch",
+        "request.params" => params
+      })
+
+    assert sanitized["request.params"] == params
+  end
+
   test "redacts an Idempotency-Key header on any route" do
     sanitized =
       ErrorTrackerFilter.sanitize(%{

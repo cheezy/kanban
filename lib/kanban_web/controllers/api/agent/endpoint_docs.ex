@@ -175,7 +175,7 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
           method: "PUT",
           path: "/api/tasks/:id/changed_files",
           description:
-            "Upload the per-file diff snapshot — sole writer for tasks.changed_files. Encoding defined in docs/diff-contract.md.",
+            "Upload the per-file diff snapshot — sole writer for tasks.changed_files. Encoding defined in docs/diff-contract.md. A task with needs_review=false stores nothing and answers 200 with discarded: true.",
           required_parameters: ["changed_files"],
           hook_validation_required: false,
           returns_hooks: [],

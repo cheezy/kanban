@@ -6,7 +6,7 @@ The upload is **optional**. Legacy plugin versions that do not send it produce a
 
 ## Field location
 
-The `PUT /api/tasks/:id/changed_files` body carries a `changed_files` array. Each entry is an object describing one file the agent touched. The completion endpoint does not store this field (see **See also**).
+The `PUT /api/tasks/:id/changed_files` body carries a `changed_files` array. Each entry is an object describing one file the agent touched. The completion endpoint does not store this field (see **See also**). The server stores the array only for a task whose `needs_review` is `true`; for any other task the upload is validated and then discarded, answered `200` with `discarded: true` (see [put_tasks_id_changed_files.md](api/put_tasks_id_changed_files.md)).
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|

@@ -42,14 +42,92 @@ defmodule Kanban.Tasks.LifecycleTest do
     end
 
     test "accepts an empty list (explicit clear)", %{column: column} do
-      task = task_fixture(column)
+      task = task_fixture(column, %{needs_review: true})
       assert {:ok, %Task{changed_files: []}} = Lifecycle.update_changed_files(task, [])
     end
 
     test "accepts a populated list", %{column: column} do
-      task = task_fixture(column)
+      task = task_fixture(column, %{needs_review: true})
       entry = %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
       assert {:ok, %Task{changed_files: [^entry]}} = Lifecycle.update_changed_files(task, [entry])
+    end
+  end
+
+  # W2985: a diff exists only to support a human review, so a task that will
+  # never be reviewed never has its diff stored.
+  describe "update_changed_files/2 — needs_review decides whether the diff is stored" do
+    @entry %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
+
+    test "Tasks.update_changed_files leaves changed_files empty when needs_review is false",
+         %{column: column} do
+      task = task_fixture(column, %{needs_review: false})
+
+      assert {:discarded, returned} = Tasks.update_changed_files(task, [@entry])
+      assert returned.changed_files == []
+      assert Repo.reload!(task).changed_files == []
+    end
+
+    test "Tasks.update_changed_files stores the diff when needs_review is true",
+         %{column: column} do
+      task = task_fixture(column, %{needs_review: true})
+
+      assert {:ok, %Task{changed_files: [@entry]}} = Tasks.update_changed_files(task, [@entry])
+      assert Repo.reload!(task).changed_files == [@entry]
+    end
+
+    test "Tasks.update_changed_files with an empty list on a needs_review=false task is a no-op success",
+         %{column: column} do
+      task = task_fixture(column, %{needs_review: false})
+
+      assert {:discarded, ^task} = Tasks.update_changed_files(task, [])
+      assert Repo.reload!(task).updated_at == task.updated_at
+    end
+
+    test "still refuses an unstorable entry on a needs_review=false task", %{column: column} do
+      task = task_fixture(column, %{needs_review: false})
+      entry = %{"path" => "lib/nul.ex", "diff" => "bad\u0000byte"}
+
+      assert {:error, changeset} = Tasks.update_changed_files(task, [entry])
+      assert %{changed_files: [_message]} = errors_on(changeset)
+    end
+
+    test "decides from the stored task, so a task flipped to needs_review keeps the next upload",
+         %{column: column} do
+      task = task_fixture(column, %{needs_review: false})
+      assert {:discarded, _} = Tasks.update_changed_files(task, [@entry])
+
+      {:ok, flipped} = Tasks.update_task(task, %{needs_review: true})
+
+      assert {:ok, _} = Tasks.update_changed_files(flipped, [@entry])
+      assert Repo.reload!(task).changed_files == [@entry]
+    end
+
+    test "discards when needs_review turned false after the caller loaded the task",
+         %{column: column} do
+      loaded = task_fixture(column, %{needs_review: true})
+      set_stored_needs_review(loaded, false)
+
+      assert {:discarded, returned} = Tasks.update_changed_files(loaded, [@entry])
+      assert returned.changed_files == []
+      refute returned.needs_review
+      assert Repo.reload!(loaded).changed_files == []
+    end
+
+    test "stores when needs_review turned true after the caller loaded the task",
+         %{column: column} do
+      loaded = task_fixture(column, %{needs_review: false})
+      set_stored_needs_review(loaded, true)
+
+      assert {:ok, %Task{changed_files: [@entry]}} = Tasks.update_changed_files(loaded, [@entry])
+      assert Repo.reload!(loaded).changed_files == [@entry]
+    end
+
+    # A second session's committed write, leaving the caller's struct stale.
+    defp set_stored_needs_review(%Task{id: id}, value) do
+      {1, _} =
+        Task
+        |> where([t], t.id == ^id)
+        |> Repo.update_all(set: [needs_review: value])
     end
   end
 

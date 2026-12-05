@@ -120,15 +120,48 @@ defmodule Kanban.Tasks.Lifecycle do
   at the function-clause level to prevent silent NULL writes. A NUL byte or
   invalid UTF-8 anywhere in an entry, which the `jsonb` column cannot hold, is
   refused as a changeset error on `:changed_files` (D383).
+
+  The diff is stored only when the stored task has `needs_review: true`
+  (W2985). A diff exists to support a human review, and some companies will
+  not let code leave the company, so a task no human will review never has its
+  diff persisted. For such a task the list is still validated — a malformed
+  entry is the same `{:error, changeset}` either way, so the result never
+  depends on review status — and then dropped: `{:discarded, task}` returns the
+  task as loaded, without the uploaded list and with `needs_review: false`
+  (the row did not need review when the write ran), and nothing is written.
+  `[]` on a no-review task is therefore a no-op `{:discarded, task}`. The
+  decision is never a client-sent value, and never the struct the caller
+  loaded: the write is one `UPDATE ... WHERE needs_review = true`, so the flag
+  is read when the row is written, and a change to it committed after the
+  caller loaded the task still decides.
   """
   @spec update_changed_files(Task.t(), list()) ::
-          {:ok, Task.t()} | {:error, Ecto.Changeset.t()}
+          {:ok, Task.t()} | {:discarded, Task.t()} | {:error, Ecto.Changeset.t()}
   def update_changed_files(%Task{} = task, changed_files)
       when is_list(changed_files) do
-    task
-    |> Ecto.Changeset.change(changed_files: changed_files)
-    |> ChangesetText.validate_storable([:changed_files])
-    |> Repo.update()
+    changeset =
+      task
+      |> Ecto.Changeset.change(changed_files: changed_files)
+      |> ChangesetText.validate_storable([:changed_files])
+
+    with {:ok, _applied} <- Ecto.Changeset.apply_action(changeset, :update) do
+      store_if_needs_review(task, changed_files)
+    end
+  end
+
+  # The stored flag is read by the UPDATE itself rather than from `task`, so a
+  # needs_review change committed between the caller's load and this write
+  # decides (W2985). A discard returns the task as loaded, never the uploaded
+  # list, which would carry the diff back to the caller.
+  defp store_if_needs_review(%Task{id: id} = task, changed_files) do
+    now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
+
+    from(t in Task, where: t.id == ^id and t.needs_review == true)
+    |> Repo.update_all(set: [changed_files: changed_files, updated_at: now])
+    |> case do
+      {1, _} -> {:ok, %{task | changed_files: changed_files, needs_review: true, updated_at: now}}
+      {0, _} -> {:discarded, %{task | needs_review: false}}
+    end
   end
 
   # Existing single-task update path. Preserves the original side-effect

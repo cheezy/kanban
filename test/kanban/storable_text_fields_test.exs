@@ -119,7 +119,7 @@ defmodule Kanban.StorableTextFieldsTest do
       user = Kanban.AccountsFixtures.user_fixture()
       board = Kanban.BoardsFixtures.board_fixture(user)
       column = Kanban.ColumnsFixtures.column_fixture(board)
-      task = Kanban.TasksFixtures.task_fixture(column)
+      task = Kanban.TasksFixtures.task_fixture(column, %{needs_review: true})
 
       for {label, value} <- @bad_values,
           entry <- [

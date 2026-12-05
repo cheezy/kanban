@@ -37,6 +37,11 @@ defmodule KanbanWeb.ErrorTrackerFilter do
       `POST /api/me/reviews/:task_id/approve`. A failing request's params
       there are filtered through `:filter_parameters`, which lists `nonce`
       and `signature`.
+    * A task's diff upload, `PUT /api/tasks/:id/changed_files` (W2985), sends
+      the diff as `changed_files` or, as a bare JSON array, as `_json`. A
+      task that does not need review never has its diff stored, so a failing
+      request's params there are filtered through `:filter_parameters`
+      (which lists `changed_files`) and its `_json` param redacted.
     * An app review decision may send an `Idempotency-Key` header (W2755),
       which is only ever stored as a hash, so that header is redacted from a
       failing request's headers on any route.
@@ -65,6 +70,7 @@ defmodule KanbanWeb.ErrorTrackerFilter do
     |> redact_event_params()
     |> redact_oauth_request()
     |> redact_person_api_params()
+    |> redact_changed_files_request()
   end
 
   def sanitize(context), do: context
@@ -127,6 +133,31 @@ defmodule KanbanWeb.ErrorTrackerFilter do
     do: Map.replace_lazy(context, "request.params", &ParamFilter.filter/1)
 
   defp redact_person_api_params(context), do: context
+
+  defp redact_changed_files_request(%{"request.path" => path} = context) when is_binary(path) do
+    if changed_files_path?(path),
+      do: Map.replace_lazy(context, "request.params", &redact_changed_files_params/1),
+      else: context
+  end
+
+  defp redact_changed_files_request(context), do: context
+
+  # Matched as the router matches it, on decoded segments with empty ones
+  # dropped, as callback_path?/1 does.
+  defp changed_files_path?(path) do
+    match?(
+      ["api", "tasks", _id, "changed_files"],
+      path |> String.split("/", trim: true) |> Enum.map(&decode_segment/1)
+    )
+  end
+
+  defp redact_changed_files_params(%{} = params) do
+    params
+    |> ParamFilter.filter()
+    |> Map.replace("_json", @redacted)
+  end
+
+  defp redact_changed_files_params(params), do: params
 
   defp redact_unsubscribe_request(%{"request.path" => @unsubscribe_path <> _} = context) do
     context

@@ -101,8 +101,15 @@ defmodule KanbanWeb.API.TaskJSON do
     |> maybe_add_attachments(assigns)
     |> maybe_add_skills_version(assigns)
     |> maybe_add_comment_count(assigns)
+    |> maybe_add_discarded(assigns)
     |> LockedTaskFields.put_warnings(assigns)
   end
+
+  # W2985: PUT /api/tasks/:id/changed_files on a needs_review=false task stores
+  # nothing; the flag rides at the envelope root, next to data, and only on
+  # that response, so every other caller of show/1 and ack/1 is unchanged.
+  defp maybe_add_discarded(body, %{discarded: true}), do: Map.put(body, :discarded, true)
+  defp maybe_add_discarded(body, _assigns), do: body
 
   defp maybe_add_comment_count(body, %{comment_count: count}) when is_integer(count),
     do: Map.put(body, :comment_count, count)
@@ -211,8 +218,8 @@ defmodule KanbanWeb.API.TaskJSON do
     |> maybe_add_skills_version(assigns)
   end
 
-  def ack(%{task: %Task{} = task}) do
-    %{data: ack_data(task)}
+  def ack(%{task: %Task{} = task} = assigns) do
+    maybe_add_discarded(%{data: ack_data(task)}, assigns)
   end
 
   @doc """
