@@ -512,6 +512,11 @@ defmodule KanbanWeb.AnalyticsTest do
                    integration-listing integration-docs integration-install-note security issue
                    workflows-runtime compare-corrections changelog)
 
+    # The comparison pages are behind the :comparison_pages flag.
+    setup do
+      :ok = Kanban.FeatureFlags.enable_for_everyone(:comparison_pages)
+    end
+
     defp events_on(path) do
       build_conn()
       |> get(path)

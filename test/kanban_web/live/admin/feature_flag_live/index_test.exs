@@ -23,6 +23,8 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Google Ads conversion tracking",
     "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set.",
     "Meta Pixel conversion tracking",
+    "Comparison pages",
+    "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404.",
     "Loads the Meta Pixel, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs META_PIXEL_ID to be set.",
     "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes.",
     "Off",
@@ -180,6 +182,27 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
 
       refute translated == label
       assert has_element?(de_view, "#flag-meta_pixel_conversion h2", translated)
+    end
+
+    test "admin flag page lists the comparison pages flag with its translated label",
+         %{conn: conn} do
+      label = "Comparison pages"
+      {:ok, view, _html} = live(conn, @path)
+
+      assert has_element?(view, "#flag-comparison_pages h2", label)
+      assert has_element?(view, "#flag-comparison_pages p", "Serves the pages at /compare")
+      assert has_element?(view, "#flag-comparison_pages-state", "Off")
+
+      de_conn = Plug.Test.init_test_session(conn, %{"locale" => "de"})
+      {:ok, de_view, _html} = live(de_conn, @path)
+
+      translated =
+        Gettext.with_locale(KanbanWeb.Gettext, "de", fn ->
+          Gettext.gettext(KanbanWeb.Gettext, label)
+        end)
+
+      refute translated == label
+      assert has_element?(de_view, "#flag-comparison_pages h2", translated)
     end
 
     test "a flag with no gates shows the translated empty state", %{conn: conn} do

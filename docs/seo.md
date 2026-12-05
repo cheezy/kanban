@@ -189,9 +189,10 @@ includes `/docs` and one `/docs/<slug>` per published guide, from
 the sitemap with no further step ([Publishing Guides on the Site](docs-site.md)).
 It also includes `/integrations` and one `/integrations/<runtime>` page per
 agent runtime, from `KanbanWeb.Integrations.sitemap_paths/0`
-([Agent Integration Pages](integrations-pages.md)), and the `/compare` index
-with one `/compare/<competitor>` page per comparison, from
-`KanbanWeb.Comparisons.sitemap_paths/0` ([Comparison Pages](compare-pages.md)),
+([Agent Integration Pages](integrations-pages.md)), and, while the
+`:comparison_pages` flag is on for everyone, the `/compare` index with one
+`/compare/<competitor>` page per comparison, from
+`KanbanWeb.Comparisons.public_sitemap_paths/0` ([Comparison Pages](compare-pages.md)),
 and `/blog` with every published post and every author page, from
 `KanbanWeb.Blog.sitemap_paths/0`, which never lists a draft
 ([Writing Blog Posts](blog.md)). Every `<loc>` comes from

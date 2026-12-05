@@ -22,9 +22,15 @@ defmodule KanbanWeb.Comparisons do
   The prose goes through `gettext` in `all/0`, so it follows the request's
   locale. Product names and source URLs are literals and are never
   translated. A slug is only ever looked up in this list (`fetch/1`).
+
+  The pages are behind the `:comparison_pages` feature flag (`enabled?/1`).
+  While it is off they answer 404 and the sitemap leaves them out.
   """
 
   use Gettext, backend: KanbanWeb.Gettext
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.FeatureFlags
 
   defmodule Claim do
     @moduledoc """
@@ -85,11 +91,26 @@ defmodule KanbanWeb.Comparisons do
   def fetch(_slug), do: :error
 
   @doc """
-  The paths `/sitemap.xml` lists for the comparisons: the `/compare` index,
-  then every comparison page.
+  Whether `scope` may see the comparison pages: the `:comparison_pages`
+  feature flag. A `nil` scope, or one with no user, sees only the flag's
+  everyone gate, so a user gate previews the pages without publishing them.
+  """
+  @spec enabled?(Scope.t() | nil) :: boolean()
+  def enabled?(scope), do: FeatureFlags.enabled?(scope, :comparison_pages)
+
+  @doc """
+  Every comparison path: the `/compare` index, then every comparison page.
   """
   @spec sitemap_paths() :: [String.t()]
   def sitemap_paths, do: ["/compare" | Enum.map(@slugs, &("/compare/" <> &1))]
+
+  @doc """
+  The paths `/sitemap.xml` lists for the comparisons: `sitemap_paths/0`
+  while the `:comparison_pages` flag is on for everyone, and none while it
+  is off, or on only for some users.
+  """
+  @spec public_sitemap_paths() :: [String.t()]
+  def public_sitemap_paths, do: if(enabled?(nil), do: sitemap_paths(), else: [])
 
   @doc """
   The one-line summary of a comparison on the `/compare` index. It names

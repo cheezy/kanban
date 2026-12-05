@@ -96,8 +96,9 @@ defmodule KanbanWeb.MarketingClosing do
       W2899 added it. The Docs link follows it; W2904 added it so the
       `/docs` guides are reachable from every marketing page.
     * It does not link the `/compare` comparison pages (W2901) while their
-      content is under review. The pages are still served and listed in the
-      sitemap.
+      content is under review. The pages are behind the `:comparison_pages`
+      feature flag, which also decides whether they are served and listed
+      in the sitemap.
     * There is no Status link (the design's line ~390), as there is no
       status page.
     * The logo is the `abstract-s-motion.svg` image, not the design's

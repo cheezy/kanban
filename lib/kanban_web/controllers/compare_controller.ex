@@ -7,11 +7,16 @@ defmodule KanbanWeb.CompareController do
 
   A competitor is only looked up in the `KanbanWeb.Comparisons` list; an
   unknown one answers 404.
+
+  Both pages are behind the `:comparison_pages` feature flag: while
+  `KanbanWeb.Comparisons.enabled?/1` is false for the current scope they
+  answer 404, so a hidden page cannot be told apart from a missing one.
   """
   use KanbanWeb, :controller
 
   alias KanbanWeb.Comparisons
 
+  plug :require_comparison_pages
   plug :put_root_layout, [html: {KanbanWeb.Layouts, :marketing}] when action in [:index, :show]
 
   def index(conn, _params) do
@@ -37,6 +42,14 @@ defmodule KanbanWeb.CompareController do
 
       :error ->
         not_found(conn)
+    end
+  end
+
+  defp require_comparison_pages(conn, _opts) do
+    if Comparisons.enabled?(conn.assigns[:current_scope]) do
+      conn
+    else
+      conn |> not_found() |> halt()
     end
   end
 

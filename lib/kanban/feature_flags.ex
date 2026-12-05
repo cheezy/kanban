@@ -29,6 +29,9 @@ defmodule Kanban.FeatureFlags do
   native apps ship (goal G532). It is deliberately not `:mobile_app`, which
   is the paid plan feature in `Kanban.Plans`.
 
+  `:comparison_pages` serves the `/compare` comparison pages
+  (`KanbanWeb.Comparisons.enabled?/1`) and lists them in the sitemap.
+
   ## Gates
 
     * A **user gate** turns a flag on for one user. `enable_for_user/2` writes
@@ -85,7 +88,7 @@ defmodule Kanban.FeatureFlags do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
 
-  @flags [:mobile_app_preview, :google_ads_conversion, :meta_pixel_conversion]
+  @flags [:mobile_app_preview, :google_ads_conversion, :meta_pixel_conversion, :comparison_pages]
   @topic "feature_flags"
 
   # users.email accepts at most 160 characters (validate_length counts
@@ -97,7 +100,11 @@ defmodule Kanban.FeatureFlags do
   # hold are ever passed on to a query.
   @max_bigint 9_223_372_036_854_775_807
 
-  @type flag :: :mobile_app_preview | :google_ads_conversion | :meta_pixel_conversion
+  @type flag ::
+          :mobile_app_preview
+          | :google_ads_conversion
+          | :meta_pixel_conversion
+          | :comparison_pages
   @type state :: :off | :everyone | {:users, [pos_integer()]}
   @type overview :: %{
           flag: flag(),

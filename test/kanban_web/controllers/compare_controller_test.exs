@@ -4,6 +4,10 @@ defmodule KanbanWeb.CompareControllerTest do
   """
   use KanbanWeb.ConnCase, async: true
 
+  import Kanban.AccountsFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.FeatureFlags
   alias KanbanWeb.CompareHTML
   alias KanbanWeb.Comparisons
   alias KanbanWeb.Comparisons.Claim
@@ -32,6 +36,80 @@ defmodule KanbanWeb.CompareControllerTest do
   defp in_locale(conn, locale), do: Plug.Test.init_test_session(conn, %{"locale" => locale})
 
   defp sources(%Comparison{better_choice: claims}), do: Enum.flat_map(claims, & &1.sources)
+
+  # The pages are behind the :comparison_pages flag; every test outside
+  # "the feature flag" turns it on for everyone.
+  setup context do
+    unless context[:flag_off], do: :ok = FeatureFlags.enable_for_everyone(:comparison_pages)
+    :ok
+  end
+
+  describe "the feature flag" do
+    @describetag :flag_off
+
+    test "/compare and every comparison page answer 404 while the flag is off", %{conn: conn} do
+      for path <- Comparisons.sitemap_paths() do
+        conn = get(conn, path)
+        assert html_response(conn, 404), path
+        refute conn.resp_body =~ "data-compare-index", path
+      end
+    end
+
+    test "a user gate shows the pages to that user only", %{conn: conn} do
+      user = user_fixture()
+      :ok = FeatureFlags.enable_for_user(:comparison_pages, user)
+
+      signed_in = log_in_user(conn, user)
+
+      for path <- Comparisons.sitemap_paths() do
+        assert signed_in |> get(path) |> html_response(200), path
+        assert build_conn() |> get(path) |> html_response(404), path
+
+        assert build_conn() |> log_in_user(user_fixture()) |> get(path) |> html_response(404),
+               path
+      end
+    end
+
+    test "turning the flag on for everyone serves the pages to visitors", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:comparison_pages)
+
+      for path <- Comparisons.sitemap_paths() do
+        assert conn |> get(path) |> html_response(200), path
+      end
+    end
+
+    test "an unknown competitor still answers 404 with the flag on", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(:comparison_pages)
+
+      assert conn |> get(~p"/compare/trello") |> html_response(404)
+    end
+
+    test "enabled?/1 follows the flag's gates" do
+      user = user_fixture()
+      scope = Scope.for_user(user)
+
+      refute Comparisons.enabled?(nil)
+      refute Comparisons.enabled?(scope)
+
+      :ok = FeatureFlags.enable_for_user(:comparison_pages, user)
+      refute Comparisons.enabled?(nil)
+      assert Comparisons.enabled?(scope)
+      refute user_fixture() |> Scope.for_user() |> Comparisons.enabled?()
+
+      :ok = FeatureFlags.enable_for_everyone(:comparison_pages)
+      assert Comparisons.enabled?(nil)
+    end
+
+    test "public_sitemap_paths/0 lists the pages only while the flag is on for everyone" do
+      assert Comparisons.public_sitemap_paths() == []
+
+      :ok = FeatureFlags.enable_for_user(:comparison_pages, user_fixture())
+      assert Comparisons.public_sitemap_paths() == []
+
+      :ok = FeatureFlags.enable_for_everyone(:comparison_pages)
+      assert Comparisons.public_sitemap_paths() == Comparisons.sitemap_paths()
+    end
+  end
 
   describe "GET /compare" do
     test "/compare lists every comparison under the marketing layout", %{conn: conn} do

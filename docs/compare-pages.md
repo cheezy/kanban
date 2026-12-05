@@ -13,10 +13,26 @@ reviewed, and links a source for every claim about the other product.
 
 The `/compare` index lists every comparison, with a one-line summary from
 `KanbanWeb.Comparisons.summary/1`. While the content is under review, no
-page links the comparisons: the marketing footer has no Compare link. The
-pages are still served and listed in the sitemap. When the review is done,
-add one Compare link to the `/compare` index in the footer, not one link per
-comparison, so the footer row stays short enough to fit.
+page links the comparisons: the marketing footer has no Compare link. When
+the review is done, add one Compare link to the `/compare` index in the
+footer, not one link per comparison, so the footer row stays short enough to
+fit.
+
+## The feature flag
+
+The pages are behind the `:comparison_pages` feature flag
+([Feature Flags](feature-flags.md)), which `KanbanWeb.Comparisons.enabled?/1`
+reads with the current scope:
+
+- **Off** (the default): `/compare` and every `/compare/<competitor>` page
+  answer 404, and the sitemap leaves them out.
+- **On for some users**: those signed-in users see the pages; everyone else,
+  visitors included, gets 404, and the sitemap still leaves them out.
+- **On for everyone**: every visitor sees the pages, and the sitemap lists
+  them through `KanbanWeb.Comparisons.public_sitemap_paths/0`.
+
+Switch it at `/admin/feature-flags`. Once the pages are public for good,
+remove the flag as [Feature Flags](feature-flags.md) describes.
 
 Developers distrust one-sided comparison pages, so these pages only work if
 they are honest. The sourcing rule below exists for that reason.

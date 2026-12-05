@@ -257,6 +257,8 @@ defmodule KanbanWeb.SeoNoindexTest do
     end
 
     test "every public route stays indexable" do
+      :ok = Kanban.FeatureFlags.enable_for_everyone(:comparison_pages)
+
       for path <- @public_paths do
         concrete =
           path

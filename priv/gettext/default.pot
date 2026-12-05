@@ -17688,3 +17688,13 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Diffs are removed once the review is over."
 msgstr ""
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Comparison pages"
+msgstr ""
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404."
+msgstr ""

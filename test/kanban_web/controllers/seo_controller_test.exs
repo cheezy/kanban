@@ -98,7 +98,6 @@ defmodule KanbanWeb.SeoControllerTest do
             ["/issue", "/resources", "/demo"] ++
             KanbanWeb.Docs.sitemap_paths() ++
             KanbanWeb.Integrations.sitemap_paths() ++
-            KanbanWeb.Comparisons.sitemap_paths() ++
             KanbanWeb.Blog.sitemap_paths() ++ how_to_paths
         )
 
@@ -161,6 +160,34 @@ defmodule KanbanWeb.SeoControllerTest do
     test "every loc in the sitemap answers 200 when requested", %{conn: conn} do
       for loc <- sitemap_locs(conn) do
         assert build_conn() |> get(URI.parse(loc).path) |> response(200), loc
+      end
+    end
+
+    test "the sitemap leaves the comparison pages out while :comparison_pages is off",
+         %{conn: conn} do
+      locs = sitemap_locs(conn)
+
+      for path <- KanbanWeb.Comparisons.sitemap_paths() do
+        refute (Endpoint.url() <> path) in locs, path
+      end
+    end
+
+    test "a user gate on :comparison_pages does not list the pages in the sitemap",
+         %{conn: conn} do
+      user = Kanban.AccountsFixtures.user_fixture()
+      :ok = Kanban.FeatureFlags.enable_for_user(:comparison_pages, user)
+
+      refute (Endpoint.url() <> "/compare") in sitemap_locs(conn)
+    end
+
+    test "the sitemap lists every comparison page once :comparison_pages is on for everyone",
+         %{conn: conn} do
+      :ok = Kanban.FeatureFlags.enable_for_everyone(:comparison_pages)
+      locs = sitemap_locs(conn)
+
+      for path <- KanbanWeb.Comparisons.sitemap_paths() do
+        assert (Endpoint.url() <> path) in locs, path
+        assert build_conn() |> get(path) |> response(200), path
       end
     end
   end
