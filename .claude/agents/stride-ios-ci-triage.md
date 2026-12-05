@@ -40,7 +40,8 @@ Use exactly one class per job:
   runner picked it up). Nothing in the code to fix.
 - `build_failure`: a compile, code generation or XcodeGen error.
 - `gate_test_failure`: a test in the gate (shard 0: Swift Testing, the drawing
-  suites, SmokeUITests) failed.
+  suites, SmokeUITests and the six section 19.2 flow tests `ios.yml` names)
+  failed.
 - `nightly_only`: a failure in the nightly full suite (event `schedule` or the
   full-suite job) that the gate does not run; advisory, not a red pipeline.
 - `version_difference`: the failure matches a lesson in `stride-ios-versions`

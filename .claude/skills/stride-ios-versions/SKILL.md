@@ -13,7 +13,12 @@ the checklist; the stories behind each line are in the reference files below.
 
 **CI and Xcode**
 - Say in the completion notes that CI was not run (no push) and that iOS 26 was left to its nightly iOS 26.5 job (W3015).
-- Expect CI to run Xcode 27.2 on the `xcode-27` image, the UI tests on `UI_TEST_WORKERS` simulator clones (shard 0's `SmokeUITests` on one), and one nightly iPhone job on Xcode 26.6 and iOS 26.5 (W3015).
+- Expect CI to run Xcode 27.2 on the `xcode-27` image, the UI tests on `UI_TEST_WORKERS` simulator clones (shard 0, the gate's tests, on one), and one nightly iPhone job on Xcode 26.6 and iOS 26.5 (W3015).
+- Expect the gate to run `SmokeUITests` and one named test for each section 19.2 flow, with no audit; rename a gate test in `ios.yml` and `@gate_flows` (`repository_layout_test.exs`) together, and give the gate only a test that opens no other app (W2821).
+- Call no helper that can skip from a gate test (`launchOnIPadLyingDown`, `turnIPadOnItsSide`, any helper that names `XCTSkip` or calls one that does): the pin test collects them from `StrideUITests/*.swift` and refuses the call (W2821 review).
+- Write a gate test with no `XCTSkip` and no `return` in its body, in a class named after its file: the pin test refuses both, and `ios.yml` stops when a named test has no declaration. Pin a workflow by the lines that could drop a test (the step's header, each `only=`, the trigger), not only by the names it lists (W2821).
+- Keep `XCTSkip`, block comments and `#if` out of a gate suite's file altogether, name every UI test class after its file with one class per file (the nightly shards are dealt by file name), and name a drawing suite `...SnapshotTests`, adding it to both `ios.yml` steps and `@drawing_suites` (`app_workflows_test.exs`): the guards read a step's whole test selection with its comments left out, and refuse each of these (W2821 goal-scope charters).
+- After adding or removing a `func test` in a UI suite, print the nightly deal (`bash mobile/ios/scripts/ui_test_shard.sh <n> 3`) and say in the notes which suites changed shard: one added test moved three suites (W2821).
 - Leave iOS 26 to CI; run the 26.4 simulators only to reproduce a failure in the nightly iOS 26 job (leaner plan, 2026-11-28, W3015).
 - Run the iOS 17.5 and 18.6 iPhones when a change adds an `#available` branch or an API newer than iOS 17 (W2797).
 - When a nightly audit failure does not reproduce here, suspect the runner's load or the parallel clones first, then the image, since CI runs this Mac's Xcode 27.2: record it in this skill and never add a test retry (2026-11-30, W3015).
@@ -53,7 +58,7 @@ the checklist; the stories behind each line are in the reference files below.
 
 **Contrast**
 - Launch the app fresh in each appearance before auditing it; never switch `XCUIDevice.shared.appearance` and audit straight away (W2796).
-- Run a new UI audit with `--audits` on the 26.4 simulators in both appearances, and on the iPad, before completing (W2790, W2793, W2796).
+- Run a new UI audit with `--audits` on the 27.2 simulators in both appearances, and on the iPad, before completing; iOS 26 is left to CI, as the line under "CI and Xcode" says (W2790, W2793, W2796, W3015).
 - Read the failed element's screenshot or `AUDIT-ISSUE` line, then ignore only that element by an identifier on its container; a darker ink does not fix a misjudged thin glyph (W2793, W2794, W2797).
 - After adding an audit filter, rerun the whole suite on every simulator: it can uncover the next misjudged element (W2797).
 - Run a test at a text size no other test of that screen uses on the iPad as well as the iPhone, with `--audits`: the file screen at xxxLarge passed on the iPhone 18 Pro and the iPhone Duo, and the iPad's audit failed the header's "−1" count from a crop there (`isOnDiffCountsOnIPad`, W2819).

@@ -24,9 +24,10 @@ before the first review:
 - **Follow the leaner test plan** (the user chose it on 2026-11-28, after
   W2803 took hours): while working, run only the changed suites on the iOS 27.2
   iPhone 18 Pro; before completing, one pass on the iOS 27.2 iPad of only the
-  changed UI suites whose screens differ on an iPad; then the whole scheme on
-  the iPhone, whose `mix ios.test` record line the hook checks and the
-  completion carries. Since W3012 these runs leave the audits and the app's
+  changed UI suites whose screens differ on an iPad. No task runs the whole
+  scheme, and the hook checks no record of one (the user, 2026-12-03): the
+  nightly CI suite and one run before a TestFlight build cover the rest. Since
+  W3012 these runs leave the audits and the app's
   animations off; a change to visible UI runs its changed UI suites once with
   `--audits`, and the nightly full suite and the pre-TestFlight sweep audit
   everything. Dispatch the `stride-ios-reviewer` rounds before the first

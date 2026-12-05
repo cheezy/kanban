@@ -85,6 +85,7 @@ checklist below every time; open a reference file when its topic comes up.
 - Read an `anyOf` status through `value1` then `value2`, show "Unknown status" otherwise, never derive it (W2807).
 - Read and format an API calendar date in `.gmt` (W2807).
 - Give a tab side with its own request its own model, held by the tab's model (W2807).
+- Gate every action on a review by `isUnavailable` too (`ReviewModel.canAct`), and close its Request changes sheet when a reload answers 404: a review that went keeps its `content` behind the unavailable state, so the keyboard's A and R still acted on it (`ReviewConnectivityTests.cameBackToADecidedReview`, W2821).
 
 **Decisions: views and audits**
 - Expose labels, hints, disabled states and comparisons from the model and unit-test them; no ternaries in views (W2802, W2805, W2814).

@@ -7,8 +7,9 @@ extension ReviewWorkspaceModel {
         }
     }
 
-    /// Whether F has a next file to show.
-    var canPage: Bool { diff?.canPage == true }
+    /// Whether F has a next file to show: never once the review went, when
+    /// the file it kept no longer shows.
+    var canPage: Bool { showsReview && diff?.canPage == true }
 
     /// Shows the next file beside the spec, as F does.
     func showNextFile() async {

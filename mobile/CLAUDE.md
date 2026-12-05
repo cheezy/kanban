@@ -41,7 +41,8 @@ Each app has its own workflow, separate from the Elixir one:
 app, `shared/` or the API contract (`priv/openapi/`) changes, so a contract
 change runs both. Each workflow pins its toolchain at the top of the file.
 `ios.yml` gates a pull request on the build, the unit, drawing and smoke
-tests, with no accessibility audit, and runs every audited UI suite nightly
+tests and one UI test for each flow of the design's section 19.2, with no
+accessibility audit, and runs every audited UI suite nightly
 without blocking anything, on Xcode 27.2 with one iOS 26.5 job and with the
 UI tests on parallel simulator clones; a task runs its changed suites, and the whole
 scheme runs once before a TestFlight build, with its audits when run with

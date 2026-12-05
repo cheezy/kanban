@@ -249,3 +249,4 @@ Stride plugin for the tool instead, as Multi-Agent Instructions describes.
 
 - [G67 multi-agent port validation (2026-04)](validation/2026-04-multi-agent-g65.md) — Validation of the Cursor, Windsurf, Continue.dev and Kimi Code ports against the G65 completion gate.
 - [G72 onboarding and docs validation (2026-04)](validation/2026-04-onboarding-docs-g65.md) — Validation that the onboarding endpoint and docs cover G65 completion validation.
+- [iOS pre-beta exploratory charters (2026-12)](validation/2026-12-ios-pre-beta-charters.md) — The five charters of the phase 1 design's section 19.4, run in the test environment before the beta: what each explored, what held and the findings that are fixed.

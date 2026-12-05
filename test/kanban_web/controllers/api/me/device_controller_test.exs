@@ -238,6 +238,25 @@ defmodule KanbanWeb.API.Me.DeviceControllerTest do
       assert is_nil(Repo.get!(Device, ctx.device.id).push_token)
     end
 
+    # docs/api/me_devices.md says so; an exploratory session found the answer
+    # undocumented (W2821).
+    test "an empty, blank or null time zone clears it", ctx do
+      for blank <- ["", "   ", nil] do
+        ctx.access_token |> update(%{"time_zone" => "Europe/London"}) |> json_response(200)
+
+        cleared =
+          ctx.access_token
+          |> update(%{"time_zone" => blank})
+          |> json_response(200)
+          |> Map.fetch!("data")
+
+        assert is_nil(cleared["time_zone"]), "#{inspect(blank)} did not clear the zone"
+        assert is_nil(Repo.get!(Device, ctx.device.id).time_zone)
+      end
+
+      assert ctx.access_token |> update(%{"time_zone" => " Europe/London"}) |> json_response(422)
+    end
+
     test "a push token already on another device moves to this one", ctx do
       old = device_fixture(ctx.scope, %{name: "Same phone, old sign-in"})
 

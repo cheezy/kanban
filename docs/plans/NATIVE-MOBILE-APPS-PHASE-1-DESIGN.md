@@ -1182,7 +1182,7 @@ kanban/
 | Workflow | Runner | Runs on changes to | Jobs |
 |---|---|---|---|
 | `elixir.yml` | Linux | every push; pull requests except `mobile/**` | the existing suite, plus the new contract, fixture and generator tests |
-| `ios.yml` | macOS | `mobile/ios/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/`; nightly on main | on one iPhone and one iPad simulator, each found or created and named by UDID: the `gate` suite (pushes and pull requests) generates the project, builds, and runs Swift Testing, the snapshot tests and `SmokeUITests`, with no accessibility audit; the nightly `full` suite runs every XCUITest suite with its audits and blocks nothing ([docs/ios-ci.md](../ios-ci.md#where-each-test-is-a-gate)) |
+| `ios.yml` | macOS | `mobile/ios/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/`; nightly on main | on one iPhone and one iPad simulator, each found or created and named by UDID: the `gate` suite (pushes and pull requests) generates the project, builds, and runs Swift Testing, the snapshot tests, `SmokeUITests` and one UI test for each flow of section 19.2, with no accessibility audit; the nightly `full` suite runs every XCUITest suite with its audits and blocks nothing ([docs/ios-ci.md](../ios-ci.md#where-each-test-is-a-gate)) |
 | `ios-rerun.yml` | Linux | an `ios.yml` run that ends failed or cancelled | rerun the run once when every job that did not pass never got a runner; never a job that started ([docs/ios-ci.md](../ios-ci.md)) |
 | `android.yml` | Linux | `mobile/android/**`, `mobile/shared/**`, `priv/openapi/**`, except Markdown under `mobile/` | Gradle build, ktlint, unit tests, screenshot tests, instrumented UI tests on an emulator |
 

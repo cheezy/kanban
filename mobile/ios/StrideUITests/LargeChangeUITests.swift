@@ -3,32 +3,30 @@ import XCTest
 /// A change too large to approve on a phone, launched straight into after a
 /// stub sign-in whose fixtures say `approvable_here` false
 /// (`-StrideStubLargeReview`, `launchIntoReview`, W3013).
+/// `testOffersTheWebInsteadOfApprove` runs in CI's pull request gate
+/// (ios.yml): keep it free of other apps, of audits and of the largest text.
 final class LargeChangeUITests: XCTestCase {
     private static let arguments = ["-StrideStubLargeReview"]
 
-    /// The notice shows the counts above the verdicts, Approve gives way to
-    /// Approve on tablet or web, Request changes stays, and the web button
-    /// opens the review on the web, outside the app.
+    /// The guard itself, with nothing opened outside the app, so CI's pull
+    /// request gate can run it (W2821): the notice shows the counts above the
+    /// verdicts, Approve gives way to Approve on tablet or web, and Request
+    /// changes stays.
+    @MainActor
+    func testOffersTheWebInsteadOfApprove() {
+        let app = launchIntoReview(arguments: Self.arguments)
+
+        let web = assertShowsTheGuard(in: app)
+        XCTAssertTrue(web.isHittable, "Approve on tablet or web cannot be tapped")
+    }
+
+    /// Behind the guard, the web button opens the review on the web, outside
+    /// the app. It waits for Safari, so it runs in CI's nightly suite only.
     @MainActor
     func testTheWebButtonOpensTheReviewOnTheWeb() throws {
         let app = launchIntoReview(arguments: Self.arguments)
 
-        let notice = app.descendants(matching: .any)["review-large"].firstMatch
-        XCTAssertTrue(notice.waitForExistence(timeout: 10), "no large-change notice")
-        XCTAssertTrue(notice.label.contains("Too large to approve on a phone"), notice.label)
-        XCTAssertTrue(notice.label.contains("14 files and 652 changed lines"), notice.label)
-        let verdicts = app.descendants(matching: .any)["review-verdicts"].firstMatch
-        XCTAssertTrue(verdicts.exists, "no verdicts")
-        XCTAssertLessThan(notice.frame.minY, verdicts.frame.minY, "the notice is not above the verdicts")
-
-        XCTAssertFalse(app.buttons["review-approve"].exists, "Approve is still shown")
-        let requestChanges = app.buttons["review-request-changes"].firstMatch
-        XCTAssertTrue(requestChanges.exists, "no Request changes button")
-        XCTAssertTrue(requestChanges.isEnabled, "Request changes is disabled")
-        let web = app.buttons["review-approve-elsewhere"].firstMatch
-        XCTAssertTrue(web.exists, "no Approve on tablet or web button")
-        XCTAssertTrue(web.isEnabled, "Approve on tablet or web is disabled")
-        XCTAssertEqual(web.label, "Approve on tablet or web")
+        let web = assertShowsTheGuard(in: app)
         try app.auditAccessibility(ignoringKnownContrast)
 
         web.tap()
@@ -90,6 +88,41 @@ final class LargeChangeUITests: XCTestCase {
         // on iOS 27.2, though the heading shows whole there (W2801); Dynamic
         // Type is left out as ReviewUITests leaves it out.
         try app.auditAccessibility(skipping: [.dynamicType, .textClipped], ignoringKnownContrast)
+    }
+
+    /// Asserts the large-change guard on the review shown: the notice with
+    /// the server's counts above the verdicts, no Approve, Request changes
+    /// live and Approve on tablet or web live. Returns the web button.
+    @MainActor
+    private func assertShowsTheGuard(
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> XCUIElement {
+        let notice = app.descendants(matching: .any)["review-large"].firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 10), "no large-change notice", file: file, line: line)
+        XCTAssertTrue(notice.label.contains("Too large to approve on a phone"), notice.label, file: file, line: line)
+        XCTAssertTrue(notice.label.contains("14 files and 652 changed lines"), notice.label, file: file, line: line)
+        let verdicts = app.descendants(matching: .any)["review-verdicts"].firstMatch
+        XCTAssertTrue(verdicts.exists, "no verdicts", file: file, line: line)
+        XCTAssertLessThan(
+            notice.frame.minY,
+            verdicts.frame.minY,
+            "the notice is not above the verdicts",
+            file: file,
+            line: line
+        )
+
+        XCTAssertFalse(app.buttons["review-approve"].exists, "Approve is still shown", file: file, line: line)
+        let requestChanges = app.buttons["review-request-changes"].firstMatch
+        XCTAssertTrue(requestChanges.exists, "no Request changes button", file: file, line: line)
+        XCTAssertTrue(requestChanges.isEnabled, "Request changes is disabled", file: file, line: line)
+        let web = app.buttons["review-approve-elsewhere"].firstMatch
+        XCTAssertTrue(web.exists, "no Approve on tablet or web button", file: file, line: line)
+        XCTAssertTrue(web.isEnabled, "Approve on tablet or web is disabled", file: file, line: line)
+        XCTAssertEqual(web.label, "Approve on tablet or web", file: file, line: line)
+
+        return web
     }
 
     /// The review screen's known issues, as `ReviewUITests` ignores them,

@@ -7,14 +7,16 @@ name: iOS CI
 #
 #   gate  A push or pull request. One job per device builds the app and runs
 #         what gives the same answer on every Xcode: Swift Testing, the
-#         drawing tests and SmokeUITests, which signs in and opens each tab
-#         with no accessibility audit. The audits judged differently on
-#         Xcode 26, which an iOS 26 job still runs, so they are not a gate.
+#         drawing tests, SmokeUITests, which signs in and opens each tab, and
+#         one UI test for each flow of the design's section 19.2, all with
+#         no accessibility audit. The audits judged differently on Xcode 26,
+#         which an iOS 26 job still runs, so they are not a gate.
 #   full  The nightly schedule, or a manual run with suite "full". Every UI
 #         suite with every audit (TEST_RUNNER_STRIDE_AUDITS=1), split into
-#         UI_TEST_SHARDS jobs per device, plus one job that runs the gate's
-#         tests on iOS 26 (see the env block). It blocks nothing: a failure
-#         is reported as a red run to look into.
+#         UI_TEST_SHARDS jobs per device, plus one job that runs Swift
+#         Testing, the drawing tests and SmokeUITests on iOS 26 (see the env
+#         block). It blocks nothing: a failure is reported as a red run to
+#         look into.
 #
 # The gate and the full suite run on GitHub's xcode-27 image with Xcode 27.2
 # and iOS 27.2, the same as this repository's Macs, so the nightly audits
@@ -25,8 +27,8 @@ name: iOS CI
 #
 # The UI tests run on UI_TEST_WORKERS clones of the simulator in each job, as
 # mix ios.test does on a Mac, rather than one test class after another, except
-# shard 0 (SmokeUITests alone, in the gate and the iOS 26 job), which runs on
-# one.
+# shard 0 (the gate's tests, and SmokeUITests alone in the iOS 26 job), which
+# runs on one.
 #
 # It runs on
 # changes to the app, to the files both apps share and to the API contract,
@@ -72,7 +74,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "gate (build, unit, drawing and smoke tests) or full (every UI suite and audit)"
+        description: "gate (build, unit, drawing, smoke and flow tests) or full (every UI suite and audit)"
         type: choice
         options: [ "gate", "full" ]
         default: "gate"
@@ -136,9 +138,10 @@ jobs:
             echo "mobile/ios/project.yml not found; the iOS jobs are skipped."
           fi
 
-      # The gate is one job per device, shard 0, which runs SmokeUITests. The
-      # full suite is shards 1 to UI_TEST_SHARDS, which deal out every suite,
-      # and one iPhone job on iOS 26 that runs the gate's tests (shard 0).
+      # The gate is one job per device, shard 0, which runs SmokeUITests and
+      # the section 19.2 flow tests. The full suite is shards 1 to
+      # UI_TEST_SHARDS, which deal out every suite, and one iPhone job on
+      # iOS 26 that runs shard 0 without the flow tests.
       - name: Pick the suite
         id: suite
         env:
@@ -149,12 +152,12 @@ jobs:
             echo "suite=full" >> "$GITHUB_OUTPUT"
             echo "shards=[$(seq -s , 1 "$UI_TEST_SHARDS")]" >> "$GITHUB_OUTPUT"
             echo 'ios26=[{"device": "iPhone 17", "shard": 0, "ios26": true}]' >> "$GITHUB_OUTPUT"
-            echo "The full suite, in $UI_TEST_SHARDS shards per device, and the gate on iOS 26."
+            echo "The full suite, in $UI_TEST_SHARDS shards per device, and the smoke tests on iOS 26."
           else
             echo "suite=gate" >> "$GITHUB_OUTPUT"
             echo "shards=[0]" >> "$GITHUB_OUTPUT"
             echo "ios26=[]" >> "$GITHUB_OUTPUT"
-            echo "The gate: build, Swift Testing, drawing and smoke tests."
+            echo "The gate: build, Swift Testing, drawing, smoke and flow tests."
           fi
 
   test:
@@ -181,9 +184,10 @@ jobs:
         # StrideKitTests) runs once, in the iPhone's first job. The drawing
         # suites (SnapshotTests, SharedViewSnapshotTests and
         # ScreenSnapshotTests) run in each device's first job, and nowhere
-        # else. The XCUITest step runs SmokeUITests in the gate,
-        # and in the full suite the part of StrideUITests that
-        # mobile/ios/scripts/ui_test_shard.sh deals to the shard.
+        # else. The XCUITest step runs SmokeUITests and the section 19.2
+        # flow tests in the gate, and in the full suite the part of
+        # StrideUITests that mobile/ios/scripts/ui_test_shard.sh deals to
+        # the shard.
         shard: ${{ fromJSON(needs.project.outputs.shards) }}
         # The full suite's iOS 26 job: shard 0 is in no other combination, so
         # this adds a job rather than changing one. Empty for the gate.
@@ -288,13 +292,37 @@ jobs:
 
       - name: XCUITest (${{ env.SUITE }} ${{ matrix.shard }})
         run: |
-          # Parallel testing deals out whole test classes, so shard 0's one
-          # class, SmokeUITests, runs on one simulator rather than booting a
-          # clone that would sit idle.
+          # Shard 0 runs on one simulator, in the gate and in the iOS 26 job.
+          # A pull request waits on the gate, so its few tests run one after
+          # another rather than on clones, whose load is the first suspect
+          # when a nightly shard fails (docs/ios-ci.md).
           workers="$UI_TEST_WORKERS"
           if [ "$SHARD" = "0" ]; then
             only="-only-testing:StrideUITests/SmokeUITests"
             workers=1
+            # The gate also runs one test for each UI flow the design's
+            # section 19.2 names: sign-in, approve with a Face ID match and
+            # without, request changes, the large-change guard and promote
+            # to Ready. None opens another app, and no audit runs here. The
+            # iOS 26 job keeps to SmokeUITests.
+            if [ "$SUITE" = "gate" ]; then
+              for flow in \
+                SignInUITests/testSignsInThroughAStubAuthorizationPage \
+                ReviewUITests/testApprovingShowsTheToastAndNextOpensTheNextReview \
+                ReviewUITests/testAFaceThatDoesNotMatchLeavesTheReviewOpen \
+                RequestChangesUITests/testRequestsChangesFromAReview \
+                LargeChangeUITests/testOffersTheWebInsteadOfApprove \
+                PromoteUITests/testMovesTwoTasksToReady; do
+                # xcodebuild is asked for each test by name, and a name no
+                # test has would take its flow out of the gate without a
+                # failure, so a renamed or removed test stops the job here.
+                if ! grep -Eq "^    func ${flow#*/}\(\)" "mobile/ios/StrideUITests/${flow%/*}.swift"; then
+                  echo "::error::The gate names $flow, and no UI test has that name."
+                  exit 1
+                fi
+                only="$only -only-testing:StrideUITests/$flow"
+              done
+            fi
           else
             only="$(bash mobile/ios/scripts/ui_test_shard.sh "$SHARD" "$UI_TEST_SHARDS")"
             # The UI tests audit only when the runner has STRIDE_AUDITS=1,
@@ -308,8 +336,8 @@ jobs:
             exit 1
           fi
           echo "$only"
-          # The suite names hold no spaces, so $only splits into one
-          # -only-testing argument per suite.
+          # The suite and test names hold no spaces, so $only splits into one
+          # -only-testing argument per suite or test.
           # The scheme marks StrideUITests parallelizable, so xcodebuild clones
           # the simulator and deals the shard's test classes out to
           # $workers clones, as mix ios.test does on a Mac.

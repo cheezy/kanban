@@ -82,6 +82,8 @@ the stories and measurements behind each line.
 - Check an iPad layout in both drawings, upright and lying down, and give each state the app's state types name a `ScreenCase`, or name it in `docs/ios-screen-drawings.md` as left out (W2820 skill review).
 - Draw a regular width with `Drawing(sizeClass: .regular)`: a window's width does not set the size class, and beside a sidebar read the background at `trailingCorner` (W2820).
 - Keep `SmokeUITests` to sign in, each tab, a review and no audit; give a new tab a row in its `tabs` list.
+- Give CI's gate a flow test that stops before another app opens: split the in-app assertions into a helper both tests call, as `LargeChangeUITests.assertShowsTheGuard(in:)` serves the gate's test and the nightly Safari test (W2821).
+- Test what a model does when the connection returns with `ReviewServer` and `ConnectivitySwitch` (`StrideTests/Support`), counting the asks: `ReviewConnectivityTests` proves one reload on coming back, and a 404 then (W2821).
 - Draw a component padded, with a width, top-aligned, and a tall `height:` under 2730; allow 5 points of card shadow; match German times loosely.
 - Draw a tall part in a window tall enough to hold it, and dump it to PNG once to check: SwiftUI squeezes content taller than the window, its rows draw over each other and the lines read wrongly. The German prompt's choices at the largest text need about 2100 points, and in 1600 the quiet hours test counted 2 hyphenated lines against 2 on the iPad (`reviewPart(height:)`, D487's test, W2819).
 - Look for an ellipsis with a temporary `UIGraphicsImageRenderer` PNG test, deleted before the commit (W2789).

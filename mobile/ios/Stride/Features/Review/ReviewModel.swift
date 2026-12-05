@@ -108,8 +108,10 @@ final class ReviewModel {
         return isOffline ? .nothingSaved : .loading
     }
 
-    /// Approving and requesting changes need the server.
-    var canAct: Bool { !isOffline && conflict == nil && content != nil }
+    /// Approving and requesting changes need the server and a review that
+    /// still waits: not one that went (a 404) after it was shown, whose
+    /// content stays behind the unavailable state.
+    var canAct: Bool { !isOffline && conflict == nil && content != nil && !isUnavailable }
 
     /// The server lets this device approve the review shown: its
     /// `approvable_here`, until the server refuses an approval of that same
@@ -136,9 +138,11 @@ final class ReviewModel {
 
     /// Approve on tablet or web opens the web's Review page while the review
     /// shown waits on the person; it needs no key and sends nothing. Off once
-    /// it is decided here or elsewhere (a conflict), since the web would then
-    /// open on another task.
-    var canOpenOnWeb: Bool { content != nil && conflict == nil && !isDecided && webReviewURL != nil }
+    /// it is decided here or elsewhere (a conflict) or went (a 404), since the
+    /// web would then open on another task.
+    var canOpenOnWeb: Bool {
+        content != nil && conflict == nil && !isDecided && !isUnavailable && webReviewURL != nil
+    }
 
     /// The web's Review page with this task selected, only ever on the Stride
     /// server.
@@ -213,6 +217,8 @@ final class ReviewModel {
             shownRequest = request
             isUnavailable = true
             lastLoadFailed = false
+            // Notes typed for a review that went have nowhere to go.
+            changesSheet = nil
             #if DEBUG
             opensRequestChangesOnLoad = false
             #endif

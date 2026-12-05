@@ -16,6 +16,20 @@ extension ScreenCase {
         ScreenCase("Review", "nothing saved") {
             await reviewScreen(ScreenFixtures.unreachable(Operations.GetMyReview.id)) { $0.state == .nothingSaved }
         },
+        // What a review shows while the device is offline: the saved copy
+        // under the banner. Coming back to a review that went is the
+        // "unavailable" case, and `ReviewConnectivityTests` tests the turn.
+        ScreenCase("Review", "offline with the saved copy") {
+            let container = try TemporaryContainer()
+            let cache = Cache(container: container.url)
+            await ReviewModel(taskID: 4812, api: ScreenFixtures.api, cache: cache, connectivity: ScreenFixtures.online)
+                .load()
+            let offline = ScreenFixtures.unreachable(Operations.GetMyReview.id)
+
+            return await reviewScreen(offline, cache: cache, retaining: [container]) {
+                $0.state == .review && $0.offlineBanner != nil && $0.canAct == false
+            }
+        },
         ScreenCase("Review", "unavailable") {
             await reviewScreen(ScreenFixtures.gone(Operations.GetMyReview.id)) { $0.state == .unavailable }
         },
@@ -95,15 +109,17 @@ extension ScreenCase {
     @MainActor
     private static func reviewScreen(
         _ api: any StrideAPI,
+        cache: Cache? = nil,
+        retaining retained: [Any] = [],
         loads: Bool = true,
         deciding conflict: Components.Schemas.ReviewConflict? = nil,
         holds: @escaping @MainActor (ReviewModel) -> Bool
     ) async -> ScreenSubject {
-        let model = ReviewModel(taskID: 4812, api: api, connectivity: ScreenFixtures.online)
+        let model = ReviewModel(taskID: 4812, api: api, cache: cache, connectivity: ScreenFixtures.online)
         if loads { await model.load() }
         if let conflict { model.show(conflict) }
 
-        return ScreenSubject(ReviewView(model: model)) { holds(model) }
+        return ScreenSubject(ReviewView(model: model), retaining: retained) { holds(model) }
     }
 
     @MainActor

@@ -37,6 +37,8 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Keep each audit filter to one container, named by an identifier, with its measured pair in a comment (W2796).
 - Break-it only logic-heavy unit tests the task adds or changes (a model decision, a parser, a race guard), in one batch; skip break-its for simple or UI tests (user, 2026-12-03, after W3012 ran the whole scheme four times).
 - Record every break in the completion notes, one per line with the test and `file:line` that caught it, before the first review (W2796).
+- Break every ExUnit guard test the task adds or changes too, an added assertion in an old test included, before the first review: W2821's review found three guard tests with no break record, in a task whose charters had shown sibling guards passing with the thing they guard removed.
+- Give each edge case a charter names its screen states as `ScreenCase` drawings when no UI test walks it: "offline then online on the review screen" had only a model test until the review asked for the offline saved copy to be drawn (W2821).
 - Check that each `behaviour_test_matrix` row's test asserts that behaviour itself (W2796).
 - Read every new doc comment against the code it describes (W2796).
 

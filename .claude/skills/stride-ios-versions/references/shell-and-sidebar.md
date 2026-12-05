@@ -44,7 +44,7 @@ The tab bar, the iPad sidebar and the split views: how XCUI sees them and the Sw
   frame is the whole cell; a longer settle changed nothing, and
   `.accessibilityHidden` does not keep the count out of the audit. `AppShell`
   draws an ink-on-surface pill (`sidebar-count`), gives the tab's label the
-  count as its `accessibilityValue`, and `ShellUITests.ignoringSidebarIssue`
+  count as its `accessibilityValue`, and `ShellUITests.ignoringSidebarContrast`
   ignores contrast only on that pill and on the `sidebar-tab` row with a
   value, selected or not: on iOS 27.2 the selected Now row fails too. On iOS
   26.4 in dark the audit also fails a plain unselected row (white on near

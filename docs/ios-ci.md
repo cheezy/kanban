@@ -21,9 +21,9 @@ tests are therefore split by what gives the same answer everywhere:
 
 | Where | When | What runs | Blocks |
 |---|---|---|---|
-| `ios.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build for iPhone and iPad, Swift Testing, the drawing suites and `SmokeUITests` | the pull request |
+| `ios.yml`, the `gate` suite | every push to main or release, every pull request to main, and a manual run | the build for iPhone and iPad, Swift Testing, the drawing suites, `SmokeUITests` and one UI test for each flow of the design's section 19.2, with no audit | the pull request |
 | `mix ios.test` | each Stride task, before its completion; the whole scheme once before a TestFlight build | the task's changed suites on an iPhone on this Mac, with the audits off unless `--audits` is given (W3012) | the task's completion, by the agent's own run |
-| `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device, plus the gate's tests on an iOS 26.5 iPhone | nothing: a red run is a report to look into |
+| `ios.yml`, the `full` suite | nightly on main, and a manual run with suite `full` | every UI suite with every audit (`TEST_RUNNER_STRIDE_AUDITS=1`), in `UI_TEST_SHARDS` shards per device, plus Swift Testing, the drawing suites and `SmokeUITests` on an iOS 26.5 iPhone | nothing: a red run is a report to look into |
 
 [SmokeUITests](../mobile/ios/StrideUITests/SmokeUITests.swift) signs in with
 the stub sign-in, opens each tab and checks an element only that tab's content
@@ -32,6 +32,59 @@ the run asks for it: a task's run leaves the audits off and the app's
 animations off to save time, `mix ios.test --audits` turns both back on, and
 the nightly run audits everything and shows how CI's Xcode judges the same
 screens. A full audit also runs before each TestFlight build.
+
+The gate also runs one test for each UI flow that section 19.2 of the
+[phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#192-ios) names, on
+the iPhone and on the iPad (W2821):
+
+| Flow | The gate's test |
+|---|---|
+| Sign-in against the stub page | `SignInUITests/testSignsInThroughAStubAuthorizationPage` |
+| Approve with a Face ID match | `ReviewUITests/testApprovingShowsTheToastAndNextOpensTheNextReview` |
+| Approve with no Face ID match | `ReviewUITests/testAFaceThatDoesNotMatchLeavesTheReviewOpen` |
+| Request changes | `RequestChangesUITests/testRequestsChangesFromAReview` |
+| The large-change guard | `LargeChangeUITests/testOffersTheWebInsteadOfApprove` |
+| Promote to Ready | `PromoteUITests/testMovesTwoTasksToReady` |
+
+The workflow names each test, so the gate stays short: the gate runs with no
+`TEST_RUNNER_STRIDE_AUDITS`, so the audits these tests call return at once, and
+none of them opens another app. The large-change guard's test that follows the
+web button into Safari stays in the nightly suite, where CI took more than 10
+seconds to show Safari (W2814). The nightly suite still runs every test of
+these suites with the audits on. The iOS 26 job runs `SmokeUITests` without
+the flow tests. To rename a gate test, change `ios.yml` and `@gate_flows` in
+`test/kanban/repository_layout_test.exs` together.
+
+Two checks keep a flow from leaving the gate without a failure. The step
+itself looks for each named test's declaration in its suite's file before it
+asks `xcodebuild` for it, and stops the job when none has that name, so a
+renamed or removed test fails a pull request that changes only `mobile/`,
+which the Elixir workflow skips. `repository_layout_test.exs` holds the rest:
+each test is declared in a class named after its file and not in a comment,
+its body has no `XCTSkip` and no `return`, the scheme skips no test, the step
+has no condition, no `continue-on-error` and no `-skip-testing`, nothing
+changes the list after it is built, and the suite name and the pull request
+trigger are what the gate reads. An exploratory session made each of those
+edits and every guard passed before these checks (W2821).
+
+Later sessions in the same task found more, and the guards now refuse these
+too. A gate suite's file holds no `XCTSkip`, no block comment and no `#if`
+anywhere, so a skip in set-up or a test compiled out cannot hide behind an
+unchanged declaration. A gate test also calls no helper that can skip for it:
+the guard collects the UI test target's helpers that name `XCTSkip`, and the
+helpers that call one, such as `launchOnIPadLyingDown`, and refuses a gate
+test that calls any. `test/kanban/app_workflows_test.exs` reads the whole
+test selection of the Swift Testing and Snapshot tests steps with their
+comments left out: the Swift Testing step runs `StrideTests` and
+`StrideKitTests` and skips the three drawing suites and nothing else, and the
+Snapshot tests step names those three and skips nothing. The suites named
+`...SnapshotTests` on disk must be those three, and every UI test class must
+be named after its file, one class per file, since the nightly shards are
+dealt by file name.
+
+These guards are ExUnit tests, and the Elixir workflow skips a pull request
+that changes only `mobile/`. On such a pull request only the step's own name
+check runs; the guards run on the next change outside `mobile/` and on main.
 
 ### The local gate's record
 
@@ -89,8 +142,8 @@ with suite `full`, `gate` otherwise. It hands the test job its shard list,
 from `UI_TEST_SHARDS` so the two cannot differ. The gate runs two macOS jobs,
 an iPhone 17 and an iPad (A16); the full suite runs `UI_TEST_SHARDS` (3) jobs
 per device, plus one iPhone 17 job on iOS 26.5 (the `ios26` include the
-project job hands the matrix), which runs the gate's tests so iOS 26 is still
-tested. Each job:
+project job hands the matrix), which runs Swift Testing, the drawing suites and
+`SmokeUITests` so iOS 26 is still tested. Each job:
 
 1. Generates `Stride.xcodeproj` from `project.yml`.
 2. Prepares its simulator with
@@ -100,15 +153,16 @@ tested. Each job:
 4. Runs Swift Testing in the iPhone's first job only and the drawing suites
    (`SnapshotTests`, `SharedViewSnapshotTests` and `ScreenSnapshotTests`, which
    draws every screen in every state) in each device's first job.
-   The gate then runs `SmokeUITests`; a full-suite shard runs its share of
-   `StrideUITests`, which
+   The gate then runs `SmokeUITests` and the section 19.2 flow tests; a
+   full-suite shard runs its share of `StrideUITests`, which
    [ui_test_shard.sh](../mobile/ios/scripts/ui_test_shard.sh) deals out by
    suite. The UI tests run on `UI_TEST_WORKERS` (2) clones of the simulator
    at once (`-parallel-testing-worker-count`), as `mix ios.test` does on a
    Mac: the scheme marks `StrideUITests` parallelizable, so each test class
    goes to the next free clone rather than one class after another. Shard 0,
-   which runs `SmokeUITests` alone in the gate and in the iOS 26 job, runs on
-   one simulator, since its one class would leave a second clone idle.
+   the gate's tests and `SmokeUITests` alone in the iOS 26 job, runs on one
+   simulator: a pull request waits on the gate, and the load of two clones is
+   the first suspect when a nightly shard fails.
 
 Each job may run 120 minutes. In run 46522128038 (2026-11-30) an iPad job
 spent 14 to 27 minutes preparing its simulator and building, and one shard's
@@ -181,30 +235,52 @@ it.
    `results-<device>-<suite>-<shard>`, such as `results-iPad (A16)-gate-0`: download it with
    `gh run download <run id> -n "<artifact name>"` and read the element
    screenshots with `xcrun xcresulttool export attachments`.
-3. A failure in the gate is a build, unit, drawing or smoke failure, which
-   reproduces here: fix it before merging. A failure only in the nightly full
+3. A failure in the gate is a build, unit, drawing, smoke or flow test
+   failure, which reproduces here: fix it before merging. A failure only in the nightly full
    suite is a report. Reproduce it here, and when it does not reproduce on
    this Mac's simulators, look first at the runner (its load, or the two
    simulator clones running at once), then at the image; it is not a defect
    of the change. Record it in the `stride-ios-versions` skill.
 4. Reproduce it on this Mac's iOS 27.2 iPhone 17 and iPad (A16), which run the
    same Xcode and iOS as CI's jobs since W3015. Only a failure in the job named
-   "..., iOS 26" goes to the 26.4 simulators, the closest to its 26.5. Check
+   "..., iOS 26" goes to an iOS 26 simulator: the approved ones run 26.4, and
+   this Mac also has the 26.5 runtime that job uses. Check
    which commit the run built (`headSha`) first: a later commit may already
    change the failing test.
 5. A cancelled run hides the suites it never reached, so run those on the 27.2
    simulators too.
 
 `test/kanban/app_workflows_test.exs` checks both workflows: the two suites and the
-schedule, the shard matrix, that `SmokeUITests` audits nothing, the simulator
-step and the UDID destinations, the script's argument checks, and the rerun
-conditions.
+schedule, the shard matrix, that `SmokeUITests` audits nothing and shard 0
+sets no audit, the simulator step and the UDID destinations, the script's
+argument checks, and the rerun conditions.
+`test/kanban/repository_layout_test.exs` checks that the gate names one
+existing test for each section 19.2 flow, on both devices, and that its
+large-change test opens nothing outside the app.
 
 ## CI run history
 
 Runs of `ios.yml` that taught the iOS app something, newest first. The rules
 they led to are in the [stride-ios-versions skill](../.claude/skills/stride-ios-versions/SKILL.md),
 and their lessons in its [CI reference](../.claude/skills/stride-ios-versions/references/ci.md).
+
+### W2821: the gate runs the section 19.2 flows (2026-12-05)
+
+Not a run but a change: the gate's shard 0 names one UI test for each flow
+of the design's section 19.2 beside `SmokeUITests`, on the iPhone and on the
+iPad, with no audit and on one simulator. Until then only the nightly suite,
+which blocks nothing, ran those flows. The large-change flow got a test of
+its own for the gate, `testOffersTheWebInsteadOfApprove`, which stops at the
+guard and opens no Safari. The six tests passed on this Mac's iOS 27.2
+iPhone 18 Pro and iPad (A16); no CI run has shown the gate's time with them
+yet. The added `func test` re-dealt the nightly shards: `UpdateRequiredUITests`
+moved from shard 3 to 1, `LaunchUITests` from 1 to 2 and `SmokeUITests` from
+2 to 3.
+
+The last nightly run before the change, 47371383823 (2026-12-04, head
+9ac33f32), is no evidence either way for these flows: five of its seven
+macOS jobs never got a runner, its iOS 26 job passed, and its one shard that
+ran (iPad, shard 3) failed 4 of 44 tests, none of them one of the six.
 
 ### W3015: CI moves to Xcode 27.2 and runs the UI tests in parallel (2026-12-02)
 

@@ -225,6 +225,25 @@ struct ReviewCommandsTests {
         #expect(model.shownFileIndex == diff.target.index)
     }
 
+    @Test("F is off in the workspace once its review went")
+    func workspaceStopsPagingAGoneReview() async throws {
+        let server = ReviewServer()
+        let router = AppRouter(api: server.api, approvals: StubApprovalSigning.match)
+        router.select(.review)
+        router.selectReview(4812)
+        let model = router.reviewWorkspaceModel(for: 4812)
+        await model.load()
+        try #require(model.canPage)
+
+        server.answerNotFound()
+        await model.review.reload()
+        try #require(model.showsReview == false)
+
+        #expect(model.canPage == false, "F pages a file the workspace no longer shows")
+        let shortcuts = try #require(model.shortcuts(keys: router.reviewQueueKeys(for: 4812, on: .review)) {})
+        #expect(shortcuts.isEnabled(.nextFile) == false)
+    }
+
     @Test("F is off with one file, and J and K at the queue's ends")
     func pagingAndEnds() async throws {
         let model = try await Self.approvable()

@@ -136,10 +136,12 @@ How the `Drawing` snapshot tests work, their pixel helpers, the suites CI runs, 
 - A whole screen is a million pixels: read it in place (`drawnColumns(in:)`,
   `lightShare(in:)`), never through the per-pixel closures, and expect about
   2.4 seconds a screen for four drawings and their checks (W2820).
-- `SmokeUITests` is CI's only UI gate, so keep it to what every Xcode answers
-  the same: sign in, open each tab and see an element only its content shows,
-  open a review, and no audit. `app_workflows_test.exs` fails when it
-  calls an audit. Each new tab gets a row in its `tabs` list.
+- `SmokeUITests` is the first of CI's gate UI checks, so keep it to what every
+  Xcode answers the same: sign in, open each tab and see an element only its
+  content shows, open a review, and no audit. `app_workflows_test.exs` fails
+  when it calls an audit. Each new tab gets a row in its `tabs` list. The gate
+  also names one test for each section 19.2 flow (W2821); those tests call
+  audits, which the gate's run leaves off.
 - A view smaller than the window is centred in it, and a view taller than the
   window is cut off. To draw a component, pad it, give it a width, top-align it
   with `.frame(maxHeight: .infinity, alignment: .top)` and pass a tall

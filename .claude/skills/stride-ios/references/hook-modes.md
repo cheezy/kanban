@@ -7,11 +7,12 @@ How the iOS hook mode runs, what the Elixir checks cost, and how earlier tasks l
 - `./ios_dev.sh` switches the Stride hooks to the iOS set and `./stride_dev.sh`
   switches back. In iOS mode `.stride.md` shows as modified; that is expected,
   so never commit or "fix" it.
-- In iOS mode `after_doing` runs `MIX_ENV=test mix ios.recorded`, which passes
-  only when `mix ios.test` already passed the whole scheme on an iPhone for the
-  code as it is now, then `bash test/ios_elixir_checks.sh`, then the task
-  commit (W2817; before, it ran `mix ios.test` itself and overran the hook
-  limit). It tests no iPad: run the iPad yourself before completing.
+- In iOS mode `after_doing` runs `bash test/ios_elixir_checks.sh`, then the
+  task commit. It runs no iOS test and checks no record of one (since W3012;
+  from W2817 it ran `mix ios.recorded`, and before that `mix ios.test` itself,
+  which overran the hook limit). The changed suites you ran on the iPhone, and
+  on the iPad where a screen differs, are the evidence: run them before
+  completing. `mix ios.recorded` still checks the record by hand.
 - `ios_elixir_checks.sh` stays fast only while every file changed against main is
   under `mobile/` (or is `ios.yml` or `ios-rerun.yml`, this skill or one of its topic skills,
   `.claude/skills/stride-ios/` since W2798 and `.claude/skills/stride-ios-*/`
@@ -78,12 +79,13 @@ about 908 seconds later: Claude Code killed the hook that runs `after_doing`
 at its 900-second limit, and a killed hook does not block the call. The task
 went to Done with nothing committed while the suite had not finished, and
 `before_review` deleted the task branch. W2797 had shown the same on
-2026-11-29. Since then `after_doing` runs `mix ios.recorded`, which checks
-for the record line of a whole-scheme pass on an iPhone for the code as it is
-now, instead of running the suite, and `mix ios.test` refuses a run that
-repeats one already made on the same code and simulator (docs/ios-ci.md). Run
-the whole suite yourself once on the finished code, in the background, and
-send the completion after it passes.
+2026-11-29. From then until W3012 `after_doing` ran `mix ios.recorded`, which
+checks for the record line of a whole-scheme pass on an iPhone for the code as
+it is now, instead of running the suite. Since W3012 the hook runs no iOS
+check at all, and no task runs the whole scheme (the user, 2026-12-03): run
+the changed suites yourself on the finished code, in the background, and send
+the completion after they pass. `mix ios.test` still refuses a run that
+repeats one already made on the same code and simulator (docs/ios-ci.md).
 
 ## A draft worktree on main (W2976)
 

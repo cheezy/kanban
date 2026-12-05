@@ -73,7 +73,7 @@ case:
   its toast, or one whose decision the plan refuses. The UI tests reach the
   review's, and `SnapshotTests` draws the plan notice on its own.
 - A saved copy shown offline, with the offline banner over it, on every
-  screen but Now, and Settings offline with its settings read.
+  screen but Now and Review, and Settings offline with its settings read.
 - The review workspace offline with nothing saved or unavailable, and the
   states of its file pane other than a loaded file. The phone's Review and
   Diff cases draw those states.
@@ -115,4 +115,7 @@ drawing suites, `SnapshotTests` and `SharedViewSnapshotTests`, in its
 Snapshot tests step, in each device's first job, so it runs on the iPhone and
 the iPad simulator. Its Swift Testing step skips all three. A test in
 `test/kanban/app_workflows_test.exs` fails when a drawing suite is missing
-from either step. [iOS CI](ios-ci.md) describes the workflow.
+from either step, named there only in a comment, or renamed on disk, and when
+either step selects anything else. It takes a drawing suite to be one named
+`...SnapshotTests`, so name a new one that way and add it to both steps and to
+the test's `@drawing_suites`. [iOS CI](ios-ci.md) describes the workflow.

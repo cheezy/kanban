@@ -15,6 +15,10 @@ defmodule Kanban.AppWorkflowsTest do
   @main_runtime "com.apple.CoreSimulator.SimRuntime.iOS-27-2"
   @duo_runtime "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4"
 
+  # The Drawing suites, which ios.yml runs on both devices in a step of their
+  # own, in the order that step names them.
+  @drawing_suites ["SnapshotTests", "SharedViewSnapshotTests", "ScreenSnapshotTests"]
+
   defp read!(path), do: @root |> Path.join(path) |> File.read!()
 
   # The app workflows from section 15.1 of the design (W2775). Each one runs on
@@ -31,34 +35,47 @@ defmodule Kanban.AppWorkflowsTest do
 
     # The API client, sign-in storage and cache are tested in the StrideKit
     # package, so leaving its target out would let them break unseen.
+    # The whole selection is pinned, comments left out: a further
+    # `-skip-testing` would take a unit suite out of CI with every job green
+    # (W2821's exploratory session added one and every guard passed).
     test "ios.yml runs the tests of the app and of the StrideKit package" do
-      [step] =
-        ~r/- name: Swift Testing\n.*?(?=\n      - name: |\z)/s
-        |> Regex.run(read!(".github/workflows/ios.yml"))
+      step = step!(read!(".github/workflows/ios.yml"), "Swift Testing")
 
-      for target <- ["StrideTests", "StrideKitTests"] do
-        assert step =~ ~r/-only-testing:#{target}( |$)/m, "ios.yml does not run #{target}"
-      end
+      assert test_selection(step, "only") == ["StrideTests", "StrideKitTests"]
+      assert test_selection(step, "skip") == Enum.map(@drawing_suites, &"StrideTests/#{&1}")
     end
 
     # The drawing suites run on both devices, in the Snapshot tests step. One
     # the Swift Testing step does not skip runs twice on the iPhone, and one
     # the Snapshot tests step does not name never runs on the iPad (W2820).
+    # A suite named only in a comment runs nowhere, so the comments are left
+    # out before the names are read, and each name must be a suite on disk:
+    # xcodebuild runs nothing for a name no suite has, without a failure
+    # (W2821).
     test "ios.yml runs every drawing suite in its Snapshot tests step alone" do
       workflow = read!(".github/workflows/ios.yml")
-      [unit] = Regex.run(~r/- name: Swift Testing\n.*?(?=\n      - name: |\z)/s, workflow)
-      [drawing] = Regex.run(~r/- name: Snapshot tests\n.*?(?=\n      - name: |\z)/s, workflow)
+      drawing = step!(workflow, "Snapshot tests")
 
-      for suite <- ["SnapshotTests", "SharedViewSnapshotTests", "ScreenSnapshotTests"] do
-        assert unit =~ ~r/-skip-testing:StrideTests\/#{suite}( |$)/m,
-               "ios.yml's Swift Testing step does not skip #{suite}"
+      assert test_selection(drawing, "only") == Enum.map(@drawing_suites, &"StrideTests/#{&1}")
+      assert test_selection(drawing, "skip") == []
 
-        assert drawing =~ ~r/-only-testing:StrideTests\/#{suite}( |$)/m,
-               "ios.yml's Snapshot tests step does not run #{suite}"
-      end
+      assert workflow |> step!("Swift Testing") |> test_selection("skip") ==
+               Enum.map(@drawing_suites, &"StrideTests/#{&1}")
 
-      suite_file = "mobile/ios/StrideTests/Snapshots/ScreenSnapshotTests.swift"
-      assert read!(suite_file) =~ "struct ScreenSnapshotTests"
+      sources =
+        @root
+        |> Path.join("mobile/ios/StrideTests/**/*.swift")
+        |> Path.wildcard()
+        |> Enum.map(&File.read!/1)
+
+      # A drawing suite is named ...SnapshotTests: one renamed, or a new one
+      # the steps do not name, would run on the iPhone only or nowhere.
+      on_disk =
+        sources
+        |> Enum.flat_map(&Regex.scan(~r/^struct (\w*SnapshotTests) \{$/m, &1))
+        |> Enum.map(&List.last/1)
+
+      assert Enum.sort(on_disk) == Enum.sort(@drawing_suites)
     end
 
     # In the full suite the XCUITests run in UI_TEST_SHARDS jobs per device,
@@ -90,13 +107,26 @@ defmodule Kanban.AppWorkflowsTest do
 
       assert Enum.sort(dealt) == Enum.sort(suites)
       assert Enum.all?(1..shards, &(ui_test_shard(&1, shards) != []))
+
+      # The shards are dealt by file name, so a test class under another name,
+      # or a second class in a file, would be in no shard (W2821).
+      classes =
+        @root
+        |> Path.join("mobile/ios/StrideUITests/*.swift")
+        |> Path.wildcard()
+        |> Enum.flat_map(&Regex.scan(~r/\bclass (\w+)\s*:\s*XCTestCase\b/, File.read!(&1)))
+        |> Enum.map(&List.last/1)
+
+      assert Enum.sort(classes) == Enum.sort(suites)
     end
 
     # The pull request gate runs only what answers the same on every Xcode:
     # the audits judged differently on Xcode 26.6 than on Xcode 27.2, so the
     # full UI suite with its audits runs nightly instead, and on a Mac with
-    # mix ios.test --audits (docs/ios-ci.md). Shard 0 is the gate's tests, in
-    # the gate and in the full suite's iOS 26 job.
+    # mix ios.test --audits (docs/ios-ci.md). Shard 0 is SmokeUITests, in the
+    # gate and in the full suite's iOS 26 job, and the gate adds one test for
+    # each section 19.2 flow (W2821), which repository_layout_test.exs pins.
+    # None of shard 0 runs with an audit.
     test "ios.yml gates a change on the smoke UI suite and runs every suite nightly" do
       workflow = read!(".github/workflows/ios.yml")
 
@@ -116,7 +146,8 @@ defmodule Kanban.AppWorkflowsTest do
 
       # The full suite hands the UI test runner STRIDE_AUDITS=1, so every
       # audit runs nightly while a Mac's per-task run leaves them off.
-      [_, full] = String.split(ui, "          else\n", parts: 2)
+      [shard_zero, full] = String.split(ui, "          else\n", parts: 2)
+      refute shard_zero =~ "TEST_RUNNER_STRIDE_AUDITS"
       [full, _] = String.split(full, "          fi\n", parts: 2)
       assert full =~ ~r/^            export TEST_RUNNER_STRIDE_AUDITS=1$/m
 
@@ -379,6 +410,23 @@ defmodule Kanban.AppWorkflowsTest do
     [triggers | _] = String.split(workflow, "\njobs:")
     [_, block] = Regex.run(~r/\n  #{event}:\n((?:    .*\n)*)/, triggers)
     ~r/^      - "([^"]+)"$/m |> Regex.scan(block, capture: :all_but_first) |> List.flatten()
+  end
+
+  # One step of ios.yml's test job, from its name to the next step.
+  defp step!(workflow, name) do
+    [step] = Regex.run(~r/- name: #{name}\n.*?(?=\n      - name: |\z)/s, workflow)
+    step
+  end
+
+  # What a step's `-only-testing:` or `-skip-testing:` arguments name, in
+  # order, with shell comments left out: a name in a comment selects nothing.
+  defp test_selection(step, kind) do
+    step
+    |> String.split("\n")
+    |> Enum.reject(&(&1 |> String.trim_leading() |> String.starts_with?("#")))
+    |> Enum.join("\n")
+    |> then(&Regex.scan(~r/-#{kind}-testing:(\S+)/, &1, capture: :all_but_first))
+    |> List.flatten()
   end
 
   defp job_names(workflow) do

@@ -79,7 +79,7 @@ is:
 | `push_token` | The APNs or FCM token. `""` or `null` clears it, so the device gets no pushes |
 | `push_environment` | `"sandbox"` or `"production"` |
 | `locale` | A BCP 47 language tag, or the platform form with underscores, such as `en_GB`. Pushes use the matching translated locale, else the tag's base language (`de-AT` is German), else English |
-| `time_zone` | An IANA time zone name, such as `Europe/London` |
+| `time_zone` | An IANA time zone name, such as `Europe/London`. `""`, a value of only spaces or `null` clears it, and the device's target status is then read in UTC until it sends a zone again; any other value that is not a known zone answers `422` |
 | `app_version` | The app's version |
 
 ```json

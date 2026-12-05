@@ -143,3 +143,16 @@ The decision items' contract shapes, fixtures, models and test traps (the first 
   model so `forget()` reaches it; the tab's pull to refresh and offline
   banner follow the side that shows (`AgentsModel.refresh`, `sideBanner`,
   W2807).
+- A review that answers 404 on a reload keeps the `content` it showed, behind
+  the unavailable state, and `ReviewModel.canAct` read only `content != nil`.
+  So after a review went while the device was offline, `canApprove` and
+  `canRequestChanges` stayed true: the screen drew no buttons, but the
+  keyboard shortcuts A and R (`ReviewModel+Shortcuts.swift`) still reached
+  both. `canAct` now also needs `!isUnavailable`, as `canOpenOnWeb` and the
+  workspace's `canPage` (F) do, and the reload's 404 always closes an open
+  Request changes sheet, whose Send would otherwise answer "failed" for
+  ever. Found by the Swift review of
+  `ReviewConnectivityTests.cameBackToADecidedReview`, which now asserts each
+  gate and the sheet, with `ReviewCommandsTests.workspaceStopsPagingAGoneReview`
+  for F (W2821). When a model gains a state that hides what it shows, add
+  that state to every `can…` gate, not only to `state`.

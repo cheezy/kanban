@@ -7,11 +7,12 @@ CI's Xcode 27.2, and its nightly Xcode 26.6 and iOS 26.5 job, against this Mac's
 - Since W3015 (2026-12-02) CI (`.github/workflows/ios.yml`) runs Xcode 27.2
   and iOS 27.2 on the `xcode-27` image, as this Mac does, and the nightly
   suite adds one iPhone 17 job on Xcode 26.6 and iOS 26.5 (`macos-26`) that
-  runs the gate's tests; until then CI ran Xcode 26.6 and iOS 26.5 alone,
+  runs the gate's tests without its flow tests; until then CI ran Xcode 26.6 and iOS 26.5 alone,
   which the lessons below come from. This Mac has Xcode 27.2 and runtimes
-  27.2, 26.4, 18.6 and 17.5. Each full-suite shard from 1 up runs the UI
+  27.2, 26.5, 26.4, 18.6 and 17.5; the approved iOS 26 simulators are the
+  26.4 ones (`stride-ios-testing`). Each full-suite shard from 1 up runs the UI
   tests on `UI_TEST_WORKERS` (2) simulator clones at once; shard 0
-  (`SmokeUITests` alone, in the gate and the iOS 26 job) runs on one. Xcode 27.2 also installs a
+  (the gate's tests, and `SmokeUITests` alone in the iOS 26 job) runs on one. Xcode 27.2 also installs a
   27.2 runtime for the iPhone Duo alone (`iOS-27-2-iPhone19-4`), so
   `prepare_simulator.sh` takes only a runtime that lists the device type.
   Say in the completion notes that CI was not run. Under the leaner test
@@ -20,9 +21,46 @@ CI's Xcode 27.2, and its nightly Xcode 26.6 and iOS 26.5 job, against this Mac's
   iPhones when a change adds an `#available` branch or an API newer than iOS 17.
 - Since 2026-11-30 CI's pull request gate runs no audit: the `gate` suite
   builds and runs Swift Testing, the drawing suites and `SmokeUITests` on
-  both devices, and the audited UI suites run nightly in the `full` suite,
-  which blocks nothing, and in `after_doing`'s `mix ios.test`, whose record
-  line names the commit, Xcode and simulator (docs/ios-ci.md). CI's Xcode
+  both devices, and since W2821 (2026-12-05) one named test for each UI flow
+  of the design's section 19.2 (the table is in docs/ios-ci.md), with the
+  audits off, so the audits those tests call return at once. A gate test
+  opens no other app: the large-change guard got
+  `testOffersTheWebInsteadOfApprove`, which stops at the guard, because the
+  test that follows the web button waits for Safari, which took more than 10
+  seconds to show in CI (W2814). Rename a gate test in `ios.yml` and in
+  `@gate_flows` (`test/kanban/repository_layout_test.exs`) together. The
+  first pin matched a declaration by substring, so an exploratory session
+  commented a gate test out, renamed its class, skipped it on the iPad
+  (`XCTSkipIf`, an early `return`), skipped it in the scheme, and made eight
+  workflow edits (a step condition, `continue-on-error`, a suite name nothing
+  compares, `-skip-testing`, names reset after the loop, a misspelt output,
+  another base branch, a path filter) with every guard passing. The pins now anchor the
+  declaration to its line and class, refuse `XCTSkip` and `return` in a gate
+  test's body and `skippedTests` in `project.yml`, and pin the step's header,
+  its three `only=` assignments, the suite output and the trigger; `ios.yml`
+  itself greps for each named test before it runs, since the Elixir workflow
+  skips a pull request confined to `mobile/`. So a gate test has no early
+  `return`: branch with `if`/`else` instead (W2821). The goal's last task then
+  ran charters across its three tasks, and they slipped more past the guards:
+  a drawing suite's line in `ios.yml` left only as a comment, a further
+  `-skip-testing` in the Swift Testing step, a gate test inside a block
+  comment or `#if false`, an `XCTSkipIf` in a gate suite's `setUpWithError`,
+  a UI test class not named after its file (dealt to no nightly shard) and a
+  renamed drawing suite. The guards now read each step's whole test selection
+  with its comments left out, refuse `XCTSkip`, `/*` and `#if` anywhere in a
+  gate suite's file, and compare the UI test classes and the
+  `...SnapshotTests` suites on disk with the lists they pin. One thing stays
+  as it is: these guards are ExUnit tests, and `elixir.yml` skips a pull
+  request that changes only `mobile/`, so they run on the next change outside
+  it and on main (W2821). Adding a
+  `func test` to a suite changes its weight, so the nightly shards are dealt
+  again: with LargeChangeUITests at three tests, UpdateRequiredUITests moved
+  from shard 3 to 1, LaunchUITests from 1 to 2 and SmokeUITests from 2 to 3;
+  compare a nightly failure's shard with the deal of that run's commit. The
+  audited UI suites run nightly in the `full` suite,
+  which blocks nothing, and in a `mix ios.test --audits` run made by hand,
+  whose record line names the commit, Xcode and simulator (docs/ios-ci.md);
+  `after_doing` runs no iOS test since W3012. CI's Xcode
   26.6 failed Dynamic Type audits and timed out on screens that this Mac's
   iOS 26.5 iPad passed even under full CPU load (the runs are under "CI run
   history" in docs/ios-ci.md). Since W3015 the audited suites run on CI's

@@ -1,10 +1,12 @@
 import XCTest
 
-/// The pull request gate's UI check: sign in, open each tab and see its
-/// content, open a review. It runs no accessibility audit, since the audit
-/// judges differently between Xcode versions and CI's runners build with an
-/// older one than this Mac (docs/ios-ci.md). The other suites audit every
-/// screen, here before each task's commit and in CI's nightly run.
+/// The first of the pull request gate's UI checks: sign in, open each tab
+/// and see its content, open a review. ios.yml's gate also names one test
+/// for each flow of the design's section 19.2. The gate runs none of them
+/// with an accessibility audit, since the audit judges differently between Xcode
+/// versions and the nightly run's iOS 26 job builds with an older one than
+/// this Mac (docs/ios-ci.md). The other suites audit every screen, in CI's
+/// nightly run and in a run with `mix ios.test --audits`.
 final class SmokeUITests: XCTestCase {
     /// Each tab with an element only its content shows.
     private static let tabs: [(tab: String, content: String)] = [
