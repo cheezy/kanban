@@ -5891,7 +5891,7 @@ msgid "TST"
 msgstr "TST"
 
 #: lib/kanban_web/live/review_live.html.heex
-#: lib/kanban_web/live/task_live/view_component.ex
+#: lib/kanban_web/live/task_live/components/changed_files_section.ex
 #, elixir-autogen, elixir-format
 msgid "Changed files"
 msgstr "Archivos modificados"
@@ -17768,7 +17768,7 @@ msgctxt "Meta recipient"
 msgid "It never receives your email address, account details or workspace content."
 msgstr "Nunca recibe tu dirección de correo electrónico, los datos de tu cuenta ni el contenido de tu espacio de trabajo."
 
-#: lib/kanban_web/live/task_live/view_component.ex
+#: lib/kanban_web/live/task_live/components/changed_files_section.ex
 #, elixir-autogen, elixir-format
 msgid "Diffs are removed once the review is over."
 msgstr "Los diffs se eliminan cuando termina la revisión."
@@ -17782,3 +17782,29 @@ msgstr "Páginas de comparación"
 #, elixir-autogen, elixir-format
 msgid "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404."
 msgstr "Sirve las páginas de /compare que comparan Stride con GitHub Projects, Linear y Jira, y las incluye en el mapa del sitio cuando está activado para todos. Mientras está desactivado, responden con 404."
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Code diffs"
+msgstr "Diffs de código"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Refuse all code diffs"
+msgstr "Rechazar todos los diffs de código"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "When this is on, Stride stores no code diffs for your Organization's boards, not even for tasks waiting for review. Turning it on also deletes the diffs already stored, including those of tasks in Review."
+msgstr "Cuando esta opción está activada, Stride no guarda diffs de código para los tableros de tu Organización, ni siquiera para las tareas que esperan revisión. Al activarla también se eliminan los diffs ya guardados, incluidos los de las tareas en Revisión."
+
+#: lib/kanban_web/live/review_live.html.heex
+#: lib/kanban_web/live/task_live/components/changed_files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Your Organization has turned off code diffs, so Stride stores none for review."
+msgstr "Tu Organización ha desactivado los diffs de código, así que Stride no guarda ninguno para la revisión."
+
+#: lib/kanban_web/live/review_live.html.heex
+#, elixir-autogen, elixir-format
+msgid "Stride deleted this diff when your Organization turned off code diffs. Re-run the task's completion to upload it again."
+msgstr "Stride eliminó este diff cuando tu Organización desactivó los diffs de código. Vuelve a ejecutar la finalización de la tarea para subirlo de nuevo."

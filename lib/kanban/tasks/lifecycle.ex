@@ -9,6 +9,7 @@ defmodule Kanban.Tasks.Lifecycle do
   alias Ecto.Multi
   alias Kanban.ChangesetText
   alias Kanban.Notifications.Events
+  alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Repo
   alias Kanban.Tasks.Assignees
   alias Kanban.Tasks.Broadcaster
@@ -149,7 +150,14 @@ defmodule Kanban.Tasks.Lifecycle do
   A task with changes requested or rejected still stores an upload, because
   the plugin uploads the resubmission's diff before the completion that resets
   the review; last-write-wins then replaces anything stored in between. A
-  discarded task carries the row's stored `needs_review` and `review_status`.
+  discarded task carries the row's stored `needs_review`, `review_status`
+  and `changed_files`, so a diff cleared after the caller loaded the task is
+  never returned.
+
+  An upload to a board whose Organization's security policy refuses code
+  diffs (`refuse_code_diffs`, W2991) is discarded too, even for a task that
+  needs review (`Kanban.Organizations.CodeDiffPolicy`). A board with no
+  Organization keeps the rules above.
   """
   @spec update_changed_files(Task.t(), list()) ::
           {:ok, Task.t()} | {:discarded, Task.t()} | {:error, Ecto.Changeset.t()}
@@ -170,41 +178,63 @@ defmodule Kanban.Tasks.Lifecycle do
   # decides (W2985). An approved task keeps no diff either, so a late or
   # retried upload after the approval is discarded (W2986), and so is one
   # arriving after the task reached a Done column or was archived (W2987),
-  # since no review can follow either. A changes-requested
-  # task still stores: the plugin uploads the resubmission's diff in the
+  # since no review can follow either, or one to a board whose Organization
+  # refuses code diffs (W2991), under that Organization's row lock so turning
+  # the policy on cannot miss it (Kanban.Organizations.CodeDiffPolicy). A
+  # changes-requested task still stores: the plugin uploads the resubmission's diff in the
   # after_doing hook, before the completion resets the review. A discard
-  # returns the task as loaded, never the uploaded list, which would carry the
-  # diff back to the caller.
+  # returns the task with the row's stored diff, never the uploaded list,
+  # which would carry the diff back to the caller.
   defp store_if_needs_review(%Task{id: id} = task, changed_files) do
     now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)
 
     done_column_ids = ChangedFilesRetention.done_column_ids(id)
 
-    from(t in Task,
-      where: t.id == ^id and t.needs_review == true,
-      where: is_nil(t.review_status) or t.review_status != :approved,
-      where: is_nil(t.archived_at),
-      where: t.column_id not in ^done_column_ids
-    )
-    |> Repo.update_all(set: [changed_files: changed_files, updated_at: now])
-    |> case do
-      {1, _} -> {:ok, %{task | changed_files: changed_files, needs_review: true, updated_at: now}}
-      {0, _} -> {:discarded, with_stored_review_state(task)}
+    {:ok, stored} =
+      Repo.transact(fn ->
+        CodeDiffPolicy.lock_organization_for_upload(id)
+
+        {count, _} =
+          from(t in Task,
+            where: t.id == ^id and t.needs_review == true,
+            where: is_nil(t.review_status) or t.review_status != :approved,
+            where: is_nil(t.archived_at),
+            where: t.column_id not in ^done_column_ids,
+            where: t.column_id not in subquery(CodeDiffPolicy.refusing_column_ids_query())
+          )
+          |> Repo.update_all(set: [changed_files: changed_files, updated_at: now])
+
+        {:ok, count}
+      end)
+
+    case stored do
+      1 -> {:ok, %{task | changed_files: changed_files, needs_review: true, updated_at: now}}
+      0 -> {:discarded, with_stored_review_state(task)}
     end
   end
 
   # A discard can come from any guard, so the returned task carries the
-  # row's own needs_review and review_status rather than a guessed value. A
-  # row gone since the caller loaded it keeps the struct as loaded.
+  # row's own needs_review, review_status and changed_files rather than a
+  # guessed value: a diff cleared since the caller loaded the task (turning
+  # refuse_code_diffs on, W2991) is never echoed back. A row gone since the
+  # caller loaded it keeps the struct as loaded, without its diff.
   defp with_stored_review_state(%Task{id: id} = task) do
-    from(t in Task, where: t.id == ^id, select: {t.needs_review, t.review_status})
+    from(t in Task,
+      where: t.id == ^id,
+      select: {t.needs_review, t.review_status, t.changed_files}
+    )
     |> Repo.one()
     |> case do
-      {needs_review, review_status} ->
-        %{task | needs_review: needs_review, review_status: review_status}
+      {needs_review, review_status, changed_files} ->
+        %{
+          task
+          | needs_review: needs_review,
+            review_status: review_status,
+            changed_files: changed_files
+        }
 
       nil ->
-        task
+        %{task | changed_files: []}
     end
   end
 

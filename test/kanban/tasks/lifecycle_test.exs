@@ -11,12 +11,14 @@ defmodule Kanban.Tasks.LifecycleTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.ColumnLockHelpers
   alias Kanban.Notifications
   alias Kanban.Notifications.EmailWorker
   alias Kanban.Notifications.Notification
+  alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Repo
   alias Kanban.Tasks
   alias Kanban.Tasks.Lifecycle
@@ -156,6 +158,72 @@ defmodule Kanban.Tasks.LifecycleTest do
         Task
         |> where([t], t.id == ^id)
         |> Repo.update_all(set: [needs_review: value])
+    end
+  end
+
+  # W2991: an Organization whose security policy refuses code diffs gets no
+  # diff stored for any of its boards, not even for a task that needs review.
+  describe "update_changed_files/2 — the Organization's refuse_code_diffs policy" do
+    @refused_entry %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
+
+    setup %{user: user, board: board} do
+      org = organization_fixture()
+      organization_member_fixture(org, user, :org_admin)
+      org_board = move_board_to_organization(board_fixture(user), org)
+      %{org: org, org_column: column_fixture(org_board), personal_column: column_fixture(board)}
+    end
+
+    test "Diff upload is discarded when the policy is on even for needs_review=true",
+         %{user: user, org_column: org_column} do
+      {:ok, _policy} = SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+      task = task_fixture(org_column, %{needs_review: true})
+
+      assert {:discarded, returned} = Tasks.update_changed_files(task, [@refused_entry])
+      assert returned.changed_files == []
+      assert returned.needs_review == true
+      assert Repo.reload!(task).changed_files == []
+    end
+
+    test "stores the diff for an Organization board while the policy is off",
+         %{user: user, org_column: org_column} do
+      {:ok, _policy} = SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "false"})
+      task = task_fixture(org_column, %{needs_review: true})
+
+      assert {:ok, _} = Tasks.update_changed_files(task, [@refused_entry])
+      assert Repo.reload!(task).changed_files == [@refused_entry]
+    end
+
+    test "Diff upload is stored for boards with no organization",
+         %{user: user, personal_column: personal_column} do
+      {:ok, _policy} = SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+      task = task_fixture(personal_column, %{needs_review: true})
+
+      assert {:ok, _} = Tasks.update_changed_files(task, [@refused_entry])
+      assert Repo.reload!(task).changed_files == [@refused_entry]
+    end
+
+    test "a discard never echoes a diff the policy cleared after the task was loaded",
+         %{user: user, org_column: org_column} do
+      task = task_fixture(org_column, %{needs_review: true})
+      assert {:ok, loaded} = Tasks.update_changed_files(task, [@refused_entry])
+      assert loaded.changed_files == [@refused_entry]
+
+      {:ok, _policy} = SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      assert {:discarded, returned} = Tasks.update_changed_files(loaded, [@refused_entry])
+      assert returned.changed_files == []
+    end
+
+    test "turning the policy off stores later uploads again",
+         %{user: user, org_column: org_column} do
+      {:ok, _policy} = SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+      task = task_fixture(org_column, %{needs_review: true})
+      assert {:discarded, _} = Tasks.update_changed_files(task, [@refused_entry])
+
+      {:ok, _policy} = SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "false"})
+
+      assert {:ok, _} = Tasks.update_changed_files(task, [@refused_entry])
+      assert Repo.reload!(task).changed_files == [@refused_entry]
     end
   end
 

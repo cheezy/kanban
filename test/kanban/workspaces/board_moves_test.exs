@@ -19,6 +19,7 @@ defmodule Kanban.Workspaces.BoardMovesTest do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
   alias Kanban.Organizations
+  alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Plans
   alias Kanban.Repo
   alias Kanban.Workspaces
@@ -227,6 +228,49 @@ defmodule Kanban.Workspaces.BoardMovesTest do
     for board <- [999_999_999, "x", nil] do
       assert Workspaces.move_board_to_workspace(ctx.org_admin, board, ctx.workspace) ==
                {:error, :not_found}
+    end
+  end
+
+  # W2991: a board moved into an Organization that already refuses code diffs
+  # loses its stored diffs as it moves, since turning the policy on never saw
+  # them.
+  describe "the Organization's refuse_code_diffs policy" do
+    @entry %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
+
+    defp store_diff!(board) do
+      task = task_fixture(column_fixture(board), %{needs_review: true})
+
+      {1, _} =
+        Kanban.Tasks.Task
+        |> where([t], t.id == ^task.id)
+        |> Repo.update_all(set: [changed_files: [@entry]])
+
+      task
+    end
+
+    test "clears the board's diffs when the Organization refuses code diffs", ctx do
+      {:ok, _} =
+        SecurityPolicies.update_policy(ctx.org_admin, %{
+          "refuse_code_diffs" => "true"
+        })
+
+      task = store_diff!(ctx.board)
+
+      assert {:ok, _} =
+               Workspaces.move_board_to_workspace(ctx.org_admin, ctx.board, ctx.workspace)
+
+      assert Repo.reload!(task).changed_files == []
+
+      assert SecurityPolicies.policy_for_organization(ctx.organization.id).code_diffs_cleared_at
+    end
+
+    test "keeps the board's diffs when the Organization stores them", ctx do
+      task = store_diff!(ctx.board)
+
+      assert {:ok, _} =
+               Workspaces.move_board_to_workspace(ctx.org_admin, ctx.board, ctx.workspace)
+
+      assert Repo.reload!(task).changed_files == [@entry]
     end
   end
 

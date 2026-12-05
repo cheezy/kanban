@@ -6,6 +6,8 @@ The endpoint is intentionally separate from completion: it lets the agent's hook
 
 **A task that does not need review stores no diff.** When the task's stored `needs_review` is `false`, the upload is authorized and validated exactly as below, then discarded: nothing is written, and the `200` response carries `discarded: true` (see [Discarded upload](#success-200-ok--discarded-upload)). A diff exists only to support a human review, and some companies will not let code leave the company.
 
+**An Organization that refuses code diffs stores none.** When the security policy of the task's board's Organization has `refuse_code_diffs` on, the upload is validated and discarded the same way, `200` with `discarded: true`, even when the task needs review. A board in a personal workspace keeps the rules on this page (see [Refusing code diffs](../organization-security-policies.md#refusing-code-diffs)).
+
 **A decided review removes the diff, and an approved task stores none.** Approving a review or requesting changes removes the task's diff, and an upload to an approved task is discarded the same way (see [A decided review](#notes)).
 
 The diff encoding rules — truncation marker, binary placeholder, 500-line cap — are defined once in [docs/diff-contract.md](../diff-contract.md). This page is a *contract* doc; do not duplicate encoding rules here.

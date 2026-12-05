@@ -7258,6 +7258,33 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert Tasks.get_task!(task.id).changed_files == []
     end
 
+    test "PUT /api/tasks/:id/changed_files on a needs_review=true task of an Organization refusing code diffs returns 200 with discarded: true (W2991)",
+         %{conn: conn, board: board, doing_column: doing_column, user: user} do
+      org = Kanban.OrganizationsFixtures.organization_fixture()
+      Kanban.OrganizationsFixtures.organization_member_fixture(org, user, :org_admin)
+      Kanban.BoardsFixtures.move_board_to_organization(board, org)
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      {:ok, task} =
+        Tasks.create_task(doing_column, %{
+          "title" => "Refused Review Task",
+          "status" => "in_progress",
+          "assigned_to_id" => user.id,
+          "created_by_id" => user.id,
+          "needs_review" => true
+        })
+
+      conn =
+        put(conn, ~p"/api/tasks/#{task.id}/changed_files", %{"changed_files" => [@diff_entry]})
+
+      body = json_response(conn, 200)
+      assert body["discarded"] == true
+      assert body["data"]["changed_files"] == []
+      assert Tasks.get_task!(task.id).changed_files == []
+    end
+
     test "PUT /api/tasks/:id/changed_files on a needs_review=true task stores the diff exactly as today",
          %{conn: conn, doing_column: doing_column, user: user} do
       {:ok, task} =

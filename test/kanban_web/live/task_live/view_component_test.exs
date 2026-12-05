@@ -2488,6 +2488,9 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
         render_component(&KanbanWeb.TaskLive.ViewComponent.render/1, %{
           task: task,
           board_id: nil,
+          diffs_refused?: false,
+          selected_changed_file: nil,
+          myself: nil,
           can_modify: false,
           current_scope: nil,
           field_visibility: all_fields_visible(),
@@ -2512,6 +2515,9 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
         render_component(&KanbanWeb.TaskLive.ViewComponent.render/1, %{
           task: task,
           board_id: nil,
+          diffs_refused?: false,
+          selected_changed_file: nil,
+          myself: nil,
           can_modify: false,
           current_scope: nil,
           field_visibility: all_fields_visible(),
@@ -2885,6 +2891,86 @@ defmodule KanbanWeb.TaskLive.ViewComponentTest do
       refute html =~ "data-review-diff-panel"
       refute html =~ "lib/foo.ex"
       refute html =~ "new foo"
+    end
+
+    test "a task on a board whose Organization refuses code diffs shows that note (W2991)",
+         %{user: user, board: board, column: column} do
+      org = Kanban.OrganizationsFixtures.organization_fixture()
+      Kanban.OrganizationsFixtures.organization_member_fixture(org, user, :org_admin)
+      move_board_to_organization(board, org)
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      task = task_fixture(column, in_review())
+
+      html = render_changed_files_task(task)
+
+      assert html =~ "Changed files"
+      assert html =~ "data-changed-files-refused-note"
+      assert html =~ "Your Organization has turned off code diffs"
+      refute html =~ "data-review-diff-panel"
+      refute html =~ "data-changed-files-removed-note"
+    end
+
+    test "a view opened before the policy is turned on opens no diff after it (W2991)",
+         %{user: user, board: board, column: column} do
+      org = Kanban.OrganizationsFixtures.organization_fixture()
+      Kanban.OrganizationsFixtures.organization_member_fixture(org, user, :org_admin)
+      move_board_to_organization(board, org)
+      task = changed_files_task(column, in_review())
+
+      socket = build_view_socket(task.id)
+      refute socket.assigns.diffs_refused?
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      socket = select_file(socket, "lib/foo.ex")
+
+      assert socket.assigns.diffs_refused?
+      assert socket.assigns.selected_changed_file == nil
+    end
+
+    test "a view opened before the policy is turned on and off opens no deleted diff (W2991)",
+         %{user: user, board: board, column: column} do
+      org = Kanban.OrganizationsFixtures.organization_fixture()
+      Kanban.OrganizationsFixtures.organization_member_fixture(org, user, :org_admin)
+      move_board_to_organization(board, org)
+      task = changed_files_task(column, in_review())
+      entered = :second |> DateTime.utc_now() |> DateTime.add(-60)
+
+      task |> Ecto.Changeset.change(review_requested_at: entered) |> Kanban.Repo.update!()
+
+      socket = build_view_socket(task.id)
+      assert socket.assigns.task.changed_files != []
+
+      for value <- ["true", "false"] do
+        {:ok, _} =
+          Kanban.Organizations.SecurityPolicies.update_policy(user, %{
+            "refuse_code_diffs" => value
+          })
+      end
+
+      socket = select_file(socket, "lib/foo.ex")
+
+      refute socket.assigns.diffs_refused?
+      assert socket.assigns.task.changed_files == []
+      assert socket.assigns.selected_changed_file == nil
+    end
+
+    test "a task that needs no review on a refusing Organization's board shows no note",
+         %{user: user, board: board, column: column} do
+      org = Kanban.OrganizationsFixtures.organization_fixture()
+      Kanban.OrganizationsFixtures.organization_member_fixture(org, user, :org_admin)
+      move_board_to_organization(board, org)
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      task = task_fixture(column, %{needs_review: false})
+
+      refute render_changed_files_task(task) =~ "data-changed-files-refused-note"
     end
 
     test "an approved task shows the note, not its diff", %{column: column, reviewer: reviewer} do

@@ -1,7 +1,14 @@
 defmodule Kanban.Tasks.ChangedFilesAuditTest do
-  use ExUnit.Case, async: true
+  # DataCase: audit_review_bound_task/2 reads the board's Organization policy
+  # (W2991) whenever a diff is missing.
+  use Kanban.DataCase, async: true
 
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TelemetryHelpers
+
+  alias Kanban.Organizations.SecurityPolicies
 
   alias Kanban.Tasks.ChangedFilesAudit
   alias Kanban.Tasks.Task
@@ -147,6 +154,27 @@ defmodule Kanban.Tasks.ChangedFilesAuditTest do
 
       assert_received {:telemetry_event, [:kanban, :task, :changed_files_missing], %{count: 1},
                        %{task_id: 7, identifier: "D999", board_id: 55}}
+    end
+
+    test "does not warn for a board whose Organization refuses code diffs (W2991)" do
+      attach_telemetry([:kanban, :task, :changed_files_missing])
+      admin = user_fixture()
+      org = organization_fixture()
+      organization_member_fixture(org, admin, :org_admin)
+      board = move_board_to_organization(board_fixture(admin), org)
+      {:ok, _} = SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "true"})
+
+      task = %Task{
+        id: 13,
+        identifier: "W103",
+        needs_review: true,
+        status: :in_progress,
+        actual_files_changed: "lib/foo.ex",
+        changed_files: []
+      }
+
+      assert ChangedFilesAudit.audit_review_bound_task(task, board.id) == task
+      refute_received {:telemetry_event, _event, _measurements, _metadata}
     end
 
     test "does not emit telemetry for a no-op change (both empty)" do

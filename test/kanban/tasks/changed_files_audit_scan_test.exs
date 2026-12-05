@@ -8,8 +8,10 @@ defmodule Kanban.Tasks.ChangedFilesAuditScanTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Tasks
   alias Kanban.Tasks.ChangedFilesAudit
 
@@ -68,6 +70,56 @@ defmodule Kanban.Tasks.ChangedFilesAuditScanTest do
                      %{task_id: ^id, identifier: "D110", board_id: board_id}}
 
     assert board_id == board.id
+  end
+
+  test "skips a review task on a board whose Organization refuses code diffs (W2991)", %{
+    review: review,
+    ref: ref
+  } do
+    admin = user_fixture()
+    org = organization_fixture()
+    organization_member_fixture(org, admin, :org_admin)
+    org_board = move_board_to_organization(board_fixture(admin), org)
+    org_review = column_fixture(org_board, %{name: "Review", position: 1})
+    {:ok, _} = SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "true"})
+
+    _refused = task_in(org_review, %{actual_files_changed: "lib/a.ex", changed_files: []})
+    kept = task_in(review, %{actual_files_changed: "lib/a.ex", changed_files: []})
+
+    assert [%{id: id}] = ChangedFilesAudit.scan_missing_diffs()
+    assert id == kept.id
+    assert_received {:telemetry, ^ref, _measurements, %{task_id: ^id}}
+    refute_received {:telemetry, ^ref, _measurements, _metadata}
+  end
+
+  test "skips a review task whose diff the refuse_code_diffs policy deleted (W2991)", %{
+    review: review
+  } do
+    admin = user_fixture()
+    org = organization_fixture()
+    organization_member_fixture(org, admin, :org_admin)
+    org_board = move_board_to_organization(board_fixture(admin), org)
+    org_review = column_fixture(org_board, %{name: "Review", position: 1})
+
+    cleared =
+      task_in(org_review, %{
+        actual_files_changed: "lib/a.ex",
+        changed_files: [%{"path" => "lib/a.ex", "diff" => "+x"}]
+      })
+
+    entered = :second |> DateTime.utc_now() |> DateTime.add(-60)
+
+    {1, _} =
+      from(t in Kanban.Tasks.Task, where: t.id == ^cleared.id)
+      |> Repo.update_all(set: [review_requested_at: entered])
+
+    {:ok, _} = SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "true"})
+    {:ok, _} = SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "false"})
+
+    kept = task_in(review, %{actual_files_changed: "lib/a.ex", changed_files: []})
+
+    assert [%{id: id}] = ChangedFilesAudit.scan_missing_diffs()
+    assert id == kept.id
   end
 
   test "scans a Review column named in another case or padded", %{review: review} do

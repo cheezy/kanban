@@ -90,6 +90,7 @@ defmodule Kanban.Workspaces.BoardMoves do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
   alias Kanban.Organizations
+  alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Organizations.Organization
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
@@ -131,7 +132,9 @@ defmodule Kanban.Workspaces.BoardMoves do
       (`sizes.available_bytes`); `sizes.shortfall_bytes` is the difference.
 
   A successful move revokes the board's open board-only invitations and
-  disables its endpoints created outside the Organization. A refusal changes
+  disables its endpoints created outside the Organization. When the
+  Organization refuses code diffs, it also clears the board's stored diffs
+  (`Kanban.Organizations.CodeDiffPolicy`, W2991). A refusal changes
   nothing.
 
   ## Examples
@@ -246,6 +249,7 @@ defmodule Kanban.Workspaces.BoardMoves do
     with {:ok, moved} <- board |> Ecto.Changeset.change(workspace_id: target.id) |> Repo.update() do
       revoke_board_invitations(moved)
       Webhooks.pause_outside_endpoints(moved.id, target.organization_id)
+      CodeDiffPolicy.clear_board_diffs_if_refused(moved.id)
       {:ok, moved}
     end
   end

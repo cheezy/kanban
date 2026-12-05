@@ -19,7 +19,9 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
   carry a diff (`expects_diff?/1`). A task that does not need review, a
   decided review and a completed task have no diff on purpose: the server
   discards or clears it (W2985, W2986, W2990), so none of them is ever
-  flagged (W2989).
+  flagged (W2989). Nor is a task on a board whose Organization refuses code
+  diffs (W2991, `Kanban.Organizations.CodeDiffPolicy`): the server stores no
+  diff there at all.
 
   The upstream fix for *why* the diff went missing lives in the plugin hook
   (task D127: target the changed_files upload by the `/complete` URL task id).
@@ -28,6 +30,7 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Repo
   alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.Task
@@ -45,7 +48,7 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
   """
   @spec audit_review_bound_task(Task.t(), integer() | nil) :: Task.t()
   def audit_review_bound_task(%Task{} = task, board_id) do
-    if diff_missing?(task) do
+    if diff_missing?(task) and not CodeDiffPolicy.refuses_code_diffs?(board_id) do
       Kanban.Telemetry.emit(
         @telemetry_event,
         %{count: 1},
@@ -109,7 +112,9 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
   Only tasks still awaiting a review decision are scanned
   (`Kanban.Tasks.ChangedFilesRetention.servable_query/0`): a task that does
   not need review, a decided review and a completed task have no diff on
-  purpose (W2989).
+  purpose (W2989). A task on a board whose Organization refuses code diffs is
+  skipped, and so is one whose diff that policy deleted before it was turned
+  off again (W2991, `CodeDiffPolicy.removed_by_policy?/2`).
 
   Returns the list of diff-missing review tasks (each with `:column`
   preloaded), so a caller (a Mix task, a scheduled job) can report them.
@@ -117,6 +122,8 @@ defmodule Kanban.Tasks.ChangedFilesAudit do
   @spec scan_missing_diffs() :: [Task.t()]
   def scan_missing_diffs do
     ChangedFilesRetention.servable_query()
+    |> where([column: c], c.board_id not in subquery(CodeDiffPolicy.refusing_board_ids_query()))
+    |> where([t], t.id not in subquery(CodeDiffPolicy.removed_by_policy_task_ids_query()))
     |> preload([column: c], column: c)
     |> Repo.all()
     |> Enum.filter(&diff_missing?/1)

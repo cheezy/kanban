@@ -22,6 +22,8 @@ defmodule KanbanWeb.ReviewLive do
   """
   use KanbanWeb, :live_view
 
+  import KanbanWeb.ReviewLive.DiffPolicyState
+
   alias Kanban.Reviews
   alias Kanban.Reviews.MobileGuard
   alias Kanban.Tasks.ChangedFilesAudit
@@ -53,6 +55,7 @@ defmodule KanbanWeb.ReviewLive do
     {:noreply,
      socket
      |> emit_panel_closed_if_open()
+     |> assign_diff_policy_state()
      |> assign(:selected, task)
      |> ReviewReportPanel.track_view(task)
      |> assign(:request_changes_open?, false)
@@ -81,6 +84,8 @@ defmodule KanbanWeb.ReviewLive do
     else
       {:noreply,
        socket
+       |> assign_diff_policy_state()
+       |> refresh_selected_diff()
        |> emit_panel_opened_if_first(path)
        |> assign(:selected_changed_file, path)}
     end
@@ -234,13 +239,14 @@ defmodule KanbanWeb.ReviewLive do
 
     socket
     |> assign(:pending, new_pending)
+    |> assign_diff_policy_state()
     |> assign(:selected, reloaded)
     |> ReviewReportPanel.track_view(reloaded)
     |> refetch_result_flash(reloaded)
   end
 
   defp refetch_result_flash(socket, task) do
-    if diff_missing?(task) do
+    if diff_missing?(task) and not diffs_refused?(task, socket.assigns.diffs_refused_board_ids) do
       put_flash(
         socket,
         :info,
@@ -327,6 +333,7 @@ defmodule KanbanWeb.ReviewLive do
     socket
     |> assign(:pending, pending)
     |> assign(:reviewable_board_ids, Reviews.reviewable_board_ids(scope, pending))
+    |> assign_diff_policy_state()
     |> assign(:stats, stats)
     |> assign(:selected, selected)
     |> ReviewReportPanel.track_view(selected)

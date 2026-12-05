@@ -93,6 +93,22 @@
       </.settings_card>
 
       <.settings_card
+        id="code-diff-policy"
+        title={gettext("Code diffs")}
+        hint={
+          gettext(
+            "When this is on, Stride stores no code diffs for your Organization's boards, not even for tasks waiting for review. Turning it on also deletes the diffs already stored, including those of tasks in Review."
+          )
+        }
+      >
+        <.input
+          field={@form[:refuse_code_diffs]}
+          type="checkbox"
+          label={gettext("Refuse all code diffs")}
+        />
+      </.settings_card>
+
+      <.settings_card
         :if={@show_hide_titles?}
         id="notification-privacy-policy"
         title={gettext("Notification privacy")}

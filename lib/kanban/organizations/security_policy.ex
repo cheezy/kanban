@@ -17,9 +17,12 @@ defmodule Kanban.Organizations.SecurityPolicy do
     Organization's members leave out task titles, so none shows on a lock
     screen (W2769). Off by default, so existing Organizations keep titles
     until an org-admin turns it on.
+  * `refuse_code_diffs` — Stride stores no code diff for any of the
+    Organization's boards, not even for a task waiting for review, and turning
+    it on deletes the diffs already stored (W2991). Off by default.
 
   An Organization with no row has the defaults: no two-factor requirement and
-  audit events kept forever, titles shown in notifications (`Kanban.Organizations.SecurityPolicies`).
+  audit events kept forever, titles shown in notifications, code diffs stored (`Kanban.Organizations.SecurityPolicies`).
 
   `organization_id` and `updated_by_id` are set by the context from the
   acting org-admin's own membership, never cast from params.
@@ -44,6 +47,10 @@ defmodule Kanban.Organizations.SecurityPolicy do
     field :two_factor_enforced_at, :utc_datetime
     field :audit_retention_days, :integer
     field :hide_titles_in_notifications, :boolean, default: false
+    field :refuse_code_diffs, :boolean, default: false
+    # Set by the server whenever the policy deletes stored diffs (W2991); never
+    # cast from params.
+    field :code_diffs_cleared_at, :utc_datetime
 
     belongs_to :organization, Organization
     belongs_to :updated_by, User
@@ -58,7 +65,8 @@ defmodule Kanban.Organizations.SecurityPolicy do
       :require_two_factor,
       :two_factor_grace_days,
       :audit_retention_days,
-      :hide_titles_in_notifications
+      :hide_titles_in_notifications,
+      :refuse_code_diffs
     ]
 
   @doc "The allowed range of grace days."
@@ -85,7 +93,8 @@ defmodule Kanban.Organizations.SecurityPolicy do
     |> validate_required([
       :require_two_factor,
       :two_factor_grace_days,
-      :hide_titles_in_notifications
+      :hide_titles_in_notifications,
+      :refuse_code_diffs
     ])
     |> validate_number(:two_factor_grace_days,
       greater_than_or_equal_to: @min_grace_days,

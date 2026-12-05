@@ -3,7 +3,9 @@ defmodule Kanban.Organizations.SecurityPolicies do
   Reads and changes Organization security policies
   (`Kanban.Organizations.SecurityPolicy`) and answers what the two-factor
   requirement, and whether task titles are hidden in push notifications,
-  mean for one user.
+  mean for one user. Turning `refuse_code_diffs` on also clears the code
+  diffs already stored on the Organization's boards
+  (`Kanban.Organizations.CodeDiffPolicy`).
 
   Only an enabled org-admin changes a policy, and only their own
   Organization's: `update_policy/2` takes the Organization from the actor's
@@ -39,6 +41,7 @@ defmodule Kanban.Organizations.SecurityPolicies do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.Organizations
+  alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Organizations.SecurityPolicy
   alias Kanban.Organizations.TwoFactorGrace
@@ -113,12 +116,26 @@ defmodule Kanban.Organizations.SecurityPolicies do
     |> case do
       {:ok, saved} ->
         start_grace_for_members(saved, policy.two_factor_enforced_at)
+        clear_diffs_when_refused(saved, policy.refuse_code_diffs)
         {:ok, {saved, old}}
 
       {:error, changeset} ->
         {:error, changeset}
     end
   end
+
+  # Turning refuse_code_diffs on deletes the diffs already stored on the
+  # Organization's boards, in Review or not, in the transaction that saves the
+  # policy, so the two commit or roll back together (W2991). The Organization
+  # row lock orders this against a concurrent upload (CodeDiffPolicy).
+  defp clear_diffs_when_refused(%SecurityPolicy{refuse_code_diffs: true} = saved, previous)
+       when previous != true do
+    CodeDiffPolicy.lock_organization(saved.organization_id)
+    CodeDiffPolicy.clear_organization_diffs(saved.organization_id)
+    :ok
+  end
+
+  defp clear_diffs_when_refused(%SecurityPolicy{}, _previous), do: :ok
 
   # A new two_factor_enforced_at starts every current member's grace now, so
   # someone removed and re-added before their status is next read keeps it.

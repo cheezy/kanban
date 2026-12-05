@@ -15,7 +15,8 @@ defmodule KanbanWeb.OrgLive.Security do
 
   The form's params pass through `KanbanWeb.OrgLive.FormParams.scalar/2`
   first (D441): a value that is not a string becomes blank, and the
-  `require_two_factor` and `hide_titles_in_notifications` checkboxes are kept
+  `require_two_factor`, `hide_titles_in_notifications` and
+  `refuse_code_diffs` checkboxes are kept
   only as the `"true"` or `"false"` they send, so a crafted payload cannot crash the re-rendered inputs. A
   `validate` or `save` event whose `"security_policy"` param is missing or not
   a map runs the same org-admin check and changes nothing.
@@ -29,6 +30,10 @@ defmodule KanbanWeb.OrgLive.Security do
   value is kept rather than read as false; and a value a crafted event sends
   while it is not rendered is dropped before the cast, so the server refuses
   the hidden control too.
+
+  The `refuse_code_diffs` checkbox (W2991) is always rendered. Turning it on
+  stops Stride storing code diffs for the Organization's boards and clears
+  the ones already stored (`Kanban.Organizations.CodeDiffPolicy`).
   """
   use KanbanWeb, :live_view
 
@@ -100,7 +105,12 @@ defmodule KanbanWeb.OrgLive.Security do
   defp scalar_params(params, _socket), do: scalar_params(params)
 
   defp scalar_params(params),
-    do: FormParams.scalar(params, ["require_two_factor", "hide_titles_in_notifications"])
+    do:
+      FormParams.scalar(params, [
+        "require_two_factor",
+        "hide_titles_in_notifications",
+        "refuse_code_diffs"
+      ])
 
   defp policy_saved({:ok, policy}, socket) do
     {:noreply,

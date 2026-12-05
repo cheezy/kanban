@@ -2,20 +2,19 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
   use KanbanWeb, :live_component
 
   import KanbanWeb.ReviewReportHelpers.ChangedFiles,
-    only: [changed_file_paths: 1, lookup_changed_file: 2]
+    only: [lookup_changed_file: 2]
 
   import KanbanWeb.ReviewReportHelpers.Explorer, only: [explorer_panel_visible?: 1]
 
   import KanbanWeb.ReviewReportHelpers.Panels,
     only: [
       review_panel_visible?: 1,
-      completion_panel_visible?: 1,
-      changed_files_panel_visible?: 1,
-      changed_files_removed_note_visible?: 1
+      completion_panel_visible?: 1
     ]
 
   import KanbanWeb.TaskLive.Components.ActualVsEstimatedSection
   import KanbanWeb.TaskLive.Components.BehaviourTestMatrixSection
+  import KanbanWeb.TaskLive.Components.ChangedFilesSection
   import KanbanWeb.TaskLive.Components.ChecklistSection
   import KanbanWeb.TaskLive.Components.ChildTasksSection
   import KanbanWeb.TaskLive.Components.CompletionSection
@@ -29,10 +28,10 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
   import KanbanWeb.TaskLive.Components.TextBlock
   import KanbanWeb.TaskLive.Components.WorkflowStepsSection
 
+  alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Plans
   alias Kanban.Tasks
   alias KanbanWeb.AcceptanceChecklist
-  alias KanbanWeb.ReviewDiffPanel
   alias KanbanWeb.ReviewReportPanel
   alias KanbanWeb.SectionHead
   alias KanbanWeb.TaskActivityLog
@@ -61,6 +60,7 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
      |> assign(:task, task)
      |> ReviewReportPanel.track_view(task)
      |> assign(:board_id, expected_board_id)
+     |> assign(:diffs_refused?, diffs_refused?(task))
      |> assign_caller_defaults(assigns)
      |> reset_or_keep_selection(same_task?)}
   end
@@ -99,10 +99,18 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
     do: assign(socket, :selected_changed_file, nil)
 
   @impl true
+  # The policy is read again before a diff opens, and the diff too when the
+  # policy deleted diffs since the task was loaded, so a view opened before an
+  # org-admin turned refuse_code_diffs on (or on and off) never shows it.
   def handle_event("select_changed_file", %{"path" => path}, socket) when is_binary(path) do
-    selected = next_selection(socket.assigns.selected_changed_file, socket.assigns.task, path)
+    task = CodeDiffPolicy.refresh_cleared_diff(socket.assigns.task)
+    refused? = diffs_refused?(task)
 
-    {:noreply, assign(socket, :selected_changed_file, selected)}
+    selected =
+      if refused?, do: nil, else: next_selection(socket.assigns.selected_changed_file, task, path)
+
+    {:noreply,
+     assign(socket, task: task, diffs_refused?: refused?, selected_changed_file: selected)}
   end
 
   # Fail closed on a missing or non-binary "path" rather than crashing the
@@ -124,6 +132,13 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
   # parent LiveView, the component must not render a task that doesn't belong
   # to the supplied board_id. When no board_id is given (legacy callers), fall
   # back to the unscoped lookup — but callers SHOULD always pass one.
+  # A task needing review on a board whose Organization refuses code diffs
+  # (W2991) never has one, so the changed-files section explains why.
+  defp diffs_refused?(%{needs_review: true, column: %{board_id: board_id}}),
+    do: CodeDiffPolicy.refuses_code_diffs?(board_id)
+
+  defp diffs_refused?(_task), do: false
+
   defp load_task_for_board(task_id, nil), do: Tasks.get_task_for_view(task_id)
 
   defp load_task_for_board(task_id, board_id) do
@@ -410,25 +425,12 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
               <.completion_section task={@task} />
             <% end %>
 
-            <%= if changed_files_panel_visible?(@task) do %>
-              <SectionHead.section_head title={gettext("Changed files")} />
-              <ReviewDiffPanel.review_diff_panel
-                files={changed_file_paths(@task)}
-                selected_file={@selected_changed_file}
-                on_file_click="select_changed_file"
-                target={@myself}
-              />
-            <% end %>
-
-            <%= if changed_files_removed_note_visible?(@task) do %>
-              <SectionHead.section_head title={gettext("Changed files")} />
-              <p
-                data-changed-files-removed-note
-                style="margin: 0; font-size: 12.5px; color: var(--ink-2);"
-              >
-                {gettext("Diffs are removed once the review is over.")}
-              </p>
-            <% end %>
+            <.changed_files_section
+              task={@task}
+              diffs_refused?={@diffs_refused?}
+              selected_changed_file={@selected_changed_file}
+              target={@myself}
+            />
 
             <%= if @task.type == :goal && length(@task.children || []) > 0 do %>
               <SectionHead.section_head

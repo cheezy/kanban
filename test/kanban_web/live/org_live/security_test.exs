@@ -265,6 +265,72 @@ defmodule KanbanWeb.OrgLive.SecurityTest do
 
   # D441: a value that is not a string failed the cast but stayed in the
   # changeset params, so the re-rendered input raised and crashed the view.
+  describe "the refuse-code-diffs checkbox (W2991)" do
+    test "an org admin turns the policy on and off, and both changes are audited",
+         %{conn: conn, org: org, org_admin: org_admin} do
+      {:ok, lv, html} = live(conn, ~p"/org/security")
+
+      assert html =~ "Code diffs"
+
+      assert has_element?(
+               lv,
+               ~s(#code-diff-policy input[type="checkbox"][name="security_policy[refuse_code_diffs]"])
+             )
+
+      refute has_element?(lv, ~s(input[name="security_policy[refuse_code_diffs]"][checked]))
+
+      assert submit(lv, %{"refuse_code_diffs" => "true"}) =~ "Security policy saved."
+      assert SecurityPolicies.policy_for_organization(org.id).refuse_code_diffs
+      assert has_element?(lv, ~s(input[name="security_policy[refuse_code_diffs]"][checked]))
+
+      assert submit(lv, %{"refuse_code_diffs" => "false"}) =~ "Security policy saved."
+      refute SecurityPolicies.policy_for_organization(org.id).refuse_code_diffs
+
+      events =
+        AuditLog.list_events(action: :organization_policy_updated, actor_user_id: org_admin.id)
+
+      assert [on, off] = Enum.sort_by(events, & &1.id)
+
+      assert on.metadata["new_values"] == %{"refuse_code_diffs" => true}
+      assert off.metadata["new_values"] == %{"refuse_code_diffs" => false}
+    end
+
+    test "Only an Organization admin can change the policy", %{conn: conn, org: org} do
+      member = user_fixture()
+      organization_member_fixture(org, member)
+
+      assert {:error, {:redirect, %{to: "/boards"}}} =
+               live(log_in_user(conn, member), ~p"/org/security")
+
+      assert {:error, :unauthorized} =
+               SecurityPolicies.update_policy(member, %{"refuse_code_diffs" => "true"})
+
+      refute SecurityPolicies.policy_for_organization(org.id).refuse_code_diffs
+      assert AuditLog.list_events(action: :organization_policy_updated) == []
+    end
+
+    test "a demoted admin's save of the policy is refused and nothing is written",
+         %{conn: conn, org: org, org_admin: org_admin} do
+      {:ok, lv, _html} = live(conn, ~p"/org/security")
+      demote(org_admin)
+
+      assert {:error, {:redirect, %{to: "/boards"}}} =
+               submit(lv, %{"refuse_code_diffs" => "true"})
+
+      refute SecurityPolicies.policy_for_organization(org.id).refuse_code_diffs
+    end
+
+    test "the setting is translated", %{conn: conn} do
+      {:ok, lv, _html} =
+        conn
+        |> Plug.Test.init_test_session(%{"locale" => "de"})
+        |> live(~p"/org/security")
+
+      assert has_element?(lv, "#code-diff-policy", "Alle Code-Diffs ablehnen")
+      assert has_element?(lv, "#code-diff-policy", "Code-Diffs")
+    end
+  end
+
   describe "malformed params" do
     test "a map- or list-valued field does not crash the policy form", %{
       conn: conn,

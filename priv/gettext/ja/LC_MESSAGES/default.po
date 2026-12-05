@@ -5876,7 +5876,7 @@ msgid "TST"
 msgstr "TST"
 
 #: lib/kanban_web/live/review_live.html.heex
-#: lib/kanban_web/live/task_live/view_component.ex
+#: lib/kanban_web/live/task_live/components/changed_files_section.ex
 #, elixir-autogen, elixir-format
 msgid "Changed files"
 msgstr "変更されたファイル"
@@ -17673,7 +17673,7 @@ msgctxt "Meta recipient"
 msgid "It never receives your email address, account details or workspace content."
 msgstr "メールアドレス、アカウント情報、ワークスペースのコンテンツを受け取ることはありません。"
 
-#: lib/kanban_web/live/task_live/view_component.ex
+#: lib/kanban_web/live/task_live/components/changed_files_section.ex
 #, elixir-autogen, elixir-format
 msgid "Diffs are removed once the review is over."
 msgstr "差分はレビューが終わると削除されます。"
@@ -17687,3 +17687,29 @@ msgstr "比較ページ"
 #, elixir-autogen, elixir-format
 msgid "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404."
 msgstr "Stride を GitHub Projects、Linear、Jira と比較する /compare のページを公開し、全員に有効にするとサイトマップに掲載します。無効の間は 404 を返します。"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Code diffs"
+msgstr "コード差分"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Refuse all code diffs"
+msgstr "すべてのコード差分を拒否する"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "When this is on, Stride stores no code diffs for your Organization's boards, not even for tasks waiting for review. Turning it on also deletes the diffs already stored, including those of tasks in Review."
+msgstr "オンにすると、Stride は組織のボードのコード差分を、レビュー待ちのタスクも含めて一切保存しません。オンにすると、レビュー中のタスクのものを含め、すでに保存されている差分も削除されます。"
+
+#: lib/kanban_web/live/review_live.html.heex
+#: lib/kanban_web/live/task_live/components/changed_files_section.ex
+#, elixir-autogen, elixir-format
+msgid "Your Organization has turned off code diffs, so Stride stores none for review."
+msgstr "組織がコード差分をオフにしているため、Stride はレビュー用の差分を保存しません。"
+
+#: lib/kanban_web/live/review_live.html.heex
+#, elixir-autogen, elixir-format
+msgid "Stride deleted this diff when your Organization turned off code diffs. Re-run the task's completion to upload it again."
+msgstr "組織がコード差分をオフにしたときに、Stride はこの差分を削除しました。もう一度アップロードするには、タスクの完了処理を再実行してください。"

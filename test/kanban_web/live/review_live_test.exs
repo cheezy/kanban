@@ -207,6 +207,193 @@ defmodule KanbanWeb.ReviewLiveTest do
     end
   end
 
+  # W2991: an Organization that refuses code diffs stores none, so the review
+  # view explains the absence instead of reporting a lost upload.
+  describe "an Organization that refuses code diffs" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      org = Kanban.OrganizationsFixtures.organization_fixture()
+      Kanban.OrganizationsFixtures.organization_member_fixture(org, user, :org_admin)
+      %{board: board, column: column} = setup_review_column(user)
+      move_board_to_organization(board, org)
+      %{column: column}
+    end
+
+    test "The review view explains diffs are turned off", %{
+      conn: conn,
+      user: user,
+      column: column
+    } do
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      _task = pending_task!(column, %{actual_files_changed: "lib/legacy.ex"})
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+
+      assert has_element?(
+               view,
+               "[data-review-diffs-refused]",
+               "Your Organization has turned off code diffs"
+             )
+
+      refute has_element?(view, "[data-review-diff-missing]")
+      refute has_element?(view, "[data-review-diff-refetch]")
+    end
+
+    test "shows the diff panel while the policy is off", %{conn: conn, column: column} do
+      _task =
+        pending_task!(column, %{
+          actual_files_changed: "lib/foo.ex",
+          changed_files: with_diffs(["lib/foo.ex"])
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+
+      refute has_element?(view, "[data-review-diffs-refused]")
+      assert has_element?(view, ~s([data-review-diff-panel-file-path="lib/foo.ex"]))
+    end
+
+    test "a view opened before the policy is turned on never shows the deleted diff", %{
+      conn: conn,
+      user: user,
+      column: column
+    } do
+      _task =
+        pending_task!(column, %{
+          actual_files_changed: "lib/foo.ex",
+          changed_files: [%{"path" => "lib/foo.ex", "diff" => "+ secret_marker\n"}]
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+      assert has_element?(view, ~s([data-review-diff-panel-file-path="lib/foo.ex"]))
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      html = render_click(view, "select_changed_file", %{"path" => "lib/foo.ex"})
+
+      refute html =~ "secret_marker"
+      assert has_element?(view, "[data-review-diffs-refused]")
+    end
+
+    test "a view opened before the policy is turned on and off never shows the deleted diff", %{
+      conn: conn,
+      user: user,
+      column: column
+    } do
+      task =
+        pending_task!(column, %{
+          actual_files_changed: "lib/foo.ex",
+          changed_files: [%{"path" => "lib/foo.ex", "diff" => "+ secret_marker\n"}]
+        })
+
+      _ = backdate_waiting_since!(task, -60)
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+      assert has_element?(view, ~s([data-review-diff-panel-file-path="lib/foo.ex"]))
+
+      for value <- ["true", "false"] do
+        {:ok, _} =
+          Kanban.Organizations.SecurityPolicies.update_policy(user, %{
+            "refuse_code_diffs" => value
+          })
+      end
+
+      html = render_click(view, "select_changed_file", %{"path" => "lib/foo.ex"})
+
+      refute html =~ "secret_marker"
+      assert has_element?(view, "[data-review-diff-removed-by-policy]")
+    end
+
+    test "re-fetching after the policy is turned on explains it instead of a lost upload", %{
+      conn: conn,
+      user: user,
+      column: column
+    } do
+      _task = pending_task!(column, %{actual_files_changed: "lib/foo.ex"})
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+      assert has_element?(view, "[data-review-diff-missing]")
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      html = render_click(view, "refetch_diff", %{})
+
+      assert html =~ "Diff reloaded."
+      refute html =~ "has not been re-uploaded yet"
+      assert has_element?(view, "[data-review-diffs-refused]")
+      refute has_element?(view, "[data-review-diff-missing]")
+    end
+
+    test "a diff the policy deleted is not called lost once the policy is off again", %{
+      conn: conn,
+      user: user,
+      column: column
+    } do
+      task =
+        pending_task!(column, %{
+          actual_files_changed: "lib/foo.ex",
+          changed_files: with_diffs(["lib/foo.ex"])
+        })
+
+      # Entered Review before the policy deleted its diff.
+      _ = backdate_waiting_since!(task, -60)
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{
+          "refuse_code_diffs" => "false"
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/review")
+
+      assert has_element?(
+               view,
+               "[data-review-diff-removed-by-policy]",
+               "Stride deleted this diff when your Organization turned off code diffs"
+             )
+
+      refute has_element?(view, "[data-review-diff-missing]")
+      refute has_element?(view, "[data-review-diffs-refused]")
+    end
+
+    test "a diff lost after the policy deleted others is still reported lost", %{
+      conn: conn,
+      user: user,
+      column: column
+    } do
+      other =
+        pending_task!(column, %{
+          actual_files_changed: "lib/foo.ex",
+          changed_files: with_diffs(["lib/foo.ex"])
+        })
+
+      _ = backdate_waiting_since!(other, -120)
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{"refuse_code_diffs" => "true"})
+
+      {:ok, _} =
+        Kanban.Organizations.SecurityPolicies.update_policy(user, %{
+          "refuse_code_diffs" => "false"
+        })
+
+      lost = pending_task!(column, %{identifier: "W909", actual_files_changed: "lib/bar.ex"})
+      # Entered Review after the policy deleted the other task's diff.
+      _ = backdate_waiting_since!(lost, 60)
+
+      {:ok, view, _html} = live(conn, ~p"/review?task=#{lost.id}")
+
+      assert has_element?(view, "[data-review-diff-missing]")
+      refute has_element?(view, "[data-review-diff-removed-by-policy]")
+    end
+  end
+
   describe "review diff panel — end-to-end click → render → close flow" do
     setup [:register_and_log_in_user]
 

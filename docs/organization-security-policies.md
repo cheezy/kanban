@@ -26,15 +26,16 @@ an Organization to access this page." and the refusal is recorded as a
 `permission_denied` audit event. The role is checked again on every change and
 save, so an org-admin demoted while the page is open cannot save.
 
-The page has three cards, **Two-factor authentication**, **Audit log
-retention** and **Notification privacy**, saved together with **Save security
-policy**:
+The page has four cards, **Two-factor authentication**, **Audit log
+retention**, **Code diffs** and **Notification privacy**, saved together with
+**Save security policy**:
 
 | Setting | Allowed values | Default |
 |---|---|---|
 | Require two-factor authentication for every member | On or off | Off |
 | Grace period in days | 1 to 30 days | 7 days |
 | Retention in days | 90 to 3,650 days, or empty (the field shows "Keep forever") to keep events forever | Empty |
+| Refuse all code diffs | On or off | Off |
 | Hide task titles in push notifications | On or off | Off |
 
 An Organization without a saved policy behaves as if it had the defaults.
@@ -73,6 +74,44 @@ only ever one policy to read. When it is on, a notification names the event
 and the identifier only, for example "W2701 is ready for review", as the
 [mobile apps design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#94-what-a-notification-and-the-widget-may-show)
 describes.
+
+## Refusing code diffs
+
+The **Code diffs** card turns on **Refuse all code diffs**, stored as
+`refuse_code_diffs`, for an Organization that does not want any code to leave
+the company, not even the diffs kept for a human review. While it is on:
+
+- `PUT /api/tasks/:id/changed_files` stores nothing for any board in the
+  Organization's workspaces, even for a task with `needs_review: true`, and
+  answers `200` with `discarded: true`, as it does for a task that needs no
+  review, so plugins do not retry. A board in a personal workspace belongs to
+  no Organization and keeps the usual rules.
+- Turning it on deletes the diffs already stored on the Organization's
+  boards, including those of tasks waiting in Review, in the same transaction
+  that saves the policy. An upload running at that moment either lands before
+  the deletion, which then removes it, or waits and is discarded.
+- A board moved into the Organization while the policy is on has its stored
+  diffs deleted as it moves.
+- The review queue and the task view say that the Organization has turned off
+  code diffs, in place of the diff panel or the "Diff not uploaded" banner,
+  and the missing-diff checks (`mix kanban.scan_missing_diffs` and the
+  completion-time warning) skip those tasks. A review queue or task view
+  opened before the policy was turned on reads it again before it shows a
+  diff, and reads the diff again when the policy has deleted diffs since,
+  so it never shows one the policy deleted, even after the policy is turned
+  off again.
+
+Turning it off restores nothing: diffs deleted while it was on are gone, and
+later uploads are stored again. Each deletion is stamped on the policy as
+`code_diffs_cleared_at`, so a task still in Review whose diff it deleted is
+shown as deleted by the policy, with a hint to re-run the task's completion,
+rather than as an upload lost in transit, and the missing-diff scan skips it. Only an org-admin can change it, checked on
+the server, and each change is recorded in the `organization_policy_updated`
+audit event like the other settings. Organizations that existed before it was
+added keep storing diffs until an org-admin turns it on.
+`Kanban.Organizations.CodeDiffPolicy` holds the rule, and
+[diff-contract.md](diff-contract.md) describes how long a diff is kept
+otherwise.
 
 ## Requiring two-factor
 

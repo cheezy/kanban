@@ -2,7 +2,10 @@ defmodule Kanban.Organizations.SecurityPolicyTest do
   use Kanban.DataCase, async: true
 
   import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.TasksFixtures
 
   alias Kanban.AuditLog.AuditEvent
   alias Kanban.Organizations.OrganizationMember
@@ -26,6 +29,13 @@ defmodule Kanban.Organizations.SecurityPolicyTest do
   defp backdate_membership(user, at) do
     from(m in OrganizationMember, where: m.user_id == ^user.id)
     |> Repo.update_all(set: [inserted_at: at])
+  end
+
+  # Writes a diff directly, as a task that stored one before the policy did.
+  defp store_diff(task, changed_files) do
+    {1, _} =
+      from(t in Kanban.Tasks.Task, where: t.id == ^task.id)
+      |> Repo.update_all(set: [changed_files: changed_files])
   end
 
   defp policy_events do
@@ -101,6 +111,19 @@ defmodule Kanban.Organizations.SecurityPolicyTest do
       assert :hide_titles_in_notifications in SecurityPolicy.editable_fields()
     end
 
+    test "Policy changeset casts refuse_code_diffs" do
+      cs = changeset(%{"refuse_code_diffs" => "true"})
+      assert cs.valid?
+      assert get_change(cs, :refuse_code_diffs) == true
+
+      cs = changeset(%{"refuse_code_diffs" => ""}, %SecurityPolicy{refuse_code_diffs: true})
+      assert cs.valid?
+      assert get_field(cs, :refuse_code_diffs) == false
+
+      refute changeset(%{"refuse_code_diffs" => "maybe"}).valid?
+      assert :refuse_code_diffs in SecurityPolicy.editable_fields()
+    end
+
     test "turning require on stamps now, off clears it, on again restamps" do
       on = changeset(%{"require_two_factor" => "true"})
       assert get_change(on, :two_factor_enforced_at) == @now
@@ -156,6 +179,15 @@ defmodule Kanban.Organizations.SecurityPolicyTest do
       assert policy.two_factor_grace_days == 7
       assert policy.audit_retention_days == nil
       refute policy.hide_titles_in_notifications
+    end
+
+    test "refuse_code_diffs defaults to false" do
+      org = organization_fixture()
+      refute SecurityPolicies.policy_for_organization(org.id).refuse_code_diffs
+
+      {_org, admin} = org_with_admin()
+      {:ok, saved} = SecurityPolicies.update_policy(admin, %{"require_two_factor" => "true"})
+      refute Repo.reload!(saved).refuse_code_diffs
     end
   end
 
@@ -315,6 +347,84 @@ defmodule Kanban.Organizations.SecurityPolicyTest do
 
       assert SecurityPolicies.update_policy(admin, %{"require_two_factor" => "true"}) ==
                {:error, :unauthorized}
+    end
+
+    test "turning refuse_code_diffs on and off is audited" do
+      {org, admin} = org_with_admin()
+
+      assert {:ok, policy} =
+               SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "true"})
+
+      assert policy.refuse_code_diffs
+
+      assert {:ok, policy} =
+               SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "false"})
+
+      refute policy.refuse_code_diffs
+
+      assert [on, off] = Enum.sort_by(policy_events(), & &1.id)
+      assert on.organization_id == org.id
+      assert on.metadata["old_values"] == %{"refuse_code_diffs" => false}
+      assert on.metadata["new_values"] == %{"refuse_code_diffs" => true}
+      assert off.metadata["new_values"] == %{"refuse_code_diffs" => false}
+    end
+
+    test "Turning on refuse_code_diffs clears existing diffs" do
+      {org, admin} = org_with_admin()
+      entry = %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
+
+      org_board = move_board_to_organization(board_fixture(admin), org)
+      review = column_fixture(org_board, %{name: "Review"})
+      doing = column_fixture(org_board, %{name: "Doing"})
+      in_review = task_fixture(review, %{needs_review: true})
+      in_doing = task_fixture(doing, %{needs_review: true})
+
+      other_org = organization_fixture()
+      other_board = move_board_to_organization(board_fixture(user_fixture()), other_org)
+      elsewhere = task_fixture(column_fixture(other_board), %{needs_review: true})
+      personal = task_fixture(column_fixture(board_fixture(admin)), %{needs_review: true})
+
+      for task <- [in_review, in_doing, elsewhere, personal], do: store_diff(task, [entry])
+
+      assert {:ok, _policy} =
+               SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "true"})
+
+      assert Repo.reload!(in_review).changed_files == []
+      assert Repo.reload!(in_doing).changed_files == []
+      assert Repo.reload!(elsewhere).changed_files == [entry]
+      assert Repo.reload!(personal).changed_files == [entry]
+    end
+
+    test "saving again while refuse_code_diffs stays on clears nothing new" do
+      {org, admin} = org_with_admin()
+      entry = %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
+      {:ok, _} = SecurityPolicies.update_policy(admin, %{"refuse_code_diffs" => "true"})
+
+      task = task_fixture(column_fixture(move_board_to_organization(board_fixture(admin), org)))
+      store_diff(task, [entry])
+
+      {:ok, _} =
+        SecurityPolicies.update_policy(admin, %{
+          "refuse_code_diffs" => "true",
+          "require_two_factor" => "true"
+        })
+
+      assert Repo.reload!(task).changed_files == [entry]
+    end
+
+    test "a member cannot turn refuse_code_diffs on, and no diff is cleared" do
+      {org, _admin} = org_with_admin()
+      member = user_fixture()
+      organization_member_fixture(org, member)
+      entry = %{"path" => "lib/foo.ex", "diff" => "@@ -1 +1 @@\n-old\n+new"}
+      task = task_fixture(column_fixture(move_board_to_organization(board_fixture(member), org)))
+      store_diff(task, [entry])
+
+      assert SecurityPolicies.update_policy(member, %{"refuse_code_diffs" => "true"}) ==
+               {:error, :unauthorized}
+
+      refute SecurityPolicies.policy_for_organization(org.id).refuse_code_diffs
+      assert Repo.reload!(task).changed_files == [entry]
     end
 
     test "invalid values return the changeset and write nothing" do
