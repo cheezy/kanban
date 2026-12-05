@@ -23,10 +23,14 @@
 #
 # fastlane itself prints the repository's address: in the summary match
 # starts with, and in what git answers when a clone fails. So before_all
-# reads that one value, to refuse an address with a user name or a token in
-# it, and prints nothing of it. What reads the repository goes to git through
+# reads that value, to refuse an address with a user name or a token in it,
+# and prints nothing of it. What reads the repository goes to git through
 # git's environment, never on its command line (fastlane 2.242.0,
-# match/lib/match/storage/git_storage.rb).
+# match/lib/match/storage/git_storage.rb). before_all reads that one too,
+# only to refuse a value that is not one line of base64, and prints nothing
+# of it either: git sends it as a header, and a line break left in it ends
+# the headers early, so git could clone and then every push was refused with
+# HTTP 400 (the run of 2026-12-05).
 #
 # Ruby in a Fastfile runs inside fastlane/ and each action in its parent,
 # mobile/ios, so project.yml is "../project.yml" here and the project is
@@ -45,6 +49,9 @@ SIGNED_TARGET_TYPES = %w[application app-extension].freeze
 # An https address with a host and a path, and no user name, token or query
 # in it.
 MATCH_ADDRESS = %r{\Ahttps://[^/@?#\s]+/[^@?#\s]+\z}.freeze
+
+# Base64 on one line: no space and no line break, at its end either.
+MATCH_AUTHORIZATION = %r{\A[A-Za-z0-9+/]+={0,2}\z}.freeze
 
 # What project.yml says of the release: the version, the app's bundle id and
 # the bundle id of every target that is signed, by target name.
@@ -94,6 +101,18 @@ def match_options(release)
   }
 end
 
+# match goes on when it cannot push to its repository: it prints "Couldn't
+# commit or push changes back to git..." and the lane passed with nothing
+# stored (fastlane 2.242.0, git_storage.rb's git_push). So the signing lane
+# reads the certificate and the profiles back, read-only, from a new clone,
+# as the beta lane will, and stops when they are not there. match's own
+# message says which part it could not find; it names no secret.
+def check_match_stored(release)
+  sync_code_signing(match_options(release).merge(readonly: true))
+rescue FastlaneCore::Interface::FastlaneError => e
+  UI.user_error!("match did not store the certificate and the profiles in its repository (#{e.message})")
+end
+
 # Signs each target of the generated project by hand with the profile match
 # installed for its bundle id. project.yml itself names no team and no
 # profile; the generated project is not committed.
@@ -126,6 +145,10 @@ platform :ios do
     # it.
     unless ENV["MATCH_GIT_URL"].to_s.match?(MATCH_ADDRESS)
       UI.user_error!("MATCH_GIT_URL must be an https address with no user name or token in it")
+    end
+
+    unless ENV["MATCH_GIT_BASIC_AUTHORIZATION"].to_s.match?(MATCH_AUTHORIZATION)
+      UI.user_error!("MATCH_GIT_BASIC_AUTHORIZATION must be base64 on one line, with no space or line break in it")
     end
 
     opt_out_usage
@@ -168,5 +191,6 @@ platform :ios do
 
     setup_ci
     sync_code_signing(match_options(release).merge(readonly: false, renew_expired_certs: true))
+    check_match_stored(release)
   end
 end

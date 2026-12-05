@@ -129,8 +129,11 @@ can use the secrets.
 Run the workflow by hand: Actions, iOS release, Run workflow, on `main`. A
 manual run uploads nothing. It runs the `signing` lane, which creates the
 distribution certificate and the three profiles at Apple and stores them,
-encrypted, in the match repository. Run it again when a certificate or a
-profile has expired, or after adding an extension.
+encrypted, in the match repository. Then it reads them back, read-only, from
+a new clone, as a release will, and fails when they are not there: match goes
+on when its push to the repository fails, and only prints that it could not.
+Run it again when a certificate or a profile has expired, or after adding an
+extension.
 
 ## The secrets
 
@@ -146,7 +149,7 @@ repository's address, is printed by fastlane and masked by GitHub, as
 | `APP_STORE_CONNECT_KEY_BASE64` | The `.p8` file in base64, on one line: the output of `base64 -i AuthKey_<id>.p8`. |
 | `MATCH_GIT_URL` | The https address of the match repository, alone: no user name, token or query in it. |
 | `MATCH_PASSWORD` | A passphrase you choose. match encrypts the repository's files with it. |
-| `MATCH_GIT_BASIC_AUTHORIZATION` | What reads and writes the match repository: `<user>:<token>` in base64. |
+| `MATCH_GIT_BASIC_AUTHORIZATION` | What reads and writes the match repository: `<user>:<token>` in base64, on one line with no line break at its end. On a Mac, `read -rs T && printf '<user>:%s' "$T" \| base64 \| tr -d '\n' \| pbcopy; unset T` puts it on the clipboard without showing the token; `base64` alone ends its output with a line break. |
 
 How each one is handled:
 
@@ -162,8 +165,9 @@ How each one is handled:
   leave that file, and GitHub discards the runner with it.
 - The three match values reach only the step that runs the lane, through its
   environment. The workflow puts no secret on a command line.
-- The Fastfile hands no secret to an action as a value. It reads one, the
-  match repository's address, only to check its shape, and prints none of it.
+- The Fastfile hands no secret to an action as a value. It reads two, the
+  match repository's address and its authorization, only to check their
+  shape, and prints none of either.
 - The job keeps no artifact. Xcode's build log names the team and the
   profiles, and the build itself is signed.
 - The job runs on a runner GitHub hosts and discards when the job ends. That
@@ -196,7 +200,11 @@ https address with no user name, token or query in it.
 
 What reads the repository, `MATCH_GIT_BASIC_AUTHORIZATION`, never reaches a
 command line or the log: fastlane hands it to git through git's environment.
-git gets the address as an argument of `git clone`.
+git gets the address as an argument of `git clone`. git sends the
+authorization as an HTTP header, character for character, so a line break
+left in it ends the request's headers early: the clone, a GET, still worked,
+and every push, a POST, was refused with HTTP 400. The Fastfile stops before
+match runs unless the value is one line of base64.
 
 Run with `--verbose`, fastlane also prints each command match runs and all
 of git's output, so the Fastfile stops when it is run that way.
@@ -249,6 +257,8 @@ its page under Actions.
 | The run is cancelled before its first step | Another run was started while this one waited, and GitHub keeps one waiting. | Run it again from its page under Actions. |
 | "Run the release lanes without --verbose" | Someone added `--verbose` to the lane's command. It prints the match repository's address. | Take it out. |
 | "MATCH_GIT_URL must be an https address with no user name or token in it" | The secret is not a plain https address: it has a user name, a token or a query in it, or is an ssh address. fastlane prints the address, so the lane stops before match runs. | Set the secret to the address alone, such as `https://github.com/<owner>/<repository>.git`. What reads the repository belongs in `MATCH_GIT_BASIC_AUTHORIZATION`. If the old value held a token, revoke that token. |
+| "MATCH_GIT_BASIC_AUTHORIZATION must be base64 on one line, with no space or line break in it" | The secret holds a space or a line break, most often the line break `base64` ends its output with, or is not base64 at all. git sends the value as a header, and a line break ends the headers early, so the clone works and every push is refused with HTTP 400. | Make the value again with `tr -d '\n'`, as [The secrets](#the-secrets) shows, and paste it over the secret. |
+| "match did not store the certificate and the profiles in its repository" | The signing lane created or renewed them at Apple, but reading them back from the match repository found them missing. match's push failed: look above for "Couldn't commit or push changes back to git..." and what git answered. HTTP 400 there was a line break in the authorization (run 47572616721); 403 is a token that cannot write the repository. The words in brackets are match's own. | Fix what git answered. A certificate match made in this run has no private key anywhere now, and its profiles take the names match wants: revoke the certificate and delete the profiles it named at developer.apple.com (Certificates, Identifiers & Profiles; the certificate's id ends the address of its page), then run the workflow by hand again. |
 | "mobile/ios/Gemfile.lock is missing or names no fastlane" | fastlane's gems are not pinned: the lock file is not committed, or it is empty or was made without the `Gemfile`. | Commit the lock file, as [Set up once](#set-up-once) says. |
 | "The release needs Ruby 3.1 or later" | The runner's own Ruby is too old. | Add a pinned Ruby setup step to the workflow, and its pin to `test/kanban/ios_release_test.exs`. |
 | The lane stops at the build number with an authentication error | The API key is wrong, expired or revoked. This is the lane's first call to Apple, so it fails before the build. A manual run has no build number step and stops inside match instead, whose own message advises its read-only mode: ignore that advice. | Create a new key and replace the three App Store Connect secrets. |
@@ -345,10 +355,13 @@ runs both scripts:
 - The Fastfile holds no secret, bundle id or team, reads the signed targets
   from `project.yml`, and only its `signing` lane changes the certificate and
   the profiles.
-- The Fastfile stops before either lane when it is run verbose, and when the
-  match repository's address is not a plain https one. The test reads the
-  Fastfile's own pattern and tries addresses with a user name, a token and a
-  query against it.
+- The Fastfile stops before either lane when it is run verbose, when the
+  match repository's address is not a plain https one, and when the
+  authorization is not one line of base64. The tests read the Fastfile's own
+  patterns and try addresses with a user name, a token and a query, and
+  authorizations with a trailing line break or a space, against them.
+- The `signing` lane reads the certificate and the profiles back, read-only,
+  after storing them, and stops with a message of its own when match cannot.
 - Every message a release stops with, in the workflow, the two scripts and
   the Fastfile, has a row in [When a release fails](#when-a-release-fails)
   that quotes its first words. Give a new message its row in the same change.
@@ -373,13 +386,31 @@ still works.
 
 ## What is not done yet
 
-- No release has run, so the upload, the signing on a fresh runner and the
-  runner's own Ruby are untried, as is the runner installing the Bundler
-  4.1.0 that `mobile/ios/Gemfile.lock` records.
+- No build has been uploaded, so the `beta` lane, the build number and the
+  upload are untried. The runner's own Ruby, the Bundler 4.1.0 that
+  `mobile/ios/Gemfile.lock` records, the six secrets and the API key's
+  creating a certificate and profiles all worked in the manual runs of
+  2026-12-05, but match has not yet stored anything in its repository, so
+  the read-back of the `signing` lane is untried too.
 - External testers, Apple's beta review and the App Store submission stay
   manual, in App Store Connect.
 
 ## Release run history
 
-Nothing yet. Record the first run here, with its run id, what failed and what
-was changed.
+Record each run here, with its run id, what failed and what was changed.
+
+- **2026-12-05, run 47571057794, manual (`signing`), at 581afded: failed.**
+  match stopped on "Could not find App ID with bundle identifier" for
+  `com.stridelikeaboss.app.widgets`: the two extensions' App IDs were not
+  registered. Nothing was created. The App IDs were registered, and the
+  failure table gained its row.
+- **2026-12-05, run 47572616721, manual (`signing`), at 581afded: passed,
+  but stored nothing.** match created certificate SA8PCMJ593 and the three
+  profiles at Apple, then both of its pushes to the match repository were
+  refused with HTTP 400, which it only printed. The repository stayed empty
+  and the certificate's private key went with the runner. The cause was a
+  line break at the end of `MATCH_GIT_BASIC_AUTHORIZATION`, left by
+  `base64`. The secret was made again without it, the certificate and the
+  profiles were to be revoked and deleted at Apple, and the Fastfile now
+  refuses such a secret and makes the `signing` lane read back what it
+  stored.

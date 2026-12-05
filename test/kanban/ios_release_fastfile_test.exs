@@ -32,11 +32,13 @@ defmodule Kanban.IosReleaseFastfileTest do
       refute fastfile =~ "-----BEGIN"
       refute fastfile =~ ~r/"[A-Z0-9]{10}"/
 
-      # It reads two things from the environment: the team match set there,
-      # and the match repository's address, which it only checks the shape of.
+      # It reads three things from the environment: the team match set there,
+      # and the match repository's address and authorization, which it only
+      # checks the shape of.
       assert Regex.scan(~r/ENV\S*/, fastfile) == [
                [~s(ENV.fetch\("sigh_\#{bundle_id}_appstore_team-id"\),)],
-               [~s(ENV["MATCH_GIT_URL"].to_s.match?\(MATCH_ADDRESS\))]
+               [~s(ENV["MATCH_GIT_URL"].to_s.match?\(MATCH_ADDRESS\))],
+               [~s(ENV["MATCH_GIT_BASIC_AUTHORIZATION"].to_s.match?\(MATCH_AUTHORIZATION\))]
              ]
     end
 
@@ -75,6 +77,33 @@ defmodule Kanban.IosReleaseFastfileTest do
             ""
           ] do
         refute address =~ match_address(), "took #{inspect(address)}"
+      end
+    end
+
+    # git sends the authorization as a header. One that ends in a line break,
+    # as `base64 | pbcopy` leaves it, ends the headers early: the clone
+    # passed and every push was refused with HTTP 400, which match only
+    # printed (the run of 2026-12-05).
+    test "refuses an authorization that is not one line of base64, and prints none of it" do
+      assert before_all() =~
+               ~r/unless ENV\["MATCH_GIT_BASIC_AUTHORIZATION"\]\.to_s\.match\?\(MATCH_AUTHORIZATION\)\n\s+UI\.user_error!\("[^"#]+"\)\n\s+end/
+
+      for value <- ["dXNlcjp0b2tlbg==", "dXNlcjp0b2tlbjE=", "dXNlcjp0b2tlbjEy", "a+b/c9Z="] do
+        assert value =~ match_authorization(), "refused #{value}"
+      end
+
+      for value <- [
+            "dXNlcjp0b2tlbg==\n",
+            "dXNlcjp0b2tlbg==\r\n",
+            "dXNlcjp0b2tlbg== ",
+            " dXNlcjp0b2tlbg==",
+            "dXNlcjp0\nb2tlbg==",
+            "dXNlcjp0b2tlbg===",
+            "user:token",
+            "Basic dXNlcjp0b2tlbg==",
+            ""
+          ] do
+        refute value =~ match_authorization(), "took #{inspect(value)}"
       end
     end
 
@@ -124,11 +153,29 @@ defmodule Kanban.IosReleaseFastfileTest do
       fastfile = @fastfile |> read!() |> code()
       signing = lane(fastfile, "signing")
 
-      assert signing =~ "merge(readonly: false, renew_expired_certs: true)"
+      assert signing =~
+               "merge(readonly: false, renew_expired_certs: true))\n    check_match_stored(release)\n"
+
       refute signing =~ "build_app"
       refute signing =~ "upload_to_testflight"
       assert fastfile |> String.split("readonly: false") |> length() == 2
       assert ~r/^  lane :(\w+) do$/m |> Regex.scan(fastfile) |> length() == 2
+    end
+
+    # match prints that its push failed and goes on, so the signing lane
+    # passed on 2026-12-05 with nothing stored. Reading the files back from a
+    # new clone, as the beta lane does, is what proves they are there.
+    test "the signing lane stops unless match can read back what it stored" do
+      fastfile = @fastfile |> read!() |> code()
+
+      assert [_, body] = Regex.run(~r/^def check_match_stored\(release\)\n(.*?)^end$/ms, fastfile)
+
+      assert body ==
+               """
+                 sync_code_signing(match_options(release).merge(readonly: true))
+               rescue FastlaneCore::Interface::FastlaneError => e
+                 UI.user_error!("match did not store the certificate and the profiles in its repository (\#{e.message})")
+               """
     end
 
     test "keeps the build number to the nine digits the server reads" do
@@ -182,6 +229,13 @@ defmodule Kanban.IosReleaseFastfileTest do
   # source is a pattern here too, so the test reads the one the lanes use.
   defp match_address do
     [_, source] = Regex.run(~r/^MATCH_ADDRESS = %r\{(.+)\}\.freeze$/m, read!(@fastfile))
+    Regex.compile!(source)
+  end
+
+  # The Fastfile's pattern for the match repository's authorization, read
+  # the same way.
+  defp match_authorization do
+    [_, source] = Regex.run(~r/^MATCH_AUTHORIZATION = %r\{(.+)\}\.freeze$/m, read!(@fastfile))
     Regex.compile!(source)
   end
 end

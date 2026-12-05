@@ -51,7 +51,7 @@ defmodule Kanban.IosReleaseTest do
     ".github/workflows/ios-release.yml" =>
       "0ff6ebf8e51a2be2b7794568e18376d287c0e84ea937e86bdd5e8d453a67de7a",
     "mobile/ios/fastlane/Fastfile" =>
-      "ec1c11217cbb834534794065209d25cc928f114c7f7023edb3d10761bfde86df"
+      "f9e385b147709d9d7c4643c0abfce6b4306adbc66327d5058e8f4dcda9a34156"
   }
 
   # Every file a release can stop in with a message of its own.

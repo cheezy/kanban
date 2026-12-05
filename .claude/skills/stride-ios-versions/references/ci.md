@@ -181,6 +181,18 @@ CI's Xcode 27.2, and its nightly Xcode 26.6 and iOS 26.5 job, against this Mac's
   account's certificate has no private key on the new machine (Apple
   developer forums, threads 695759 and 764554). fastlane match reads one
   stored distribution certificate instead.
+- match does not fail when its push to the certificates repository fails:
+  `git_push` rescues the error and prints "Couldn't commit or push changes
+  back to git..." (fastlane 2.242.0). Run 47572616721 of 2026-12-05 went
+  green with an empty repository and a certificate whose key went with the
+  runner. The cause was a line break at the end of
+  `MATCH_GIT_BASIC_AUTHORIZATION` (macOS `base64` ends its output with one):
+  git puts the value into an `http.extraheader` as is, curl sends the line
+  break inside the header, the GET of a clone survives and the POST of a
+  push loses its later headers and gets HTTP 400. A local listener showed
+  the raw header. The Fastfile now refuses a value that is not one line of
+  base64, and the `signing` lane reads back, read-only, what it stored.
+  Never take a green `signing` run as proof: check the repository.
 - The two checks before the build are scripts (`release_check.sh`,
   `release_preflight.sh`) so that ExUnit runs them. The preflight is given
   `${{ secrets.NAME != '' }}`, "true" or "false", so it has no value to
