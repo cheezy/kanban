@@ -9,11 +9,13 @@ sections 15.2 and 15.3 of
 [the phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), and
 [iOS CI](ios-ci.md) describes the workflows that test the app.
 
-No release has run yet. The workflow, the lanes and the checks are written
-and tested as far as they can be without Apple's records and the
-repository's secrets; [What is not done yet](#what-is-not-done-yet) lists what
-a person still has to supply, and [Release run history](#release-run-history)
-is where the first run is recorded.
+No build has been uploaded yet. The `signing` lane has run by hand and
+stored the distribution certificate and the three profiles in the match
+repository, so signing is set up; no `ios-v*` tag has been pushed, so the
+`beta` lane and the upload have never run.
+[What is not done yet](#what-is-not-done-yet) lists what a person still has
+to do before the first build, and
+[Release run history](#release-run-history) records every run.
 
 ## What a release does
 
@@ -388,10 +390,20 @@ still works.
 
 - No build has been uploaded, so the `beta` lane, the build number and the
   upload are untried. The runner's own Ruby, the Bundler 4.1.0 that
-  `mobile/ios/Gemfile.lock` records, the six secrets and the API key's
-  creating a certificate and profiles all worked in the manual runs of
-  2026-12-05, but match has not yet stored anything in its repository, so
-  the read-back of the `signing` lane is untried too.
+  `mobile/ios/Gemfile.lock` records, the six secrets, the API key, match's
+  store and the `signing` lane's read-back all worked in run 47575456656.
+  Read the first tagged run's log closely.
+- Certificate SA8PCMJ593 and the profiles run 47572616721 made are to be
+  revoked and deleted at Apple; that has not been confirmed here.
+- A TestFlight build is useless until production is ready for it. Sign-in
+  on iOS 17.4 and later needs production's app site association to list the
+  app, which takes `STRIDE_IOS_TEAM_ID` and `STRIDE_IOS_BUNDLE_ID`
+  ([Universal links](universal-links.md)). TestFlight builds use Apple's
+  production push service, which takes the four `APNS_*` settings
+  ([Push notifications](push-notifications.md)).
+- Before the first tag: the app record in App Store Connect, its App
+  Privacy answers and the internal testers, then the whole scheme with its
+  audits, as [Cut a release](#cut-a-release) says.
 - External testers, Apple's beta review and the App Store submission stay
   manual, in App Store Connect.
 
@@ -414,3 +426,8 @@ Record each run here, with its run id, what failed and what was changed.
   profiles were to be revoked and deleted at Apple, and the Fastfile now
   refuses such a secret and makes the `signing` lane read back what it
   stored.
+- **2026-12-05, run 47575456656, manual (`signing`), at b8a594ea: passed.**
+  match created distribution certificate 9L97637Q94 and the App Store
+  profiles for `com.stridelikeaboss.app`, `.widgets` and
+  `.notification-service`, stored them in the match repository, and the
+  lane's read-back found all of them. Nothing was changed.
