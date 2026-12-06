@@ -6,7 +6,8 @@ import StrideKit
 /// server's order. It asks the API, keeps each answer in the cache, shows the
 /// cached queue with its fetch time while offline, and asks again each time
 /// the `me:inbox` channel says what waits on the person has changed, so a
-/// review decided elsewhere leaves the queue.
+/// review decided elsewhere leaves the queue, and its cached review and diffs
+/// leave the phone.
 @MainActor
 @Observable
 final class ReviewQueueModel {
@@ -66,8 +67,10 @@ final class ReviewQueueModel {
 
     // MARK: Loading
 
-    /// Asks the server for the queue, and keeps it. When the request fails,
-    /// the queue shown stays, or the cached one shows if nothing does yet.
+    /// Asks the server for the queue, keeps it, and drops the cached reviews
+    /// and diffs it no longer lists. When the request fails, the queue shown
+    /// stays, or the cached one shows if nothing does yet, and nothing is
+    /// dropped.
     func load() async {
         requests += 1
         let request = requests
@@ -78,6 +81,7 @@ final class ReviewQueueModel {
         }
 
         let epoch = await cache?.epoch
+        let setOut = now()
         guard let queue = await Self.fetch(using: api) else {
             await fail(asked: asked, request: request)
             return
@@ -86,6 +90,12 @@ final class ReviewQueueModel {
 
         show(queue, request: request, fetchedAt: now())
         await keep(queue, since: epoch)
+        // After a sign-out nothing is left to drop, and a newer answer shown
+        // while the queue was stored decides what stays: cache calls from
+        // tasks of different priorities can run out of order (W2808).
+        guard asked == session, request == shownRequest else { return }
+
+        await forgetDecided(notIn: queue, setOut: setOut)
     }
 
     /// Follows the live inbox and the connection until the caller stops.
@@ -161,6 +171,20 @@ final class ReviewQueueModel {
 
         _ = try? await cache.store(queue, for: .reviewQueue, since: epoch)
     }
+
+    /// Drops the cached reviews, and their diffs, that the server's queue no
+    /// longer lists, since they were decided elsewhere. A queue at the
+    /// server's cap may leave pending reviews out, so it drops nothing, and a
+    /// cache that cannot be changed only keeps the copies.
+    private func forgetDecided(notIn queue: Queue, setOut: Date) async {
+        guard let cache, queue.count < Self.serverCap else { return }
+
+        let pending = Set(queue.compactMap(\.taskId))
+        try? await cache.forgetReviews(notIn: pending, fetchedNoLaterThan: setOut)
+    }
+
+    /// The most reviews `GET /api/me/reviews` answers with.
+    static let serverCap = 100
 
     private nonisolated static func fetch(using api: any StrideAPI) async -> Queue? {
         guard

@@ -51,9 +51,9 @@ struct RequestChangesModelTests {
         try JSONSerialization.data(withJSONObject: object)
     }
 
-    private static func conflictBody() throws -> Data {
+    private static func conflictBody(_ error: String = "already_decided") throws -> Data {
         try json([
-            "error": "already_decided",
+            "error": error,
             "message": "This review has already been decided.",
             "review": [
                 "task_id": 4812,
@@ -219,6 +219,114 @@ struct RequestChangesModelTests {
         await model.load()
         #expect(heard.operations.count == asked)
         #expect(model.changesRequested)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("Requesting changes evicts the review's cached diffs and keeps another review's")
+    func requestingChangesEvictsDiffs() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let (model, sheet) = try await Self.opened(FixtureAPI(), cache: cache)
+        try await CachedReviews.store([4812, 4818], in: cache)
+
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+
+        #expect(model.changesRequested)
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        // Another review still pending keeps its diffs.
+        #expect(try await cache.cached(CachedReviews.file(4818)) != nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a cache that cannot be changed still sends the request for changes")
+    func evictionFailureRequestsChanges() async throws {
+        let container = try TemporaryContainer()
+        let (model, sheet) = try await Self.opened(FixtureAPI(), cache: CachedReviews.failing(at: container.url))
+
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+
+        #expect(model.changesRequested)
+        #expect(model.changesSheet == nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a request for changes answered 404 evicts the review and its diffs")
+    func goneRequestEvictsDiffs() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let fixtures = FixtureAPI(
+            replacing: [Self.changesID: Data(#"{"error": "Not Found"}"#.utf8)], statuses: [Self.changesID: 404]
+        )
+        let (model, sheet) = try await Self.opened(fixtures, cache: cache)
+        try await CachedReviews.store([4812], in: cache)
+
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+
+        #expect(model.state == .unavailable)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test(
+        "a 409 for a review decided elsewhere evicts its diffs, and one for a resubmission keeps them",
+        arguments: [("already_decided", true), ("resubmitted", false)]
+    )
+    func conflictEvictsOnlyDecided(error: String, evicts: Bool) async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let fixtures = FixtureAPI(
+            replacing: [Self.changesID: try Self.conflictBody(error)], statuses: [Self.changesID: 409]
+        )
+        let (model, sheet) = try await Self.opened(fixtures, cache: cache)
+        try await CachedReviews.store([4812], in: cache)
+
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+
+        switch model.conflict {
+        case .alreadyDecided: #expect(evicts)
+        case .resubmitted: #expect(evicts == false)
+        case nil: Issue.record("no conflict shown")
+        }
+        #expect(model.changesSheet == nil)
+        let kept = try await cache.cached(CachedReviews.file(4812)) != nil
+        #expect(kept != evicts)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test(
+        "a load on its way when the request for changes answers that the review no longer waits never caches it again",
+        arguments: [404, 409]
+    )
+    func loadOnItsWayWhenDecided(status: Int) async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let heard = HeardRequests()
+        let gate = RequestGate()
+        let answer = try status == 404 ? Data(#"{"error": "Not Found"}"#.utf8) : Self.conflictBody()
+        let fixtures = heard.fixtures(
+            answering: { id in id == Self.changesID ? answer : nil },
+            status: { id in id == Self.changesID ? status : nil },
+            hold: { id in
+                if id == Self.reviewID, heard.operations.filter({ $0 == Self.reviewID }).count == 2 { await gate.wait() }
+            }
+        )
+        let (model, sheet) = try await Self.opened(fixtures, cache: cache)
+        sheet.text = "Fix it."
+
+        let refresh = Task { await model.load() }
+        await gate.untilHeld()
+        await sheet.send()
+        gate.open()
+        await refresh.value
+
+        #expect(model.changesRequested == false)
+        #expect(model.changesSheet == nil)
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
         withExtendedLifetime(container) {}
     }
 

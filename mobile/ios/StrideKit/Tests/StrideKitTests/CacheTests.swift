@@ -305,6 +305,48 @@ struct CacheTests {
         #expect(try await cache.cached(.review(taskID: 2)) != nil)
     }
 
+    @Test("forgetting the reviews a queue no longer lists removes them and their files, and keeps the listed")
+    func forgetReviewsNotListed() async throws {
+        let cache = makeCache()
+        let review = try await reviewDetail()
+        let file = try await reviewFile()
+        for taskID in [1, 2] {
+            try await cache.store(review, for: .review(taskID: taskID), since: cache.epoch)
+            try await cache.store(file, for: .reviewFile(taskID: taskID, index: 0, filesVersion: "v1"), since: cache.epoch)
+        }
+
+        try await cache.forgetReviews(notIn: [2], fetchedNoLaterThan: clock.withLock { $0 })
+
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+        #expect(try await cache.cached(.reviewFile(taskID: 1, index: 0, filesVersion: "v1")) == nil)
+        #expect(try await cache.cached(.review(taskID: 2)) != nil)
+        #expect(try await cache.cached(.reviewFile(taskID: 2, index: 0, filesVersion: "v1")) != nil)
+    }
+
+    @Test("a review fetched after the queue set out is kept, though the queue does not list it")
+    func forgetReviewsKeepsNewer() async throws {
+        let cache = makeCache()
+        let setOut = clock.withLock { $0 }
+        advanceClock(by: 1)
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+
+        try await cache.forgetReviews(notIn: [], fetchedNoLaterThan: setOut)
+
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+    }
+
+    @Test("forgetting reviews with none cached is a no-op, and leaves the other kinds")
+    func forgetReviewsWithNoneCached() async throws {
+        let cache = makeCache()
+        try await cache.store(try await decisionList(), for: .decisions, since: cache.epoch)
+        try await cache.store(try await taskDetail(), for: .task(taskID: 1), since: cache.epoch)
+
+        try await cache.forgetReviews(notIn: [], fetchedNoLaterThan: clock.withLock { $0 })
+
+        #expect(try await cache.cached(.decisions) != nil)
+        #expect(try await cache.cached(.task(taskID: 1)) != nil)
+    }
+
     @Test("a file is kept only with its review, and only for its files version")
     func fileNeedsReview() async throws {
         let cache = makeCache()

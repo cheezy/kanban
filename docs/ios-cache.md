@@ -108,6 +108,37 @@ review screen forgets a review once it is approved here, so the approved
 review never reopens offline as still waiting, and it drops any load of that
 review already on its way, so the answer cannot store it again (W2799).
 
+A review's diffs leave the phone as soon as it no longer waits on the person
+(W2992). The review screen forgets the review, and its files with it, when
+changes are requested here as well as when it is approved, when the server
+answers a load or a decision with 404, and when a decision answers 409 because
+the review was decided elsewhere; a 409 for a resubmission keeps it until the
+new version loads in its place. A load that was storing the review when a
+decision landed forgets it again, since the decision's forget can reach the
+cache first from a task of another priority. The Review queue calls
+`forgetReviews(notIn:fetchedNoLaterThan:)` after each answer it shows, which
+removes every cached review, and its files, whose task the queue no longer
+lists, so a review decided on the web, even while the phone was offline, goes
+at the first answer after. It keeps a review stored after the queue set out,
+which that queue could not list yet, and a queue of 100, the server's cap,
+removes nothing, since it may leave pending reviews out. A queue that a
+sign-out, or a newer queue shown while it was stored, overtook removes nothing
+either. A row's time is when it was stored, not when its request set out, so a
+review screen load that set out before the queue and is stored after the
+queue's answer keeps a review decided on the web until the queue's next answer,
+however the two reach the cache. The file screen stores the review again when a
+409 gives it a newer file list, with no check against a decision; a decision
+that lands while that list is stored can leave the review and its diffs cached
+until the queue's next answer removes them too. A pending review keeps its
+cached diffs, still in the `WhileUnlocked` store. Every one of these calls is
+best effort: a cache that cannot be changed never holds up a decision or the
+queue. The diffs are rows of the SwiftData store, not files of their own, so a
+forget deletes the rows. SQLite does not overwrite what it deletes: the bytes
+can stay in free space inside a page, in free and overflow pages of
+`Cache.store` and in old frames of `Cache.store-wal` until they are reused or
+checkpointed, all under the store's `complete` protection and out of backups. A
+wipe deletes the store files themselves.
+
 ## Wiping
 
 `wipe()` deletes every row, then the `Cache/` folder, and moves `epoch` on.
@@ -131,10 +162,19 @@ While offline a screen shows `OfflineBanner` with the cached response's
 
 ## Testing it
 
-`CacheTests` covers storing and reading with the fetch time, the limits,
-files going with their review, forgetting one review and its files,
-wiping, a write that set out before a wipe, a second reader during writes, a damaged store, a store from another schema
-version, a response this version cannot read, a store that cannot be read, the
-protection classes and the app group container. `ConnectivityTests` covers the
-changes and stopping the source, and `SignInModelTests` checks that a sign-out
-wipes the cache.
+`CacheTests` covers storing and reading with the fetch time, the limits, files
+going with their review, forgetting one review and its files, forgetting the
+reviews a queue no longer lists while keeping the listed and the newer ones,
+wiping, a write that set out before a wipe, a second reader during writes, a
+damaged store, a store from another schema version, a response this version
+cannot read, a store that cannot be read, the protection classes and the app
+group container. `ConnectivityTests` covers the changes and stopping the
+source, and `SignInModelTests` checks that a sign-out wipes the cache.
+`ReviewQueueModelTests`, `ApproveFlowTests` and `RequestChangesModelTests`
+check that a decided review's diffs go on approve, request changes, a 404, an
+Already decided 409 and a queue that no longer lists it, that a 409 for a
+resubmission and a pending review keep them, that a load on its way when the
+decision lands never stores the review again, that a decision landing while a
+load stores the review, a sign-out and a newer queue each leave the cache
+right, and that a cache that cannot be changed blocks neither a decision nor
+the queue.
