@@ -245,7 +245,7 @@ final class AppRouter {
         guard boards.select(boardID: boardID, column: column) else { return }
 
         let boards = boards
-        Task { await boards.loadColumn() }
+        Task { await boards.loadSelected() }
     }
 
     /// Pushes `route` onto `tab`'s stack without leaving the selected tab.
@@ -264,7 +264,7 @@ final class AppRouter {
             guard let boardID = Int(id), boards.select(boardID: boardID, column: column ?? .backlog) else { return }
 
             let boards = boards
-            Task { await boards.loadColumn() }
+            Task { await boards.loadSelected() }
         } else {
             paths[tab] = [route]
         }

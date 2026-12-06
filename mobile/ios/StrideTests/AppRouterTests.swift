@@ -80,6 +80,38 @@ struct AppRouterTests {
         #expect(router.boards.column == .backlog)
     }
 
+    @Test("a board the router opens, from a Now card or a link, asks for the list beside its column")
+    func routerBoardAsksForList() async throws {
+        let heard = HeardRequests()
+        let list = Operations.ListMyBoards.id
+        let asked = { (operation: String) in heard.operations.filter { $0 == operation }.count }
+        // The second list names Sales "Sales Team", so the test can wait for
+        // that list's answer to land rather than for its request to set out.
+        let fixtures = try FixtureAPI.boardsAcrossWorkspaces
+        let renamed = try BoardFixtures.listData { boards in
+            let sales = try #require(boards.firstIndex { $0["id"] as? Int == 14 })
+            boards[sales]["name"] = "Sales Team"
+        }
+        let router = AppRouter(api: heard.fixtures(replacing: fixtures, answering: { id in
+            id == list && heard.operations.filter { $0 == list }.count >= 2 ? renamed : nil
+        }).client)
+
+        router.openBoard(13)
+        await waitUntil { router.boards.header != nil && router.boards.hasColumnAnswer }
+        #expect(asked(list) == 1)
+        #expect(asked(Operations.GetMyBoardColumn.id) == 1)
+        // Mobile's list counts Backlog as 2; its page's total is 5.
+        #expect(router.boards.header?.count(of: .backlog) == 5)
+
+        router.show(.board("14", column: .ready), on: .boards)
+        await waitUntil { router.boards.header?.name == "Sales Team" && router.boards.hasColumnAnswer }
+        #expect(asked(list) == 2)
+        #expect(asked(Operations.GetMyBoardColumn.id) == 2)
+        // Sales' list counts Ready as 1; its page's total is 5.
+        #expect(router.boards.header?.count(of: .ready) == 5)
+        #expect(router.boards.header?.count(of: .doing) == 2)
+    }
+
     @Test("a deep link opens its tab from the first screen")
     func showOpensTab() {
         let router = AppRouter(api: nil)
@@ -192,9 +224,9 @@ struct AppRouterTests {
         let router = AppRouter(api: nil, live: live)
         let updates = await live.updates(of: .inbox)
 
-        await Self.wait { asked.withLock { $0 } == 1 }
+        await waitUntil { asked.withLock { $0 } == 1 }
         await router.refresh()
-        await Self.wait { asked.withLock { $0 } == 2 }
+        await waitUntil { asked.withLock { $0 } == 2 }
         // The channel runs only while someone listens.
         withExtendedLifetime(updates) {}
 
@@ -360,16 +392,7 @@ struct AppRouterTests {
         #expect(AppTab.allCases.map { $0.title.resolved(in: Locale(identifier: "de")) } == ["Jetzt", "Überprüfung", "Boards", "Agenten"])
     }
 
-    /// Waits up to five seconds for `condition`, and records an issue at the
-    /// caller when it never holds.
-    private static func wait(sourceLocation: SourceLocation = #_sourceLocation, until condition: () -> Bool) async {
-        for _ in 0..<500 where !condition() {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(condition(), "timed out", sourceLocation: sourceLocation)
-    }
-
-    /// `wait(until:)` for a condition that awaits.
+    /// Support's `waitUntil` for a condition that awaits.
     private static func waitFor(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () async -> Bool) async {
         for _ in 0..<500 {
             if await condition() { return }

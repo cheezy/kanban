@@ -42,6 +42,19 @@ extension ScreenCase {
                 $0.state == .board && $0.columnState == .nothingSaved
             }
         },
+        ScreenCase("Boards", "offline with the saved list and column") {
+            let container = try TemporaryContainer()
+            let cache = Cache(container: container.url)
+            let saving = ScreenFixtures.replacing(try FixtureAPI.boardsAcrossWorkspaces)
+            await BoardsModel(api: saving, cache: cache, connectivity: ScreenFixtures.online).load()
+            let offline = ScreenFixtures.unreachable(Operations.ListMyBoards.id, Operations.GetMyBoardColumn.id)
+
+            // The chips count the saved list's Backlog (2) beside its saved cards.
+            return await boardsScreen(offline, cache: cache, retaining: [container]) {
+                $0.state == .board && $0.columnState == .cards && $0.offlineBanner != nil
+                    && $0.header?.count(of: .backlog) == 2
+            }
+        },
     ]
 
     static let agents: [ScreenCase] = [
@@ -104,13 +117,15 @@ extension ScreenCase {
     @MainActor
     private static func boardsScreen(
         _ api: any StrideAPI,
+        cache: Cache? = nil,
+        retaining retained: [Any] = [],
         loads: Bool = true,
         holds: @escaping @MainActor (BoardsModel) -> Bool
     ) async -> ScreenSubject {
-        let model = BoardsModel(api: api, connectivity: ScreenFixtures.online)
+        let model = BoardsModel(api: api, cache: cache, connectivity: ScreenFixtures.online)
         if loads { await model.load() }
 
-        return ScreenSubject(BoardsView(model: model)) { holds(model) }
+        return ScreenSubject(BoardsView(model: model), retaining: retained) { holds(model) }
     }
 
     /// The Agents tab on `side`, with that side's list loaded as the shell

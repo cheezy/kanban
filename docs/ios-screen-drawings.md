@@ -73,7 +73,8 @@ case:
   its toast, or one whose decision the plan refuses. The UI tests reach the
   review's, and `SnapshotTests` draws the plan notice on its own.
 - A saved copy shown offline, with the offline banner over it, on every
-  screen but Now and Review, and Settings offline with its settings read.
+  screen but Now, Review and Boards, and Settings offline with its settings
+  read.
 - The review workspace offline with nothing saved or unavailable, and the
   states of its file pane other than a loaded file. The phone's Review and
   Diff cases draw those states.

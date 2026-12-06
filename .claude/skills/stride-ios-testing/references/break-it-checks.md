@@ -138,3 +138,49 @@ eight in eight. The test now launches through
 `launchSignedIn(keepingAnimations: true)`, so it runs with the animations in
 every run. Break a UI race guard both ways; a guard that fails only with the
 animations on keeps them.
+
+## A guard a retry repairs, and a guard already enforced (D496)
+
+Six of D496's 24 break-its passed in the first batch (breaks 18 to 21, 23 and
+24 in its log; count them from the log's `failed=[]` lines, never from
+memory). Each had a different cause, only one guard was redundant, and one
+break could never fail.
+
+- `showList`'s filter keeps a board a column's 404 took away out of a saved
+  list (`fresh && request > $0`). Broken, the saved list a failed list shows
+  put Mobile back, `load()` chose it again, its column answered 404 again and
+  `vanish` took it away before the test looked. The behaviour the guard
+  saves is one ask, so `laterFailedListKeepsBoardGone` counts Mobile's column
+  asks and expects one.
+- Pruning `goneBoards` only at a fresh list was redundant: a saved list shown
+  at request r drops only entries numbered at most r, which matter only to
+  lists numbered at most r, and `loadList` refuses those
+  (`request > shownListRequest`). The prune is now unconditional, with no
+  test of its own.
+- `forget()` clearing `goneBoards` passed because `choose(.ready)` sends a
+  list beside the column, and that list, landing after the 404, pruned the
+  entry before the sign-out. `forgetDropsGoneBoards` now marks the board gone
+  through `select` and `loadColumn()` alone.
+- `vanish` leaving a selection the person moved had no test where the person
+  moved it while the 404 waited on the cache (`vanishLeavesLaterChoice`,
+  holding the cache with `HeldCacheClock`).
+- A 404 before any list shows asking for a column a list or the person had
+  already asked for passed because the code it broke went away: `vanish` now
+  stops at `guard hasAnswer else { return }` before any list shows, and the
+  list that comes chooses the board and asks for its column. B2.8 breaks that
+  path, and `BoardsModelTests.swift:850` catches it.
+- A 404 saving the list before it asks for the next column (B2.10) could
+  never fail: both orders are correct, since the save and the next column's
+  request start together through `async let`, and nothing a test can see
+  depends on which goes first. Record such a break as not catchable by
+  design, with the reason, rather than writing a test that pins an order.
+
+## Records written out in full (D496)
+
+D496's first break records cut each list of failed tests at three names and
+ended it in "(+N more)", to keep the lines short. The task reviewer then asked
+for breaks that failed `chipCounts` and `offlineSavedCounts`, which two of
+those records had caught all along, in their cut-off part. A record is the
+evidence the reviewer reads: write every failed test with its `file:line`, and
+rebuild the lines from the batch logs (`Test "<name>" failed`) rather than
+from memory.

@@ -8,9 +8,12 @@ import StrideKit
 /// so it shows only and all the boards the server lists. Each answer is kept
 /// in the cache and shown with its fetch time while offline. A column the
 /// server no longer lets the person read (a 404) says the board is no longer
-/// shared, forgets the board's cached columns and asks for the list again.
+/// shared, forgets the board's cached columns and takes it out of the list;
+/// the list is asked for again at the next refresh or column chosen.
 /// On a Backlog the person may change, cards can be picked and moved to Ready
-/// (`promotion`); another board or column drops the selection.
+/// (`promotion`); another board or column drops the selection. A column's chip
+/// counts the total its own page brought, and choosing a column asks for the
+/// list again, so every chip follows the cards while agents move tasks (D496).
 @MainActor
 @Observable
 final class BoardsModel {
@@ -38,6 +41,9 @@ final class BoardsModel {
     private(set) var hasColumnAnswer = false
     /// The Backlog cards picked to move to Ready.
     let promotion = BoardPromotion()
+    /// The totals the column pages brought, which the chips show in place of
+    /// older list counts.
+    private var columnTotals = BoardColumnTotals()
 
     /// When the shown list and column were fetched, for the offline banner.
     private var listFetchedAt: Date?
@@ -55,6 +61,20 @@ final class BoardsModel {
     @ObservationIgnored private var shownListRequest = 0
     @ObservationIgnored private var columnRequests = 0
     @ObservationIgnored private var shownColumnRequest = 0
+    /// Numbers list and column requests in one order, so a column's total and
+    /// the list's counts can tell which set out last.
+    @ObservationIgnored private var asks = 0
+    /// Counts the times a list chose the board shown (the first board, or the
+    /// next after one it no longer holds), so `loadShown()` asks for that
+    /// board's column only then.
+    @ObservationIgnored private var listMoves = 0
+    /// The column requests sent when a list last chose the board shown, so
+    /// `loadShown()` asks for its column only while no other call has.
+    @ObservationIgnored private var columnsAskedAtMove = 0
+    /// The boards a column's 404 took away, each with the last list request
+    /// sent before it went, so a list that set out earlier and lands later,
+    /// or a saved list, never puts it back.
+    @ObservationIgnored private var goneBoards: [Int: Int] = [:]
     /// Bumped by `forget()`, so an answer that set out before it is dropped.
     @ObservationIgnored private var session = 0
     /// The shown column's first page, so a reload lets go only of picks it
@@ -100,7 +120,9 @@ final class BoardsModel {
 
     /// The chosen board's header.
     var header: BoardHeaderContent? {
-        boards.first { $0.id == selectedBoardID }.map(BoardHeaderContent.init)
+        boards.first { $0.id == selectedBoardID }.map { board in
+            BoardHeaderContent(board, totals: columnTotals.totals(of: board.id))
+        }
     }
 
     /// The shown cards can be picked to move to Ready: the Backlog of a board
@@ -136,11 +158,17 @@ final class BoardsModel {
     /// Shows `boardID` on `column`, as the picker or a Now card asks. A board
     /// the list does not hold yet is checked against it when the list comes.
     func open(boardID: Int, column: BoardColumn = .backlog) async {
-        if select(boardID: boardID, column: column) { await loadColumn() }
+        if select(boardID: boardID, column: column) { await loadShown() }
+    }
+
+    /// Asks for the chosen board's column and the list beside it, after the
+    /// router's `select(boardID:column:)`.
+    func loadSelected() async {
+        await loadShown()
     }
 
     /// Chooses `boardID` on `column` and says whether its cards must be asked
-    /// for, which `loadColumn()` then does. The router chooses at once, so
+    /// for, which `loadSelected()` then does. The router chooses at once, so
     /// the tab shows the board before its cards come.
     @discardableResult
     func select(boardID: Int, column: BoardColumn = .backlog) -> Bool {
@@ -170,24 +198,8 @@ final class BoardsModel {
     /// Asks for the boards, then the chosen board's column. When the list
     /// request fails, the list shown stays, or the cached one shows.
     func load() async {
-        listRequests += 1
-        let request = listRequests
-        let asked = session
-        guard let api else {
-            hasAnswer = true
-            return
-        }
+        guard await loadList(askForList()) else { return }
 
-        let epoch = await cache?.epoch
-        guard let boards = await Self.fetchBoards(using: api) else {
-            await failList(asked: asked, request: request)
-            await loadColumn()
-            return
-        }
-        guard asked == session, request > shownListRequest else { return }
-
-        showList(boards, request: request, fetchedAt: now(), fresh: true)
-        await keep(boards, for: .boards, since: epoch)
         await loadColumn()
     }
 
@@ -266,16 +278,55 @@ final class BoardsModel {
         columnLoadFailed = false
         hasAnswer = false
         listFetchedAt = nil
+        columnTotals = BoardColumnTotals()
+        goneBoards = [:]
     }
 
     // MARK: The list
 
-    /// Shows a list: `fresh` from the server, or the cached one after a
-    /// failure, which keeps the failure shown.
-    private func showList(_ boards: Boards, request: Int, fetchedAt: Date, fresh: Bool) {
+    /// Numbers a list request before it sets out, in the list's order and in
+    /// the order list and column requests share, under the current session.
+    private func askForList() -> (request: Int, ask: Int, session: Int) {
+        listRequests += 1
+        return (listRequests, nextAsk(), session)
+    }
+
+    /// Asks for the boards, numbered by `askForList()`, and says whether the
+    /// column should be asked for next: true after a list shown and after any
+    /// failed one, as `load()` always did; false when a shown list's answer
+    /// came after a newer list's, when either came after a sign-out, or with
+    /// no client.
+    private func loadList(_ numbers: (request: Int, ask: Int, session: Int)) async -> Bool {
+        let (request, ask, asked) = numbers
+        guard let api else {
+            hasAnswer = true
+            return false
+        }
+
+        let epoch = await cache?.epoch
+        guard let boards = await Self.fetchBoards(using: api) else {
+            await failList(asked: asked, request: request)
+            return asked == session
+        }
+        guard asked == session, request > shownListRequest else { return false }
+
+        showList(boards, request: request, ask: ask, fetchedAt: now())
+        await keep(self.boards, for: .boards, since: epoch)
+        return true
+    }
+
+    /// Shows a list: fresh from the server, when it set out as number `ask`,
+    /// or the cached one after a failure (no `ask`), which keeps the failure
+    /// shown and leaves the column totals, newer than a saved list. A board
+    /// a column's 404 took away after a fresh list set out stays out of it,
+    /// and out of a saved list, which is older than any 404.
+    private func showList(_ boards: Boards, request: Int, ask: Int? = nil, fetchedAt: Date) {
+        let fresh = ask != nil
+        if let ask { columnTotals.showList(ask: ask) }
         shownListRequest = request
-        self.boards = boards
-        groups = BoardGroup.grouping(boards)
+        self.boards = boards.filter { board in goneBoards[board.id].map { fresh && request > $0 } ?? true }
+        goneBoards = goneBoards.filter { $0.value > request }
+        groups = BoardGroup.grouping(self.boards)
         listFetchedAt = fetchedAt
         listLoadFailed = !fresh
         hasAnswer = true
@@ -293,6 +344,8 @@ final class BoardsModel {
             boardGone = true
             clearColumn()
         }
+        listMoves += 1
+        columnsAskedAtMove = columnRequests
         selectedBoardID = groups.first?.boards.first?.id
         column = .backlog
     }
@@ -304,18 +357,43 @@ final class BoardsModel {
 
         shownListRequest = request
         listLoadFailed = true
-        guard !hasAnswer, let cached = try? await cache?.cached(.boards) else { return }
+        guard !hasAnswer else { return }
+
+        let epoch = await cache?.epoch
+        guard let cached = try? await cache?.cached(.boards) else { return }
         guard asked == session, request == shownListRequest, !hasAnswer else { return }
 
-        showList(cached.value, request: request, fetchedAt: cached.fetchedAt, fresh: false)
+        showList(cached.value, request: request, fetchedAt: cached.fetchedAt)
+        // A board a column's 404 took away before this list showed leaves
+        // the saved list too, which keeps its own fetch time.
+        if boards.count < cached.value.count {
+            await keep(boards, for: .boards, fetchedAt: cached.fetchedAt, since: epoch)
+        }
     }
 
     // MARK: The column
 
+    /// Shows the chosen board's `column`.
     private func show(_ column: BoardColumn) async {
         self.column = column
         clearColumn()
+        await loadShown()
+    }
+
+    /// Asks for the chosen column and the list beside it, so the other chips'
+    /// counts follow too. The list is numbered first, so the column's own
+    /// total outranks the list's count for it whichever lands last. A list
+    /// that moves the selection, as when the board went, has the new board's
+    /// column asked for, unless a column was asked for since: a board the
+    /// person opened meanwhile, another call that saw the same move and asked
+    /// first, or a
+    /// 404 that already showed the next board, asked for its own.
+    private func loadShown() async {
+        let moves = listMoves
+        let numbers = askForList()
+        async let listShown = loadList(numbers)
         await loadColumn()
+        if await listShown, listMoves != moves, columnRequests == columnsAskedAtMove { await loadColumn() }
     }
 
     private func clearColumn() {
@@ -334,6 +412,7 @@ final class BoardsModel {
 
         columnRequests += 1
         let request = columnRequests
+        let ask = nextAsk()
         let asked = session
         let column = column
         let key = CacheKey.boardColumn(boardID: boardID, column: column.rawValue)
@@ -345,12 +424,13 @@ final class BoardsModel {
 
         switch answer {
         case .page(let page):
+            columnTotals.record(page.total, column: column, boardID: boardID, ask: ask)
             showColumn(page, request: request, fetchedAt: now(), fresh: true)
             await keep(page, for: key, since: epoch)
         case .gone:
             shownColumnRequest = request
             columnLoadFailed = false
-            await vanish(boardID: boardID)
+            await vanish(boardID: boardID, since: epoch)
         case .failed:
             await failColumn(key, asked: asked, request: request, boardID: boardID, column: column)
         }
@@ -396,26 +476,54 @@ final class BoardsModel {
 
     /// The board went: its cached columns go too, so none reopens offline,
     /// and it leaves the picker and the saved list. The next board in the
-    /// picker's order shows in its place; the list itself is asked for again
+    /// picker's order shows in its place, or, before any list has shown, the
+    /// one the list chooses when it comes; the list itself is asked for again
     /// at the next refresh, so a board that went is never asked for in a loop.
     /// The saved list keeps its own fetch time, so offline it does not read
-    /// as fetched just now.
-    private func vanish(boardID: Int) async {
+    /// as fetched just now. A list that lands, or a board the person opens,
+    /// while the cache forgets has chosen the board shown already, and asked
+    /// for its column, so this leaves the selection to it. The list is saved
+    /// under the `epoch` read before the 404's request went out, so a wipe
+    /// at any point since, as a sign-out makes before it forgets the model,
+    /// keeps the last person's boards out of the wiped cache.
+    private func vanish(boardID: Int, since epoch: Cache.Epoch?) async {
+        let asked = session
+        goneBoards[boardID] = listRequests
         boardGone = true
         clearColumn()
         for column in BoardColumn.allCases {
             try? await cache?.forget(.boardColumn(boardID: boardID, column: column.rawValue))
         }
-        let epoch = await cache?.epoch
+        guard asked == session else { return }
+
+        let stillShown = selectedBoardID == boardID
         boards.removeAll { $0.id == boardID }
         groups = BoardGroup.grouping(boards)
-        selectedBoardID = groups.first?.boards.first?.id
-        column = .backlog
-        await keep(boards, for: .boards, fetchedAt: listFetchedAt, since: epoch)
-        await loadColumn()
+        if stillShown {
+            selectedBoardID = groups.first?.boards.first?.id
+            column = .backlog
+        }
+        // Before any list shows there is none to save, and the saved one,
+        // with its other boards, stays. Nor is there a next board to show:
+        // the list that comes chooses one and asks for its column.
+        guard hasAnswer else { return }
+
+        // The next board's column is asked for beside the save, numbered
+        // before either suspends, so no list or choice comes between them.
+        let shown = boards
+        let fetchedAt = listFetchedAt
+        async let saved: Void = keep(shown, for: .boards, fetchedAt: fetchedAt, since: epoch)
+        if stillShown { await loadColumn() }
+        await saved
     }
 
     // MARK: Helpers
+
+    /// The next number in the one order of list and column requests.
+    private func nextAsk() -> Int {
+        asks += 1
+        return asks
+    }
 
     /// Saves an answer for offline use. One that set out before a sign-out is
     /// refused, and a cache that cannot be written only costs the copy.

@@ -118,7 +118,27 @@ its label from the `.xLarge` text size (`stacksFrom`), where the Now filter's
 three chips stack only at the accessibility sizes. VoiceOver reads the header
 as the board's name with its status and, for a read-only board, Read-only.
 The chosen column is read with `GET /api/me/boards/:id/columns/:name`, a page
-of up to 100 cards with **Show more** for the next. A card shows its
+of up to 100 cards with **Show more** for the next.
+
+The counts come from the server, which counts work tasks and defects and never
+goals; the app never counts the cards it holds (D496). The board list
+(`GET /api/me/boards`) gives every chip its count, and a column's own page
+brings its `total`, which the chosen column's chip then shows
+(`BoardColumnTotals`). Choosing a column or opening a board asks for the list
+again beside the column, so the other chips follow while agents move tasks,
+with no timer. List and column requests share one numbering, and the list is
+numbered before the column it is asked with: a count from an answer that set
+out earlier never replaces one from an answer that set out later. A list that
+set out before a column answered 404, or the saved list shown when any list
+fails, never puts the board that went back into the picker or the saved list;
+a 404 before any list has shown leaves the saved list until one shows, and
+then takes the board out of it; a 404 that lands after the person chose
+another board leaves that choice and asks for nothing; and a sign-out forgets
+the totals and the boards that went, and a list that fails after it asks for
+no column. A 404 saves the list without the board under the cache epoch read
+before its request went out, so a sign-out's wipe while it forgets the
+board's columns keeps the last person's boards out of the cache. Offline, the
+chips show the saved list's counts beside the saved cards. A card shows its
 identifier, priority, first label, title and how many criteria, key files and
 security notes it has, and opens the read-only task.
 

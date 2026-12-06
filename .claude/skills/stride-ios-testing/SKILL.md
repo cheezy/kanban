@@ -142,12 +142,14 @@ the stories and measurements behind each line.
 - Give a routing test a fixture where only the named condition differs (W2809).
 - Hold only the first request in a race test, and print a time-limit line (W2811).
 - Give every logic-heavy added or changed unit test its own break-it record, review fixes included; say when a break also fails a sibling (W2801, W3012).
+- Write each record's failed tests out in full, every name with its `file:line`, never "(+N more)": D496's task review could not find the breaks that caught two changed tests, which were hidden in the cut-off part of two records (D496).
 - Write a race test per guard where only it fails; list each guard's races for `load` and `loadMore` (W2803, W2810).
 - Give a changed assertion a state that can fail it before its break-it (W2810).
 - When a task requires a UI test that fails without its fix, break it with the animations off and on (`TEST_RUNNER_STRIDE_AUDITS=1` keeps them), the one UI break-it the skip rule allows; a guard that fails only with them on launches with `launchSignedIn(keepingAnimations: true)`: D492's fold test passed 8 of 8 broken with them off, as every plain `mix ios.test` run has them, and failed 8 of 8 with them on (D492).
 - A fixture can pass for a reason other than the one its test names: the gate's here-document fixture hid its claim line in a quoted string, so the test passed with `strip_heredocs` removed until a bare line was added (W2971).
 - Assert what the model hands the view, never a call the test makes itself (W2810).
 - When a guard's break passes its test because the code below it already gives the same answer, remove the guard rather than write a test for a shortcut: `Hyphenation`'s locale check was redundant, since Core Foundation finds no break point in Japanese (W2972).
+- Before removing a guard whose break passed, tell a redundant guard from one a retry repairs: D496's filter that keeps a board a 404 took away out of a saved list passed its test broken, because the saved list chose that board again and a second 404 took it away; the test now counts the board's asks (one). A guard the code above already enforces goes: the prune of gone boards at a saved list only touched lists `request > shownListRequest` refuses. Also check a test's setup can reach the guard at all: a list beside the 404 pruned the entry before the sign-out the test was about, so it asks for the column alone (D496).
 - Prove a row is its control by the element's frame: with `SettingsSwitchRow`'s `.accessibilityRepresentation` removed, the drawn switch kept the row's identifier and label and the test still passed, until it asserted the switch spans the row (W2972).
 - Count asks in `answeringPath:` knowing it runs after `hold:` and the offline check (W2810).
 - Use an eager `VStack` for a list in a tab's scroll view; only the Now, Review and Boards card lists stay lazy (W2810).

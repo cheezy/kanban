@@ -162,7 +162,10 @@ public struct FixtureAPI: ClientTransport {
     /// two workspaces of their Organization, their personal workspace and one
     /// board shared from elsewhere, with a Backlog of five cards: one of each
     /// priority, one captured on a phone with no label and nothing filled in,
-    /// and a label of each colour family the design shows.
+    /// and a label of each colour family the design shows. Every column's
+    /// page holds those five, while the list counts Mobile's Backlog as 2 and
+    /// its Ready as 3, so a chip that shows its page's total (5) can be told
+    /// from one that shows the list's count (D496).
     public static var boardsAcrossWorkspaces: [String: Data] {
         get throws {
             let boards: [[String: Any]] = [

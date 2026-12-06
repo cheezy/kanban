@@ -9,14 +9,18 @@ struct BoardHeaderContent: Equatable, Sendable {
     let name: String
     let idleAgents: Int
     let isReadOnly: Bool
-    let counts: Components.Schemas.MeBoardCounts
+    /// Each column's count: the total its own page brought where one is
+    /// newer than the board list, else the list's count (D496).
+    let counts: [BoardColumn: Int]
 
-    init(_ board: Components.Schemas.MeBoard) {
+    init(_ board: Components.Schemas.MeBoard, totals: [BoardColumn: Int] = [:]) {
         boardID = board.id
         name = board.name
         idleAgents = board.idleAgents
         isReadOnly = board.access.value1 == .readOnly
-        counts = board.counts
+        counts = Dictionary(uniqueKeysWithValues: BoardColumn.allCases.map { column in
+            (column, totals[column] ?? column.count(in: board.counts))
+        })
     }
 
     /// The board's initials for its badge: the first letters of its first two
@@ -29,13 +33,16 @@ struct BoardHeaderContent: Equatable, Sendable {
 
     /// How many tasks a column holds; Done shows none on its chip.
     func count(of column: BoardColumn) -> Int? {
-        column == .done ? nil : column.count(in: counts)
+        column == .done ? nil : counts[column]
     }
+
+    /// How many tasks wait in Ready, for the header's status.
+    private var readyCount: Int { counts[.ready] ?? 0 }
 
     /// "1 agent idle · Ready is empty", or "· 3 tasks in Ready".
     func status(in locale: Locale) -> String {
         let idle = LocalizedStringResource.boardsIdleAgents(count: idleAgents).resolved(in: locale)
-        let ready: LocalizedStringResource = counts.ready > 0 ? .boardsReadyCount(count: counts.ready) : .boardsReadyEmpty
+        let ready: LocalizedStringResource = readyCount > 0 ? .boardsReadyCount(count: readyCount) : .boardsReadyEmpty
         return LocalizedStringResource.boardsStatus(idle: idle, ready: ready.resolved(in: locale)).resolved(in: locale)
     }
 

@@ -5,8 +5,10 @@ import XCTest
 /// of five cards.
 final class BoardsUITests: XCTestCase {
     /// The picker groups the boards by workspace, then Personal, then shared;
-    /// the chips show each column's count, Done says it is read-only, a card
-    /// opens its task, and the audit passes in both appearances. Each
+    /// the chips show each column's count, the chosen one its page's total
+    /// rather than the list's older count, and choosing another column has
+    /// the others follow the list again (D496); Done says it is read-only, a
+    /// card opens its task, and the audit passes in both appearances. Each
     /// appearance gets a fresh launch, so the audit never reads a screen
     /// still changing colour.
     @MainActor
@@ -20,15 +22,26 @@ final class BoardsUITests: XCTestCase {
 
             let chips = app.buttons.matching(identifier: "board-column")
             XCTAssertEqual(chips.count, 5)
-            XCTAssertEqual(chip(app, "Backlog").value as? String, "2")
+            // The list counts the Backlog as 2; its page's total is 5.
+            XCTAssertTrue(waitFor(chip(app, "Backlog"), value: "5"), "the Backlog chip does not show its page's total")
             XCTAssertEqual(chip(app, "Ready").value as? String, "3")
             XCTAssertTrue(chip(app, "Backlog").isSelected, "Backlog is not the chosen column")
             // The audit's larger text pushes the cards after the first off
             // the screen, and the lazy list lets go of them, as in
             // ShellUITests; the German test audits them at the largest size.
             try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut }
-            // Counted while scrolling: the iPhone Duo's outer display holds
-            // four at once (W2972).
+            // Choosing Ready shows its page's total there and in the status,
+            // and the list asked beside it puts the Backlog back to its count.
+            chip(app, "Ready").tap()
+            XCTAssertTrue(waitFor(chip(app, "Ready"), value: "5"), "the Ready chip does not show its page's total")
+            XCTAssertTrue(waitFor(chip(app, "Backlog"), value: "2"), "the Backlog chip did not follow the list")
+            XCTAssertTrue(
+                waitFor(app.buttons["board-picker"].firstMatch, value: "0 agents idle · 5 tasks in Ready"),
+                "the status does not count the Ready page's total"
+            )
+            // Ready's page holds the same five cards. Counted while
+            // scrolling: the iPhone Duo's outer display holds four at once
+            // (W2972).
             XCTAssertEqual(app.labels(scrollingThrough: app.buttons.matching(identifier: "board-card")).count, 5)
         }
     }
