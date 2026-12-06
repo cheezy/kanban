@@ -9,13 +9,11 @@ sections 15.2 and 15.3 of
 [the phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), and
 [iOS CI](ios-ci.md) describes the workflows that test the app.
 
-No build has been uploaded yet. The `signing` lane has run by hand and
-stored the distribution certificate and the three profiles in the match
-repository, so signing is set up; no `ios-v*` tag has been pushed, so the
-`beta` lane and the upload have never run.
+The first build, version 1.0.0 build 1, reached TestFlight on 2026-12-06
+from the tag `ios-v1.0.0-beta.1`, so both lanes, match and the upload have
+run.
 [What is not done yet](#what-is-not-done-yet) lists what a person still has
-to do before the first build, and
-[Release run history](#release-run-history) records every run.
+to do, and [Release run history](#release-run-history) records every run.
 
 ## What a release does
 
@@ -268,7 +266,7 @@ its page under Actions.
 | "Your certificate … is not valid", or "No code signing identity found" | The distribution certificate has expired (Apple's last a year), or the match repository holds none yet. | Run the workflow by hand to create or renew it, then push a new tag. |
 | match passes, and the build or the upload fails on the signature | The certificate was revoked at Apple before its end date. match checks only the date. | Untried: remove the certificate's files from the match repository, run the workflow by hand, then push a new tag. |
 | match stops with "Could not find App ID with bundle identifier" and lists the available apps | An App ID that the lane signs is not registered for the API key's team. match checks all three bundle ids before it creates anything, stops at the first missing one, and lists only the ids it found. The first manual run, on 2026-12-05, stopped on `com.stridelikeaboss.app.widgets`. | Register every missing App ID with its capabilities, as [Set up once](#set-up-once) says, then run the workflow by hand again. Nothing was created at Apple or in the match repository. |
-| match finds no profile, or the build fails on a profile or an entitlement | A profile is missing or expired, or an App ID lacks a capability the entitlements ask for. | Fix the App ID at Apple, run the workflow by hand, then push a new tag. |
+| match finds no profile, or the build fails on a profile or an entitlement | A profile is missing or expired, or an App ID lacks a capability the entitlements ask for. A profile holds the capabilities its App ID had when it was made, so "Provisioning profile … doesn't support the group.… App Group" means the App ID had no App Group then (run 47691183181). | Fix the App ID at Apple: each of the three needs App Groups with the app group assigned, as [Set up once](#set-up-once) says. Then delete the profiles made before the fix at developer.apple.com, so match makes them again, run the workflow by hand, and push a new tag. |
 | The upload is refused because the build number is in use | Two uploads used one number of one version: an upload from outside the workflow, or a run that asked for its number before Apple listed the upload of the run before it. | Run the job again: it asks for the number again. |
 | The upload is refused for a missing icon | `project.yml` no longer names the `AppIcon` set, or the set lost its 1024-pixel image. | Restore it, as [Set up once](#set-up-once) says. |
 | The run passes, and Apple's email reports a problem | App Store Connect found it while processing, such as an API whose reason the privacy manifest lacks. | Fix it and release again. |
@@ -388,22 +386,14 @@ still works.
 
 ## What is not done yet
 
-- No build has been uploaded, so the `beta` lane, the build number and the
-  upload are untried. The runner's own Ruby, the Bundler 4.1.0 that
-  `mobile/ios/Gemfile.lock` records, the six secrets, the API key, match's
-  store and the `signing` lane's read-back all worked in run 47575456656.
-  Read the first tagged run's log closely.
+- The first build has not yet been installed from TestFlight and signed in
+  on a device. Production lists the app in its app site association
+  (`STRIDE_IOS_TEAM_ID` and `STRIDE_IOS_BUNDLE_ID`,
+  [Universal links](universal-links.md)) and has the four `APNS_*` settings
+  ([Push notifications](push-notifications.md)), which sign-in on iOS 17.4
+  and later and pushes to a TestFlight build need.
 - Certificate SA8PCMJ593 and the profiles run 47572616721 made are to be
   revoked and deleted at Apple; that has not been confirmed here.
-- A TestFlight build is useless until production is ready for it. Sign-in
-  on iOS 17.4 and later needs production's app site association to list the
-  app, which takes `STRIDE_IOS_TEAM_ID` and `STRIDE_IOS_BUNDLE_ID`
-  ([Universal links](universal-links.md)). TestFlight builds use Apple's
-  production push service, which takes the four `APNS_*` settings
-  ([Push notifications](push-notifications.md)).
-- Before the first tag: the app record in App Store Connect, its App
-  Privacy answers and the internal testers, then the whole scheme with its
-  audits, as [Cut a release](#cut-a-release) says.
 - External testers, Apple's beta review and the App Store submission stay
   manual, in App Store Connect.
 
@@ -431,3 +421,21 @@ Record each run here, with its run id, what failed and what was changed.
   profiles for `com.stridelikeaboss.app`, `.widgets` and
   `.notification-service`, stored them in the match repository, and the
   lane's read-back found all of them. Nothing was changed.
+- **2026-12-06, run 47691183181, tag `ios-v1.0.0-beta.1`, at 52c9c762:
+  failed.** The first run of the `beta` lane. The App Store Connect key, the
+  app's record (version 1.0.0, no build yet) and match's read-only fetch all
+  worked. The archive failed on `StrideWidgets`: its profile, "match AppStore
+  com.stridelikeaboss.app.widgets", does not support the
+  `group.com.stridelikeaboss.app` App Group, because the widgets App ID had
+  no App Group when match made the profile. Nothing was uploaded. The App
+  IDs were changed at Apple, the old profiles deleted, and manual run
+  47692822928 made three new ones, but attempt 2 of the same run failed on
+  the same error with the new widgets profile (3a50bd8f), so the widgets
+  App ID still had no `group.com.stridelikeaboss.app` when it was made.
+  Apple's App Group assignment is saved inside its Configure dialog, and
+  only that change marked the widgets profile Invalid. That profile was
+  deleted and manual run 47694546444 made a new one (def56ce6).
+- **2026-12-06, run 47691183181 attempt 3, tag `ios-v1.0.0-beta.1`, at
+  52c9c762: passed.** The first build reached App Store Connect: version
+  1.0.0, build 1. The archive, the export of the signed ipa and the upload
+  all worked.
