@@ -7,7 +7,7 @@ import StrideKit
 /// two quieter states, which the fixtures never reach: every column empty
 /// (`FixtureAPI.emptyBoardColumn`), or the first board's columns answered 404,
 /// as when the person's access is removed while they look at it.
-nonisolated enum StubBoards: String {
+nonisolated enum StubBoards: String, CaseIterable {
     case empty
     case gone
 

@@ -5,7 +5,8 @@ import XCTest
 /// them from the agents and goal fixtures; a phone runs none of these.
 final class StatusColumnsUITests: XCTestCase {
     override func setUp() async throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "only an iPad shows the status columns")
+        let isPad = await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad }
+        try XCTSkipUnless(isPad, "only an iPad shows the status columns")
     }
 
     /// The detail waits with its empty line until a goal is picked, then
@@ -13,10 +14,7 @@ final class StatusColumnsUITests: XCTestCase {
     /// a fresh launch.
     @MainActor
     func testAGoalOpensBesideTheList() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = launchSignedIn()
             let tab = app.tabControl("Agents")
             XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Agents row")
@@ -34,25 +32,69 @@ final class StatusColumnsUITests: XCTestCase {
         }
     }
 
-    /// A task on the goal opens as a sheet over the columns, and Close
-    /// leaves the goal and the list as they were.
+    /// At the largest text in German the goal beside the list reads in
+    /// German, the list stays beside it and the audit passes at the top and
+    /// at the end, as `GoalUITests` audits the goal alone, without the
+    /// default-text excuse for the sidebar's Settings row: there is no
+    /// larger text to push it out with (W3029).
+    @MainActor
+    func testAGoalBesideTheListReadsInGermanAtTheLargestText() throws {
+        let app = openGoal(locale: "de", textSize: Self.largestText)
+
+        XCTAssertEqual(app.staticTexts["goal-part-of"].label, "Teil von 1.0 launch")
+        try app.auditAccessibility { $0.isKnownOnAgentsTab }
+
+        let archived = app.staticTexts["goal-archived"]
+        let goal = app.scrollViews.containing(.staticText, identifier: "goal-title").firstMatch
+        let part = app.scroll(archived, intoAuditedPartOf: goal)
+        XCTAssertTrue(part.contains(archived.frame), "the archived line \(archived.frame) is not wholly in the goal's part \(part)")
+        XCTAssertEqual(archived.label, "2 archiviert")
+        XCTAssertTrue(app.anyElement("agent-row").exists, "the list went at the goal's end")
+        try app.auditAccessibility(skipping: [.dynamicType, .textClipped]) { $0.isKnownOnAgentsTab }
+    }
+
+    /// A task on the goal opens as a sheet over the columns, audited in
+    /// both appearances, each on a fresh launch, and Close leaves the goal
+    /// and the list as they were.
     @MainActor
     func testATaskOpensAsASheetOverTheGoal() throws {
-        let app = openGoal()
+        var app = XCUIApplication()
+        try forEachAppearance {
+            app = openGoal()
+            openTaskSheet(app)
+            try app.auditAccessibility { $0.isBehindFormSheet || self.ignoringKnownIssues($0) }
+        }
 
-        let task = app.buttons.matching(NSPredicate(format: "identifier == 'goal-task' AND label BEGINSWITH %@", "D640")).firstMatch
-        app.scroll(untilHittable: task)
-        task.tap()
         let close = app.buttons["task-sheet-close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 15), "the task is not a sheet with Close")
-        XCTAssertTrue(app.staticTexts["task-name"].waitForExistence(timeout: 15), "the sheet shows no task")
-        XCTAssertTrue(app.staticTexts["goal-title"].exists, "the goal went from under the sheet")
-        try app.auditAccessibility { $0.isBehindFormSheet || self.ignoringKnownIssues($0) }
-
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), "Close did not close the task")
         XCTAssertTrue(app.staticTexts["goal-title"].isHittable, "the goal did not stay after Close")
         XCTAssertTrue(app.anyElement("agent-row").exists, "the list went after Close")
+    }
+
+    /// At the largest text in German the task sheet over the goal reads in
+    /// German, with Close under its title as `TaskSheetView` stacks them at
+    /// the accessibility sizes, and the audit passes at the top and at each
+    /// third of the sheet down to the last comment, without the default-text
+    /// excuse for the sidebar's Settings row. Text partly past the sheet's
+    /// edge is excused at each stop (`isKnownOnTaskSheet`), since every part
+    /// is audited once wholly inside the sheet (W3029).
+    @MainActor
+    func testATaskSheetOverTheGoalReadsInGermanAtTheLargestText() throws {
+        let app = openGoal(locale: "de", textSize: Self.largestText)
+        openTaskSheet(app)
+
+        let title = app.staticTexts["sheet-title"]
+        let close = app.buttons["task-sheet-close"]
+        XCTAssertEqual(title.label, "Aufgabe")
+        XCTAssertEqual(close.label, "Schließen")
+        XCTAssertGreaterThanOrEqual(close.frame.minY, title.frame.maxY, "Close \(close.frame) is not under the title \(title.frame)")
+        try app.auditAccessibility { $0.isKnownOnTaskSheet }
+
+        let comments = app.descendants(matching: .any).matching(identifier: "task-comment")
+        XCTAssertGreaterThan(comments.count, 0, "the task shows no comments")
+        let last = comments.element(boundBy: max(comments.count - 1, 0))
+        try app.auditScrolling(downTo: last, inScrollViewTitled: "task-name") { $0.isKnownOnTaskSheet }
     }
 
     /// Turning the iPad keeps the goal in the detail: lying down shows the
@@ -92,12 +134,8 @@ final class StatusColumnsUITests: XCTestCase {
     func testATaskSheetSurvivesTheTabBar() {
         standUpright()
         let app = openGoal(arguments: ["-StrideStubNarrowLyingDown"])
-
-        let task = app.buttons.matching(NSPredicate(format: "identifier == 'goal-task' AND label BEGINSWITH %@", "D640")).firstMatch
-        app.scroll(untilHittable: task)
-        task.tap()
+        openTaskSheet(app)
         let close = app.buttons["task-sheet-close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 15), "the task is not a sheet with Close")
 
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "the narrow width shows no tab bar")
@@ -111,13 +149,27 @@ final class StatusColumnsUITests: XCTestCase {
 
     // MARK: Helpers
 
-    /// Opens the stub's goal G88 in the detail, signed in, and waits for it
-    /// and for the list beside it.
+    /// Opens the stub's goal G88 in the detail, signed in, in `locale` at
+    /// `textSize`, and waits for it and for the list beside it.
     @MainActor
-    private func openGoal(arguments: [String] = []) -> XCUIApplication {
-        let app = openGoal("open", arguments: arguments)
+    private func openGoal(locale: String = "en", textSize: String? = nil, arguments: [String] = []) -> XCUIApplication {
+        let app = openGoal("open", locale: locale, textSize: textSize, arguments: arguments)
         XCTAssertTrue(app.anyElement("agent-row").waitForExistence(timeout: 15), "the list did not show beside the goal")
         return app
+    }
+
+    /// Opens D640 on the goal beside the list as a sheet, and waits until
+    /// the sheet shows the task and its Close can be hit.
+    @MainActor
+    private func openTaskSheet(_ app: XCUIApplication) {
+        let task = app.buttons.matching(NSPredicate(format: "identifier == 'goal-task' AND label BEGINSWITH %@", "D640")).firstMatch
+        app.scroll(untilHittable: task)
+        task.tap()
+        let close = app.buttons["task-sheet-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 15), "the task is not a sheet with Close")
+        XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 10), "the sheet's Close cannot be hit")
+        XCTAssertTrue(app.staticTexts["task-name"].waitForExistence(timeout: 15), "the sheet shows no task")
+        XCTAssertTrue(app.staticTexts["goal-title"].exists, "the goal went from under the sheet")
     }
 
     /// The sidebar rows, the switch's counts, the content under the bars and
@@ -126,8 +178,8 @@ final class StatusColumnsUITests: XCTestCase {
     /// sidebar's Settings row, which the audit's larger text pushes out of
     /// its lazy list: `testAGoalOpensBesideTheList` failed its Dynamic Type
     /// check once on the iOS 27.2 iPad (A16), 2026-12-04, after passing
-    /// there earlier the same day (W2819). Both audits here run at the
-    /// default text.
+    /// there earlier the same day (W2819). The two audits that pass this
+    /// helper run at the default text.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isKnownOnAgentsTab || issue.isOnSidebarSettingsPushedOut

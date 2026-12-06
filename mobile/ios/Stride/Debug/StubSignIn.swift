@@ -3,7 +3,7 @@ import Foundation
 import StrideKit
 
 /// How a debug build started with `-StrideStubSignIn` answers a sign-in.
-enum StubSignIn: String {
+enum StubSignIn: String, CaseIterable {
     /// The web allows the device, and the plan includes the app.
     case allow
     /// The person presses Cancel.

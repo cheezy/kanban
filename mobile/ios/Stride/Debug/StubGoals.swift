@@ -7,7 +7,7 @@ import StrideKit
 /// across two boards, one with a failed hook and one outside every target,
 /// and one done. `-StrideStubGoals empty` makes every filter match nothing,
 /// for the empty state.
-nonisolated enum StubGoals: String {
+nonisolated enum StubGoals: String, CaseIterable {
     case empty
 
     static let argument = "-StrideStubGoals"

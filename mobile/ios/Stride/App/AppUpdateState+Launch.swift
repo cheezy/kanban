@@ -3,8 +3,9 @@ import StrideKit
 
 extension AppUpdateState {
     /// Starts a debug build on the Update required screen, so the screen can be
-    /// seen and tested without a server that refuses this version.
-    static let updateRequiredArgument = "-StrideUpdateRequired"
+    /// seen and tested without a server that refuses this version. A plain
+    /// string, so `AuditCoverageTests` reads it outside the main actor.
+    nonisolated static let updateRequiredArgument = "-StrideUpdateRequired"
 
     static func atLaunch(
         arguments: [String] = ProcessInfo.processInfo.arguments

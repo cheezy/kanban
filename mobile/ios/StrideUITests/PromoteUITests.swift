@@ -11,10 +11,11 @@ final class PromoteUITests: XCTestCase {
     /// counts all five.
     @MainActor
     func testMovesTwoTasksToReady() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        // The first appearance picks every card; the second, the current
+        // one, moves two.
+        var isFirstAppearance = true
+        try forEachAppearance {
+            defer { isFirstAppearance = false }
             let app = openBoards()
 
             XCTAssertTrue(app.staticTexts["board-promote-heading"].exists, "no heading over the Backlog")
@@ -34,7 +35,7 @@ final class PromoteUITests: XCTestCase {
             XCTAssertEqual(move.label, "Move 2 to Ready")
             XCTAssertTrue(move.isEnabled, "Move cannot be tapped")
             try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut }
-            guard next == appearance else {
+            if isFirstAppearance {
                 // Every card, the last ones scrolled to past the bar, and
                 // clear of it: one under the bar is still hittable (W2972).
                 let bar = app.descendants(matching: .any)["board-promote-bar"].firstMatch
@@ -45,22 +46,21 @@ final class PromoteUITests: XCTestCase {
                     XCTAssertTrue(pick.wait(for: \.isSelected, toEqual: true, timeout: 5), "\(identifier) is not picked")
                 }
                 XCTAssertTrue(move.wait(for: \.label, toEqual: "Move 5 to Ready", timeout: 5), "not every card is picked")
-                continue
+            } else {
+                let review = app.switches["board-promote-review"]
+                XCTAssertEqual(review.value as? String, "0")
+                // The switch's own thumb, at the row's trailing end.
+                review.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+                let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: review)
+                XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 5), .completed, "the switch did not turn on")
+
+                move.tap()
+                let notice = app.staticTexts["board-promote-notice"]
+                XCTAssertTrue(notice.waitForExistence(timeout: 10), "no notice after Move")
+                XCTAssertEqual(notice.label, "Moved 1 task to Ready. 1 was already in Ready.")
+                XCTAssertTrue(move.waitForNonExistence(timeout: 5), "the bar stayed after the move")
+                XCTAssertFalse(picks.element(boundBy: 0).isSelected, "a moved card stayed picked")
             }
-
-            let review = app.switches["board-promote-review"]
-            XCTAssertEqual(review.value as? String, "0")
-            // The switch's own thumb, at the row's trailing end.
-            review.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-            let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: review)
-            XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 5), .completed, "the switch did not turn on")
-
-            move.tap()
-            let notice = app.staticTexts["board-promote-notice"]
-            XCTAssertTrue(notice.waitForExistence(timeout: 10), "no notice after Move")
-            XCTAssertEqual(notice.label, "Moved 1 task to Ready. 1 was already in Ready.")
-            XCTAssertTrue(move.waitForNonExistence(timeout: 5), "the bar stayed after the move")
-            XCTAssertFalse(picks.element(boundBy: 0).isSelected, "a moved card stayed picked")
         }
     }
 

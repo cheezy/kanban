@@ -431,6 +431,49 @@ struct SnapshotTests {
         #expect(spanishHeight < 100, "the Spanish bar is \(spanishHeight) points tall at \(width) points wide: it stacked")
     }
 
+    /// At the largest text in German the bar at the end of the diff stacks
+    /// its three buttons, with the diff's 16-point margins, in an iPad's
+    /// narrowest window and in a phone's, and stays inside the window.
+    /// Whether each word fits its button is measured, not read
+    /// from the drawing: `DiffBarLayoutTests.wordsFitStackedAtTheLargestText`
+    /// lays out every word of the three buttons, chevrons included, in the
+    /// narrowest window (W3029). The English bar drawn beside it shows the
+    /// German words reached the drawing: the two draw different ink.
+    @Test("the file bar stacks in German at the largest text", arguments: [320, 390])
+    func fileBarStacksInGermanAtTheLargestText(width: Int) throws {
+        let bar = DiffBottomBar(canPage: true, inline: true, back: {}, previous: {}, next: {})
+            .padding(.horizontal, 16)
+        let german = try Drawing(
+            of: bar.environment(\.locale, Locale(identifier: "de")),
+            textSize: .accessibilityExtraExtraExtraLarge,
+            width: width,
+            height: 1200
+        )
+        let english = try Drawing(
+            of: bar.environment(\.locale, Locale(identifier: "en")),
+            textSize: .accessibilityExtraExtraExtraLarge,
+            width: width,
+            height: 1200
+        )
+        let atDefault = try Drawing(
+            of: DiffBottomBar(canPage: true, inline: true, back: {}, previous: {}, next: {}).padding(.horizontal, 16),
+            width: width,
+            height: 1200
+        )
+        try #require(german.firstDrawnRow >= 0 && atDefault.firstDrawnRow >= 0)
+
+        let germanHeight = german.lastDrawnRow - german.firstDrawnRow
+        let defaultHeight = atDefault.lastDrawnRow - atDefault.firstDrawnRow
+        // Three buttons and two 8-point gaps at the default text already;
+        // the largest text makes each button taller still.
+        #expect(defaultHeight >= 3 * 44 + 2 * 8 - 2, "the default bar is \(defaultHeight) points tall: it did not stack")
+        #expect(germanHeight > defaultHeight * 2, "the German bar is \(germanHeight) points tall against \(defaultHeight)")
+        #expect(german.lastDrawnRow < 1190, "the German bar ran to the window's end, \(german.lastDrawnRow)")
+        let germanInk = german.count(where: Self.isInk, in: 0..<german.height, columns: 0..<german.width)
+        let englishInk = english.count(where: Self.isInk, in: 0..<english.height, columns: 0..<english.width)
+        #expect(germanInk != englishInk, "the German bar draws the English bar's ink, \(germanInk) pixels")
+    }
+
     /// Orange or orange ink, which only a switch's track or a mode's check
     /// draws in the Settings rows below.
     private static func isWarm(_ pixel: [UInt8]) -> Bool {

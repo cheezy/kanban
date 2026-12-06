@@ -28,8 +28,8 @@ extension View {
 /// Sets `lyingDownClass` as the width's size class while the view is wider
 /// than tall.
 struct StubNarrowLyingDown: ViewModifier {
-    static let argument = "-StrideStubNarrowLyingDown"
-    static let wideArgument = "-StrideStubWideLyingDown"
+    nonisolated static let argument = "-StrideStubNarrowLyingDown"
+    nonisolated static let wideArgument = "-StrideStubWideLyingDown"
 
     /// The size class the launch arguments ask for while lying down.
     static var lyingDownClass: UserInterfaceSizeClass? {

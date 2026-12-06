@@ -140,6 +140,9 @@ targets:
     platform: iOS
     sources:
       - path: StrideTests
+      # The UI test each screen and stub state is audited by, which
+      # AuditCoverageTests checks against the app's own cases (W3029).
+      - path: StrideUITests/AuditCoverage
       # The text the string catalog must hold.
       - path: ../shared/strings
         type: folder

@@ -11,7 +11,7 @@ import StrideKit
 /// (`FixtureAPI.goalWithNoTasks`), `gone` answers 404 to every request for
 /// the goal, and `rug` shows the goal first and answers 404 after it, as when
 /// the goal is archived while its screen is open.
-nonisolated enum StubGoal: String {
+nonisolated enum StubGoal: String, CaseIterable {
     case open
     case empty
     case gone

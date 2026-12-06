@@ -5,7 +5,7 @@ import StrideKit
 /// How a debug build answers Face ID, chosen with `-StrideStubApproval`
 /// followed by `match`, `nomatch` or `passcode`. A build that signs in through the stub
 /// matches unless told otherwise.
-enum StubApprovalSigning: String, ApprovalSigning {
+enum StubApprovalSigning: String, CaseIterable, ApprovalSigning {
     /// The face matches: the challenge is fetched and signed with an example
     /// signature the fixtures accept.
     case match

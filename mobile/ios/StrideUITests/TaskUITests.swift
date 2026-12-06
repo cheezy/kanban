@@ -8,10 +8,7 @@ final class TaskUITests: XCTestCase {
     /// launch, so the audit never reads a screen still changing colour.
     @MainActor
     func testShowsTheSpecOfAnArchivedTask() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openTask("archived")
 
             XCTAssertEqual(app.staticTexts["task-name"].label, "Add the member table")
@@ -32,14 +29,26 @@ final class TaskUITests: XCTestCase {
         }
     }
 
+    /// A task opened at its top, as a card's tap opens it, shows neither the
+    /// decided nor the archived notice, audited in both appearances: the one
+    /// state of `-StrideStubOpenTask` no other test opened (W3029).
+    @MainActor
+    func testOpensAtItsTopInBothAppearances() throws {
+        try forEachAppearance {
+            let app = openTask("top")
+
+            XCTAssertTrue(app.staticTexts["task-description-text"].waitForExistence(timeout: 10), "no description")
+            XCTAssertFalse(app.descendants(matching: .any)["task-decided"].firstMatch.exists, "a decided notice")
+            XCTAssertFalse(app.descendants(matching: .any)["task-archived"].firstMatch.exists, "an archived notice")
+            try app.auditAccessibility(ignoringKnownIssues)
+        }
+    }
+
     /// A review push whose review was decided opens the task saying so above
     /// its spec, audited in both appearances.
     @MainActor
     func testADecidedReviewsTaskSaysSo() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openTask("decided")
 
             let notice = app.descendants(matching: .any)["task-decided"].firstMatch
@@ -55,10 +64,7 @@ final class TaskUITests: XCTestCase {
     /// passes in both appearances.
     @MainActor
     func testABareTaskShowsItsEmptyLines() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openTask("bare")
 
             let description = app.staticTexts["task-description-text"]

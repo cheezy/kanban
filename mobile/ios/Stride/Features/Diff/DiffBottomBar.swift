@@ -22,24 +22,15 @@ struct DiffBottomBar: View {
         let stacks = DiffBarLayout(width: width, inline: inline) == .stacked
         let layout = stacks ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Button(action: back) { Text(.diffBackToVerdicts) }
-                .buttonStyle(.stride)
+            DiffBackButton(title: Text(.diffBackToVerdicts), action: back)
                 .accessibilityIdentifier("diff-back")
-            Button(action: previous) { previousLabel(worded: stacks) }
-                .buttonStyle(.stride)
+            DiffPreviousButton(title: Text(.diffPreviousFile), worded: stacks, action: previous)
                 .frame(width: stacks ? nil : Self.tapTarget)
                 .disabled(!canPage)
                 .accessibilityIdentifier("diff-previous")
-            Button(action: next) {
-                HStack(spacing: 6) {
-                    Text(.diffNextFile)
-                    Image(systemName: "chevron.right")
-                        .accessibilityHidden(true)
-                }
-            }
-            .buttonStyle(.stridePrimary)
-            .disabled(!canPage)
-            .accessibilityIdentifier("diff-next")
+            DiffNextButton(title: Text(.diffNextFile), action: next)
+                .disabled(!canPage)
+                .accessibilityIdentifier("diff-next")
         }
         .modifier(PinnedBar(isPinned: !inline))
         // Zero minimums, so the width measured is the room offered, never
@@ -52,17 +43,5 @@ struct DiffBottomBar: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("diff-bottom-bar")
-    }
-
-    /// Previous file's arrow, with its words beside it when `worded`. The
-    /// words stay the button's name either way.
-    @ViewBuilder
-    private func previousLabel(worded: Bool) -> some View {
-        let label = Label { Text(.diffPreviousFile) } icon: { Image(systemName: "chevron.left") }
-        if worded {
-            label.labelStyle(.titleAndIcon)
-        } else {
-            label.labelStyle(.iconOnly)
-        }
     }
 }

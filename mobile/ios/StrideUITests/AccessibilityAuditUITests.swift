@@ -2,17 +2,19 @@ import XCTest
 
 /// The accessibility and localisation pass over the screens and states no
 /// other suite audits (W2819). Every other screen is audited by its own
-/// suite, most in both appearances and in German at the largest text; Sign
-/// in, Update required, New task and the Now tab's reply and View attempt
-/// sheets are audited only in the appearance the device is in, since
-/// `SignInUITests`, `UpdateRequiredUITests`, `CaptureUITests`, `NowUITests`
-/// and this suite's sheet tests never set it. This one
-/// adds the time zone list and the sign-out question, and, in German at the
-/// largest text, where labels run longest, the reply and View attempt
-/// sheets, the read-only task archived, decided, bare and gone, the Goal
-/// screen empty and gone, and the New task sheet offline and refused. Each
-/// German state has its own test, started through the stub sign-in; the
-/// first test holds the two Settings screens in both appearances.
+/// suite, in both appearances and in German at the largest text. This one
+/// adds the time zone list and the sign-out question, the Now tab's reply
+/// and View attempt sheets, and Sign in, kept out of `SignInUITests`
+/// because the gate's pin refuses a skip in a gate suite's file, in both
+/// appearances (W3029), and, in German at
+/// the largest text, where labels run longest, those two sheets, the
+/// read-only task archived, decided, bare and gone, the Goal screen empty
+/// and gone, and the New task sheet offline and refused. Each German state
+/// has its own test, started through the stub sign-in; the first test holds
+/// the two Settings screens in both appearances. `AuditedScreen` names the
+/// test that audits each screen and stub state, `AuditCoverageTests` fails
+/// when one has none, and `testEveryAuditedTestExists` here fails when a
+/// test it names is gone (W3029).
 final class AccessibilityAuditUITests: XCTestCase {
     // MARK: Settings
 
@@ -20,14 +22,11 @@ final class AccessibilityAuditUITests: XCTestCase {
     /// appearances, each on a fresh launch so the audit never reads a
     /// screen still changing colour (W2796). The test has the name W2819's
     /// testing strategy gives it: with these two, each screen the app shows
-    /// has an audit in one suite or another, in both appearances apart
-    /// from the five screens the suite's own comment names.
+    /// has an audit in one suite or another, in both appearances, as
+    /// `AuditedScreen.audits` lists (W3029).
     @MainActor
     func testEveryScreenPassesTheAudit() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = launchIntoSettings()
 
             openZoneList(app)
@@ -156,7 +155,51 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["sheet-title"].waitForNonExistence(timeout: 10), "Settings stayed after Sign out")
     }
 
+    // MARK: Sign in
+
+    /// Sign in, launched fresh in each appearance, passes the audit, as
+    /// every other screen does. It is here rather than in `SignInUITests`,
+    /// which holds a gate test: `repository_layout_test.exs` refuses a skip
+    /// anywhere in a gate suite's file (W3029).
+    @MainActor
+    func testSignInPassesTheAuditInBothAppearances() throws {
+        try XCTSkipUnless(XCUIApplication.runsAudits, "it only audits, and this run leaves the audits off")
+        try forEachAppearance {
+            let app = launchAtSignIn(stub: "allow")
+            XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 30), "no Sign in screen")
+            try app.auditAccessibility()
+        }
+    }
+
     // MARK: Now
+
+    /// A Now card's reply sheet, opened on a fresh launch in each
+    /// appearance, passes the audit before its field is tapped (W3029).
+    @MainActor
+    func testTheReplySheetPassesTheAuditInBothAppearances() throws {
+        try XCTSkipUnless(XCUIApplication.runsAudits, "it only audits, and this run leaves the audits off")
+        try forEachAppearance {
+            let app = launchSignedIn()
+            openNowSheet(app, from: "Reply", titled: "Reply", closedBy: "Cancel")
+            XCTAssertTrue(app.textViews["reply-text"].waitForExistence(timeout: 10), "no reply field")
+            // The same excuse as NowUITests' reply test at the default text.
+            try app.auditAccessibility { $0.isBehindFormSheet }
+        }
+    }
+
+    /// A Now card's View attempt sheet, opened on a fresh launch in each
+    /// appearance, passes the audit (W3029).
+    @MainActor
+    func testTheLastAttemptPassesTheAuditInBothAppearances() throws {
+        try XCTSkipUnless(XCUIApplication.runsAudits, "it only audits, and this run leaves the audits off")
+        try forEachAppearance {
+            let app = launchSignedIn()
+            openNowSheet(app, from: "View attempt", titled: "Last after_goal attempt", closedBy: "Close")
+            let rows = app.descendants(matching: .any).matching(identifier: "attempt-row")
+            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "no exit code")
+            try app.auditAccessibility { $0.isKnownOnAttemptSheet }
+        }
+    }
 
     /// In German at the largest text the reply sheet reads in German, the
     /// field's drawn label stays a text VoiceOver reads, and the audit
@@ -389,6 +432,24 @@ final class AccessibilityAuditUITests: XCTestCase {
         try app.auditAccessibility(skipping: .dynamicType) { $0.isKnownOnSheet }
     }
 
+    // MARK: Coverage
+
+    /// Every test `AuditedScreen` names is a test of the suite it names, so
+    /// `AuditCoverageTests` cannot be met by a name alone: a test renamed or
+    /// removed fails here with its name (W3029). It launches nothing.
+    @MainActor
+    func testEveryAuditedTestExists() {
+        for test in AuditedScreen.namedTests.sorted(by: { $0.description < $1.description }) {
+            // Every wrong name is reported in one run, not only the first.
+            guard let suite = NSClassFromString("StrideUITests.\(test.suite)") as? XCTestCase.Type else {
+                XCTFail("\(test.suite) is not a UI test suite")
+                continue
+            }
+            let names = suite.defaultTestSuite.tests.map(\.name)
+            XCTAssertTrue(names.contains { $0.hasSuffix(" \(test.method)]") }, "\(test) is not a test")
+        }
+    }
+
     // MARK: Helpers
 
     /// Opens the time zone list from the Settings sheet's zone row, and
@@ -405,9 +466,9 @@ final class AccessibilityAuditUITests: XCTestCase {
         XCTAssertTrue(app.textFields["zone-search"].wait(for: \.isHittable, toEqual: true, timeout: 10), "the zone list did not settle")
     }
 
-    /// Opens a Now card's sheet from the card's `button`, in German at the
-    /// largest text, where the card can lie screens down the lazy list, and
-    /// waits until the sheet's `close` button can be tapped.
+    /// Opens a Now card's sheet from the card's `button`, scrolling to the
+    /// card first, since at the largest text it can lie screens down the lazy
+    /// list, and waits until the sheet's `close` button can be tapped.
     @MainActor
     private func openNowSheet(_ app: XCUIApplication, from button: String, titled title: String, closedBy close: String) {
         XCTAssertTrue(app.staticTexts["tab-title"].waitForExistence(timeout: 30), "Now did not show")

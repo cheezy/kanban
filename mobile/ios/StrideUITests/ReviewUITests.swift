@@ -11,11 +11,8 @@ final class ReviewUITests: XCTestCase {
         // order, audited in both appearances. Each appearance gets a fresh
         // launch, so the audit never reads a screen still changing colour,
         // as the bar's title once read "nearly passed" mid-change (W2796).
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         var app = XCUIApplication()
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             app = launchIntoReview()
             let passed = app.staticTexts["review-passed"]
             XCTAssertTrue(passed.waitForExistence(timeout: 10), "no verdict count")
@@ -95,6 +92,7 @@ final class ReviewUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["review-approve-problem"].firstMatch.exists, "a closed prompt showed a problem")
         XCTAssertTrue(app.staticTexts["review-title"].exists, "the review closed")
         XCTAssertTrue(approve.isEnabled, "Approve is off after a closed prompt")
+        try app.auditAccessibility(ignoringKnownContrast)
     }
 
     /// An approval that cannot be made says why above the buttons, leaves
@@ -126,10 +124,7 @@ final class ReviewUITests: XCTestCase {
     /// on a fresh launch (W2969).
     @MainActor
     func testAPlanThatLapsedOffersThePlans() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = launchIntoReview(arguments: ["-StrideStubPlanRequired"])
 
             let approve = app.buttons["review-approve"].firstMatch
@@ -167,6 +162,7 @@ final class ReviewUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["review-plans"].firstMatch.exists, "a 403 that is not plan_required offered the plans")
         XCTAssertFalse(app.descendants(matching: .any)["review-approved-toast"].firstMatch.exists, "the review was approved")
         XCTAssertTrue(approve.isEnabled, "Approve is off after Not allowed")
+        try app.auditAccessibility(ignoringKnownContrast)
     }
 
     /// A 404 to the approval shows the review as gone from the person's
@@ -183,6 +179,7 @@ final class ReviewUITests: XCTestCase {
 
         let unavailable = app.descendants(matching: .any)["review-unavailable"].firstMatch
         XCTAssertTrue(unavailable.waitForExistence(timeout: 10), "the review was not shown as gone")
+        try app.auditAccessibility(ignoringKnownContrast)
     }
 
     /// In German at the largest text, the plan notice's title and its link

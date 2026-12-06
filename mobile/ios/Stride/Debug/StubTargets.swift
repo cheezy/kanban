@@ -9,7 +9,7 @@ import StrideKit
 /// not open, which the fixture's list never has; `archived` answers it with
 /// that target archived (`FixtureAPI.targetsWithOneArchived`), so its row
 /// shows the Archived pill.
-nonisolated enum StubTargets: String {
+nonisolated enum StubTargets: String, CaseIterable {
     case closed
     case archived
 

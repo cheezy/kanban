@@ -11,10 +11,7 @@ final class GoalsUITests: XCTestCase {
     /// screen still changing colour.
     @MainActor
     func testShowsTheFiltersAndTheOpenGoals() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openGoals()
 
             XCTAssertTrue(filter(app, "Open").isSelected, "Open is not the chosen filter")
@@ -152,6 +149,6 @@ final class GoalsUITests: XCTestCase {
     /// under the bars, as the other screens' tests ignore them.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSegmentCount || issue.isOnSidebarRow
+        issue.isKnownOnGoalsList
     }
 }

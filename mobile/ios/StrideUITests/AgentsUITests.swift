@@ -9,10 +9,7 @@ final class AgentsUITests: XCTestCase {
     /// never reads a screen still changing colour.
     @MainActor
     func testShowsEachAgentWithItsPillAndTheOpenGoal() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openAgents()
 
             XCTAssertEqual(app.staticTexts["tab-title"].label, "Agents")
@@ -72,11 +69,8 @@ final class AgentsUITests: XCTestCase {
     /// opens the viewed one.
     @MainActor
     func testTargetsShowEachTargetAndEachOneOpens() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         var app = XCUIApplication()
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             app = openTargets()
 
             // The label style sets the heading in capitals.
@@ -159,10 +153,7 @@ final class AgentsUITests: XCTestCase {
     /// fresh launch.
     @MainActor
     func testAnArchivedTargetsRowReadsArchived() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openTargets(arguments: ["-StrideStubTargets", "archived"])
 
             let rows = app.buttons.matching(identifier: "targets-row-opens")

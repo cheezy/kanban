@@ -35,10 +35,7 @@ final class DiffUITests: XCTestCase {
     func testShowsTheHeaderAndAuditsBothAppearances() throws {
         // A fresh launch for each appearance, so the audit never reads a
         // screen still changing colour (W2796).
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openFile()
 
             XCTAssertEqual(app.staticTexts["diff-position"].label, "1 of 3")
@@ -248,8 +245,7 @@ final class DiffUITests: XCTestCase {
     /// whose contrast the audit misjudges.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isUnderBarsContrast || issue.isOnSidebarRow || issue.isFileNameTitle || issue.isOnFlaggedPill
-            || issue.isOnDiffLineOnIPad || issue.isOnDiffCountsOnIPad || issue.isOnReviewContrastMisjudgedOnIOS26
+        issue.isKnownOnFileScreen
     }
 
     /// Opens the flagged file on its own screen. An iPad shows a review's

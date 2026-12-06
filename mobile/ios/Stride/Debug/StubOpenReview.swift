@@ -6,7 +6,7 @@
 /// first review, 4812, which a phone pushes over the queue and an iPad shows
 /// in the workspace beside it; `changes` also opens its Request changes sheet
 /// once the review has loaded.
-enum StubOpenReview: String {
+enum StubOpenReview: String, CaseIterable {
     case review
     case changes
 

@@ -9,7 +9,7 @@ import StrideKit
 /// answered, so the other UI tests never meet it. The stub's settings hold
 /// no time zone, so the prompt shows the device's, which a test sets with
 /// `TZ`.
-nonisolated enum StubNotify: String {
+nonisolated enum StubNotify: String, CaseIterable {
     case grant
     case deny
     case fail

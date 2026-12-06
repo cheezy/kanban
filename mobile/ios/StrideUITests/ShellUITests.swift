@@ -6,15 +6,13 @@ final class ShellUITests: XCTestCase {
 
     @MainActor
     func testEachTabOpensWithVoiceOverLabels() throws {
-        let app = launchSignedIn()
-        try openEachTab(app)
-
         // The tint and the tokens change with the appearance, so each tab is
-        // audited again in dark.
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        XCUIDevice.shared.appearance = .dark
-        try openEachTab(app)
+        // audited in both, on a fresh launch each time: switched under a
+        // running app, the audit can read text still changing (W2796, W3029).
+        try forEachAppearance {
+            let app = launchSignedIn()
+            try openEachTab(app)
+        }
     }
 
     @MainActor
@@ -103,7 +101,7 @@ final class ShellUITests: XCTestCase {
             // VoiceOver's reach, and the Settings sheet's lower rows run past
             // its edge, where the audit judged "Review recorded" against the
             // dimmed screen; `SettingsUITests` audits each row wholly inside.
-            try app.auditAccessibility { issue in issue.isBehindFormSheet || issue.isPastSheetEdge }
+            try app.auditAccessibility { issue in issue.isKnownOnFormSheet }
             app.buttons[close].firstMatch.tap()
             XCTAssertTrue(heading.waitForNonExistence(timeout: 10))
         }

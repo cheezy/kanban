@@ -11,10 +11,7 @@ final class BoardsUITests: XCTestCase {
     /// still changing colour.
     @MainActor
     func testShowsTheBoardWithItsPickerChipsAndCards() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openBoards()
 
             let picker = app.buttons["board-picker"].firstMatch
@@ -69,10 +66,7 @@ final class BoardsUITests: XCTestCase {
     /// appearances, each on a fresh launch.
     @MainActor
     func testSaysWhenAColumnIsEmpty() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openBoards(stub: "empty", showing: "board-column-empty")
 
             let empty = app.descendants(matching: .any)["board-column-empty"].firstMatch
@@ -88,10 +82,7 @@ final class BoardsUITests: XCTestCase {
     /// `BoardsModelTests`' to check: the stub's list still names it.
     @MainActor
     func testSaysWhenABoardGoes() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openBoards(stub: "gone", showing: "boards-gone")
 
             let picker = app.buttons["board-picker"].firstMatch

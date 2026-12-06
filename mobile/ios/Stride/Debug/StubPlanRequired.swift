@@ -11,7 +11,7 @@ import StrideKit
 /// when the person's access to the board goes, whose body is not the
 /// documented one, so the client throws it; followed by `gone`, with a 404,
 /// as when the review left the person's queue.
-nonisolated enum StubPlanRequired: String {
+nonisolated enum StubPlanRequired: String, CaseIterable {
     case planRequired
     case forbidden
     case gone

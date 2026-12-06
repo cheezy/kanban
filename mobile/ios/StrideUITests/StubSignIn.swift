@@ -4,6 +4,41 @@ extension XCTestCase {
     /// The largest accessibility text size, as a launch argument names it.
     static let largestText = "UICTContentSizeCategoryAccessibilityXXXL"
 
+    /// Runs `body` once in the other appearance and once in the current
+    /// one, and puts the current one back in a teardown block. `body`
+    /// launches the app again each time, since an audit straight after a
+    /// switch can read text that is still changing (W2796). Every test that
+    /// audits a screen in both appearances goes through this, never a copy
+    /// of the loop (W3029).
+    @MainActor
+    func forEachAppearance(_ body: () throws -> Void) rethrows {
+        let appearance = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
+        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
+            XCUIDevice.shared.appearance = next
+            try body()
+        }
+    }
+
+    /// Launches the app on the Sign in screen with the stub sign-in
+    /// answering `stub` (`allow`, `cancel`, `locked` or `offline`), in the
+    /// given language and text size, without tapping Sign in. Unless the run
+    /// audits, the animations are off (W3012). `SignInUITests` and
+    /// `AccessibilityAuditUITests` share it (W3029).
+    @MainActor
+    func launchAtSignIn(stub: String, locale: String = "en", textSize: String? = nil) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-StrideStubSignIn", stub, "-AppleLanguages", "(\(locale))"]
+        if let textSize {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
+        }
+        app.turnAnimationsOffUnlessAuditing()
+        app.launch()
+
+        return app
+    }
+
     /// Launches the app with the stub sign-in, in the given language and
     /// text size, and taps Sign in, which the stub always allows. The screens
     /// after it answer from the shared fixtures. `arguments` go to the app

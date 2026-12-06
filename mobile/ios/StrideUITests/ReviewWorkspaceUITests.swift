@@ -89,10 +89,7 @@ final class ReviewWorkspaceUITests: XCTestCase {
     func testAuditsTheWorkspaceInBothAppearances() throws {
         try XCTSkipUnless(XCUIApplication.runsAudits, "it only audits, and this run leaves the audits off")
         try turnIPadOnItsSide("only an iPad shows the review workspace upright and lying down")
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = launchIntoReview(arguments: ["-StrideStubReviewWorkspace", "large"])
             XCTAssertTrue(app.staticTexts["diff-path"].waitForExistence(timeout: 15), "the first file did not load")
             try app.auditAccessibility(ignoringKnownIssues)
@@ -195,6 +192,6 @@ final class ReviewWorkspaceUITests: XCTestCase {
     /// (`isKnownOnReviewWorkspace`).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isKnownOnReviewScreenWithoutBar || issue.isFileNameTitle || issue.isOnFlaggedPill
+        issue.isKnownOnSpecAndFile
     }
 }

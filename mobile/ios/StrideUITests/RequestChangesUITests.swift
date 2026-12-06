@@ -128,10 +128,7 @@ final class RequestChangesUITests: XCTestCase {
     /// fresh launch (W2969).
     @MainActor
     func testAPlanThatLapsedOffersThePlans() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = launchIntoReview(arguments: ["-StrideStubPlanRequired"], requestChanges: true)
 
             let (problem, plans) = sendAfterThePlanLapsed(app)

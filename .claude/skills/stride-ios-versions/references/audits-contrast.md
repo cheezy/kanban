@@ -197,3 +197,18 @@ The contrast audit's misjudgements on iOS 26 and 27, on the iPad and the iPhone 
   text that ends in it; the link started above it, so the test now scrolls
   the link wholly into `scroll(_:intoAuditedPartOf:)`'s part and asserts
   that before the audit, rather than widening the excuse (W2974).
+- The iPad (A16) 27.2's audit of the task sheet over the goal, at the largest
+  German text in dark, failed "Contrast failed for SwiftUI.AccessibilityNode"
+  twice. The element screenshot showed the goal's dimmed "FERTIG" column
+  heading below the sheet, #545655 on #050806, about 2.6:1, and the first fix
+  excused elements wholly outside the sheet (`isBehindTaskSheetOnIPad`). It
+  failed again: the activity's `Find the "Each row shows the role" StaticText`
+  query named the element, the task's second acceptance criterion, cut by the
+  sheet's bottom edge at about y 920 of the 1180-point window, and its
+  screenshot is the crop of the screen behind where the text would be. The
+  task sheet's title and Close stand above `TaskDetailView`'s scroll view, so
+  `isPastSheetEdge`, which finds a sheet's scroll view by `sheet-title`,
+  never matched. `isKnownOnTaskSheet` now excuses, on an iPad only, text
+  partly outside the scroll view that holds `task-name`, and the test steps
+  down the sheet with `auditScrolling` so each part is audited wholly inside
+  (W3029).

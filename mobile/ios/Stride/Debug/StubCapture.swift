@@ -6,7 +6,7 @@ import StrideKit
 /// `-StrideStubCapture` followed by `offline` or `refuse-title` shows the New
 /// task sheet's states the fixtures never reach: the device offline, so Save
 /// waits, or every save's title refused with the server's field error.
-nonisolated enum StubCapture: String {
+nonisolated enum StubCapture: String, CaseIterable {
     case offline
     case refuseTitle = "refuse-title"
 

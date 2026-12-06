@@ -119,10 +119,7 @@ final class SettingsUITests: XCTestCase {
     /// still changing colour.
     @MainActor
     func testShowsTheSettingsInBothAppearances() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = launchIntoSettings()
 
             XCTAssertTrue(app.descendants(matching: .any)["settings-account"].label.contains("Alex Example"))
@@ -248,10 +245,7 @@ final class SettingsUITests: XCTestCase {
     /// audit passes over the rows drawn in ink-3 in both appearances.
     @MainActor
     func testOfflineSettingsShowButCannotChange() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = launchIntoSettings(arguments: ["-StrideStubSettings", "cached"])
 
             XCTAssertTrue(

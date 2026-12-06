@@ -144,3 +144,29 @@ teardown, or `layOnItsSide()`; no test reads the orientation any more.
 `LocalisationUITests` ran on the same turned clone and passed, so a
 passing suite does not show the device was upright: read the screenshot's
 shape.
+
+## Every screen names its audits (W3029)
+
+The W2819 sweep found screens and states no suite audited, and nothing would
+have caught the next one. `StrideUITests/AuditCoverage/` now lists each
+screen (`AuditedScreen`) with the test that audits it in both appearances and
+the one that audits it in German at the largest text, and each stub state
+with the one test that launches with it and audits it (`stubAudits`, or
+`notStates` for an argument that opens no state). Both test
+targets build it. `AuditCoverageTests` maps every `AppRoute`, `AppTab`,
+`AgentsSide`, `ShellSheet`, `NowSheet` and `RootScreen` case to a screen in a
+switch with no `default`, so a new case stops the build until it is mapped;
+a `default` would have let it through. It also fails a screen with no entry,
+a largest-text test that is not German, and a stub state neither audited nor
+excused. The stub types are listed by hand in `stubStates`, since Swift
+cannot find every `CaseIterable` stub enum by itself: a new stub type left
+out of that list is never checked, which is why the rules name it. The tests
+are named as strings, which a unit test cannot check, so
+`AccessibilityAuditUITests.testEveryAuditedTestExists` looks each one up with
+`NSClassFromString` and its suite's `defaultTestSuite.tests` names in the UI
+test bundle. The
+review found the iPad's task sheet missing, a task target rather than a case,
+and it is now `taskSheet` with its parent `statusColumns`. The audit filters
+several suites shared as private copies moved into `AccessibilityAudit.swift`
+under one name each (`isKnownOnAttemptSheet`, `isKnownOnFormSheet`,
+`isKnownOnTaskSheet` and the rest), keeping each one's evidence comment.

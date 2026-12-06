@@ -5,7 +5,7 @@ import XCTest
 final class SignInUITests: XCTestCase {
     @MainActor
     func testSignsInThroughAStubAuthorizationPage() throws {
-        let app = launch(stub: "allow")
+        let app = launchAtSignIn(stub: "allow")
         let button = app.buttons["Sign in"]
 
         XCTAssertTrue(button.waitForExistence(timeout: 30))
@@ -20,7 +20,7 @@ final class SignInUITests: XCTestCase {
 
     @MainActor
     func testCancelReturnsToTheScreenWithNoError() throws {
-        let app = launch(stub: "cancel")
+        let app = launchAtSignIn(stub: "cancel")
         let button = app.buttons["Sign in"]
         XCTAssertTrue(button.waitForExistence(timeout: 30))
 
@@ -30,11 +30,12 @@ final class SignInUITests: XCTestCase {
         XCTAssertTrue(button.isEnabled)
         XCTAssertFalse(app.staticTexts["Sign-in didn't finish. Try again."].exists)
         XCTAssertFalse(app.staticTexts["Couldn't reach Stride. Check your connection and try again."].exists)
+        try app.auditAccessibility()
     }
 
     @MainActor
     func testANetworkErrorShowsTheRetryMessage() throws {
-        let app = launch(stub: "offline")
+        let app = launchAtSignIn(stub: "offline")
         let button = app.buttons["Sign in"]
         XCTAssertTrue(button.waitForExistence(timeout: 30))
 
@@ -48,7 +49,7 @@ final class SignInUITests: XCTestCase {
 
     @MainActor
     func testAPersonWithoutTheOrganizationPlanSeesTheLockedPanel() throws {
-        let app = launch(stub: "locked")
+        let app = launchAtSignIn(stub: "locked")
         let button = app.buttons["Sign in"]
         XCTAssertTrue(button.waitForExistence(timeout: 30))
 
@@ -70,7 +71,7 @@ final class SignInUITests: XCTestCase {
 
     @MainActor
     func testFitsTheLargestTextInGerman() throws {
-        let app = launch(stub: "locked", locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let app = launchAtSignIn(stub: "locked", locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
         let button = app.buttons["Anmelden"]
         XCTAssertTrue(app.staticTexts["Stride"].waitForExistence(timeout: 30))
         try audit(app)
@@ -91,18 +92,11 @@ final class SignInUITests: XCTestCase {
         try audit(app)
     }
 
-    /// Runs the accessibility audit, except that it does not report the three
-    /// points as clipped text. Each one grows to its full height, so nothing in
-    /// it can be cut off, yet the audit measures text a little wider than
-    /// SwiftUI draws it and reports a point whose line fills the column as
-    /// clipped. Every other issue, and clipped text anywhere else, still fails.
+    /// Runs the accessibility audit, except for a point the audit takes for
+    /// clipped text (`isOnSignInPoint`).
     @MainActor
     private func audit(_ app: XCUIApplication) throws {
-        try app.auditAccessibility { issue in
-            guard issue.auditType == .textClipped, let element = issue.element else { return false }
-
-            return MainActor.assumeIsolated { element.identifier == "sign-in-point" }
-        }
+        try app.auditAccessibility { $0.isOnSignInPoint }
     }
 
     /// A `Link` by its label. iOS 26 reports some links as buttons, such as
@@ -120,19 +114,5 @@ final class SignInUITests: XCTestCase {
         for _ in 0..<8 where element.isHittable == false {
             app.swipeUp()
         }
-    }
-
-    @MainActor
-    private func launch(stub: String, locale: String = "en", textSize: String? = nil) -> XCUIApplication {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-StrideStubSignIn", stub, "-AppleLanguages", "(\(locale))"]
-        if let textSize {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
-        }
-        app.turnAnimationsOffUnlessAuditing()
-        app.launch()
-
-        return app
     }
 }

@@ -9,10 +9,7 @@ final class NotifyUITests: XCTestCase {
     /// launch so the audit never reads a screen still changing colour.
     @MainActor
     func testShowsOnceSignedInWithDecisionsOnlyChosen() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openPrompt()
 
             XCTAssertEqual(app.staticTexts["notify-title"].label, "Hear about it when work is waiting on you")
@@ -175,6 +172,6 @@ final class NotifyUITests: XCTestCase {
     /// the sheet's edge (W2811).
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        issue.isBehindFormSheet || issue.isUnderNotifyAnswers || issue.isPastSheetEdge
+        issue.isKnownOnNotifyPrompt
     }
 }

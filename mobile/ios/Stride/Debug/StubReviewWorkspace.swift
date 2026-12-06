@@ -7,7 +7,7 @@ import StrideKit
 /// the server lets this device approve (`FixtureAPI.largeReviewOnTablet`), as
 /// it answers a tablet, and with `-StrideStubReviewWorkspace empty` has no
 /// review waiting, so the iPad workspace's states can be seen and tested.
-enum StubReviewWorkspace: String {
+enum StubReviewWorkspace: String, CaseIterable {
     case large
     case empty
 

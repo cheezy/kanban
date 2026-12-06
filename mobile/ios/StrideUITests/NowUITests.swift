@@ -18,10 +18,7 @@ final class NowUITests: XCTestCase {
         XCTAssertTrue(reviews.isSelected, "the Reviews filter is not marked selected")
         XCTAssertTrue(released.waitForNonExistence(timeout: 5), "the Reviews filter still shows a problem card")
         // On an iPad the sidebar shows too, with the Now count.
-        try app.auditAccessibility {
-            $0.isUnderBarsContrast || $0.isOnSegmentCount || $0.isOnCardMonoText || $0.isOnSidebarRow
-                || $0.isOnSidebarSettingsPushedOut
-        }
+        try app.auditAccessibility { $0.isKnownOnNowTab }
 
         let open = app.buttons["Open review"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 10), "no Open review button")
@@ -97,9 +94,7 @@ final class NowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Duration")).firstMatch.exists)
         // The hook's output is never on the phone, so there is nothing to open.
         XCTAssertFalse(app.buttons["View log"].exists)
-        try app.auditAccessibility { issue in
-            issue.isBehindFormSheet || issue.isOnAttemptRowValueOnIPad
-        }
+        try app.auditAccessibility { $0.isKnownOnAttemptSheet }
 
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(heading.waitForNonExistence(timeout: 10))

@@ -21,6 +21,18 @@ final class UpdateRequiredUITests: XCTestCase {
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 30), "The link opens outside the app")
     }
 
+    /// Update required, launched fresh in each appearance, passes the
+    /// audit (W3029).
+    @MainActor
+    func testPassesTheAuditInBothAppearances() throws {
+        try XCTSkipUnless(XCUIApplication.runsAudits, "it only audits, and this run leaves the audits off")
+        try forEachAppearance {
+            let app = launch(locale: "en")
+            XCTAssertTrue(app.staticTexts["Update required"].waitForExistence(timeout: 30))
+            try app.auditAccessibility()
+        }
+    }
+
     @MainActor
     func testFitsTheLargestTextInGerman() throws {
         let app = launch(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")

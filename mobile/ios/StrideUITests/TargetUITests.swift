@@ -10,10 +10,7 @@ final class TargetUITests: XCTestCase {
     /// a fresh launch so the audit never reads a screen still changing colour.
     @MainActor
     func testShowsTheTargetWithItsRiskProgressAndGoals() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openTarget(.open)
 
             XCTAssertEqual(app.staticTexts["target-name"].label, "1.0 launch")
@@ -77,10 +74,7 @@ final class TargetUITests: XCTestCase {
     /// fresh launch.
     @MainActor
     func testAnArchivedTargetShowsArchivedBesideItsStatus() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openTarget(.archived)
 
             let archived = app.anyElement("target-archived")
@@ -145,11 +139,8 @@ final class TargetUITests: XCTestCase {
     /// of the Agents tab.
     @MainActor
     func testTheNotFoundStateShowsTheNewCopyInLightAndDark() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
         var app = XCUIApplication()
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             app = openNotFound()
 
             XCTAssertEqual(

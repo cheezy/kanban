@@ -5,7 +5,7 @@ extension XCUIApplication {
     /// suite hand the runner `STRIDE_AUDITS=1`, through `xcodebuild`'s
     /// `TEST_RUNNER_` prefix. Without it `auditAccessibility` and
     /// `auditScrolling` audit nothing, a test that only audits skips, and
-    /// every launch helper (`launchSignedIn`, `SignInUITests.launch(stub:)`,
+    /// every launch helper (`launchSignedIn`, `launchAtSignIn(stub:)`,
     /// `UpdateRequiredUITests.launch(locale:)`) starts the app with its
     /// animations off through `turnAnimationsOffUnlessAuditing()`, which
     /// takes most of the time out of a run of the whole scheme (W3012),
@@ -639,14 +639,30 @@ extension XCUIAccessibilityAuditIssue {
         UIDevice.current.userInterfaceIdiom == .pad && isOnAttemptRowValue
     }
 
+    /// The known issues of a tab's card list, which the Boards tab and the
+    /// Now tab share: the content under the bars, a segment's count, a
+    /// card's short mono identifier and the iPad sidebar's rows (W2819
+    /// review, W3029).
+    @MainActor
+    var isKnownOnCardLists: Bool {
+        isUnderBarsContrast || isOnSegmentCount || isOnCardMonoText || isOnSidebarRow
+    }
+
     /// The Boards tab's known issues, which `BoardsUITests` and
-    /// `PromoteUITests` ignore: the content under the bars, the chips'
-    /// counts, the short mono identifier, the iPad sidebar's rows, and the
-    /// Boards initials and label chips on an iPad (W2819 review).
+    /// `PromoteUITests` ignore: the card lists', and the Boards initials and
+    /// label chips on an iPad (W2819 review).
     @MainActor
     var isKnownOnBoardsTab: Bool {
-        isUnderBarsContrast || isOnSegmentCount || isOnCardMonoText || isOnSidebarRow
-            || isOnBoardsSmallTextOnIPad
+        isKnownOnCardLists || isOnBoardsSmallTextOnIPad
+    }
+
+    /// The Now tab's known issues, which `NowUITests` ignores: the card
+    /// lists', and the iPad sidebar's Settings row the audit's larger text
+    /// pushes out of the sidebar's lazy list (`isOnSidebarSettingsPushedOut`,
+    /// W2819, W3029).
+    @MainActor
+    var isKnownOnNowTab: Bool {
+        isKnownOnCardLists || isOnSidebarSettingsPushedOut
     }
 
     /// The tabs' known issues, which `ShellUITests` and
@@ -659,21 +675,75 @@ extension XCUIAccessibilityAuditIssue {
     }
 
     /// A sheet's known issues, which `SettingsUITests`,
-    /// `RequestChangesUITests`, `AccessibilityAuditUITests` and
-    /// `LocalisationUITests` ignore: the
-    /// shell dimmed behind an iPad's form sheet, text past that sheet's
-    /// edge, and text the screen's edge cuts (W2972, W2819).
+    /// `RequestChangesUITests`, `AccessibilityAuditUITests`,
+    /// `LocalisationUITests` and `StatusColumnsUITests` (through
+    /// `isKnownOnTaskSheet`) ignore: the shell dimmed behind an iPad's form
+    /// sheet, text past that sheet's edge, and text the screen's edge cuts
+    /// (W2972, W2819).
     @MainActor
     var isKnownOnSheet: Bool {
-        isBehindFormSheet || isPastSheetEdge || isCutByScreenEdge
+        isKnownOnFormSheet || isCutByScreenEdge
     }
 
-    /// The read-only task's known issues, which `TaskUITests` and
-    /// `AccessibilityAuditUITests` ignore: the content under the bars, the
-    /// short mono identifier and the iPad's sidebar rows (W2819).
+    /// An iPad form sheet's known issues, which `CaptureUITests` and
+    /// `ShellUITests` ignore for the New task and Settings sheets they
+    /// open: the shell dimmed behind the sheet and text past its edge
+    /// (W2790, W2811, W3029).
+    @MainActor
+    var isKnownOnFormSheet: Bool {
+        isBehindFormSheet || isPastSheetEdge
+    }
+
+    /// A Now card's View attempt sheet's known issues at the default text,
+    /// which `NowUITests` and `AccessibilityAuditUITests` ignore: the shell
+    /// dimmed behind an iPad's form sheet and the attempt rows' values on an
+    /// iPad (W2794, W2819, W3029).
+    @MainActor
+    var isKnownOnAttemptSheet: Bool {
+        isBehindFormSheet || isOnAttemptRowValueOnIPad
+    }
+
+    /// The notifications prompt's known issues, which `NotifyUITests`
+    /// ignores: a form sheet's, and text scrolled behind the prompt's
+    /// pinned Turn on and Not now (`isUnderNotifyAnswers`, W2804, W3029).
+    @MainActor
+    var isKnownOnNotifyPrompt: Bool {
+        isKnownOnFormSheet || isUnderNotifyAnswers
+    }
+
+    /// The read-only task's known issues, which `TaskUITests`,
+    /// `AccessibilityAuditUITests` and `StatusColumnsUITests` (the iPad's
+    /// task sheet, through `isKnownOnTaskSheet`) ignore: the content under
+    /// the bars, the short mono identifier and the iPad's sidebar rows
+    /// (W2819, W3029).
     @MainActor
     var isKnownOnTaskScreen: Bool {
         isUnderBarsContrast || isOnCardMonoText || isOnSidebarRow
+    }
+
+    /// The iPad's task sheet over the goal at the largest text, which
+    /// `StatusColumnsUITests` ignores: a sheet's known issues, the read-only
+    /// task's, and a contrast issue on the task's text partly past the
+    /// sheet's edge. The sheet's title and Close stand above its scroll
+    /// view, so `isPastSheetEdge`, which finds a sheet's scroll view by its
+    /// title, misses it: at the largest German text, in dark, the iPad
+    /// (A16)'s audit failed the second acceptance criterion, cut by the
+    /// sheet's bottom edge at about y 920 of the 1180-point window and judged
+    /// against the goal's dimmed "FERTIG" heading behind it, #545655 on
+    /// #050806, about 2.6:1 (W3029). The test steps through the sheet with
+    /// `auditScrolling`, so every part is audited once wholly inside it.
+    /// Only an iPad shows the task as a sheet, so only an iPad's issue past
+    /// its edge is excused.
+    @MainActor
+    var isKnownOnTaskSheet: Bool {
+        isKnownOnSheet || isKnownOnTaskScreen || isPastTaskSheetEdgeOnIPad
+    }
+
+    /// `isKnownOnTaskSheet`'s text of the task partly past the iPad's
+    /// task sheet's edge.
+    @MainActor
+    private var isPastTaskSheetEdgeOnIPad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && isPartlyOutside(scrollViewTitled: "task-name")
     }
 
     /// The Goal screen's known issues, which `GoalUITests` and
@@ -711,7 +781,35 @@ extension XCUIAccessibilityAuditIssue {
     /// segment's count and the status text iOS 26 misjudges (W2819 review).
     @MainActor
     var isKnownOnAgentsTab: Bool {
-        isUnderBarsContrast || isOnSidebarRow || isOnSegmentCount || isOnStatusTextMisjudgedOnIOS26
+        isKnownOnGoalsList || isOnStatusTextMisjudgedOnIOS26
+    }
+
+    /// The Goals list's known issues, which `GoalsUITests` ignores and the
+    /// Agents tab's screens share: the content under the bars, a filter's
+    /// count and the iPad's sidebar rows (W2803, W3029).
+    @MainActor
+    var isKnownOnGoalsList: Bool {
+        isUnderBarsContrast || isOnSegmentCount || isOnSidebarRow
+    }
+
+    /// The file screen's known issues, which `DiffUITests` ignores: the
+    /// content under the bars, the iPad's sidebar rows, the title that is
+    /// the file's name, the flagged pill, on an iPad a line of the code and
+    /// the header's counts, and the bar iOS 26 misjudges (W2799, W2819,
+    /// W3029).
+    @MainActor
+    var isKnownOnFileScreen: Bool {
+        isUnderBarsContrast || isOnSidebarRow || isFileNameTitle || isOnFlaggedPill
+            || isOnDiffLineOnIPad || isOnDiffCountsOnIPad || isOnReviewContrastMisjudgedOnIOS26
+    }
+
+    /// The review's spec beside its file in the iPad workspace, which
+    /// `ReviewWorkspaceUITests` ignores: the review screen's known issues
+    /// with no bar pinned, and the file screen's title and flagged pill
+    /// (W2817, W3029).
+    @MainActor
+    var isKnownOnSpecAndFile: Bool {
+        isKnownOnReviewScreenWithoutBar || isFileNameTitle || isOnFlaggedPill
     }
 
     /// A Dynamic Type issue on a lazy list's later rows (`isOnLazyCard`) on
@@ -908,6 +1006,20 @@ extension XCUIAccessibilityAuditIssue {
         guard auditType == .textClipped, let element, element.exists else { return false }
 
         return element.identifier == "goals-filter-label"
+    }
+
+    /// A clipped-text issue on one of Sign in's three points
+    /// (`sign-in-point`). Each one grows to its full height, so nothing in
+    /// it can be cut off, yet the audit measures text a little wider than
+    /// SwiftUI draws it and reports a point whose line fills the column as
+    /// clipped. Every other issue, and clipped text anywhere else, still
+    /// fails. Only `SignInUITests`' largest-text German test passes it:
+    /// the default-text audits of Sign in pass without it (W3029).
+    @MainActor
+    var isOnSignInPoint: Bool {
+        guard auditType == .textClipped, let element else { return false }
+
+        return element.identifier == "sign-in-point"
     }
 
     /// A description issue on the file screen's title, which is the file's

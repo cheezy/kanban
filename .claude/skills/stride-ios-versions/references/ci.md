@@ -242,3 +242,18 @@ extracts the `if` from the workflow and runs it under bash with each event
 and ref. With those two tests the release test passed 500 lines again, and
 the Fastfile's and the Gemfile's tests moved to
 `test/kanban/ios_release_fastfile_test.exs`.
+
+## The gate pin reads the whole gate suite (W3029)
+
+W3029 gave Sign in an audit in both appearances in `SignInUITests`, written
+like every other audit-only test with `XCTSkipUnless(XCUIApplication.runsAudits, ...)`,
+and turned `PromoteUITests.testMovesTwoTasksToReady`'s appearance loop into
+`forEachAppearance`, where the loop's `continue` became a `return`. Both
+files hold a gate test, and `repository_layout_test.exs` refuses a skip
+anywhere in a gate suite's file and a `return` in a gate test's body, so the
+pin failed for fourteen `stride-ios-reviewer` rounds before one read it. The
+audit test moved to `AccessibilityAuditUITests` with its skip, Sign in's
+launch into `StubSignIn.swift` as `launchAtSignIn(stub:)`, the points'
+largest-text filter into `AccessibilityAudit.swift` as `isOnSignInPoint`,
+and the gate test picks its branch with `if`/`else`. Run the pin after any edit of a gate suite's file; a doc
+comment that names a skip fails it too.

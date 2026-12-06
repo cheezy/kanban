@@ -10,7 +10,7 @@ import StrideKit
 /// review push does, archived with older comments on the web
 /// (`FixtureAPI.archivedTask`), with a long description and every other
 /// section empty (`FixtureAPI.bareTask`), or answered 404.
-enum StubOpenTask: String {
+enum StubOpenTask: String, CaseIterable {
     case top
     case comments
     case decided

@@ -11,10 +11,7 @@ final class GoalUITests: XCTestCase {
     /// appearance on a fresh launch.
     @MainActor
     func testShowsTheGoalWithItsTasksByColumn() throws {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = appearance }
-        for next in [appearance == .dark ? XCUIDevice.Appearance.light : .dark, appearance] {
-            XCUIDevice.shared.appearance = next
+        try forEachAppearance {
             let app = openGoal("open")
 
             XCTAssertEqual(app.staticTexts["goal-identifier"].label, "G88 · Mobile")
@@ -113,7 +110,7 @@ final class GoalUITests: XCTestCase {
     /// A goal archived while its screen is open: the next refresh answers
     /// 404, and the screen drops the goal and shows the gone line.
     @MainActor
-    func testAGoalArchivedWhileOpenGoesOnRefresh() {
+    func testAGoalArchivedWhileOpenGoesOnRefresh() throws {
         let app = openGoal("rug")
 
         let title = app.staticTexts["goal-title"]
@@ -122,11 +119,16 @@ final class GoalUITests: XCTestCase {
         // pull, quick or slow, never started the refresh (W2809). Straight
         // down the title's column, which on an iPad is the detail beside the
         // list.
-        // lesson-ok: a pull to refresh, with no audit after it
+        // lesson-ok: a pull to refresh; the audit waits for the gone state
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: app.frame.height * 0.95 - title.frame.midY)))
         XCTAssertTrue(app.staticTexts["goal-gone"].waitForExistence(timeout: 15), "the refresh did not show the goal gone")
         XCTAssertFalse(title.exists, "the goal's title stays")
         XCTAssertFalse(app.buttons["goal-task"].exists, "a task stays")
+        // The rug's own state, which no other test reaches, audited once the
+        // gone line can be hit where the scrolled goal was (W3029).
+        let gone = app.staticTexts["goal-gone"]
+        XCTAssertTrue(gone.wait(for: \.isHittable, toEqual: true, timeout: 10), "the gone line did not settle")
+        try app.auditAccessibility { self.ignoringKnownIssues($0) }
     }
 
     /// At the largest text in German the screen reads in German, nothing

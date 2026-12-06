@@ -2,7 +2,7 @@ import Foundation
 
 /// A sheet over the shell: one a corner button opens, or the notifications
 /// prompt.
-enum ShellSheet: String, Identifiable, Sendable {
+enum ShellSheet: String, CaseIterable, Identifiable, Sendable {
     case newTask
     case settings
     /// The Turn on notifications prompt, once after the first sign-in.

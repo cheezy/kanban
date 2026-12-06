@@ -8,7 +8,7 @@ import StrideKit
 /// the settings failing, the device offline with nothing saved, the device
 /// offline with the settings it read, as a cached copy shows them, or a plan
 /// without the app's notification settings.
-nonisolated enum StubSettings: String {
+nonisolated enum StubSettings: String, CaseIterable {
     case fail
     case offline
     case cached

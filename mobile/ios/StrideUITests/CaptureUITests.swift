@@ -56,6 +56,25 @@ final class CaptureUITests: XCTestCase {
         XCTAssertTrue(heading.waitForNonExistence(timeout: 10), "Close did not close the sheet")
     }
 
+    /// New task, opened on a fresh launch in each appearance, passes the
+    /// audit before its field is tapped, and again down to its last line
+    /// (W3029).
+    @MainActor
+    func testNewTaskPassesTheAuditInBothAppearances() throws {
+        try XCTSkipUnless(XCUIApplication.runsAudits, "it only audits, and this run leaves the audits off")
+        try forEachAppearance {
+            let app = launchSignedIn()
+            openNewTask(app, label: "New task")
+            XCTAssertTrue(app.textFields["capture-title"].waitForExistence(timeout: 10), "no title field")
+            try app.auditAccessibility { issue in issue.isKnownOnFormSheet }
+
+            let dictate = app.descendants(matching: .any)["capture-dictate"].firstMatch
+            try app.auditScrolling(downTo: dictate, inScrollViewTitled: "sheet-title", skipping: .dynamicType) { issue in
+                issue.isKnownOnFormSheet
+            }
+        }
+    }
+
     /// Offline, the sheet says saving needs a connection and Save stays off
     /// with a title.
     @MainActor
@@ -118,7 +137,7 @@ final class CaptureUITests: XCTestCase {
         // hidden, the Duo's audit found "Titel" with no element (W2974).
         XCTAssertTrue(app.staticTexts["Titel"].exists, "the title's label is hidden from VoiceOver")
         XCTAssertTrue(app.staticTexts["Ein Satz dazu"].exists, "the about label is hidden from VoiceOver")
-        try app.auditAccessibility { issue in issue.isBehindFormSheet || issue.isPastSheetEdge }
+        try app.auditAccessibility { issue in issue.isKnownOnFormSheet }
 
         // Each part below is audited once scrolled wholly into view, down
         // to the dictation hint, the form's last line. One flick to the end
@@ -126,7 +145,7 @@ final class CaptureUITests: XCTestCase {
         // on an iPhone, where nothing ignores it (W2814).
         let dictate = app.descendants(matching: .any)["capture-dictate"].firstMatch
         try app.auditScrolling(downTo: dictate, inScrollViewTitled: "sheet-title", skipping: .dynamicType) { issue in
-            issue.isBehindFormSheet || issue.isPastSheetEdge
+            issue.isKnownOnFormSheet
         }
     }
 }

@@ -11,7 +11,7 @@ import StrideKit
 /// view it, with no goals (`FixtureAPI.targetWithNoGoals`), at risk from a
 /// slipped estimate alone (`FixtureAPI.targetSlippedOnly`), or archived
 /// (`FixtureAPI.targetArchived`).
-nonisolated enum StubTarget: String {
+nonisolated enum StubTarget: String, CaseIterable {
     case open
     case viewer
     case notFound
