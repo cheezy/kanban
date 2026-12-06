@@ -78,6 +78,7 @@ final class ReviewQueueModel {
         }
 
         let epoch = await cache?.epoch
+        let setOut = now()
         guard let queue = await Self.fetch(using: api) else {
             await fail(asked: asked, request: request)
             return
@@ -86,6 +87,10 @@ final class ReviewQueueModel {
 
         show(queue, request: request, fetchedAt: now())
         await keep(queue, since: epoch)
+        // A newer answer shown while the queue was stored decides what stays.
+        guard asked == session, request == shownRequest else { return }
+
+        await forgetDecided(notIn: queue, setOut: setOut)
     }
 
     /// Follows the live inbox and the connection until the caller stops.
@@ -161,6 +166,20 @@ final class ReviewQueueModel {
 
         _ = try? await cache.store(queue, for: .reviewQueue, since: epoch)
     }
+
+    /// Drops the cached reviews, and their diffs, that the server's queue no
+    /// longer lists, since they were decided elsewhere. A queue at the
+    /// server's cap may leave pending reviews out, so it drops nothing, and a
+    /// cache that cannot be changed only keeps the copies.
+    private func forgetDecided(notIn queue: Queue, setOut: Date) async {
+        guard let cache, queue.count < Self.serverCap else { return }
+
+        let pending = Set(queue.compactMap(\.taskId))
+        try? await cache.forgetReviews(notIn: pending, fetchedNoLaterThan: setOut)
+    }
+
+    /// The most reviews `GET /api/me/reviews` answers with.
+    static let serverCap = 100
 
     private nonisolated static func fetch(using api: any StrideAPI) async -> Queue? {
         guard

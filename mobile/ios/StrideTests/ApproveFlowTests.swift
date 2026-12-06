@@ -186,6 +186,126 @@ struct ApproveFlowTests {
         withExtendedLifetime(container) {}
     }
 
+    @Test("Approving evicts the task's cached diff files")
+    func approvingEvictsDiffs() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let api = FixtureAPI().client
+        let model = ReviewModel(
+            taskID: 4812, api: api, cache: cache, approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match)
+        )
+        await model.load()
+        try await CachedReviews.store([4812, 4818], in: cache)
+
+        await model.approve(web: Self.web)
+
+        #expect(model.approved == ["W102", "W103"])
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        // Another review still pending keeps its diffs.
+        #expect(try await cache.cached(CachedReviews.file(4818)) != nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a load on its way when the approval answers 404 neither shows nor caches the review again")
+    func loadOnItsWayWhenGone() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let heard = HeardRequests()
+        let gate = RequestGate()
+        let api = heard.fixtures(
+            answering: { id in id == Self.approveID ? Data(#"{"error": "Not Found"}"#.utf8) : nil },
+            status: { id in id == Self.approveID ? 404 : nil },
+            hold: { id in
+                if id == Self.reviewID, heard.operations.filter({ $0 == Self.reviewID }).count == 2 { await gate.wait() }
+            }
+        ).client
+        let model = ReviewModel(
+            taskID: 4812, api: api, cache: cache, approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match)
+        )
+        await model.load()
+
+        let refresh = Task { await model.load() }
+        await gate.untilHeld()
+        await model.approve(web: Self.web)
+        gate.open()
+        await refresh.value
+
+        #expect(model.state == .unavailable)
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("Eviction failure does not block the decision")
+    func evictionFailureApproves() async throws {
+        let container = try TemporaryContainer()
+        let api = FixtureAPI().client
+        let model = ReviewModel(
+            taskID: 4812,
+            api: api,
+            cache: CachedReviews.failing(at: container.url),
+            approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match)
+        )
+        await model.load()
+        try #require(model.canApprove)
+
+        await model.approve(web: Self.web)
+
+        #expect(model.approved == ["W102", "W103"])
+        #expect(model.showsDecisionNotice)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test(
+        "a 409 for a review decided elsewhere evicts its diffs, and one for a resubmission keeps them",
+        arguments: [("already_decided", true), ("resubmitted", false)]
+    )
+    func conflictEvictsOnlyDecided(error: String, evicts: Bool) async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let api = FixtureAPI(
+            replacing: [Self.approveID: try Self.conflictBody(error)], statuses: [Self.approveID: 409]
+        ).client
+        let model = ReviewModel(
+            taskID: 4812, api: api, cache: cache, approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match)
+        )
+        await model.load()
+        try await CachedReviews.store([4812], in: cache)
+
+        await model.approve(web: Self.web)
+
+        switch model.conflict {
+        case .alreadyDecided: #expect(evicts)
+        case .resubmitted: #expect(evicts == false)
+        case nil: Issue.record("no conflict shown")
+        }
+        let kept = try await cache.cached(CachedReviews.file(4812)) != nil
+        #expect(kept != evicts)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a refresh answered 404 evicts the review and its diffs")
+    func goneOnRefreshEvicts() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let isGone = OSAllocatedUnfairLock(initialState: false)
+        let api = FixtureAPI(
+            answering: { id in id == Self.reviewID && isGone.withLock { $0 } ? Data(#"{"error": "Not Found"}"#.utf8) : nil },
+            status: { id in id == Self.reviewID && isGone.withLock { $0 } ? 404 : nil }
+        ).client
+        let model = ReviewModel(taskID: 4812, api: api, cache: cache)
+        await model.load()
+        try await CachedReviews.store([4812], in: cache)
+
+        isGone.withLock { $0 = true }
+        await model.load()
+
+        #expect(model.state == .unavailable)
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        withExtendedLifetime(container) {}
+    }
+
     @Test("an approval that held nothing up says Approved.")
     func approvedAlone() async throws {
         let review = try DecisionFixtures.reviewData { $0["holds_up"] = [String]() }

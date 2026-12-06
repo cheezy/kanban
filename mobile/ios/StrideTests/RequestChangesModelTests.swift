@@ -222,6 +222,42 @@ struct RequestChangesModelTests {
         withExtendedLifetime(container) {}
     }
 
+    @Test("Requesting changes evicts the review's cached diffs and keeps another review's")
+    func requestingChangesEvictsDiffs() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let (model, sheet) = try await Self.opened(FixtureAPI(), cache: cache)
+        try await CachedReviews.store([4812, 4818], in: cache)
+
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+
+        #expect(model.changesRequested)
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        // Another review still pending keeps its diffs.
+        #expect(try await cache.cached(CachedReviews.file(4818)) != nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a request for changes answered 404 evicts the review and its diffs")
+    func goneRequestEvictsDiffs() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let fixtures = FixtureAPI(
+            replacing: [Self.changesID: Data(#"{"error": "Not Found"}"#.utf8)], statuses: [Self.changesID: 404]
+        )
+        let (model, sheet) = try await Self.opened(fixtures, cache: cache)
+        try await CachedReviews.store([4812], in: cache)
+
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+
+        #expect(model.state == .unavailable)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        withExtendedLifetime(container) {}
+    }
+
     @Test("the copy matches decision 10 in German, and without an agent")
     func copy() async throws {
         let (model, sheet) = try await Self.opened(FixtureAPI())

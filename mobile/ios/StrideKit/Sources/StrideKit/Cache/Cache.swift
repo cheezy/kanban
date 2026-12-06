@@ -134,6 +134,22 @@ public actor Cache {
         try remove([entry], from: context)
     }
 
+    /// Removes every cached review, with its files, whose task is not in
+    /// `taskIDs` and that was fetched no later than `date`, for a review queue
+    /// that no longer lists it: the review was decided elsewhere, so its diffs
+    /// leave the phone. A review fetched after the queue set out stays, since
+    /// that queue could not list it yet. Nothing to remove is not an error.
+    public func forgetReviews(notIn taskIDs: Set<Int>, fetchedNoLaterThan date: Date) throws(CacheError) {
+        let kindName = CacheKind.review.rawValue
+        let descriptor = FetchDescriptor<CacheEntry>(
+            predicate: #Predicate { $0.kind == kindName && $0.parentKey == nil && $0.fetchedAt <= date }
+        )
+        let listed = Set(taskIDs.map { CacheKey<Components.Schemas.ReviewDetail>.review(taskID: $0).key })
+        let context = try context(for: CacheKind.review.store)
+
+        try remove(try fetch(descriptor, in: context).filter { !listed.contains($0.key) }, from: context)
+    }
+
     // MARK: Wiping
 
     /// Removes everything cached, for a sign-out, a revoked device or another

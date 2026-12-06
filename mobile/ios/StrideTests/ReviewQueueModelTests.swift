@@ -130,6 +130,127 @@ struct ReviewQueueModelTests {
         withExtendedLifetime(container) {}
     }
 
+    @Test("A refresh that no longer lists the task evicts its cached review and diffs")
+    func refreshEvictsDecided() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched })
+        try await CachedReviews.store([4812, 4818], in: cache)
+        let decided = try DecisionFixtures.reviewsData { $0.removeFirst() }
+        let api = FixtureAPI(replacing: [Operations.ListMyReviews.id: decided]).client
+        let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
+
+        await model.load()
+
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        // Still pending, so its diffs stay for offline use.
+        #expect(try await cache.cached(.review(taskID: 4818)) != nil)
+        #expect(try await cache.cached(CachedReviews.file(4818)) != nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a review opened after the queue set out keeps its diffs, though that queue does not list it")
+    func openedAfterTheQueueSetOut() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched.addingTimeInterval(60) })
+        try await CachedReviews.store([4812], in: cache)
+        let unlisted = try DecisionFixtures.reviewsData { $0.removeFirst() }
+        let api = FixtureAPI(replacing: [Operations.ListMyReviews.id: unlisted]).client
+        let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
+
+        await model.load()
+
+        #expect(try await cache.cached(CachedReviews.file(4812)) != nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a queue at the server's cap may leave pending reviews out, so it evicts nothing")
+    func fullQueueEvictsNothing() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched })
+        try await CachedReviews.store([4812], in: cache)
+        let full = try DecisionFixtures.reviewsData { items in
+            let first = try #require(items.first)
+            items = (0..<ReviewQueueModel.serverCap).map { offset in
+                var item = first
+                item["id"] = "review-\(20_000 + offset)"
+                item["task_id"] = 20_000 + offset
+                return item
+            }
+        }
+        let api = FixtureAPI(replacing: [Operations.ListMyReviews.id: full]).client
+        let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
+
+        await model.load()
+
+        #expect(model.rows.count == ReviewQueueModel.serverCap)
+        #expect(try await cache.cached(CachedReviews.file(4812)) != nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a review decided elsewhere while offline is evicted at the first queue answer after")
+    func decidedWhileOfflineThenSynced() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: { Self.fetched })
+        try await CachedReviews.store([4812], in: cache)
+        let isOffline = OSAllocatedUnfairLock(initialState: true)
+        let decided = try DecisionFixtures.reviewsData { $0.removeFirst() }
+        let api = FixtureAPI(
+            isOffline: { isOffline.withLock { $0 } },
+            answering: { id in id == Operations.ListMyReviews.id ? decided : nil }
+        ).client
+        let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
+
+        await model.load()
+        #expect(model.isOffline)
+        #expect(try await cache.cached(CachedReviews.file(4812)) != nil)
+
+        isOffline.withLock { $0 = false }
+        await model.load()
+
+        #expect(model.rows.map(\.taskID) == [4818, 4821])
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        #expect(try await cache.cached(CachedReviews.file(4812)) == nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("a sign-out while the queue is stored drops its eviction")
+    func forgetDuringStoreKeepsReviews() async throws {
+        // The cache reads its clock while it stores the queue; once armed,
+        // that read waits until the test has signed out.
+        let armed = OSAllocatedUnfairLock(initialState: false)
+        let saving = OSAllocatedUnfairLock(initialState: false)
+        let gate = DispatchSemaphore(value: 0)
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url, now: {
+            let held = armed.withLock { isArmed in
+                defer { isArmed = false }
+                return isArmed
+            }
+            if held {
+                saving.withLock { $0 = true }
+                gate.wait()
+            }
+            return Self.fetched
+        })
+        try await CachedReviews.store([4812], in: cache)
+        let decided = try DecisionFixtures.reviewsData { $0.removeFirst() }
+        let api = FixtureAPI(replacing: [Operations.ListMyReviews.id: decided]).client
+        let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
+        armed.withLock { $0 = true }
+
+        let loading = Task { await model.load() }
+        do {
+            defer { gate.signal() }
+            await waitUntil { saving.withLock { $0 } }
+            model.forget()
+        }
+        await loading.value
+
+        #expect(try await cache.cached(CachedReviews.file(4812)) != nil)
+        withExtendedLifetime(container) {}
+    }
+
     @Test("offline with nothing saved says so, rather than loading for ever")
     func nothingSaved() async {
         let model = ReviewQueueModel(api: FixtureAPI(unreachable: [Operations.ListMyReviews.id]).client)

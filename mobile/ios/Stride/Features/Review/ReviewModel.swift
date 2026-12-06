@@ -222,6 +222,7 @@ final class ReviewModel {
             #if DEBUG
             opensRequestChangesOnLoad = false
             #endif
+            await forgetCached()
         case .failed:
             await fail(request: request)
         }
@@ -265,8 +266,10 @@ final class ReviewModel {
             break
         case .conflict(let conflict):
             show(conflict)
+            await forgetCachedIfDecided()
         case .gone:
             isUnavailable = true
+            await forgetDecided()
         case .tooLarge:
             refusedHere = RefusedReview(requestedAt: content.reviewRequestedAt)
             await reload()
@@ -312,9 +315,11 @@ final class ReviewModel {
         case .conflict(let conflict):
             show(conflict)
             changesSheet = nil
+            await forgetCachedIfDecided()
         case .gone:
             isUnavailable = true
             changesSheet = nil
+            await forgetDecided()
         case .problem(let problem):
             return problem
         }
@@ -339,8 +344,30 @@ final class ReviewModel {
     /// its answer, a 404 or the review as it was, must not land, and the
     /// cached review is dropped so it never reopens offline as still waiting.
     private func settle() async {
+        await forgetDecided()
+    }
+
+    /// A decision answered that the review no longer waits: a load already on
+    /// its way set out before it, so its answer must not land or store the
+    /// review again, and the cached copy is dropped.
+    private func forgetDecided() async {
         shownRequest = requests
+        await forgetCached()
+    }
+
+    /// Drops the cached review and its diffs once the server says it no
+    /// longer waits on the person. A cache that cannot be changed never holds
+    /// up the screen.
+    private func forgetCached() async {
         try? await cache?.forget(.review(taskID: taskID))
+    }
+
+    /// A 409 for a review decided elsewhere drops the cached copy; one for a
+    /// resubmission keeps it until the new version loads in its place.
+    private func forgetCachedIfDecided() async {
+        guard case .alreadyDecided = conflict else { return }
+
+        await forgetDecided()
     }
 
     private func show(_ detail: Components.Schemas.ReviewDetail, fetchedAt: Date) {
