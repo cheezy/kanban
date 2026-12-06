@@ -9,8 +9,10 @@ defmodule KanbanWeb.TargetRiskExplainer do
   It binds the `:targets` list from `Kanban.Targets.DeliveryRollup.build/2`,
   consuming the per-goal `stalled_details` breakdown the rollup derives; it runs
   no queries of its own, so every target, goal, and agent already reflects only
-  what the caller can access. A target with no stalled work — and the component
-  as a whole when nothing is at risk — renders nothing.
+  what the caller can access. Every at-risk target gets a reason: stalled work,
+  an estimate past its target date, or — when there is no estimate — the
+  calendar-lag fallback `Kanban.Targets.Status` uses (D495). The component as a
+  whole renders nothing when nothing is at risk.
 
   Like the sibling Agents components it uses ONLY Stride custom-property tokens
   (`var(--surface)`, `var(--ink)`, `var(--ink-2)`, `var(--ink-3)`,
@@ -33,8 +35,10 @@ defmodule KanbanWeb.TargetRiskExplainer do
     * `targets` — the `:targets` list from `Kanban.Targets.DeliveryRollup.build/2`.
       Required. An entry is shown when its `:status` is `:at_risk` AND there is
       a reason to give: stalled goals, an `:estimated_completion_date` past the
-      target date, or both. An at-risk entry with neither — and the component
-      as a whole when nothing qualifies — renders nothing.
+      target date, or no estimate at all (the calendar-lag fallback, D495).
+      Since D495 an at-risk entry always has one of the last two, because the
+      estimate, when there is one, is the sole at-risk signal. The component as
+      a whole renders nothing when nothing qualifies.
   """
   attr :targets, :list, required: true
 
@@ -95,10 +99,13 @@ defmodule KanbanWeb.TargetRiskExplainer do
   attr :on_reprioritize, :string, default: nil
 
   # One at-risk target: its name, an At-risk badge, the estimate-slip reason
-  # when its projected date is past its target date, and a block per stalled
-  # goal. An entry can show either reason, or both.
+  # when its projected date is past its target date, the calendar-lag reason
+  # when it has no estimate, and a block per stalled goal.
   defp target_card(assigns) do
-    assigns = assign(assigns, :slipped?, slipped?(assigns.entry))
+    assigns =
+      assigns
+      |> assign(:slipped?, slipped?(assigns.entry))
+      |> assign(:lag_fallback?, lag_fallback?(assigns.entry))
 
     ~H"""
     <div
@@ -140,6 +147,22 @@ defmodule KanbanWeb.TargetRiskExplainer do
           "Finishing at the current pace would land %{estimate}, after the %{target_date} target. Reduce remaining work or move the target date.",
           estimate: format_date(@entry.estimated_completion_date),
           target_date: format_date(@entry.target.target_date)
+        )}
+      </p>
+
+      <p
+        :if={@lag_fallback?}
+        data-target-risk-lag={@entry.target.id}
+        style={[
+          "margin: 0;",
+          "padding: 4px 0 4px 10px;",
+          "font-size: 11.5px; line-height: 1.45;",
+          "color: var(--ink-2);",
+          "border-left: 2px solid var(--st-doing);"
+        ]}
+      >
+        {gettext(
+          "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
         )}
       </p>
 
@@ -261,14 +284,15 @@ defmodule KanbanWeb.TargetRiskExplainer do
   end
 
   # An at-risk target is explained when there is something to say about it:
-  # stalled work, OR an estimate that has slipped past the target date. A
-  # target can be at risk for either of two independent reasons (see
-  # `Kanban.Targets.Status`), and filtering to stalled entries alone hid the
-  # second one entirely — the badge changed with no explanation anywhere in the
-  # UI. An entry with neither still renders nothing, exactly as before: a card
-  # with no reason in it explains less than no card at all.
+  # stalled work, an estimate that has slipped past the target date, or no
+  # estimate at all. Since D495 the estimate, when there is one, is the sole
+  # at-risk signal in `Kanban.Targets.Status`, so an at-risk target with an
+  # estimate has always slipped, and one without is at risk through the
+  # calendar-lag fallback. Explaining only stalls and slips left that fallback
+  # as a silent badge. A card is still only rendered when it has a reason in
+  # it: a card with none explains less than no card at all.
   defp explainable?(%{status: :at_risk} = entry) do
-    stalled?(entry) or slipped?(entry)
+    stalled?(entry) or slipped?(entry) or lag_fallback?(entry)
   end
 
   defp explainable?(_), do: false
@@ -285,6 +309,14 @@ defmodule KanbanWeb.TargetRiskExplainer do
   end
 
   defp slipped?(_), do: false
+
+  # At risk with no estimate: the only way there is the calendar-lag fallback
+  # (`Kanban.Targets.Status`, D495), so that is the reason to give.
+  defp lag_fallback?(%{status: :at_risk} = entry) do
+    is_nil(Map.get(entry, :estimated_completion_date))
+  end
+
+  defp lag_fallback?(_), do: false
 
   # Same format the targets strip and the target header use for both dates, so
   # the three surfaces read identically.

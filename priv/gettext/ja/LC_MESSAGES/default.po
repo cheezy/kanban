@@ -17713,3 +17713,8 @@ msgstr "組織がコード差分をオフにしているため、Stride はレ�
 #, elixir-autogen, elixir-format
 msgid "Stride deleted this diff when your Organization turned off code diffs. Re-run the task's completion to upload it again."
 msgstr "組織がコード差分をオフにしたときに、Stride はこの差分を削除しました。もう一度アップロードするには、タスクの完了処理を再実行してください。"
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
+msgstr "このターゲットにはまだ予測がなく、完了した作業が作成以降の経過時間より15ポイント以上遅れています。作業をさらに進めるか、目標日を変更してください。"

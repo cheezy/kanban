@@ -270,6 +270,46 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
     end
   end
 
+  describe "a lagging target with an early estimate (D495)" do
+    # Created Jun 26, due Aug 30, read Jul 26: 30 of a 65-day window elapsed
+    # (0.46) against 1 of 10 children done (0.1), a 0.36 gap well over the 0.15
+    # lag threshold. Before D495 that lag alone badged it :at_risk next to an
+    # estimate well before the due date.
+    test "a lagging target with an early stored forecast shows On-track on the targets strip, the target header and GET /api/me/targets",
+         ctx do
+      target = lagging_target(ctx.user, ctx.doing, ~D[2026-08-30])
+      target_forecast_fixture(target, ~D[2026-08-10])
+
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+        assert path.(ctx.scope, target, @slip_now) == :on_track
+      end
+
+      assert status_via_agents_target(ctx.scope, target, @slip_now) == :on_track
+      assert status_via_app(ctx.scope, target, @slip_now) == "on_track"
+
+      for path <- [
+            &estimate_via_boards/3,
+            &estimate_via_target_detail/3,
+            &estimate_via_agents_source/3
+          ] do
+        assert path.(ctx.scope, target, @slip_now) == ~D[2026-08-10]
+      end
+    end
+
+    test "the same lagging target with a stored forecast after its due date reads :at_risk everywhere",
+         ctx do
+      # Non-vacuity control: only the estimate moved, and the verdict follows.
+      target = lagging_target(ctx.user, ctx.doing, ~D[2026-08-30])
+      target_forecast_fixture(target, ~D[2026-09-02])
+
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+        assert path.(ctx.scope, target, @slip_now) == :at_risk
+      end
+
+      assert status_via_app(ctx.scope, target, @slip_now) == "at_risk"
+    end
+  end
+
   # The three read paths, each fed the same explicit `today`. These mirror the
   # exact context calls the boards page, target-detail page, and agents band
   # make (see lib/kanban_web/live/{board_live/index,target_live/show,agents_live}.ex).
@@ -356,6 +396,43 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
     end
 
     task_fixture(doing, %{parent_id: goal.id})
+
+    target
+  end
+
+  # The iOS /api/me/targets row for `target`, through the same
+  # `Kanban.Targets.AppTargets.list/2` and `KanbanWeb.API.Me.TargetJSON.index/1`
+  # the controller uses, round-tripped through JSON so the status is the string
+  # the app reads.
+  defp status_via_app(scope, target, now) do
+    %{targets: Kanban.Targets.AppTargets.list(scope, now: now)}
+    |> KanbanWeb.API.Me.TargetJSON.index()
+    |> Jason.encode!()
+    |> Jason.decode!()
+    |> get_in(["data", "targets"])
+    |> Enum.find(&(&1["id"] == target.id))
+    |> Map.fetch!("status")
+  end
+
+  # A target that lags its calendar: 1 child completed at an exact 1-day lead
+  # (the lead-time sample) and 9 still open, created on @slip_created.
+  defp lagging_target(user, doing, target_date) do
+    target = delivery_target_fixture(user, %{name: "Lagging", target_date: target_date})
+    backdate_target(target, @slip_created)
+    target = Repo.get!(DeliveryTarget, target.id)
+
+    goal = goal_on_target(doing, target)
+
+    doing
+    |> task_fixture(%{parent_id: goal.id})
+    |> Ecto.Changeset.change(
+      status: :completed,
+      completed_at: ~U[2026-07-01 12:00:00Z],
+      inserted_at: NaiveDateTime.add(~N[2026-07-01 12:00:00], -86_400)
+    )
+    |> Repo.update!()
+
+    for _ <- 1..9, do: task_fixture(doing, %{parent_id: goal.id})
 
     target
   end

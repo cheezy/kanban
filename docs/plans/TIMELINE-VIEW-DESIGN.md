@@ -86,7 +86,7 @@ Phase 1 is read-only and needs **no database changes**. It is built almost entir
 |---|---|---|
 | Targets with status, counts and estimate | `Kanban.Targets.list_targets_with_status_and_goals/2` (`lib/kanban/targets.ex:499`), `Progress.summarize_targets/3` (`progress.ex:227`) | The data for every target band |
 | Per-goal progress and flow buckets | `Progress.goal_detail_views/1` (`progress.ex:302`) | Bar fill and counts for each goal |
-| Status rules | `Status.derive/4` (`status.ex:174`): no goals → on track; all complete → complete; past `target_date` → missed; lagging by more than 15 points or estimate after date → at risk | Band colour and badge, unchanged |
+| Status rules | `Status.derive/4` (`status.ex:174`): no goals → on track; all complete → complete; past `target_date` → missed; estimate after date → at risk, and with no estimate, lagging by more than 15 points → at risk (D495) | Band colour and badge, unchanged |
 | Slip check | `Status.slipped?/2` (`status.ex:199`) | Whether to draw the slip segment |
 | Estimate | `Estimation.estimated_completion_date/3` (`estimation.ex:82`): remaining tasks × median lead time, counted from now | Estimated finish marker |
 | Lead-time samples | `Targets.Queries.list_completed_lead_times_by_board/1` (`queries.ex:187`) | Per-goal forecast ([§9.2](#92-phase-1-per-goal-forecast)) |

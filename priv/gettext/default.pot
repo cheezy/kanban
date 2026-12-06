@@ -17724,3 +17724,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Stride deleted this diff when your Organization turned off code diffs. Re-run the task's completion to upload it again."
 msgstr ""
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
+msgstr ""

@@ -396,8 +396,12 @@ defmodule Kanban.Targets.DeliveryRollupTest do
          %{scope: scope, doing: doing} do
       now = ~U[2026-07-01 00:00:00Z]
 
+      # The two completed on-track children below are a 1-day lead-time sample
+      # on this board, so the at-risk target has an estimate (2 open children,
+      # Jul 3) and, since D495, that estimate alone decides: its date is set
+      # before it so the target is still at risk.
       at_risk =
-        delivery_target_fixture(scope.user, %{name: "AtRisk", target_date: ~D[2026-07-21]})
+        delivery_target_fixture(scope.user, %{name: "AtRisk", target_date: ~D[2026-07-02]})
 
       backdate_target(at_risk, ~N[2026-04-12 00:00:00])
       at_risk_goal = goal_on_target(doing, at_risk)

@@ -2977,14 +2977,18 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert roster =~ "Enum.any?(tasks, &Agents.in_review?/1)"
       assert agents =~ "agents with a task in Review and none in Doing"
 
-      # Stalls explain an at-risk target; only lag or a slipped estimate cause one.
+      # Stalls explain an at-risk target; only a slipped estimate, or lag when
+      # there is no estimate (D495), causes one.
       status = File.read!("lib/kanban/targets/status.ex")
-      assert status =~ "lagging?(target, goal_progress, today, created_on) -> :at_risk"
+
+      assert status =~
+               "is_nil(estimate) and lagging?(target, goal_progress, today, created_on) -> :at_risk"
+
       assert status =~ "slipped?(estimate, target.target_date) -> :at_risk"
       assert length(Regex.scan(~r/-> :at_risk$/m, status)) == 2
 
       assert agents =~
-               "A target turns **At-risk** when its work falls behind or its estimate slips"
+               "A target turns **At-risk** when its estimate slips past its date, or, when it has no estimate, when its work falls behind"
 
       refute agents =~ "because a goal has stalled"
       assert roster =~ "@dormant_threshold_days 14"

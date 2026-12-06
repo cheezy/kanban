@@ -197,8 +197,11 @@ archiving and goal assignment stay owner-only on the web.
 
 ### Risk
 
-`risk` is present only when the target is `at_risk` and there is a reason to
-give, as the risk explanation on `/agents` decides it:
+`risk` is present only when the target is `at_risk` and there is a stalled
+goal or slipped estimate to give, as the risk explanation on `/agents` decides
+those two reasons. An `at_risk` target with no estimate is at risk through the
+calendar-lag fallback (D495); `/agents` explains that fallback, but `risk` has
+no field for it yet, so such a target answers `risk: null`:
 
 - `slipped` is the estimate and the target date when the estimate is past the
   target date, else `null`. Its `estimate` is always the same date as the

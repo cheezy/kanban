@@ -35,7 +35,9 @@ defmodule Kanban.Targets.StatusTest do
         {[goal(1, 3, false)], ~D[2026-01-20], nil, :missed},
         {[goal(2, 10, false)], ~D[2026-01-09], nil, :at_risk},
         {[goal(5, 10, false)], ~D[2026-01-05], ~D[2026-01-12], :at_risk},
-        {[goal(5, 10, false)], ~D[2026-01-05], ~D[2026-01-11], :on_track}
+        {[goal(5, 10, false)], ~D[2026-01-05], ~D[2026-01-11], :on_track},
+        # D495: pooled lagging goals with an early estimate follow the forecast.
+        {[goal(2, 10, false)], ~D[2026-01-09], ~D[2026-01-10], :on_track}
       ]
 
       for {goals, today, estimate, expected} <- cases do
@@ -318,14 +320,6 @@ defmodule Kanban.Targets.StatusTest do
       assert Status.derive(ctx.target, goals, ~D[2026-01-09], nil) == :at_risk
     end
 
-    test "a lagging target with an on-time estimate is still :at_risk", ctx do
-      # Proves the arm is a disjunction, not a conjunction: lag alone suffices
-      # even when the estimate lands before the target date.
-      goals = [goal(2, 10, false)]
-
-      assert Status.derive(ctx.target, goals, ~D[2026-01-09], ~D[2026-01-10]) == :at_risk
-    end
-
     test "all goals complete beats a slipping estimate -> :complete" do
       t = target(~D[2026-01-01], ~D[2026-01-10])
       goals = [goal(3, 3, true)]
@@ -373,6 +367,85 @@ defmodule Kanban.Targets.StatusTest do
 
       assert Status.derive(ctx.target, goals, ctx.today) == :on_track
       assert Status.derive(ctx.target, goals, ctx.today, ~D[2026-01-12]) == :at_risk
+    end
+  end
+
+  describe "derive/4 when an estimate is supplied, the forecast decides (D495)" do
+    # Lagging fixture: window 10 days, today Jan 9 -> elapsed 0.8, work 0.2,
+    # gap 0.6 > 0.15. With no estimate this is :at_risk from lag alone.
+    setup do
+      %{
+        target: target(~D[2026-01-01], ~D[2026-01-11]),
+        lagging: [goal(2, 10, false)],
+        today: ~D[2026-01-09]
+      }
+    end
+
+    test "lagging work share with an estimate before target_date returns :on_track", ctx do
+      assert Status.derive(ctx.target, ctx.lagging, ctx.today) == :at_risk
+      assert Status.derive(ctx.target, ctx.lagging, ctx.today, ~D[2026-01-10]) == :on_track
+    end
+
+    test "lagging work share with an estimate exactly on target_date returns :on_track", ctx do
+      assert Status.derive(ctx.target, ctx.lagging, ctx.today, ~D[2026-01-11]) == :on_track
+    end
+
+    test "lagging work share with an estimate one day after target_date returns :at_risk",
+         ctx do
+      assert Status.derive(ctx.target, ctx.lagging, ctx.today, ~D[2026-01-12]) == :at_risk
+    end
+
+    test "estimate one day after target_date returns :at_risk even when work share is ahead of calendar",
+         ctx do
+      # work 0.9 vs elapsed 0.8 -> ahead of the calendar, so not lagging.
+      ahead = [goal(9, 10, false)]
+
+      assert Status.derive(ctx.target, ahead, ctx.today) == :on_track
+      assert Status.derive(ctx.target, ahead, ctx.today, ~D[2026-01-12]) == :at_risk
+    end
+
+    test "nil estimate with lagging work returns :at_risk (fallback kept)", ctx do
+      assert Status.derive(ctx.target, ctx.lagging, ctx.today, nil) == :at_risk
+    end
+
+    test "all goals complete beats a slipping estimate; past target date returns :missed regardless of estimate",
+         ctx do
+      complete = [goal(10, 10, true)]
+
+      assert Status.derive(ctx.target, complete, ctx.today, ~D[2026-02-01]) == :complete
+      assert Status.derive(ctx.target, complete, ~D[2026-01-20], ~D[2026-01-10]) == :complete
+
+      for estimate <- [nil, ~D[2026-01-10], ~D[2026-01-11], ~D[2026-02-01]] do
+        assert Status.derive(ctx.target, ctx.lagging, ~D[2026-01-12], estimate) == :missed
+      end
+    end
+
+    test "empty goal list stays :on_track with any estimate", ctx do
+      for estimate <- [nil, ~D[2026-01-10], ~D[2026-01-11], ~D[2026-02-01]] do
+        assert Status.derive(ctx.target, [], ctx.today, estimate) == :on_track
+      end
+    end
+
+    test "degenerate window with an estimate before due returns :on_track" do
+      t = target(~D[2026-05-10], ~D[2026-05-01])
+
+      assert Status.derive(t, [goal(0, 4, false)], ~D[2026-04-25], ~D[2026-04-30]) == :on_track
+    end
+
+    test "a zoned now follows the same rule", ctx do
+      now = DateTime.new!(ctx.today, ~T[12:00:00], "Etc/UTC")
+
+      assert Status.derive(ctx.target, ctx.lagging, now) == :at_risk
+      assert Status.derive(ctx.target, ctx.lagging, now, ~D[2026-01-10]) == :on_track
+      assert Status.derive(ctx.target, ctx.lagging, now, ~D[2026-01-12]) == :at_risk
+    end
+
+    test "on a Program, pooled lagging goals with an early estimate return :on_track", ctx do
+      program = %Program{inserted_at: ctx.target.inserted_at, target_date: ctx.target.target_date}
+
+      assert Status.derive(program, ctx.lagging, ctx.today) == :at_risk
+      assert Status.derive(program, ctx.lagging, ctx.today, ~D[2026-01-10]) == :on_track
+      assert Status.derive(program, ctx.lagging, ctx.today, ~D[2026-01-12]) == :at_risk
     end
   end
 end

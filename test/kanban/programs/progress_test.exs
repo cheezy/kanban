@@ -12,6 +12,8 @@ defmodule Kanban.Programs.ProgressTest do
   """
   use Kanban.DataCase, async: false
 
+  import Ecto.Query, only: [from: 2]
+
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
@@ -21,6 +23,7 @@ defmodule Kanban.Programs.ProgressTest do
 
   alias Kanban.Accounts.Scope
   alias Kanban.Programs
+  alias Kanban.Programs.AppPrograms
   alias Kanban.Programs.Progress
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
@@ -151,6 +154,39 @@ defmodule Kanban.Programs.ProgressTest do
       # The member target's later date is not slipped, so the risk is the
       # program's own.
       assert [%{status: :on_track}] = Targets.list_targets_with_status(ctx.scope, @now)
+    end
+
+    test "a program whose member targets lag but whose forecast is early derives :on_track",
+         ctx do
+      # Created Jun 1, due Jul 31, read Jul 7: 36 of 60 days elapsed (0.6)
+      # against 1 of 10 pooled children done (0.1) is a 0.5 lag. The estimate,
+      # 9 remaining x a 1-day lead = Jul 16, lands before the date, so the
+      # forecast decides and the program is on track (D495).
+      program = lagging_program(ctx.user, ctx.column)
+      completed_with_lead(ctx.column, 1)
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert summary.estimated_completion_date == ~D[2026-07-16]
+      assert summary.status == :on_track
+
+      assert %{summary: %{status: :on_track}} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      # The iOS /api/me/programs JSON carries the same status as the web.
+      assert program_status_via_app(ctx.scope, program) == "on_track"
+    end
+
+    test "the same lagging program with no estimate keeps the lag fallback", ctx do
+      program = lagging_program(ctx.user, ctx.column)
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert summary.estimated_completion_date == nil
+      assert summary.status == :at_risk
+
+      assert %{summary: %{status: :at_risk}} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      assert program_status_via_app(ctx.scope, program) == "at_risk"
     end
 
     test "no estimate when there is no historical lead-time sample", ctx do
@@ -369,6 +405,31 @@ defmodule Kanban.Programs.ProgressTest do
       inserted_at: NaiveDateTime.add(~N[2026-07-01 12:00:00], -days * @day)
     )
     |> Repo.update!()
+  end
+
+  # A program created Jun 1 and due Jul 31 whose one member target holds a
+  # goal with 1 of 10 children done (the completed one has no completed_at, so
+  # it never joins the lead-time sample).
+  # The program's status as the app reads it: the AppPrograms row rendered
+  # through the /api/me/programs JSON and round-tripped through Jason.
+  defp program_status_via_app(scope, program) do
+    %{programs: AppPrograms.list(scope, now: @now)}
+    |> KanbanWeb.API.Me.ProgramJSON.index()
+    |> Jason.encode!()
+    |> Jason.decode!()
+    |> get_in(["data", "programs"])
+    |> Enum.find(&(&1["id"] == program.id))
+    |> Map.fetch!("status")
+  end
+
+  defp lagging_program(owner, column) do
+    program = program_fixture(owner, %{target_date: ~D[2026-07-31]})
+
+    from(p in Kanban.Programs.Program, where: p.id == ^program.id)
+    |> Repo.update_all(set: [inserted_at: ~U[2026-06-01 00:00:00.000000Z]])
+
+    member(owner, program, column, [goal_children(10, 1)])
+    Repo.get!(Kanban.Programs.Program, program.id)
   end
 
   defp count_matching(fun, fragment) do

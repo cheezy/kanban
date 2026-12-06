@@ -277,6 +277,30 @@ defmodule Kanban.Notifications.TargetStatusWorkerTest do
     end
   end
 
+  describe "perform/1 when an early estimate replaces the lag fallback (D495)" do
+    test "a target that was at_risk only through lag and now has an early estimate records the new on_track status and sends no at-risk notification",
+         ctx do
+      target = target_with_open_goal(ctx.owner, ctx.doing)
+
+      # No estimate yet: the calendar-lag fallback raises at_risk once.
+      sweep(@at_risk_now)
+      assert [%Notification{metadata: %{"status" => "at_risk"}}] = status_rows()
+      assert watermark(target) == "at_risk"
+
+      # A forecast lands well before the date: the forecast now decides.
+      target_forecast_fixture(target, Date.add(@target_date, -6))
+
+      sweep(@at_risk_now)
+      assert watermark(target) == "on_track"
+      assert [%Notification{metadata: %{"status" => "at_risk"}}] = status_rows()
+
+      # A later sweep with nothing changed records and sends nothing more.
+      sweep(@at_risk_now)
+      assert watermark(target) == "on_track"
+      assert length(status_rows()) == 1
+    end
+  end
+
   describe "perform/1 for programs" do
     test "a program moving into :at_risk notifies its owner once", ctx do
       program = program_with_open_goal(ctx.owner, ctx.doing)

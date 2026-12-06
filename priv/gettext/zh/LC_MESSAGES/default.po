@@ -17716,3 +17716,8 @@ msgstr "您的组织已关闭代码差异，因此 Stride 不会为审核存储�
 #, elixir-autogen, elixir-format
 msgid "Stride deleted this diff when your Organization turned off code diffs. Re-run the task's completion to upload it again."
 msgstr "您的组织关闭代码差异时，Stride 删除了此差异。请重新运行该任务的完成操作以再次上传。"
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
+msgstr "此目标尚无预测，且已完成的工作落后于自创建以来经过的时间超过 15 个百分点。请完成更多工作或调整目标日期。"

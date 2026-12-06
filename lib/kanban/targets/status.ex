@@ -10,11 +10,12 @@ defmodule Kanban.Targets.Status do
     * `:complete`  — every member goal is complete.
     * `:missed`    — `today` is strictly past the `target_date` and the target
       is not complete.
-    * `:at_risk`   — EITHER the share of goal *work* completed lags the share
-      of *calendar time* elapsed (from the target's creation date to its
-      `target_date`) by more than `@lag_threshold`, OR the caller-supplied
-      estimated completion date falls strictly after the `target_date`. Either
-      condition alone is sufficient; neither requires the other.
+    * `:at_risk`   — when the caller supplies an estimated completion date,
+      exactly when that estimate falls strictly after the `target_date` (the
+      forecast decides, D495). Only when there is NO estimate (`nil`) does the
+      fallback apply: the share of goal *work* completed lags the share of
+      *calendar time* elapsed (from the target's creation date to its
+      `target_date`) by more than `@lag_threshold`.
     * `:on_track`  — everything else.
 
   ## Programs
@@ -78,8 +79,10 @@ defmodule Kanban.Targets.Status do
 
   ## Lag threshold
 
-  `@lag_threshold` is `0.15` (15 percentage points). A target is `:at_risk`
-  only when work completion trails calendar elapsed by MORE than this cushion:
+  `@lag_threshold` is `0.15` (15 percentage points). The lag rule is the
+  **no-estimate fallback only** (D495): it is evaluated only when `estimate` is
+  `nil`. A target with no estimate is `:at_risk` only when work completion
+  trails calendar elapsed by MORE than this cushion:
 
       at_risk?  when  elapsed_share - completed_share > @lag_threshold
 
@@ -101,13 +104,16 @@ defmodule Kanban.Targets.Status do
   ## Estimated completion slip (D182)
 
   The fourth argument is the target's estimated completion date, `Date.t()` or
-  `nil`. An estimate strictly after the `target_date` is a *slip*, and a slip
-  raises `:at_risk` on its own — it is the earliest concrete signal a target
-  will be late, and it fires even when the work share is high enough to
-  suppress the lag check.
+  `nil`. An estimate strictly after the `target_date` is a *slip*. When an
+  estimate is supplied it is the SOLE `:at_risk` signal (D495): a slip raises
+  `:at_risk` even when the work share is ahead of the calendar, and an estimate
+  on or before the `target_date` derives `:on_track` even when the work share
+  lags the calendar. The forecast already accounts for the pace of work, so
+  letting the calendar lag override it would badge a target At-risk next to a
+  shown estimate that says it lands in time.
 
-    * `nil` means "this caller does not estimate" and reproduces the pre-D182
-      behaviour exactly, so a caller that supplies none sees no change.
+    * `nil` means "this caller does not estimate" and keeps the calendar-lag
+      rule as the fallback, so a caller that supplies none sees no change.
     * The test is `Date.compare(estimate, target_date) == :gt` — strictly
       after, the same strictness `past_target?/2` and the lag threshold use, so
       an estimate landing exactly ON the target date is not a slip.
@@ -132,7 +138,7 @@ defmodule Kanban.Targets.Status do
 
     * **No member goals** → `:on_track`. A target with no goals is neutral, not
       vacuously `:complete` (an empty target has delivered nothing). The empty
-      arm precedes both `:at_risk` causes, so such a target stays `:on_track`
+      arm precedes both `:at_risk` arms, so such a target stays `:on_track`
       even if a slipping estimate is supplied — and `Progress` never produces
       that pair anyway, because a childless target's remaining count is `0` and
       its estimate is therefore `nil`.
@@ -140,24 +146,27 @@ defmodule Kanban.Targets.Status do
       (target created on or after its own target date), the elapsed-share
       division is undefined, so the lag *math* is skipped. Such a target is
       `:on_track` unless its estimate slips: the slip check is independent of
-      the creation→target window, so it still fires here. This branch is only
+      the creation→target window, so it still fires here, and an estimate on
+      or before the target date reads `:on_track`. This branch is only
       reachable when the target is not complete and `today` is not past the
       target date (otherwise `:complete` or `:missed` already won).
-    * **Estimate exactly on the target date** → not a slip, so the target
-      derives whatever it would with no estimate at all.
+    * **Estimate exactly on the target date** → not a slip, so the target is
+      `:on_track` (unless complete or missed), however far its work lags.
 
   ## Branch precedence
 
   `derive/4` evaluates, in order: empty list → all complete → past target date
-  → (lagging OR estimate slip) → else. The order is deliberate: an all-complete
-  target past its date is still `:complete` (completion beats missed, and beats
-  a slipping estimate); `:missed` is still checked before either `:at_risk`
-  cause, so a target already past its date is missed, not at risk; and the two
-  `:at_risk` causes share a SINGLE arm as a disjunction rather than occupying
-  two arms, because they are independent sufficient conditions for the same
-  verdict. Keeping them in one arm is also what lets an estimate slip raise
-  `:at_risk` when the window is degenerate and `lagging?/3` short-circuits to
-  `false` before its division.
+  → (no estimate AND lagging) → estimate slip → else. The order is deliberate:
+  an all-complete target past its date is still `:complete` (completion beats
+  missed, and beats a slipping estimate); `:missed` is still checked before
+  either `:at_risk` arm, so a target already past its date is missed, not at
+  risk. The two `:at_risk` arms are mutually exclusive by construction: the lag
+  arm requires `is_nil(estimate)`, and `slipped?/2` is never true for a `nil`
+  estimate, so exactly one cause can ever apply to a given call — the forecast
+  when there is one, the calendar lag when there is not (D495). The slip arm
+  does not depend on the creation→target window, which is what lets a slip
+  raise `:at_risk` when the window is degenerate and `lagging?/4`
+  short-circuits to `false` before its division.
   """
 
   alias Kanban.Programs.Program
@@ -186,9 +195,10 @@ defmodule Kanban.Targets.Status do
   completion date.
 
   `estimate` defaults to `nil`, which means "this caller does not estimate" and
-  reproduces the pre-D182 result exactly. A non-nil estimate strictly after the
-  `target_date` raises `:at_risk` on its own — see the moduledoc's "Estimated
-  completion slip" section.
+  keeps the calendar-lag rule as the at-risk fallback. A non-nil estimate is the
+  sole at-risk signal: strictly after the `target_date` is `:at_risk`, on or
+  before it is `:on_track` (D495) — see the moduledoc's "Estimated completion
+  slip" section.
 
   See the moduledoc for the full semantics, the work-share definition, the
   `0.15` lag threshold, and the empty-list / degenerate-window edge cases.
@@ -217,7 +227,7 @@ defmodule Kanban.Targets.Status do
       goal_progress == [] -> :on_track
       all_complete?(goal_progress) -> :complete
       past_target?(target, today) -> :missed
-      lagging?(target, goal_progress, today, created_on) -> :at_risk
+      is_nil(estimate) and lagging?(target, goal_progress, today, created_on) -> :at_risk
       slipped?(estimate, target.target_date) -> :at_risk
       true -> :on_track
     end
@@ -253,11 +263,12 @@ defmodule Kanban.Targets.Status do
     Date.compare(today, target_date) == :gt
   end
 
-  # Work completion trails calendar elapsed by more than @lag_threshold. Guards
-  # the degenerate creation->target window (<= 0 days) so the elapsed-share
-  # division is never undefined; a degenerate window is treated as not lagging —
-  # but it can still be :at_risk via slipped?/2, so do not "fix" this guard by
-  # hoisting it into decide/5.
+  # Work completion trails calendar elapsed by more than @lag_threshold. Only
+  # consulted when there is no estimate (D495): with an estimate, the forecast
+  # alone decides. Guards the degenerate creation->target window (<= 0 days) so
+  # the elapsed-share division is never undefined; a degenerate window is
+  # treated as not lagging — but it can still be :at_risk via slipped?/2, so do
+  # not "fix" this guard by hoisting it into decide/5.
   defp lagging?(target, goal_progress, today, created_on) do
     window_days = Date.diff(target.target_date, created_on)
 

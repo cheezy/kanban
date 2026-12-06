@@ -77,9 +77,12 @@ if they were one big target:
 Only goals on boards you can access are counted, so two people can see
 different numbers for the same program. Archiving uses the owner's numbers.
 
-A program with a single member target shows exactly that target's progress and
-estimate. Its status can still differ from the target's, because the program
-measures the calendar from its own creation day (see Statuses).
+A program with a single member target shows exactly that target's progress.
+Its estimate and status can still differ from the target's: the program and
+the target each keep their own stored forecast, so when only one of them has a
+current forecast date the other uses the lead-time estimate. With no estimate
+at all, the program measures the calendar from its own creation day (see
+Statuses).
 
 ## Statuses
 
@@ -89,13 +92,15 @@ A program is always in one of four statuses: **On track**, **At risk**,
 1. No goals yet: **On track**.
 2. Every goal complete: **Complete**, even after the target date.
 3. Today is after the target date: **Missed**.
-4. Completed work trails the calendar by more than 15 percentage points, or
-   the estimate falls after the target date: **At risk**. The calendar runs
-   from the day the program was created to its target date, both read in your
-   time zone; a goal with no
-   child tasks counts as one unit of work, so a program of such goals can be
-   at risk while its progress reads `0/0`. The strip and the program page mark
-   an estimate after the target date **Slipped**.
+4. With an estimate, the estimate decides: one that falls after the target
+   date is **At risk**, and one on or before it is **On track** however far
+   the work lags the calendar. The strip and the program page mark an estimate
+   after the target date **Slipped**. Only with no estimate does the calendar
+   fallback apply: completed work trailing the calendar by more than
+   15 percentage points is **At risk**. The calendar runs from the day the
+   program was created to its target date, both read in your time zone; a goal
+   with no child tasks counts as one unit of work, so a program of such goals
+   can be at risk while its progress reads `0/0`.
 5. Anything else: **On track**.
 
 These are the same rules a target uses, applied to the program's own target

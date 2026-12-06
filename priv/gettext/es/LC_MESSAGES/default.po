@@ -17808,3 +17808,8 @@ msgstr "Tu Organización ha desactivado los diffs de código, así que Stride no
 #, elixir-autogen, elixir-format
 msgid "Stride deleted this diff when your Organization turned off code diffs. Re-run the task's completion to upload it again."
 msgstr "Stride eliminó este diff cuando tu Organización desactivó los diffs de código. Vuelve a ejecutar la finalización de la tarea para subirlo de nuevo."
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
+msgstr "Este objetivo aún no tiene previsión y su trabajo completado va más de 15 puntos por detrás del tiempo transcurrido desde su creación. Completa más trabajo o mueve la fecha objetivo."

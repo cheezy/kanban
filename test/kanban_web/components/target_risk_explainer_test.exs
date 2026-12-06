@@ -199,13 +199,65 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
     end
   end
 
+  describe "target_risk_explainer/1 — no-estimate lag fallback (D495)" do
+    test "renders a reason for an at-risk target with no estimate (lag fallback)" do
+      html =
+        render_explainer([
+          dated_entry(:at_risk, 1, "Launch", target_date: ~D[2026-07-26], estimate: nil)
+        ])
+
+      assert html =~ "data-target-risk-explainer"
+      assert html =~ ~s(data-target-risk-lag="1")
+      assert html =~ "There is no forecast for this target yet"
+      refute html =~ "data-target-risk-slip"
+    end
+
+    test "explains an at-risk entry that carries no estimate key at all" do
+      html = render_explainer([entry(:at_risk, target(1, "Launch"), [])])
+
+      assert html =~ ~s(data-target-risk-lag="1")
+    end
+
+    test "a slipped at-risk target shows the slip reason, not the lag reason" do
+      html =
+        render_explainer([
+          dated_entry(:at_risk, 1, "Launch",
+            target_date: ~D[2026-07-26],
+            estimate: ~D[2026-08-10]
+          )
+        ])
+
+      assert html =~ ~s(data-target-risk-slip="1")
+      refute html =~ "data-target-risk-lag"
+    end
+
+    test "an on-track target with no estimate gets no lag reason" do
+      html =
+        render_explainer([
+          dated_entry(:on_track, 1, "Launch", target_date: ~D[2026-07-26], estimate: nil)
+        ])
+
+      refute html =~ "data-target-risk-explainer"
+    end
+  end
+
   describe "target_risk_explainer/1 with nothing at risk" do
     test "renders nothing when there are no targets" do
       refute render_explainer([]) =~ "data-target-risk-explainer"
     end
 
-    test "renders nothing for an at-risk target that has no stalled work" do
-      html = render_explainer([entry(:at_risk, target(1, "Launch"), [])])
+    test "renders nothing for an on-track target that would have lagged before D495" do
+      # Status now reads On-track for a lagging target whose estimate lands in
+      # time, so the rollup hands the explainer an on-track entry with an early
+      # estimate: no card.
+      html =
+        render_explainer([
+          dated_entry(:on_track, 1, "Launch",
+            target_date: ~D[2026-07-26],
+            estimate: ~D[2026-07-20]
+          )
+        ])
+
       refute html =~ "data-target-risk-explainer"
     end
 

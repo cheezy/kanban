@@ -52,10 +52,12 @@ defmodule Kanban.Targets.AppTargets do
   and estimate from its progress summary and has no stalled goals. Goal rows
   and stalled goals on boards outside the plan are left out.
 
-  `risk` is present only when the status is `:at_risk` and there is a reason
-  to give, as `KanbanWeb.TargetRiskExplainer` decides it: an estimate that
-  slipped past the target date (`Kanban.Targets.Status.slipped?/2`), or
-  stalled goals. Each stalled goal names its stalled agents with their
+  `risk` is present only when the status is `:at_risk` and there is a
+  structured reason to give: an estimate that slipped past the target date
+  (`Kanban.Targets.Status.slipped?/2`), or stalled goals. Unlike
+  `KanbanWeb.TargetRiskExplainer`, it carries no reason for the no-estimate
+  calendar-lag fallback (D495): the app contract has no field for one yet, so
+  such a target has `risk: nil`. Each stalled goal names its stalled agents with their
   reasons, `:stuck` and/or `:dormant`, in that order.
   """
 

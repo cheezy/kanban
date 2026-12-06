@@ -75,7 +75,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Why Targets Are at Risk",
             content:
-              "A target turns **At-risk** when its work falls behind or its estimate slips, as [Planning With Targets](/resources/planning-with-targets) explains. When an at-risk target has a stalled goal or an estimate after its date, **Why targets are at risk** appears on the page and gives the reason. It lists each stalled goal with the agents holding it up, and says when the estimate is after the target date. A goal has stalled when an agent working on it is **Stuck** or **Dormant**.",
+              "A target turns **At-risk** when its estimate slips past its date, or, when it has no estimate, when its work falls behind, as [Planning With Targets](/resources/planning-with-targets) explains. When a target is at risk, **Why targets are at risk** appears on the page and gives the reason. It lists each stalled goal with the agents holding it up, says when the estimate is after the target date, and says when there is no estimate yet and the work has fallen behind. A goal has stalled when an agent working on it is **Stuck** or **Dormant**.",
             image: nil
           },
           %{
@@ -193,7 +193,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Progress and Status",
             content:
-              "Progress counts the tasks under the target's goals. An archived task counts only if it was completed.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the share of work done trails the share of time gone by more than 15 points, or the estimated completion is after the date. The estimate comes from how long tasks have been taking on those boards.\n- **On-track**: anything else, including a target with no goals.\n\nThe Agents page shows the same statuses, as [Watching Your Agents](/resources/watching-your-agents) explains.",
+              "Progress counts the tasks under the target's goals. An archived task counts only if it was completed.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the estimated completion is after the date. The estimate comes from how long tasks have been taking on those boards, so an estimate on or before the date reads **On-track** even when the work started slowly. Only when there's no estimate does Stride fall back to the calendar: the target is at risk when the share of work done trails the share of time gone by more than 15 points.\n- **On-track**: anything else, including a target with no goals.\n\nThe Agents page shows the same statuses, as [Watching Your Agents](/resources/watching-your-agents) explains.",
             image: nil
           },
           %{
@@ -275,7 +275,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Progress and Status",
             content:
-              "A program's numbers pool every goal of every member target, as if they were one big target. Progress counts the completed tasks under those goals out of all of them. The estimate multiplies the tasks still to do by how long tasks have been taking on those boards over the last 90 days. There's no estimate when nothing is left to do, or when no task on those boards was completed in the last 90 days.\n\nOnly goals on boards you can access are counted, so two people can see different numbers for the same program.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the share of work done trails the share of time gone by more than 15 points, or the estimated completion is after the date. An estimate after the date is marked **Slipped**.\n- **On-track**: anything else, including a program with no goals.\n\nThese are the same rules a target uses, measured from the day the program was created to its own target date. So two targets that each look fine can still add up to an at-risk program.",
+              "A program's numbers pool every goal of every member target, as if they were one big target. Progress counts the completed tasks under those goals out of all of them. The estimate multiplies the tasks still to do by how long tasks have been taking on those boards over the last 90 days. There's no estimate when nothing is left to do, or when no task on those boards was completed in the last 90 days.\n\nOnly goals on boards you can access are counted, so two people can see different numbers for the same program.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the estimated completion is after the date, marked **Slipped**. An estimate on or before the date reads **On-track** even when the work started slowly. Only when there's no estimate does Stride fall back to the calendar: the program is at risk when the share of work done trails the share of time gone by more than 15 points.\n- **On-track**: anything else, including a program with no goals.\n\nThese are the same rules a target uses, measured from the day the program was created to its own target date. So two targets that each look fine can still add up to an at-risk program.",
             image: nil
           },
           %{
