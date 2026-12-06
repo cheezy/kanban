@@ -1159,14 +1159,18 @@ defmodule Kanban.ReleaseTest do
       event!(organization, old, @last_at)
       created_after = destination_fixture(organization, :https)
       delivering = destination_fixture(organization, :datadog)
-      new_event = event!(organization, xmax() - 5, ~N[2026-11-05 09:00:00.000000])
-      at = xmax() - 10
+      # One xmax for every txid below: txids are cluster-wide, so other
+      # databases' transactions can move it between two reads and put the
+      # cursor at or past new_event (W3016).
+      top = xmax()
+      new_event = event!(organization, top - 5, ~N[2026-11-05 09:00:00.000000])
+      at = top - 10
 
       from(c in Cursor, where: c.destination_id == ^created_after.id)
       |> Repo.update_all(set: [last_txid: at, last_event_id: 0])
 
       moved_cursor(delivering,
-        last_txid: xmax() - 6,
+        last_txid: top - 6,
         last_event_id: new_event - 1,
         pending_batch_id: nil,
         pending_first_txid: nil,

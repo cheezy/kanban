@@ -55,6 +55,14 @@ tests sign in through `StubWebAuthenticator`, and `StrideClient.serverURL` is
 fixed), so sign in once with a signed build on iOS 17.4 or later after each
 change to the association file or the entitlement.
 
+Verified on 2026-12-06 (W3016) with the first TestFlight build, 1.0.0 (1),
+on an iPhone running iOS 27.2.1. The production association file listed the
+app id under `webcredentials.apps`. After **Allow** the browser closed and the
+app was signed in, without stopping on the "Continue in the Stride app" page.
+The 17.0 to 17.3 scheme path was not run on a signed build: no device on those
+versions was at hand, and a TestFlight build cannot be installed in the
+Simulator. An iPad sign-in is still to be checked.
+
 The screen then asks `GET /api/me` whether the person's plan includes the app.
 When it does not, the button gives way to a panel that says the app is part of
 the Organization plan, with a link to the pricing page. The device stays signed

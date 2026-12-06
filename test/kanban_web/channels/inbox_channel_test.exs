@@ -106,6 +106,34 @@ defmodule KanbanWeb.InboxChannelTest do
   # Waits for the channel process to finish what it is handling.
   defp settle(socket), do: :sys.get_state(socket.channel_pid)
 
+  # Lets every rebuild already asked for run, then drops the `@built` events
+  # they emitted, so a later refute sees only rebuilds the test causes. One
+  # change can send the channel several messages (a removal sends
+  # members_changed and a board_access_changed notification); when the
+  # coalescer fires between them, the last one asks for a second rebuild that
+  # would emit after the refute starts (W3016). Needs `@built` attached first.
+  defp drain_rebuilds(socket) do
+    settle(socket)
+
+    if socket.channel_pid
+       |> :sys.get_state()
+       |> then(& &1.assigns.coalescer)
+       |> Coalescer.pending?() do
+      assert_receive {:telemetry_event, @built, _measurements, %{source: :channel}}, 1_000
+      drain_rebuilds(socket)
+    else
+      flush_built()
+    end
+  end
+
+  defp flush_built do
+    receive do
+      {:telemetry_event, @built, _measurements, _metadata} -> flush_built()
+    after
+      0 -> :ok
+    end
+  end
+
   describe "join" do
     test "join pushes the full decisions list", ctx do
       review = pending_task!(ctx.cols["Review"])
@@ -340,12 +368,11 @@ defmodule KanbanWeb.InboxChannelTest do
       {:ok, _removed} = Boards.remove_user_from_board(ctx.shared, ctx.user, ctx.owner)
 
       assert_decisions_until(&("review:task:#{shared_review.id}" not in item_ids(&1)))
-      settle(socket)
+      attach_telemetry(@built, any_process: true)
+      drain_rebuilds(socket)
       refute "board:#{ctx.shared.id}" in board_topics(socket)
 
       # A change on the dropped board no longer reaches the channel.
-      attach_telemetry(@built, any_process: true)
-
       Phoenix.PubSub.broadcast(
         Kanban.PubSub,
         "board:#{ctx.shared.id}",
