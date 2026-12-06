@@ -48,6 +48,31 @@ defmodule KanbanWeb.GoogleAdsConsentTest do
     {"pt", "Medição de anúncios", "Aceitar", "Recusar"},
     {"zh", "广告效果衡量", "接受", "拒绝"}
   ]
+  # The owner-approved prompt sentence and the two saved messages in each
+  # locale, as literals so a .po change cannot silently move the expectation:
+  # {locale, prompt, saved granted, saved denied}.
+  @approved_wording [
+    {"en", @approved_copy, @saved_granted, @saved_denied},
+    {"de", @german_copy, "Gespeichert: Anzeigenmessung ist erlaubt.",
+     "Gespeichert: Anzeigenmessung ist abgelehnt."},
+    {"es",
+     "¿Podemos usar cookies publicitarias para medir si nuestros anuncios generan registros? Solo se instalan si aceptas, y puedes cambiar tu elección en cualquier momento.",
+     "Guardado: la medición de anuncios está permitida.",
+     "Guardado: la medición de anuncios está rechazada."},
+    {"fr",
+     "Pouvons-nous utiliser des cookies publicitaires pour mesurer si nos annonces mènent à des inscriptions ? Ils ne sont déposés que si vous acceptez, et vous pouvez modifier votre choix à tout moment.",
+     "Enregistré : la mesure publicitaire est autorisée.",
+     "Enregistré : la mesure publicitaire est refusée."},
+    {"ja",
+     "広告がご登録につながっているかを測定するために、広告用の Cookie を使用してもよろしいですか？Cookie は同意された場合にのみ設定され、選択はいつでも変更できます。",
+     "保存しました：広告の効果測定を許可しています。", "保存しました：広告の効果測定を拒否しています。"},
+    {"pt",
+     "Podemos usar cookies de publicidade para medir se nossos anúncios levam a cadastros? Eles só são definidos se você aceitar, e você pode mudar sua escolha a qualquer momento.",
+     "Salvo: a medição de anúncios está permitida.",
+     "Salvo: a medição de anúncios está recusada."},
+    {"zh", "我们可以使用广告 Cookie 来衡量我们的广告是否带来注册吗？只有在您接受后才会设置这些 Cookie，您可以随时更改您的选择。", "已保存：已允许广告效果衡量。",
+     "已保存：已拒绝广告效果衡量。"}
+  ]
   @other_pages ["/product", "/about", "/privacy", "/demo"]
   # Not landing pages, but they share a live_session with one (W2946).
   @shared_session_pages ["/resources/getting-started", "/users/log-in", "/users/forgot-password"]
@@ -88,6 +113,12 @@ defmodule KanbanWeb.GoogleAdsConsentTest do
   defp vendor_attrs(vendors), do: Map.new(vendors, &{&1, true})
 
   defp copy(region), do: region |> LazyHTML.query("#google-ads-consent-copy") |> LazyHTML.text()
+
+  # The prompt sentence alone: the copy paragraph minus its "How we use it" link.
+  defp sentence(region) do
+    link = region |> LazyHTML.query("#google-ads-consent-copy a") |> LazyHTML.text()
+    region |> copy() |> String.replace(link, "", global: false) |> String.trim()
+  end
 
   defp body(conn, path), do: conn |> get(path) |> html_response(200)
 
@@ -339,16 +370,32 @@ defmodule KanbanWeb.GoogleAdsConsentTest do
            %{conn: conn} do
         enable(@vendors)
 
-        texts =
-          for {locale, _, _, _} <- @translations do
-            text = conn |> in_locale(locale) |> body("/pricing") |> prompt() |> copy()
+        for {locale, approved, granted, denied} <- @approved_wording do
+          region = conn |> in_locale(locale) |> body("/pricing") |> prompt()
+          text = sentence(region)
 
-            for vendor <- ["Google", "Meta"], do: refute(text =~ vendor, "#{locale}: #{text}")
-            text
-          end
+          assert text == approved, "#{locale}: #{text}"
+          for vendor <- ["Google", "Meta"], do: refute(text =~ vendor, "#{locale}: #{text}")
+          assert LazyHTML.attribute(region, "data-saved-granted") == [granted], locale
+          assert LazyHTML.attribute(region, "data-saved-denied") == [denied], locale
+        end
+      end
 
-        # Seven distinct sentences: no locale fell back to the English text.
-        assert texts |> Enum.uniq() |> length() == 7
+      test "the /privacy control carries the approved saved messages in every locale: #{name}",
+           %{conn: conn} do
+        enable(@vendors)
+
+        for {locale, _, granted, denied} <- @approved_wording do
+          control =
+            conn
+            |> in_locale(locale)
+            |> body("/privacy")
+            |> LazyHTML.from_document()
+            |> LazyHTML.query("#google-ads-consent-control")
+
+          assert LazyHTML.attribute(control, "data-saved-granted") == [granted], locale
+          assert LazyHTML.attribute(control, "data-saved-denied") == [denied], locale
+        end
       end
     end
 
