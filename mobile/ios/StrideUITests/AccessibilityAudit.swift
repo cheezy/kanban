@@ -8,7 +8,9 @@ extension XCUIApplication {
     /// every launch helper (`launchSignedIn`, `SignInUITests.launch(stub:)`,
     /// `UpdateRequiredUITests.launch(locale:)`) starts the app with its
     /// animations off through `turnAnimationsOffUnlessAuditing()`, which
-    /// takes most of the time out of a run of the whole scheme (W3012).
+    /// takes most of the time out of a run of the whole scheme (W3012),
+    /// unless a test keeps them for a race only they open
+    /// (`launchSignedIn(keepingAnimations:)`, D492).
     static var runsAudits: Bool {
         ProcessInfo.processInfo.environment["STRIDE_AUDITS"] == "1"
     }

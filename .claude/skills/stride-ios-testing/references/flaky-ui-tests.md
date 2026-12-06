@@ -71,7 +71,10 @@ that keep costing time. What held up, and how it applies here:
   hide bugs (jessesquires.com, 2021), so `mix ios.test --audits`, CI's
   nightly full suite and the pre-TestFlight audit keep them on, as people
   see the app. A race an instant transition shows is fixed with a
-  condition wait, never by turning the animations back on.
+  condition wait, never by turning the animations back on. The other way
+  round is allowed: a guard that catches its race only with the animations
+  on keeps them in every run (`launchSignedIn(keepingAnimations: true)`,
+  D492; see break-it-checks.md).
 - XCUI cannot open Slide Over or resize a Stage Manager window, so a UI
   test cannot change an iPad's size class by itself. Start the app with
   `-StrideStubNarrowLyingDown`, which makes the width compact while the

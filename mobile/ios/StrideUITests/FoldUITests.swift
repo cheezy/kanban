@@ -119,12 +119,16 @@ final class FoldUITests: XCTestCase {
     /// upright turn builds the shell again; a screen that made its model
     /// again would show an idle sheet and never the toast, and a sheet the
     /// review screen presented once stayed open over the decided review
-    /// (D492). That they are sent once, not again by the rebuilt screen,
+    /// (D492). It keeps the animations on in every run, since the race
+    /// shows only with them: with them off the test passed eight runs in
+    /// eight with the review screen presenting the sheet again, against
+    /// eight failures in eight with them on.
+    /// That they are sent once, not again by the rebuilt screen,
     /// `ScreenModelsTests.sendingKept` proves by counting the requests
     /// (W2974).
     @MainActor
     func testChangesSentThroughAFoldLandOnce() throws {
-        let app = try launchUpright(arguments: ["-StrideStubHoldDecision"])
+        let app = try launchUpright(arguments: ["-StrideStubHoldDecision"], keepingAnimations: true)
         openFirstReview(app)
         XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the review did not open")
         let requestChanges = app.buttons["review-request-changes"].firstMatch
@@ -197,10 +201,10 @@ final class FoldUITests: XCTestCase {
     /// iPhone Duo's inner display is, shows the sidebar before any turn, and
     /// the test skips there (W2972).
     @MainActor
-    private func launchUpright(arguments: [String] = []) throws -> XCUIApplication {
+    private func launchUpright(arguments: [String] = [], keepingAnimations: Bool = false) throws -> XCUIApplication {
         standUpright()
         let layout = XCUIApplication().isPad ? "-StrideStubNarrowLyingDown" : "-StrideStubWideLyingDown"
-        let app = launchSignedIn(arguments: [layout] + arguments)
+        let app = launchSignedIn(arguments: [layout] + arguments, keepingAnimations: keepingAnimations)
         XCTAssertTrue(app.tabControl("Review").waitForExistence(timeout: 30), "the shell did not show")
         let sidebar = app.descendants(matching: .any).matching(identifier: "sidebar-tab").firstMatch
         try XCTSkipIf(!app.isPad && sidebar.exists, "this display is regular upright, so turning it changes nothing")

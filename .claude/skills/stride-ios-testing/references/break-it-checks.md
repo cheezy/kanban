@@ -121,3 +121,20 @@ that check removed, `leavesJapaneseAlone` still passed: for Japanese,
 back unmarked anyway. The check was a shortcut with no behaviour of its own,
 so it was removed and the test kept for the behaviour; the break list then
 had one break per remaining guard, each caught.
+
+## A race guard that holds only with the animations on (D492)
+
+`FoldUITests.testChangesSentThroughAFoldLandOnce` guards D492: changes for
+a review land while the upright turn builds the shell again, and the Request
+changes sheet must close. W2974 broke it with the sheet presented by the
+review screen again and saw it stay open once in four runs. Since W3012 a
+plain `mix ios.test` run, the one a task makes, launches the app with
+`-StrideStubNoAnimations`. Run that way, the same break in a scratch copy
+passed eight iterations in eight (`-test-iterations 8`, iPhone 18 Pro), so
+the guard caught nothing in the runs a task makes. With the runner given
+`TEST_RUNNER_STRIDE_AUDITS=1`, which keeps the animations, the break failed
+eight in eight at the sheet-gone assertion and the restored code passed
+eight in eight. The test now launches through
+`launchSignedIn(keepingAnimations: true)`, so it runs with the animations in
+every run. Break a UI race guard both ways; a guard that fails only with the
+animations on keeps them.

@@ -32,7 +32,8 @@ tests are therefore split by what gives the same answer everywhere:
 the stub sign-in, opens each tab and checks an element only that tab's content
 shows, then opens a review. It runs no audit. Every other UI suite audits when
 the run asks for it: a task's run leaves the audits off and the app's
-animations off to save time, `mix ios.test --audits` turns both back on, and
+animations off to save time (apart from a test that keeps the animations for
+a race only they open, D492), `mix ios.test --audits` turns both back on, and
 the nightly run audits everything and shows how CI's Xcode judges the same
 screens. A full audit also runs before each TestFlight build.
 

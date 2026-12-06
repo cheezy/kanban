@@ -10,13 +10,17 @@ extension XCTestCase {
     /// too, such as `-StrideStubApproval nomatch`, and `environment` is its
     /// environment, such as a `TZ`. Unless the run audits
     /// (`XCUIApplication.runsAudits`), the app launches with its animations
-    /// off (`-StrideStubNoAnimations`, W3012).
+    /// off (`-StrideStubNoAnimations`, W3012). Pass `keepingAnimations` for
+    /// a test that guards a race only the animations open: with them off,
+    /// `FoldUITests.testChangesSentThroughAFoldLandOnce` passed eight runs
+    /// in eight with D492's fix taken out (D492).
     @MainActor
     func launchSignedIn(
         locale: String = "en",
         textSize: String? = nil,
         arguments: [String] = [],
-        environment: [String: String] = [:]
+        environment: [String: String] = [:],
+        keepingAnimations: Bool = false
     ) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -26,7 +30,9 @@ extension XCTestCase {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
         }
         app.launchArguments += arguments
-        app.turnAnimationsOffUnlessAuditing()
+        if !keepingAnimations {
+            app.turnAnimationsOffUnlessAuditing()
+        }
         app.launch()
 
         // The Sign in button's label in the locales the tests launch in.

@@ -50,7 +50,9 @@ A run leaves the accessibility audits off and starts the app with its
 animations off, which takes most of the time out of a UI test run (W3012):
 `auditAccessibility` returns at once, `auditScrolling` only scrolls to its
 end, a test that does nothing but audit is reported as skipped, and the UI
-tests launch the app with `-StrideStubNoAnimations`. `--audits` runs every
+tests launch the app with `-StrideStubNoAnimations`, except a test that guards
+a race only the animations open, which launches with
+`launchSignedIn(keepingAnimations: true)` (D492). `--audits` runs every
 audit as before, with the animations on, by handing the test runner
 `STRIDE_AUDITS=1` (through `xcodebuild`'s `TEST_RUNNER_` prefix). CI's
 nightly full suite always audits, and a full audit runs before each
