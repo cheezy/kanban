@@ -1597,10 +1597,11 @@ defmodule KanbanWeb.DemoBoardLiveTest do
       assert assigns(view).remaining_ms == 0
 
       press_pause(view)
-      timer = assigns(view).message_timer
 
       # Resuming arms a 1 ms timer rather than none, so the story never stalls.
-      assert is_reference(timer)
+      # The test config arms no story timer of its own, so only that timer can
+      # reach step 1. The timer is not read here: it can fire, and be cleared,
+      # before the test reads it (D493).
       assert await(fn -> assigns(view).story_step == 1 end)
       assert assigns(view).message == nil
     end
