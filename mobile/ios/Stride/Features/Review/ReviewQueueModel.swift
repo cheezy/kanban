@@ -81,21 +81,28 @@ final class ReviewQueueModel {
         }
 
         let epoch = await cache?.epoch
-        let setOut = now()
         guard let queue = await Self.fetch(using: api) else {
             await fail(asked: asked, request: request)
             return
         }
-        guard asked == session, request > shownRequest else { return }
+        guard asked == session else { return }
+        guard request > shownRequest else {
+            await noteOvertaken(queue, since: epoch)
+            return
+        }
 
         show(queue, request: request, fetchedAt: now())
         await keep(queue, since: epoch)
         // After a sign-out nothing is left to drop, and a newer answer shown
         // while the queue was stored decides what stays: cache calls from
         // tasks of different priorities can run out of order (W2808).
-        guard asked == session, request == shownRequest else { return }
+        guard asked == session else { return }
+        guard request == shownRequest else {
+            await noteOvertaken(queue, since: epoch)
+            return
+        }
 
-        await forgetDecided(notIn: queue, setOut: setOut)
+        await forgetDecided(notIn: queue, since: epoch)
     }
 
     /// Follows the live inbox and the connection until the caller stops.
@@ -173,14 +180,25 @@ final class ReviewQueueModel {
     }
 
     /// Drops the cached reviews, and their diffs, that the server's queue no
-    /// longer lists, since they were decided elsewhere. A queue at the
+    /// longer lists, since they were decided elsewhere, and has the cache
+    /// refuse them to any load that set out before the queue. A queue at the
     /// server's cap may leave pending reviews out, so it drops nothing, and a
     /// cache that cannot be changed only keeps the copies.
-    private func forgetDecided(notIn queue: Queue, setOut: Date) async {
-        guard let cache, queue.count < Self.serverCap else { return }
+    private func forgetDecided(notIn queue: Queue, since epoch: Cache.Epoch?) async {
+        guard let cache, let epoch, queue.count < Self.serverCap else { return }
 
         let pending = Set(queue.compactMap(\.taskId))
-        try? await cache.forgetReviews(notIn: pending, fetchedNoLaterThan: setOut)
+        try? await cache.forgetReviews(notIn: pending, since: epoch)
+    }
+
+    /// Tells the cache about a queue a newer answer overtook, which removes
+    /// nothing, so a load that set out before it still never stores a review
+    /// it left out. A queue at the server's cap says nothing about the reviews
+    /// it leaves out.
+    private func noteOvertaken(_ queue: Queue, since epoch: Cache.Epoch?) async {
+        guard let cache, let epoch, queue.count < Self.serverCap else { return }
+
+        await cache.noteOvertakenQueue(listing: Set(queue.compactMap(\.taskId)), since: epoch)
     }
 
     /// The most reviews `GET /api/me/reviews` answers with.

@@ -79,3 +79,88 @@ wrote the old version over it, so the next reload of the new list started
 again from its first file. `select` now notes the list before it awaits, and
 `newListWhileAFileLoads` holds the picked file's request with a `RequestGate`
 while the new list lands.
+
+## Late stores and leftover bytes after a decision (W3030)
+
+W2992 forgot a decided review's cached diffs, but its security review left two
+gaps. A store that set out before the decision could land after the forget:
+the file screen re-stores the review after a 409 (`DiffModel.reloadFiles`),
+and a review screen load that set out before the queue was stored after the
+queue's answer. And SQLite keeps deleted bytes in free pages of `Cache.store`
+and old frames of `Cache.store-wal`.
+
+The first plan put a set-out time in `Cache.Epoch`, read from the cache's
+clock. That would break the tests that arm `HeldCacheClock`, whose next clock
+read holds: an epoch read would take the hold meant for the store. The cache now
+counts moments instead: each `epoch` read and each review forget bumps one
+counter, and `store` refuses a review, or one of its files, read before its
+forget, or before any queue that did not list it. The records stay in memory,
+since only a request already on its way in this process can land late, so the
+schema stays `CacheSchemaV1`. A wipe clears them and starts the counter again,
+which a test can see only because the counter restarts.
+
+The security review found two gaps in the first version, which kept only
+the newest queue and let a review stored again after the queue excuse an older
+request. A request that set out before queue Q1 left the review out came back
+after a resubmission and queue Q2 listed it again, since only Q2 was checked;
+and a file asked for before Q1 was kept once the resubmitted review was stored,
+dropping the new files version's files for the decided one's. The cache now
+records, when a newer queue lists a review an older one left out, the moment
+that older queue set out (`leftOut`), and nothing stored since excuses an older
+request: the worst a refusal costs is the offline copy. It also found that a
+scrub a reader stopped short was never run again: the cache now owes one
+(`scrubOwed`) and runs it at the next store or forget of a review, and a wipe,
+which deletes the files, owes none.
+
+The `stride-ios-reviewer`'s round 7 found three more. The debt lived only in
+memory, so a quit app forgot it: it is now also an empty `Cache/scrub-owed`
+marker, read on first need, written when a scrub is stopped short and removed
+when one runs, which a wipe deletes with the stores; a wipe that cannot delete
+the folder now owes a scrub instead of clearing the debt first. And a queue
+answer older than one already given never reached `leftOut`, both in the cache,
+which returned at once, and in `ReviewQueueModel`, which dropped the answer
+before the cache saw it: an older queue now records, against the reviews the
+newest lists, that it left them out, and removes nothing; the model hands an
+answer a newer one overtook, before or after it showed, to
+`noteOvertakenQueue(listing:since:)`, keeping W2808's rule that only the shown
+answer removes anything. `olderQueueIgnored` had pinned the old "changes
+nothing"; it was changed to the new promise and renamed
+`olderQueueRemovesNothingButRefuses`. Round 8 found the failed-wipe test
+checked only the debt in memory, so a wipe that dropped its marker rewrite
+still passed: the test now owes a scrub before the wipe and expects a
+relaunched cache to scrub. It also added a test that an overtaken answer at
+the server's cap refuses nothing it left out (`droppedFullAnswerRefusesNothing`).
+The task review then found `scrubKeepsTheRest` had no break-it, and that it
+could not have failed on a scrub that broke the file: the `Cache` keeps its
+`ModelContainer` open, so a store unlinked under it still reads back through
+the open connection. The test now reads through a relaunched `Cache` too; any
+test that proves what a file-level step left behind must read the file afresh.
+
+With the refusal in the cache, `ReviewModel`'s count of forgets, which forgot
+the review again after a store a decision overtook (W2808), became redundant
+and was removed; `approvalDuringStoreForgets` now guards the cache's refusal.
+
+After a removal of a review the cache runs `StoreScrub`, its own sqlite3
+connection to the `WhileUnlocked` store beside SwiftData's: `temp_store =
+MEMORY`, `secure_delete = ON`, `wal_checkpoint(TRUNCATE)`, `VACUUM`, and the
+checkpoint again, with a short busy timeout, opened without
+`SQLITE_OPEN_CREATE` so a missing store stays missing. The checkpoints go
+through `sqlite3_wal_checkpoint_v2`, not `PRAGMA wal_checkpoint`: the pragma
+answers `SQLITE_OK` through `sqlite3_exec` even when a reader stopped it short
+(the busy flag is only in its result row), so `run` would report a clean scrub
+while the log still held the bytes (W3030 review). Every step runs even after
+one before it was stopped, so a held log still gets the `VACUUM`;
+`scrubReportsAHeldLog` holds a read transaction on a second connection and
+expects `run` to answer false, then true once it commits, which the pragma
+checkpoint fails. Round 2 of the review also found two tests that passed
+with their guard removed: a store made with the queue's own epoch, or a
+store after a wipe whose moment matched the old queue's, never reached the
+guard, so each test now reads its epochs so that only the guard keeps the
+review. Round 3 found that three other removals left a review's diffs
+behind unscrubbed: the limit's eviction, a new files version dropping the
+old files, and a review this build cannot read. All of them now go through
+`scrubDiffs(of:)`, which scrubs only for a review or its file. So any new
+path that removes a review's rows must call it too. `forgetLeavesNoBytes`
+puts a marker in a review file's path (no slash, which `JSONEncoder` escapes)
+and checks neither file holds it after the forget.
+

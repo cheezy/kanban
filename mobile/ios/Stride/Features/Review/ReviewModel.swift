@@ -69,9 +69,6 @@ final class ReviewModel {
     /// never replaces it, whichever arrives first.
     @ObservationIgnored private var requests = 0
     @ObservationIgnored private var shownRequest = 0
-    /// Counts the times the cached review was forgotten, so a load that
-    /// stored it while a decision landed forgets it again.
-    @ObservationIgnored private var forgets = 0
 
     init(
         taskID: Int,
@@ -216,11 +213,10 @@ final class ReviewModel {
             #if DEBUG
             openLaunchRequestChanges()
             #endif
-            let forgotten = forgets
+            // A decision that reaches the cache first, from a task of
+            // another priority (W2808), has the cache refuse this store,
+            // since its epoch was read before the decision.
             await keep(detail, since: epoch)
-            // A decision that landed while the review was stored can reach
-            // the cache first from a task of another priority (W2808).
-            if forgets != forgotten { await forgetCached() }
         case .gone:
             shownRequest = request
             isUnavailable = true
@@ -362,7 +358,6 @@ final class ReviewModel {
     /// longer waits on the person. A cache that cannot be changed never holds
     /// up the screen.
     private func forgetCached() async {
-        forgets += 1
         try? await cache?.forget(.review(taskID: taskID))
     }
 
@@ -392,8 +387,10 @@ final class ReviewModel {
         lastLoadFailed = true
     }
 
-    /// Saves the review for offline use. One that set out before a sign-out
-    /// is refused, and a cache that cannot be written only costs the copy.
+    /// Saves the review for offline use. The cache refuses one whose epoch
+    /// was read before a sign-out, before a decision on the review, or before
+    /// any queue that left it out, and a cache that cannot be written
+    /// only costs the copy.
     private func keep(_ detail: Components.Schemas.ReviewDetail, since epoch: Cache.Epoch?) async {
         guard let cache, let epoch else { return }
 

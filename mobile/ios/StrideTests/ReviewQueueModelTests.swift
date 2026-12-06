@@ -152,14 +152,30 @@ struct ReviewQueueModelTests {
     @Test("a review opened after the queue set out keeps its diffs, though that queue does not list it")
     func openedAfterTheQueueSetOut() async throws {
         let container = try TemporaryContainer()
-        let cache = Cache(container: container.url, now: { Self.fetched.addingTimeInterval(60) })
-        try await CachedReviews.store([4812], in: cache)
+        let cache = Cache(container: container.url, now: { Self.fetched })
         let unlisted = try DecisionFixtures.reviewsData { $0.removeFirst() }
-        let api = FixtureAPI(replacing: [Operations.ListMyReviews.id: unlisted]).client
+        let queue = RequestGate()
+        let api = FixtureAPI(
+            replacing: [Operations.ListMyReviews.id: unlisted],
+            hold: { id in
+                if id == Operations.ListMyReviews.id { await queue.wait() }
+            }
+        ).client
         let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
 
-        await model.load()
+        // The queue reads its epoch and sets out; the review screen's store
+        // lands while it is on its way, so the queue's answer is older.
+        let load = Task { await model.load() }
+        await queue.untilHeld()
+        do {
+            // Let the held queue go even when the store throws, so its load
+            // ends with the test.
+            defer { queue.open() }
+            try await CachedReviews.store([4812], in: cache)
+        }
+        await load.value
 
+        #expect(try await cache.cached(.review(taskID: 4812)) != nil)
         #expect(try await cache.cached(CachedReviews.file(4812)) != nil)
         withExtendedLifetime(container) {}
     }
@@ -246,6 +262,7 @@ struct ReviewQueueModelTests {
         let container = try TemporaryContainer()
         let cache = Cache(container: container.url, now: clock.now)
         try await CachedReviews.store([4812], in: cache)
+        let loadSetOut = await cache.epoch
         // The older answer leaves 4812 out; the newer one, sent once the test
         // lets it go, still lists it.
         let decided = try DecisionFixtures.reviewsData { $0.removeFirst() }
@@ -287,6 +304,112 @@ struct ReviewQueueModelTests {
 
         #expect(model.rows.map(\.taskID) == [4812, 4818, 4821])
         #expect(try await cache.cached(CachedReviews.file(4812)) != nil)
+        // The older answer still left 4812 out, so a load that set out before
+        // it never stores the review.
+        let review = try await FixtureAPI().client.getMyReview(path: .init(taskId: 4812)).ok.body.json.data
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(review, for: .review(taskID: 4812), since: loadSetOut)
+        }
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("an older answer dropped for a newer one still refuses an older load of a review it left out")
+    func droppedOlderAnswerNoted() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let loadSetOut = await cache.epoch
+        // The older answer, let go once the newer one shows, leaves 4812 out.
+        let decided = try DecisionFixtures.reviewsData { $0.removeFirst() }
+        let olderSent = OSAllocatedUnfairLock(initialState: false)
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let older = RequestGate()
+        let api = FixtureAPI(
+            answering: { id in
+                id == Operations.ListMyReviews.id && olderSent.withLock({ $0 }) ? decided : nil
+            },
+            hold: { id in
+                guard id == Operations.ListMyReviews.id else { return }
+                let call = calls.withLock { count in
+                    defer { count += 1 }
+                    return count
+                }
+                if call == 0 { await older.wait() }
+            }
+        ).client
+        let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
+
+        let olderLoad = Task { await model.load() }
+        await older.untilHeld()
+        do {
+            // The older answer goes even when the require fails, so its load
+            // ends with the test.
+            defer {
+                olderSent.withLock { $0 = true }
+                older.open()
+            }
+            await model.load()
+            try #require(model.rows.map(\.taskID) == [4812, 4818, 4821])
+        }
+        await olderLoad.value
+
+        #expect(model.rows.map(\.taskID) == [4812, 4818, 4821])
+        let review = try await FixtureAPI().client.getMyReview(path: .init(taskId: 4812)).ok.body.json.data
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(review, for: .review(taskID: 4812), since: loadSetOut)
+        }
+        withExtendedLifetime(container) {}
+    }
+
+    @Test("an older answer at the server's cap, dropped for a newer one, refuses nothing it left out")
+    func droppedFullAnswerRefusesNothing() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let loadSetOut = await cache.epoch
+        // The older answer, let go once the newer one shows, fills the
+        // server's cap without 4812, so it says nothing about 4812.
+        let full = try DecisionFixtures.reviewsData { items in
+            let first = try #require(items.first)
+            items = (0..<ReviewQueueModel.serverCap).map { offset in
+                var item = first
+                item["id"] = "review-\(20_000 + offset)"
+                item["task_id"] = 20_000 + offset
+                return item
+            }
+        }
+        let olderSent = OSAllocatedUnfairLock(initialState: false)
+        let calls = OSAllocatedUnfairLock(initialState: 0)
+        let older = RequestGate()
+        let api = FixtureAPI(
+            answering: { id in
+                id == Operations.ListMyReviews.id && olderSent.withLock({ $0 }) ? full : nil
+            },
+            hold: { id in
+                guard id == Operations.ListMyReviews.id else { return }
+                let call = calls.withLock { count in
+                    defer { count += 1 }
+                    return count
+                }
+                if call == 0 { await older.wait() }
+            }
+        ).client
+        let model = ReviewQueueModel(api: api, cache: cache, now: { Self.fetched })
+
+        let olderLoad = Task { await model.load() }
+        await older.untilHeld()
+        do {
+            defer {
+                olderSent.withLock { $0 = true }
+                older.open()
+            }
+            await model.load()
+            try #require(model.rows.map(\.taskID) == [4812, 4818, 4821])
+        }
+        await olderLoad.value
+
+        #expect(model.rows.map(\.taskID) == [4812, 4818, 4821])
+        let review = try await FixtureAPI().client.getMyReview(path: .init(taskId: 4812)).ok.body.json.data
+        try await cache.store(review, for: .review(taskID: 4812), since: loadSetOut)
+        #expect(try await cache.cached(.review(taskID: 4812)) != nil)
         withExtendedLifetime(container) {}
     }
 

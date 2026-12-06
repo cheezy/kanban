@@ -236,6 +236,53 @@ struct ApproveFlowTests {
         withExtendedLifetime(container) {}
     }
 
+    @Test("a file list reloaded after a 409 that set out before an approval never leaves the review cached")
+    func reloadedFilesAfterApprovalRefused() async throws {
+        let container = try TemporaryContainer()
+        let cache = Cache(container: container.url)
+        let heard = HeardRequests()
+        let gate = RequestGate()
+        let conflict = try DiffFixtures.filesChangedData()
+        let fileAsks = OSAllocatedUnfairLock(initialState: 0)
+        let firstFileAsk: @Sendable (String) -> Bool = { id in
+            id == Operations.GetMyReviewFile.id && fileAsks.withLock { $0 } == 1
+        }
+        let api = heard.fixtures(
+            onSend: { id, _ in if id == Operations.GetMyReviewFile.id { fileAsks.withLock { $0 += 1 } } },
+            answering: { firstFileAsk($0) ? conflict : nil },
+            status: { firstFileAsk($0) ? 409 : nil },
+            // The file screen's reload of the review, the second ask for it,
+            // waits until the approval has landed.
+            hold: { id in
+                if id == Self.reviewID, heard.operations.filter({ $0 == Self.reviewID }).count == 2 { await gate.wait() }
+            }
+        ).client
+        let review = ReviewModel(
+            taskID: 4812, api: api, cache: cache, approvals: ApproveFlow(api: api, signer: StubApprovalSigning.match)
+        )
+        await review.load()
+        try #require(review.canApprove)
+        let diff = DiffModel(target: DiffFixtures.target(index: 0, version: "v0"), api: api, cache: cache)
+
+        let loading = Task { await diff.load() }
+        await gate.untilHeld()
+        await review.approve(web: Self.web)
+        gate.open()
+        await loading.value
+
+        #expect(review.approved == ["W102", "W103"])
+        // One ask for the file, its 409, the reload of the review, and one
+        // ask for the file under the new list.
+        #expect(fileAsks.withLock { $0 } == 2)
+        #expect(heard.operations.filter { $0 == Self.reviewID }.count == 2)
+        #expect(try await cache.cached(.review(taskID: 4812)) == nil)
+        let file = CacheKey<Components.Schemas.ReviewFileDiff>.reviewFile(
+            taskID: 4812, index: 0, filesVersion: DiffFixtures.filesVersion
+        )
+        #expect(try await cache.cached(file) == nil)
+        withExtendedLifetime(container) {}
+    }
+
     @Test("an approval that lands while a load stores the review never leaves it cached")
     func approvalDuringStoreForgets() async throws {
         let clock = HeldCacheClock(date: Date(timeIntervalSince1970: 1_795_000_000))
@@ -263,9 +310,10 @@ struct ApproveFlowTests {
 
         // The refresh stores the review at a low priority while another store
         // holds the cache, and the approval's forget, at a high one, waits
-        // beside it: the cache can run the forget first. Swift does not
-        // promise it does, so the break-it record says whether this test
-        // fails without the model's re-check after a store.
+        // beside it: the cache can run the forget first, and then refuses
+        // the store, whose epoch was read before the forget. Swift does not
+        // promise the order, so the break-it record says whether this test
+        // fails without the cache's refusal.
         let refresh = Task(priority: .low) { await model.load() }
         await gate.untilHeld()
         clock.arm()

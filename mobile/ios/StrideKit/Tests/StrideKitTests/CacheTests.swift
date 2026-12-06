@@ -1,5 +1,6 @@
 import Foundation
 import os
+import SQLite3
 import SwiftData
 import Testing
 
@@ -315,7 +316,7 @@ struct CacheTests {
             try await cache.store(file, for: .reviewFile(taskID: taskID, index: 0, filesVersion: "v1"), since: cache.epoch)
         }
 
-        try await cache.forgetReviews(notIn: [2], fetchedNoLaterThan: clock.withLock { $0 })
+        try await cache.forgetReviews(notIn: [2], since: cache.epoch)
 
         #expect(try await cache.cached(.review(taskID: 1)) == nil)
         #expect(try await cache.cached(.reviewFile(taskID: 1, index: 0, filesVersion: "v1")) == nil)
@@ -323,14 +324,87 @@ struct CacheTests {
         #expect(try await cache.cached(.reviewFile(taskID: 2, index: 0, filesVersion: "v1")) != nil)
     }
 
-    @Test("a review fetched after the queue set out is kept, though the queue does not list it")
+    @Test("a review whose load set out after the queue is kept, though the queue does not list it")
     func forgetReviewsKeepsNewer() async throws {
         let cache = makeCache()
-        let setOut = clock.withLock { $0 }
-        advanceClock(by: 1)
+        let queueSetOut = await cache.epoch
         try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
 
-        try await cache.forgetReviews(notIn: [], fetchedNoLaterThan: setOut)
+        try await cache.forgetReviews(notIn: [], since: queueSetOut)
+
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+    }
+
+    @Test("a review whose load set out before the queue and was stored before its answer is removed")
+    func forgetReviewsRemovesOneStoredWhileTheQueueWasOnItsWay() async throws {
+        let cache = makeCache()
+        let loadSetOut = await cache.epoch
+        let queueSetOut = await cache.epoch
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: loadSetOut)
+
+        try await cache.forgetReviews(notIn: [], since: queueSetOut)
+
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+    }
+
+    @Test("a queue older than the one already given removes nothing, though it refuses an older load of a review it left out")
+    func olderQueueRemovesNothingButRefuses() async throws {
+        let cache = makeCache()
+        // The load set out before both queues, so the older one, applied,
+        // would remove the review.
+        let loadSetOut = await cache.epoch
+        let olderQueue = await cache.epoch
+        let loadBetween = await cache.epoch
+        let newerQueue = await cache.epoch
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: loadSetOut)
+
+        try await cache.forgetReviews(notIn: [1], since: newerQueue)
+        try await cache.forgetReviews(notIn: [], since: olderQueue)
+
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+        // It still left the review out, so a load that set out before it is
+        // refused, and one that set out after it is kept.
+        let review = try await reviewDetail()
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(review, for: .review(taskID: 1), since: loadSetOut)
+        }
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: loadSetOut)
+        }
+        try await cache.store(review, for: .review(taskID: 1), since: loadBetween)
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+    }
+
+    @Test("a queue overtaken before it showed removes nothing, and refuses an older load of a review it left out")
+    func overtakenQueueNoted() async throws {
+        let cache = makeCache()
+        let loadSetOut = await cache.epoch
+        let overtaken = await cache.epoch
+        let loadBetween = await cache.epoch
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: loadSetOut)
+
+        await cache.noteOvertakenQueue(listing: [], since: overtaken)
+
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+        let review = try await reviewDetail()
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(review, for: .review(taskID: 1), since: loadSetOut)
+        }
+        try await cache.store(review, for: .review(taskID: 1), since: loadBetween)
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+    }
+
+    @Test("a queue from before a wipe changes nothing")
+    func queueFromBeforeAWipeIgnored() async throws {
+        let cache = makeCache()
+        // Moments start again after the wipe, so the old queue's moment is
+        // past the store's and only the wipes count can keep the review.
+        for _ in 1...5 { _ = await cache.epoch }
+        let queueSetOut = await cache.epoch
+        try await cache.wipe()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+
+        try await cache.forgetReviews(notIn: [], since: queueSetOut)
 
         #expect(try await cache.cached(.review(taskID: 1)) != nil)
     }
@@ -341,10 +415,465 @@ struct CacheTests {
         try await cache.store(try await decisionList(), for: .decisions, since: cache.epoch)
         try await cache.store(try await taskDetail(), for: .task(taskID: 1), since: cache.epoch)
 
-        try await cache.forgetReviews(notIn: [], fetchedNoLaterThan: clock.withLock { $0 })
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
 
         #expect(try await cache.cached(.decisions) != nil)
         #expect(try await cache.cached(.task(taskID: 1)) != nil)
+    }
+
+    // MARK: Refusing late stores
+
+    @Test("a review and its file whose load set out before the review was forgotten are refused")
+    func storeAfterForgetRefused() async throws {
+        let cache = makeCache()
+        let setOut = await cache.epoch
+        // Nothing is cached yet: the forget still refuses the load on its way.
+        try await cache.forget(.review(taskID: 1))
+
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: setOut)
+        }
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: setOut)
+        }
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+    }
+
+    @Test("a review whose load set out after it was forgotten, as a resubmission's, is kept with its file")
+    func resubmissionKept() async throws {
+        let cache = makeCache()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.forget(.review(taskID: 1))
+
+        let setOut = await cache.epoch
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: setOut)
+        try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: setOut)
+
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+        #expect(try await cache.cached(.reviewFile(taskID: 1, index: 0, filesVersion: "v1")) != nil)
+    }
+
+    @Test("forgetting one review refuses no other kind and no other review")
+    func forgetRefusesOnlyItsReview() async throws {
+        let cache = makeCache()
+        let setOut = await cache.epoch
+        try await cache.forget(.review(taskID: 1))
+
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 2), since: setOut)
+        try await cache.store(try await taskDetail(), for: .task(taskID: 1), since: setOut)
+
+        #expect(try await cache.cached(.review(taskID: 2)) != nil)
+        #expect(try await cache.cached(.task(taskID: 1)) != nil)
+    }
+
+    @Test("a review the queue did not list, whose load set out before the queue, is refused with its file")
+    func storeBeforeQueueRefused() async throws {
+        let cache = makeCache()
+        let loadSetOut = await cache.epoch
+        try await cache.forgetReviews(notIn: [2], since: cache.epoch)
+
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: loadSetOut)
+        }
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: loadSetOut)
+        }
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+    }
+
+    @Test("a review the queue listed, or whose load set out after the queue, is kept")
+    func storeQueueListedOrNewerKept() async throws {
+        let cache = makeCache()
+        let loadSetOut = await cache.epoch
+        try await cache.forgetReviews(notIn: [2], since: cache.epoch)
+
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 2), since: loadSetOut)
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+
+        #expect(try await cache.cached(.review(taskID: 2)) != nil)
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+    }
+
+    @Test("a file whose ask set out before a queue that left its review out is refused, though the review was stored again since")
+    func fileAskedBeforeTheQueueRefusedAfterAResubmission() async throws {
+        let cache = makeCache()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        let fileSetOut = await cache.epoch
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+        // Resubmitted with a new files version, loaded after the queue.
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v2"), since: cache.epoch)
+
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: fileSetOut)
+        }
+        #expect(try await cache.cached(.reviewFile(taskID: 1, index: 0, filesVersion: "v2")) != nil)
+    }
+
+    @Test("a queue that left a review out still refuses an older load of it after a newer queue lists it again")
+    func olderQueueThatLeftAReviewOutStillRefuses() async throws {
+        let cache = makeCache()
+        let loadSetOut = await cache.epoch
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+        let loadBetween = await cache.epoch
+        try await cache.forgetReviews(notIn: [1], since: cache.epoch)
+
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: loadSetOut)
+        }
+        await #expect(throws: CacheError.superseded) {
+            try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: loadSetOut)
+        }
+        // A load that set out after the queue that left it out is kept.
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: loadBetween)
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+    }
+
+    @Test("a review pushed out for room no longer counts as stored after the queue, so the queue removes an older load of it")
+    func evictedReviewForgetsItsStore() async throws {
+        let cache = makeCache()
+        let review = try await reviewDetail()
+        let olderLoad = await cache.epoch
+        let queueSetOut = await cache.epoch
+        try await cache.store(review, for: .review(taskID: 1), since: cache.epoch)
+        for taskID in 2...(Cache.openedLimit + 1) {
+            advanceClock(by: 1)
+            try await cache.store(review, for: .review(taskID: taskID), since: cache.epoch)
+        }
+        try #require(try await cache.cached(.review(taskID: 1)) == nil)
+        advanceClock(by: 1)
+        try await cache.store(review, for: .review(taskID: 1), since: olderLoad)
+
+        try await cache.forgetReviews(notIn: [], since: queueSetOut)
+
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+    }
+
+    @Test("a wipe clears the forgotten reviews and the queue, so the next person's loads are kept")
+    func wipeClearsRecords() async throws {
+        let cache = makeCache()
+        for _ in 1...5 { _ = await cache.epoch }
+        try await cache.forget(.review(taskID: 1))
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+
+        try await cache.wipe()
+
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 2), since: cache.epoch)
+        #expect(try await cache.cached(.review(taskID: 1)) != nil)
+        #expect(try await cache.cached(.review(taskID: 2)) != nil)
+    }
+
+    @Test("a wipe clears when each review was stored, so a queue after it removes one stored again by the next person")
+    func wipeClearsStoredMoments() async throws {
+        let cache = makeCache()
+        for _ in 1...5 { _ = await cache.epoch }
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+
+        try await cache.wipe()
+
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+    }
+
+    // MARK: Scrubbing
+
+    @Test("forgetting a cached review scrubs its store; forgetting nothing or another kind does not")
+    func forgetScrubsOnlyARemovedReview() async throws {
+        let scrubbed = OSAllocatedUnfairLock<[URL]>(initialState: [])
+        let cache = makeCache(scrub: { url in scrubbed.withLock { $0.append(url) }; return true })
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(try await taskDetail(), for: .task(taskID: 1), since: cache.epoch)
+
+        try await cache.forget(.review(taskID: 2))
+        try await cache.forget(.task(taskID: 1))
+        #expect(scrubbed.withLock { $0 }.isEmpty)
+
+        try await cache.forget(.review(taskID: 1))
+        let paths = scrubbed.withLock { $0 }.map { $0.path(percentEncoded: false) }
+        #expect(paths == [try storeFile(.whileUnlocked).path(percentEncoded: false)])
+    }
+
+    @Test("a queue that removes a review scrubs its store; one that removes nothing does not")
+    func forgetReviewsScrubsOnlyWhenRemoving() async throws {
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let cache = makeCache(scrub: { _ in scrubbed.withLock { $0 += 1 }; return true })
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+
+        try await cache.forgetReviews(notIn: [1], since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 0)
+
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 1)
+    }
+
+    @Test("storing scrubs the store only when it drops a review past the limit")
+    func evictionScrubsOnlyWhenDropping() async throws {
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let cache = makeCache(scrub: { _ in scrubbed.withLock { $0 += 1 }; return true })
+        let review = try await reviewDetail()
+        let task = try await taskDetail()
+        for taskID in 1...Cache.openedLimit {
+            advanceClock(by: 1)
+            try await cache.store(review, for: .review(taskID: taskID), since: cache.epoch)
+            try await cache.store(task, for: .task(taskID: taskID), since: cache.epoch)
+        }
+        try await cache.store(task, for: .task(taskID: Cache.openedLimit + 1), since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 0)
+
+        advanceClock(by: 1)
+        try await cache.store(review, for: .review(taskID: Cache.openedLimit + 1), since: cache.epoch)
+
+        #expect(scrubbed.withLock { $0 } == 1)
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+    }
+
+    @Test("storing a file of a new files version scrubs the store; one of the same version does not")
+    func newFilesVersionScrubs() async throws {
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let cache = makeCache(scrub: { _ in scrubbed.withLock { $0 += 1 }; return true })
+        let file = try await reviewFile()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(file, for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: cache.epoch)
+        try await cache.store(file, for: .reviewFile(taskID: 1, index: 1, filesVersion: "v1"), since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 0)
+
+        try await cache.store(file, for: .reviewFile(taskID: 1, index: 0, filesVersion: "v2"), since: cache.epoch)
+
+        #expect(scrubbed.withLock { $0 } == 1)
+    }
+
+    @Test("a review this version cannot read goes with a scrub; another kind's goes without")
+    func unreadableReviewScrubs() async throws {
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let cache = makeCache(scrub: { _ in scrubbed.withLock { $0 += 1 }; return true })
+        let unreadable = ["not", "a", "review"]
+        try await cache.store(unreadable, for: CacheKey<[String]>(kind: .task, itemID: "1"), since: cache.epoch)
+        #expect(try await cache.cached(.task(taskID: 1)) == nil)
+        #expect(scrubbed.withLock { $0 } == 0)
+
+        try await cache.store(unreadable, for: CacheKey<[String]>(kind: .review, itemID: "1"), since: cache.epoch)
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+
+        #expect(scrubbed.withLock { $0 } == 1)
+    }
+
+    @Test("a scrub stopped short is run again at the next store of a review, and one that ran owes nothing")
+    func failedScrubRunsAgainAtTheNextStore() async throws {
+        let answers = OSAllocatedUnfairLock(initialState: [false])
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let cache = makeCache(scrub: { _ in
+            scrubbed.withLock { $0 += 1 }
+            return answers.withLock { $0.isEmpty ? true : $0.removeFirst() }
+        })
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.forget(.review(taskID: 1))
+        try #require(scrubbed.withLock { $0 } == 1)
+
+        try await cache.store(try await taskDetail(), for: .task(taskID: 1), since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 1)
+
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 2), since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 2)
+
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 3), since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 2)
+    }
+
+    @Test("a scrub owed runs at a forget or a queue that removes nothing")
+    func failedScrubRunsAgainAtTheNextForget() async throws {
+        let answers = OSAllocatedUnfairLock(initialState: [false, false])
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let cache = makeCache(scrub: { _ in
+            scrubbed.withLock { $0 += 1 }
+            return answers.withLock { $0.isEmpty ? true : $0.removeFirst() }
+        })
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.forget(.review(taskID: 1))
+
+        try await cache.forget(.review(taskID: 9))
+        #expect(scrubbed.withLock { $0 } == 2)
+
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 3)
+
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+        #expect(scrubbed.withLock { $0 } == 3)
+    }
+
+    @Test("a wipe owes no scrub, since it deletes the store files")
+    func wipeOwesNoScrub() async throws {
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let cache = makeCache(scrub: { _ in scrubbed.withLock { $0 += 1 }; return false })
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.forget(.review(taskID: 1))
+        try #require(scrubbed.withLock { $0 } == 1)
+
+        try await cache.wipe()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 2), since: cache.epoch)
+
+        #expect(scrubbed.withLock { $0 } == 1)
+    }
+
+    @Test("a scrub stopped short is still owed after a relaunch, and one that ran is owed no more")
+    func scrubOwedOutlivesTheProcess() async throws {
+        let failing = makeCache(scrub: { _ in false })
+        try await failing.store(try await reviewDetail(), for: .review(taskID: 1), since: failing.epoch)
+        try await failing.forget(.review(taskID: 1))
+
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let counting: @Sendable (URL) -> Bool = { _ in scrubbed.withLock { $0 += 1 }; return true }
+        let relaunched = makeCache(scrub: counting)
+        try await relaunched.store(try await reviewDetail(), for: .review(taskID: 2), since: relaunched.epoch)
+        #expect(scrubbed.withLock { $0 } == 1)
+
+        let againRelaunched = makeCache(scrub: counting)
+        try await againRelaunched.store(try await reviewDetail(), for: .review(taskID: 3), since: againRelaunched.epoch)
+        #expect(scrubbed.withLock { $0 } == 1)
+    }
+
+    @Test("a wipe that cannot delete the cache folder owes a scrub, after a relaunch too")
+    func failedWipeOwesAScrub() async throws {
+        // A scrub stopped short first, so the debt is owed, and its marker
+        // written, before the wipe deletes what it can of the folder.
+        let failing = makeCache(scrub: { _ in false })
+        try await failing.store(try await reviewDetail(), for: .review(taskID: 1), since: failing.epoch)
+        try await failing.forget(.review(taskID: 1))
+        let parent = container.url.path(percentEncoded: false)
+        // The folder cannot leave a parent that refuses writes.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: parent)
+        do {
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: parent) }
+            await #expect(throws: CacheError.unavailable) {
+                try await failing.wipe()
+            }
+        }
+
+        let scrubbed = OSAllocatedUnfairLock(initialState: 0)
+        let relaunched = makeCache(scrub: { _ in scrubbed.withLock { $0 += 1 }; return true })
+        try await relaunched.store(try await reviewDetail(), for: .review(taskID: 2), since: relaunched.epoch)
+        #expect(scrubbed.withLock { $0 } == 1)
+    }
+
+    @Test("a forget whose scrub a reader holds short still removes the review and throws nothing")
+    func failedScrubKeepsTheForget() async throws {
+        let ran = OSAllocatedUnfairLock(initialState: [Bool]())
+        let cache = makeCache(scrub: { url in
+            let answer = StoreScrub.run(url)
+            ran.withLock { $0.append(answer) }
+            return answer
+        })
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: cache.epoch)
+        let file = try storeFile(.whileUnlocked)
+
+        var reader: OpaquePointer?
+        defer { sqlite3_close_v2(reader) }
+        try #require(sqlite3_open_v2(file.path(percentEncoded: false), &reader, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+        try #require(sqlite3_exec(reader, "BEGIN; SELECT count(*) FROM sqlite_master;", nil, nil, nil) == SQLITE_OK)
+
+        await #expect(throws: Never.self) {
+            try await cache.forget(.review(taskID: 1))
+        }
+        // The reader did stop the scrub short.
+        try #require(ran.withLock { $0 } == [false])
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+        #expect(try await cache.cached(.reviewFile(taskID: 1, index: 0, filesVersion: "v1")) == nil)
+    }
+
+    @Test("this SQLite keeps a temporary copy in memory when the scrub asks it to")
+    func tempStoreHonoured() throws {
+        var handle: OpaquePointer?
+        defer { sqlite3_close_v2(handle) }
+        try #require(sqlite3_open_v2(":memory:", &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        for setting in StoreScrub.settings {
+            try #require(sqlite3_exec(handle, setting, nil, nil, nil) == SQLITE_OK)
+        }
+
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        try #require(sqlite3_prepare_v2(handle, "PRAGMA temp_store", -1, &statement, nil) == SQLITE_OK)
+        try #require(sqlite3_step(statement) == SQLITE_ROW)
+
+        // 2 is MEMORY; a build that forces files would answer 1.
+        #expect(sqlite3_column_int(statement, 0) == 2)
+    }
+
+    @Test("a forgotten review leaves no byte of its file in the store or its log")
+    func forgetLeavesNoBytes() async throws {
+        let cache = makeCache()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(try await markedFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: cache.epoch)
+        try #require(try storeHoldsMarker())
+
+        try await cache.forget(.review(taskID: 1))
+
+        #expect(try storeHoldsMarker() == false)
+    }
+
+    @Test("a review a queue removes leaves no byte of its file in the store or its log")
+    func forgetReviewsLeavesNoBytes() async throws {
+        let cache = makeCache()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(try await markedFile(), for: .reviewFile(taskID: 1, index: 0, filesVersion: "v1"), since: cache.epoch)
+        try #require(try storeHoldsMarker())
+
+        try await cache.forgetReviews(notIn: [], since: cache.epoch)
+
+        #expect(try storeHoldsMarker() == false)
+        #expect(try await cache.cached(.review(taskID: 1)) == nil)
+    }
+
+    @Test("the scrub keeps what is still cached readable")
+    func scrubKeepsTheRest() async throws {
+        let cache = makeCache()
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 2), since: cache.epoch)
+        try await cache.store(try await reviewFile(), for: .reviewFile(taskID: 2, index: 0, filesVersion: "v1"), since: cache.epoch)
+
+        try await cache.forget(.review(taskID: 1))
+
+        #expect(try await cache.cached(.review(taskID: 2)) != nil)
+        #expect(try await cache.cached(.reviewFile(taskID: 2, index: 0, filesVersion: "v1")) != nil)
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 3), since: cache.epoch)
+        #expect(try await cache.cached(.review(taskID: 3)) != nil)
+
+        // The first cache keeps its store open, so a scrub that broke the file
+        // could still read back through it: a relaunched cache reads the file.
+        let relaunched = makeCache()
+        #expect(try await relaunched.cached(.review(taskID: 2)) != nil)
+        #expect(try await relaunched.cached(.reviewFile(taskID: 2, index: 0, filesVersion: "v1")) != nil)
+        #expect(try await relaunched.cached(.review(taskID: 3)) != nil)
+    }
+
+    @Test("a scrub says when a reader held the log, and runs clean once it lets go")
+    func scrubReportsAHeldLog() async throws {
+        let cache = makeCache(scrub: { _ in true })
+        try await cache.store(try await reviewDetail(), for: .review(taskID: 1), since: cache.epoch)
+        let file = try storeFile(.whileUnlocked)
+
+        // A read transaction opened while the log holds the store's frames
+        // keeps a checkpoint from emptying it.
+        var reader: OpaquePointer?
+        defer { sqlite3_close_v2(reader) }
+        try #require(sqlite3_open_v2(file.path(percentEncoded: false), &reader, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+        try #require(sqlite3_exec(reader, "BEGIN; SELECT count(*) FROM sqlite_master;", nil, nil, nil) == SQLITE_OK)
+
+        #expect(StoreScrub.run(file) == false)
+
+        try #require(sqlite3_exec(reader, "COMMIT", nil, nil, nil) == SQLITE_OK)
+        #expect(StoreScrub.run(file))
+    }
+
+    @Test("a scrub of a store that cannot be opened reports it and creates no file")
+    func scrubOfAMissingStore() throws {
+        // The folder exists, so only the scrub's own open can keep the file
+        // from being made.
+        let missing = try storeFile(.whileUnlocked)
+
+        #expect(StoreScrub.run(missing) == false)
+        #expect(FileManager.default.fileExists(atPath: missing.path(percentEncoded: false)) == false)
     }
 
     @Test("a file is kept only with its review, and only for its files version")
@@ -578,9 +1107,35 @@ struct CacheTests {
 
     // MARK: Helpers
 
-    private func makeCache() -> Cache {
+    private func makeCache(scrub: @escaping @Sendable (URL) -> Bool = { StoreScrub.run($0) }) -> Cache {
         let clock = clock
-        return Cache(container: container.url, now: { clock.withLock { $0 } })
+        return Cache(container: container.url, now: { clock.withLock { $0 } }, scrub: scrub)
+    }
+
+    /// Text no fixture holds, put in a review file's path, for finding the
+    /// file's bytes in the store's files. No slash, which JSON escapes.
+    private static let marker = "W3030-scrub-marker-7f3c9a1e5d"
+
+    private func markedFile(sourceLocation: SourceLocation = #_sourceLocation) async throws -> Components.Schemas.ReviewFileDiff {
+        let encoded = try JSONEncoder().encode(try await reviewFile())
+        let decoded = try JSONSerialization.jsonObject(with: encoded)
+        var object = try #require(decoded as? [String: Any], sourceLocation: sourceLocation)
+        object["path"] = Self.marker
+        return try JSONDecoder().decode(
+            Components.Schemas.ReviewFileDiff.self,
+            from: try JSONSerialization.data(withJSONObject: object)
+        )
+    }
+
+    /// Whether the WhileUnlocked store or its write-ahead log holds the marker.
+    private func storeHoldsMarker() throws -> Bool {
+        let store = try storeFile(.whileUnlocked)
+        let log = store.deletingLastPathComponent().appending(path: "Cache.store-wal", directoryHint: .notDirectory)
+        let marker = Data(Self.marker.utf8)
+        return try [store, log].contains { file in
+            guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return false }
+            return try Data(contentsOf: file).range(of: marker) != nil
+        }
     }
 
     @discardableResult
@@ -624,7 +1179,7 @@ struct CacheTests {
 
 extension Cache.Epoch {
     /// The epoch of a cache that has never been wiped.
-    static var first: Self { Self(wipes: 0) }
+    static var first: Self { Self(wipes: 0, moment: 0) }
 }
 
 /// A schema no version of the app has, standing for one from a newer or older build.
