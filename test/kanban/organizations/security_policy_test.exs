@@ -662,4 +662,510 @@ defmodule Kanban.Organizations.SecurityPolicyTest do
              ]
     end
   end
+
+  describe "archived task retention (W2868)" do
+    @retention_fields [
+      :archived_task_retention,
+      :archived_task_retention_days,
+      :pending_archived_task_retention,
+      :pending_archived_task_retention_days,
+      :archived_task_retention_effective_at,
+      :archived_task_retention_requested_by_id
+    ]
+
+    defp retention(attrs, policy \\ %SecurityPolicy{organization_id: 1}),
+      do: SecurityPolicy.archived_task_retention_changeset(policy, attrs)
+
+    defp pending(attrs, policy \\ %SecurityPolicy{organization_id: 1}),
+      do: SecurityPolicy.pending_archived_task_retention_changeset(policy, attrs)
+
+    defp stored_policy,
+      do: Repo.insert!(%SecurityPolicy{organization_id: organization_fixture().id})
+
+    defp write_around_changeset(policy, set) do
+      from(p in SecurityPolicy, where: p.id == ^policy.id) |> Repo.update_all(set: set)
+    end
+
+    defp assert_check_violation(constraint, fun) do
+      error = assert_raise Postgrex.Error, fun
+      assert error.postgres.code == :check_violation
+      assert error.postgres.constraint == constraint
+    end
+
+    test "archived_task_retention_days_range/0 is 30..3650" do
+      assert SecurityPolicy.archived_task_retention_days_range() == 30..3650
+    end
+
+    test "an unsaved default policy follows the site setting" do
+      policy = %SecurityPolicy{}
+      assert policy.archived_task_retention == :site
+      assert policy.archived_task_retention_days == nil
+      assert policy.pending_archived_task_retention == nil
+    end
+
+    test "archived_task_retention_changeset/2 accepts site, forever and days" do
+      assert retention(%{"archived_task_retention" => "site"}).valid?
+      assert retention(%{"archived_task_retention" => "forever"}).valid?
+
+      changeset =
+        retention(%{"archived_task_retention" => "days", "archived_task_retention_days" => "30"})
+
+      assert changeset.valid?
+      assert get_change(changeset, :archived_task_retention) == :days
+      assert get_change(changeset, :archived_task_retention_days) == 30
+    end
+
+    test "archived_task_retention_changeset/2 refuses an unknown or blank choice" do
+      assert %{archived_task_retention: ["is invalid"]} =
+               errors_on(retention(%{"archived_task_retention" => "weekly"}))
+
+      assert %{archived_task_retention: ["can't be blank"]} =
+               errors_on(retention(%{"archived_task_retention" => nil}))
+
+      on_forever = %SecurityPolicy{organization_id: 1, archived_task_retention: :forever}
+
+      for blank <- ["", "  "] do
+        changeset = retention(%{"archived_task_retention" => blank}, on_forever)
+        assert %{archived_task_retention: ["can't be blank"]} = errors_on(changeset)
+      end
+    end
+
+    test "archived_task_retention_changeset/2 rejects 29 and 3651 days and accepts 30 and 3650" do
+      days = fn n ->
+        retention(%{"archived_task_retention" => "days", "archived_task_retention_days" => n})
+      end
+
+      assert %{archived_task_retention_days: ["must be greater than or equal to 30"]} =
+               errors_on(days.(29))
+
+      assert %{archived_task_retention_days: ["must be less than or equal to 3650"]} =
+               errors_on(days.(3651))
+
+      assert days.(30).valid?
+      assert days.(3650).valid?
+    end
+
+    test "a string days value casts, and a non-number is a changeset error" do
+      changeset =
+        retention(%{"archived_task_retention" => "days", "archived_task_retention_days" => "45"})
+
+      assert get_change(changeset, :archived_task_retention_days) == 45
+
+      assert %{archived_task_retention_days: ["is invalid"]} =
+               errors_on(
+                 retention(%{
+                   "archived_task_retention" => "days",
+                   "archived_task_retention_days" => "abc"
+                 })
+               )
+    end
+
+    test "days is required for the days choice and cleared for site and forever" do
+      assert %{archived_task_retention_days: ["can't be blank"]} =
+               errors_on(retention(%{"archived_task_retention" => "days"}))
+
+      was_days = %SecurityPolicy{
+        organization_id: 1,
+        archived_task_retention: :days,
+        archived_task_retention_days: 60
+      }
+
+      for choice <- ["site", "forever"] do
+        changeset = retention(%{"archived_task_retention" => choice}, was_days)
+        assert changeset.valid?
+        assert get_change(changeset, :archived_task_retention_days) == nil
+        assert get_field(changeset, :archived_task_retention_days) == nil
+      end
+    end
+
+    test "days equal to the stored days are still refused with the site or forever choice" do
+      was_days = %SecurityPolicy{
+        organization_id: 1,
+        archived_task_retention: :days,
+        archived_task_retention_days: 90
+      }
+
+      for choice <- ["site", "forever"], days <- ["90", 90, "090"] do
+        changeset =
+          retention(
+            %{"archived_task_retention" => choice, "archived_task_retention_days" => days},
+            was_days
+          )
+
+        assert %{archived_task_retention_days: ["must be blank unless the choice is days"]} =
+                 errors_on(changeset)
+      end
+
+      pending_was = %SecurityPolicy{
+        organization_id: 1,
+        pending_archived_task_retention: :days,
+        pending_archived_task_retention_days: 60,
+        archived_task_retention_effective_at: @now
+      }
+
+      changeset =
+        pending(
+          %{
+            "pending_archived_task_retention" => "forever",
+            "pending_archived_task_retention_days" => 60
+          },
+          pending_was
+        )
+
+      assert %{pending_archived_task_retention_days: ["must be blank unless the choice is days"]} =
+               errors_on(changeset)
+    end
+
+    test "days given with the site or forever choice is refused" do
+      for choice <- ["site", "forever"] do
+        assert %{archived_task_retention_days: ["must be blank unless the choice is days"]} =
+                 errors_on(
+                   retention(%{
+                     "archived_task_retention" => choice,
+                     "archived_task_retention_days" => "60"
+                   })
+                 )
+      end
+    end
+
+    test "archived_task_retention_changeset/2 casts none of the pending fields" do
+      changeset =
+        retention(%{
+          "archived_task_retention" => "forever",
+          "pending_archived_task_retention" => "days",
+          "pending_archived_task_retention_days" => "30",
+          "archived_task_retention_effective_at" => @now,
+          "archived_task_retention_requested_by_id" => 1
+        })
+
+      assert Map.keys(changeset.changes) --
+               [:archived_task_retention, :archived_task_retention_days] ==
+               []
+    end
+
+    test "pending_archived_task_retention_changeset/2 validates the pending choice and days the same way" do
+      requester = user_fixture()
+
+      valid =
+        pending(%{
+          "pending_archived_task_retention" => "days",
+          "pending_archived_task_retention_days" => "30",
+          "archived_task_retention_effective_at" => @now,
+          "archived_task_retention_requested_by_id" => requester.id
+        })
+
+      assert valid.valid?
+      assert get_change(valid, :pending_archived_task_retention) == :days
+      assert get_change(valid, :archived_task_retention_requested_by_id) == requester.id
+
+      base = %{"archived_task_retention_effective_at" => @now}
+
+      assert %{pending_archived_task_retention_days: ["must be greater than or equal to 30"]} =
+               errors_on(
+                 pending(
+                   Map.merge(base, %{
+                     "pending_archived_task_retention" => "days",
+                     "pending_archived_task_retention_days" => 29
+                   })
+                 )
+               )
+
+      assert %{pending_archived_task_retention_days: ["must be less than or equal to 3650"]} =
+               errors_on(
+                 pending(
+                   Map.merge(base, %{
+                     "pending_archived_task_retention" => "days",
+                     "pending_archived_task_retention_days" => 3651
+                   })
+                 )
+               )
+
+      assert %{pending_archived_task_retention_days: ["can't be blank"]} =
+               errors_on(pending(Map.put(base, "pending_archived_task_retention", "days")))
+
+      assert %{pending_archived_task_retention_days: ["must be blank unless the choice is days"]} =
+               errors_on(
+                 pending(
+                   Map.merge(base, %{
+                     "pending_archived_task_retention" => "forever",
+                     "pending_archived_task_retention_days" => 60
+                   })
+                 )
+               )
+
+      assert %{pending_archived_task_retention: ["is invalid"]} =
+               errors_on(pending(Map.put(base, "pending_archived_task_retention", "weekly")))
+
+      assert %{archived_task_retention_effective_at: ["can't be blank"]} =
+               errors_on(pending(%{"pending_archived_task_retention" => "forever"}))
+    end
+
+    test "pending_archived_task_retention_changeset/2 with no pending choice withdraws the change" do
+      waiting = %SecurityPolicy{
+        organization_id: 1,
+        pending_archived_task_retention: :days,
+        pending_archived_task_retention_days: 30,
+        archived_task_retention_effective_at: @now,
+        archived_task_retention_requested_by_id: 7
+      }
+
+      changeset = pending(%{"pending_archived_task_retention" => nil}, waiting)
+
+      assert changeset.valid?
+
+      for field <- [
+            :pending_archived_task_retention,
+            :pending_archived_task_retention_days,
+            :archived_task_retention_effective_at,
+            :archived_task_retention_requested_by_id
+          ] do
+        assert get_field(changeset, field) == nil
+      end
+    end
+
+    test "editable_fields/0 includes no archived task retention field" do
+      assert SecurityPolicy.editable_fields() -- @retention_fields ==
+               SecurityPolicy.editable_fields()
+    end
+
+    test "changeset/3 ignores archived task retention params" do
+      changeset =
+        changeset(%{
+          "archived_task_retention" => "days",
+          "archived_task_retention_days" => "30",
+          "pending_archived_task_retention" => "days",
+          "pending_archived_task_retention_days" => "30",
+          "archived_task_retention_effective_at" => @now,
+          "archived_task_retention_requested_by_id" => 1
+        })
+
+      for field <- @retention_fields, do: refute(Map.has_key?(changeset.changes, field))
+    end
+
+    test "a policy row inserted before the migration reads as site" do
+      org = organization_fixture()
+
+      # The columns the table had before this migration, so the new ones take
+      # their database defaults, as existing rows did when it ran.
+      Repo.query!(
+        "INSERT INTO organization_security_policies " <>
+          "(organization_id, require_two_factor, two_factor_grace_days, inserted_at, updated_at) " <>
+          "VALUES ($1, false, 7, now(), now())",
+        [org.id]
+      )
+
+      policy = Repo.get_by!(SecurityPolicy, organization_id: org.id)
+      assert policy.archived_task_retention == :site
+      assert policy.archived_task_retention_days == nil
+      assert policy.pending_archived_task_retention == nil
+      assert policy.archived_task_retention_effective_at == nil
+    end
+
+    test "the database refuses days outside 30 to 3650 when the changeset is bypassed" do
+      policy = stored_policy()
+
+      for days <- [29, 3651] do
+        assert_check_violation("archived_task_retention_days_rule", fn ->
+          write_around_changeset(policy,
+            archived_task_retention: :days,
+            archived_task_retention_days: days
+          )
+        end)
+
+        assert_check_violation("pending_archived_task_retention_days_rule", fn ->
+          write_around_changeset(policy,
+            pending_archived_task_retention: :days,
+            pending_archived_task_retention_days: days,
+            archived_task_retention_effective_at: @now
+          )
+        end)
+      end
+
+      assert {1, _} =
+               write_around_changeset(policy,
+                 archived_task_retention: :days,
+                 archived_task_retention_days: 30
+               )
+
+      assert {1, _} =
+               write_around_changeset(policy,
+                 archived_task_retention: :days,
+                 archived_task_retention_days: 3650
+               )
+    end
+
+    test "the database refuses days set with the site or forever choice" do
+      policy = stored_policy()
+
+      for choice <- [:site, :forever] do
+        assert_check_violation("archived_task_retention_days_rule", fn ->
+          write_around_changeset(policy,
+            archived_task_retention: choice,
+            archived_task_retention_days: 60
+          )
+        end)
+
+        assert_check_violation("pending_archived_task_retention_days_rule", fn ->
+          write_around_changeset(policy,
+            pending_archived_task_retention: choice,
+            pending_archived_task_retention_days: 60,
+            archived_task_retention_effective_at: @now
+          )
+        end)
+      end
+    end
+
+    test "the database refuses missing days for the days choice" do
+      policy = stored_policy()
+
+      assert_check_violation("archived_task_retention_days_rule", fn ->
+        write_around_changeset(policy, archived_task_retention: :days)
+      end)
+
+      assert_check_violation("pending_archived_task_retention_days_rule", fn ->
+        write_around_changeset(policy,
+          pending_archived_task_retention: :days,
+          archived_task_retention_effective_at: @now
+        )
+      end)
+    end
+
+    test "the database refuses an unknown choice" do
+      policy = stored_policy()
+
+      assert_check_violation("archived_task_retention_choice", fn ->
+        Repo.query!(
+          "UPDATE organization_security_policies SET archived_task_retention = 'weekly' WHERE id = $1",
+          [policy.id]
+        )
+      end)
+
+      assert_check_violation("pending_archived_task_retention_choice", fn ->
+        Repo.query!(
+          "UPDATE organization_security_policies " <>
+            "SET pending_archived_task_retention = 'weekly', " <>
+            "archived_task_retention_effective_at = now() WHERE id = $1",
+          [policy.id]
+        )
+      end)
+    end
+
+    test "the database refuses a half-set pending change" do
+      policy = stored_policy()
+
+      assert_check_violation("pending_archived_task_retention_complete", fn ->
+        write_around_changeset(policy, pending_archived_task_retention: :forever)
+      end)
+
+      assert_check_violation("pending_archived_task_retention_complete", fn ->
+        write_around_changeset(policy, archived_task_retention_effective_at: @now)
+      end)
+
+      requester = user_fixture()
+
+      assert_check_violation("pending_archived_task_retention_complete", fn ->
+        write_around_changeset(policy, archived_task_retention_requested_by_id: requester.id)
+      end)
+    end
+
+    test "the database allows the pending change with archived_task_retention_requested_by_id cleared" do
+      policy = stored_policy()
+
+      assert {1, _} =
+               write_around_changeset(policy,
+                 pending_archived_task_retention: :days,
+                 pending_archived_task_retention_days: 30,
+                 archived_task_retention_effective_at: @now,
+                 archived_task_retention_requested_by_id: nil
+               )
+    end
+
+    test "deleting the requesting user clears archived_task_retention_requested_by_id" do
+      requester = user_fixture()
+
+      {:ok, policy} =
+        stored_policy()
+        |> SecurityPolicy.pending_archived_task_retention_changeset(%{
+          "pending_archived_task_retention" => "forever",
+          "archived_task_retention_effective_at" => @now,
+          "archived_task_retention_requested_by_id" => requester.id
+        })
+        |> Repo.update()
+
+      Repo.delete!(requester)
+
+      reloaded = Repo.get!(SecurityPolicy, policy.id)
+      assert reloaded.archived_task_retention_requested_by_id == nil
+      assert reloaded.pending_archived_task_retention == :forever
+      assert reloaded.archived_task_retention_effective_at == @now
+    end
+
+    test "the check constraints map to changeset errors" do
+      policy = stored_policy()
+
+      {:error, changeset} =
+        policy
+        |> SecurityPolicy.archived_task_retention_changeset(%{
+          "archived_task_retention" => "days",
+          "archived_task_retention_days" => 30
+        })
+        |> Ecto.Changeset.put_change(:archived_task_retention_days, 10)
+        |> Repo.update()
+
+      assert %{archived_task_retention_days: ["is invalid"]} = errors_on(changeset)
+
+      valid_pending = %{
+        "pending_archived_task_retention" => "days",
+        "pending_archived_task_retention_days" => 30,
+        "archived_task_retention_effective_at" => @now
+      }
+
+      {:error, changeset} =
+        policy
+        |> SecurityPolicy.pending_archived_task_retention_changeset(valid_pending)
+        |> Ecto.Changeset.put_change(:pending_archived_task_retention_days, 10)
+        |> Repo.update()
+
+      assert %{pending_archived_task_retention_days: ["is invalid"]} = errors_on(changeset)
+
+      {:error, changeset} =
+        policy
+        |> SecurityPolicy.pending_archived_task_retention_changeset(valid_pending)
+        |> Ecto.Changeset.put_change(:pending_archived_task_retention_days, nil)
+        |> Ecto.Changeset.put_change(:pending_archived_task_retention, :forever)
+        |> Ecto.Changeset.put_change(:archived_task_retention_effective_at, nil)
+        |> Repo.update()
+
+      assert %{pending_archived_task_retention: ["is invalid"]} = errors_on(changeset)
+    end
+
+    test "a valid pending change and period save" do
+      policy = stored_policy()
+      requester = user_fixture()
+
+      {:ok, policy} =
+        policy
+        |> SecurityPolicy.archived_task_retention_changeset(%{
+          "archived_task_retention" => "days",
+          "archived_task_retention_days" => 90
+        })
+        |> Repo.update()
+
+      {:ok, policy} =
+        policy
+        |> SecurityPolicy.pending_archived_task_retention_changeset(%{
+          "pending_archived_task_retention" => "days",
+          "pending_archived_task_retention_days" => 30,
+          "archived_task_retention_effective_at" => @now,
+          "archived_task_retention_requested_by_id" => requester.id
+        })
+        |> Repo.update()
+
+      reloaded = Repo.get!(SecurityPolicy, policy.id)
+      assert reloaded.archived_task_retention == :days
+      assert reloaded.archived_task_retention_days == 90
+      assert reloaded.pending_archived_task_retention_days == 30
+      assert reloaded.archived_task_retention_requested_by_id == requester.id
+    end
+  end
 end

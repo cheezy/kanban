@@ -400,4 +400,15 @@ defmodule Kanban.Boards.BoardTest do
       assert get_change(changeset, :field_visibility) == updated_visibility
     end
   end
+
+  describe "organization_joined_at (W2868)" do
+    test "Board changesets do not cast organization_joined_at" do
+      attrs = %{name: "A board name", organization_joined_at: ~U[2026-12-01 00:00:00Z]}
+
+      for changeset <- [Board.changeset(%Board{}, attrs), Board.owner_changeset(%Board{}, attrs)] do
+        assert changeset.valid?
+        refute Map.has_key?(changeset.changes, :organization_joined_at)
+      end
+    end
+  end
 end

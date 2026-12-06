@@ -20,6 +20,17 @@ defmodule Kanban.Organizations.SecurityPolicy do
   * `refuse_code_diffs` — Stride stores no code diff for any of the
     Organization's boards, not even for a task waiting for review, and turning
     it on deletes the diffs already stored (W2991). Off by default.
+  * `archived_task_retention` — how long the Organization's archived tasks
+    are kept: `:site` (follow the site setting, the default, so an unsaved
+    policy follows it too), `:forever`, or `:days` with
+    `archived_task_retention_days` (30 to 3650) set (W2868). A shorter period
+    waits in the `pending_archived_task_retention*` fields until
+    `archived_task_retention_effective_at`, recording who asked in
+    `archived_task_retention_requested_by_id`. These fields are changed only
+    through `archived_task_retention_changeset/2` and
+    `pending_archived_task_retention_changeset/2`, never through
+    `editable_fields/0`, so the shared policy form cannot change the period
+    or skip the wait. The database enforces the same rules.
 
   An Organization with no row has the defaults: no two-factor requirement and
   audit events kept forever, titles shown in notifications, code diffs stored (`Kanban.Organizations.SecurityPolicies`).
@@ -38,6 +49,9 @@ defmodule Kanban.Organizations.SecurityPolicy do
   @min_grace_days 1
   @max_grace_days 30
   @max_retention_days 3650
+  @min_archived_retention_days 30
+  @max_archived_retention_days 3650
+  @archived_retention_choices [:site, :forever, :days]
 
   @type t :: %__MODULE__{}
 
@@ -52,8 +66,20 @@ defmodule Kanban.Organizations.SecurityPolicy do
     # cast from params.
     field :code_diffs_cleared_at, :utc_datetime
 
+    # Archived task retention (W2868). Outside editable_fields/0: only the two
+    # changesets of the setting's own cast these.
+    field :archived_task_retention, Ecto.Enum,
+      values: @archived_retention_choices,
+      default: :site
+
+    field :archived_task_retention_days, :integer
+    field :pending_archived_task_retention, Ecto.Enum, values: @archived_retention_choices
+    field :pending_archived_task_retention_days, :integer
+    field :archived_task_retention_effective_at, :utc_datetime
+
     belongs_to :organization, Organization
     belongs_to :updated_by, User
+    belongs_to :archived_task_retention_requested_by, User
 
     timestamps(type: :utc_datetime)
   end
@@ -76,6 +102,135 @@ defmodule Kanban.Organizations.SecurityPolicy do
   @doc "The allowed range of audit retention days."
   @spec retention_days_range() :: Range.t()
   def retention_days_range, do: Purge.retention_floor_days()..@max_retention_days
+
+  @doc "The allowed range of archived task retention days."
+  @spec archived_task_retention_days_range() :: Range.t()
+  def archived_task_retention_days_range,
+    do: @min_archived_retention_days..@max_archived_retention_days
+
+  @doc """
+  Casts the archived task retention period in force and its days.
+
+  `archived_task_retention_days` is required for `:days`; for `:site` and
+  `:forever` it is refused when given, even when it equals the stored value,
+  and cleared when left over from an earlier `:days` period. A blank choice is
+  refused rather than read as `:site`.
+  """
+  @spec archived_task_retention_changeset(t(), map()) :: Ecto.Changeset.t()
+  def archived_task_retention_changeset(%__MODULE__{} = policy, attrs) do
+    policy
+    |> cast(attrs, [:archived_task_retention, :archived_task_retention_days], empty_values: [""])
+    |> validate_required([:archived_task_retention])
+    |> refuse_blank_param(:archived_task_retention)
+    |> validate_inclusion(:archived_task_retention, @archived_retention_choices)
+    |> validate_retention_days(:archived_task_retention, :archived_task_retention_days)
+    |> check_constraint(:archived_task_retention, name: :archived_task_retention_choice)
+    |> check_constraint(:archived_task_retention_days, name: :archived_task_retention_days_rule)
+  end
+
+  @doc """
+  Casts a pending archived task retention change: the choice, its days, when
+  it applies and who asked.
+
+  With a pending choice, `archived_task_retention_effective_at` is required
+  and the days follow the same rule as `archived_task_retention_changeset/2`.
+  With no pending choice the change is withdrawn: the days, the effective
+  date and the requester are all cleared.
+  """
+  @spec pending_archived_task_retention_changeset(t(), map()) :: Ecto.Changeset.t()
+  def pending_archived_task_retention_changeset(%__MODULE__{} = policy, attrs) do
+    policy
+    |> cast(
+      attrs,
+      [
+        :pending_archived_task_retention,
+        :pending_archived_task_retention_days,
+        :archived_task_retention_effective_at,
+        :archived_task_retention_requested_by_id
+      ],
+      empty_values: [""]
+    )
+    |> validate_inclusion(:pending_archived_task_retention, @archived_retention_choices)
+    |> validate_pending_change()
+    |> foreign_key_constraint(:archived_task_retention_requested_by_id,
+      name: :organization_security_policies_retention_requested_by_fkey
+    )
+    |> check_constraint(:pending_archived_task_retention,
+      name: :pending_archived_task_retention_choice
+    )
+    |> check_constraint(:pending_archived_task_retention_days,
+      name: :pending_archived_task_retention_days_rule
+    )
+    |> check_constraint(:pending_archived_task_retention,
+      name: :pending_archived_task_retention_complete
+    )
+  end
+
+  defp validate_pending_change(changeset) do
+    case get_field(changeset, :pending_archived_task_retention) do
+      nil ->
+        changeset
+        |> put_change(:pending_archived_task_retention_days, nil)
+        |> put_change(:archived_task_retention_effective_at, nil)
+        |> put_change(:archived_task_retention_requested_by_id, nil)
+
+      _choice ->
+        changeset
+        |> validate_required([:archived_task_retention_effective_at])
+        |> validate_retention_days(
+          :pending_archived_task_retention,
+          :pending_archived_task_retention_days
+        )
+    end
+  end
+
+  # Days are required and in range for :days, and absent for any other choice.
+  defp validate_retention_days(changeset, choice_field, days_field) do
+    case get_field(changeset, choice_field) do
+      :days ->
+        changeset
+        |> validate_required([days_field])
+        |> validate_number(days_field,
+          greater_than_or_equal_to: @min_archived_retention_days,
+          less_than_or_equal_to: @max_archived_retention_days
+        )
+
+      _other ->
+        refuse_or_clear_days(changeset, days_field)
+    end
+  end
+
+  # Read from the params, not the changes: days equal to the stored value make
+  # no change, but were still submitted and must still be refused.
+  defp refuse_or_clear_days(changeset, days_field) do
+    if param_given?(changeset, days_field) do
+      add_error(changeset, days_field, "must be blank unless the choice is days")
+    else
+      put_change(changeset, days_field, nil)
+    end
+  end
+
+  # cast/4 replaces an empty value with the field's default, so a blank choice
+  # would silently become :site rather than being refused.
+  defp refuse_blank_param(changeset, field) do
+    case Map.fetch(changeset.params || %{}, Atom.to_string(field)) do
+      {:ok, value} when is_binary(value) ->
+        if String.trim(value) == "",
+          do: add_error(changeset, field, "can't be blank", validation: :required),
+          else: changeset
+
+      _not_blank ->
+        changeset
+    end
+  end
+
+  defp param_given?(changeset, field) do
+    case Map.get(changeset.params || %{}, Atom.to_string(field)) do
+      nil -> false
+      value when is_binary(value) -> String.trim(value) != ""
+      _value -> true
+    end
+  end
 
   @doc """
   Casts the editable fields and validates their ranges.
