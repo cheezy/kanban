@@ -16771,11 +16771,6 @@ msgstr "Il enregistre aussi quelques événements : une inscription terminée, u
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "November 22, 2026"
-msgstr "22 novembre 2026"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "Umami sets no cookie and never receives your email address, your account details, or any board or task data, and it does not run on your boards or account pages."
 msgstr "Umami ne dépose aucun cookie et ne reçoit jamais votre adresse e-mail, les informations de votre compte ni aucune donnée de tableau ou de tâche, et il ne s'exécute pas sur vos tableaux ni sur les pages de votre compte."
 
@@ -16967,11 +16962,6 @@ msgstr "Google ne reçoit jamais votre adresse e-mail, les informations de votre
 #, elixir-autogen, elixir-format
 msgid "Nothing is loaded from Google, and no Google cookie is set, until you accept."
 msgstr "Rien n'est chargé depuis Google et aucun cookie Google n'est déposé tant que vous n'avez pas accepté."
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "November 28, 2026"
-msgstr "28 novembre 2026"
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
@@ -17609,11 +17599,6 @@ msgstr " — si vous acceptez la mesure publicitaire sur nos pages d'accueil, de
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "December 4, 2026"
-msgstr "4 décembre 2026"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads and the Meta Pixel also set advertising cookies, and we store your choice and its date in this browser."
 msgstr "Si vous acceptez la mesure publicitaire sur nos pages d'accueil, de tarifs, de ressources ou d'inscription, Google Ads et le pixel Meta déposent aussi des cookies publicitaires, et nous enregistrons votre choix et sa date dans ce navigateur."
 
@@ -17738,6 +17723,7 @@ msgstr "Pages de comparaison"
 msgid "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404."
 msgstr "Sert les pages sous /compare qui comparent Stride à GitHub Projects, Linear et Jira, et les ajoute au plan du site une fois activé pour tout le monde. Tant qu'il est désactivé, elles répondent 404."
 
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Code diffs"
@@ -17768,3 +17754,33 @@ msgstr "Stride a supprimé ce diff lorsque votre Organisation a désactivé les 
 #, elixir-autogen, elixir-format
 msgid "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
 msgstr "Cet objectif n'a pas encore de prévision, et son travail terminé a plus de 15 points de retard sur le temps écoulé depuis sa création. Terminez davantage de travail ou déplacez la date cible."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "An Organization's org-admins can turn on a security policy that refuses all code diffs. While it is on, we discard every diff sent to the Organization's boards, and turning it on deletes the diffs we already hold for those boards."
+msgstr "Les administrateurs d'une organisation peuvent activer une politique de sécurité qui refuse tous les diffs de code. Tant qu'elle est active, nous écartons chaque diff envoyé aux tableaux de l'organisation, et son activation supprime les diffs que nous conservons déjà pour ces tableaux."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Database backups taken while a diff was stored keep that diff until the backup expires."
+msgstr "Les sauvegardes de la base de données effectuées pendant qu'un diff était stocké conservent ce diff jusqu'à leur expiration."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We delete a diff when its review is decided, and also when the task is moved to Done or archived. Diffs are never included in a workspace export."
+msgstr "Nous supprimons un diff lorsque sa relecture est tranchée, ainsi que lorsque la tâche est déplacée vers Done ou archivée. Les diffs ne sont jamais inclus dans une exportation de l'espace de travail."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We keep a diff only for a task that needs a human review. A diff sent for any other task is discarded when it arrives."
+msgstr "Nous ne conservons un diff que pour une tâche qui nécessite une relecture humaine. Un diff envoyé pour toute autre tâche est écarté dès son arrivée."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
+msgstr "Lorsqu'un agent d'IA termine une tâche, il peut envoyer à Stride un diff du code qu'il a modifié afin qu'une personne puisse le relire."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 6, 2026"
+msgstr "6 décembre 2026"

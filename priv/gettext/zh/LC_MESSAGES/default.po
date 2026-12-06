@@ -16728,11 +16728,6 @@ msgstr "它还会记录几类事件：完成注册、复制安装命令，以及
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "November 22, 2026"
-msgstr "2026年11月22日"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "Umami sets no cookie and never receives your email address, your account details, or any board or task data, and it does not run on your boards or account pages."
 msgstr "Umami 不设置任何 Cookie，也从不接收你的电子邮件地址、账户信息或任何看板或任务数据，并且不会在你的看板或账户页面上运行。"
 
@@ -16923,11 +16918,6 @@ msgstr "它绝不会收到您的电子邮件地址、账户详情或工作区内
 #, elixir-autogen, elixir-format
 msgid "Nothing is loaded from Google, and no Google cookie is set, until you accept."
 msgstr "在您同意之前，不会从 Google 加载任何内容，也不会设置任何 Google cookie。"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "November 28, 2026"
-msgstr "2026年11月28日"
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
@@ -17562,11 +17552,6 @@ msgstr " — 如果您在我们的首页、价格、资源或注册页面上同�
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "December 4, 2026"
-msgstr "2026年12月4日"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads and the Meta Pixel also set advertising cookies, and we store your choice and its date in this browser."
 msgstr "如果您在我们的首页、价格、资源或注册页面上同意广告效果衡量，Google Ads 和 Meta Pixel 还会设置广告 cookie，我们也会在此浏览器中保存您的选择及其日期。"
 
@@ -17691,6 +17676,7 @@ msgstr "对比页面"
 msgid "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404."
 msgstr "提供 /compare 下将 Stride 与 GitHub Projects、Linear 和 Jira 进行对比的页面，并在对所有人开启后将其列入站点地图。关闭期间这些页面返回 404。"
 
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Code diffs"
@@ -17721,3 +17707,33 @@ msgstr "您的组织关闭代码差异时，Stride 删除了此差异。请重�
 #, elixir-autogen, elixir-format
 msgid "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
 msgstr "此目标尚无预测，且已完成的工作落后于自创建以来经过的时间超过 15 个百分点。请完成更多工作或调整目标日期。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "An Organization's org-admins can turn on a security policy that refuses all code diffs. While it is on, we discard every diff sent to the Organization's boards, and turning it on deletes the diffs we already hold for those boards."
+msgstr "组织管理员可以开启一项拒绝所有代码差异的安全策略。开启期间，我们会丢弃发送到该组织看板的每个差异，并且开启时会删除我们已为这些看板保存的差异。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Database backups taken while a diff was stored keep that diff until the backup expires."
+msgstr "在差异被存储期间创建的数据库备份会保留该差异，直到备份过期。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We delete a diff when its review is decided, and also when the task is moved to Done or archived. Diffs are never included in a workspace export."
+msgstr "我们会在审查得出结论时删除差异，任务被移到 Done 或被归档时也会删除。差异从不包含在工作区导出中。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We keep a diff only for a task that needs a human review. A diff sent for any other task is discarded when it arrives."
+msgstr "我们只为需要人工审查的任务保留差异。为其他任务发送的差异会在到达时被丢弃。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
+msgstr "AI 代理完成任务时，可以将其更改的代码差异发送给 Stride，以便有人进行审查。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 6, 2026"
+msgstr "2026年12月6日"

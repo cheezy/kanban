@@ -16725,11 +16725,6 @@ msgstr "また、いくつかのイベントも記録します：サインアッ
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "November 22, 2026"
-msgstr "2026年11月22日"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "Umami sets no cookie and never receives your email address, your account details, or any board or task data, and it does not run on your boards or account pages."
 msgstr "Umami は Cookie を設定せず、メールアドレス、アカウント情報、ボードやタスクのデータを受け取ることはありません。また、ボードやアカウントのページでは動作しません。"
 
@@ -16920,11 +16915,6 @@ msgstr "メールアドレス、アカウント情報、ワークスペースの
 #, elixir-autogen, elixir-format
 msgid "Nothing is loaded from Google, and no Google cookie is set, until you accept."
 msgstr "同意いただくまで、Google から何も読み込まれず、Google のクッキーも設定されません。"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "November 28, 2026"
-msgstr "2026年11月28日"
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
@@ -17559,11 +17549,6 @@ msgstr " — ホーム、料金、リソース、サインアップの各ペー�
 
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
-msgid "December 4, 2026"
-msgstr "2026年12月4日"
-
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
 msgid "If you accept ad measurement on our home, pricing, resources or sign-up pages, Google Ads and the Meta Pixel also set advertising cookies, and we store your choice and its date in this browser."
 msgstr "ホーム、料金、リソース、サインアップの各ページで広告の効果測定に同意した場合、Google 広告と Meta ピクセルが広告クッキーも設定し、ご選択とその日付をこのブラウザに保存します。"
 
@@ -17688,6 +17673,7 @@ msgstr "比較ページ"
 msgid "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404."
 msgstr "Stride を GitHub Projects、Linear、Jira と比較する /compare のページを公開し、全員に有効にするとサイトマップに掲載します。無効の間は 404 を返します。"
 
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Code diffs"
@@ -17718,3 +17704,33 @@ msgstr "組織がコード差分をオフにしたときに、Stride はこの�
 #, elixir-autogen, elixir-format
 msgid "There is no forecast for this target yet, and its completed work trails the time elapsed since it was created by more than 15 points. Finish more of its work or move the target date."
 msgstr "このターゲットにはまだ予測がなく、完了した作業が作成以降の経過時間より15ポイント以上遅れています。作業をさらに進めるか、目標日を変更してください。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "An Organization's org-admins can turn on a security policy that refuses all code diffs. While it is on, we discard every diff sent to the Organization's boards, and turning it on deletes the diffs we already hold for those boards."
+msgstr "組織の管理者は、すべてのコード差分を拒否するセキュリティポリシーを有効にできます。有効な間は、その組織のボードに送信された差分をすべて破棄し、有効にした時点で、それらのボードについてすでに保持している差分を削除します。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "Database backups taken while a diff was stored keep that diff until the backup expires."
+msgstr "差分が保存されていた間に作成されたデータベースのバックアップには、そのバックアップの有効期限が切れるまでその差分が残ります。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We delete a diff when its review is decided, and also when the task is moved to Done or archived. Diffs are never included in a workspace export."
+msgstr "差分は、そのレビューの結果が決まったとき、またタスクがDoneに移動されたときやアーカイブされたときに削除します。差分がワークスペースのエクスポートに含まれることはありません。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "We keep a diff only for a task that needs a human review. A diff sent for any other task is discarded when it arrives."
+msgstr "差分を保持するのは、人によるレビューが必要なタスクの場合だけです。それ以外のタスクに送信された差分は、受信時に破棄されます。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
+msgstr "AIエージェントがタスクを完了すると、人がレビューできるように、変更したコードの差分をStrideに送信することがあります。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 6, 2026"
+msgstr "2026年12月6日"

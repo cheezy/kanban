@@ -341,7 +341,7 @@ defmodule KanbanWeb.PageControllerTest do
   for {path, localized, english} <- [
         {"/terms", "21. Oktober 2026", "October 21, 2026"},
         {"/acceptable-use", "11. Juni 2026", "June 11, 2026"},
-        {"/privacy", "22. November 2026", "November 22, 2026"},
+        {"/privacy", "6. Dezember 2026", "December 6, 2026"},
         {"/security", "14. Mai 2026", "May 14, 2026"}
       ] do
     test "GET #{path} shows the Last updated date with a German month under de", %{conn: conn} do
@@ -473,6 +473,97 @@ defmodule KanbanWeb.PageControllerTest do
     end
   end
 
+  # The Code diffs section (W2999) states the diff lifecycle: kept only for a
+  # task that needs review, deleted when the review is decided, never exported,
+  # refusable by an Organization policy, and kept by backups until they expire.
+  @privacy_code_diffs_translations %{
+    "en" =>
+      {"Code diffs", "only for a task that needs a human review",
+       "never included in a workspace export", "refuses all code diffs",
+       "until the backup expires"},
+    "de" =>
+      {"Code-Diffs", "Prüfung durch einen Menschen", "in einem Workspace-Export",
+       "alle Code-Diffs ablehnt", "bis das Backup abläuft"},
+    "es" =>
+      {"Diffs de código", "revisión humana", "exportación del espacio de trabajo",
+       "rechaza todos los diffs de código", "hasta que la copia caduca"},
+    "fr" =>
+      {"Diffs de code", "relecture humaine", "exportation de l'espace de travail",
+       "refuse tous les diffs de code", "jusqu'à leur expiration"},
+    "ja" => {"コード差分", "人によるレビュー", "ワークスペースのエクスポート", "すべてのコード差分を拒否する", "有効期限が切れるまで"},
+    "pt" =>
+      {"Diffs de código", "revisão humana", "exportação do espaço de trabalho",
+       "recusa todos os diffs de código", "até o backup expirar"},
+    "zh" => {"代码差异", "需要人工审查", "工作区导出", "拒绝所有代码差异", "直到备份过期"}
+  }
+
+  for {locale, {heading, review_phrase, export_phrase, policy_phrase, backup_phrase}} <-
+        @privacy_code_diffs_translations do
+    test "GET /privacy renders the Code diffs section under #{locale}", %{conn: conn} do
+      section =
+        conn
+        |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+        |> get(~p"/privacy")
+        |> html_response(200)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("main section#privacy-code-diffs")
+
+      assert section |> LazyHTML.query("h2") |> LazyHTML.text() |> String.trim() ==
+               unquote(heading)
+
+      lifecycle = section |> LazyHTML.query("#privacy-code-diffs-lifecycle") |> LazyHTML.text()
+      assert lifecycle =~ unquote(review_phrase)
+      assert lifecycle =~ unquote(export_phrase)
+
+      assert section |> LazyHTML.query("#privacy-code-diffs-policy") |> LazyHTML.text() =~
+               unquote(policy_phrase)
+
+      assert section |> LazyHTML.query("#privacy-code-diffs-backups") |> LazyHTML.text() =~
+               unquote(backup_phrase)
+
+      if unquote(locale) != "en" do
+        text = LazyHTML.text(section)
+
+        for english <- [
+              "When an AI agent completes a task",
+              "needs a human review",
+              "We delete a diff",
+              "workspace export",
+              "security policy that refuses",
+              "Database backups"
+            ] do
+          refute text =~ english, "#{unquote(locale)} shows #{inspect(english)}"
+        end
+      end
+    end
+  end
+
+  # The Developer Guidebook states the same diff lifecycle as the privacy
+  # page, so a change to one that leaves the other behind fails here (W2999).
+  test "the diff docs state the lifecycle the privacy page states" do
+    contract = File.read!("docs/diff-contract.md")
+
+    for fact <- [
+          "The server stores the array only for a task whose `needs_review` is `true`",
+          "approving the task or requesting changes clears it to `[]`",
+          "when the task moves into a Done column by any path, and when the task is archived",
+          "The workspace export never includes `changed_files`",
+          "`refuse_code_diffs`",
+          "a backup taken while a diff was stored keeps it until that backup expires"
+        ] do
+      assert contract =~ fact, "docs/diff-contract.md lost #{inspect(fact)}"
+    end
+
+    ios_cache = File.read!("docs/ios-cache.md")
+    assert ios_cache =~ "[diff-contract.md](diff-contract.md#field-location)"
+    assert ios_cache =~ "changes are requested here as well as when it is approved"
+
+    for {name, text} <- [{"docs/diff-contract.md", contract}, {"docs/ios-cache.md", ios_cache}] do
+      refute text =~ ~r/diffs? (are|is) kept after (the )?review/i, name
+      refute text =~ ~r/kept indefinitely/i, name
+    end
+  end
+
   # The Umami disclosure (W2897) renders translated under every locale, with
   # the "<strong>label</strong> — body" structure and the provider named.
   @privacy_analytics_labels %{
@@ -589,6 +680,7 @@ defmodule KanbanWeb.PageControllerTest do
                "How we use your information",
                "Data sharing",
                "Data retention",
+               "Code diffs",
                "Your rights",
                "Cookies and local storage",
                "Security",
@@ -2141,13 +2233,13 @@ defmodule KanbanWeb.PageControllerTest do
     @no_advertising "We do not run advertising on Stride."
     @no_ad_cookies "We do not use third-party advertising or analytics cookies."
     @google_ads_dates %{
-      "en" => "November 28, 2026",
-      "de" => "28. November 2026",
-      "es" => "28 de noviembre de 2026",
-      "fr" => "28 novembre 2026",
-      "ja" => "2026年11月28日",
-      "pt" => "28 de novembro de 2026",
-      "zh" => "2026年11月28日"
+      "en" => "December 6, 2026",
+      "de" => "6. Dezember 2026",
+      "es" => "6 de diciembre de 2026",
+      "fr" => "6 décembre 2026",
+      "ja" => "2026年12月6日",
+      "pt" => "6 de dezembro de 2026",
+      "zh" => "2026年12月6日"
     }
 
     setup do
@@ -2182,7 +2274,7 @@ defmodule KanbanWeb.PageControllerTest do
 
       assert text =~ @no_advertising
       assert text =~ @no_ad_cookies
-      assert text =~ "Last updated: November 22, 2026"
+      assert text =~ "Last updated: December 6, 2026"
       refute text =~ "Google"
       refute text =~ "_gcl"
 
@@ -2245,7 +2337,7 @@ defmodule KanbanWeb.PageControllerTest do
       assert text =~ "We advertise Stride through Google Ads, but we show no ads in Stride."
       assert text =~ "Our analytics use no cookies."
       assert text =~ "Google Ads also sets advertising cookies"
-      assert text =~ "Last updated: November 28, 2026"
+      assert text =~ "Last updated: December 6, 2026"
     end
 
     test "docs/analytics.md still describes Umami as it runs" do
@@ -2299,7 +2391,7 @@ defmodule KanbanWeb.PageControllerTest do
                 "Our analytics use no cookies",
                 "See Google Ads measurement above",
                 "if you accept ad measurement",
-                "November 28, 2026"
+                "December 6, 2026"
               ] do
             refute text =~ english, "#{unquote(locale)} shows #{inspect(english)}"
           end

@@ -5,14 +5,7 @@
         {gettext("Privacy Policy")}
       </h1>
       <p class="text-sm text-base-content opacity-80 mb-10">
-        {gettext("Last updated: %{date}",
-          date:
-            cond do
-              @meta_pixel_enabled -> gettext("December 4, 2026")
-              @google_ads_enabled -> gettext("November 28, 2026")
-              true -> gettext("November 22, 2026")
-            end
-        )}
+        {gettext("Last updated: %{date}", date: gettext("December 6, 2026"))}
       </p>
 
       <div class="prose prose-lg max-w-none">
@@ -433,6 +426,35 @@
                 "An Organization's security audit events are kept for as long as that Organization's retention setting says; its org-admins may choose a longer period or keep them indefinitely."
               )
             ])}
+          </p>
+        </section>
+
+        <section id="privacy-code-diffs" class="mb-10">
+          <h2 class="text-2xl font-semibold text-base-content mb-4">
+            {gettext("Code diffs")}
+          </h2>
+          <p id="privacy-code-diffs-lifecycle" class="text-base-content leading-relaxed mb-4">
+            {KanbanWeb.Sentences.join([
+              gettext(
+                "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
+              ),
+              gettext(
+                "We keep a diff only for a task that needs a human review. A diff sent for any other task is discarded when it arrives."
+              ),
+              gettext(
+                "We delete a diff when its review is decided, and also when the task is moved to Done or archived. Diffs are never included in a workspace export."
+              )
+            ])}
+          </p>
+          <p id="privacy-code-diffs-policy" class="text-base-content leading-relaxed mb-4">
+            {gettext(
+              "An Organization's org-admins can turn on a security policy that refuses all code diffs. While it is on, we discard every diff sent to the Organization's boards, and turning it on deletes the diffs we already hold for those boards."
+            )}
+          </p>
+          <p id="privacy-code-diffs-backups" class="text-base-content leading-relaxed">
+            {gettext(
+              "Database backups taken while a diff was stored keep that diff until the backup expires."
+            )}
           </p>
         </section>
 

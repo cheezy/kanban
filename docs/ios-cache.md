@@ -160,6 +160,11 @@ still runs after one that was held), and a failed scrub never fails the forget.
 A wipe deletes the store files themselves, and the marker with them; a wipe
 that cannot delete them owes a scrub.
 
+The phone's copy follows the server's: the server keeps a diff only for a task
+that needs review and clears it when the review is decided, as
+[diff-contract.md](diff-contract.md#field-location) describes, so a review the
+phone forgets has no diff left to load again.
+
 ## Wiping
 
 `wipe()` deletes every row, then the `Cache/` folder, and moves `epoch` on.

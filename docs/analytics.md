@@ -305,8 +305,8 @@ While Google Ads is enabled, `/privacy` also gives the full disclosure
 Google cookies and their 90-day lifetime, what Google receives, and how to
 withdraw, and links Google's policies. The "How we use your information",
 "Data sharing" and "Cookies and local storage" sections switch to wording that
-mentions Google Ads, and the last-updated date moves to November 28, 2026.
-With the flag off, the page keeps its Umami-only wording and date.
+mentions Google Ads. With the flag off, the page keeps its Umami-only
+wording.
 `test/kanban_web/controllers/page_controller_test.exs` ("GET /privacy and
 Google Ads") pins both states in English and the Google Ads wording in every
 locale, and checks that `README.md`, this file and `/security` do not deny
@@ -322,9 +322,10 @@ to Meta as is, with any ad click and campaign tags such as `fbclid` and `utm`
 how to withdraw, and links to Meta's privacy and cookie policies. The section
 heading reads "Ad measurement" whenever the Meta Pixel is on, and the "How we
 use your information", "Data sharing" and "Cookies and local storage"
-sections name Meta, Google, or both, to match what is enabled. The
-last-updated date moves to December 4, 2026 while the Meta Pixel is on; with
-its flag off the page is exactly as above.
+sections name Meta, Google, or both, to match what is enabled. With its flag
+off the page is exactly as above. Every variant of the page shows the same
+last-updated date, December 6, 2026, since the Code diffs section (W2999)
+changed all of them.
 `test/kanban_web/controllers/privacy_meta_pixel_test.exs` pins Meta only and
 both vendors in English, the Meta wording in every locale, and the page with
 the flag off.
