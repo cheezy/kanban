@@ -1091,6 +1091,62 @@ struct SnapshotTests {
         #expect(hyphenated.isEmpty == false, "no line ends in a hyphen: \(lines)")
     }
 
+    @Test("an empty state's message breaks a long German word with a hyphen at the largest text")
+    func emptyStateHyphenatesInGerman() throws {
+        // "Überprüfungen" broke mid-word with no hyphen in the iPad's empty
+        // Review queue at the largest German text, before beta 2. At 300
+        // points the word just fits its own line on the iPhone, so the
+        // drawing is narrower than the word, as the iPad's column was.
+        let empty = EmptyStateView(message: .reviewQueueEmpty, identifier: "review-empty")
+            .frame(width: 220)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(empty, textSize: .accessibilityExtraExtraExtraLarge)
+        // The message's ink-2, neutral and darker than halfway to white, so
+        // the green check above it is left out.
+        let sum = { (rgb: [UInt8]) in rgb.reduce(0) { $0 + Int($1) } }
+        let ink2 = sum(Self.rgb(of: .ink2, in: .light))
+        let isMessageInk = { (pixel: [UInt8]) in
+            let channels = pixel.prefix(3)
+            let spread = Int(channels.max() ?? 0) - Int(channels.min() ?? 0)
+            return spread < 25 && sum(Array(channels)) < (ink2 + 765) / 2
+        }
+        let lines = Self.bands(drawing.rows(where: isMessageInk))
+
+        #expect(lines.count >= 2, "lines \(lines)")
+        let hyphenated = try lines.dropLast().filter { try Self.endsInAHyphen(drawing, line: $0, where: isMessageInk) }
+        #expect(hyphenated.isEmpty == false, "no line ends in a hyphen: \(lines)")
+
+        // Each line stays centred under the check: the drawing is at one
+        // pixel a point, so a line set to the leading edge sits tens of
+        // points off the check's centre.
+        let isCheck = { (pixel: [UInt8]) in
+            let channels = pixel.prefix(3)
+            return Int(channels.max() ?? 0) - Int(channels.min() ?? 0) >= 40
+        }
+        let check = drawing.columns(where: isCheck)
+        let checkLeft = try #require(check.first)
+        let checkRight = try #require(check.last)
+        let checkCentre = (checkLeft + checkRight) / 2
+        for line in lines {
+            let inked = drawing.columns(where: isMessageInk, in: line)
+            let left = try #require(inked.first)
+            let right = try #require(inked.last)
+            #expect(abs((left + right) / 2 - checkCentre) <= 4, "line \(line) spans \(left)...\(right), the check's centre is \(checkCentre)")
+        }
+    }
+
+    @Test("the Review queue's title breaks the German word with a hyphen at the largest text")
+    func reviewQueueTitleHyphenatesInGerman() throws {
+        // "Überprüfung" broke mid-word with no hyphen over the iPad's Review
+        // queue at the largest German text, before beta 2.
+        let header = ReviewQueueHeader(waiting: nil)
+            .frame(width: 300, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(header, textSize: .accessibilityExtraExtraExtraLarge)
+
+        try Self.expectFirstLineEndsInAHyphen(drawing, where: Self.isInk)
+    }
+
     @Test("a Boards goal card breaks a long German title with a hyphen at the largest text")
     func goalCardTitleHyphenatesInGerman() throws {
         // A goal's title is server text in Geist, which SwiftUI never

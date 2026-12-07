@@ -11,7 +11,8 @@ import SwiftUI
 /// measured only when the width, the text, the locale or the text size
 /// changes, never on every pass of `body`, with one font for all of them: a
 /// list such as the time zone picker draws hundreds of rows. A `weight`
-/// draws and measures the text heavier than its style.
+/// draws and measures the text heavier than its style, and an `alignment`
+/// sets its lines, as an empty state centres its message.
 struct HyphenatingText: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var textSize
@@ -22,13 +23,15 @@ struct HyphenatingText: View {
     let style: StrideTextStyle
     var fillsWidth = true
     var weight: Font.Weight?
+    var alignment: TextAlignment = .leading
 
     var body: some View {
         // Until the marks for this text are made, the text shows unmarked.
         Text(verbatim: markedFrom == text ? marked : text)
             .textStyle(style)
             .fontWeight(weight)
-            .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
+            .multilineTextAlignment(alignment)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: frameAlignment)
             .onGeometryChange(for: Double.self) { proxy in
                 proxy.size.width
             } action: { newWidth in
@@ -39,6 +42,14 @@ struct HyphenatingText: View {
             .onChange(of: locale) { mark() }
             .onChange(of: textSize) { mark() }
             .accessibilityLabel(Text(verbatim: text))
+    }
+
+    private var frameAlignment: Alignment {
+        switch alignment {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
     }
 
     private func mark() {

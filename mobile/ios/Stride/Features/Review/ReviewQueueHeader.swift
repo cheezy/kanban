@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// The tab's title, and how many reviews wait once the queue has loaded.
+/// The title breaks with a hyphen where it is wider than its line, as
+/// German's "Überprüfung" is at the largest text in an iPad's queue column.
 struct ReviewQueueHeader: View {
+    @Environment(\.locale) private var locale
     let waiting: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(.tabReview)
-                .textStyle(.largeTitle)
+            HyphenatingText(text: LocalizedStringResource.tabReview.resolved(in: locale), style: .largeTitle)
                 .foregroundStyle(ColorToken.ink.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("tab-title")

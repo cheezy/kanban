@@ -163,6 +163,14 @@ How each built screen departs from its artboard, and the screen-level fixes earl
   measure it at the weight it is drawn; measured at the regular weight, a
   word that only just fits would overrun. `checkRowNameHyphenates` and
   `notifySampleTitleHyphenates` draw both.
+- Before 1.0.0 beta 2 the iPad's empty Review queue broke German at the
+  largest text with no hyphen: the title "Überprüfung" (largeTitle) and
+  the empty message's "Überprüfungen". `ReviewQueueHeader`'s title and
+  `EmptyStateView`'s message now go through `HyphenatingText`, which took
+  an `alignment` so the empty message stays centred under its check, and
+  so does every screen's empty state. `reviewQueueTitleHyphenatesInGerman`
+  and `emptyStateHyphenatesInGerman` draw both, the second also holding
+  each line's centre within 4 points of the check's.
 - At the largest German text the quiet hours line broke its zone
   ("Nordamerikanische Ostküstenzeit") mid-word with no hyphen, beside the
   prompt's switch and under the Settings one (D487). The prompt's
