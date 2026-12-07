@@ -1,11 +1,13 @@
 defmodule Kanban.Archives.Retention do
   @moduledoc """
-  Removes archived tasks older than a cutoff, in batches, for
-  `Kanban.Retention.PurgeWorker`. Reached through
-  `Kanban.Archives.purge_archived_before/2`.
+  Removes archived tasks older than a cutoff on a given set of boards, in
+  batches, for `Kanban.Retention.PurgeWorker`. Reached through
+  `Kanban.Archives.purge_archived_before/3`. The worker passes each
+  Organization's boards, and the boards outside any Organization, with their
+  own cutoffs, so a purge never reaches a board it was not given.
 
-  A task is removed when its `archived_at` is strictly older than the cutoff,
-  except:
+  A task is removed when its column is on one of the given boards and its
+  `archived_at` is strictly older than the cutoff, except:
 
     * a goal while any of its children is not archived, or was archived at or
       after the cutoff, so a goal never disappears from under live work and no
@@ -25,7 +27,7 @@ defmodule Kanban.Archives.Retention do
   that pointed at it. Running it again with the same cutoff removes nothing.
 
   `count_archived_before/2` counts what the purge would select on a set of
-  boards, through the same selection, so an Organization's estimate of what a
+  boards, through the same board-scoped selection, so an Organization's estimate of what a
   shorter retention period would delete
   (`Kanban.Organizations.ArchivedTaskRetention`) applies the same rules.
   """
@@ -36,19 +38,25 @@ defmodule Kanban.Archives.Retention do
   alias Kanban.Tasks.Task
 
   @doc """
-  Deletes archived tasks archived before `cutoff`, `batch_size` at a time, and
-  returns `{tasks_removed, batches_run}`. An empty result returns `{0, 1}`.
+  Deletes the archived tasks on `board_ids` archived before `cutoff`,
+  `batch_size` at a time, and returns `{tasks_removed, batches_run}`. An empty
+  result returns `{0, 1}`; an empty board list deletes nothing and runs no
+  statement, returning `{0, 0}`.
   """
-  @spec purge_archived_before(DateTime.t(), pos_integer()) ::
-          {non_neg_integer(), pos_integer()}
-  def purge_archived_before(%DateTime{} = cutoff, batch_size)
-      when is_integer(batch_size) and batch_size > 0 do
-    delete_batches(DateTime.truncate(cutoff, :second), batch_size, 0, 0)
+  @spec purge_archived_before(DateTime.t(), pos_integer(), [pos_integer()]) ::
+          {non_neg_integer(), non_neg_integer()}
+  def purge_archived_before(%DateTime{}, batch_size, [])
+      when is_integer(batch_size) and batch_size > 0,
+      do: {0, 0}
+
+  def purge_archived_before(%DateTime{} = cutoff, batch_size, board_ids)
+      when is_integer(batch_size) and batch_size > 0 and is_list(board_ids) do
+    delete_batches(DateTime.truncate(cutoff, :second), batch_size, board_ids, 0, 0)
   end
 
-  defp delete_batches(cutoff, batch_size, removed, batches) do
+  defp delete_batches(cutoff, batch_size, board_ids, removed, batches) do
     {count, _rows} =
-      from(t in Task, where: t.id in subquery(eligible_ids(cutoff, batch_size)))
+      from(t in Task, where: t.id in subquery(eligible_ids(cutoff, batch_size, board_ids)))
       |> Repo.delete_all()
 
     removed = removed + count
@@ -56,11 +64,11 @@ defmodule Kanban.Archives.Retention do
 
     if count < batch_size,
       do: {removed, batches},
-      else: delete_batches(cutoff, batch_size, removed, batches)
+      else: delete_batches(cutoff, batch_size, board_ids, removed, batches)
   end
 
   @doc """
-  Counts the archived tasks on `board_ids` that `purge_archived_before/2`
+  Counts the archived tasks on `board_ids` that `purge_archived_before/3`
   would remove with `cutoff`: archived before it, less kept goals and tasks an
   unarchived task depends on. Returns 0 for no boards.
   """
@@ -76,8 +84,13 @@ defmodule Kanban.Archives.Retention do
     |> Repo.one()
   end
 
-  defp eligible_ids(cutoff, batch_size) do
-    from(t in selection(cutoff), order_by: t.id, limit: ^batch_size, select: t.id)
+  defp eligible_ids(cutoff, batch_size, board_ids) do
+    cutoff
+    |> selection()
+    |> on_boards(board_ids)
+    |> order_by([t], t.id)
+    |> limit(^batch_size)
+    |> select([t], t.id)
   end
 
   # The tasks the purge removes with `cutoff`, shared by the purge and the count.

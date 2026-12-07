@@ -7,8 +7,10 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
   The kinds today are the archived task retention changes: a shorter period
   scheduled (who, the period in force and the new one, the date from which
   the next nightly run applies it, and about how many archived tasks it
-  would delete then, said to be an estimate), a waiting change replaced, and
-  a waiting change cancelled.
+  would delete then, said to be an estimate), a waiting change replaced, a
+  waiting change cancelled, and a waiting change that took effect (sent by
+  Stride from the nightly run, with the period now in force and about how
+  many archived tasks that run deletes).
 
   Dates are shown in UTC through `KanbanWeb.LocalTime.format/3`, since the
   nightly run works in UTC. These are security emails sent to every
@@ -91,6 +93,9 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
   defp heading(:retention_change_cancelled),
     do: gettext("The waiting change to how long archived tasks are kept was cancelled")
 
+  defp heading(:retention_change_applied),
+    do: gettext("The waiting change to how long archived tasks are kept took effect")
+
   defp lead(%{kind: :retention_change_scheduled}, actor),
     do:
       gettext("%{actor} shortened how long this Organization keeps archived tasks.", actor: actor)
@@ -116,6 +121,25 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
         actor: actor
       )
 
+  defp lead(%{kind: :retention_change_applied}, actor),
+    do:
+      gettext(
+        "%{actor} applied the waiting change: its 7 days are up, so this Organization now keeps archived tasks for the new period.",
+        actor: actor
+      )
+
+  # What the run that applied the change deletes under the new period.
+  defp schedule_paragraphs(%{kind: :retention_change_applied, estimated_count: count})
+       when is_integer(count) do
+    [
+      ngettext(
+        "Tonight's run deletes about %{count} archived task under the period now in force.",
+        "Tonight's run deletes about %{count} archived tasks under the period now in force.",
+        count
+      )
+    ]
+  end
+
   # The date, the estimate and how to stop it, for a change that waits.
   defp schedule_paragraphs(%{effective_at: %DateTime{}, estimated_count: count})
        when is_integer(count) do
@@ -138,6 +162,13 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
     [
       {gettext("Period in force"), period_label(alert.from_period)},
       {gettext("Cancelled change"), period_label(alert.to_period)}
+    ]
+  end
+
+  defp details(%{kind: :retention_change_applied} = alert) do
+    [
+      {gettext("Period in force before"), period_label(alert.from_period)},
+      {gettext("Period now in force"), period_label(alert.to_period)}
     ]
   end
 

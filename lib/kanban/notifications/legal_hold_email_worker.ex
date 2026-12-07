@@ -37,7 +37,8 @@ defmodule Kanban.Notifications.LegalHoldEmailWorker do
   @required %{
     retention_change_scheduled: [:from_period, :to_period, :effective_at, :estimated_count],
     retention_change_replaced: [:from_period, :replaced_period, :to_period],
-    retention_change_cancelled: [:from_period, :to_period]
+    retention_change_cancelled: [:from_period, :to_period],
+    retention_change_applied: [:from_period, :to_period, :estimated_count]
   }
 
   # Every detail the args may carry, and how each is read.

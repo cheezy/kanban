@@ -19,9 +19,31 @@ defmodule Kanban.Retention.PurgeWorker do
     2. **Site-level audit events** (rows with no Organization), only when
        `site_audit_retention_days` is set. `config/config.exs` sets 90, the
        period `/privacy` promises; unset keeps them all.
-    3. **Archived tasks**, only when `archived_task_retention_days` is set,
-       through `Kanban.Archives.purge_archived_before/2`. Unset, the default,
-       keeps them all.
+    3. **Archived tasks**, per Organization
+       (`Kanban.Organizations.ArchivedTaskCutoffs`), through
+       `Kanban.Archives.purge_archived_before/3` with each set of boards and
+       its own cutoff:
+         * first, before anything is deleted, every waiting archived task
+           retention change whose date has come is applied, each in its own
+           transaction with `archived_task_retention_change_applied` and the
+           took-effect email
+           (`Kanban.Organizations.ArchivedTaskRetention.apply_due/2`); one
+           that fails rolls back, is named
+           `archived_task_retention_change:<id>` in `failed_steps`, and is
+           tried again the next night;
+         * then each Organization's boards use its period in force: `site`
+           follows `archived_task_retention_days`, `forever` deletes nothing
+           and `days` keeps that many days. A board that joined the
+           Organization less than 7 days ago keeps whichever of the site
+           setting and the Organization's period is longer. An Organization
+           with no policy row follows the site setting. Each Organization is
+           its own step, named `archived_tasks:<id>` when it fails, so the
+           others still run;
+         * boards outside every Organization keep `archived_task_retention_days`
+           (step `archived_tasks`).
+       Unset, the default, the site setting keeps everything it covers.
+       `archived_task_count` is the total removed, `nil` when no board had a
+       period.
     4. **Expired SAML sign-in state** (W2246), always: SAML requests and
        replay-cache assertion IDs whose `expires_at` has passed, through
        `Kanban.SSO.SAMLLogin.purge_expired/2`. An assertion ID is kept until
@@ -65,6 +87,8 @@ defmodule Kanban.Retention.PurgeWorker do
   alias Kanban.AuditLog
   alias Kanban.AuditLog.Hardening.Purge
   alias Kanban.AuditStream
+  alias Kanban.Organizations.ArchivedTaskCutoffs
+  alias Kanban.Organizations.ArchivedTaskRetention
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.SSO.SAMLLogin
   alias Kanban.Subscribers
@@ -170,23 +194,105 @@ defmodule Kanban.Retention.PurgeWorker do
   end
 
   defp purge_archived(settings, now, batch_size) do
-    case Keyword.get(settings, :archived_task_retention_days) do
-      nil ->
-        {nil, []}
+    site_days = site_archived_days(Keyword.get(settings, :archived_task_retention_days))
+    # Before any delete, so a change that comes due tonight applies tonight.
+    apply_failures = apply_due_changes(now)
 
-      days when is_integer(days) and days > 0 ->
-        purge_archived_days(days, now, batch_size)
+    {organization_counts, organization_failures} =
+      purge_organization_boards(site_days, now, batch_size)
 
-      invalid ->
-        warn_invalid("archived_task_retention_days", invalid)
-        {nil, []}
+    {outside_count, outside_failures} = purge_outside_boards(site_days, now, batch_size)
+
+    # organization_counts (Organization id => tasks removed) is kept for the
+    # per-Organization archived_task_counts a later change records.
+    {total_removed([outside_count | Map.values(organization_counts)]),
+     apply_failures ++ organization_failures ++ outside_failures}
+  end
+
+  defp site_archived_days(nil), do: nil
+  defp site_archived_days(days) when is_integer(days) and days > 0, do: days
+
+  defp site_archived_days(invalid) do
+    warn_invalid("archived_task_retention_days", invalid)
+    nil
+  end
+
+  defp apply_due_changes(now) do
+    case run_step(:archived_task_retention_changes, fn ->
+           {:ok, ArchivedTaskRetention.list_due(now)}
+         end) do
+      {:ok, ids} -> Enum.flat_map(ids, &apply_due_change(&1, now))
+      :error -> ["archived_task_retention_changes"]
     end
   end
 
-  defp purge_archived_days(days, now, batch_size) do
-    case run_step(:archived_tasks, fn -> purge_tasks(cutoff(now, days), batch_size) end) do
+  defp apply_due_change(organization_id, now) do
+    step = {:archived_task_retention_change, organization_id}
+
+    case run_step(step, fn -> ArchivedTaskRetention.apply_due(organization_id, now) end) do
+      {:ok, _applied_or_not_due} ->
+        []
+
+      failure ->
+        log_refused(step, failure)
+        ["archived_task_retention_change:#{organization_id}"]
+    end
+  end
+
+  # A rescued database error is already logged by run_step/2; a refused
+  # change is logged by its step only, never with the changeset.
+  defp log_refused(_step, :error), do: :ok
+
+  defp log_refused(step, {:error, _reason}),
+    do: Logger.error("retention purge failed step=#{inspect(step)} reason=refused")
+
+  defp purge_organization_boards(site_days, now, batch_size) do
+    case run_step(:archived_task_plans, fn ->
+           {:ok, ArchivedTaskCutoffs.organization_plans(site_days, now)}
+         end) do
+      {:ok, plans} ->
+        Enum.reduce(plans, {%{}, []}, &purge_organization_plan(&1, &2, batch_size))
+
+      :error ->
+        {%{}, ["archived_tasks:organizations"]}
+    end
+  end
+
+  defp purge_organization_plan({id, groups}, {counts, failures}, batch_size) do
+    case run_step({:archived_tasks, id}, fn -> purge_groups(groups, batch_size) end) do
+      {:ok, removed} -> {Map.put(counts, id, removed), failures}
+      :error -> {counts, failures ++ ["archived_tasks:#{id}"]}
+    end
+  end
+
+  defp purge_outside_boards(nil, _now, _batch_size), do: {nil, []}
+
+  defp purge_outside_boards(days, now, batch_size) do
+    case run_step(:archived_tasks, fn ->
+           purge_groups(
+             [{cutoff(now, days), ArchivedTaskCutoffs.outside_board_ids()}],
+             batch_size
+           )
+         end) do
       {:ok, removed} -> {removed, []}
       :error -> {nil, ["archived_tasks"]}
+    end
+  end
+
+  defp purge_groups(groups, batch_size) do
+    removed =
+      Enum.reduce(groups, 0, fn {cutoff, board_ids}, total ->
+        {count, _batches} = Archives.purge_archived_before(cutoff, batch_size, board_ids)
+        total + count
+      end)
+
+    {:ok, removed}
+  end
+
+  defp total_removed(counts) do
+    case Enum.reject(counts, &is_nil/1) do
+      [] -> nil
+      removed -> Enum.sum(removed)
     end
   end
 
@@ -236,11 +342,6 @@ defmodule Kanban.Retention.PurgeWorker do
       "retention purge refused a cutoff inside the floor organization_id=#{inspect(organization_id)}"
     )
 
-    {:ok, removed}
-  end
-
-  defp purge_tasks(cutoff, batch_size) do
-    {removed, _batches} = Archives.purge_archived_before(cutoff, batch_size)
     {:ok, removed}
   end
 

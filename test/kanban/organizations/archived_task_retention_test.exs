@@ -104,6 +104,142 @@ defmodule Kanban.Organizations.ArchivedTaskRetentionTest do
 
   defp ago(now, days), do: DateTime.add(now, -days * @day, :second)
 
+  describe "effective_days/4" do
+    test "the effective period for a board in its join grace is the longer of the site setting and the Organization's" do
+      now = DateTime.utc_now(:second)
+
+      assert ArchivedTaskRetention.effective_days({:days, 30}, ago(now, 6), 90, now) == 90
+      assert ArchivedTaskRetention.effective_days({:days, 30}, ago(now, 7), 90, now) == 30
+      assert ArchivedTaskRetention.effective_days({:days, 30}, nil, 90, now) == 30
+
+      assert ArchivedTaskRetention.effective_days({:site, nil}, ago(now, 1), nil, now) ==
+               :infinity
+
+      assert ArchivedTaskRetention.effective_days({:days, 30}, ago(now, 1), nil, now) == :infinity
+    end
+  end
+
+  describe "list_due/1 and apply_due/2" do
+    defp applied_events do
+      from(e in AuditEvent,
+        where: e.action == "archived_task_retention_change_applied",
+        order_by: e.id
+      )
+      |> Repo.all()
+    end
+
+    # A shorter change made 7 days before `due_at`, so it is due from then.
+    defp schedule_due(ctx, attrs, due_at) do
+      {:ok, _} =
+        ArchivedTaskRetention.set(ctx.admin, attrs, DateTime.add(due_at, -@week, :second))
+
+      Repo.delete_all(Oban.Job)
+    end
+
+    test "list_due/1 lists a change due at or before now and leaves the rest", ctx do
+      now = DateTime.utc_now(:second)
+      schedule_due(ctx, days(30), now)
+
+      later = organization_fixture()
+      later_admin = user_fixture()
+      organization_member_fixture(later, later_admin, :org_admin)
+      {:ok, _} = ArchivedTaskRetention.set(later_admin, days(30), now)
+
+      assert ArchivedTaskRetention.list_due(now) == [ctx.organization.id]
+      assert now |> DateTime.add(-1, :second) |> ArchivedTaskRetention.list_due() == []
+    end
+
+    test "apply_due/2 puts the change in force, records it with no actor and emails every enabled org-admin",
+         ctx do
+      put_site_days(90)
+      now = DateTime.utc_now(:second)
+      schedule_due(ctx, days(30), now)
+
+      column = org_column(ctx.organization)
+      archived_task(column, ago(now, 60))
+      archived_task(column, ago(now, 10))
+
+      # A board in its join grace keeps the longer site period: not counted.
+      grace_column = org_column(ctx.organization)
+
+      from(b in Board, where: b.id == ^grace_column.board_id)
+      |> Repo.update_all(set: [organization_joined_at: ago(now, 2)])
+
+      archived_task(grace_column, ago(now, 60))
+
+      assert ArchivedTaskRetention.apply_due(ctx.organization.id, now) == {:ok, :applied}
+
+      saved = policy(ctx.organization)
+      assert {saved.archived_task_retention, saved.archived_task_retention_days} == {:days, 30}
+      assert saved.pending_archived_task_retention == nil
+      assert saved.archived_task_retention_effective_at == nil
+      assert saved.archived_task_retention_requested_by_id == nil
+
+      assert [event] = applied_events()
+      assert event.actor_user_id == nil
+      assert event.organization_id == ctx.organization.id
+
+      assert event.metadata == %{
+               "from_period" => "site",
+               "organization_id" => ctx.organization.id,
+               "to_period" => 30
+             }
+
+      assert recipients() == Enum.sort([ctx.admin.id, ctx.other_admin.id])
+
+      for job <- jobs() do
+        assert job.args["kind"] == "retention_change_applied"
+        assert job.args["actor_id"] == nil
+
+        assert job.args["details"] == %{
+                 "from_period" => "site",
+                 "to_period" => 30,
+                 "estimated_count" => 1
+               }
+      end
+
+      assert ArchivedTaskRetention.apply_due(ctx.organization.id, now) == {:ok, :not_due}
+      assert length(applied_events()) == 1
+    end
+
+    test "apply_due/2 leaves a change not yet due, and one cancelled, alone", ctx do
+      now = DateTime.utc_now(:second)
+      schedule_due(ctx, days(30), DateTime.add(now, 1, :second))
+
+      assert ArchivedTaskRetention.apply_due(ctx.organization.id, now) == {:ok, :not_due}
+      assert policy(ctx.organization).pending_archived_task_retention == :days
+
+      {:ok, _} = SecurityPolicies.cancel_archived_task_retention_change(ctx.admin)
+      Repo.delete_all(Oban.Job)
+
+      assert ArchivedTaskRetention.apply_due(ctx.organization.id, DateTime.add(now, @week)) ==
+               {:ok, :not_due}
+
+      no_policy = organization_fixture()
+      assert ArchivedTaskRetention.apply_due(no_policy.id, now) == {:ok, :not_due}
+      assert applied_events() == []
+      assert jobs() == []
+    end
+
+    test "a failed email insert rolls back the applied change and its audit event", ctx do
+      now = DateTime.utc_now(:second)
+      schedule_due(ctx, days(30), now)
+      before = policy(ctx.organization)
+
+      Repo.query!("""
+      ALTER TABLE oban_jobs ADD CONSTRAINT priority_range
+        CHECK (worker <> 'Kanban.Notifications.LegalHoldEmailWorker') NOT VALID
+      """)
+
+      assert {:error, %Ecto.Changeset{}} =
+               ArchivedTaskRetention.apply_due(ctx.organization.id, now)
+
+      assert policy(ctx.organization) == before
+      assert applied_events() == []
+      assert jobs() == []
+    end
+  end
+
   describe "compare/3" do
     test "Follow the site setting counts as the site days when set and as the longest when unset" do
       assert ArchivedTaskRetention.compare({:site, nil}, {:days, 120}, 90) == :shorter

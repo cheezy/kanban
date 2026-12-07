@@ -194,8 +194,15 @@ way as the site purge; see
 2. removes site events (no Organization) older than
    `site_audit_retention_days`, only when that is set (90 days in
    `config/config.exs`, the period `/privacy` promises);
-3. removes archived tasks archived before `archived_task_retention_days` ago,
-   only when that is set;
+3. applies every waiting archived task retention change whose 7 days are up,
+   each in its own transaction with `archived_task_retention_change_applied`
+   and an email to every org-admin, then removes archived tasks per
+   Organization: each Organization's boards use its period in force (`site`
+   follows `archived_task_retention_days`, `forever` keeps everything, `days`
+   keeps that many days), a board moved into the Organization less than 7
+   days ago keeps whichever of the site setting and the Organization's period
+   is longer, and boards outside an Organization, like Organizations with no
+   policy, use `archived_task_retention_days`;
 4. removes expired SAML sign-in state (request records and the assertion IDs
    kept against replay) on every run; see
    [Single Sign-On](single-sign-on.md#a-saml-sign-in).

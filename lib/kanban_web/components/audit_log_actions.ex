@@ -105,6 +105,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("archived_task_retention_change_cancelled"),
     do: pgettext("audit action", "Archived task retention change cancelled")
 
+  def action_label("archived_task_retention_change_applied"),
+    do: pgettext("audit action", "Archived task retention change applied")
+
   def action_label("retention_purge"), do: pgettext("audit action", "Retention purge ran")
 
   def action_label("user_deleted"), do: pgettext("audit action", "Account deleted")

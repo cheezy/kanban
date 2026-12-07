@@ -118,6 +118,8 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "An org-admin chose a shorter archived task retention period, which waits 7 days, or replaced a waiting one and restarted the wait. effective_at (ISO 8601, UTC) is when the next nightly run may apply it; estimated_count is about how many archived tasks it would delete then."},
     {:archived_task_retention_change_cancelled, [:user_id, :organization_id, :to_period],
      "An org-admin cancelled the waiting archived task retention change, or replaced it with a period no shorter than the one in force. to_period is the cancelled change's period."},
+    {:archived_task_retention_change_applied, [:organization_id, :from_period, :to_period],
+     "The nightly retention job applied an Organization's waiting archived task retention change once its 7 days were up. No actor: Stride applied it; a period is \"site\", \"forever\" or the number of days."},
     {:retention_purge,
      [
        :organization_counts,
@@ -128,7 +130,7 @@ defmodule Kanban.Telemetry.Catalog.Families do
        :failed_steps,
        :audit_stream_skipped
      ],
-     "The daily retention job ran. organization_counts maps each Organization id with a retention period to the audit events removed; site_count (audit events with no Organization) and archived_task_count are nil when that purge is not configured; saml_count is the expired SAML requests and assertion IDs removed; release_signup_count is the unconfirmed release-list signups removed; failed_steps names any step that failed; audit_stream_skipped lists the Organization ids whose audit purge was skipped for the day because a streaming destination's lease could not be taken."},
+     "The daily retention job ran. organization_counts maps each Organization id with a retention period to the audit events removed; site_count (audit events with no Organization) is nil when that purge is not configured; archived_task_count is the archived tasks removed across every Organization's boards and the boards outside one, nil when no board had a retention period; saml_count is the expired SAML requests and assertion IDs removed; release_signup_count is the unconfirmed release-list signups removed; failed_steps names any step that failed; audit_stream_skipped lists the Organization ids whose audit purge was skipped for the day because a streaming destination's lease could not be taken."},
     {:user_deleted, [:user_id, :member_user_id],
      "A site admin deleted an account. user_id is the site admin, member_user_id the deleted account."},
     {:user_delete_refused, [:user_id, :member_user_id, :reason],

@@ -37,55 +37,61 @@ defmodule Kanban.Archives.RetentionTest do
 
   defp exists?(task), do: Repo.get(Task, task.id) != nil
 
-  test "removes only tasks archived strictly before the cutoff", %{column: column} do
+  test "removes only tasks archived strictly before the cutoff", %{board: board, column: column} do
     old = column |> task_fixture() |> archive!(31)
     newer = column |> task_fixture() |> archive!(29)
     live = task_fixture(column)
 
-    assert Archives.purge_archived_before(cutoff(), 10) == {1, 1}
+    assert Archives.purge_archived_before(cutoff(), 10, [board.id]) == {1, 1}
     refute exists?(old)
     assert exists?(newer)
     assert exists?(live)
   end
 
-  test "works in batches and reports how many it ran", %{column: column} do
+  test "works in batches and reports how many it ran", %{board: board, column: column} do
     for _ <- 1..5, do: column |> task_fixture() |> archive!(60)
 
-    assert Archives.purge_archived_before(cutoff(), 2) == {5, 3}
-    assert Archives.purge_archived_before(cutoff(), 2) == {0, 1}
+    assert Archives.purge_archived_before(cutoff(), 2, [board.id]) == {5, 3}
+    assert Archives.purge_archived_before(cutoff(), 2, [board.id]) == {0, 1}
   end
 
-  test "never removes a goal while any of its children is not archived", %{column: column} do
+  test "never removes a goal while any of its children is not archived", %{
+    board: board,
+    column: column
+  } do
     goal = column |> task_fixture(%{type: :goal}) |> archive!(60)
     old_child = column |> task_fixture(%{parent_id: goal.id}) |> archive!(60)
     live_child = task_fixture(column, %{parent_id: goal.id})
 
-    assert {1, _} = Archives.purge_archived_before(cutoff(), 10)
+    assert {1, _} = Archives.purge_archived_before(cutoff(), 10, [board.id])
     assert exists?(goal)
     refute exists?(old_child)
     assert exists?(live_child)
   end
 
-  test "keeps a goal whose child was archived after the cutoff", %{column: column} do
+  test "keeps a goal whose child was archived after the cutoff", %{board: board, column: column} do
     goal = column |> task_fixture(%{type: :goal}) |> archive!(60)
     recent_child = column |> task_fixture(%{parent_id: goal.id}) |> archive!(5)
 
-    assert {0, 1} = Archives.purge_archived_before(cutoff(), 10)
+    assert {0, 1} = Archives.purge_archived_before(cutoff(), 10, [board.id])
     assert exists?(goal)
     assert exists?(recent_child)
   end
 
-  test "removes an old archived goal together with its old archived children", %{column: column} do
+  test "removes an old archived goal together with its old archived children", %{
+    board: board,
+    column: column
+  } do
     goal = column |> task_fixture(%{type: :goal}) |> archive!(60)
     children = for _ <- 1..2, do: column |> task_fixture(%{parent_id: goal.id}) |> archive!(45)
 
-    assert {3, _} = Archives.purge_archived_before(cutoff(), 10)
+    assert {3, _} = Archives.purge_archived_before(cutoff(), 10, [board.id])
     refute exists?(goal)
     refute Enum.any?(children, &exists?/1)
   end
 
   test "keeps an archived task that a live task on the same board still depends on",
-       %{column: column} do
+       %{board: board, column: column} do
     needed = column |> task_fixture() |> archive!(60)
     column |> task_fixture() |> depends_on!(needed)
 
@@ -96,11 +102,73 @@ defmodule Kanban.Archives.RetentionTest do
     archived_dependent_target = column |> task_fixture() |> archive!(60)
     column |> task_fixture() |> archive!(60) |> depends_on!(archived_dependent_target)
 
-    Archives.purge_archived_before(cutoff(), 10)
+    Archives.purge_archived_before(cutoff(), 10, [board.id])
 
     assert exists?(needed)
     refute exists?(unrelated)
     refute exists?(archived_dependent_target)
+  end
+
+  describe "purge_archived_before/3" do
+    test "purge_archived_before/3 deletes only the given boards' tasks", %{
+      board: board,
+      column: column
+    } do
+      mine = column |> task_fixture() |> archive!(60)
+      other_board = board_fixture(user_fixture())
+      other = other_board |> column_fixture() |> task_fixture() |> archive!(60)
+
+      assert Archives.purge_archived_before(cutoff(), 10, [board.id]) == {1, 1}
+      refute exists?(mine)
+      assert exists?(other)
+
+      assert {1, _} = Archives.purge_archived_before(cutoff(), 10, [board.id, other_board.id])
+      refute exists?(other)
+    end
+
+    test "purge_archived_before/3 keeps the goal and dependency rules", %{
+      board: board,
+      column: column
+    } do
+      goal = column |> task_fixture(%{type: :goal}) |> archive!(60)
+      column |> task_fixture(%{parent_id: goal.id}) |> archive!(5)
+      needed = column |> task_fixture() |> archive!(60)
+      column |> task_fixture() |> depends_on!(needed)
+
+      # A goal whose kept child is on another board keeps it too.
+      other_board = board_fixture(user_fixture())
+      split_goal = column |> task_fixture(%{type: :goal}) |> archive!(60)
+
+      other_board
+      |> column_fixture()
+      |> task_fixture(%{parent_id: split_goal.id})
+      |> archive!(5)
+
+      assert {0, 1} = Archives.purge_archived_before(cutoff(), 10, [board.id])
+      assert exists?(goal)
+      assert exists?(needed)
+      assert exists?(split_goal)
+    end
+
+    test "a task unarchived and archived again counts from its new archived_at", %{
+      board: board,
+      column: column
+    } do
+      task = column |> task_fixture() |> archive!(60)
+
+      from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: [archived_at: nil])
+      archive!(task, 5)
+
+      assert Archives.purge_archived_before(cutoff(), 10, [board.id]) == {0, 1}
+      assert exists?(task)
+    end
+
+    test "purge_archived_before/3 with no boards deletes nothing", %{column: column} do
+      task = column |> task_fixture() |> archive!(60)
+
+      assert Archives.purge_archived_before(cutoff(), 10, []) == {0, 0}
+      assert exists?(task)
+    end
   end
 
   describe "count_archived_before/2" do
@@ -133,7 +201,7 @@ defmodule Kanban.Archives.RetentionTest do
 
       assert Archives.count_archived_before(cutoff(), [board.id]) == 1
 
-      assert {1, _} = Archives.purge_archived_before(cutoff(), 10)
+      assert {1, _} = Archives.purge_archived_before(cutoff(), 10, [board.id])
       assert Archives.count_archived_before(cutoff(), [board.id]) == 0
     end
   end

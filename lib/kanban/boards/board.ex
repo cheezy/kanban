@@ -37,8 +37,9 @@ defmodule Kanban.Boards.Board do
 
     # When the board moved into an Organization, which starts its archived task
     # retention grace (W2868). Never cast from user attrs, so no one can shorten
-    # a moved board's grace; BoardMoves will set it (R3), and nothing sets it
-    # yet. Not backfilled.
+    # a moved board's grace; only Kanban.Workspaces.BoardMoves sets it, in the
+    # move's own update. Not backfilled, so a board already in an Organization
+    # gets no grace.
     field :organization_joined_at, :utc_datetime
 
     has_many :board_users, Kanban.Boards.BoardUser

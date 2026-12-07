@@ -99,6 +99,27 @@ defmodule Kanban.Notifications.LegalHoldEmailWorkerTest do
     assert_email_sent(fn email -> assert email.text_body =~ "Cancelled change: 30 days" end)
   end
 
+  test "sends the took-effect email from Stride, and skips one missing its count", ctx do
+    applied = %{from_period: {:days, 365}, to_period: {:days, 30}, estimated_count: 7}
+    ctx = Map.put(ctx, :actor, nil)
+    args = enqueued_args(ctx, :retention_change_applied, applied)
+
+    assert args["actor_id"] == nil
+    assert :ok = perform_job(LegalHoldEmailWorker, args)
+
+    assert_email_sent(fn email ->
+      assert email.text_body =~ "Stride applied the waiting change"
+      assert email.text_body =~ "Period now in force: 30 days"
+      assert email.text_body =~ "about 7 archived tasks"
+    end)
+
+    no_count =
+      enqueued_args(ctx, :retention_change_applied, Map.delete(applied, :estimated_count))
+
+    assert :ok = perform_job(LegalHoldEmailWorker, no_count)
+    assert_no_email_sent()
+  end
+
   test "a recipient who is no longer an enabled org-admin is skipped", ctx do
     args = enqueued_args(ctx)
     membership = Repo.get_by!(OrganizationMember, user_id: ctx.admin.id)

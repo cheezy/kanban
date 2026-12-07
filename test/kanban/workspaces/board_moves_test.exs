@@ -103,6 +103,29 @@ defmodule Kanban.Workspaces.BoardMovesTest do
     assert %Invitation{revoked_at: nil} = reload(invitation)
   end
 
+  describe "organization_joined_at" do
+    test "a move into an Organization sets organization_joined_at", ctx do
+      before = DateTime.utc_now(:second)
+      assert Repo.get!(Board, ctx.board.id).organization_joined_at == nil
+
+      assert {:ok, %Board{organization_joined_at: joined_at}} =
+               Workspaces.move_board_to_workspace(ctx.org_admin, ctx.board, ctx.workspace)
+
+      assert Repo.get!(Board, ctx.board.id).organization_joined_at == joined_at
+      assert DateTime.compare(joined_at, before) != :lt
+      assert DateTime.diff(DateTime.utc_now(), joined_at) < 5
+    end
+
+    test "a refused move leaves organization_joined_at empty", ctx do
+      grant(ctx.board, user_fixture(), :modify)
+
+      assert {:error, {:non_members, [_outsider]}} =
+               Workspaces.move_board_to_workspace(ctx.org_admin, ctx.board, ctx.workspace)
+
+      assert Repo.get!(Board, ctx.board.id).organization_joined_at == nil
+    end
+  end
+
   test "moves the board once its non-members are removed", ctx do
     outsider = user_fixture()
     grant(ctx.board, outsider, :modify)

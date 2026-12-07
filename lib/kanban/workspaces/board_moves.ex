@@ -39,6 +39,12 @@ defmodule Kanban.Workspaces.BoardMoves do
       A board without attachments is never refused for storage. Without this
       check a move took an Organization past its quota, and every upload into
       it was then refused (G488 exploratory campaign, decided 2026-11-02).
+    * The same update sets `organization_joined_at` to now, which starts the
+      board's 7-day archived task retention grace
+      (`Kanban.Organizations.ArchivedTaskCutoffs`): until it ends the board
+      keeps whichever of the site setting and the Organization's period
+      keeps archived tasks longer, so a move never deletes its history
+      overnight. Nothing else sets it.
     * There is no move back to a personal workspace, and none between org
       workspaces (no downgrade).
 
@@ -246,7 +252,13 @@ defmodule Kanban.Workspaces.BoardMoves do
   end
 
   defp place_board(board, target) do
-    with {:ok, moved} <- board |> Ecto.Changeset.change(workspace_id: target.id) |> Repo.update() do
+    with {:ok, moved} <-
+           board
+           |> Ecto.Changeset.change(
+             workspace_id: target.id,
+             organization_joined_at: DateTime.utc_now(:second)
+           )
+           |> Repo.update() do
       revoke_board_invitations(moved)
       Webhooks.pause_outside_endpoints(moved.id, target.organization_id)
       CodeDiffPolicy.clear_board_diffs_if_refused(moved.id)

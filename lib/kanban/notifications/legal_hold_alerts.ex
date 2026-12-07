@@ -12,8 +12,9 @@ defmodule Kanban.Notifications.LegalHoldAlerts do
   security emails, so no notification preference or plan gates them.
 
   The kinds today are the archived task retention changes:
-  `:retention_change_scheduled`, `:retention_change_replaced` and
-  `:retention_change_cancelled`. The nightly run's applied change and the
+  `:retention_change_scheduled`, `:retention_change_replaced`,
+  `:retention_change_cancelled`, and `:retention_change_applied`, which the
+  nightly run sends with no actor when a waiting change takes effect. The
   legal hold emails add theirs later.
 
   The job args are ids, periods, dates and counts only: the kind, a `ref`
@@ -31,7 +32,12 @@ defmodule Kanban.Notifications.LegalHoldAlerts do
 
   require Logger
 
-  @kinds [:retention_change_scheduled, :retention_change_replaced, :retention_change_cancelled]
+  @kinds [
+    :retention_change_scheduled,
+    :retention_change_replaced,
+    :retention_change_cancelled,
+    :retention_change_applied
+  ]
 
   @period_keys [:from_period, :to_period, :replaced_period]
 

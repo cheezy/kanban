@@ -169,7 +169,8 @@ defmodule Kanban.Notifications.LegalHoldAlertsTest do
     assert LegalHoldAlerts.kinds() == [
              :retention_change_scheduled,
              :retention_change_replaced,
-             :retention_change_cancelled
+             :retention_change_cancelled,
+             :retention_change_applied
            ]
   end
 end

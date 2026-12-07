@@ -132,7 +132,8 @@ defmodule Kanban.Attachments.BlobDeletionTriggerTest do
 
     Task |> where([t], t.id == ^task.id) |> Repo.update_all(set: [archived_at: archived_at])
 
-    assert {1, _batches} = Retention.purge_archived_before(DateTime.utc_now(), 100)
+    assert {1, _batches} =
+             Retention.purge_archived_before(DateTime.utc_now(), 100, [column.board_id])
 
     assert tombstones(keys) == Enum.sort(keys)
     assert tombstones([kept.storage_key]) == []

@@ -42,6 +42,20 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
       `archived_task_retention_change_cancelled` and emails; with nothing
       waiting it returns `{:error, :no_pending_change}`.
 
+  ## The nightly apply
+
+  `Kanban.Retention.PurgeWorker` applies every change whose date has come
+  (`list_due/1`, `apply_due/2`, in
+  `Kanban.Organizations.ArchivedTaskRetention.NightlyApply`) before it
+  deletes any archived task, each in its own transaction that locks the
+  policy row and re-checks that the change still waits and is due, so two
+  overlapping runs apply it once. The transaction moves the waiting choice
+  into force, clears it, records `archived_task_retention_change_applied`
+  with no actor and emails every enabled org-admin about how many archived
+  tasks that run deletes, counted then with the join grace
+  (`Kanban.Organizations.ArchivedTaskCutoffs`). A failure rolls all of it
+  back, and the next night tries again.
+
   The estimate counts the archived tasks on the Organization's boards that
   the purge would select with a cutoff of the effective date minus the new
   period (`Kanban.Archives.count_archived_before/2`). In audit metadata and
@@ -57,6 +71,7 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
   alias Kanban.Boards.Board
   alias Kanban.Notifications
   alias Kanban.Notifications.LegalHoldAlerts
+  alias Kanban.Organizations.ArchivedTaskCutoffs
   alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Organizations.SecurityPolicy
@@ -99,7 +114,10 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
   """
   @spec compare(period(), period(), pos_integer() | nil) :: :shorter | :equal | :longer
   def compare(new, current, site_days) do
-    shorter_or_longer(applied_days(new, site_days), applied_days(current, site_days))
+    shorter_or_longer(
+      ArchivedTaskCutoffs.days_kept(new, site_days),
+      ArchivedTaskCutoffs.days_kept(current, site_days)
+    )
   end
 
   defp shorter_or_longer(same, same), do: :equal
@@ -108,10 +126,16 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
   defp shorter_or_longer(new, current) when new < current, do: :shorter
   defp shorter_or_longer(_new, _current), do: :longer
 
-  defp applied_days({:forever, _days}, _site_days), do: :infinity
-  defp applied_days({:site, _days}, nil), do: :infinity
-  defp applied_days({:site, _days}, site_days), do: site_days
-  defp applied_days({:days, days}, _site_days), do: days
+  @doc """
+  How many days a board keeps archived tasks at `now` under its
+  Organization's `period`, with the 7-day join grace from `joined_at`. See
+  `Kanban.Organizations.ArchivedTaskCutoffs.board_days/4`.
+  """
+  @spec effective_days(period(), DateTime.t() | nil, pos_integer() | nil, DateTime.t()) ::
+          pos_integer() | :infinity
+  defdelegate effective_days(period, joined_at, site_days, now),
+    to: ArchivedTaskCutoffs,
+    as: :board_days
 
   @doc "The ids of the boards in the Organization's workspaces, archived ones included."
   @spec organization_board_ids(pos_integer()) :: [pos_integer()]
@@ -207,6 +231,13 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
       estimated_count: estimate(ctx.organization_id, new, effective_at, ctx.site_days)
     }
   end
+
+  @doc "See `Kanban.Organizations.ArchivedTaskRetention.NightlyApply.list_due/1`."
+  defdelegate list_due(now), to: Kanban.Organizations.ArchivedTaskRetention.NightlyApply
+
+  @doc "See `Kanban.Organizations.ArchivedTaskRetention.NightlyApply.apply_due/2`."
+  defdelegate apply_due(organization_id, now),
+    to: Kanban.Organizations.ArchivedTaskRetention.NightlyApply
 
   # --- set ----------------------------------------------------------------------
 
@@ -372,7 +403,7 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
 
   # Nothing is deleted under a period that applies forever.
   defp estimate(organization_id, new, at, site_days) do
-    case applied_days(new, site_days) do
+    case ArchivedTaskCutoffs.days_kept(new, site_days) do
       :infinity ->
         0
 

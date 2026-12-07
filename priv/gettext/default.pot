@@ -17870,3 +17870,31 @@ msgstr ""
 msgctxt "audit action"
 msgid "Archived task retention changed"
 msgstr ""
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} applied the waiting change: its 7 days are up, so this Organization now keeps archived tasks for the new period."
+msgstr ""
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Period now in force"
+msgstr ""
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change to how long archived tasks are kept took effect"
+msgstr ""
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Tonight's run deletes about %{count} archived task under the period now in force."
+msgid_plural "Tonight's run deletes about %{count} archived tasks under the period now in force."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention change applied"
+msgstr ""

@@ -42,11 +42,12 @@ defmodule KanbanWeb.AuditLogActionsTest do
       end)
     end
 
-    test "the three archived task retention actions have translated labels" do
+    test "the four archived task retention actions have translated labels" do
       labels = %{
         "archived_task_retention_changed" => "Archived task retention changed",
         "archived_task_retention_change_scheduled" => "Archived task retention change scheduled",
-        "archived_task_retention_change_cancelled" => "Archived task retention change cancelled"
+        "archived_task_retention_change_cancelled" => "Archived task retention change cancelled",
+        "archived_task_retention_change_applied" => "Archived task retention change applied"
       }
 
       for {action, label} <- labels do

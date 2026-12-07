@@ -144,6 +144,49 @@ defmodule KanbanWeb.Emails.LegalHoldEmailTest do
     end
   end
 
+  describe "the took-effect email" do
+    defp applied(count),
+      do:
+        alert(:retention_change_applied, %{
+          actor: :stride,
+          from_period: {:days, 365},
+          to_period: {:days, 30},
+          estimated_count: count
+        })
+
+    test "the took-effect email names the period now in force and the tasks this run deletes" do
+      email = LegalHoldEmail.build(user(), applied(12))
+
+      assert email.subject ==
+               "[Stride] The waiting change to how long archived tasks are kept took effect"
+
+      for body <- [email.text_body, email.html_body] do
+        assert body =~ "Stride applied the waiting change: its 7 days are up"
+        assert body =~ "365 days"
+        assert body =~ "30 days"
+
+        assert body =~
+                 "Tonight&#39;s run deletes about 12 archived tasks under the period now in force." or
+                 body =~
+                   "Tonight's run deletes about 12 archived tasks under the period now in force."
+      end
+
+      assert email.text_body =~ "Period in force before: 365 days"
+      assert email.text_body =~ "Period now in force: 30 days"
+      assert LegalHoldEmail.build(user(), applied(1)).text_body =~ "about 1 archived task under"
+      refute email.text_body =~ "Applies after"
+      refute email.text_body =~ "cancel the change"
+    end
+
+    test "renders in Japanese" do
+      email = build_in("ja", applied(3))
+
+      assert email.subject =~ "有効になりました"
+      assert email.text_body =~ "約 3 件"
+      refute email.text_body =~ "Tonight"
+    end
+  end
+
   test "a deleted actor shows as a deleted account, and Stride as Stride" do
     deleted = LegalHoldEmail.build(user(), scheduled(%{actor: :deleted_account}))
     assert deleted.text_body =~ "A deleted account shortened"

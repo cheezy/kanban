@@ -17857,3 +17857,30 @@ msgstr "アーカイブ済みタスク保持期間の変更を予約"
 msgctxt "audit action"
 msgid "Archived task retention changed"
 msgstr "アーカイブ済みタスク保持期間を変更"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} applied the waiting change: its 7 days are up, so this Organization now keeps archived tasks for the new period."
+msgstr "%{actor} が待機中の変更を適用しました。7 日間が経過したため、この組織は今後、新しい期間でアーカイブ済みタスクを保持します。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Period now in force"
+msgstr "現在の期間"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change to how long archived tasks are kept took effect"
+msgstr "アーカイブ済みタスクの保持期間に関する待機中の変更が有効になりました"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Tonight's run deletes about %{count} archived task under the period now in force."
+msgid_plural "Tonight's run deletes about %{count} archived tasks under the period now in force."
+msgstr[0] "今夜の処理では、現在の期間に基づいて約 %{count} 件のアーカイブ済みタスクが削除されます。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention change applied"
+msgstr "アーカイブ済みタスク保持期間の変更を適用"
