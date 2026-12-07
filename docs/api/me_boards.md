@@ -177,10 +177,19 @@ Moves several tasks to the end of the board's Ready column in one
 transaction.
 
 ```json
-{"task_ids": [8602, 8603], "needs_review": true}
+{"task_ids": [8602, 8603], "goal_ids": [8590], "needs_review": true}
 ```
 
-- `task_ids` is required: 1 to 100 task ids. A repeated id counts once.
+- `task_ids` lists tasks and `goal_ids` lists goals. Either may be left out,
+  but together they name 1 to 100 ids, counted as sent: a repeated id counts
+  toward the 100 each time, though its task moves once.
+- A goal in `goal_ids` stands for its live work and defect tasks in this
+  board's Backlog column, the leftmost column of that name, as the web's goal
+  promote reads it (see [Goals](#goals)). Once the goals are expanded, the
+  promote may come to at most 100 tasks, named and expanded together: each
+  move renumbers its columns while the board's columns are locked, so the
+  100 bounds how long one call holds them. A larger goal is promoted on the
+  web, or in parts through `task_ids`. Ready's WIP limit still applies.
 - `needs_review: true` sets `needs_review` on every task it moves, so each is
   reviewed by a human before it reaches Done (the "Review them before Done"
   switch). `false` or absent leaves `needs_review` as it is.
@@ -233,6 +242,29 @@ history and the parent goal's placement are written as the web writes them.
   `FOR UPDATE`, so a task archived, moved or deleted since the app read the
   column is seen as it is now. It succeeds or fails as a whole.
 
+### Goals
+
+A goal in the app's Backlog has tasks the app may not have loaded, on later
+pages or in other columns, so `goal_ids` lets the server decide what a goal
+promote moves, as the web's goal promote does:
+
+- Each goal id must name a live goal on this board, or the whole promote
+  answers `404`, as a missing task does. A goal from another board never moves
+  or reveals its tasks.
+- The goal's live work and defect tasks in Backlog move. Its tasks in any
+  other column stay where they are.
+- The goals are expanded after the board's columns are locked, so a task that
+  another promote moved to Ready a moment earlier is not moved again.
+- A task named in `task_ids` and also a task of a named goal moves once.
+- `promoted` and `already_ready` list tasks, never the goal. The goal row is
+  not moved by the promote: its placement follows its tasks through the move
+  path, as on the web.
+- A promote that comes to no task at all, because its goals have no Backlog
+  tasks and it names no `task_ids`, answers `404`. A retry of a goal promote
+  that already moved everything therefore answers `404`.
+- A goal named in `task_ids`, rather than `goal_ids`, still refuses with
+  `not_promotable`.
+
 ### Broadcasts
 
 Once the promote commits, each moved task is broadcast to the board as a move
@@ -249,13 +281,20 @@ with `action: :promote` and the device's platform as `via`
 
 1. the person's plan (`403 plan_required`);
 2. the board: one the person holds access to (`404`);
-3. write access, `owner` or `modify` (`403 Forbidden`);
+3. write access, `owner` or `modify` (`403 Forbidden`); a person removed
+   from the board since step 2 read it gets `404`, as at step 2;
 4. the board's plan (`403 plan_required`);
-5. the body (`422` with `errors.task_ids` or `errors.needs_review`);
+5. the body (`422` with `errors.task_ids`, `errors.goal_ids` or
+   `errors.needs_review`);
 6. the board's Ready column (`422 no_ready_column`);
-7. every id names a live task on this board (`404`);
-8. every task is in Backlog or Ready (`422 not_promotable`);
-9. Ready's WIP limit (`422 wip_limit_reached`).
+7. every goal id names a live goal on this board (`404`);
+8. the promote comes to at most 100 tasks once its goals are expanded,
+   named tasks included (`422` with `errors.goal_ids`);
+9. the promote comes to at least one task once its goals are expanded
+   (`404`);
+10. every id names a live task on this board (`404`);
+11. every task is in Backlog or Ready (`422 not_promotable`);
+12. Ready's WIP limit (`422 wip_limit_reached`).
 
 ## Errors
 
@@ -270,16 +309,22 @@ with `action: :promote` and the device's platform as `via`
 - `403 {"error": "Forbidden", "message": "This needs write access to the board."}`
   for a promote by a person who can only read the board.
 - `404 {"error": "Not Found"}` for a board the person holds no access to, an
-  id that is not a positive integer, a column the board does not have, or a
-  promote naming a task that is not a live task on this board. A promote
+  id that is not a positive integer, a column the board does not have, a
+  promote naming a task that is not a live task or a goal that is not a live
+  goal on this board, or a goal promote with no Backlog task to move. A promote
   that answers `404` moves nothing. A path that matches no route at all, such
   as an empty column name, gets the same `404 {"error": "Not Found"}`.
 - `409 {"error": "conflict", "message": "A task was moved by someone else at the same time. Try again."}`
   when a concurrent move kept changing a task in the middle of the promote.
-- `422 {"errors": {"task_ids": ["can't be blank"]}}` for a missing or empty
-  `task_ids`; `should have at most 100 item(s)` for more than 100 ids;
-  `is invalid` for an id that is not a positive integer. `needs_review` that
-  is not a boolean is `{"errors": {"needs_review": ["is invalid"]}}`.
+- `422 {"errors": {"task_ids": ["can't be blank"]}}` when `task_ids` and
+  `goal_ids` together name no id; `should have at most 100 item(s)` for more
+  than 100 ids across both; `is invalid` for a task id that is not a positive
+  integer. A goal id that is not a positive integer is
+  `{"errors": {"goal_ids": ["is invalid"]}}`, a promote that comes to more
+  than 100 tasks once its goals are expanded is
+  `{"errors": {"goal_ids": ["should expand to at most 100 task(s)"]}}`, and
+  `needs_review` that is not a
+  boolean is `{"errors": {"needs_review": ["is invalid"]}}`.
 - `422 {"error": "not_promotable", "message": "...", "task_ids": [...]}`
   with the tasks that are not work or defect tasks in Backlog or Ready;
   `422 {"error": "wip_limit_reached", "message": "..."}`;

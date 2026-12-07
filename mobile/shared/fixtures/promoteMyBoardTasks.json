@@ -10,7 +10,7 @@
         "status": "open",
         "needs_review": true,
         "position": 3,
-        "parent_id": null,
+        "parent_id": 4800,
         "label": {
           "id": 7,
           "name": "frontend",

@@ -1507,8 +1507,17 @@ defmodule KanbanWeb.API.OpenApiContractTest do
                "#{name} must require every key it lists"
       end
 
-      assert schema_keys(spec, "MePromoteRequest") == MapSet.new(["task_ids", "needs_review"])
-      assert spec["components"]["schemas"]["MePromoteRequest"]["required"] == ["task_ids"]
+      # W3032: either list may be sent alone, so neither is required; the
+      # 1-to-100 rule across both is checked by KanbanWeb.API.Me.PromoteParams.
+      assert schema_keys(spec, "MePromoteRequest") ==
+               MapSet.new(["task_ids", "goal_ids", "needs_review"])
+
+      refute Map.has_key?(spec["components"]["schemas"]["MePromoteRequest"], "required")
+
+      for list <- ["task_ids", "goal_ids"] do
+        assert spec["components"]["schemas"]["MePromoteRequest"]["properties"][list]["maxItems"] ==
+                 Kanban.Tasks.Promote.max_tasks()
+      end
     end
 
     test "the enums are the values the app can receive", %{spec: spec} do

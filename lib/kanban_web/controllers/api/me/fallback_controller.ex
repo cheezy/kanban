@@ -46,7 +46,10 @@ defmodule KanbanWeb.API.Me.FallbackController do
       `:forbidden`, a person who can see the board but not write to it, is
       `403 {"error": "Forbidden", "message": message}` (`Error`);
       `:empty_selection` and `:too_many_tasks` are `422 {"errors":
-      {"task_ids": [message]}}` (`ValidationError`); `{:not_promotable, ids}`
+      {"task_ids": [message]}}` and `:too_many_goal_tasks`, a promote that
+      comes to more than 100 tasks once its goals are expanded (W3032), is
+      `422 {"errors": {"goal_ids": [message]}}` (`ValidationError`);
+      `{:not_promotable, ids}`
       is `422 {"error": "not_promotable", "message", "task_ids"}` and
       `:wip_limit_reached`, `:no_ready_column` and `:update_failed` are `422
       {"error": reason, "message"}` (`PromoteRefusal`); and `:conflict`, a
@@ -229,6 +232,14 @@ defmodule KanbanWeb.API.Me.FallbackController do
     conn
     |> put_status(:unprocessable_entity)
     |> json(%{errors: %{task_ids: ["should have at most #{Promote.max_tasks()} item(s)"]}})
+  end
+
+  def call(conn, {:error, :too_many_goal_tasks}) do
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{
+      errors: %{goal_ids: ["should expand to at most #{Promote.max_goal_tasks()} task(s)"]}
+    })
   end
 
   def call(conn, {:error, {:not_promotable, task_ids}}) when is_list(task_ids) do

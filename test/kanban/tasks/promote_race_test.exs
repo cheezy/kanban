@@ -8,6 +8,10 @@ defmodule Kanban.Tasks.PromoteRaceTest do
   own row lock, finds it already in Ready and reports it in `already_ready`
   instead of moving it again or failing with a conflict.
 
+  A goal promote (W3032) expands the goal to its Backlog children only once
+  it holds the column locks, so a child moved to Ready by a concurrent
+  promote meanwhile is not moved a second time.
+
   The test sandbox never commits, so a second session cannot see sandboxed
   rows. This module therefore checks out unsandboxed connections and commits
   its fixtures for real, which is why it is not async. The fixtures are
@@ -64,10 +68,10 @@ defmodule Kanban.Tasks.PromoteRaceTest do
 
   test "a promote waiting on a concurrent move of the same task reports it already in Ready",
        ctx do
-    mover = hold_move_locks(ctx)
+    mover = hold_move_locks(ctx, ctx.task.id)
     await_lock_waiters(0)
 
-    promote = start_promote(ctx)
+    promote = start_promote(ctx, [ctx.task.id])
     await_lock_waiters(1)
 
     send(mover.pid, :proceed)
@@ -78,17 +82,52 @@ defmodule Kanban.Tasks.PromoteRaceTest do
     assert Repo.get!(Tasks.Task, ctx.task.id).column_id == ctx.ready.id
   end
 
+  test "A goal promote racing a task promote of one of its children moves that child once",
+       ctx do
+    goal = insert_task!(ctx, :goal, 1, nil)
+    racing = insert_task!(ctx, :work, 2, goal.id)
+    other = insert_task!(ctx, :work, 3, goal.id)
+
+    # The task promote of `racing` holds the locks a promote takes.
+    mover = hold_move_locks(ctx, racing.id)
+    await_lock_waiters(0)
+
+    promote = start_promote(ctx, [], goal_ids: [goal.id])
+    await_lock_waiters(1)
+
+    send(mover.pid, :proceed)
+    assert Task.await(mover) == :moved
+
+    # The goal was expanded under the locks, after `racing` left Backlog, so
+    # only `other` moves: `racing` is neither moved again nor reported.
+    assert {:error, {:ok, %{promoted: [moved], already_ready: []}}} = Task.await(promote)
+    assert moved.id == other.id
+    assert Repo.get!(Tasks.Task, racing.id).column_id == ctx.ready.id
+  end
+
+  defp insert_task!(ctx, type, position, parent_id) do
+    Repo.insert!(%Tasks.Task{
+      title: "Promote race #{type} #{position}",
+      column_id: ctx.backlog.id,
+      position: position,
+      type: type,
+      parent_id: parent_id
+    })
+  end
+
   # A second session that takes the board's column locks in ascending order
-  # and the task's row lock, as a move does, holds them until told to proceed,
-  # then moves the task to Ready and commits.
-  defp hold_move_locks(ctx) do
+  # and the task's row lock, as a move or a promote does, holds them until
+  # told to proceed, then moves the task to Ready and commits.
+  defp hold_move_locks(ctx, task_id) do
     test_pid = self()
     conn = second_session()
 
     mover =
       Task.async(fn ->
         guard(fn ->
-          {:ok, result} = Postgrex.transaction(conn, &lock_then_move(&1, ctx, test_pid))
+          {:ok, result} =
+            Postgrex.transaction(conn, &lock_then_move(&1, ctx, task_id, test_pid))
+
           result
         end)
       end)
@@ -97,22 +136,22 @@ defmodule Kanban.Tasks.PromoteRaceTest do
     mover
   end
 
-  defp lock_then_move(c, ctx, test_pid) do
+  defp lock_then_move(c, ctx, task_id, test_pid) do
     Postgrex.query!(c, "SET LOCAL lock_timeout = '5s'", [])
 
     for id <- Enum.sort([ctx.backlog.id, ctx.ready.id]) do
       Postgrex.query!(c, "SELECT pg_advisory_xact_lock($1)", [id])
     end
 
-    Postgrex.query!(c, "SELECT id FROM tasks WHERE id = $1 FOR UPDATE", [ctx.task.id])
+    Postgrex.query!(c, "SELECT id FROM tasks WHERE id = $1 FOR UPDATE", [task_id])
     send(test_pid, :holding)
-    receive do: (:proceed -> move_to_ready(c, ctx))
+    receive do: (:proceed -> move_to_ready(c, ctx, task_id))
   end
 
-  defp move_to_ready(c, ctx) do
+  defp move_to_ready(c, ctx, task_id) do
     Postgrex.query!(c, "UPDATE tasks SET column_id = $1, position = 0 WHERE id = $2", [
       ctx.ready.id,
-      ctx.task.id
+      task_id
     ])
 
     :moved
@@ -120,7 +159,7 @@ defmodule Kanban.Tasks.PromoteRaceTest do
 
   # The real promote, in a transaction that is always rolled back, returning
   # its result as {:error, result}.
-  defp start_promote(ctx) do
+  defp start_promote(ctx, task_ids, opts \\ []) do
     Task.async(fn ->
       :ok = Sandbox.checkout(Repo, sandbox: false)
 
@@ -130,7 +169,7 @@ defmodule Kanban.Tasks.PromoteRaceTest do
 
           ctx.user
           |> Scope.for_user()
-          |> Tasks.promote_to_ready(ctx.board, [ctx.task.id])
+          |> Tasks.promote_to_ready(ctx.board, task_ids, opts)
           |> Repo.rollback()
         end)
       end)

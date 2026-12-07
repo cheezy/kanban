@@ -303,7 +303,7 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
                ctx.phone |> promote(ctx.board.id, %{task_ids: [c.id]}) |> json_response(200)
     end
 
-    test "only task_ids and needs_review are read from the body", ctx do
+    test "only task_ids, goal_ids and needs_review are read from the body", ctx do
       task = task_fixture(ctx.cols["Backlog"])
 
       assert ctx.phone
@@ -373,6 +373,127 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
       end
 
       assert column_ids(ctx.cols["Ready"]) == []
+    end
+
+    test "POST promote with goal_ids returns promoted for every Backlog child", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      [a, b] = for _ <- 1..2, do: task_fixture(ctx.cols["Backlog"], %{parent_id: goal.id})
+      doing = task_fixture(ctx.cols["Doing"], %{parent_id: goal.id})
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      body =
+        ctx.phone
+        |> promote(ctx.board.id, %{goal_ids: [goal.id], needs_review: true})
+        |> json_response(200)
+
+      assert %{"data" => %{"promoted" => promoted, "already_ready" => []}} = body
+
+      assert Enum.map(promoted, &{&1["id"], &1["parent_id"], &1["needs_review"]}) == [
+               {a.id, goal.id, true},
+               {b.id, goal.id, true}
+             ]
+
+      # The children land in Backlog order; the goal row follows them through
+      # the move path, never moved by the promote itself.
+      ready_ids = ctx.cols["Ready"] |> column_ids() |> Enum.map(&elem(&1, 0))
+      assert ready_ids -- [goal.id] == [a.id, b.id]
+      assert Repo.reload!(goal).column_id == ctx.cols["Ready"].id
+      assert Repo.reload!(doing).column_id == ctx.cols["Doing"].id
+
+      # The web board hears each move.
+      for task <- [a, b] do
+        task_id = task.id
+        assert_receive {Kanban.Tasks, :task_moved, %{id: ^task_id}}
+      end
+    end
+
+    test "POST promote with goal_ids by a read-only member returns 403 and moves nothing", ctx do
+      reader = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, reader, :read_only, ctx.user)
+      {_device, tokens} = device_with_tokens_fixture(user_scope_fixture(reader))
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      child = task_fixture(ctx.cols["Backlog"], %{parent_id: goal.id})
+
+      assert tokens.access_token
+             |> promote(ctx.board.id, %{goal_ids: [goal.id]})
+             |> json_response(403) == @forbidden
+
+      assert Repo.reload!(child).column_id == ctx.cols["Backlog"].id
+    end
+
+    # A member removed after the app read the board gets the board's 404,
+    # not a 403 that tells them they lack write access to it.
+    test "POST promote by a member removed since the board load returns 404", ctx do
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(ctx.board, member, :modify, ctx.user)
+      scope = user_scope_fixture(member)
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      child = task_fixture(ctx.cols["Backlog"], %{parent_id: goal.id})
+      {:ok, _} = Boards.remove_user_from_board(ctx.board, member, ctx.user)
+
+      assert {:error, :not_found} =
+               Kanban.Tasks.promote_to_ready(scope, ctx.board, [], goal_ids: [goal.id])
+
+      assert Repo.reload!(child).column_id == ctx.cols["Backlog"].id
+    end
+
+    test "a goal from another board answers 404 and reveals nothing", ctx do
+      other = ai_optimized_board_fixture(ctx.user)
+      other_backlog = other |> columns() |> Map.fetch!("Backlog")
+      goal = task_fixture(other_backlog, %{type: :goal})
+      child = task_fixture(other_backlog, %{parent_id: goal.id})
+      task = task_fixture(ctx.cols["Backlog"])
+
+      assert ctx.phone
+             |> promote(ctx.board.id, %{task_ids: [task.id], goal_ids: [goal.id]})
+             |> json_response(404) == %{"error" => "Not Found"}
+
+      assert Repo.reload!(child).column_id == other_backlog.id
+      assert Repo.reload!(task).column_id == ctx.cols["Backlog"].id
+    end
+
+    test "more than 100 ids across task_ids and goal_ids answers 422", ctx do
+      assert ctx.phone
+             |> promote(ctx.board.id, %{
+               task_ids: Enum.to_list(1..50),
+               goal_ids: Enum.to_list(101..151)
+             })
+             |> json_response(422) == %{
+               "errors" => %{"task_ids" => ["should have at most 100 item(s)"]}
+             }
+
+      assert ctx.phone
+             |> promote(ctx.board.id, %{task_ids: [1], goal_ids: ["x"]})
+             |> json_response(422) == %{"errors" => %{"goal_ids" => ["is invalid"]}}
+    end
+
+    test "goals expanding to more than 100 tasks answer 422 on goal_ids", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      now = NaiveDateTime.utc_now(:second)
+
+      rows =
+        for i <- 1..101 do
+          %{
+            title: "Bulk child #{i}",
+            identifier: "GC#{System.unique_integer([:positive])}",
+            type: :work,
+            position: 100 + i,
+            column_id: ctx.cols["Backlog"].id,
+            parent_id: goal.id,
+            inserted_at: now,
+            updated_at: now
+          }
+        end
+
+      {101, _} = Repo.insert_all(Kanban.Tasks.Task, rows)
+
+      assert ctx.phone
+             |> promote(ctx.board.id, %{goal_ids: [goal.id]})
+             |> json_response(422) == %{
+               "errors" => %{"goal_ids" => ["should expand to at most 100 task(s)"]}
+             }
+
+      assert ctx.cols["Ready"] |> column_ids() |> Enum.map(&elem(&1, 0)) == []
     end
 
     test "a goal or a task outside Backlog answers 422 not_promotable", ctx do

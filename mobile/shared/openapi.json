@@ -3824,7 +3824,7 @@
       "post": {
         "operationId": "promoteMyBoardTasks",
         "summary": "Move Backlog tasks to Ready",
-        "description": "Moves several tasks to the end of the board's Ready column in one transaction, through the move path a drag on the web uses, so positions, status, move history and the parent goal's placement are written as the web writes them. Only work and defect tasks in Backlog move; a task already in Ready is left where it is and listed in already_ready, so a retry or a second promote of the same task moves nothing. needs_review true sets needs_review on every moved task; false or absent leaves it unchanged. Nothing else about a task is written. The checks run in this order: the person's plan (403 plan_required), the board: one the person holds access to (404), write access: owner or modify (403 Forbidden), the board's plan (403 plan_required), the body (422 errors.task_ids or errors.needs_review), the board's Ready column (422 no_ready_column); then, with the board's columns locked and the tasks read FOR UPDATE: every id names a live task on this board (404, so a task from another board or one archived since it was read refuses the whole promote), every task is in Backlog or Ready (422 not_promotable), and Ready's WIP limit holds them (422 wip_limit_reached). It succeeds or fails as a whole; once it commits, each moved task is broadcast to the board as a move on the web is. Takes a device access token only. Human-readable reference: docs/api/me_boards.md.",
+        "description": "Moves several tasks to the end of the board's Ready column in one transaction, through the move path a drag on the web uses, so positions, status, move history and the parent goal's placement are written as the web writes them. Only work and defect tasks in Backlog move; a task already in Ready is left where it is and listed in already_ready, so a retry or a second promote of the same task moves nothing. needs_review true sets needs_review on every moved task; false or absent leaves it unchanged. Nothing else about a task is written. goal_ids names goals instead of tasks: each goal stands for its live work and defect children in a Backlog column of this board, read once the columns are locked, merged with task_ids so a task named both ways moves once; children in other columns stay where they are, the goal itself is never listed, and its placement follows its children as on the web. The checks run in this order: the person's plan (403 plan_required), the board: one the person holds access to (404), write access: owner or modify (403 Forbidden), the board's plan (403 plan_required), the body (422 errors.task_ids, errors.goal_ids or errors.needs_review), the board's Ready column (422 no_ready_column); then, with the board's columns locked and the goals and tasks read FOR UPDATE: every goal id names a live goal on this board (404), the request comes to at most 100 tasks once the goals are expanded, named tasks included (422 errors.goal_ids), the request comes to at least one task once the goals are expanded (404), every id names a live task on this board (404, so a task from another board or one archived since it was read refuses the whole promote), every task is in Backlog or Ready (422 not_promotable), and Ready's WIP limit holds them (422 wip_limit_reached). It succeeds or fails as a whole; once it commits, each moved task is broadcast to the board as a move on the web is. Takes a device access token only. Human-readable reference: docs/api/me_boards.md.",
         "tags": [
           "Mobile"
         ],
@@ -3857,8 +3857,10 @@
               },
               "example": {
                 "task_ids": [
-                  4812,
-                  4815
+                  4790
+                ],
+                "goal_ids": [
+                  4800
                 ],
                 "needs_review": true
               }
@@ -3953,7 +3955,7 @@
             }
           },
           "404": {
-            "description": "The person holds no access to a board with this id, the id is not a positive integer in the signed 64-bit range, or a task id names no live task on this board. Nothing is moved.",
+            "description": "The person holds no access to a board with this id, the id is not a positive integer in the signed 64-bit range, a task id names no live task on this board, a goal id names no live goal on this board, or the goals named have no Backlog task and no task_ids were sent. Nothing is moved.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3993,7 +3995,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (errors.task_ids: missing or empty, more than 100 ids, or an id that is not a positive integer; errors.needs_review: not a boolean), or the promote is refused: a task is not a work or defect task in Backlog or Ready (not_promotable, with its ids), Ready's WIP limit would be exceeded (wip_limit_reached), or the board has no Ready column (no_ready_column). Nothing is moved.",
+            "description": "The body is invalid (errors.task_ids: no id in task_ids and goal_ids together, more than 100 ids across both, or a task id that is not a positive integer; errors.goal_ids: a goal id that is not a positive integer, or a request that comes to more than 100 tasks once the goals are expanded; errors.needs_review: not a boolean), or the promote is refused: a task is not a work or defect task in Backlog or Ready (not_promotable, with its ids), Ready's WIP limit would be exceeded (wip_limit_reached), or the board has no Ready column (no_ready_column). Nothing is moved.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8705,20 +8707,25 @@
       },
       "MePromoteRequest": {
         "type": "object",
-        "description": "The body of a promote. Any other key is ignored.",
-        "required": [
-          "task_ids"
-        ],
+        "description": "The body of a promote. Any other key is ignored. task_ids and goal_ids may each be left out, but together they name at least 1 and at most 100 ids; the tasks a goal expands to are not counted against the 100.",
         "properties": {
           "task_ids": {
             "type": "array",
-            "minItems": 1,
             "maxItems": 100,
             "items": {
               "type": "integer",
               "minimum": 1
             },
-            "description": "The tasks to move to Ready. Duplicates count once."
+            "description": "The tasks to move to Ready. A repeated id moves its task once but counts toward the 100 each time."
+          },
+          "goal_ids": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Goals on this board, each standing for its live work and defect children in the board's leftmost Backlog column, which move to Ready with task_ids. A repeated id expands once but counts toward the 100 each time. Once expanded, the request may come to at most 100 tasks, named tasks included."
           },
           "needs_review": {
             "type": "boolean",

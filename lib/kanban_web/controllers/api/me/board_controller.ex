@@ -12,7 +12,8 @@ defmodule KanbanWeb.API.Me.BoardController do
       page's `goals` beside them (W3031), never counted in `total`;
     * `POST /api/me/boards/:id/promote` moves several Backlog tasks to Ready in
       one transaction, setting `needs_review` when asked
-      (`Kanban.Tasks.promote_to_ready/4`).
+      (`Kanban.Tasks.promote_to_ready/4`); a goal named in `goal_ids` stands
+      for its Backlog tasks (W3032).
 
   It runs behind the `:device_api` pipeline, so `:current_scope` comes from
   `KanbanWeb.Plugs.AuthenticateDeviceToken`. Every route is plan-gated with
@@ -115,13 +116,16 @@ defmodule KanbanWeb.API.Me.BoardController do
     end
   end
 
-  # Only task_ids and needs_review are read from the body. A promotion is a
-  # person's move into Ready, counted as the first action on the board's
-  # empty Ready column when it fills it (Kanban.Decisions.acted_on/3).
+  # Only task_ids, goal_ids and needs_review are read from the body. A
+  # promotion is a person's move into Ready, counted as the first action on
+  # the board's empty Ready column when it fills it (acted_on/3). Only
+  # the named task_ids go to acted_on: the tasks a goal expands to sit in
+  # Backlog, where no task-level decision waits, and the Ready-empty decision
+  # is resolved by re-reading the column whatever ids are passed.
   defp promote_body(conn, board) do
     %{current_scope: scope, current_device: device} = conn.assigns
 
-    with {:ok, task_ids, needs_review} <- PromoteParams.cast(conn.body_params) do
+    with {:ok, task_ids, goal_ids, needs_review} <- PromoteParams.cast(conn.body_params) do
       act = [
         action: :move,
         via: device.platform,
@@ -131,7 +135,10 @@ defmodule KanbanWeb.API.Me.BoardController do
       ]
 
       Decisions.acted_on(scope, act, fn ->
-        Tasks.promote_to_ready(scope, board, task_ids, needs_review: needs_review)
+        Tasks.promote_to_ready(scope, board, task_ids,
+          goal_ids: goal_ids,
+          needs_review: needs_review
+        )
       end)
     end
   end

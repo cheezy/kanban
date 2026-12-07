@@ -49,6 +49,12 @@ defmodule KanbanWeb.API.Me.FallbackControllerTest do
              |> FallbackController.call({:error, :too_many_tasks})
              |> json_response(422) ==
                %{"errors" => %{"task_ids" => ["should have at most 100 item(s)"]}}
+
+      # W3032: goals that expand past the ceiling answer on goal_ids.
+      assert build_conn()
+             |> FallbackController.call({:error, :too_many_goal_tasks})
+             |> json_response(422) ==
+               %{"errors" => %{"goal_ids" => ["should expand to at most 100 task(s)"]}}
     end
 
     test "not_promotable names the refused tasks", %{conn: conn} do
