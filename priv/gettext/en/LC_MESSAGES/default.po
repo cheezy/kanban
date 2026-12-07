@@ -15750,16 +15750,6 @@ msgid "This flag is already on for everyone."
 msgstr ""
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Turn %{flag} off for everyone? Users with their own gate keep it."
-msgstr ""
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Turn %{flag} on for everyone? Every user, and every visitor who is not signed in, gets it at once."
-msgstr ""
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Turn off for everyone"
@@ -17744,4 +17734,14 @@ msgstr ""
 #: lib/kanban_web/controllers/page_html/privacy.html.heex
 #, elixir-autogen, elixir-format
 msgid "December 6, 2026"
+msgstr ""
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Turn “%{flag}” off for everyone? Users with their own gate keep it."
+msgstr ""
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once."
 msgstr ""

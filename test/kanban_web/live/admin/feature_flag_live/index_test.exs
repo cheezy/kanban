@@ -32,8 +32,8 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Turn on for everyone",
     "Turn off for everyone",
     "Users with their own gate keep it when this is turned off for everyone.",
-    "Turn %{flag} on for everyone? Every user, and every visitor who is not signed in, gets it at once.",
-    "Turn %{flag} off for everyone? Users with their own gate keep it.",
+    "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once.",
+    "Turn “%{flag}” off for everyone? Users with their own gate keep it.",
     "Users with this flag",
     "No users have this flag.",
     "Active",
@@ -58,6 +58,37 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Unknown feature flag."
   ]
 
+  # The confirmation each locale shows for @flag, its label in that locale's
+  # own quotation marks. French puts a no-break space inside « ».
+  @turn_on_confirmations [
+    {"en",
+     "Turn “Mobile app preview” on for everyone? Every user, and every visitor who is not signed in, gets it at once."},
+    {"de",
+     "„Vorschau der mobilen App“ für alle einschalten? Alle Benutzer und alle nicht angemeldeten Besucher erhalten es sofort."},
+    {"es",
+     "¿Activar «Vista previa de la app móvil» para todos? Todos los usuarios, y todos los visitantes que no hayan iniciado sesión, lo reciben al instante."},
+    {"fr",
+     "Activer « Aperçu de l’application mobile » pour tout le monde ? Tous les utilisateurs, et tous les visiteurs non connectés, l’obtiennent immédiatement."},
+    {"ja", "「モバイルアプリのプレビュー」を全員に対してオンにしますか？すべてのユーザーと、サインインしていないすべての訪問者にすぐに適用されます。"},
+    {"pt",
+     "Ativar “Prévia do app móvel” para todos? Todos os usuários, e todos os visitantes que não entraram, recebem na hora."},
+    {"zh", "要为所有人开启“移动应用预览”吗？所有用户以及所有未登录的访客都会立即获得。"}
+  ]
+
+  @turn_off_confirmations [
+    {"en", "Turn “Mobile app preview” off for everyone? Users with their own gate keep it."},
+    {"de",
+     "„Vorschau der mobilen App“ für alle ausschalten? Benutzer mit eigener Freigabe behalten sie."},
+    {"es",
+     "¿Desactivar «Vista previa de la app móvil» para todos? Los usuarios con su propia activación la conservan."},
+    {"fr",
+     "Désactiver « Aperçu de l’application mobile » pour tout le monde ? Les utilisateurs qui l’ont reçu individuellement le conservent."},
+    {"ja", "「モバイルアプリのプレビュー」を全員に対してオフにしますか？個別に有効にされたユーザーはそのまま保持します。"},
+    {"pt",
+     "Desativar “Prévia do app móvel” para todos? Os usuários com ativação própria a mantêm."},
+    {"zh", "要为所有人关闭“移动应用预览”吗？单独开启的用户会保留。"}
+  ]
+
   defp register_and_log_in_admin(%{conn: conn}) do
     admin = admin_fixture()
     %{conn: log_in_user(conn, admin), admin: admin}
@@ -75,6 +106,20 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     view |> element("#everyone-#{@flag}") |> render_click()
     view |> element("#confirm-everyone-yes-#{@flag}") |> render_click()
     assert FeatureFlags.state(@flag) == if(to == :on, do: :everyone, else: :off)
+  end
+
+  # Opens the page in `locale`, presses the everyone button for `flag` and
+  # returns the confirmation sentence as plain text.
+  defp confirmation_text(conn, locale, flag \\ @flag) do
+    {:ok, view, _html} = live(Plug.Test.init_test_session(conn, %{"locale" => locale}), @path)
+    view |> element("#everyone-#{flag}") |> render_click()
+
+    view
+    |> element("#confirm-everyone-#{flag} p")
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.text()
+    |> String.trim()
   end
 
   describe "access control" do
@@ -389,6 +434,50 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
                events("feature_flag_disabled")
 
       refute Map.has_key?(metadata, "target_user_id")
+    end
+
+    test "the turn-on confirmation quotes the flag label in every locale", %{conn: conn} do
+      for {locale, expected} <- @turn_on_confirmations do
+        assert confirmation_text(conn, locale) == expected, "#{locale} turn-on confirmation"
+      end
+    end
+
+    test "the turn-off confirmation quotes the flag label in every locale", %{conn: conn} do
+      :ok = FeatureFlags.enable_for_everyone(@flag)
+
+      for {locale, expected} <- @turn_off_confirmations do
+        assert confirmation_text(conn, locale) == expected, "#{locale} turn-off confirmation"
+      end
+    end
+
+    test "every flag row quotes its own label in the confirmation", %{conn: conn} do
+      labels = %{
+        mobile_app_preview: "Mobile app preview",
+        google_ads_conversion: "Google Ads conversion tracking",
+        meta_pixel_conversion: "Meta Pixel conversion tracking",
+        comparison_pages: "Comparison pages"
+      }
+
+      for flag <- FeatureFlags.flags() do
+        label =
+          Gettext.with_locale(KanbanWeb.Gettext, "es", fn ->
+            Gettext.gettext(KanbanWeb.Gettext, Map.fetch!(labels, flag))
+          end)
+
+        refute label == labels[flag], "#{flag} lacks an es label"
+
+        assert confirmation_text(conn, "es", flag) =~ "«#{label}»", "#{flag} confirmation"
+      end
+    end
+
+    test "ja and zh confirmations have no stray space by the label", %{conn: conn} do
+      turn_on = for locale <- ~w(ja zh), do: confirmation_text(conn, locale)
+      :ok = FeatureFlags.enable_for_everyone(@flag)
+      turn_off = for locale <- ~w(ja zh), do: confirmation_text(conn, locale)
+
+      for text <- turn_on ++ turn_off do
+        refute text =~ " ", "confirmation has an ASCII space: #{text}"
+      end
     end
 
     test "an unknown flag or a malformed id is refused without a crash", %{conn: conn} do

@@ -15746,16 +15746,6 @@ msgid "This flag is already on for everyone."
 msgstr "此开关已对所有人开启。"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Turn %{flag} off for everyone? Users with their own gate keep it."
-msgstr "要为所有人关闭 %{flag} 吗？单独开启的用户会保留。"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Turn %{flag} on for everyone? Every user, and every visitor who is not signed in, gets it at once."
-msgstr "要为所有人开启 %{flag} 吗？所有用户以及所有未登录的访客都会立即获得。"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Turn off for everyone"
@@ -17737,3 +17727,13 @@ msgstr "AI 代理完成任务时，可以将其更改的代码差异发送给 St
 #, elixir-autogen, elixir-format
 msgid "December 6, 2026"
 msgstr "2026年12月6日"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Turn “%{flag}” off for everyone? Users with their own gate keep it."
+msgstr "要为所有人关闭“%{flag}”吗？单独开启的用户会保留。"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once."
+msgstr "要为所有人开启“%{flag}”吗？所有用户以及所有未登录的访客都会立即获得。"

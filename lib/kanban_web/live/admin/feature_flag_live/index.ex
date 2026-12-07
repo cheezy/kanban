@@ -281,13 +281,13 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
   defp confirm_text(flag, :on),
     do:
       gettext(
-        "Turn %{flag} on for everyone? Every user, and every visitor who is not signed in, gets it at once.",
+        "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once.",
         flag: flag_label(flag)
       )
 
   defp confirm_text(flag, :off),
     do:
-      gettext("Turn %{flag} off for everyone? Users with their own gate keep it.",
+      gettext("Turn “%{flag}” off for everyone? Users with their own gate keep it.",
         flag: flag_label(flag)
       )
 

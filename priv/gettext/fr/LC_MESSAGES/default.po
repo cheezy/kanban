@@ -15789,16 +15789,6 @@ msgid "This flag is already on for everyone."
 msgstr "Cet indicateur est déjà activé pour tout le monde."
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Turn %{flag} off for everyone? Users with their own gate keep it."
-msgstr "Désactiver %{flag} pour tout le monde ? Les utilisateurs qui l’ont reçu individuellement le conservent."
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Turn %{flag} on for everyone? Every user, and every visitor who is not signed in, gets it at once."
-msgstr "Activer %{flag} pour tout le monde ? Tous les utilisateurs, et tous les visiteurs non connectés, l’obtiennent immédiatement."
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Turn off for everyone"
@@ -17784,3 +17774,13 @@ msgstr "Lorsqu'un agent d'IA termine une tâche, il peut envoyer à Stride un di
 #, elixir-autogen, elixir-format
 msgid "December 6, 2026"
 msgstr "6 décembre 2026"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Turn “%{flag}” off for everyone? Users with their own gate keep it."
+msgstr "Désactiver « %{flag} » pour tout le monde ? Les utilisateurs qui l’ont reçu individuellement le conservent."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once."
+msgstr "Activer « %{flag} » pour tout le monde ? Tous les utilisateurs, et tous les visiteurs non connectés, l’obtiennent immédiatement."
