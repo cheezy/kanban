@@ -1535,12 +1535,6 @@ msgstr "Bereit hat unter seinem WIP-Limit keinen Platz für diese Aufgaben, dahe
 
 #: lib/kanban/mobile/strings/board_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "boards_promote_gone"
-msgid "A selected task was archived or moved to another board, so nothing moved."
-msgstr "Eine ausgewählte Aufgabe wurde archiviert oder auf ein anderes Board verschoben, daher wurde nichts verschoben."
-
-#: lib/kanban/mobile/strings/board_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "boards_promote_heading"
 msgid "Choose what agents can pick up"
 msgstr "Wählen Sie, was Agenten übernehmen können"
@@ -2506,3 +2500,27 @@ msgstr "Suchen"
 msgctxt "boards_goal_card"
 msgid "Goal %{identifier}, %{title}, %{progress}"
 msgstr "Ziel %{identifier}, %{title}, %{progress}"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_hint"
+msgid "Moves all of this goal's Backlog tasks to Ready."
+msgstr "Verschiebt alle Backlog-Aufgaben dieses Ziels nach Bereit."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_too_large"
+msgid "The selected goals and tasks come to more than 100 tasks, so nothing moved."
+msgstr "Die ausgewählten Ziele und Aufgaben ergeben mehr als 100 Aufgaben, daher wurde nichts verschoben."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_with_goal"
+msgid "Picked with its goal"
+msgstr "Mit ihrem Ziel ausgewählt"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_gone"
+msgid "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
+msgstr "Eine ausgewählte Aufgabe oder ein ausgewähltes Ziel wurde archiviert oder auf ein anderes Board verschoben, oder ein ausgewähltes Ziel hat keine Aufgabe mehr im Backlog, daher wurde nichts verschoben."

@@ -197,6 +197,36 @@ public struct FixtureAPI: ClientTransport {
         }
     }
 
+    /// The id of `boardsAcrossWorkspaces`' one goal, G88.
+    public static let boardGoalID = 4790
+
+    /// `promoteMyBoardTasks` for a promote of `boardsAcrossWorkspaces`' goal
+    /// G88: its two Backlog tasks, W2714 and W2715, moved to Ready and none
+    /// was already there (W3034).
+    public static var goalPromoted: [String: Data] {
+        get throws {
+            try editing(Operations.PromoteMyBoardTasks.id) { data in
+                data["promoted"] = boardCards.filter { $0["parent_id"] as? Int == boardGoalID }
+                data["already_ready"] = [Int]()
+            }
+        }
+    }
+
+    /// `getMyBoardColumn` for `boardsAcrossWorkspaces`' Backlog once G88's
+    /// tasks moved to Ready: its three cards with no goal, and no goal
+    /// (W3034).
+    public static var boardColumnWithoutGoal: [String: Data] {
+        get throws {
+            let left = boardCards.filter { $0["parent_id"] as? Int != boardGoalID }
+            return try editing(Operations.GetMyBoardColumn.id) { data in
+                data["tasks"] = left
+                data["goals"] = [[String: Any]]()
+                data["total"] = left.count
+                data["next_page"] = NSNull()
+            }
+        }
+    }
+
     private static func board(
         _ id: Int,
         _ name: String,

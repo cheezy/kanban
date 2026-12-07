@@ -115,6 +115,34 @@ struct BoardColumnSectionsTests {
         #expect(rows.map { $0.card?.identifier } == ["W1", nil, "W2", "W3"])
     }
 
+    @Test("names the goals it shows in the column's order, and each goal's cards (W3034)")
+    func goalIDsAndTaskIDs() throws {
+        let cards = [
+            try BoardFixtures.card(1, "W1", goal: 4791),
+            try BoardFixtures.card(2, "W2", goal: 4790),
+            try BoardFixtures.card(3, "W3", goal: nil),
+            try BoardFixtures.card(4, "W4", goal: 4791),
+            // G90 is on no page the column brought, so W5 is alone.
+            try BoardFixtures.card(5, "W5", goal: 4792),
+        ]
+        let goals = [BoardFixtures.goal(), BoardFixtures.goal(4791, "G89", done: 0, total: 2)]
+
+        let sections = BoardColumnSections(cards: cards, goals: goals)
+
+        #expect(sections.goalIDs == [4791, 4790])
+        #expect(sections.taskIDs(of: 4791) == [1, 4])
+        #expect(sections.taskIDs(of: 4790) == [2])
+        #expect(sections.taskIDs(of: 4792).isEmpty)
+    }
+
+    @Test("names no goal when no card of a named goal is shown")
+    func goalWithNoCard() throws {
+        let sections = BoardColumnSections(cards: [try BoardFixtures.card(1, "W1", goal: nil)], goals: [BoardFixtures.goal()])
+
+        #expect(sections.goalIDs.isEmpty)
+        #expect(sections.taskIDs(of: 4790).isEmpty)
+    }
+
     // MARK: What the goal card shows and reads
 
     @Test(

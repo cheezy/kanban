@@ -8,7 +8,8 @@ struct BoardColumnRow: View {
     /// Where the task's card opens, or nil for a goal's card and while no
     /// board is shown.
     let target: TaskTarget?
-    let pick: BoardCardRow.Pick?
+    /// How the row's card or goal is picked, or nil where it cannot be.
+    let pick: BoardPick?
 
     /// One container per row, so the lazy list sees the same single view
     /// for every row and never runs a row's body to learn how many it has.
@@ -16,7 +17,7 @@ struct BoardColumnRow: View {
         VStack(alignment: .leading, spacing: 0) {
             switch row {
             case .goal(let goal):
-                BoardGoalCard(goal: goal)
+                BoardGoalCard(goal: goal, pick: pick)
             case .task(let card, _):
                 if let target {
                     BoardCardRow(card: card, target: target, pick: pick)

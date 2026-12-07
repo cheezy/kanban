@@ -58,7 +58,9 @@ whose state moved.
 
 The Boards "board" case draws the Backlog with goal G88's card above its two
 tasks, and the "no goals" case the same page naming no goal, as when the goal
-is archived, so its tasks stand alone (W3033). `SnapshotTests` draws the goal
+is archived, so its tasks stand alone (W3033). The "goal picked" case draws
+that Backlog with G88 picked, its card's and its tasks' checks picked and the
+bar counting it once (W3034). `SnapshotTests` draws the goal
 card alone with a long German title at the largest text.
 
 The review workspace and the task sheet exist only on an iPad

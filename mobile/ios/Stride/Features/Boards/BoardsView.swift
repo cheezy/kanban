@@ -4,8 +4,9 @@ import SwiftUI
 /// The Boards tab's first screen (design 6.9): the chosen board's header,
 /// which opens the board picker, its column chips with their counts, Done
 /// last and read-only, and the chosen column's cards. A card opens the
-/// read-only task. On a Backlog the person may change, each card has a check
-/// that picks it, and the bar under the cards moves the picked ones to Ready.
+/// read-only task. On a Backlog the person may change, each card and goal has
+/// a check that picks it, and the bar under the cards moves the picked ones
+/// to Ready; a picked goal moves all of its Backlog tasks (W3034).
 struct BoardsView: View {
     @Environment(\.showsDetailBar) private var showsDetailBar
     @Environment(\.locale) private var locale
@@ -164,7 +165,7 @@ struct BoardsView: View {
                 BoardColumnRow(
                     row: row,
                     target: row.card.flatMap(model.target(for:)),
-                    pick: row.card.flatMap(pick)
+                    pick: model.pick(for: row)
                 )
             }
 
@@ -208,16 +209,6 @@ struct BoardsView: View {
             clear: { promotion.clear() }
         ) {
             Task { await model.promote() }
-        }
-    }
-
-    /// How the card is picked, on a Backlog whose cards can be.
-    private func pick(_ card: BoardCardContent) -> BoardCardRow.Pick? {
-        guard model.canPick else { return nil }
-
-        let promotion = model.promotion
-        return BoardCardRow.Pick(isSelected: promotion.isSelected(card.id), isEnabled: model.canToggle(card)) {
-            promotion.toggle(card.id)
         }
     }
 }

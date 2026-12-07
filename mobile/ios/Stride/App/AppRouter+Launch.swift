@@ -8,7 +8,8 @@ extension AppRouter {
     /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone when asked
     /// (`StubLargeReview`), or one a tablet may approve, or no review at all
     /// (`StubReviewWorkspace`), a task to open once signed in (`StubOpenTask`),
-    /// an empty column or a board that goes (`StubBoards`), a target to open
+    /// an empty column, a board that goes or a goal whose tasks a promote
+    /// moves (`StubBoards`), a target to open
     /// in each of its states (`StubTarget`), a Targets list with a target
     /// that does not open (`StubTargets`), a goal to open in each of its
     /// states (`StubGoal`), the queue's first review, alone or with its Request

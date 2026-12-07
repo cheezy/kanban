@@ -3,7 +3,7 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
   Lists the `mobile` strings of the Boards tab, for
   `Kanban.Mobile.Strings.Msgids`: its header and board picker, its column
   chips and its cards (W2803), the goal cards over a goal's tasks (W3033),
-  and promoting Backlog cards to Ready (W2804). Add a string here, in the list for its part of
+  and promoting Backlog cards and goals to Ready (W2804, W3034). Add a string here, in the list for its part of
   the screen, then run `MIX_ENV=test mix gettext.extract --merge` and
   translate it in every locale.
   """
@@ -98,6 +98,12 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
     [
       dpgettext_noop("mobile", "boards_promote_heading", "Choose what agents can pick up"),
       dpgettext_noop("mobile", "boards_promote_select", "Select %{identifier}"),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_goal_hint",
+        "Moves all of this goal's Backlog tasks to Ready."
+      ),
+      dpgettext_noop("mobile", "boards_promote_with_goal", "Picked with its goal"),
       dpgettext_noop("mobile", "boards_promote_review", "Review them before Done"),
       dpgettext_noop(
         "mobile",
@@ -161,7 +167,12 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
       dpgettext_noop(
         "mobile",
         "boards_promote_gone",
-        "A selected task was archived or moved to another board, so nothing moved."
+        "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "boards_promote_goal_too_large",
+        "The selected goals and tasks come to more than 100 tasks, so nothing moved."
       ),
       dpgettext_noop("mobile", "boards_promote_failed", "The tasks couldn't be moved. Try again.")
     ]

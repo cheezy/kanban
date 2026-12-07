@@ -1535,12 +1535,6 @@ msgstr "Prêt n’a pas de place pour ces tâches selon sa limite WIP, donc rien
 
 #: lib/kanban/mobile/strings/board_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "boards_promote_gone"
-msgid "A selected task was archived or moved to another board, so nothing moved."
-msgstr "Une tâche sélectionnée a été archivée ou déplacée vers un autre tableau, donc rien n’a été déplacé."
-
-#: lib/kanban/mobile/strings/board_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "boards_promote_heading"
 msgid "Choose what agents can pick up"
 msgstr "Choisissez ce que les agents peuvent prendre"
@@ -2506,3 +2500,27 @@ msgstr "Rechercher"
 msgctxt "boards_goal_card"
 msgid "Goal %{identifier}, %{title}, %{progress}"
 msgstr "Objectif %{identifier}, %{title}, %{progress}"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_hint"
+msgid "Moves all of this goal's Backlog tasks to Ready."
+msgstr "Déplace vers Prêt toutes les tâches du Backlog de cet objectif."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_too_large"
+msgid "The selected goals and tasks come to more than 100 tasks, so nothing moved."
+msgstr "Les objectifs et tâches sélectionnés font plus de 100 tâches, donc rien n’a été déplacé."
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_with_goal"
+msgid "Picked with its goal"
+msgstr "Sélectionnée avec son objectif"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_gone"
+msgid "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
+msgstr "Une tâche ou un objectif sélectionné a été archivé ou déplacé vers un autre tableau, ou un objectif sélectionné n’a plus de tâche dans le Backlog, donc rien n’a été déplacé."

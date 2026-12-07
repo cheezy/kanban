@@ -21,6 +21,13 @@ Auditing long and scrolled screens: where to stop, how to drag, and the -56 time
   very end, even after a 3-second settle, and passed with the last row in
   view. So audit the end of a long largest-text screen with its last row in
   view, not scrolled to the bottom, and check a footer below it by its label.
+  W3034 hit it again on the Boards tab: on the iPad (A16, iOS 27.2) the German
+  largest-text Backlog, scrolled to its end so the inline promote bar could
+  be hit, timed out (-56) on both tries in two runs once the stub board grew
+  goal cards. After checking the bar by its label and frames, a slow, held
+  drag brought the last card to 20 points above the bottom of
+  `auditedPart(of:)`, with the bar just below the window, and the audit
+  passed there.
 - **Some scroll stops stop the contrast audit.** At some stops of a
   scrolled sheet the contrast audit runs out of time (-56, 15 seconds a
   try) on every try, while stops a few points either way pass in half a
@@ -76,3 +83,13 @@ Auditing long and scrolled screens: where to stop, how to drag, and the -56 time
   audit again with `auditAccessibility(skipping: .dynamicType, ...)`.
   `app.swipeUp()` moves a largest-text screen only a few lines; drag from 75%
   to 10% of the height with `press(forDuration:thenDragTo:)` (W2796).
+
+- **A list the app scrolled itself, audited at its top (W3034).** The Boards
+  promote notice scrolls the column back to its top (`scrollTo`) when a
+  promote answers. With the navigation bar hidden at that point, the column
+  chips sat under the status bar, where no audit excuse applies, and
+  `auditedPart` reached up under the status bar too; the dark audit on the
+  iPhone 18 Pro failed a chip's contrast there. Bring the list back to its
+  top with `app.scroll(toTopOf:showing:)` (`StubSignIn.swift`) before the
+  audit: it drags the list down in short slow steps until its topmost element
+  stops moving, each step too short to pull to refresh.

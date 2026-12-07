@@ -1535,12 +1535,6 @@ msgstr ""
 
 #: lib/kanban/mobile/strings/board_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "boards_promote_gone"
-msgid "A selected task was archived or moved to another board, so nothing moved."
-msgstr ""
-
-#: lib/kanban/mobile/strings/board_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "boards_promote_heading"
 msgid "Choose what agents can pick up"
 msgstr ""
@@ -2505,4 +2499,28 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "boards_goal_card"
 msgid "Goal %{identifier}, %{title}, %{progress}"
+msgstr ""
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_hint"
+msgid "Moves all of this goal's Backlog tasks to Ready."
+msgstr ""
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_too_large"
+msgid "The selected goals and tasks come to more than 100 tasks, so nothing moved."
+msgstr ""
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_with_goal"
+msgid "Picked with its goal"
+msgstr ""
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_gone"
+msgid "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
 msgstr ""

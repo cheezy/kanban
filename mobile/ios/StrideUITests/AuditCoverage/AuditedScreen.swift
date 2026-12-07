@@ -184,6 +184,8 @@ extension AuditedScreen {
         StubAudit(state: "-StrideStubApproval passcode", test: AuditedTest("ReviewUITests", "testAProblemSaysWhyAndCloses")),
         StubAudit(state: "-StrideStubBoards empty", test: AuditedTest("BoardsUITests", "testSaysWhenAColumnIsEmpty")),
         StubAudit(state: "-StrideStubBoards gone", test: AuditedTest("BoardsUITests", "testSaysWhenABoardGoes")),
+        StubAudit(state: "-StrideStubBoards goal", test: AuditedTest("PromoteUITests", "testPickingAGoalMovesItsTasksToReady")),
+        StubAudit(state: "-StrideStubBoards goal-too-large", test: AuditedTest("PromoteUITests", "testAGoalTooLargeMovesNothingAndSaysSo")),
         StubAudit(state: "-StrideStubCapture offline", test: AuditedTest("CaptureUITests", "testWaitsForAConnectionOffline")),
         StubAudit(state: "-StrideStubCapture refuse-title", test: AuditedTest("AccessibilityAuditUITests", "testARefusedTitleFitsTheLargestTextInGerman")),
         StubAudit(state: "-StrideStubGoal open", test: AuditedTest("GoalUITests", "testShowsTheGoalWithItsTasksByColumn")),

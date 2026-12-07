@@ -88,4 +88,15 @@ struct BoardColumnSections: Equatable, Sendable {
             return goal + section.tasks.map { Row.task($0, underGoal: section.indentsTasks) }
         }
     }
+
+    /// The ids of the goals heading a section, in the column's order: the
+    /// goals the column shows a card for.
+    var goalIDs: [Int] {
+        sections.compactMap(\.goal?.id)
+    }
+
+    /// The ids of `goalID`'s cards on the loaded pages.
+    func taskIDs(of goalID: Int) -> Set<Int> {
+        Set(sections.first { $0.id == .goal(goalID) }?.tasks.map(\.id) ?? [])
+    }
 }

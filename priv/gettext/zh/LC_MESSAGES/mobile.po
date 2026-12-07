@@ -1500,12 +1500,6 @@ msgstr "就绪列已达 WIP 上限，放不下这些任务，因此没有移动�
 
 #: lib/kanban/mobile/strings/board_msgids.ex
 #, elixir-autogen, elixir-format
-msgctxt "boards_promote_gone"
-msgid "A selected task was archived or moved to another board, so nothing moved."
-msgstr "所选任务已归档或移到其他看板，因此没有移动任何任务。"
-
-#: lib/kanban/mobile/strings/board_msgids.ex
-#, elixir-autogen, elixir-format
 msgctxt "boards_promote_heading"
 msgid "Choose what agents can pick up"
 msgstr "选择智能体可以领取的任务"
@@ -2464,3 +2458,27 @@ msgstr "搜索"
 msgctxt "boards_goal_card"
 msgid "Goal %{identifier}, %{title}, %{progress}"
 msgstr "目标 %{identifier}，%{title}，%{progress}"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_hint"
+msgid "Moves all of this goal's Backlog tasks to Ready."
+msgstr "将此目标在待办事项中的所有任务移到就绪。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_goal_too_large"
+msgid "The selected goals and tasks come to more than 100 tasks, so nothing moved."
+msgstr "所选目标和任务合计超过 100 个任务，因此没有移动任何任务。"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_with_goal"
+msgid "Picked with its goal"
+msgstr "已随目标选中"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_promote_gone"
+msgid "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
+msgstr "所选任务或目标已归档或移到其他看板，或所选目标在待办事项中已没有任务，因此没有移动任何任务。"

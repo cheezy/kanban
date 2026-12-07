@@ -156,9 +156,10 @@ pages name keeps the later page's counts. `BoardsModel` keeps it in
 with the cards when the column or board changes. The goal card is smaller than
 a task card, in the design's violet: **GOAL** and the identifier, the done of
 total ("2/7") at its far end, stacked at the accessibility sizes, and the
-title through `HyphenatingText`. It is not a control and no chip counts it;
-VoiceOver reads it as one element, "Goal G88, Ship the Stride app, 2 of 7
-done" (`boards_goal_card`). As built (W3033), the card sits in the cards'
+title through `HyphenatingText`. The card itself is not a control and no
+chip counts it; VoiceOver reads it as one element, "Goal G88, Ship the Stride
+app, 2 of 7 done" (`boards_goal_card`). On an editable Backlog it has a check
+of its own beside it, as a task card does (below). As built (W3033), the card sits in the cards'
 lazy list with no heading trait, which the iPad's audit fails inside a lazy
 list (W2804).
 
@@ -187,6 +188,33 @@ promote answer that lands after that is not shown; no other promote starts
 until it lands.
 A read-only board and the other columns show no checks; the server checks
 write access in any case.
+
+A goal card on that Backlog has a check too (`board-goal-pick`, "Select G88",
+with the hint "Moves all of this goal's Backlog tasks to Ready."). Picking it
+picks every Backlog task under the goal, the ones on pages not loaded yet
+included: the goal goes to the server as one id in `goal_ids`, and the server
+moves its Backlog tasks with the picked cards in one promote. Its tasks' checks
+then show picked and cannot be tapped (hint "Picked with its goal"); picking
+the goal lets go of any of its tasks picked on their own, those on a page a
+refresh no longer shows included (each card picked remembers the goal the pages last showed it under), and a
+task under it that Show more brings is let go as its page arrives, so no task is sent in
+`task_ids` as well (W3034). Putting the goal back leaves its tasks unpicked.
+Move counts a goal once, and a goal counts once against the 100 limit; the
+server counts the goal's tasks, and when the goals and cards come to more than
+100 tasks it moves nothing and the notice says so (`goal_ids` in the 422's
+errors). A goal archived or emptied before Move answers 404, "a selected task
+or goal was archived or moved to another board, or a selected goal has no task
+left in Backlog", and the reload lets go of a goal that no
+longer heads a card in the whole column. Each row's check, its state, its
+VoiceOver hint and its tap come from `BoardsModel.pick(for:)`, and the check
+never fades when it cannot be tapped (`BoardPickCheckStyle`), so a task picked
+with its goal keeps its fill. A debug build started with
+`-StrideStubBoards goal` answers the promote as moving G88's two tasks and the
+Backlog afterwards without them (`StubBoards`), which
+`PromoteUITests.testPickingAGoalMovesItsTasksToReady` walks and audits;
+`-StrideStubBoards goal-too-large` answers it with the 422 for goals that come
+to more than 100 tasks, which
+`PromoteUITests.testAGoalTooLargeMovesNothingAndSaysSo` shows and audits.
 
 The list and each column's first page are cached, under `.boards` and
 `.boardColumn(boardID:column:)`, and read offline with the offline banner. A

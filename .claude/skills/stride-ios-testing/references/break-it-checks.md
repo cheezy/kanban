@@ -184,3 +184,21 @@ those records had caught all along, in their cut-off part. A record is the
 evidence the reviewer reads: write every failed test with its `file:line`, and
 rebuild the lines from the batch logs (`Test "<name>" failed`) rather than
 from memory.
+
+## A guard reached only through more than one page (W3034)
+
+After a refused promote the Boards model reloads the column and lets go of a
+picked goal the column no longer holds. Two guards do it: `showColumn` drops a
+goal with no card on a whole column (only when no further page waits), and
+`reloadPicked` pages on while a pick is not shown, then keeps only what the
+pages held (`keep(only:goals:)`, behind `allPicksShown`'s goal check). The
+breaks of the second pair passed every test at first: each test's reload
+answered one page, so `showColumn` had already dropped the goal and the guard
+under test had nothing left to do. `archivedGoalDroppedAfterPaging` gives the
+reload a first page that lacks the goal and says a second page waits, and a
+last page that still lacks it, so only the paging guards can drop it; both
+breaks then failed it. The task review also found that a refusal test whose
+only break emptied a goal-only selection failed before the promote was sent,
+so it never showed the test catches its own path: break the path itself (the
+refusal keeping the picks, the generation check, the reload after a promote)
+and record that break for the test.

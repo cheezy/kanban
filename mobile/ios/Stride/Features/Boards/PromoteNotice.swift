@@ -17,16 +17,23 @@ enum PromoteNotice: Equatable, Sendable {
     /// Ready's WIP limit has no room for them.
     case full
     case noReadyColumn
-    /// The board, or a chosen task, is no longer one the person can reach.
+    /// The board, or a chosen task or goal, is no longer one the person can
+    /// reach, or the chosen goals have no task left in Backlog.
     case gone
+    /// The chosen goals and tasks come to more than 100 tasks, the most one
+    /// promote moves, so nothing moved (W3034).
+    case goalTooLarge
     case failed
 
-    /// Reads a 422 refusal; `chosen` counts the tasks sent, for a refusal
-    /// that names none.
+    /// Reads a 422 refusal; `chosen` counts the tasks sent in `task_ids`,
+    /// never a goal, for a refusal that names none. One that names none
+    /// after only goals were sent has no count to give, so it reads as a
+    /// goal no longer in reach (W3034).
     init(_ refusal: Components.Schemas.MePromoteRefusal, chosen: Int) {
         switch refusal.error.value1 {
         case .notPromotable:
-            self = .notPromotable(count: refusal.taskIds?.count ?? chosen)
+            let count = refusal.taskIds?.count ?? chosen
+            self = count > 0 ? .notPromotable(count: count) : .gone
         case .wipLimitReached:
             self = .full
         case .noReadyColumn:
@@ -59,6 +66,8 @@ enum PromoteNotice: Equatable, Sendable {
             .boardsPromoteNoReady
         case .gone:
             .boardsPromoteGone
+        case .goalTooLarge:
+            .boardsPromoteGoalTooLarge
         case .failed:
             .boardsPromoteFailed
         }

@@ -34,7 +34,7 @@ then the shell, whose Now tab shows the decisions waiting on the person, with
 each card's buttons, whose Review tab shows the pending reviews in the
 server's order and opens each one's review screen, and from it each changed
 file's read-only diff screen, whose Boards tab shows each board's columns and
-cards with a picker grouped by workspace and moves picked Backlog cards to Ready, and whose Agents tab shows each agent with its status pill and the open goals they work on, live over `me:agents`, under a switch to Targets, which lists each target with its server status and opens the ones the server lets the person open (`can_open`, the owner and a read-only viewer) on the Target screen, with its goals and why it is at risk, and Goals, which lists every goal the person can see under the Open, Done and No target filters and opens each on the Goal screen; its New task button
+cards with a picker grouped by workspace and moves picked Backlog cards, or a goal with all its Backlog tasks, to Ready, and whose Agents tab shows each agent with its status pill and the open goals they work on, live over `me:agents`, under a switch to Targets, which lists each target with its server status and opens the ones the server lets the person open (`can_open`, the owner and a read-only viewer) on the Target screen, with its goals and why it is at risk, and Goals, which lists every goal the person can see under the Open, Done and No target filters and opens each on the Goal screen; its New task button
 opens the capture sheet, which saves a task to a board's Backlog, and its avatar opens Settings.
 The widget shows, in the small and medium sizes, how many decisions wait on
 the person and the first of them, from what the app cached.

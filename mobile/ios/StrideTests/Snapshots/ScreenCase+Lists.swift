@@ -24,6 +24,19 @@ extension ScreenCase {
                 $0.state == .board && $0.columnState == .cards && $0.grouped.sections.allSatisfy { $0.goal == nil }
             }
         },
+        // G88 picked, so its card and its two tasks show their checks
+        // picked, the tasks' disabled, and the bar counts the goal once
+        // (W3034).
+        ScreenCase("Boards", "goal picked", pad: .column(640), inGerman: true) {
+            await boardsScreen(
+                ScreenFixtures.replacing(try FixtureAPI.boardsAcrossWorkspaces),
+                picking: { model in
+                    if let goal = model.grouped.sections.compactMap(\.goal).first { model.toggle(goal) }
+                }
+            ) {
+                $0.state == .board && $0.showsPromoteBar && $0.promotion.goals == [FixtureAPI.boardGoalID]
+            }
+        },
         ScreenCase("Boards", "loading") {
             await boardsScreen(ScreenFixtures.held(), loads: false) { $0.state == .loading }
         },
@@ -131,10 +144,12 @@ extension ScreenCase {
         cache: Cache? = nil,
         retaining retained: [Any] = [],
         loads: Bool = true,
+        picking pick: @MainActor (BoardsModel) -> Void = { _ in },
         holds: @escaping @MainActor (BoardsModel) -> Bool
     ) async -> ScreenSubject {
         let model = BoardsModel(api: api, cache: cache, connectivity: ScreenFixtures.online)
         if loads { await model.load() }
+        pick(model)
 
         return ScreenSubject(BoardsView(model: model), retaining: retained) { holds(model) }
     }

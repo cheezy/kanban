@@ -57,7 +57,9 @@ final class HeardRequests: Sendable {
         )
     }
 
-    private func hear(_ operationID: String, key: String?, body: Data?) {
+    /// Records a request, for a server built without `fixtures`, such as
+    /// one whose `onSend` also flips a test's own state.
+    func hear(_ operationID: String, key: String?, body: Data?) {
         state.withLock { $0.append(Request(operation: operationID, key: key, body: body)) }
     }
 }

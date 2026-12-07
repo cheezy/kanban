@@ -2571,49 +2571,143 @@
         }
       }
     },
+    "boards_promote_goal_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschiebt alle Backlog-Aufgaben dieses Ziels nach Bereit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves all of this goal's Backlog tasks to Ready."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mueve a Listo todas las tareas de Pendientes de este objetivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplace vers Prêt toutes les tâches du Backlog de cet objectif."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このゴールのバックログのタスクをすべて準備完了に移動します。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move para Pronto todas as tarefas de Pendências desta meta."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将此目标在待办事项中的所有任务移到就绪。"
+          }
+        }
+      }
+    },
+    "boards_promote_goal_too_large": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die ausgewählten Ziele und Aufgaben ergeben mehr als 100 Aufgaben, daher wurde nichts verschoben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected goals and tasks come to more than 100 tasks, so nothing moved."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los objetivos y tareas seleccionados suman más de 100 tareas, así que no se movió nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les objectifs et tâches sélectionnés font plus de 100 tâches, donc rien n’a été déplacé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したゴールとタスクが合わせて 100 件を超えるため、何も移動していません。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As metas e tarefas selecionadas somam mais de 100 tarefas, então nada foi movido."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选目标和任务合计超过 100 个任务，因此没有移动任何任务。"
+          }
+        }
+      }
+    },
     "boards_promote_gone": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine ausgewählte Aufgabe wurde archiviert oder auf ein anderes Board verschoben, daher wurde nichts verschoben."
+            "value": "Eine ausgewählte Aufgabe oder ein ausgewähltes Ziel wurde archiviert oder auf ein anderes Board verschoben, oder ein ausgewähltes Ziel hat keine Aufgabe mehr im Backlog, daher wurde nichts verschoben."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A selected task was archived or moved to another board, so nothing moved."
+            "value": "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una tarea seleccionada se archivó o pasó a otro tablero, así que no se movió nada."
+            "value": "Una tarea o un objetivo seleccionado se archivó o pasó a otro tablero, o un objetivo seleccionado ya no tiene tareas en Pendientes, así que no se movió nada."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une tâche sélectionnée a été archivée ou déplacée vers un autre tableau, donc rien n’a été déplacé."
+            "value": "Une tâche ou un objectif sélectionné a été archivé ou déplacé vers un autre tableau, ou un objectif sélectionné n’a plus de tâche dans le Backlog, donc rien n’a été déplacé."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選択したタスクがアーカイブされたか別のボードに移動されたため、何も移動していません。"
+            "value": "選択したタスクまたはゴールがアーカイブされたか別のボードに移動されたか、選択したゴールのタスクがバックログに残っていないため、何も移動していません。"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uma tarefa selecionada foi arquivada ou movida para outro quadro, então nada foi movido."
+            "value": "Uma tarefa ou meta selecionada foi arquivada ou movida para outro quadro, ou uma meta selecionada não tem mais tarefas em Pendências, então nada foi movido."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选任务已归档或移到其他看板，因此没有移动任何任务。"
+            "value": "所选任务或目标已归档或移到其他看板，或所选目标在待办事项中已没有任务，因此没有移动任何任务。"
           }
         }
       }
@@ -3300,6 +3394,53 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择 %1$@"
+          }
+        }
+      }
+    },
+    "boards_promote_with_goal": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit ihrem Ziel ausgewählt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picked with its goal"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleccionada con su objetivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnée avec son objectif"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゴールとともに選択済み"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecionada com sua meta"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已随目标选中"
           }
         }
       }

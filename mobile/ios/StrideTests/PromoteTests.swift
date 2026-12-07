@@ -10,75 +10,20 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct PromoteTests {
-    private nonisolated static let promoteID = Operations.PromoteMyBoardTasks.id
     private static let english = Locale(identifier: "en")
     private static let german = Locale(identifier: "de")
 
-    /// What the client sent, in order.
-    private final class Sent: Sendable {
-        private let state = OSAllocatedUnfairLock(initialState: [(String, Data?)]())
-
-        func hear(_ operation: String, _ body: Data?) {
-            state.withLock { $0.append((operation, body)) }
-        }
-
-        func count(of operation: String) -> Int {
-            state.withLock { $0.filter { $0.0 == operation }.count }
-        }
-
-        /// The promote bodies sent, as task ids and the switch.
-        func promotes() throws -> [(ids: [Int], needsReview: Bool)] {
-            try state.withLock { $0 }.filter { $0.0 == PromoteTests.promoteID }.map { _, body in
-                let data = try #require(body)
-                let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-                return (try #require(json["task_ids"] as? [Int]), try #require(json["needs_review"] as? Bool))
-            }
-        }
-    }
-
     // MARK: Fixtures
 
-    private static func api(
-        sent: Sent = Sent(),
-        isOffline: @escaping @Sendable () -> Bool = { false },
-        answering answer: @escaping @Sendable (String) -> Data? = { _ in nil },
-        answeringPath pathAnswer: @escaping @Sendable (String, String) -> (status: Int, body: Data)? = { _, _ in nil },
-        hold: @escaping @Sendable (String) async -> Void = { _ in }
-    ) throws -> FixtureAPI {
-        FixtureAPI(
-            replacing: try FixtureAPI.boardsAcrossWorkspaces,
-            isOffline: isOffline,
-            onSend: { sent.hear($0, $1) },
-            answering: answer,
-            answeringPath: pathAnswer,
-            hold: hold
-        )
-    }
-
-    /// The Mobile board's Backlog, which the person may change.
-    private static func loaded(
-        _ api: FixtureAPI,
-        connectivity: Connectivity = ConnectivitySwitch(online: true).connectivity
-    ) async -> BoardsModel {
-        let model = BoardsModel(api: api.client, connectivity: connectivity)
-        await model.load()
-        return model
-    }
-
-    /// A promote answered with `status` and `body`.
-    private static func answeringPromote(
-        _ status: Int,
-        _ body: String
-    ) -> @Sendable (String, String) -> (status: Int, body: Data)? {
-        { operation, _ in operation == promoteID ? (status, Data(body.utf8)) : nil }
-    }
-
     /// The Backlog page with `removed` gone, as after someone else moved it.
-    private static func column(without removed: Int) throws -> Data {
-        let page = try #require(try FixtureAPI.boardsAcrossWorkspaces[Operations.GetMyBoardColumn.id])
-        var body = try #require(try JSONSerialization.jsonObject(with: page) as? [String: Any])
-        var data = try #require(body["data"] as? [String: Any])
-        let tasks = try #require(data["tasks"] as? [[String: Any]])
+    private static func column(
+        without removed: Int,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Data {
+        let page = try #require(try FixtureAPI.boardsAcrossWorkspaces[Operations.GetMyBoardColumn.id], sourceLocation: sourceLocation)
+        var body = try #require(try JSONSerialization.jsonObject(with: page) as? [String: Any], sourceLocation: sourceLocation)
+        var data = try #require(body["data"] as? [String: Any], sourceLocation: sourceLocation)
+        let tasks = try #require(data["tasks"] as? [[String: Any]], sourceLocation: sourceLocation)
         data["tasks"] = tasks.filter { $0["id"] as? Int != removed }
         body["data"] = data
         return try JSONSerialization.data(withJSONObject: body)
@@ -88,8 +33,8 @@ struct PromoteTests {
 
     @Test("promotes the selected tasks with needs_review")
     func promotesWithNeedsReview() async throws {
-        let sent = Sent()
-        let model = await Self.loaded(try Self.api(sent: sent))
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(sent: sent))
         #expect(model.cards.map(\.id) == [4901, 4902, 4903, 4904, 4905])
 
         // Picked out of order; sent in the column's order.
@@ -102,9 +47,10 @@ struct PromoteTests {
         await model.promote()
 
         let promotes = try sent.promotes()
-        #expect(promotes.count == 1)
-        #expect(promotes.first?.ids == [4901, 4903])
-        #expect(promotes.first?.needsReview == true)
+        try #require(promotes.count == 1)
+        let heard = try #require(promotes.first)
+        #expect(heard.ids == [4901, 4903])
+        #expect(heard.needsReview == true)
         // The fixture moved one task and found one already in Ready.
         #expect(model.promotion.notice == .moved(count: 1, alreadyReady: 1))
         #expect(model.promotion.count == 0)
@@ -116,8 +62,8 @@ struct PromoteTests {
 
     @Test("needs_review is sent false unless the switch is on")
     func needsReviewOff() async throws {
-        let sent = Sent()
-        let model = await Self.loaded(try Self.api(sent: sent))
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(sent: sent))
         model.promotion.toggle(4902)
 
         await model.promote()
@@ -127,8 +73,8 @@ struct PromoteTests {
 
     @Test("selecting every card sends them all")
     func selectingEveryCard() async throws {
-        let sent = Sent()
-        let model = await Self.loaded(try Self.api(sent: sent))
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(sent: sent))
         for card in model.cards.reversed() { model.promotion.toggle(card.id) }
         #expect(model.promotion.count == 5)
 
@@ -139,7 +85,7 @@ struct PromoteTests {
 
     @Test("a second tap on a card puts it back")
     func toggleBack() async throws {
-        let model = await Self.loaded(try Self.api())
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api())
         model.promotion.toggle(4901)
         model.promotion.toggle(4901)
 
@@ -149,8 +95,8 @@ struct PromoteTests {
 
     @Test("Move is hidden with nothing selected")
     func moveHiddenWithNothingSelected() async throws {
-        let sent = Sent()
-        let model = await Self.loaded(try Self.api(sent: sent))
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(sent: sent))
 
         // The cards can be picked, but with none picked there is no bar.
         #expect(model.canPick)
@@ -159,7 +105,7 @@ struct PromoteTests {
         #expect(model.canMove == false)
 
         await model.promote()
-        #expect(sent.count(of: Self.promoteID) == 0)
+        #expect(sent.count(of: PromoteFixtures.promoteID) == 0)
 
         // One pick shows the bar, with Move ready.
         model.promotion.toggle(4901)
@@ -169,7 +115,7 @@ struct PromoteTests {
 
     @Test("no more than 100 cards can be picked, as one promote takes")
     func selectionCapped() async throws {
-        let model = await Self.loaded(try Self.api())
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api())
         let first = try #require(model.cards.first)
         let second = try #require(model.cards.dropFirst().first)
         model.promotion.toggle(first.id)
@@ -189,7 +135,7 @@ struct PromoteTests {
 
     @Test("Clear drops the selection and the switch")
     func clearDrops() async throws {
-        let model = await Self.loaded(try Self.api())
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api())
         model.promotion.toggle(4901)
         model.promotion.needsReview = true
 
@@ -204,8 +150,8 @@ struct PromoteTests {
 
     @Test("a read-only board's cards cannot be picked or moved")
     func readOnlyBoard() async throws {
-        let sent = Sent()
-        let model = await Self.loaded(try Self.api(sent: sent))
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(sent: sent))
         await model.open(boardID: 31)
         #expect(model.header?.isReadOnly == true)
 
@@ -217,12 +163,12 @@ struct PromoteTests {
         #expect(model.canToggle(card) == false)
 
         await model.promote()
-        #expect(sent.count(of: Self.promoteID) == 0)
+        #expect(sent.count(of: PromoteFixtures.promoteID) == 0)
     }
 
     @Test("only Backlog cards can be picked, and another column drops the selection")
     func onlyBacklog() async throws {
-        let model = await Self.loaded(try Self.api())
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api())
         model.promotion.toggle(4901)
         model.promotion.needsReview = true
 
@@ -241,7 +187,7 @@ struct PromoteTests {
 
     @Test("a sign-out drops the selection")
     func signOutDrops() async throws {
-        let model = await Self.loaded(try Self.api())
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api())
         model.promotion.toggle(4901)
 
         model.forget()
@@ -255,8 +201,8 @@ struct PromoteTests {
     @Test("offline disables Move")
     func offlineDisablesMove() async throws {
         let connection = ConnectivitySwitch(online: true)
-        let sent = Sent()
-        let model = await Self.loaded(try Self.api(sent: sent), connectivity: connection.connectivity)
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(sent: sent), connectivity: connection.connectivity)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
         await waitUntil { connection.isListening }
@@ -270,7 +216,7 @@ struct PromoteTests {
         #expect(model.canPick)
         #expect(model.canMove == false)
         await model.promote()
-        #expect(sent.count(of: Self.promoteID) == 0)
+        #expect(sent.count(of: PromoteFixtures.promoteID) == 0)
 
         connection.set(online: true)
         await waitUntil { model.canMove }
@@ -280,7 +226,7 @@ struct PromoteTests {
     @Test("a server that cannot be reached disables Move")
     func unreachableDisablesMove() async throws {
         let offline = OSAllocatedUnfairLock(initialState: false)
-        let model = await Self.loaded(try Self.api(isOffline: { offline.withLock { $0 } }))
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(isOffline: { offline.withLock { $0 } }))
         model.promotion.toggle(4901)
 
         offline.withLock { $0 = true }
@@ -294,10 +240,10 @@ struct PromoteTests {
 
     @Test("a partial failure keeps the failed tasks selected")
     func partialFailureKeepsSelection() async throws {
-        let sent = Sent()
+        let sent = HeardRequests()
         let refusal = #"{"error": "not_promotable", "message": "W2714 is a goal.", "task_ids": [4902]}"#
-        let model = await Self.loaded(
-            try Self.api(sent: sent, answeringPath: Self.answeringPromote(422, refusal))
+        let model = await PromoteFixtures.loaded(
+            try PromoteFixtures.api(sent: sent, answeringPath: PromoteFixtures.answeringPromote(422, refusal))
         )
         model.promotion.toggle(4901)
         model.promotion.toggle(4902)
@@ -305,7 +251,7 @@ struct PromoteTests {
 
         await model.promote()
 
-        #expect(sent.count(of: Self.promoteID) == 1)
+        #expect(sent.count(of: PromoteFixtures.promoteID) == 1)
         #expect(model.promotion.notice == .notPromotable(count: 1))
         // Nothing moved, so the selection and the switch stay for another try.
         #expect(model.promotion.selected == [4901, 4902])
@@ -319,19 +265,19 @@ struct PromoteTests {
         let promoted = OSAllocatedUnfairLock(initialState: false)
         let refusal = #"{"error": "not_promotable", "message": "W2714 moved.", "task_ids": [4902]}"#
         let movedColumn = try Self.column(without: 4902)
-        let sent = Sent()
+        let sent = HeardRequests()
         let api = FixtureAPI(
             replacing: try FixtureAPI.boardsAcrossWorkspaces,
             onSend: { operation, body in
                 sent.hear(operation, body)
-                if operation == Self.promoteID { promoted.withLock { $0 = true } }
+                if operation == PromoteFixtures.promoteID { promoted.withLock { $0 = true } }
             },
             answering: { operation in
                 operation == Operations.GetMyBoardColumn.id && promoted.withLock({ $0 }) ? movedColumn : nil
             },
-            answeringPath: Self.answeringPromote(422, refusal)
+            answeringPath: PromoteFixtures.answeringPromote(422, refusal)
         )
-        let model = await Self.loaded(api)
+        let model = await PromoteFixtures.loaded(api)
         model.promotion.toggle(4901)
         model.promotion.toggle(4902)
 
@@ -348,8 +294,8 @@ struct PromoteTests {
     func refreshDropsMovedPick() async throws {
         let moved = OSAllocatedUnfairLock(initialState: false)
         let movedColumn = try Self.column(without: 4902)
-        let model = await Self.loaded(
-            try Self.api(answering: { operation in
+        let model = await PromoteFixtures.loaded(
+            try PromoteFixtures.api(answering: { operation in
                 operation == Operations.GetMyBoardColumn.id && moved.withLock({ $0 }) ? movedColumn : nil
             })
         )
@@ -366,12 +312,16 @@ struct PromoteTests {
     /// A Backlog of two pages: the fixture's five cards, then W2799 (4999),
     /// which the second page holds while `secondHolds` says so. The promote
     /// is refused, so the picks stay for the reload to check.
-    private static func twoPages(secondHolds: @escaping @Sendable () -> Bool, sent: Sent) throws -> FixtureAPI {
-        let page = try #require(try FixtureAPI.boardsAcrossWorkspaces[Operations.GetMyBoardColumn.id])
-        let body = try #require(try JSONSerialization.jsonObject(with: page) as? [String: Any])
-        let data = try #require(body["data"] as? [String: Any])
-        let tasks = try #require(data["tasks"] as? [[String: Any]])
-        var later = try #require(tasks.first)
+    private static func twoPages(
+        secondHolds: @escaping @Sendable () -> Bool,
+        sent: HeardRequests,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> FixtureAPI {
+        let page = try #require(try FixtureAPI.boardsAcrossWorkspaces[Operations.GetMyBoardColumn.id], sourceLocation: sourceLocation)
+        let body = try #require(try JSONSerialization.jsonObject(with: page) as? [String: Any], sourceLocation: sourceLocation)
+        let data = try #require(body["data"] as? [String: Any], sourceLocation: sourceLocation)
+        let tasks = try #require(data["tasks"] as? [[String: Any]], sourceLocation: sourceLocation)
+        var later = try #require(tasks.first, sourceLocation: sourceLocation)
         later["id"] = 4999
         later["identifier"] = "W2799"
         func encoded(_ tasks: [[String: Any]], page: Int, next: Int?) throws -> Data {
@@ -391,7 +341,7 @@ struct PromoteTests {
             replacing: try FixtureAPI.boardsAcrossWorkspaces,
             onSend: { sent.hear($0, $1) },
             answeringPath: { operation, path in
-                if operation == promoteID { return (422, refusal) }
+                if operation == PromoteFixtures.promoteID { return (422, refusal) }
                 guard operation == Operations.GetMyBoardColumn.id else { return nil }
                 guard path.contains("page=2") else { return (200, first) }
                 return (200, secondHolds() ? held : empty)
@@ -401,8 +351,8 @@ struct PromoteTests {
 
     @Test("a pick from a later page stays through a reload and is sent")
     func laterPagePickKept() async throws {
-        let sent = Sent()
-        let model = await Self.loaded(try Self.twoPages(secondHolds: { true }, sent: sent))
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try Self.twoPages(secondHolds: { true }, sent: sent))
         await model.loadMore()
         #expect(model.cards.last?.id == 4999)
         model.promotion.toggle(4999)
@@ -425,8 +375,8 @@ struct PromoteTests {
     @Test("a pick that left a later page leaves the selection after a promote")
     func laterPagePickLeft() async throws {
         let holds = OSAllocatedUnfairLock(initialState: true)
-        let sent = Sent()
-        let model = await Self.loaded(try Self.twoPages(secondHolds: { holds.withLock { $0 } }, sent: sent))
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(try Self.twoPages(secondHolds: { holds.withLock { $0 } }, sent: sent))
         await model.loadMore()
         model.promotion.toggle(4999)
         model.promotion.toggle(4901)
@@ -457,6 +407,12 @@ struct PromoteTests {
             // A refusal that names no task counts the tasks sent.
             Refusal(status: 422, body: #"{"error": "not_promotable", "message": "No."}"#, notice: .notPromotable(count: 2)),
             Refusal(status: 422, body: #"{"errors": {"task_ids": ["can't be blank"]}}"#, notice: .failed),
+            // The goals come to more than 100 tasks (W3034).
+            Refusal(
+                status: 422,
+                body: #"{"errors": {"goal_ids": ["come to more than 100 tasks"]}}"#,
+                notice: .goalTooLarge
+            ),
             Refusal(status: 409, body: #"{"error": "conflict", "message": "Moved at the same time."}"#, notice: .conflict),
             Refusal(status: 403, body: #"{"error": "Forbidden", "message": "This needs write access."}"#, notice: .forbidden),
             Refusal(status: 404, body: #"{"error": "Not Found"}"#, notice: .gone),
@@ -464,7 +420,7 @@ struct PromoteTests {
         ]
     )
     func refusalNotices(refusal: Refusal) async throws {
-        let model = await Self.loaded(try Self.api(answeringPath: Self.answeringPromote(refusal.status, refusal.body)))
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api(answeringPath: PromoteFixtures.answeringPromote(refusal.status, refusal.body)))
         model.promotion.toggle(4901)
         model.promotion.toggle(4903)
 
@@ -478,7 +434,7 @@ struct PromoteTests {
 
     @Test("closing the notice clears it")
     func dismissNotice() async throws {
-        let model = await Self.loaded(try Self.api())
+        let model = await PromoteFixtures.loaded(try PromoteFixtures.api())
         model.promotion.toggle(4901)
         await model.promote()
         #expect(model.promotion.notice != nil)
@@ -493,10 +449,10 @@ struct PromoteTests {
     @Test("a promote whose answer lands after another column was chosen is dropped")
     func staleAnswerDropped() async throws {
         let gate = RequestGate()
-        let sent = Sent()
-        let model = await Self.loaded(
-            try Self.api(sent: sent, hold: { operation in
-                if operation == Self.promoteID { await gate.wait() }
+        let sent = HeardRequests()
+        let model = await PromoteFixtures.loaded(
+            try PromoteFixtures.api(sent: sent, hold: { operation in
+                if operation == PromoteFixtures.promoteID { await gate.wait() }
             })
         )
         model.promotion.toggle(4901)
@@ -526,7 +482,7 @@ struct PromoteTests {
         #expect(model.promotion.notice == nil)
         #expect(model.promotion.count == 0)
         #expect(model.promotion.isPromoting == false)
-        #expect(sent.count(of: Self.promoteID) == 1)
+        #expect(sent.count(of: PromoteFixtures.promoteID) == 1)
         // A dropped answer asks for nothing more.
         #expect(sent.count(of: Operations.ListMyBoards.id) == listsBefore)
     }
@@ -545,7 +501,8 @@ struct PromoteTests {
             (.forbidden, "You can't move tasks on this board."),
             (.full, "Ready has no room for these tasks under its WIP limit, so nothing moved."),
             (.noReadyColumn, "This board has no Ready column, so nothing moved."),
-            (.gone, "A selected task was archived or moved to another board, so nothing moved."),
+            (.gone, "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."),
+            (.goalTooLarge, "The selected goals and tasks come to more than 100 tasks, so nothing moved."),
             (.failed, "The tasks couldn't be moved. Try again."),
         ]
     )

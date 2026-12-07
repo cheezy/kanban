@@ -92,9 +92,134 @@ final class PromoteUITests: XCTestCase {
         let clear = app.buttons["board-promote-clear"]
         // Stacked, Clear above Move, not side by side.
         XCTAssertLessThanOrEqual(clear.frame.maxY, move.frame.minY, "the buttons are not stacked")
+        // Scrolled to its very end, this list's contrast audit ran out of
+        // time (-56) on both tries in two iPad (A16, iOS 27.2) runs, as on
+        // other long largest-text screens (W2807), so the audit runs with
+        // the last card at the bottom of the audited part and the bar,
+        // checked above by its label and frames, just below it (W3034).
+        let list = app.scrollViews.containing(.any, identifier: "board-cards").firstMatch
+        let lastCard = cards.matching(NSPredicate(format: "label == %@", last.label)).firstMatch
+        let part = app.auditedPart(of: list)
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: lastCard.frame.midX, dy: part.minY + part.height * 0.2))
+        start.press(
+            forDuration: 0.05,
+            thenDragTo: start.withOffset(CGVector(dx: 0, dy: max(part.maxY - lastCard.frame.maxY - 20, 60))),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.6
+        )
+        XCTAssertTrue(part.contains(lastCard.frame), "the last card is not in view for the audit")
         try app.auditAccessibility {
             self.ignoringKnownIssues($0) || $0.isBoardColumnLabelClipped || $0.isLazyRowPastTopEdgeOnIPad
         }
+    }
+
+    /// Picking the goal card picks every Backlog task under it: their checks
+    /// show picked and cannot be unpicked alone, the bar counts the goal
+    /// once, and the audit passes in both appearances, each on a fresh
+    /// launch. Move then sends the goal, the notice counts its two tasks,
+    /// and the goal card and its tasks leave the Backlog (W3034).
+    @MainActor
+    func testPickingAGoalMovesItsTasksToReady() throws {
+        // The first appearance only picks; the second, the current one,
+        // moves.
+        var isFirstAppearance = true
+        try forEachAppearance {
+            defer { isFirstAppearance = false }
+            let app = openBoards(stub: "goal", showing: "board-goal-pick")
+            XCTAssertTrue(waitFor(chip(app, "Backlog"), value: "5"), "the Backlog chip does not count five")
+
+            let goalPick = app.buttons["board-goal-pick"].firstMatch
+            XCTAssertEqual(goalPick.label, "Select G88")
+            XCTAssertFalse(goalPick.isSelected, "the goal starts picked")
+            goalPick.tap()
+            XCTAssertTrue(goalPick.wait(for: \.isSelected, toEqual: true, timeout: 5), "the goal is not picked")
+
+            let picks = app.buttons.matching(identifier: "board-card-pick")
+            let task = picks.matching(NSPredicate(format: "label == %@", "Select W2714")).firstMatch
+            XCTAssertTrue(task.waitForExistence(timeout: 5), "no check on W2714")
+            XCTAssertTrue(task.isSelected, "W2714 is not picked with its goal")
+            XCTAssertFalse(task.isEnabled, "W2714 can be unpicked alone")
+            let loose = picks.matching(NSPredicate(format: "label == %@", "Select D431")).firstMatch
+            XCTAssertTrue(loose.waitForExistence(timeout: 5), "no check on D431")
+            XCTAssertFalse(loose.isSelected, "a card with no goal was picked with the goal")
+            XCTAssertTrue(loose.isEnabled, "a card with no goal cannot be picked")
+
+            let move = app.buttons["board-promote-move"]
+            XCTAssertTrue(move.waitForExistence(timeout: 5), "no Move button")
+            XCTAssertEqual(move.label, "Move 1 to Ready")
+            try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut }
+
+            if isFirstAppearance {
+                // Picking the goal again lets its tasks go too.
+                goalPick.tap()
+                XCTAssertTrue(goalPick.wait(for: \.isSelected, toEqual: false, timeout: 5), "the goal stayed picked")
+                XCTAssertTrue(task.wait(for: \.isSelected, toEqual: false, timeout: 5), "W2714 stayed picked")
+                XCTAssertTrue(task.isEnabled, "W2714 cannot be picked once its goal is not")
+                XCTAssertTrue(move.waitForNonExistence(timeout: 5), "the bar stayed with nothing picked")
+            } else {
+                move.tap()
+                let notice = app.staticTexts["board-promote-notice"]
+                XCTAssertTrue(notice.waitForExistence(timeout: 10), "no notice after Move")
+                XCTAssertEqual(notice.label, "Moved 2 tasks to Ready.")
+                XCTAssertTrue(waitFor(chip(app, "Backlog"), value: "3"), "the Backlog chip still counts the goal's tasks")
+                XCTAssertTrue(goalPick.waitForNonExistence(timeout: 5), "the goal card stayed in the Backlog")
+                XCTAssertFalse(card(app, "W2714").exists, "W2714 stayed in the Backlog")
+                XCTAssertTrue(move.waitForNonExistence(timeout: 5), "the bar stayed after the move")
+            }
+        }
+    }
+
+    /// Goals that come to more than 100 tasks move nothing: the notice says
+    /// so, and the goal stays picked for the person to put back.
+    @MainActor
+    func testAGoalTooLargeMovesNothingAndSaysSo() throws {
+        try forEachAppearance {
+            let app = openBoards(stub: "goal-too-large", showing: "board-goal-pick")
+            let goalPick = app.buttons["board-goal-pick"].firstMatch
+            goalPick.tap()
+            XCTAssertTrue(goalPick.wait(for: \.isSelected, toEqual: true, timeout: 5), "the goal is not picked")
+            let move = app.buttons["board-promote-move"]
+            XCTAssertTrue(move.waitForExistence(timeout: 5), "no Move button")
+            move.tap()
+
+            let notice = app.staticTexts["board-promote-notice"]
+            XCTAssertTrue(notice.waitForExistence(timeout: 10), "no notice after Move")
+            XCTAssertEqual(
+                notice.label,
+                "The selected goals and tasks come to more than 100 tasks, so nothing moved."
+            )
+            XCTAssertTrue(goalPick.isSelected, "the goal was let go after a refusal")
+            XCTAssertTrue(waitFor(chip(app, "Backlog"), value: "5"), "the Backlog lost a card though nothing moved")
+            // The notice scrolls itself to the top of the screen, which takes
+            // the column chips under the status bar; with the navigation bar
+            // hidden nothing excuses them there, and the audit failed a chip
+            // in dark on the iPhone 18 Pro. Back at the top of the list they
+            // are audited in view, with the notice under them.
+            let list = app.scrollViews.containing(.any, identifier: "board-cards").firstMatch
+            let title = app.staticTexts["tab-title"]
+            XCTAssertTrue(app.scroll(toTopOf: list, showing: title), "the list did not come back to its top")
+            let backlog = chip(app, "Backlog")
+            XCTAssertTrue(app.auditedPart(of: list).contains(backlog.frame), "the Backlog chip is not in view")
+            XCTAssertGreaterThan(backlog.frame.minY, title.frame.maxY, "the chips are not under the title")
+            XCTAssertTrue(notice.exists, "the notice went when the list scrolled back")
+            try app.auditAccessibility {
+                self.ignoringKnownIssues($0) || $0.isOnLazyCard || $0.isOnSidebarSettingsPushedOut
+            }
+        }
+    }
+
+    /// The goal card in a column other than Backlog has no check, as its
+    /// tasks there have none.
+    @MainActor
+    func testAGoalCardOutsideBacklogHasNoCheck() throws {
+        let app = openBoards(showing: "board-goal-pick")
+        chip(app, "Ready").tap()
+        XCTAssertTrue(chip(app, "Ready").wait(for: \.isSelected, toEqual: true, timeout: 10), "Ready did not show")
+        let goal = app.descendants(matching: .any)["board-goal-card"].firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10), "no goal card in Ready")
+        XCTAssertFalse(app.buttons["board-goal-pick"].firstMatch.exists, "the goal card in Ready has a check")
+        XCTAssertFalse(app.buttons["board-card-pick"].firstMatch.exists, "a card in Ready has a check")
     }
 
     /// A board the person may only read shows its Backlog with no checks, no
@@ -109,8 +234,13 @@ final class PromoteUITests: XCTestCase {
         let picker = app.buttons["board-picker"].firstMatch
         XCTAssertTrue(picker.wait(for: \.label, toEqual: "Partner launch", timeout: 10), "Partner launch did not show")
         XCTAssertTrue(app.buttons["board-card"].firstMatch.waitForExistence(timeout: 10), "no cards on Partner launch")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["board-goal-card"].firstMatch.waitForExistence(timeout: 10),
+            "no goal card on Partner launch"
+        )
 
         XCTAssertFalse(app.buttons["board-card-pick"].firstMatch.exists, "a read-only board's card has a check")
+        XCTAssertFalse(app.buttons["board-goal-pick"].firstMatch.exists, "a read-only board's goal card has a check")
         XCTAssertFalse(app.staticTexts["board-promote-heading"].exists, "a read-only board has the promote heading")
         XCTAssertFalse(app.descendants(matching: .any)["board-promote-bar"].exists, "a read-only board has the bar")
     }

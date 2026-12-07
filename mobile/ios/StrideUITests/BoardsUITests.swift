@@ -206,16 +206,4 @@ final class BoardsUITests: XCTestCase {
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isKnownOnBoardsTab
     }
-
-    /// The card of the task `identifier`, which its label starts with.
-    @MainActor
-    private func card(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "board-card", identifier))
-            .firstMatch
-    }
-
-    @MainActor
-    private func chip(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "board-column", label)).firstMatch
-    }
 }

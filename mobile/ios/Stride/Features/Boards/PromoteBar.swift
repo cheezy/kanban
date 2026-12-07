@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// The bar under a board's Backlog while cards are picked (design 6.9, its
-/// `.actionbar`): the Review them before Done switch, Clear, and Move N to
-/// Ready, which waits for a connection. The board's model decides when Move
-/// can be tapped. Pinned under the cards, or, `inline` at the accessibility
-/// sizes, stacked at the end of them.
+/// The bar under a board's Backlog while cards or goals are picked (design
+/// 6.9, its `.actionbar`): the Review them before Done switch, Clear, and
+/// Move N to Ready, which waits for a connection. The board's model decides
+/// when Move can be tapped. Pinned under the cards, or, `inline` at the
+/// accessibility sizes, stacked at the end of them.
 struct PromoteBar: View {
     @Binding var needsReview: Bool
-    /// How many cards are picked.
+    /// How many cards and goals are picked; a goal counts once, however many
+    /// tasks it moves (W3034).
     let count: Int
     let isPromoting: Bool
     let canMove: Bool

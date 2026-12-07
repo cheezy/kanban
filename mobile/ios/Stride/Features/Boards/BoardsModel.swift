@@ -10,8 +10,9 @@ import StrideKit
 /// server no longer lets the person read (a 404) says the board is no longer
 /// shared, forgets the board's cached columns and takes it out of the list;
 /// the list is asked for again at the next refresh or column chosen.
-/// On a Backlog the person may change, cards can be picked and moved to Ready
-/// (`promotion`); another board or column drops the selection. A column's chip
+/// On a Backlog the person may change, cards and goals can be picked and
+/// moved to Ready (`promotion`; a goal moves all its Backlog tasks, W3034);
+/// another board or column drops the selection. A column's chip
 /// counts the total its own page brought, and choosing a column asks for the
 /// list again, so every chip follows the cards while agents move tasks (D496).
 @MainActor
@@ -42,7 +43,7 @@ final class BoardsModel {
     private(set) var hasAnswer = false
     /// The shown column has an answer, from the server or the cache.
     private(set) var hasColumnAnswer = false
-    /// The Backlog cards picked to move to Ready.
+    /// The Backlog cards and goals picked to move to Ready.
     let promotion = BoardPromotion()
     /// The totals the column pages brought, which the chips show in place of
     /// older list counts.
@@ -139,16 +140,32 @@ final class BoardsModel {
         canPick && promotion.count > 0
     }
 
-    /// Move N to Ready can be tapped: a card is picked, the device is online
-    /// and no promote is on its way.
+    /// Move N to Ready can be tapped: a card or goal is picked, the device
+    /// is online and no promote is on its way.
     var canMove: Bool {
         showsPromoteBar && !isOffline && !promotion.isPromoting
     }
 
     /// The card's check can be tapped: the cards can be picked, no promote
-    /// is on its way, and the card is picked or there is room for another.
+    /// is on its way, the card's goal is not picked, and the card is picked
+    /// or there is room for another.
     func canToggle(_ card: BoardCardContent) -> Bool {
-        canPick && promotion.canToggle(card.id)
+        canPick && promotion.canToggle(card.id, goal: card.parentID)
+    }
+
+    /// The goal's check can be tapped: the cards can be picked, no promote is
+    /// on its way, and the goal is picked or there is room for it once its
+    /// picked cards are let go.
+    func canToggle(_ goal: BoardGoalContent) -> Bool {
+        canPick && promotion.canToggleGoal(goal.id, tasks: grouped.taskIDs(of: goal.id))
+    }
+
+    /// Picks the goal, letting go of its cards picked on their own, or puts
+    /// it back.
+    func toggle(_ goal: BoardGoalContent) {
+        guard canToggle(goal) else { return }
+
+        promotion.toggleGoal(goal.id, tasks: grouped.taskIDs(of: goal.id))
     }
 
     /// The read-only task a card opens, on its board.
@@ -239,32 +256,39 @@ final class BoardsModel {
 
     // MARK: Promoting
 
-    /// Moves the picked cards to Ready, in the column's order (a pick from a
-    /// page no longer shown goes last), then asks for the boards and the
-    /// column again: their counts changed, and a card that someone else moved
-    /// leaves the selection.
+    /// Moves the picked cards and goals to Ready, in the column's order (a
+    /// pick from a page no longer shown goes last), then asks for the boards
+    /// and the column again: their counts changed, and a card or goal that
+    /// someone else moved leaves the selection.
     func promote() async {
         guard canMove, let api, let boardID = selectedBoardID else { return }
 
         let shown = cards.map(\.id)
-        let ids = shown.filter(promotion.isSelected) + promotion.selected.subtracting(shown).sorted()
-        guard await promotion.promote(ids, boardID: boardID, using: api) else { return }
+        let shownGoals = grouped.goalIDs
+        guard await promotion.promote(shown: shown, shownGoals: shownGoals, boardID: boardID, using: api)
+        else { return }
 
         await load()
         await reloadPicked()
     }
 
     /// Asks for the next pages while a pick is not shown, then lets go of the
-    /// picks the whole column no longer holds. A page that fails or is
-    /// overtaken leaves the picks as they are.
+    /// picks the whole column no longer holds: a card no longer in it, or a
+    /// goal with no card left in it. A page that fails or is overtaken leaves
+    /// the picks as they are.
     private func reloadPicked() async {
-        while let page = nextPage, !promotion.selected.isSubset(of: cards.map(\.id)) {
+        while let page = nextPage, !allPicksShown {
             await loadMore()
             guard nextPage != page else { return }
         }
-        guard !columnLoadFailed, !promotion.selected.isSubset(of: cards.map(\.id)) else { return }
+        guard !columnLoadFailed, !allPicksShown else { return }
 
-        promotion.keep(only: Set(cards.map(\.id)))
+        promotion.keep(only: Set(cards.map(\.id)), goals: Set(grouped.goalIDs))
+    }
+
+    /// Every picked card and goal is on the loaded pages.
+    private var allPicksShown: Bool {
+        promotion.selected.isSubset(of: cards.map(\.id)) && promotion.goals.isSubset(of: grouped.goalIDs)
     }
 
     /// Drops everything shown, for a sign-out.
@@ -406,6 +430,7 @@ final class BoardsModel {
         self.cards = cards
         self.goals = goals
         grouped = BoardColumnSections(cards: cards, goals: goals)
+        promotion.absorb(cards)
     }
 
     private func clearColumn() {
@@ -458,7 +483,12 @@ final class BoardsModel {
         // A whole column shows every card left; otherwise only the cards that
         // left the first page are known to be gone, and a pick from a later
         // page stays until that page is asked for again.
-        promotion.drop(page.nextPage == nil ? promotion.selected.subtracting(firstPage) : firstPageIDs.subtracting(firstPage))
+        // A goal is known to be gone only when the whole column shows no card
+        // of it.
+        promotion.drop(
+            page.nextPage == nil ? promotion.selected.subtracting(firstPage) : firstPageIDs.subtracting(firstPage),
+            goals: page.nextPage == nil ? promotion.goals.subtracting(grouped.goalIDs) : []
+        )
         firstPageIDs = firstPage
         nextPage = page.nextPage
         hasColumnAnswer = true

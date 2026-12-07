@@ -60,8 +60,9 @@ the checklist; the stories behind each line are in the reference files below.
 - Read every audit line in this skill as applying to a run with the audits on (`mix ios.test --audits`, the nightly full suite, the pre-TestFlight audit); a plain run skips the audits, and a test that only audits reports skipped (W3012).
 - Before auditing an element you scrolled to, or tapping a point inside a tall one, scroll until the window's frame contains its frame, not just until it is hittable: a 450-point German Settings row was hittable with its switch below the screen (W2801, W2972).
 - Audit a long screen once at the top, scroll to the end, then audit again skipping `.dynamicType` and `.textClipped` (W2796, W2801).
-- Audit the end of a long largest-text screen with its last row in view, not scrolled to the bottom, and check a footer by its label (W2807).
+- Audit the end of a long largest-text screen with its last row in view, not scrolled to the bottom, and check a footer by its label (W2807): the German largest-text Backlog with a promote bar ran out of time at its very end on both tries in two iPad runs, and passed with its last card dragged to the bottom of `auditedPart` and the bar, checked first by its label and frames, just below it (`testTheBarSitsAfterTheCardsAtTheLargestText`, W3034).
 - Drag from 75% to 10% of the height with `withVelocity: .slow, thenHoldForDuration: 0.6`, never a drag with no velocity or `swipeUp()` before an audit (W2796, W2814) `lesson:flick-before-audit`
+- Before auditing a screen that scrolled itself, such as the Boards promote notice's `scrollTo` to the top, bring the list back to its top with `app.scroll(toTopOf:showing:)` (`StubSignIn.swift`): with the navigation bar hidden the column chips sat under the status bar, where no excuse applies, `auditedPart` reached under the status bar too, and the dark audit failed a chip on the iPhone 18 Pro (W3034).
 - Use `XCUIApplication.auditScrolling` for any stepped audit; when a stop runs out of time, move off it, never audit it again (W2814).
 - Re-read the scroll position after each audit in a step loop: an audit that reports cut text scrolls back to show it (W2814).
 

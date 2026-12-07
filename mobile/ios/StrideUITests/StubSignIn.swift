@@ -535,6 +535,37 @@ extension XCUIApplication {
         return part
     }
 
+    /// Drags `scrollView` down in short, slow steps until `first`, its
+    /// topmost element, stops moving, so the scroll view is at its top, and
+    /// says whether it got there within `attempts` drags. A screen that
+    /// scrolled itself can leave its top under the status bar, where no
+    /// audit excuse applies when no navigation bar shows, and the part
+    /// `auditedPart` finds reaches under the status bar then, so
+    /// `scroll(_:intoAuditedPartOf:)` cannot tell (the Boards promote
+    /// notice, W3034). The drags start 40% across and down the scroll
+    /// view's own audited part, inside its column beside an iPad's
+    /// sidebar, and each moves 80 points, so the one that finds the top
+    /// stretches the content too little to pull to refresh.
+    @discardableResult
+    func scroll(toTopOf scrollView: XCUIElement, showing first: XCUIElement, attempts: Int = 8) -> Bool {
+        let part = auditedPart(of: scrollView)
+        let start = coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: part.minX + part.width * 0.4, dy: part.minY + part.height * 0.4))
+        var top = first.exists ? first.frame.minY : nil
+        for _ in 0..<attempts {
+            start.press(
+                forDuration: 0.05,
+                thenDragTo: start.withOffset(CGVector(dx: 0, dy: 80)),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.6
+            )
+            let now = first.exists ? first.frame.minY : nil
+            if let now, now == top { return true }
+            top = now
+        }
+        return false
+    }
+
     /// The labels of every element `query` finds from where the screen is
     /// to its end. A lazy list makes only the rows that fit, so a short
     /// screen, such as the iPhone Duo's outer display, never holds them all

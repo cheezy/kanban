@@ -36,4 +36,17 @@ extension XCTestCase {
             NSPredicate(format: "label == %@ AND NOT (identifier IN %@)", name, ["board-picker", "sidebar-board"])
         ).firstMatch
     }
+
+    /// The column chip called `label`, such as "Backlog".
+    @MainActor
+    func chip(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "board-column", label)).firstMatch
+    }
+
+    /// The card of the task `identifier`, which its label starts with.
+    @MainActor
+    func card(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "board-card", identifier))
+            .firstMatch
+    }
 }
