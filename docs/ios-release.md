@@ -418,15 +418,6 @@ still works.
 
 ## What is not done yet
 
-- No build has yet been recorded here as installed from TestFlight and signed
-  in on a device. Build 2 of 1.0.0 was to be checked on an iPhone and an
-  iPad, and that check was closed on 2026-12-07 with no results written
-  down, so whether sign-in and a push worked on a device is still open:
-  confirm both, then drop this item. Production lists the app in its app
-  site association (`STRIDE_IOS_TEAM_ID` and `STRIDE_IOS_BUNDLE_ID`,
-  [Universal links](universal-links.md)) and has the four `APNS_*` settings
-  ([Push notifications](push-notifications.md)), which sign-in on iOS 17.4
-  and later and pushes to a TestFlight build need.
 - Certificate SA8PCMJ593 and the profiles run 47572616721 made are to be
   revoked and deleted at Apple; that has not been confirmed here.
 - External testers, Apple's beta review and the App Store submission stay
@@ -481,7 +472,14 @@ Record each run here, with its run id, what failed and what was changed.
   call of the person releasing, before the iOS CI gate on that commit had
   finished: the gate's iPad (A16) job passed after the release had ended,
   and its iPhone 17 job was cancelled before its first step on the first
-  attempt, having got no runner, and was run again. Production had been
+  attempt, having got no runner, and passed when it was run again. Production had been
   deployed with the server changes the build reads before the tag was pushed.
+  Build 2 was installed from TestFlight on an iPhone and an iPad, where
+  signing in to production and receiving a push both worked: the first build
+  checked on a device. Production lists the app in its app site association
+  (`STRIDE_IOS_TEAM_ID` and `STRIDE_IOS_BUNDLE_ID`,
+  [Universal links](universal-links.md)) and has the four `APNS_*` settings
+  ([Push notifications](push-notifications.md)), which sign-in on iOS 17.4
+  and later and pushes to a TestFlight build need.
   The tester notes are in
   [What to Test in 1.0.0 beta 2](#what-to-test-in-100-beta-2).
