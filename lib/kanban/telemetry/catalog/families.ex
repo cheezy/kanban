@@ -111,6 +111,13 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "An org-admin archived one of their Organization's workspaces. user_id is the org-admin."},
     {:organization_policy_updated, [:user_id, :organization_id, :old_values, :new_values],
      "An org-admin changed their Organization's security policy. user_id is the org-admin; old_values and new_values hold only the fields that changed (require_two_factor, two_factor_grace_days, audit_retention_days, hide_titles_in_notifications, refuse_code_diffs)."},
+    {:archived_task_retention_changed, [:user_id, :organization_id, :from_period, :to_period],
+     "An org-admin changed how long their Organization keeps archived tasks to a period no shorter than the one in force, which applied at once. user_id is the org-admin; a period is \"site\", \"forever\" or the number of days."},
+    {:archived_task_retention_change_scheduled,
+     [:user_id, :organization_id, :from_period, :to_period, :effective_at, :estimated_count],
+     "An org-admin chose a shorter archived task retention period, which waits 7 days, or replaced a waiting one and restarted the wait. effective_at (ISO 8601, UTC) is when the next nightly run may apply it; estimated_count is about how many archived tasks it would delete then."},
+    {:archived_task_retention_change_cancelled, [:user_id, :organization_id, :to_period],
+     "An org-admin cancelled the waiting archived task retention change, or replaced it with a period no shorter than the one in force. to_period is the cancelled change's period."},
     {:retention_purge,
      [
        :organization_counts,

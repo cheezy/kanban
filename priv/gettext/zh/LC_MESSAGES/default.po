@@ -14699,6 +14699,7 @@ msgid_plural "%{count} audit events will never reach this destination."
 msgstr[0] "%{count} 个审计事件将永远不会到达此目标。"
 
 #: lib/kanban_web/emails/audit_stream_email.ex
+#: lib/kanban_web/emails/legal_hold_email.ex
 #, elixir-autogen, elixir-format
 msgid "A deleted account"
 msgstr "已删除的账户"
@@ -14894,6 +14895,7 @@ msgid "While the gap grows, you are emailed about it at most once every 7 days."
 msgstr "在缺口扩大期间，您最多每 7 天收到一封相关邮件。"
 
 #: lib/kanban_web/emails/audit_stream_email.ex
+#: lib/kanban_web/emails/legal_hold_email.ex
 #, elixir-autogen, elixir-format
 msgid "You are receiving this security notice because you are an org-admin of this Organization. Every org-admin receives it, whatever their notification settings."
 msgstr "您收到这封安全通知，是因为您是此组织的组织管理员。无论通知设置如何，每位组织管理员都会收到。"
@@ -17733,3 +17735,128 @@ msgstr "无法复制。请选中文本并手动复制。"
 #, elixir-autogen, elixir-format
 msgid "$%{amount} USD"
 msgstr "%{amount} 美元"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} cancelled the waiting change, so the period in force stays as it is."
+msgstr "%{actor} 取消了等待中的更改，因此当前生效的期限保持不变。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} replaced the waiting change with a period no shorter than the one in force, so the new period applies at once and nothing waits now."
+msgstr "%{actor} 用不短于当前期限的期限替换了等待中的更改，因此新期限立即生效，不再有等待中的更改。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} replaced the waiting change with another shorter period, and the 7-day wait started again."
+msgstr "%{actor} 用另一个更短的期限替换了等待中的更改，7 天的等待期重新开始计算。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} shortened how long this Organization keeps archived tasks."
+msgstr "%{actor} 缩短了此组织保留已归档任务的时间。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} day"
+msgid_plural "%{count} days"
+msgstr[0] "%{count} 天"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{date} UTC"
+msgstr "%{date} UTC"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Applies after"
+msgstr "生效时间"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks will be kept for a shorter time"
+msgstr "已归档任务的保留时间将缩短"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Cancelled change"
+msgstr "已取消的更改"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Follow the site setting"
+msgstr "遵循站点设置"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Forever"
+msgstr "永久"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "New period"
+msgstr "新期限"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Open security settings"
+msgstr "打开安全设置"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Period in force"
+msgstr "当前期限"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Period in force before"
+msgstr "此前生效的期限"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Replaced change"
+msgstr "被替换的更改"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The first nightly run after that date applies it, and would then delete about %{count} archived task."
+msgid_plural "The first nightly run after that date applies it, and would then delete about %{count} archived tasks."
+msgstr[0] "该日期之后的第一次夜间运行将应用此更改，届时约会删除 %{count} 个已归档任务。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change to how long archived tasks are kept was cancelled"
+msgstr "已取消对已归档任务保留时间的等待中更改"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change to how long archived tasks are kept was replaced"
+msgstr "已替换对已归档任务保留时间的等待中更改"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "This count is an estimate: tasks archived before that date, and legal holds released before it, can add to it."
+msgstr "此数量为估计值：在该日期之前归档的任务，以及在此之前解除的法律保留，都可能使其增加。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Until then, any org-admin can cancel the change on the security page."
+msgstr "在此之前，任何组织管理员都可以在安全页面上取消此更改。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention change cancelled"
+msgstr "已取消已归档任务保留期限更改"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention change scheduled"
+msgstr "已安排已归档任务保留期限更改"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention changed"
+msgstr "已更改已归档任务保留期限"

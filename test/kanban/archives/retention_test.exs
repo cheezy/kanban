@@ -102,4 +102,39 @@ defmodule Kanban.Archives.RetentionTest do
     refute exists?(unrelated)
     refute exists?(archived_dependent_target)
   end
+
+  describe "count_archived_before/2" do
+    test "counts only the given boards' tasks archived before the cutoff", %{
+      board: board,
+      column: column
+    } do
+      column |> task_fixture() |> archive!(31)
+      column |> task_fixture() |> archive!(45)
+      column |> task_fixture() |> archive!(29)
+      task_fixture(column)
+
+      other_board = board_fixture(user_fixture())
+      other_board |> column_fixture() |> task_fixture() |> archive!(60)
+
+      assert Archives.count_archived_before(cutoff(), [board.id]) == 2
+      assert Archives.count_archived_before(cutoff(), [board.id, other_board.id]) == 3
+      assert Archives.count_archived_before(cutoff(), []) == 0
+      assert 46 |> days_ago() |> Archives.count_archived_before([board.id]) == 0
+    end
+
+    test "leaves out kept goals and depended-on tasks", %{board: board, column: column} do
+      goal = column |> task_fixture(%{type: :goal}) |> archive!(60)
+      column |> task_fixture(%{parent_id: goal.id}) |> archive!(5)
+
+      needed = column |> task_fixture() |> archive!(60)
+      column |> task_fixture() |> depends_on!(needed)
+
+      column |> task_fixture() |> archive!(60)
+
+      assert Archives.count_archived_before(cutoff(), [board.id]) == 1
+
+      assert {1, _} = Archives.purge_archived_before(cutoff(), 10)
+      assert Archives.count_archived_before(cutoff(), [board.id]) == 0
+    end
+  end
 end

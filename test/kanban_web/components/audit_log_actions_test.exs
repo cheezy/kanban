@@ -42,6 +42,25 @@ defmodule KanbanWeb.AuditLogActionsTest do
       end)
     end
 
+    test "the three archived task retention actions have translated labels" do
+      labels = %{
+        "archived_task_retention_changed" => "Archived task retention changed",
+        "archived_task_retention_change_scheduled" => "Archived task retention change scheduled",
+        "archived_task_retention_change_cancelled" => "Archived task retention change cancelled"
+      }
+
+      for {action, label} <- labels do
+        assert action in catalog_audit_actions()
+        assert AuditLogActions.action_label(action) == label
+
+        for locale <- ~w(de es fr ja pt zh) do
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            refute AuditLogActions.action_label(action) in [action, label]
+          end)
+        end
+      end
+    end
+
     test "passes an unknown action through unchanged" do
       assert AuditLogActions.action_label("retired_action") == "retired_action"
     end

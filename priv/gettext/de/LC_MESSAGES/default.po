@@ -14781,6 +14781,7 @@ msgstr[0] "%{count} Audit-Ereignis wird dieses Ziel nie erreichen."
 msgstr[1] "%{count} Audit-Ereignisse werden dieses Ziel nie erreichen."
 
 #: lib/kanban_web/emails/audit_stream_email.ex
+#: lib/kanban_web/emails/legal_hold_email.ex
 #, elixir-autogen, elixir-format
 msgid "A deleted account"
 msgstr "Ein gelöschtes Konto"
@@ -14976,6 +14977,7 @@ msgid "While the gap grows, you are emailed about it at most once every 7 days."
 msgstr "Solange die Lücke wächst, erhalten Sie dazu höchstens alle 7 Tage eine E-Mail."
 
 #: lib/kanban_web/emails/audit_stream_email.ex
+#: lib/kanban_web/emails/legal_hold_email.ex
 #, elixir-autogen, elixir-format
 msgid "You are receiving this security notice because you are an org-admin of this Organization. Every org-admin receives it, whatever their notification settings."
 msgstr "Sie erhalten diesen Sicherheitshinweis, weil Sie Org-Admin dieser Organisation sind. Jeder Org-Admin erhält ihn, unabhängig von seinen Benachrichtigungseinstellungen."
@@ -17830,3 +17832,130 @@ msgstr "Kopieren fehlgeschlagen. Markieren Sie den Text und kopieren Sie ihn sel
 #, elixir-autogen, elixir-format
 msgid "$%{amount} USD"
 msgstr "%{amount} USD"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} cancelled the waiting change, so the period in force stays as it is."
+msgstr "%{actor} hat die wartende Änderung abgebrochen, der geltende Zeitraum bleibt also unverändert."
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} replaced the waiting change with a period no shorter than the one in force, so the new period applies at once and nothing waits now."
+msgstr "%{actor} hat die wartende Änderung durch einen Zeitraum ersetzt, der nicht kürzer als der geltende ist. Der neue Zeitraum gilt daher sofort, und es wartet keine Änderung mehr."
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} replaced the waiting change with another shorter period, and the 7-day wait started again."
+msgstr "%{actor} hat die wartende Änderung durch einen anderen kürzeren Zeitraum ersetzt, und die Wartezeit von 7 Tagen hat neu begonnen."
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} shortened how long this Organization keeps archived tasks."
+msgstr "%{actor} hat verkürzt, wie lange diese Organisation archivierte Aufgaben aufbewahrt."
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} day"
+msgid_plural "%{count} days"
+msgstr[0] "%{count} Tag"
+msgstr[1] "%{count} Tage"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{date} UTC"
+msgstr "%{date} UTC"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Applies after"
+msgstr "Gilt nach"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks will be kept for a shorter time"
+msgstr "Archivierte Aufgaben werden kürzer aufbewahrt"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Cancelled change"
+msgstr "Abgebrochene Änderung"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Follow the site setting"
+msgstr "Der Website-Einstellung folgen"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Forever"
+msgstr "Für immer"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "New period"
+msgstr "Neuer Zeitraum"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Open security settings"
+msgstr "Sicherheitseinstellungen öffnen"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Period in force"
+msgstr "Geltender Zeitraum"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Period in force before"
+msgstr "Bisher geltender Zeitraum"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Replaced change"
+msgstr "Ersetzte Änderung"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The first nightly run after that date applies it, and would then delete about %{count} archived task."
+msgid_plural "The first nightly run after that date applies it, and would then delete about %{count} archived tasks."
+msgstr[0] "Der erste nächtliche Lauf nach diesem Datum wendet sie an und würde dann etwa %{count} archivierte Aufgabe löschen."
+msgstr[1] "Der erste nächtliche Lauf nach diesem Datum wendet sie an und würde dann etwa %{count} archivierte Aufgaben löschen."
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change to how long archived tasks are kept was cancelled"
+msgstr "Die wartende Änderung der Aufbewahrungsdauer archivierter Aufgaben wurde abgebrochen"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change to how long archived tasks are kept was replaced"
+msgstr "Die wartende Änderung der Aufbewahrungsdauer archivierter Aufgaben wurde ersetzt"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "This count is an estimate: tasks archived before that date, and legal holds released before it, can add to it."
+msgstr "Diese Zahl ist eine Schätzung: Aufgaben, die vor diesem Datum archiviert werden, und Legal Holds, die vorher aufgehoben werden, können sie erhöhen."
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Until then, any org-admin can cancel the change on the security page."
+msgstr "Bis dahin kann jede Org-Admin-Person die Änderung auf der Sicherheitsseite abbrechen."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention change cancelled"
+msgstr "Änderung der Aufbewahrung archivierter Aufgaben abgebrochen"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention change scheduled"
+msgstr "Änderung der Aufbewahrung archivierter Aufgaben geplant"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Archived task retention changed"
+msgstr "Aufbewahrung archivierter Aufgaben geändert"

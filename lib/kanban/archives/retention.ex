@@ -23,6 +23,11 @@ defmodule Kanban.Archives.Retention do
   removes each task's history, comments, notifications, claim-expiry reports
   and labels with it, and clears `parent_id` and `duplicate_of_id` on any task
   that pointed at it. Running it again with the same cutoff removes nothing.
+
+  `count_archived_before/2` counts what the purge would select on a set of
+  boards, through the same selection, so an Organization's estimate of what a
+  shorter retention period would delete
+  (`Kanban.Organizations.ArchivedTaskRetention`) applies the same rules.
   """
   import Ecto.Query, warn: false
 
@@ -54,15 +59,42 @@ defmodule Kanban.Archives.Retention do
       else: delete_batches(cutoff, batch_size, removed, batches)
   end
 
+  @doc """
+  Counts the archived tasks on `board_ids` that `purge_archived_before/2`
+  would remove with `cutoff`: archived before it, less kept goals and tasks an
+  unarchived task depends on. Returns 0 for no boards.
+  """
+  @spec count_archived_before(DateTime.t(), [pos_integer()]) :: non_neg_integer()
+  def count_archived_before(%DateTime{}, []), do: 0
+
+  def count_archived_before(%DateTime{} = cutoff, board_ids) when is_list(board_ids) do
+    cutoff
+    |> DateTime.truncate(:second)
+    |> selection()
+    |> on_boards(board_ids)
+    |> select([t], count(t.id))
+    |> Repo.one()
+  end
+
   defp eligible_ids(cutoff, batch_size) do
+    from(t in selection(cutoff), order_by: t.id, limit: ^batch_size, select: t.id)
+  end
+
+  # The tasks the purge removes with `cutoff`, shared by the purge and the count.
+  defp selection(cutoff) do
     from(t in Task,
       as: :task,
       where: not is_nil(t.archived_at) and t.archived_at < ^cutoff,
       where: not exists(kept_children(cutoff)),
-      where: not exists(unarchived_dependents()),
-      order_by: t.id,
-      limit: ^batch_size,
-      select: t.id
+      where: not exists(unarchived_dependents())
+    )
+  end
+
+  defp on_boards(query, board_ids) do
+    from(t in query,
+      join: c in Column,
+      on: c.id == t.column_id,
+      where: c.board_id in ^board_ids
     )
   end
 

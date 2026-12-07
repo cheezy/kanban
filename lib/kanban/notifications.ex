@@ -116,6 +116,12 @@ defmodule Kanban.Notifications do
   (`Kanban.Notifications.AuditStreamAlerts`). They are security emails, so
   they bypass `notify/3`: no in-app row, no preference, no plan gate and no
   unsubscribe link.
+
+  ## Retention and legal hold security emails
+
+  `enqueue_legal_hold_email/4` emails every enabled org-admin of an
+  Organization about a change to how long it keeps archived tasks
+  (`Kanban.Notifications.LegalHoldAlerts`), on the same terms.
   """
 
   alias Kanban.Accounts.Scope
@@ -126,6 +132,7 @@ defmodule Kanban.Notifications do
   alias Kanban.Notifications.DigestRecipients
   alias Kanban.Notifications.ExpiredClaims
   alias Kanban.Notifications.Inbox
+  alias Kanban.Notifications.LegalHoldAlerts
   alias Kanban.Notifications.Notification
   alias Kanban.Notifications.Preference
   alias Kanban.Notifications.Preferences
@@ -301,5 +308,17 @@ defmodule Kanban.Notifications do
           :ok | {:error, Ecto.Changeset.t()}
   defdelegate enqueue_audit_stream_email(kind, destination, actor, details \\ %{}),
     to: AuditStreamAlerts,
+    as: :enqueue
+
+  @doc """
+  Enqueues the retention or legal hold security email `kind` about
+  `organization_id` for every enabled org-admin of it; see `LegalHoldAlerts`.
+  Call it inside the transaction that makes the change. `actor` is `nil` when
+  Stride acted.
+  """
+  @spec enqueue_legal_hold_email(atom(), pos_integer(), User.t() | nil, map()) ::
+          :ok | {:error, Ecto.Changeset.t()}
+  defdelegate enqueue_legal_hold_email(kind, organization_id, actor, details),
+    to: LegalHoldAlerts,
     as: :enqueue
 end

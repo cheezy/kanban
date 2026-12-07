@@ -13,6 +13,12 @@ defmodule Kanban.Organizations.SecurityPolicies do
   every call. Each saved change records an `organization_policy_updated` audit
   event with the old and new values of the fields that changed.
 
+  How long the Organization keeps archived tasks is not one of those fields
+  (D12): it has its own functions, `set_archived_task_retention/2`,
+  `cancel_archived_task_retention_change/1` and
+  `preview_archived_task_retention/2`, whose 7-day wait for a shorter period,
+  audit actions and emails live in `Kanban.Organizations.ArchivedTaskRetention`.
+
   ## Two-factor grace deadlines
 
   A member's deadline is the moment their grace started plus
@@ -41,6 +47,7 @@ defmodule Kanban.Organizations.SecurityPolicies do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.Organizations
+  alias Kanban.Organizations.ArchivedTaskRetention
   alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Organizations.SecurityPolicy
@@ -90,6 +97,39 @@ defmodule Kanban.Organizations.SecurityPolicies do
       {:ok, policy}
     end
   end
+
+  @doc """
+  Sets how long the actor's own Organization keeps archived tasks: a choice
+  no shorter than the period in force applies at once, a shorter one waits 7
+  days. See `Kanban.Organizations.ArchivedTaskRetention.set/3`.
+  """
+  @spec set_archived_task_retention(User.t(), map()) ::
+          {:ok, SecurityPolicy.t()} | {:error, :unauthorized} | {:error, Ecto.Changeset.t()}
+  def set_archived_task_retention(%User{} = actor, attrs),
+    do: ArchivedTaskRetention.set(actor, attrs)
+
+  @doc """
+  Cancels the actor's own Organization's waiting archived task retention
+  change. See `Kanban.Organizations.ArchivedTaskRetention.cancel/1`.
+  """
+  @spec cancel_archived_task_retention_change(User.t()) ::
+          {:ok, SecurityPolicy.t()}
+          | {:error, :unauthorized | :no_pending_change}
+          | {:error, Ecto.Changeset.t()}
+  defdelegate cancel_archived_task_retention_change(actor),
+    to: ArchivedTaskRetention,
+    as: :cancel
+
+  @doc """
+  What `set_archived_task_retention/2` would do, without writing. See
+  `Kanban.Organizations.ArchivedTaskRetention.preview/3`.
+  """
+  @spec preview_archived_task_retention(User.t(), map()) ::
+          {:ok, ArchivedTaskRetention.preview()}
+          | {:error, :unauthorized}
+          | {:error, Ecto.Changeset.t()}
+  def preview_archived_task_retention(%User{} = actor, attrs),
+    do: ArchivedTaskRetention.preview(actor, attrs)
 
   defp save_policy(organization_id, actor, attrs) do
     Repo.transact(fn ->
@@ -168,7 +208,10 @@ defmodule Kanban.Organizations.SecurityPolicies do
     :ok
   end
 
-  defp locked_policy(organization_id) do
+  # Shared with Kanban.Organizations.ArchivedTaskRetention.
+  @doc false
+  @spec locked_policy(pos_integer()) :: SecurityPolicy.t()
+  def locked_policy(organization_id) do
     query =
       from(p in SecurityPolicy, where: p.organization_id == ^organization_id, lock: "FOR UPDATE")
 
@@ -194,8 +237,11 @@ defmodule Kanban.Organizations.SecurityPolicies do
 
   # The actor's Organization comes from their own membership, and their
   # org-admin role and enabled account from org_admin?/2, both read from the
-  # database on every call.
-  defp org_admin_organization_id(actor) do
+  # database on every call. Shared with
+  # Kanban.Organizations.ArchivedTaskRetention.
+  @doc false
+  @spec org_admin_organization_id(User.t()) :: {:ok, pos_integer()} | {:error, :unauthorized}
+  def org_admin_organization_id(actor) do
     with %OrganizationMember{role: :org_admin, organization_id: organization_id} <-
            Organizations.get_membership(actor),
          true <- Organizations.org_admin?(actor, organization_id) do

@@ -1087,16 +1087,20 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                "lib/kanban/notifications/announcement_worker.ex",
                "lib/kanban/notifications/audit_stream_email_worker.ex",
                "lib/kanban/notifications/digest_worker.ex",
-               "lib/kanban/notifications/email_worker.ex"
+               "lib/kanban/notifications/email_worker.ex",
+               "lib/kanban/notifications/legal_hold_email_worker.ex"
              ]
 
       assert content =~ "service announcements"
       assert content =~ "audit log streaming emails an organization's admins get"
+      assert content =~ "changes to how long archived tasks are kept"
       assert content =~ "the task notification emails"
       assert content =~ "and the weekly digest"
 
-      audit_worker = File.read!("lib/kanban/notifications/audit_stream_email_worker.ex")
-      assert audit_worker =~ "AnnouncementWorker.locale_for(user)"
+      for worker <- ~w(audit_stream_email_worker legal_hold_email_worker) do
+        assert File.read!("lib/kanban/notifications/#{worker}.ex") =~
+                 "AnnouncementWorker.locale_for(user)"
+      end
 
       for worker <- ~w(email_worker digest_worker) do
         assert File.read!("lib/kanban/notifications/#{worker}.ex") =~
