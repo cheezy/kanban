@@ -115,6 +115,21 @@ public struct FixtureAPI: ClientTransport {
         [Operations.ListMyReviews.id: Data(#"{"data": []}"#.utf8)]
     }
 
+    /// `listMyReviews` with only its first review, the review 4812, for a
+    /// queue whose last review is about to be decided (W3035).
+    public static var reviewQueueOfOne: [String: Data] {
+        get throws {
+            let fixture = try fixture(named: Operations.ListMyReviews.id)
+            guard
+                var body = try JSONSerialization.jsonObject(with: fixture) as? [String: Any],
+                let first = (body["data"] as? [[String: Any]])?.first
+            else { throw CocoaError(.coderReadCorrupt) }
+
+            body["data"] = [first]
+            return [Operations.ListMyReviews.id: try JSONSerialization.data(withJSONObject: body)]
+        }
+    }
+
     /// The size of `largeReview` and `largeReviewOnTablet`, its file rows
     /// summing to its changed lines.
     private static var largeReviewSize: [String: Any] {

@@ -4,9 +4,12 @@ import XCTest
 /// review whose spec sits beside its first file. The stub sign-in answers
 /// every review as a 14-file change the server lets a tablet approve
 /// (`-StrideStubReviewWorkspace large`), or with no review at all
-/// (`-StrideStubReviewWorkspace empty`), and `-StrideStubLargeReview` as a
-/// large change no device may approve. Each test skips on a phone, which
-/// shows the workspace only laid out regular.
+/// (`-StrideStubReviewWorkspace empty`), with one review waiting until it
+/// is decided (`-StrideStubReviewWorkspace last`), and
+/// `-StrideStubLargeReview` as a large change no device may approve. Each
+/// test skips on a phone, which shows the workspace only laid out regular;
+/// an iPad lying down in a compact width (`-StrideStubNarrowLyingDown`)
+/// shows the phone's review screen.
 final class ReviewWorkspaceUITests: XCTestCase {
     /// Lying down, the detail asks for a pick; the first review then shows
     /// its spec beside its first file, audited, and Approve, which the stub's
@@ -137,7 +140,97 @@ final class ReviewWorkspaceUITests: XCTestCase {
         try app.auditAccessibility(ignoringKnownIssues)
     }
 
+    /// Deciding the queue's only review empties the workspace once the
+    /// queue answers empty (W3035): the decided review goes, with its toast
+    /// and Next, and the detail says the queue is empty without the person
+    /// pressing Next. The stub's queue holds one review until it is decided;
+    /// the app asks for the queue again when it comes back to the front, as
+    /// it does after any time away.
+    @MainActor
+    func testDecidingTheLastReviewEmptiesTheWorkspace() throws {
+        try XCTSkipUnless(XCUIApplication().isPad, "only an iPad shows the review workspace beside the queue upright")
+        let app = launchIntoReview(arguments: ["-StrideStubReviewWorkspace", "last"])
+        approveShownReview(app)
+
+        sendToTheBackAndBack(app)
+
+        XCTAssertTrue(app.anyElement("review-workspace-empty").waitForExistence(timeout: 15), "the decided review stayed once the queue was empty")
+        XCTAssertFalse(app.staticTexts["review-title"].exists, "the decided review is still in the detail")
+        XCTAssertFalse(app.buttons["review-next"].firstMatch.exists, "Next shows with nothing left to review")
+        XCTAssertFalse(app.anyElement("review-approved-toast").exists, "the toast stayed after the review went")
+        try app.auditAccessibility(ignoringKnownIssues)
+    }
+
+    /// A file screen over the decided review holds the close until Back
+    /// pops it (W3035). The iPad lies down in a compact width
+    /// (`-StrideStubNarrowLyingDown`) to push the file over the review, as
+    /// a fold leaves it, and stands up beside the queue, which shows the
+    /// queue's empty answer before anything is asserted of the detail.
+    @MainActor
+    func testAFileOverTheDecidedReviewHoldsTheClose() throws {
+        let app = try fileOverTheDecidedReviewWithTheQueueEmpty()
+
+        app.backButton(previous: "Review").tap()
+
+        XCTAssertTrue(app.anyElement("review-workspace-empty").waitForExistence(timeout: 15), "Back to the decided review did not close it")
+        XCTAssertFalse(app.staticTexts["review-title"].exists, "the decided review is still in the detail")
+    }
+
+    /// The phone's review screen keeps its toast and Next once the queue is
+    /// empty: only the workspace beside the queue drops a decided review
+    /// (W3035). The queue's empty answer shows beside the held file first,
+    /// then the iPad lies down in a compact width, the phone's layout, and
+    /// Back shows the review screen; standing up again, the workspace finds
+    /// the review closable and drops it.
+    @MainActor
+    func testTheCompactReviewKeepsItsToastAndNext() throws {
+        let app = try fileOverTheDecidedReviewWithTheQueueEmpty()
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "lying down did not show the compact shell")
+        app.backButton(previous: "Review").tap()
+        XCTAssertTrue(app.anyElement("diff-position").waitForNonExistence(timeout: 10), "Back did not leave the file")
+
+        XCTAssertTrue(app.staticTexts["review-title"].waitForExistence(timeout: 10), "the compact shell dropped the decided review")
+        XCTAssertTrue(app.anyElement("review-approved-toast").exists, "the toast went once the queue was empty")
+        XCTAssertTrue(app.buttons["review-next"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 10), "Next cannot be tapped once the queue was empty")
+
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.anyElement("review-workspace-empty").waitForExistence(timeout: 15), "the workspace kept the decided review")
+    }
+
     // MARK: Helpers
+
+    /// Launches upright on an iPad beside the queue's one review, approves
+    /// it, lies down in a compact width to open its flagged file over it,
+    /// stands up again and brings the app back to the front, then waits
+    /// until the queue beside the detail shows its empty answer. The file
+    /// screen still covers the decided review, which stays. Skips on a
+    /// phone, which never shows the queue beside a pushed file.
+    @MainActor
+    private func fileOverTheDecidedReviewWithTheQueueEmpty() throws -> XCUIApplication {
+        try XCTSkipUnless(XCUIApplication().isPad, "only an iPad shows the queue beside a file over the review")
+        standUpright()
+        let app = launchIntoReview(arguments: ["-StrideStubReviewWorkspace", "last", "-StrideStubNarrowLyingDown"])
+        XCTAssertTrue(app.anyElement("review-workspace-spec").waitForExistence(timeout: 15), "upright, the review did not open in the workspace")
+        approveShownReview(app)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "lying down did not show the compact shell")
+        openFlaggedFile(app)
+
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.tabBars.firstMatch.waitForNonExistence(timeout: 15), "upright did not show the shell beside the queue")
+        XCTAssertTrue(app.buttons["review-open"].firstMatch.waitForExistence(timeout: 15), "the queue beside the detail does not list the review")
+
+        sendToTheBackAndBack(app)
+
+        XCTAssertTrue(app.anyElement("review-empty").waitForExistence(timeout: 15), "the queue did not answer empty")
+        XCTAssertTrue(app.anyElement("diff-position").exists, "the file over the decided review went")
+        XCTAssertFalse(app.anyElement("review-workspace-spec").exists, "the review shows where the file was")
+        XCTAssertFalse(app.anyElement("review-workspace-empty").exists, "the workspace dropped the review under the file")
+        return app
+    }
 
     /// Lying down, the spec beside the queue is narrower than two tiles,
     /// so a file row puts its path on a line of its own under its flag,

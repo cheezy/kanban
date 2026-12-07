@@ -516,7 +516,14 @@ content wider than the column never widens the frame it is measured on. The
 inline Approved and Changes requested toasts cast no shadow
 (`DecisionToast(floats: false)`). An iPad shows a file on its own screen only
 in a compact window, where the Review tab is the phone's. After a decision the decided review
-stays picked with its toast, and **Next** picks the next review in the queue.
+stays picked with its toast while other reviews wait, and **Next** picks the next review in the
+queue. Once the queue is empty too, the workspace drops a review decided on this iPad from the
+Review tab's stack (`AppRouter.closeDecidedReviewIfQueueEmpty()`, watched through
+`closableDecidedReview`) and shows the empty queue's message with no **Next**, so a review that
+arrives later asks to be picked rather than bringing the decided one back. A review decided
+elsewhere (Already decided) stays, as does one with a file screen pushed over it until that
+screen goes. The phone's review screen, and an iPad in a compact window, keep the toast and
+**Next**.
 The design's keyboard shortcuts (J, K, F, A and R) and their hints are not
 built yet.
 
@@ -549,7 +556,9 @@ task waits on the person, and the oldest otherwise. Start a debug build with
 `-StrideStubSignIn allow -StrideStubLargeReview` to have every review answer as
 one no phone may approve. Add `-StrideStubReviewWorkspace large` instead to have every review
 answer as a 14-file change a tablet may approve (`FixtureAPI.largeReviewOnTablet`),
-or `-StrideStubReviewWorkspace empty` for an empty queue (`StubReviewWorkspace`).
+or `-StrideStubReviewWorkspace empty` for an empty queue (`StubReviewWorkspace`), or
+`-StrideStubReviewWorkspace last` for a queue that holds its first review until a decision on it
+is sent and answers empty from then on (`StubLastReviewQueue`).
 Add `-StrideStubSignIn allow -StrideStubPlanRequired` instead to have every
 approval challenge, approval and request for changes answer 403 `plan_required`.
 Follow it with `forbidden` for a 403 that is not `plan_required`, whose body the
@@ -797,7 +806,7 @@ file; its Next test opens the review from the queue. `DiffModelTests` covers the
 paging, cache, 409 and 404, and `DiffUITests` reads its lines with VoiceOver,
 audits it in light and dark and in German at the largest text, and pages with
 Previous file, Next file and a swipe. Add `-StrideStubOpenURL` followed by an address to hand it to the app at launch, as iOS hands over a universal link (`StubOpenURL`). `RouteResolverTests` covers each push event, each web path, the paths that stay in the browser, a decided review, a cleared card, the target a person may not view, archived, gone and unreachable tasks and goals, a board outside the person's boards and the offline fallbacks; `RouteOpeningTests` covers where the router opens each destination, Now's focus, the sheets, a sign-out during the check, the inbox and the notification delegate; and `RouteUITests` opens a review and a mention's comments from a link. `AppRouterTests` covers the screen
-choice, the stacks and the badge, and `ShellUITests` opens every tab in light
+choice, the stacks and the badge, a sign-out after the workspace dropped a decided review, and `ShellUITests` opens every tab in light
 and dark, the two sheets and the German tab names at the largest text size,
 auditing each for accessibility, hides the iPad's sidebar and brings it
 back, on the Agents tab's columns too, and checks the sidebar's board rows
@@ -812,13 +821,22 @@ it, turns the iPad with the goal kept, shows all three columns on an iPad
 already lying down, and keeps an open task across a change of width. `ReviewWorkspaceTests` covers
 the review workspace: the selection and its stack, the spec and the first
 file, a file picked in the spec, a 14-file review a tablet may approve, the
-decided review kept picked, the empty detail and the layout's widths; and
+decided review kept picked while other reviews wait and dropped once the queue is
+empty, a review not decided here left open, a file screen over the review holding the
+close, the empty detail and the layout's widths; and
 `ReviewWorkspaceUITests` approves a large change beside the queue on an iPad
 lying down, audited, turns the iPad to stack the spec and the file, audits the
 workspace in both appearances and in German at the largest text, where the
-buttons follow the spec, shows the empty queue's detail, and shows a large
+buttons follow the spec, shows the empty queue's detail, shows a large
 change no device may approve (`-StrideStubLargeReview`) with the large-change
-notice and the web's Approve. It runs on an iPad only. A debug build started with `-StrideStubNarrowLyingDown` lays the
+notice and the web's Approve, and (`-StrideStubReviewWorkspace last`) shows
+the empty detail without Next once the queue's last review is approved and the
+queue answers empty. With a file screen pushed over that review, which a turn
+into a compact width (`-StrideStubNarrowLyingDown`) and back leaves there, the
+queue beside it shows its empty answer while the file holds the close, and Back
+then closes the review; lying down again, the compact layout, which is the
+phone's, keeps the review with its toast and Next once the queue is known to
+be empty. It runs on an iPad only. A debug build started with `-StrideStubNarrowLyingDown` lays the
 shell out in a compact width while the window is wider than tall
 (`StubNarrowLyingDown`), so that test turns the iPad to move from the sidebar
 to the tab bar and back, as Slide Over or a narrow Stage Manager window does,

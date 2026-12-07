@@ -74,10 +74,36 @@ extension AppRouter {
 
     /// What the workspace beside the queue shows: the review picked, or,
     /// with none picked, the empty queue's message once the queue is empty
-    /// and a prompt to pick one otherwise. A decided review stays picked, so
-    /// its decision shows until the person goes on.
+    /// and a prompt to pick one otherwise. A review decided here stays
+    /// picked, with its decision and Next, until the queue's answer is empty
+    /// and no screen covers it: then the workspace drops it
+    /// (`closeDecidedReviewIfQueueEmpty()`), so the empty queue's message
+    /// shows without Next.
     var reviewDetail: ReviewWorkspaceDetail {
         if let taskID = reviewColumns.selection { return .review(taskID) }
         return reviews.state == .empty ? .empty : .pick
+    }
+
+    /// The review the workspace beside the queue closes: the one picked,
+    /// with no screen pushed over it, once the queue is empty and it was
+    /// decided on this device (approved or changes requested; a review
+    /// decided elsewhere ends in a conflict, which is not a decision here);
+    /// nil otherwise. The workspace watches it, so popping a file screen off
+    /// the review, or a fold into the sidebar, closes it too.
+    var closableDecidedReview: Int? {
+        let columns = reviewColumns
+        guard reviews.state == .empty, let taskID = columns.selection, columns.detailPath.isEmpty,
+              screenModels.keptReview(taskID, on: .review)?.isDecided == true else { return nil }
+        return taskID
+    }
+
+    /// Drops the review `closableDecidedReview` names from the Review tab's
+    /// stack, so the workspace shows the empty queue's message without Next,
+    /// and a review that arrives later asks to be picked rather than bringing
+    /// the decided one back. Only the workspace beside the queue calls it:
+    /// the phone's review screen, on the same stack, keeps its toast and Next.
+    func closeDecidedReviewIfQueueEmpty() {
+        guard let taskID = closableDecidedReview else { return }
+        replaceReview(taskID, with: nil, on: .review)
     }
 }

@@ -463,17 +463,6 @@ struct ReviewModelTests {
         status: Components.Schemas.ReviewState.ReviewStatusPayload.Value1Payload?,
         by name: String?
     ) -> Components.Schemas.ReviewConflict {
-        Components.Schemas.ReviewConflict(
-            error: .init(value1: error),
-            message: "This review has already been decided.",
-            review: .init(
-                taskId: 4812,
-                identifier: "W101",
-                reviewStatus: status.map { .init(value1: $0) },
-                reviewRequestedAt: fetched,
-                reviewedAt: name == nil ? nil : fetched,
-                reviewedBy: name
-            )
-        )
+        DecisionFixtures.conflict(error, status: status, by: name, at: fetched)
     }
 }

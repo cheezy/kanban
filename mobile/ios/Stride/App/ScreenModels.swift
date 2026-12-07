@@ -31,6 +31,12 @@ struct ScreenModels {
         model(for: Key(tab: tab, route: .review(taskID)), in: paths, make: make)
     }
 
+    /// The review screen's model kept for `taskID` on `tab`, or nil when
+    /// none is kept; it never makes one.
+    func keptReview(_ taskID: Int, on tab: AppTab) -> ReviewModel? {
+        models[Key(tab: tab, route: .review(taskID))] as? ReviewModel
+    }
+
     /// The file screen's model for `target` on `tab`, made by `make` the
     /// first time, and kept only while the file is on the tab's stack in
     /// `paths`. It is kept by the file the screen was opened on, though it

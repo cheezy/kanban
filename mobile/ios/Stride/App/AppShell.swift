@@ -159,6 +159,13 @@ struct AppShell: View {
                 destination(for: route, on: .review)
             }
         }
+        // Only the workspace beside the queue closes a review decided here
+        // once the queue is empty; the phone's review screen, on the same
+        // stack, keeps its toast and Next. `initial` closes one a fold into
+        // the sidebar or a return to the Review tab finds already closable.
+        .onChange(of: router.closableDecidedReview, initial: true) {
+            router.closeDecidedReviewIfQueueEmpty()
+        }
     }
 
     private func stack(for tab: AppTab, showsCornerButtons: Bool) -> some View {

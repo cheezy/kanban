@@ -59,6 +59,30 @@ enum DecisionFixtures {
     static func cards(editingItems edit: (inout [[String: Any]]) throws -> Void = { _ in }) async throws -> [NowCard] {
         try await list(data(editingItems: edit)).items.compactMap(NowCard.init)
     }
+
+    /// The 409 a decision on the review 4812 (W101) meets when it changed
+    /// first: `error` says how, `status` is the review's status then, and
+    /// `name`, when someone decided it, says who, at `date`.
+    nonisolated static func conflict(
+        _ error: Components.Schemas.ReviewConflict._ErrorPayload.Value1Payload,
+        status: Components.Schemas.ReviewState.ReviewStatusPayload.Value1Payload?,
+        by name: String?,
+        at date: Date = Date(timeIntervalSince1970: 1_795_000_000),
+        message: String = "This review has already been decided."
+    ) -> Components.Schemas.ReviewConflict {
+        Components.Schemas.ReviewConflict(
+            error: .init(value1: error),
+            message: message,
+            review: .init(
+                taskId: 4812,
+                identifier: "W101",
+                reviewStatus: status.map { .init(value1: $0) },
+                reviewRequestedAt: date,
+                reviewedAt: name == nil ? nil : date,
+                reviewedBy: name
+            )
+        )
+    }
 }
 
 /// Live updates a test sends by hand.

@@ -360,6 +360,38 @@ struct AppRouterTests {
         #expect(router.paths[.review].isEmpty)
     }
 
+    /// The close already left the stack and the kept models empty, so they
+    /// are preconditions; the sign-out is what forgets the empty queue, and
+    /// the workspace then asks for a pick rather than showing either the
+    /// decided review or an empty queue from the last sign-in.
+    @Test("a sign-out after the workspace closed a decided review leaves no review")
+    func signOutAfterTheDecidedReviewClosed() async throws {
+        let queue = try ReviewQueueSwitch(holding: [4812])
+        let api = FixtureAPI(answering: { id in queue.answer(id) })
+        let router = AppRouter(api: api.client, approvals: StubApprovalSigning.match)
+        await router.reviews.load()
+        router.select(.review)
+        router.selectReview(4812)
+        let review = router.reviewModel(for: 4812, on: .review)
+        await review.load()
+        await review.approve(web: StubWebAuthenticator(outcome: .allow))
+        try #require(review.isDecided)
+        try queue.empty()
+        await router.reviews.load()
+        router.closeDecidedReviewIfQueueEmpty()
+        try #require(router.reviewDetail == .empty)
+        try #require(router.paths.isEmpty)
+        try #require(router.screenModels.count == 0)
+
+        router.follow(.signIn)
+
+        #expect(router.reviews.state == .loading)
+        #expect(router.reviewDetail == .pick)
+        #expect(router.paths.isEmpty)
+        #expect(router.closableDecidedReview == nil)
+        #expect(router.screenModels.count == 0)
+    }
+
     @Test("the corner buttons open New task and Settings")
     func cornerButtons() {
         let router = AppRouter(api: nil)

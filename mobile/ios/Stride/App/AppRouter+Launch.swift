@@ -5,9 +5,10 @@ extension AppRouter {
     /// The app's one client, or the fixtures in a debug build that signs in
     /// through the stub, which has no server to ask and keeps nothing in the
     /// cache, with boards across two workspaces, Personal and a shared one
-    /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone when asked
-    /// (`StubLargeReview`), or one a tablet may approve, or no review at all
-    /// (`StubReviewWorkspace`), a task to open once signed in (`StubOpenTask`),
+    /// (`FixtureAPI.boardsAcrossWorkspaces`), a review too large for a phone
+    /// when asked (`StubLargeReview`), or one a tablet may approve, no review
+    /// at all, or one until it is decided (`StubReviewWorkspace`,
+    /// `StubLastReviewQueue`), a task to open once signed in (`StubOpenTask`),
     /// an empty column, a board that goes or a goal whose tasks a promote
     /// moves (`StubBoards`), a target to open
     /// in each of its states (`StubTarget`), a Targets list with a target
@@ -55,17 +56,21 @@ extension AppRouter {
             let settingsAnswer = StubSettings.pathAnswer(arguments: arguments)
             let planAnswer = StubPlanRequired.pathAnswer(arguments: arguments)
             let settings = (try? FixtureAPI.notificationSettings()).map(SettingsFixtureServer.init)
+            let lastReview = StubReviewWorkspace.lastReviewQueue(arguments: arguments)
             let fixtures = FixtureAPI(
                 replacing: replacements,
                 statuses: task?.statuses ?? [:],
                 unreachable: StubSettings.unreachable(arguments: arguments),
-                answering: { id in settings?.answer(id) },
+                answering: { id in settings?.answer(id) ?? lastReview?.answer(id) },
                 answeringPath: { id, path in
                     boardsAnswer(id, path) ?? captureAnswer(id, path) ?? targetAnswer(id, path) ?? goalAnswer(id, path)
                         ?? goalsAnswer(id, path) ?? notifyAnswer(id, path) ?? settingsAnswer(id, path)
                         ?? planAnswer(id, path)
                 },
-                onRequest: { id, _, body in settings?.receive(id, body: body) },
+                onRequest: { id, _, body in
+                    settings?.receive(id, body: body)
+                    lastReview?.receive(id)
+                },
                 hold: StubHoldDecision.hold(arguments: arguments)
             )
             let notify = StubNotify(arguments: arguments)

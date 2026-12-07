@@ -245,6 +245,30 @@ extension XCTestCase {
         row.tap()
     }
 
+    /// Approves the review on screen, which the stub's Face ID answers, and
+    /// waits for its Approved toast.
+    @MainActor
+    func approveShownReview(_ app: XCUIApplication) {
+        let approve = app.buttons["review-approve"].firstMatch
+        XCTAssertTrue(approve.waitForExistence(timeout: 10), "no Approve button")
+        approve.tap()
+        XCTAssertTrue(app.anyElement("review-approved-toast").waitForExistence(timeout: 10), "no Approved toast")
+    }
+
+    /// Sends the app behind the Home Screen and brings it back to the front,
+    /// which makes it ask for its lists again (`AppRouter.refresh()`). It
+    /// waits for the Home Screen to come to the front before it activates
+    /// the app, rather than for the app to leave, then waits for the app to
+    /// come back to the front.
+    @MainActor
+    func sendToTheBackAndBack(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(home.wait(for: .runningForeground, timeout: 30), "the Home Screen did not come to the front")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come back to the front")
+    }
+
     /// Opens the shown review's flagged file on the file screen, which a
     /// compact window pushes over the review.
     @MainActor

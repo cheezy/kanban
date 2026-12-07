@@ -208,6 +208,7 @@ extension AuditedScreen {
         StubAudit(state: "-StrideStubPlanRequired gone", test: AuditedTest("ReviewUITests", "testAReviewThatLeftTheQueueShowsItGone")),
         StubAudit(state: "-StrideStubReviewWorkspace large", test: AuditedTest("ReviewWorkspaceUITests", "testAuditsTheWorkspaceInBothAppearances")),
         StubAudit(state: "-StrideStubReviewWorkspace empty", test: AuditedTest("ReviewWorkspaceUITests", "testAnEmptyQueueShowsTheEmptyDetail")),
+        StubAudit(state: "-StrideStubReviewWorkspace last", test: AuditedTest("ReviewWorkspaceUITests", "testDecidingTheLastReviewEmptiesTheWorkspace")),
         StubAudit(state: "-StrideStubSettings fail", test: AuditedTest("SettingsUITests", "testTheStatesTheFixturesNeverReach")),
         StubAudit(state: "-StrideStubSettings offline", test: AuditedTest("SettingsUITests", "testTheStatesTheFixturesNeverReach")),
         StubAudit(state: "-StrideStubSettings cached", test: AuditedTest("SettingsUITests", "testOfflineSettingsShowButCannotChange")),

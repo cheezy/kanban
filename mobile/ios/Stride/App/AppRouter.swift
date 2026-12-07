@@ -141,11 +141,19 @@ final class AppRouter {
         let start = ids.firstIndex(of: taskID).map { $0 + 1 } ?? 0
         let next = (ids[start...] + ids[..<start]).first { $0 != taskID }
 
+        replaceReview(taskID, with: next, on: tab)
+        Task { await reviews.load() }
+    }
+
+    /// Puts the review `next`, or nothing, in place of the review `taskID`
+    /// when that is the top of `tab`'s stack, in one change of the stack,
+    /// which drops the models kept for the review it takes away; when
+    /// another route is on top, `next` is pushed over it and nothing goes.
+    func replaceReview(_ taskID: Int, with next: Int?, on tab: AppTab) {
         var path = paths[tab]
         if path.last == .review(taskID) { path.removeLast() }
         if let next { path.append(.review(next)) }
         paths[tab] = path
-        Task { await reviews.load() }
     }
 
     /// The iPad review workspace's model for `taskID`: the review screen's

@@ -89,20 +89,13 @@ extension ScreenCase {
     private static func conflict(
         _ error: Components.Schemas.ReviewConflict._ErrorPayload.Value1Payload
     ) -> Components.Schemas.ReviewConflict {
-        let changed = Date(timeIntervalSince1970: 1_795_000_000)
         let decided = error == .alreadyDecided
 
-        return Components.Schemas.ReviewConflict(
-            error: .init(value1: error),
-            message: "This review has changed.",
-            review: .init(
-                taskId: 4812,
-                identifier: "W101",
-                reviewStatus: decided ? .init(value1: .approved) : nil,
-                reviewRequestedAt: changed,
-                reviewedAt: decided ? changed : nil,
-                reviewedBy: decided ? "Sam Rivera" : nil
-            )
+        return DecisionFixtures.conflict(
+            error,
+            status: decided ? .approved : nil,
+            by: decided ? "Sam Rivera" : nil,
+            message: "This review has changed."
         )
     }
 

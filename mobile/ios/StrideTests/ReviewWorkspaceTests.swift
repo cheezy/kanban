@@ -173,8 +173,8 @@ struct ReviewWorkspaceTests {
     }
 
     /// The edge case "A decided review selected": after the approval the
-    /// review stays in the detail, with its toast and Next, until the person
-    /// goes on.
+    /// review stays in the detail, with its toast and Next, while other
+    /// reviews wait, until the person presses Next.
     @Test("a decided review stays selected until Next")
     func decidedReviewStaysSelected() async throws {
         let router = Self.router()
@@ -184,9 +184,187 @@ struct ReviewWorkspaceTests {
         await model.review.approve(web: StubWebAuthenticator(outcome: .allow))
         try #require(model.review.isDecided)
 
+        // Other reviews wait, so the workspace keeps the decided review.
+        #expect(router.closableDecidedReview == nil)
+        router.closeDecidedReviewIfQueueEmpty()
         #expect(router.reviewDetail == .review(4812))
         router.openNextReview(after: 4812, on: .review)
         #expect(router.reviewDetail == .review(4818))
+    }
+
+    // MARK: - The last review decided (W3035)
+
+    /// A router whose queue answers with what `queue` holds.
+    private static func router(queue: ReviewQueueSwitch) -> AppRouter {
+        router(FixtureAPI(answering: { id in queue.answer(id) }))
+    }
+
+    /// The review 4812, the queue's only one, loaded in the workspace.
+    private static func onlyReview(
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws -> (AppRouter, ReviewQueueSwitch, ReviewWorkspaceModel) {
+        let queue = try ReviewQueueSwitch(holding: [4812], sourceLocation: sourceLocation)
+        let router = Self.router(queue: queue)
+        await router.reviews.load()
+        try #require(router.reviews.rows.compactMap(\.taskID) == [4812], sourceLocation: sourceLocation)
+        let model = try await Self.loaded(on: router, sourceLocation: sourceLocation)
+        return (router, queue, model)
+    }
+
+    /// The edge case "Shadow Decision": the queue's empty answer can come
+    /// before or after the decision's own, and the workspace closes the
+    /// review once both are in.
+    @Test("approving the only review, then an empty queue, shows the empty detail", arguments: [false, true])
+    func approvingTheLastReviewEmptiesTheWorkspace(queueEmptiesFirst: Bool) async throws {
+        let (router, queue, model) = try await Self.onlyReview()
+
+        if queueEmptiesFirst {
+            try queue.empty()
+            await router.reviews.load()
+            #expect(router.closableDecidedReview == nil, "a review not yet decided was closable")
+        }
+        await model.review.approve(web: StubWebAuthenticator(outcome: .allow))
+        try #require(model.review.isDecided)
+        if !queueEmptiesFirst {
+            #expect(router.closableDecidedReview == nil, "the decided review was closable while the queue still held it")
+            try queue.empty()
+            await router.reviews.load()
+        }
+        try #require(router.reviews.state == .empty)
+        #expect(router.closableDecidedReview == 4812)
+
+        router.closeDecidedReviewIfQueueEmpty()
+
+        #expect(router.paths[.review].contains(.review(4812)) == false)
+        #expect(router.paths[.review].isEmpty)
+        #expect(router.reviewDetail == .empty)
+        #expect(router.closableDecidedReview == nil)
+        #expect(router.screenModels.count == 0)
+    }
+
+    @Test("requesting changes on the only review, then an empty queue, shows the empty detail")
+    func requestingChangesOnTheLastReviewEmptiesTheWorkspace() async throws {
+        let (router, queue, model) = try await Self.onlyReview()
+
+        model.review.openRequestChanges()
+        let sheet = try #require(model.review.changesSheet)
+        sheet.text = "Move the member count query into Organizations."
+        await sheet.send()
+        try #require(model.review.changesRequested)
+        try queue.empty()
+        await router.reviews.load()
+        try #require(router.reviews.state == .empty)
+
+        router.closeDecidedReviewIfQueueEmpty()
+
+        #expect(router.paths[.review].isEmpty)
+        #expect(router.reviewDetail == .empty)
+    }
+
+    /// How the review 4812 is left before the queue empties: its kept model
+    /// never loaded, or decided elsewhere (a 409 conflict), neither a
+    /// decision made here.
+    enum Undecided: CaseIterable {
+        case loading
+        case conflict
+    }
+
+    /// The edge case "Who Else Is Watching": a review decided on the web
+    /// leaves the queue but keeps its conflict notice here.
+    @Test("an empty queue does not close a review not decided here", arguments: Undecided.allCases)
+    func emptyQueueKeepsAnUndecidedReview(_ undecided: Undecided) async throws {
+        let queue = try ReviewQueueSwitch(holding: [4812])
+        let router = Self.router(queue: queue)
+        router.select(.review)
+        router.selectReview(4812)
+        let model = router.reviewWorkspaceModel(for: 4812)
+        if undecided == .conflict {
+            await model.load()
+            model.review.show(DecisionFixtures.conflict(.alreadyDecided, status: .approved, by: "Sam Rivera"))
+            try #require(model.review.conflict != nil)
+        }
+        try #require(model.review.isDecided == false)
+        try queue.empty()
+        await router.reviews.load()
+        try #require(router.reviews.state == .empty)
+
+        #expect(router.closableDecidedReview == nil)
+        router.closeDecidedReviewIfQueueEmpty()
+
+        #expect(router.paths[.review] == [.review(4812)])
+        #expect(router.reviewDetail == .review(4812))
+    }
+
+    /// The edge case "Pull the Rug": a review that arrives in the queue's
+    /// next answer after the close asks to be picked, not the decided one.
+    @Test("a review arriving after the close asks for a pick")
+    func newReviewAfterTheCloseAsksForAPick() async throws {
+        let (router, queue, model) = try await Self.onlyReview()
+        await model.review.approve(web: StubWebAuthenticator(outcome: .allow))
+        try #require(model.review.isDecided)
+        try queue.empty()
+        await router.reviews.load()
+        router.closeDecidedReviewIfQueueEmpty()
+        try #require(router.reviewDetail == .empty)
+
+        try queue.hold([4818])
+        await router.reviews.load()
+
+        #expect(router.reviews.state == .rows)
+        #expect(router.reviewColumns.selection == nil)
+        #expect(router.reviewDetail == .pick)
+    }
+
+    @Test("a file screen over the decided review holds the close until it is popped")
+    func fileOverTheReviewHoldsTheClose() async throws {
+        let (router, queue, model) = try await Self.onlyReview()
+        await model.review.approve(web: StubWebAuthenticator(outcome: .allow))
+        try #require(model.review.isDecided)
+        let file = AppRoute.reviewFile(ReviewFileTarget(taskID: 4812, index: 0, filesVersion: "v1", files: []))
+        router.push(file, on: .review)
+        try queue.empty()
+        await router.reviews.load()
+        try #require(router.reviews.state == .empty)
+
+        #expect(router.closableDecidedReview == nil)
+        router.closeDecidedReviewIfQueueEmpty()
+        #expect(router.paths[.review] == [.review(4812), file])
+        #expect(router.reviewDetail == .review(4812))
+
+        // The write the detail column's Back makes.
+        router.reviewColumns.detailPath = []
+        #expect(router.closableDecidedReview == 4812)
+        router.closeDecidedReviewIfQueueEmpty()
+
+        #expect(router.paths[.review].isEmpty)
+        #expect(router.reviewDetail == .empty)
+    }
+
+    /// The edge case "Offline after the decision": the queue keeps its last
+    /// answer, so nothing closes until it says it is empty.
+    @Test("an offline queue keeps the decided review")
+    func offlineQueueKeepsTheDecidedReview() async throws {
+        let offline = OSAllocatedUnfairLock(initialState: false)
+        let queue = try ReviewQueueSwitch(holding: [4812])
+        let router = Self.router(
+            FixtureAPI(
+                isOffline: { offline.withLock { $0 } },
+                answering: { id in queue.answer(id) }
+            )
+        )
+        await router.reviews.load()
+        let model = try await Self.loaded(on: router)
+        await model.review.approve(web: StubWebAuthenticator(outcome: .allow))
+        try #require(model.review.isDecided)
+
+        offline.withLock { $0 = true }
+        try queue.empty()
+        await router.reviews.load()
+
+        #expect(router.reviews.state == .rows)
+        #expect(router.closableDecidedReview == nil)
+        router.closeDecidedReviewIfQueueEmpty()
+        #expect(router.reviewDetail == .review(4812))
     }
 
     @Test("a review picked replaces what was open")
@@ -618,6 +796,7 @@ struct ReviewWorkspaceTests {
     @Test("the workspace stub reads its state", arguments: [
         (["-StrideStubReviewWorkspace", "large"], StubReviewWorkspace.large as StubReviewWorkspace?),
         (["-StrideStubReviewWorkspace", "empty"], .empty),
+        (["-StrideStubReviewWorkspace", "last"], .last),
         (["-StrideStubReviewWorkspace", "other"], nil),
         (["-StrideStubReviewWorkspace"], nil),
         ([String](), nil),
@@ -633,5 +812,34 @@ struct ReviewWorkspaceTests {
 
         #expect(model.review.content?.files.count == 14)
         #expect(model.review.approvableHere)
+    }
+
+    @Test("the last stub's queue holds one review until a decision on it", arguments: [
+        Operations.ApproveMyReview.id,
+        Operations.RequestMyReviewChanges.id,
+    ])
+    func lastStub(decision: String) throws {
+        #expect(StubReviewWorkspace.lastReviewQueue(arguments: ["-StrideStubReviewWorkspace", "large"]) == nil)
+        let queue = try #require(StubReviewWorkspace.lastReviewQueue(arguments: ["-StrideStubReviewWorkspace", "last"]))
+        #expect(queue.answer(Operations.GetMyReview.id) == nil)
+        #expect(try Self.queued(in: queue) == [4812])
+
+        queue.receive(Operations.GetMyReview.id)
+        queue.receive(Operations.CreateMyReviewApprovalChallenge.id)
+        #expect(try Self.queued(in: queue) == [4812])
+
+        queue.receive(decision)
+        #expect(try Self.queued(in: queue).isEmpty)
+    }
+
+    /// The task ids of the reviews `queue` answers the queue with.
+    private static func queued(
+        in queue: StubLastReviewQueue,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> [Int] {
+        let body = try #require(queue.answer(Operations.ListMyReviews.id), sourceLocation: sourceLocation)
+        let root = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any], sourceLocation: sourceLocation)
+        let reviews = try #require(root["data"] as? [[String: Any]], sourceLocation: sourceLocation)
+        return reviews.compactMap { $0["task_id"] as? Int }
     }
 }
