@@ -24,6 +24,9 @@ final class BoardsModel {
     private(set) var selectedBoardID: Int?
     private(set) var column: BoardColumn = .backlog
     private(set) var cards: [BoardCardContent] = []
+    /// The pages' goals, and the cards set under them, both set by `setColumn` (W3033).
+    private var goals: [BoardGoalContent] = []
+    private(set) var grouped = BoardColumnSections(cards: [], goals: [])
     /// The column's next page, or nil on its last.
     private(set) var nextPage: Int?
     private(set) var isLoadingMore = false
@@ -219,7 +222,8 @@ final class BoardsModel {
         else { return }
 
         let shown = Set(cards.map(\.id))
-        cards += more.tasks.map(BoardCardContent.init).filter { !shown.contains($0.id) }
+        let added = more.tasks.map(BoardCardContent.init).filter { !shown.contains($0.id) }
+        setColumn(cards: cards + added, goals: goals + more.goals.map(BoardGoalContent.init))
         nextPage = more.nextPage
     }
 
@@ -396,9 +400,17 @@ final class BoardsModel {
         if await listShown, listMoves != moves, columnRequests == columnsAskedAtMove { await loadColumn() }
     }
 
+    /// Replaces the column's cards and goals together and groups them once,
+    /// so no grouping pairs one column's cards with another's goals (W3033).
+    private func setColumn(cards: [BoardCardContent], goals: [BoardGoalContent]) {
+        self.cards = cards
+        self.goals = goals
+        grouped = BoardColumnSections(cards: cards, goals: goals)
+    }
+
     private func clearColumn() {
         promotion.reset()
-        cards = []
+        setColumn(cards: [], goals: [])
         nextPage = nil
         firstPageIDs = []
         hasColumnAnswer = false
@@ -441,7 +453,7 @@ final class BoardsModel {
     private func showColumn(_ page: Page, request: Int, fetchedAt: Date, fresh: Bool) {
         shownColumnRequest = request
         columnLoadFailed = !fresh
-        cards = page.tasks.map(BoardCardContent.init)
+        setColumn(cards: page.tasks.map(BoardCardContent.init), goals: page.goals.map(BoardGoalContent.init))
         let firstPage = Set(cards.map(\.id))
         // A whole column shows every card left; otherwise only the cards that
         // left the first page are known to be gone, and a pick from a later

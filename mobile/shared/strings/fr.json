@@ -201,6 +201,7 @@
     "boards_column_review": "Révision",
     "boards_done_read_only": "Terminé est en lecture seule.",
     "boards_empty": "Aucun tableau pour le moment. Les tableaux partagés avec vous sur le web s’affichent ici.",
+    "boards_goal_card": "Objectif {identifier}, {title}, {progress}",
     "boards_group_personal": "Personnel",
     "boards_group_shared": "Partagés avec vous",
     "boards_loading": "Chargement des tableaux",

@@ -159,6 +159,7 @@
     "boards_column_review": "レビュー",
     "boards_done_read_only": "完了は閲覧のみです。",
     "boards_empty": "ボードがまだありません。Web で共有されたボードがここに表示されます。",
+    "boards_goal_card": "ゴール {identifier}、{title}、{progress}",
     "boards_group_personal": "個人",
     "boards_group_shared": "共有されたボード",
     "boards_loading": "ボードを読み込んでいます",

@@ -201,6 +201,7 @@
     "boards_column_review": "Revisão",
     "boards_done_read_only": "Concluído é somente leitura.",
     "boards_empty": "Ainda não há quadros. Os quadros compartilhados com você na web aparecem aqui.",
+    "boards_goal_card": "Meta {identifier}, {title}, {progress}",
     "boards_group_personal": "Pessoal",
     "boards_group_shared": "Compartilhados com você",
     "boards_loading": "Carregando quadros",

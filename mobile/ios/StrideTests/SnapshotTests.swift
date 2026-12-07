@@ -1091,6 +1091,69 @@ struct SnapshotTests {
         #expect(hyphenated.isEmpty == false, "no line ends in a hyphen: \(lines)")
     }
 
+    @Test("a Boards goal card breaks a long German title with a hyphen at the largest text")
+    func goalCardTitleHyphenatesInGerman() throws {
+        // A goal's title is server text in Geist, which SwiftUI never
+        // hyphenates by itself: without `HyphenatingText` a word wider than
+        // the card breaks mid-word with no hyphen (W3033).
+        let goal = BoardGoalContent(
+            id: 4790, identifier: "G88", title: "Benachrichtigungseinstellungsverwaltung", done: 2, total: 7
+        )
+        let card = BoardGoalCard(goal: goal)
+            .frame(width: 300, alignment: .leading)
+            .environment(\.locale, Locale(identifier: "de"))
+        let drawing = try Self.reviewPart(card, textSize: .accessibilityExtraExtraExtraLarge)
+        // The card's violet ink, darker than halfway to its violet border;
+        // its soft fill and the window behind are lighter still.
+        let sum = { (rgb: [UInt8]) in rgb.reduce(0) { $0 + Int($1) } }
+        let ink = sum(Self.rgb(of: .strideVioletInk, in: .light))
+        let border = sum(Self.rgb(of: .strideViolet, in: .light))
+        let isVioletInk = { (pixel: [UInt8]) in sum(pixel) < (ink + border) / 2 }
+        let lines = Self.bands(drawing.rows(where: isVioletInk))
+
+        // "ZIEL G88" and "2/7" stack above the title's lines in the same
+        // ink, so only the title's lines, after those two, are read.
+        #expect(lines.count >= 4, "lines \(lines)")
+        let titleLines = lines.dropFirst(2).dropLast()
+        let hyphenated = try titleLines.filter { try Self.endsInAHyphen(drawing, line: $0, where: isVioletInk) }
+        #expect(hyphenated.isEmpty == false, "no line ends in a hyphen: \(lines)")
+    }
+
+    @Test("a Boards goal card's done of total sits at the far end, and stacks at the accessibility sizes")
+    func goalCardTopRowStacks() throws {
+        let row = BoardGoalCardTopRow(identifier: "G88", fraction: "2/7")
+            .environment(\.locale, Locale(identifier: "en"))
+        let normal = try Self.reviewPart(row, textSize: .large)
+        let largest = try Self.reviewPart(row, textSize: .accessibilityExtraExtraExtraLarge)
+        let sum = { (rgb: [UInt8]) in rgb.reduce(0) { $0 + Int($1) } }
+        let ink = sum(Self.rgb(of: .strideVioletInk, in: .light))
+        let isVioletInk = { (pixel: [UInt8]) in sum(pixel) < (ink + 765) / 2 }
+
+        // Upper case and digits leave no gap inside a line, so lines split
+        // at any gap of more than three blank rows. Beside each other,
+        // "GOAL G88" and "2/7" make one band of ink that reaches the row's
+        // trailing edge (390 less the 16-point padding).
+        let normalLines = Self.bands(normal.rows(where: isVioletInk), joiningGapsUpTo: 3)
+        #expect(normalLines.count == 1, "lines \(normalLines)")
+        let line = try #require(normalLines.first)
+        let normalColumns = normal.columns(where: isVioletInk, in: line)
+        let start = try #require(normalColumns.first)
+        let end = try #require(normalColumns.last)
+        #expect(start < 30, "the label starts at \(start)")
+        #expect(end > 360, "the done of total ends at \(end)")
+
+        // Stacked, "2/7" is a second band at the leading edge, far short of
+        // the trailing one, so neither is cut.
+        let largestLines = Self.bands(largest.rows(where: isVioletInk), joiningGapsUpTo: 3)
+        #expect(largestLines.count == 2, "lines \(largestLines)")
+        let fraction = try #require(largestLines.dropFirst().first)
+        let fractionColumns = largest.columns(where: isVioletInk, in: fraction)
+        let fractionStart = try #require(fractionColumns.first)
+        let fractionEnd = try #require(fractionColumns.last)
+        #expect(fractionStart < 30, "the done of total starts at \(fractionStart)")
+        #expect(fractionEnd < 250, "the done of total ends at \(fractionEnd)")
+    }
+
     /// Whether `line` of the drawing ends in a hyphen: one short bar near
     /// the middle of the line's height, where a letter's last column runs
     /// taller (a stem), sits at the top (a T's bar) or holds three bars (an

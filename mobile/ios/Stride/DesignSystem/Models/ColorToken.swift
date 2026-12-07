@@ -31,6 +31,7 @@ enum ColorToken: String, CaseIterable, Sendable {
     case priLow = "pri-low"
     case strideOrangeInk = "stride-orange-ink"
     case strideOrangeSoft = "stride-orange-soft"
+    case strideViolet = "stride-violet"
     case strideVioletInk = "stride-violet-ink"
     case strideVioletSoft = "stride-violet-soft"
     case labelBlue = "label-blue"
@@ -82,6 +83,7 @@ enum ColorToken: String, CaseIterable, Sendable {
         case .priLow: .priLow
         case .strideOrangeInk: .strideOrangeInk
         case .strideOrangeSoft: .strideOrangeSoft
+        case .strideViolet: .strideViolet
         case .strideVioletInk: .strideVioletInk
         case .strideVioletSoft: .strideVioletSoft
         case .labelBlue: .labelBlue

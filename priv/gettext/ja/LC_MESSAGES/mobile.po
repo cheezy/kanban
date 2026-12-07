@@ -2458,3 +2458,9 @@ msgstr "前のレビュー"
 msgctxt "settings_time_zone_search_prompt"
 msgid "Search"
 msgstr "検索"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_goal_card"
+msgid "Goal %{identifier}, %{title}, %{progress}"
+msgstr "ゴール %{identifier}、%{title}、%{progress}"

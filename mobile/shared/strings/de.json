@@ -201,6 +201,7 @@
     "boards_column_review": "Überprüfung",
     "boards_done_read_only": "Fertig ist schreibgeschützt.",
     "boards_empty": "Noch keine Boards. Boards, die im Web mit Ihnen geteilt werden, erscheinen hier.",
+    "boards_goal_card": "Ziel {identifier}, {title}, {progress}",
     "boards_group_personal": "Persönlich",
     "boards_group_shared": "Mit Ihnen geteilt",
     "boards_loading": "Boards werden geladen",

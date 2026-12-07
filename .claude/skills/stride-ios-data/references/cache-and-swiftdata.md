@@ -164,3 +164,15 @@ path that removes a review's rows must call it too. `forgetLeavesNoBytes`
 puts a marker in a review file's path (no slash, which `JSONEncoder` escapes)
 and checks neither file holds it after the forget.
 
+
+## A required field and the copies cached before it (W3033)
+
+W3031 added `goals` to the Boards column page and marked it required in the
+contract, and W3033 showed each goal's card from it. A column page the app
+cached before that update has no `goals`, so the generated decoder refuses it,
+and `BoardsModel` reads the cache with `try? cache.cached(...)`: the old copy
+reads as nothing saved. Online the column fetches at once and stores the new
+shape; offline, until the first fetch after the update, that column shows
+Nothing saved rather than old cards without their goal cards. The task took
+that, since a goal card cannot be drawn without the goal; a field an old copy
+must still show without belongs in the contract as optional instead.

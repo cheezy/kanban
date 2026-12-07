@@ -201,6 +201,7 @@
     "boards_column_review": "Review",
     "boards_done_read_only": "Done is read-only.",
     "boards_empty": "No boards yet. Boards shared with you on the web show here.",
+    "boards_goal_card": "Goal {identifier}, {title}, {progress}",
     "boards_group_personal": "Personal",
     "boards_group_shared": "Shared with you",
     "boards_loading": "Loading boards",

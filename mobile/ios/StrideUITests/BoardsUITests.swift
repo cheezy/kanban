@@ -46,6 +46,44 @@ final class BoardsUITests: XCTestCase {
         }
     }
 
+    /// The Backlog's goal G88 shows its card at the place of its first task,
+    /// W2714, below the loose D431, with W2714 and W2715 indented under it;
+    /// it is one element, not a button, whose label names the goal and its
+    /// progress, and no task card of its own: the Backlog still shows five
+    /// (W3033).
+    @MainActor
+    func testBoardsShowsAGoalCardAboveItsTasks() throws {
+        let app = openBoards(showing: "board-goal-card")
+
+        let goal = app.descendants(matching: .any)["board-goal-card"].firstMatch
+        XCTAssertEqual(goal.label, "Goal G88, Ship the Stride app, 2 of 7 done")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "board-goal-card").count, 1)
+        XCTAssertTrue(goal.elementType != .button, "the goal card is a control")
+
+        let loose = card(app, "D431")
+        let first = card(app, "W2714")
+        let second = card(app, "W2715")
+        // Read the cards' labels before any scroll: a short display's lazy
+        // list lets go of D431 once the scroll reaches W2715.
+        let cards = app.buttons.matching(identifier: "board-card")
+        let seenAtTop = Set(cards.allElementsBoundByIndex.map(\.label))
+        // D431, the goal card and W2714 come first in the column, so all three
+        // show before any scroll: read them there, then scroll on to W2715.
+        app.scroll(untilHittable: first)
+        XCTAssertTrue(loose.isHittable, "D431 is not on the screen with the goal card")
+        XCTAssertLessThanOrEqual(loose.frame.maxY, goal.frame.minY, "the goal card is not below the loose D431")
+        XCTAssertLessThanOrEqual(goal.frame.maxY, first.frame.minY, "the goal card is not above its first task")
+        XCTAssertGreaterThan(first.frame.minX, loose.frame.minX, "the goal's tasks are not indented")
+        XCTAssertGreaterThan(goal.frame.height, 0)
+        XCTAssertLessThan(goal.frame.height, first.frame.height, "the goal card is not smaller than a task card")
+
+        app.scroll(untilHittable: second)
+        XCTAssertTrue(first.exists, "W2714 left the list before W2715 showed")
+        XCTAssertLessThanOrEqual(first.frame.maxY, second.frame.minY, "the goal's tasks are out of order")
+        XCTAssertEqual(first.frame.minX, second.frame.minX, accuracy: 1, "the goal's tasks are not indented alike")
+        XCTAssertEqual(seenAtTop.union(app.labels(scrollingThrough: cards)).count, 5)
+    }
+
     /// Choosing a board in the picker shows it; the picker names each
     /// workspace and never the Organization a shared board came from.
     @MainActor
@@ -130,7 +168,9 @@ final class BoardsUITests: XCTestCase {
     }
 
     /// At the largest text in German the chips stack, the cards read their
-    /// counts in German, and the audit passes.
+    /// counts in German, and the audit passes; the goal card reads its label
+    /// in German and, brought wholly into the part the audit judges with its
+    /// done of total stacked, passes the audit too.
     @MainActor
     func testReadsInGermanAtTheLargestText() throws {
         let app = openBoards(locale: "de", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
@@ -142,14 +182,36 @@ final class BoardsUITests: XCTestCase {
         // The audit calls the whole "Überprüfung" label clipped at this size
         // (`isBoardColumnLabelClipped`).
         try app.auditAccessibility { self.ignoringKnownIssues($0) || $0.isBoardColumnLabelClipped }
+
+        // After the audit, so it judges the column where it always has.
+        let goal = app.descendants(matching: .any)["board-goal-card"].firstMatch
+        app.scroll(untilHittable: goal)
+        XCTAssertEqual(goal.label, "Ziel G88, Ship the Stride app, 2 von 7 erledigt")
+
+        // The goal card stacks its done of total at this size: bring it
+        // wholly into the part the audit judges and audit it there too. The
+        // first audit's text checks already scrolled the column; at a
+        // scrolled stop only the others run (W2801).
+        let cards = app.scrollViews.containing(NSPredicate(format: "identifier == %@", "board-goal-card")).firstMatch
+        let part = app.scroll(goal, intoAuditedPartOf: cards)
+        XCTAssertTrue(part.contains(goal.frame), "the goal card was not brought wholly into view")
+        try app.auditAccessibility(skipping: [.dynamicType, .textClipped]) { self.ignoringKnownIssues($0) }
     }
 
     /// The short mono identifier, the iPad's sidebar rows, the chips' counts
     /// and the content under the bars, as the other screens' tests ignore
-    /// them, and the iPad's misjudged initials badge and label chip.
+    /// them, and the iPad's misjudged initials badge, label chip and goal
+    /// card's done of total.
     @MainActor
     private func ignoringKnownIssues(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         issue.isKnownOnBoardsTab
+    }
+
+    /// The card of the task `identifier`, which its label starts with.
+    @MainActor
+    private func card(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "board-card", identifier))
+            .firstMatch
     }
 
     @MainActor

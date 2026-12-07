@@ -10,7 +10,18 @@ extension ScreenCase {
     static let boards: [ScreenCase] = [
         ScreenCase("Boards", "board", pad: .column(640), inGerman: true) {
             await boardsScreen(ScreenFixtures.replacing(try FixtureAPI.boardsAcrossWorkspaces)) {
-                $0.state == .board && $0.columnState == .cards
+                $0.state == .board && $0.columnState == .cards && $0.grouped.sections.contains { $0.goal != nil }
+            }
+        },
+        // The page names no goal, as when G88 was archived, so its two tasks
+        // stand alone in their places (W3033).
+        ScreenCase("Boards", "no goals") {
+            let noGoals = try BoardFixtures.columnData { $0["goals"] = [[String: Any]]() }
+            let fixtures = try FixtureAPI.boardsAcrossWorkspaces.merging([Operations.GetMyBoardColumn.id: noGoals]) { _, page in
+                page
+            }
+            return await boardsScreen(ScreenFixtures.replacing(fixtures)) {
+                $0.state == .board && $0.columnState == .cards && $0.grouped.sections.allSatisfy { $0.goal == nil }
             }
         },
         ScreenCase("Boards", "loading") {

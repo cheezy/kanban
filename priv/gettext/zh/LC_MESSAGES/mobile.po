@@ -2458,3 +2458,9 @@ msgstr "上一个审核"
 msgctxt "settings_time_zone_search_prompt"
 msgid "Search"
 msgstr "搜索"
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_goal_card"
+msgid "Goal %{identifier}, %{title}, %{progress}"
+msgstr "目标 %{identifier}，%{title}，%{progress}"

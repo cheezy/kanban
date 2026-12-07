@@ -56,6 +56,11 @@ whose state moved.
 - `inGerman`: the German test draws it at the largest text and checks that
   it differs from English.
 
+The Boards "board" case draws the Backlog with goal G88's card above its two
+tasks, and the "no goals" case the same page naming no goal, as when the goal
+is archived, so its tasks stand alone (W3033). `SnapshotTests` draws the goal
+card alone with a long German title at the largest text.
+
 The review workspace and the task sheet exist only on an iPad
 (`ScreenCase.padOnly`), so every test draws them in a regular width, in the
 window of an iPad lying down unless the test names another. At the largest

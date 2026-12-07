@@ -18,6 +18,10 @@ struct BoardCardContent: Identifiable, Equatable, Sendable {
     let criteria: Int
     let keyFiles: Int
     let securityNotes: Int
+    /// The id of the card's goal, or nil for a task with no goal. It may name
+    /// a goal the column page's goals leave out, which shows the card loose
+    /// (W3033).
+    let parentID: Int?
 
     init(_ card: Components.Schemas.MeTaskCard) {
         id = card.id
@@ -30,6 +34,7 @@ struct BoardCardContent: Identifiable, Equatable, Sendable {
         criteria = card.criteriaCount
         keyFiles = card.keyFilesCount
         securityNotes = card.securityConsiderationsCount
+        parentID = card.parentId
     }
 
     /// The counts in the order the card reads them: "3 criteria", "2 key

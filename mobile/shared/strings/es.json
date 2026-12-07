@@ -201,6 +201,7 @@
     "boards_column_review": "Revisión",
     "boards_done_read_only": "Hecho es de solo lectura.",
     "boards_empty": "Aún no hay tableros. Los tableros compartidos contigo en la web aparecen aquí.",
+    "boards_goal_card": "Objetivo {identifier}, {title}, {progress}",
     "boards_group_personal": "Personal",
     "boards_group_shared": "Compartidos contigo",
     "boards_loading": "Cargando tableros",

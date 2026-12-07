@@ -42,6 +42,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("boards_column_empty", defaultValue: "Nothing in \(column).", table: "Localizable", bundle: .main)
     }
 
+    /// "Goal {identifier}, {title}, {progress}"
+    static func boardsGoalCard(identifier: String, title: String, progress: String) -> LocalizedStringResource {
+        LocalizedStringResource("boards_goal_card", defaultValue: "Goal \(identifier), \(title), \(progress)", table: "Localizable", bundle: .main)
+    }
+
     /// "{count} agents idle"
     static func boardsIdleAgents(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("boards_idle_agents", defaultValue: "\(count, specifier: "%lld") agents idle", table: "Localizable", bundle: .main)

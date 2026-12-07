@@ -52,6 +52,12 @@ Installing and running the iOS 17.5 and 18.6 simulators, and the first runs on t
     both iPhones passed them and the token pairs reach 6:1. Both are ignored on
     an iPad only, by identifier (`isOnBoardsSmallTextOnIPad`, W2803), and
     `SharedViewAccessibilityTests` now holds every label pair and the badge's.
+    The iOS 27.2 iPad's audit then failed a Boards goal card's 12-point mono
+    "2/7" (`stride-violet-ink` on `stride-violet-soft`, 9:1) in dark, from a
+    21-by-16-point crop, in three tests while the iPhone 18 Pro passed it: the
+    count got its own identifier (`board-goal-fraction`) and joined the same
+    iPad-only excuse; the violet pair was already held in `textPairs`
+    through `AgentFamily.codex` (W3033).
   - A UI test that types into a sheet's field and then audits fails on the
     iOS 26.4 iPad on the keyboard's empty suggestion slots ("Element has no
     description", a 172-by-49 button), as W2800's focused field did. Audit the

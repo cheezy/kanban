@@ -160,10 +160,12 @@ struct BoardsView: View {
 
     private var cardList: some View {
         LazyVStack(spacing: 10) {
-            ForEach(model.cards) { card in
-                if let target = model.target(for: card) {
-                    BoardCardRow(card: card, target: target, pick: pick(card))
-                }
+            ForEach(model.grouped.rows) { row in
+                BoardColumnRow(
+                    row: row,
+                    target: row.card.flatMap(model.target(for:)),
+                    pick: row.card.flatMap(pick)
+                )
             }
 
             if model.nextPage != nil {

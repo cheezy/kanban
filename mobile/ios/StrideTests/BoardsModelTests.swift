@@ -23,16 +23,6 @@ struct BoardsModelTests {
         try FixtureAPI.boardsAcrossWorkspaces
     }
 
-    /// The fixture's column page, changed by `edit`.
-    private static func columnData(_ edit: (inout [String: Any]) throws -> Void) throws -> Data {
-        let page = try #require(try fixtures()[Operations.GetMyBoardColumn.id])
-        var body = try #require(try JSONSerialization.jsonObject(with: page) as? [String: Any])
-        var data = try #require(body["data"] as? [String: Any])
-        try edit(&data)
-        body["data"] = data
-        return try JSONSerialization.data(withJSONObject: body)
-    }
-
     private static func api(
         replacing replacements: [String: Data] = [:],
         statuses: [String: Int] = [:],
@@ -226,7 +216,7 @@ struct BoardsModelTests {
 
     @Test("an unknown priority shows no dot and an unknown label colour is grey")
     func unknownValues() async throws {
-        let data = try Self.columnData { page in
+        let data = try BoardFixtures.columnData { page in
             var tasks = try #require(page["tasks"] as? [[String: Any]])
             var first = try #require(tasks.first)
             first["priority"] = "urgent"
@@ -250,7 +240,7 @@ struct BoardsModelTests {
 
     @Test("a board with no Backlog tasks says the column is empty")
     func emptyColumn() async throws {
-        let data = try Self.columnData { page in
+        let data = try BoardFixtures.columnData { page in
             page["tasks"] = [[String: Any]]()
             page["total"] = 0
         }
@@ -265,8 +255,8 @@ struct BoardsModelTests {
 
     @Test("Show more adds the next page's cards once each")
     func showMore() async throws {
-        let firstPage = try Self.columnData { $0["next_page"] = 2 }
-        let secondPage = try Self.columnData { page in
+        let firstPage = try BoardFixtures.columnData { $0["next_page"] = 2 }
+        let secondPage = try BoardFixtures.columnData { page in
             var tasks = try #require(page["tasks"] as? [[String: Any]])
             var first = try #require(tasks.first)
             first["id"] = 4999
@@ -302,7 +292,7 @@ struct BoardsModelTests {
 
     @Test("a Show more that fails keeps the cards and can be asked again")
     func showMoreFails() async throws {
-        let firstPage = try Self.columnData { $0["next_page"] = 2 }
+        let firstPage = try BoardFixtures.columnData { $0["next_page"] = 2 }
         let pages = OSAllocatedUnfairLock(initialState: 0)
         let column = Operations.GetMyBoardColumn.id
         let api = FixtureAPI(
@@ -327,8 +317,8 @@ struct BoardsModelTests {
 
     @Test("a Show more that lands after another chip was chosen adds nothing")
     func showMoreAfterColumnChange() async throws {
-        let firstPage = try Self.columnData { $0["next_page"] = 2 }
-        let secondPage = try Self.columnData { page in
+        let firstPage = try BoardFixtures.columnData { $0["next_page"] = 2 }
+        let secondPage = try BoardFixtures.columnData { page in
             var tasks = try #require(page["tasks"] as? [[String: Any]])
             var first = try #require(tasks.first)
             first["id"] = 4999
@@ -377,7 +367,7 @@ struct BoardsModelTests {
 
     @Test("a Show more that lands after a sign-out adds nothing")
     func showMoreAfterForget() async throws {
-        let firstPage = try Self.columnData { $0["next_page"] = 2 }
+        let firstPage = try BoardFixtures.columnData { $0["next_page"] = 2 }
         let gate = RequestGate()
         let sent = OSAllocatedUnfairLock(initialState: 0)
         let api = try Self.api(
@@ -405,11 +395,176 @@ struct BoardsModelTests {
         #expect(model.state == .loading)
     }
 
+    // MARK: Goals over their tasks
+
+    private typealias SectionID = BoardColumnSections.Section.ID
+
+    /// A goal as a page sends it, with `done` of its 7 tasks done: G88 (4790)
+    /// by default, or the goal `id` and `identifier` name.
+    private static func goalJSON(_ id: Int = 4790, _ identifier: String = "G88", done: Int = 2) -> [String: Any] {
+        ["id": id, "identifier": identifier, "title": "Ship the Stride app", "done": done, "total": 7]
+    }
+
+    /// A page of the fixture's cards with the first replaced by W2799, under
+    /// the goal `goal`, and naming `goals`.
+    private static func pageWithW2799(
+        goal: Int?,
+        goals: [[String: Any]],
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Data {
+        try BoardFixtures.columnData(editing: { page in
+            var tasks = try #require(page["tasks"] as? [[String: Any]], sourceLocation: sourceLocation)
+            var first = try #require(tasks.first, sourceLocation: sourceLocation)
+            first["id"] = 4999
+            first["identifier"] = "W2799"
+            first["parent_id"] = goal ?? NSNull()
+            tasks[0] = first
+            page["tasks"] = tasks
+            page["goals"] = goals
+            page["page"] = 2
+            page["next_page"] = NSNull()
+        }, sourceLocation: sourceLocation)
+    }
+
+    @Test("a goal heads its tasks at its first task's place, and the chips never count it")
+    func goalHeadsItsTasks() async throws {
+        let model = await Self.loaded(try Self.api())
+        let header = try #require(model.header)
+
+        #expect(model.grouped.sections.map(\.id) == [SectionID.task(4901), .goal(4790), .task(4904), .task(4905)])
+        let group = try #require(model.grouped.sections.dropFirst().first)
+        #expect(group.goal?.identifier == "G88")
+        #expect(group.goal?.title == "Ship the Stride app")
+        #expect(group.tasks.map(\.identifier) == ["W2714", "W2715"])
+        // The five tasks, as the page's total says; the goal is not a card.
+        #expect(model.cards.count == 5)
+        #expect(header.count(of: .backlog) == 5)
+        #expect(model.grouped.sections.map(\.tasks.count).reduce(0, +) == 5)
+    }
+
+    @Test("Show more puts a later page's task under its goal, with the later counts")
+    func showMoreJoinsGoal() async throws {
+        let firstPage = try BoardFixtures.columnData { $0["next_page"] = 2 }
+        let secondPage = try Self.pageWithW2799(goal: 4790, goals: [Self.goalJSON(done: 3)])
+        let pages = OSAllocatedUnfairLock(initialState: 0)
+        let api = try Self.api(answering: { id in
+            guard id == Operations.GetMyBoardColumn.id else { return nil }
+            let count = pages.withLock { count in
+                count += 1
+                return count
+            }
+            return count == 1 ? firstPage : secondPage
+        })
+        let model = await Self.loaded(api)
+
+        await model.loadMore()
+
+        #expect(model.grouped.sections.map(\.id) == [SectionID.task(4901), .goal(4790), .task(4904), .task(4905)])
+        let group = try #require(model.grouped.sections.dropFirst().first)
+        #expect(group.tasks.map(\.identifier) == ["W2714", "W2715", "W2799"])
+        #expect(group.goal?.done == 3)
+    }
+
+    @Test("a goal with tasks in two columns heads its tasks in each, with that column page's counts")
+    func goalHeadsTasksInSecondColumn() async throws {
+        // Backlog's page sends G88 with 2 done; Ready's page holds the same
+        // cards and sends G88 with 5 done, as a later read would.
+        let readyPage = try BoardFixtures.columnData { $0["goals"] = [Self.goalJSON(done: 5)] }
+        let pages = OSAllocatedUnfairLock(initialState: 0)
+        let api = try Self.api(answering: { id in
+            guard id == Operations.GetMyBoardColumn.id else { return nil }
+            let count = pages.withLock { count in
+                count += 1
+                return count
+            }
+            return count == 1 ? nil : readyPage
+        })
+        let model = await Self.loaded(api)
+        let backlogGroup = try #require(model.grouped.sections.first { $0.id == .goal(4790) })
+        try #require(backlogGroup.goal?.done == 2)
+
+        await model.choose(.ready)
+
+        #expect(model.column == .ready)
+        #expect(model.grouped.sections.map(\.id) == [SectionID.task(4901), .goal(4790), .task(4904), .task(4905)])
+        let group = try #require(model.grouped.sections.first { $0.id == .goal(4790) })
+        #expect(group.tasks.map(\.identifier) == ["W2714", "W2715"])
+        #expect(group.goal?.done == 5)
+    }
+
+    @Test("a goal archived between two loads leaves its tasks loose")
+    func archivedGoalLeavesTasksLoose() async throws {
+        let withoutGoals = try BoardFixtures.columnData { $0["goals"] = [[String: Any]]() }
+        let pages = OSAllocatedUnfairLock(initialState: 0)
+        let api = try Self.api(answering: { id in
+            guard id == Operations.GetMyBoardColumn.id else { return nil }
+            let count = pages.withLock { count in
+                count += 1
+                return count
+            }
+            return count == 1 ? nil : withoutGoals
+        })
+        let model = await Self.loaded(api)
+        try #require(model.grouped.sections.contains { $0.goal != nil })
+
+        await model.load()
+
+        #expect(model.grouped.sections.map(\.id) == model.cards.map { SectionID.task($0.id) })
+        #expect(model.cards.count == 5)
+    }
+
+    @Test("drops the old column's goals when the column changes mid-load")
+    func columnChangeDropsGoals() async throws {
+        let firstPage = try BoardFixtures.columnData { $0["next_page"] = 2 }
+        // Ready names no goal, so its W2714 and W2715 stand alone, while the
+        // held Show more's page names G88 and another goal, G90.
+        let readyPage = try BoardFixtures.columnData { $0["goals"] = [[String: Any]]() }
+        let latePage = try Self.pageWithW2799(goal: 4800, goals: [Self.goalJSON(), Self.goalJSON(4800, "G90")])
+        let sent = OSAllocatedUnfairLock(initialState: 0)
+        // Answers go out in the order the requests are let through: the
+        // first page, Ready's page, then the held Show more, last.
+        let answered = OSAllocatedUnfairLock(initialState: 0)
+        let gate = RequestGate()
+        let api = try Self.api(
+            replacing: [Operations.GetMyBoardColumn.id: firstPage],
+            answering: { id in
+                guard id == Operations.GetMyBoardColumn.id else { return nil }
+                let count = answered.withLock { count in
+                    count += 1
+                    return count
+                }
+                return [2: readyPage, 3: latePage][count]
+            },
+            hold: { id in
+                guard id == Operations.GetMyBoardColumn.id else { return }
+                let count = sent.withLock { count in
+                    count += 1
+                    return count
+                }
+                if count == 2 { await gate.wait() }
+            }
+        )
+        let model = await Self.loaded(api)
+        try #require(model.grouped.sections.contains { $0.goal?.identifier == "G88" })
+
+        let more = Task { await model.loadMore() }
+        await gate.untilHeld()
+        await model.choose(.ready)
+        gate.open()
+        await more.value
+
+        #expect(model.column == .ready)
+        #expect(model.cards.count == 5)
+        #expect(model.grouped.sections.map(\.id) == model.cards.map { SectionID.task($0.id) })
+        #expect(model.grouped.sections.map(\.id).contains(.goal(4800)) == false)
+        #expect(answered.withLock { $0 } == 3)
+    }
+
     // MARK: Counts that follow the cards
 
     /// A column page whose total is `total`, with the fixture's five cards.
     private static func page(total: Int) throws -> [String: Data] {
-        [Operations.GetMyBoardColumn.id: try columnData { $0["total"] = total }]
+        [Operations.GetMyBoardColumn.id: try BoardFixtures.columnData { $0["total"] = total }]
     }
 
     @Test("a column's chip counts its page's total, never its cards")
@@ -548,7 +703,7 @@ struct BoardsModelTests {
                 return board
             }
         }
-        let readyPage = try Self.columnData { $0["total"] = 7 }
+        let readyPage = try BoardFixtures.columnData { $0["total"] = 7 }
         let base = try Self.fixtures()
             .merging([Operations.ListMyBoards.id: list]) { _, list in list }
             .merging(try Self.page(total: 4)) { _, page in page }

@@ -163,7 +163,8 @@ public struct FixtureAPI: ClientTransport {
     /// board shared from elsewhere, with a Backlog of five cards: one of each
     /// priority, one captured on a phone with no label and nothing filled in,
     /// and a label of each colour family the design shows. Every column's
-    /// page holds those five, while the list counts Mobile's Backlog as 2 and
+    /// page holds those five, the second and third under the page's one goal,
+    /// G88 (W3033), while the list counts Mobile's Backlog as 2 and
     /// its Ready as 3, so a chip that shows its page's total (5) can be told
     /// from one that shows the list's count (D496).
     public static var boardsAcrossWorkspaces: [String: Data] {
@@ -189,6 +190,7 @@ public struct FixtureAPI: ClientTransport {
         get throws {
             try editing(Operations.GetMyBoardColumn.id) { data in
                 data["tasks"] = [[String: Any]]()
+                data["goals"] = [[String: Any]]()
                 data["total"] = 0
                 data["next_page"] = NSNull()
             }
@@ -220,8 +222,8 @@ public struct FixtureAPI: ClientTransport {
     private static var boardCards: [[String: Any]] {
         [
             card(4901, "D431", "Invite link still works after the seat is removed", "defect", "critical", ("security", "red"), [3, 2, 2]),
-            card(4902, "W2714", "Show annual price on the plan picker", "work", "high", ("billing", "orange"), [4, 3, 0]),
-            card(4903, "W2715", "Email the owner when a seat invite expires", "work", "medium", ("orgs", "purple"), [5, 4, 1]),
+            card(4902, "W2714", "Show annual price on the plan picker", "work", "high", ("billing", "orange"), [4, 3, 0], goal: 4790),
+            card(4903, "W2715", "Email the owner when a seat invite expires", "work", "medium", ("orgs", "purple"), [5, 4, 1], goal: 4790),
             card(4904, "W2716", "Document seat limits in the org admin guide", "work", "low", ("docs", "blue"), [2, 1, 0]),
             card(4905, "W2720", "Let members leave an organization themselves", "work", "medium", nil, [0, 0, 0]),
         ]
@@ -234,11 +236,13 @@ public struct FixtureAPI: ClientTransport {
         _ type: String,
         _ priority: String,
         _ label: (name: String, color: String)?,
-        _ counts: [Int]
+        _ counts: [Int],
+        goal: Int? = nil
     ) -> [String: Any] {
         [
             "id": id,
             "identifier": identifier,
+            "parent_id": goal ?? NSNull(),
             "title": title,
             "type": type,
             "priority": priority,

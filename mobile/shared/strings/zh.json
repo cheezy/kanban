@@ -159,6 +159,7 @@
     "boards_column_review": "审查",
     "boards_done_read_only": "完成列为只读。",
     "boards_empty": "暂无看板。在网页上与你共享的看板会显示在这里。",
+    "boards_goal_card": "目标 {identifier}，{title}，{progress}",
     "boards_group_personal": "个人",
     "boards_group_shared": "与你共享",
     "boards_loading": "正在加载看板",

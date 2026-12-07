@@ -94,7 +94,7 @@ defmodule Kanban.Mobile.StringsTest do
     boards_read_only boards_board_gone boards_status boards_ready_empty boards_column_backlog
     boards_column_ready boards_column_doing boards_column_review boards_column_done
     boards_column_loading boards_column_empty boards_done_read_only boards_show_more
-    boards_no_security boards_promote_heading boards_promote_select boards_promote_review
+    boards_goal_card boards_no_security boards_promote_heading boards_promote_select boards_promote_review
     boards_promote_review_detail boards_promote_clear boards_promote_offline
     boards_promote_moved_and_already boards_promote_conflict boards_promote_forbidden
     boards_promote_full boards_promote_no_ready boards_promote_gone boards_promote_failed
@@ -237,7 +237,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 359
+      assert length(pot_keys(:string)) == 360
       assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do

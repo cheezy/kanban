@@ -132,6 +132,9 @@ struct SharedViewAccessibilityTests {
         pairs += [(.stDone, .surface), (.stDoing, .surface)]
         // The selected sidebar row on an iPad.
         pairs += [(.strideOrangeInk, .strideOrangeSoft)]
+        // A Boards goal card's identifier, done of total and title draw
+        // strideVioletInk on strideVioletSoft, the codex agent family's pair
+        // above (W3033).
         // The Boards header's initials badge and each card's label chip
         // (W2803).
         pairs += [(.stDone, .stDoneSoft)]

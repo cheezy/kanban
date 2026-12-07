@@ -2500,3 +2500,9 @@ msgstr ""
 msgctxt "settings_time_zone_search_prompt"
 msgid "Search"
 msgstr ""
+
+#: lib/kanban/mobile/strings/board_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "boards_goal_card"
+msgid "Goal %{identifier}, %{title}, %{progress}"
+msgstr ""

@@ -649,8 +649,9 @@ extension XCUIAccessibilityAuditIssue {
     }
 
     /// The Boards tab's known issues, which `BoardsUITests` and
-    /// `PromoteUITests` ignore: the card lists', and the Boards initials and
-    /// label chips on an iPad (W2819 review).
+    /// `PromoteUITests` ignore: the card lists', and the Boards initials,
+    /// label chips and goal card's done of total on an iPad (W2819 review,
+    /// W3033).
     @MainActor
     var isKnownOnBoardsTab: Bool {
         isKnownOnCardLists || isOnBoardsSmallTextOnIPad
@@ -967,14 +968,19 @@ extension XCUIAccessibilityAuditIssue {
     /// audit still failed the badge's "MO" from its 14-by-16-point crop and,
     /// in German at the largest text, the "billing" chip, while the iOS 27.2
     /// iPad and both iPhones passed them, as it misjudges the filter counts
-    /// (W2803). Only on an iPad and only these two; the header's name and
-    /// status and the card's other text are still audited.
+    /// (W2803). A goal card's done of total (`board-goal-fraction`) is
+    /// 12-point mono `stride-violet-ink` on `stride-violet-soft` (8.7:1 in
+    /// light, 9:1 in dark); the iOS 27.2 iPad's audit failed its "2/7" in
+    /// dark from a 21-by-16-point crop in three tests while the iPhone 18
+    /// Pro passed it (W3033). Only on an iPad and only these three; the
+    /// header's name and status, the goal's identifier and title and the
+    /// card's other text are still audited.
     @MainActor
     var isOnBoardsSmallTextOnIPad: Bool {
         guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
         guard auditType == .contrast, let element, element.exists else { return false }
 
-        return ["board-initials", "board-card-label"].contains(element.identifier)
+        return ["board-initials", "board-card-label", "board-goal-fraction"].contains(element.identifier)
     }
 
     /// A clipped-text issue on a Boards column chip's label, which is in the

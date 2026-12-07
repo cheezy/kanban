@@ -2,8 +2,8 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
   @moduledoc """
   Lists the `mobile` strings of the Boards tab, for
   `Kanban.Mobile.Strings.Msgids`: its header and board picker, its column
-  chips and its cards (W2803), and promoting Backlog cards to Ready
-  (W2804). Add a string here, in the list for its part of
+  chips and its cards (W2803), the goal cards over a goal's tasks (W3033),
+  and promoting Backlog cards to Ready (W2804). Add a string here, in the list for its part of
   the screen, then run `MIX_ENV=test mix gettext.extract --merge` and
   translate it in every locale.
   """
@@ -70,9 +70,11 @@ defmodule Kanban.Mobile.Strings.BoardMsgids do
     ]
   end
 
-  # A card's counts, as design section 6.9 reads them.
+  # A card's counts, as design section 6.9 reads them, and what VoiceOver
+  # reads for a goal's card over its tasks (W3033).
   defp board_card_msgids do
     [
+      dpgettext_noop("mobile", "boards_goal_card", "Goal %{identifier}, %{title}, %{progress}"),
       dpgettext_noop("mobile", "boards_no_security", "No security notes"),
       dpngettext_noop(
         "mobile",
