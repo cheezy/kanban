@@ -215,3 +215,45 @@ How `FixtureAPI`, the fixtures, the debug stub launch arguments and the test dou
   test skips on the Duo's outer display as the other fold tests do.
 - The unit test `ScreenModelsTests.sendingKept` covers the model half: the
   router hands the held model to the rebuilt screen, and the changes land once.
+
+## A queue that empties on its decision (W3035, W3036)
+
+- No UI test could reach "the queue's last review decided": the fixtures
+  answer the queue with several reviews, or none under
+  `-StrideStubReviewWorkspace empty`, and an approval takes nothing out of
+  them. Changing the shared queue would make every test that approves lose
+  its reviews, so the state is opt-in through a stub.
+- `-StrideStubReviewWorkspace last` builds a `StubLastReviewQueue`
+  (`Stride/Debug/`, `#if DEBUG`) for each launch, so the parallel UI test
+  clones never share it. It answers `ListMyReviews` through `answering:`,
+  after `SettingsFixtureServer`'s answer, with the one review
+  (`FixtureAPI.reviewQueueOfOne`) until `onRequest` hears `ApproveMyReview`
+  or `RequestMyReviewChanges`, and with `FixtureAPI.emptyReviewQueue` from
+  then on. An `OSAllocatedUnfairLock<Bool>` holds the flag.
+- The stub sign-in opens no live channel, so nothing tells the queue it
+  changed: the app asks again when it comes back to the front
+  (`AppRouter.refresh()`), on a pull to refresh of the queue or the
+  workspace, and on Next (`openNextReview`). The tests come back to the front,
+  since pressing Next or pulling would do what the state must show without
+  them. `sendToTheBackAndBack` (`StubSignIn.swift`) presses Home, waits for
+  the Home Screen to come to the front, never for the app to leave, and
+  activates the app again.
+- `ReviewWorkspaceUITests` runs it on an iPad upright
+  (`testDecidingTheLastReviewEmptiesTheWorkspace`) and lying down
+  (`testDecidingTheLastReviewLyingDownEmptiesTheWorkspace`, W3036): a
+  full-screen iPad is regular width either way up, so both show the
+  workspace beside the queue, and the detail shows `review-workspace-empty`
+  with no review, no Next and no toast without the test tapping Next. The
+  lying-down test asserts the window is still wider than tall after the Home
+  trip, or a turn back upright would make it a copy of the upright one. Only
+  `-StrideStubNarrowLyingDown` gives the compact layout, the phone's, which
+  keeps the toast and Next (`testTheCompactReviewKeepsItsToastAndNext`).
+- `AuditCoverageTests.stubStateIsCovered` wants exactly one `stubAudits`
+  entry per stub state, so the entry names the upright test and the
+  lying-down one has none: a second entry for the same state fails the
+  build. `StubReviewWorkspace` is `CaseIterable`, so `stubStates` picked up
+  `last` with no edit.
+- The parse of `last`, and that any other value opens nothing, is
+  `ReviewWorkspaceTests.stub(arguments:expected:)`, not `LaunchStubTests`,
+  which holds `StubOpenReview`'s; `ReviewWorkspaceTests.lastStub(decision:)`
+  covers the queue emptying on either decision and on nothing else.

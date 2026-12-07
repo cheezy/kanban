@@ -150,14 +150,27 @@ final class ReviewWorkspaceUITests: XCTestCase {
     func testDecidingTheLastReviewEmptiesTheWorkspace() throws {
         try XCTSkipUnless(XCUIApplication().isPad, "only an iPad shows the review workspace beside the queue upright")
         let app = launchIntoReview(arguments: ["-StrideStubReviewWorkspace", "last"])
-        approveShownReview(app)
+        approveTheLastReviewAndSeeTheWorkspaceEmpty(app)
+        try app.auditAccessibility(ignoringKnownIssues)
+    }
 
-        sendToTheBackAndBack(app)
+    /// The same last review decided on an iPad lying down (W3036), where
+    /// the sidebar shows beside the queue and the 599-point detail lays the
+    /// spec beside the file, where upright the sidebar folds away and the
+    /// narrower detail stacks them: the detail says the queue is empty
+    /// without the person pressing Next. The window must still be wider
+    /// than tall after the trip to the Home Screen, or the test would only
+    /// repeat the upright one.
+    @MainActor
+    func testDecidingTheLastReviewLyingDownEmptiesTheWorkspace() throws {
+        try turnIPadOnItsSide("only an iPad shows the review workspace beside the queue lying down")
+        let app = launchIntoReview(arguments: ["-StrideStubReviewWorkspace", "last"])
+        XCTAssertTrue(app.anyElement("review-workspace-spec").waitForExistence(timeout: 15), "lying down, the review did not open in the workspace")
 
-        XCTAssertTrue(app.anyElement("review-workspace-empty").waitForExistence(timeout: 15), "the decided review stayed once the queue was empty")
-        XCTAssertFalse(app.staticTexts["review-title"].exists, "the decided review is still in the detail")
-        XCTAssertFalse(app.buttons["review-next"].firstMatch.exists, "Next shows with nothing left to review")
-        XCTAssertFalse(app.anyElement("review-approved-toast").exists, "the toast stayed after the review went")
+        approveTheLastReviewAndSeeTheWorkspaceEmpty(app)
+
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.width, window.height, "the iPad stood up through the trip to the Home Screen")
         try app.auditAccessibility(ignoringKnownIssues)
     }
 
@@ -200,6 +213,26 @@ final class ReviewWorkspaceUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Approves the shown review, the stub queue's only one, and brings the
+    /// app back to the front, which asks for the queue again, now empty:
+    /// the workspace then shows its empty detail, with no review, no Next
+    /// and no toast, though nothing pressed Next (W3035, W3036).
+    @MainActor
+    private func approveTheLastReviewAndSeeTheWorkspaceEmpty(
+        _ app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        approveShownReview(app)
+
+        sendToTheBackAndBack(app)
+
+        XCTAssertTrue(app.anyElement("review-workspace-empty").waitForExistence(timeout: 15), "the decided review stayed once the queue was empty", file: file, line: line)
+        XCTAssertFalse(app.staticTexts["review-title"].exists, "the decided review is still in the detail", file: file, line: line)
+        XCTAssertFalse(app.buttons["review-next"].firstMatch.exists, "Next shows with nothing left to review", file: file, line: line)
+        XCTAssertFalse(app.anyElement("review-approved-toast").exists, "the toast stayed after the review went", file: file, line: line)
+    }
 
     /// Launches upright on an iPad beside the queue's one review, approves
     /// it, lies down in a compact width to open its flagged file over it,

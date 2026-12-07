@@ -831,12 +831,12 @@ buttons follow the spec, shows the empty queue's detail, shows a large
 change no device may approve (`-StrideStubLargeReview`) with the large-change
 notice and the web's Approve, and (`-StrideStubReviewWorkspace last`) shows
 the empty detail without Next once the queue's last review is approved and the
-queue answers empty. With a file screen pushed over that review, which a turn
-into a compact width (`-StrideStubNarrowLyingDown`) and back leaves there, the
-queue beside it shows its empty answer while the file holds the close, and Back
-then closes the review; lying down again, the compact layout, which is the
-phone's, keeps the review with its toast and Next once the queue is known to
-be empty. It runs on an iPad only. A debug build started with `-StrideStubNarrowLyingDown` lays the
+queue answers empty, upright and lying down. With a file screen pushed over
+that review, which a turn into a compact width (`-StrideStubNarrowLyingDown`)
+and back leaves there, the queue beside it shows its empty answer while the
+file holds the close, and Back then closes the review; lying down again, the
+compact layout, which is the phone's, keeps the review with its toast and Next
+once the queue is known to be empty. It runs on an iPad only. A debug build started with `-StrideStubNarrowLyingDown` lays the
 shell out in a compact width while the window is wider than tall
 (`StubNarrowLyingDown`), so that test turns the iPad to move from the sidebar
 to the tab bar and back, as Slide Over or a narrow Stage Manager window does,
