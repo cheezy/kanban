@@ -101,15 +101,34 @@ to `1`.
         "status": "open",
         "needs_review": false,
         "position": 0,
+        "parent_id": 8590,
         "label": {"id": 7, "name": "mobile", "color": "blue"},
         "criteria_count": 6,
         "key_files_count": 5,
         "security_considerations_count": 2
+      },
+      {
+        "id": 8603,
+        "identifier": "W2760",
+        "title": "Write the release notes",
+        "type": "work",
+        "priority": "low",
+        "status": "open",
+        "needs_review": false,
+        "position": 1,
+        "parent_id": null,
+        "label": null,
+        "criteria_count": 2,
+        "key_files_count": 1,
+        "security_considerations_count": 0
       }
+    ],
+    "goals": [
+      {"id": 8590, "identifier": "G402", "title": "Ship the Boards tab", "done": 2, "total": 5}
     ],
     "page": 1,
     "per_page": 100,
-    "total": 1,
+    "total": 2,
     "next_page": null
   }
 }
@@ -117,6 +136,18 @@ to `1`.
 
 - The cards are the column's live work and defect tasks; goals and archived
   tasks are left out, as the counts leave them out.
+- `parent_id` is the id of the card's goal, or `null` for a task with no goal.
+- `goals` lists, beside the cards, each goal that parents a card on this page,
+  once, in the order its first card appears, with its `id`, `identifier`,
+  `title`, `done` and `total` and nothing else. `total` counts the goal's live
+  (unarchived) work and defect tasks on the board, in any column, and `done`
+  those of them that are completed, as the web board's goal card counts them;
+  an archived task counts in neither. The list is read with one query, however
+  many goals the page has.
+- Goals are never counted in the page's `total`, `per_page` or `next_page`, so
+  a later page lists only the goals of its own cards. A goal that is archived,
+  or on another board, is not listed, though its tasks keep their `parent_id`:
+  show such a card as a task with no goal.
 - `label` is the task's first label in the board card's order (by name,
   ignoring case, then id), or `null`.
 - `criteria_count` is the number of non-blank lines of the task's acceptance
@@ -171,6 +202,7 @@ transaction.
         "status": "open",
         "needs_review": true,
         "position": 3,
+        "parent_id": 8590,
         "label": null,
         "criteria_count": 6,
         "key_files_count": 5,

@@ -52,9 +52,13 @@ defmodule Kanban.Tasks.GoalTargetColumn do
 
     column_map = Map.new(all_columns, fn col -> {col.id, col} end)
 
+    # Only children on the goal's own board count: a task on another board
+    # that names this goal as its parent must never move the goal (W3031).
     children_data =
       from(t in Task,
+        join: c in assoc(t, :column),
         where: t.parent_id == ^parent_goal.id and is_nil(t.archived_at),
+        where: c.board_id == ^parent_column.board_id,
         select: {t.id, t.column_id, t.status}
       )
       |> Repo.all()

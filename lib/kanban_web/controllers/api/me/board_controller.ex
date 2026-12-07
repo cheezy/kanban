@@ -8,7 +8,8 @@ defmodule KanbanWeb.API.Me.BoardController do
       (`Kanban.Boards.list_boards_for_app/2`);
     * `GET /api/me/boards/:id/columns/:name` returns one column's cards by
       position, 100 per page (`?page=`, 1-based), from
-      `Kanban.Tasks.list_column_page/3`;
+      `Kanban.Tasks.list_column_page/3`, with each card's `parent_id` and the
+      page's `goals` beside them (W3031), never counted in `total`;
     * `POST /api/me/boards/:id/promote` moves several Backlog tasks to Ready in
       one transaction, setting `needs_review` when asked
       (`Kanban.Tasks.promote_to_ready/4`).

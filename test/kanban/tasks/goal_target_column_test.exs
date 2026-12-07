@@ -104,6 +104,34 @@ defmodule Kanban.Tasks.GoalTargetColumnTest do
 
       assert GoalTargetColumn.resolve(child) == :error
     end
+
+    test "ignores a child on another board that names the goal as its parent" do
+      {_board, [ready, doing, done]} = board_with_columns(["Ready", "Doing", "Done"])
+      {_other, [other_backlog]} = board_with_columns(["Backlog"])
+
+      goal = task_fixture(ready, %{title: "Goal", type: :goal})
+      child = task_fixture(ready, %{title: "Done child", parent_id: goal.id})
+      put!(child, column_id: done.id)
+      stray = task_fixture(other_backlog, %{title: "Stray"})
+      stray = put!(stray, parent_id: goal.id)
+      put!(goal, column_id: doing.id, after_goal_status: :pending)
+
+      # Its own child is done and after_goal is pending, so the goal holds in
+      # Doing; the open task on the other board must not pull it to Done.
+      assert {:ok, _goal, target} = GoalTargetColumn.resolve(stray)
+      assert target.id == doing.id
+    end
+
+    test "returns :error when the goal's only child is on another board" do
+      {_board, [ready]} = board_with_columns(["Ready"])
+      {_other, [other_backlog]} = board_with_columns(["Backlog"])
+
+      goal = task_fixture(ready, %{title: "Goal", type: :goal})
+      stray = task_fixture(other_backlog, %{title: "Stray"})
+      stray = put!(stray, parent_id: goal.id)
+
+      assert GoalTargetColumn.resolve(stray) == :error
+    end
   end
 
   describe "find_done_column/1" do

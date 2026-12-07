@@ -150,6 +150,7 @@ moves either to the end of the board's Backlog. The body is not read.
       "status": "open",
       "needs_review": false,
       "position": 4,
+      "parent_id": null,
       "label": null,
       "criteria_count": 2,
       "key_files_count": 1,

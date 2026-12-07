@@ -14,6 +14,7 @@ defmodule Kanban.Tasks.Queries do
   alias Kanban.Columns.Column
   alias Kanban.Repo
   alias Kanban.Tasks.BoardFilters
+  alias Kanban.Tasks.ColumnGoals
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
   alias Kanban.Tasks.TaskHistory
@@ -42,13 +43,17 @@ defmodule Kanban.Tasks.Queries do
   pages hold #{@column_page_size} tasks. Goals and archived tasks are left
   out, as the board's column counts leave them out. Labels are preloaded.
 
+  `goals:` lists, beside the page, the goals that parent a task on it, each
+  with its `done` and `total` (`Kanban.Tasks.ColumnGoals.for_page/2`, W3031).
+  Goals are never counted in `total`, `per_page` or `next_page`.
+
   The scope's user must have access to the column's board
   (`Kanban.Boards.get_user_access/2`, re-read on every call), else
   `{:error, :not_found}`, so a column of a board the person cannot see is
   never read.
 
-  Returns `{:ok, %{tasks: tasks, total: count, page: page, per_page: 100,
-  next_page: page + 1 | nil}}`.
+  Returns `{:ok, %{tasks: tasks, goals: goals, total: count, page: page,
+  per_page: 100, next_page: page + 1 | nil}}`.
   """
   def list_column_page(scope, column, opts \\ [])
 
@@ -61,7 +66,7 @@ defmodule Kanban.Tasks.Queries do
 
   def list_column_page(_scope, _column, _opts), do: {:error, :not_found}
 
-  defp column_page(%Column{id: column_id}, opts) do
+  defp column_page(%Column{id: column_id, board_id: board_id}, opts) do
     page = max(Keyword.get(opts, :page, 1), 1)
 
     base =
@@ -82,6 +87,7 @@ defmodule Kanban.Tasks.Queries do
 
     %{
       tasks: tasks,
+      goals: ColumnGoals.for_page(tasks, board_id),
       total: total,
       page: page,
       per_page: @column_page_size,

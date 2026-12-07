@@ -7,6 +7,7 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
   # async: false - some tests switch the global :plans_enforced application env on.
   use KanbanWeb.ConnCase, async: false
 
+  import Ecto.Query, only: [where: 3]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
@@ -191,6 +192,88 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
                |> json_response(200)
 
       assert column_id == ctx.cols["Ready"].id
+    end
+  end
+
+  describe "GET /api/me/boards/:id/columns/:name goals (W3031)" do
+    defp child!(column, goal, fields \\ []) do
+      task = task_fixture(column)
+
+      Kanban.Tasks.Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [parent_id: goal.id] ++ fields)
+
+      Repo.reload!(task)
+    end
+
+    defp column_data(ctx, query \\ "") do
+      ctx.phone
+      |> api_get("/api/me/boards/#{ctx.board.id}/columns/Backlog" <> query)
+      |> json_response(200)
+      |> Map.fetch!("data")
+    end
+
+    test "GET column renders parent_id on every card and the goals list", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal, title: "Ship the app"})
+      child = child!(ctx.cols["Backlog"], goal)
+      loose = task_fixture(ctx.cols["Backlog"])
+      child!(ctx.cols["Done"], goal, status: :completed)
+
+      data = column_data(ctx)
+
+      assert Enum.map(data["tasks"], &{&1["id"], &1["parent_id"]}) == [
+               {child.id, goal.id},
+               {loose.id, nil}
+             ]
+
+      assert data["goals"] == [
+               %{
+                 "id" => goal.id,
+                 "identifier" => goal.identifier,
+                 "title" => "Ship the app",
+                 "done" => 1,
+                 "total" => 2
+               }
+             ]
+    end
+
+    test "GET column keeps total equal to the work and defect count with goals present", ctx do
+      goals = for _ <- 1..2, do: task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      for goal <- goals, do: child!(ctx.cols["Backlog"], goal)
+      task_fixture(ctx.cols["Backlog"], %{type: :defect})
+
+      data = column_data(ctx)
+
+      assert %{"total" => 3, "per_page" => 100, "next_page" => nil} = data
+      assert length(data["tasks"]) == 3
+      assert length(data["goals"]) == 2
+      refute Enum.any?(data["tasks"], &(&1["type"] == "goal"))
+    end
+
+    test "GET column on the second page lists only that page's goals", ctx do
+      early = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      late = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      child!(ctx.cols["Backlog"], early)
+      for _ <- 1..99, do: task_fixture(ctx.cols["Backlog"])
+      child!(ctx.cols["Backlog"], late)
+
+      assert Enum.map(column_data(ctx)["goals"], & &1["id"]) == [early.id]
+
+      page2 = column_data(ctx, "?page=2")
+      assert Enum.map(page2["goals"], & &1["id"]) == [late.id]
+      assert %{"total" => 101, "next_page" => nil} = page2
+    end
+
+    test "GET column on a board the caller cannot read returns 404 and no goal data", ctx do
+      other = ai_optimized_board_fixture(user_fixture())
+      backlog = other |> columns() |> Map.fetch!("Backlog")
+      goal = task_fixture(backlog, %{type: :goal, title: "Hidden goal title"})
+      child!(backlog, goal)
+
+      conn = api_get(ctx.phone, "/api/me/boards/#{other.id}/columns/Backlog")
+
+      assert json_response(conn, 404) == %{"error" => "Not Found"}
+      refute conn.resp_body =~ "Hidden goal title"
     end
   end
 
@@ -435,10 +518,15 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
 
   describe "contract" do
     test "matches the documented schemas", ctx do
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
       task = task_fixture(ctx.cols["Backlog"])
       label = Kanban.LabelsFixtures.label_fixture(ctx.board, %{name: "mobile"})
       label!(task, label)
       task_fixture(ctx.cols["Backlog"])
+
+      Kanban.Tasks.Task
+      |> where([t], t.id == ^task.id)
+      |> Repo.update_all(set: [parent_id: goal.id])
 
       spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
 
@@ -464,6 +552,9 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
       assert length(cards) == 2
       for card <- cards, do: assert_schema(spec, card, "MeTaskCard")
       assert_schema(spec, hd(cards)["label"], "MeCardLabel")
+
+      assert [goal_entry] = page["data"]["goals"]
+      assert_schema(spec, goal_entry, "MeColumnGoal")
 
       promoted =
         ctx.phone |> promote(ctx.board.id, %{task_ids: [task.id]}) |> json_response(200)

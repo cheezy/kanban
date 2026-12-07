@@ -15,6 +15,7 @@
         "status": "open",
         "needs_review": false,
         "position": 0,
+        "parent_id": 4790,
         "label": {
           "id": 7,
           "name": "frontend",
@@ -23,11 +24,35 @@
         "criteria_count": 3,
         "key_files_count": 2,
         "security_considerations_count": 2
+      },
+      {
+        "id": 4813,
+        "identifier": "W2702",
+        "title": "Write the member table tests",
+        "type": "work",
+        "priority": "medium",
+        "status": "open",
+        "needs_review": false,
+        "position": 1,
+        "parent_id": null,
+        "label": null,
+        "criteria_count": 2,
+        "key_files_count": 1,
+        "security_considerations_count": 0
+      }
+    ],
+    "goals": [
+      {
+        "id": 4790,
+        "identifier": "G88",
+        "title": "Ship the Stride app",
+        "done": 2,
+        "total": 7
       }
     ],
     "page": 1,
     "per_page": 100,
-    "total": 1,
+    "total": 2,
     "next_page": null
   }
 }

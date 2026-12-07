@@ -59,6 +59,37 @@ defmodule Kanban.Tasks.GoalCompletionTest do
     end
   end
 
+  defp stray_child!(goal) do
+    other_column = column_fixture(board_fixture(user_fixture()))
+    stray = task_fixture(other_column, %{title: "Stray"})
+
+    Task
+    |> where([t], t.id == ^stray.id)
+    |> Repo.update_all(set: [parent_id: goal.id])
+
+    Repo.reload!(stray)
+  end
+
+  describe "children on another board" do
+    test "completing a child on another board never completes the goal", %{goal: goal} do
+      stray = stray_child!(goal)
+
+      assert {:ok, :not_last_child} =
+               GoalCompletion.finalize_child_and_check_goal_complete(stray)
+
+      assert Tasks.get_task!(goal.id).after_goal_status == nil
+    end
+
+    test "an open child on another board does not hold back the last child",
+         %{column: column, goal: goal} do
+      _open_stray = stray_child!(goal)
+      child = task_fixture(column, %{title: "Own child", parent_id: goal.id})
+
+      assert {:ok, :last_child} = GoalCompletion.finalize_child_and_check_goal_complete(child)
+      assert Tasks.get_task!(goal.id).after_goal_status == :pending
+    end
+  end
+
   describe "idempotent after_goal_status flip" do
     test "does not overwrite already-:pending status when last-child fires again",
          %{column: column, goal: goal} do

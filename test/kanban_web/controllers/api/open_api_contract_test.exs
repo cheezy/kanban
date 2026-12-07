@@ -1453,6 +1453,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         status: :open,
         needs_review: false,
         position: 0,
+        parent_id: 5,
         labels: [label],
         acceptance_criteria: "a\nb",
         key_files: [],
@@ -1468,7 +1469,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         idle_agents: 1
       }
 
-      page = %{tasks: [task], total: 1, page: 1, per_page: 100, next_page: nil}
+      goal = %{id: 5, identifier: "G1", title: "G", done: 0, total: 1}
+      page = %{tasks: [task], goals: [goal], total: 1, page: 1, per_page: 100, next_page: nil}
       column = %Kanban.Columns.Column{id: 81, name: "Backlog"}
 
       %{
@@ -1492,6 +1494,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {column.data.column, "MeColumnRef"},
         {card, "MeTaskCard"},
         {card.label, "MeCardLabel"},
+        {hd(column.data.goals), "MeColumnGoal"},
         {promoted, "MePromoteResponse"},
         {promoted.data, "MePromoteResult"}
       ]

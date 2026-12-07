@@ -138,30 +138,45 @@ defmodule Kanban.Tasks.GoalCompletion do
   # and each sees a consistent post-update sibling count.
   defp check_parent_goal_complete(_repo, %Task{parent_id: nil}), do: {:ok, {:not_last_child, nil}}
 
-  defp check_parent_goal_complete(repo, %Task{parent_id: parent_id}) do
+  defp check_parent_goal_complete(repo, %Task{parent_id: parent_id} = child) do
     case lock_parent_goal(repo, parent_id) do
-      %Task{type: :goal} = parent ->
-        remaining =
-          from(t in Task,
-            where: t.parent_id == ^parent_id and t.status != :completed and is_nil(t.archived_at)
-          )
-          |> repo.aggregate(:count)
-
-        if remaining == 0 do
-          # Last child detected. Atomically flip the parent goal into
-          # the :pending after_goal state while we still hold the row
-          # lock — this is the gate that prevents the existing
-          # update_parent_goal_position promotion logic from racing the
-          # child completion to move the goal to Done before the agent
-          # has reported after_goal (W493).
-          {:ok, {:last_child, maybe_mark_after_goal_pending(repo, parent)}}
-        else
-          {:ok, {:not_last_child, nil}}
-        end
-
-      _ ->
-        {:ok, {:not_last_child, nil}}
+      %Task{type: :goal} = parent -> {:ok, goal_check(repo, parent, child)}
+      _ -> {:ok, {:not_last_child, nil}}
     end
+  end
+
+  # Only the goal's own board counts (W3031): a child on another board that
+  # names this goal as its parent never completes it, and the open children
+  # are counted on the goal's board alone.
+  defp goal_check(repo, parent, child) do
+    board_id = column_board_id(repo, parent.column_id)
+
+    if column_board_id(repo, child.column_id) == board_id and
+         remaining_children(repo, parent.id, board_id) == 0 do
+      # Last child detected. Atomically flip the parent goal into
+      # the :pending after_goal state while we still hold the row
+      # lock — this is the gate that prevents the existing
+      # update_parent_goal_position promotion logic from racing the
+      # child completion to move the goal to Done before the agent
+      # has reported after_goal (W493).
+      {:last_child, maybe_mark_after_goal_pending(repo, parent)}
+    else
+      {:not_last_child, nil}
+    end
+  end
+
+  defp column_board_id(repo, column_id) do
+    from(c in Kanban.Columns.Column, where: c.id == ^column_id, select: c.board_id)
+    |> repo.one()
+  end
+
+  defp remaining_children(repo, parent_id, board_id) do
+    from(t in Task,
+      join: c in assoc(t, :column),
+      where: t.parent_id == ^parent_id and t.status != :completed and is_nil(t.archived_at),
+      where: c.board_id == ^board_id
+    )
+    |> repo.aggregate(:count)
   end
 
   # `:pending` is only set when no prior after_goal lifecycle has run

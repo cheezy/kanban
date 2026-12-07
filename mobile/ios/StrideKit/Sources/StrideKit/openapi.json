@@ -3645,7 +3645,7 @@
       "get": {
         "operationId": "getMyBoardColumn",
         "summary": "One column of a board, by position",
-        "description": "The live work and defect tasks of one column, ordered by position then id, 100 per page. Goals and archived tasks are left out, as the counts leave them out. The column is named as it reads on the board, ignoring case and surrounding whitespace, and matched against the board's own columns. When two columns share the name, the leftmost (the lowest position) is read, as everywhere else in Stride, and it is the column the board list counts, so total equals the list's count. The checks run in this order: the person's plan (403 plan_required), the page parameter (400 Bad Request, message \"page must be an integer from 1 to 10000.\"), the board: one the person holds access to, read-only included (404), the board's plan (403 plan_required), then the column (404). Each card carries the counts of the task's acceptance criteria (non-blank lines), key files and security considerations, never their text. Takes a device access token only. Human-readable reference: docs/api/me_boards.md.",
+        "description": "The live work and defect tasks of one column, ordered by position then id, 100 per page. Goals and archived tasks are left out of the cards, as the counts leave them out. Each card names its goal in parent_id (null for a task with no goal), and goals lists, beside the cards, each goal that parents a task on this page, once, in the order its first task appears, with its done and total. Goals are never counted in total, per_page or next_page, so a later page lists only the goals of its own tasks. A goal that is archived or on another board is not listed, though its tasks keep their parent_id. The column is named as it reads on the board, ignoring case and surrounding whitespace, and matched against the board's own columns. When two columns share the name, the leftmost (the lowest position) is read, as everywhere else in Stride, and it is the column the board list counts, so total equals the list's count. The checks run in this order: the person's plan (403 plan_required), the page parameter (400 Bad Request, message \"page must be an integer from 1 to 10000.\"), the board: one the person holds access to, read-only included (404), the board's plan (403 plan_required), then the column (404). Each card carries the counts of the task's acceptance criteria (non-blank lines), key files and security considerations, never their text. Takes a device access token only. Human-readable reference: docs/api/me_boards.md.",
         "tags": [
           "Mobile"
         ],
@@ -3715,6 +3715,7 @@
                         "status": "open",
                         "needs_review": false,
                         "position": 0,
+                        "parent_id": 4790,
                         "label": {
                           "id": 7,
                           "name": "frontend",
@@ -3723,11 +3724,35 @@
                         "criteria_count": 3,
                         "key_files_count": 2,
                         "security_considerations_count": 2
+                      },
+                      {
+                        "id": 4813,
+                        "identifier": "W2702",
+                        "title": "Write the member table tests",
+                        "type": "work",
+                        "priority": "medium",
+                        "status": "open",
+                        "needs_review": false,
+                        "position": 1,
+                        "parent_id": null,
+                        "label": null,
+                        "criteria_count": 2,
+                        "key_files_count": 1,
+                        "security_considerations_count": 0
+                      }
+                    ],
+                    "goals": [
+                      {
+                        "id": 4790,
+                        "identifier": "G88",
+                        "title": "Ship the Stride app",
+                        "done": 2,
+                        "total": 7
                       }
                     ],
                     "page": 1,
                     "per_page": 100,
-                    "total": 1,
+                    "total": 2,
                     "next_page": null
                   }
                 }
@@ -3860,6 +3885,7 @@
                         "status": "open",
                         "needs_review": true,
                         "position": 3,
+                        "parent_id": null,
                         "label": {
                           "id": 7,
                           "name": "frontend",
@@ -4580,6 +4606,7 @@
                       "status": "open",
                       "needs_review": false,
                       "position": 4,
+                      "parent_id": null,
                       "label": null,
                       "criteria_count": 2,
                       "key_files_count": 1,
@@ -8594,11 +8621,12 @@
       },
       "MeColumnPage": {
         "type": "object",
-        "description": "One page of a column's cards, by position then id.",
+        "description": "One page of a column's cards, by position then id, and the goals of those cards.",
         "required": [
           "board_id",
           "column",
           "tasks",
+          "goals",
           "page",
           "per_page",
           "total",
@@ -8618,6 +8646,14 @@
               "$ref": "#/components/schemas/MeTaskCard"
             }
           },
+          "goals": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Each live goal on this board that parents a task on this page, once, in the order its first task appears. Never counted in total, per_page or next_page.",
+            "items": {
+              "$ref": "#/components/schemas/MeColumnGoal"
+            }
+          },
           "page": {
             "type": "integer",
             "minimum": 1
@@ -8631,7 +8667,7 @@
           "total": {
             "type": "integer",
             "minimum": 0,
-            "description": "Live work and defect tasks in the column."
+            "description": "Live work and defect tasks in the column. Goals are never counted."
           },
           "next_page": {
             "type": [
@@ -8639,6 +8675,38 @@
               "null"
             ],
             "description": "The next page, or null on the last one."
+          }
+        }
+      },
+      "MeColumnGoal": {
+        "type": "object",
+        "description": "A goal of the tasks on a column page, with its progress as the web board's goal card counts it.",
+        "required": [
+          "id",
+          "identifier",
+          "title",
+          "done",
+          "total"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "done": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The goal's live work and defect children on the board whose status is completed."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The goal's live (unarchived) work and defect children on the board, in any column."
           }
         }
       },
@@ -8670,6 +8738,7 @@
           "status",
           "needs_review",
           "position",
+          "parent_id",
           "criteria_count",
           "key_files_count",
           "security_considerations_count"
@@ -8735,6 +8804,13 @@
           },
           "position": {
             "type": "integer"
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The id of the task's goal, or null for a task with no goal. It may name a goal that the column page's goals leaves out (one archived or on another board); show such a card as a task with no goal."
           },
           "label": {
             "$ref": "#/components/schemas/MeCardLabel",
