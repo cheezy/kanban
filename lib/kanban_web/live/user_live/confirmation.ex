@@ -59,7 +59,7 @@ defmodule KanbanWeb.UserLive.Confirmation do
                 {gettext("Paste this prompt into your agent to configure Stride in your project:")}
                 <span style="display: flex; gap: 8px; align-items: flex-start; margin-top: 8px;">
                   <code id="agent-onboarding-prompt" style={code_style()}>{agent_onboarding_prompt()}</code>
-                  <.copy_button id="agent-onboarding-copy" value={agent_onboarding_prompt()} />
+                  <.copy_button id="agent-onboarding-copy" target="agent-onboarding-prompt" />
                 </span>
               </.onboarding_step>
 

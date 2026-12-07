@@ -141,7 +141,10 @@ defmodule KanbanWeb.UserLive.ConfirmationComponents do
                   id={"workflow-command-#{@agent.key}-#{index}"}
                   style={@code_style}
                 >{step.command}</code>
-                <.copy_button id={"workflow-copy-#{@agent.key}-#{index}"} value={step.command} />
+                <.copy_button
+                  id={"workflow-copy-#{@agent.key}-#{index}"}
+                  target={"workflow-command-#{@agent.key}-#{index}"}
+                />
               </span>
             </div>
           </div>
@@ -168,7 +171,10 @@ defmodule KanbanWeb.UserLive.ConfirmationComponents do
           <.section_label>{gettext("Ideation plugin (recommended)")}</.section_label>
           <span style="display: flex; gap: 8px; align-items: flex-start;">
             <code id={"ideation-command-#{@agent.key}"} style={@code_style}>{@agent.ideation_command}</code>
-            <.copy_button id={"ideation-copy-#{@agent.key}"} value={@agent.ideation_command} />
+            <.copy_button
+              id={"ideation-copy-#{@agent.key}"}
+              target={"ideation-command-#{@agent.key}"}
+            />
           </span>
           <div style="margin-top: 6px; font-size: 11.5px; color: var(--ink-3); text-wrap: pretty;">
             <.link
@@ -220,48 +226,49 @@ defmodule KanbanWeb.UserLive.ConfirmationComponents do
     end
   end
 
-  # Client-side copy button reused for the prompt and the picker's command
-  # blocks (no <script> tags): it reads the value off a data-attribute, copies
-  # via a transient textarea + execCommand, and briefly swaps its label to a
-  # confirmation.
+  # Copy button reused for the prompt and the picker's command blocks. It
+  # copies the visible text of the element whose id is `target` through the
+  # app-wide stride:copy handler (assets/js/copy_to_clipboard.js), as the
+  # webhook signing secret does, and shows "Copied!" only once the browser has
+  # accepted the text, or a failure message when the clipboard is missing or
+  # refuses. No inline event handler: the nonce-based script-src refuses those
+  # (D497). The status ids derive from `id`, so several buttons on one page each
+  # show their own status.
   attr :id, :string, required: true
-  attr :value, :string, required: true
+  attr :target, :string, required: true, doc: "id of the element whose text is copied"
 
-  @doc "A button that copies `value` to the clipboard."
+  @doc "A button that copies the text of the element with id `target` to the clipboard."
   def copy_button(assigns) do
     ~H"""
-    <button
-      id={@id}
-      type="button"
-      data-token-value={@value}
-      data-copy-text={gettext("Copy")}
-      data-copied-text={"✓ " <> gettext("Copied!")}
-      data-failed-msg={gettext("Failed to copy")}
-      onclick="
-        const text = this.getAttribute('data-token-value');
-        const copiedText = this.getAttribute('data-copied-text');
-        const copyText = this.getAttribute('data-copy-text');
-        const failedMsg = this.getAttribute('data-failed-msg');
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        try {
-          document.execCommand('copy');
-          this.innerHTML = copiedText;
-          setTimeout(() => { this.innerHTML = copyText; }, 2000);
-        } catch (err) {
-          alert(failedMsg + ': ' + err.message);
-        } finally {
-          document.body.removeChild(textarea);
+    <span style="display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; max-width: 180px;">
+      <button
+        id={@id}
+        type="button"
+        phx-click={
+          JS.dispatch("stride:copy",
+            to: "#" <> @target,
+            detail: %{copied: @id <> "-copied", failed: @id <> "-failed"}
+          )
         }
-      "
-      style="padding: 7px 12px; border-radius: 6px; border: none; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; cursor: pointer; flex-shrink: 0; white-space: nowrap;"
-    >
-      {gettext("Copy")}
-    </button>
+        style="padding: 7px 12px; border-radius: 6px; border: none; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;"
+      >
+        {gettext("Copy")}
+      </button>
+      <span
+        id={@id <> "-copied"}
+        role="status"
+        style="display: none; font-size: 11.5px; color: var(--ink-2); text-align: right;"
+      >
+        {gettext("Copied!")}
+      </span>
+      <span
+        id={@id <> "-failed"}
+        role="status"
+        style="display: none; font-size: 11.5px; color: var(--st-blocked); text-align: right; text-wrap: pretty;"
+      >
+        {gettext("Couldn't copy it. Select the text and copy it yourself.")}
+      </span>
+    </span>
     """
   end
 end

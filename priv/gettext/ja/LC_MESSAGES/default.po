@@ -1908,12 +1908,6 @@ msgstr "lib/kanban/tasks.ex"
 msgid "mix test"
 msgstr "mix test"
 
-#: lib/kanban_web/live/board_live/show.html.heex
-#: lib/kanban_web/live/user_live/confirmation_components.ex
-#, elixir-autogen, elixir-format
-msgid "Failed to copy"
-msgstr "コピーに失敗しました"
-
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #, elixir-autogen, elixir-format
 msgid "Agent Tracking"
@@ -11131,6 +11125,7 @@ msgstr "エージェントの機能(カンマ区切り、任意)"
 msgid "By %{creator} · created %{created} · last used %{used} · expires %{expires}"
 msgstr "作成者 %{creator} · 作成日 %{created} · 最終使用 %{used} · 有効期限 %{expires}"
 
+#: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
@@ -17734,3 +17729,8 @@ msgstr "「%{flag}」を全員に対してオフにしますか？個別に有�
 #, elixir-autogen, elixir-format
 msgid "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once."
 msgstr "「%{flag}」を全員に対してオンにしますか？すべてのユーザーと、サインインしていないすべての訪問者にすぐに適用されます。"
+
+#: lib/kanban_web/live/user_live/confirmation_components.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy it. Select the text and copy it yourself."
+msgstr "コピーできませんでした。テキストを選択して手動でコピーしてください。"

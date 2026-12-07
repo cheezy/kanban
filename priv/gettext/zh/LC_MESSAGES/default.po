@@ -1908,12 +1908,6 @@ msgstr "lib/kanban/tasks.ex"
 msgid "mix test"
 msgstr "mix test"
 
-#: lib/kanban_web/live/board_live/show.html.heex
-#: lib/kanban_web/live/user_live/confirmation_components.ex
-#, elixir-autogen, elixir-format
-msgid "Failed to copy"
-msgstr "复制失败"
-
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #, elixir-autogen, elixir-format
 msgid "Agent Tracking"
@@ -11134,6 +11128,7 @@ msgstr "代理能力(逗号分隔,可选)"
 msgid "By %{creator} · created %{created} · last used %{used} · expires %{expires}"
 msgstr "创建者 %{creator} · 创建于 %{created} · 最后使用 %{used} · 过期于 %{expires}"
 
+#: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
@@ -17737,3 +17732,8 @@ msgstr "要为所有人关闭“%{flag}”吗？单独开启的用户会保留�
 #, elixir-autogen, elixir-format
 msgid "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once."
 msgstr "要为所有人开启“%{flag}”吗？所有用户以及所有未登录的访客都会立即获得。"
+
+#: lib/kanban_web/live/user_live/confirmation_components.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy it. Select the text and copy it yourself."
+msgstr "无法复制。请选中文本并手动复制。"

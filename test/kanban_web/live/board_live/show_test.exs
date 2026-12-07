@@ -1396,7 +1396,6 @@ defmodule KanbanWeb.BoardLive.ShowTest do
 
       [_, plain] = Regex.run(~r/id="new-token-value"[^>]*>\s*([^<\s]+)/, render(show_live))
       assert has_element?(show_live, "#new-token-value", plain)
-      assert has_element?(show_live, ~s(button[data-token-value="#{plain}"]))
       refute inspect(:sys.get_state(show_live.pid)) =~ plain
 
       render_patch(show_live, ~p"/boards/#{board}/api_tokens")
@@ -1407,6 +1406,48 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       render_hook(show_live, "dismiss_token", %{})
       refute has_element?(show_live, "#new-token-value")
       refute render(show_live) =~ plain
+    end
+
+    test "the token's Copy button copies its code element through stride:copy", %{
+      conn: conn,
+      user: user
+    } do
+      # D497: an inline onclick never runs under the nonce-based script-src, and
+      # the token must not sit in an attribute.
+      board = ai_optimized_board_fixture(user)
+      {:ok, show_live, _html} = live(conn, ~p"/boards/#{board}/api_tokens")
+
+      show_live
+      |> form("#api-tokens-modal form", api_token: %{name: "Copy Me"})
+      |> render_submit()
+
+      [click] =
+        show_live
+        |> element("#new-token-copy")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("phx-click")
+
+      assert [
+               [
+                 "dispatch",
+                 %{"event" => "stride:copy", "to" => "#new-token-value", "detail" => detail}
+               ]
+             ] =
+               JSON.decode!(click)
+
+      assert detail == %{"copied" => "new-token-copied", "failed" => "new-token-copy-failed"}
+      assert has_element?(show_live, ~s(#new-token-copied[role="status"]), "Copied!")
+
+      assert has_element?(
+               show_live,
+               ~s(#new-token-copy-failed[role="status"]),
+               "Couldn't copy it. Select the token and copy it yourself."
+             )
+
+      html = render(show_live)
+      refute html =~ "onclick"
+      refute html =~ "data-token-value"
     end
 
     test "leaving the API tokens view clears the revealed token", %{conn: conn, user: user} do

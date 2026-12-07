@@ -1908,12 +1908,6 @@ msgstr ""
 msgid "mix test"
 msgstr ""
 
-#: lib/kanban_web/live/board_live/show.html.heex
-#: lib/kanban_web/live/user_live/confirmation_components.ex
-#, elixir-autogen, elixir-format
-msgid "Failed to copy"
-msgstr ""
-
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #, elixir-autogen, elixir-format
 msgid "Agent Tracking"
@@ -11113,6 +11107,7 @@ msgstr ""
 msgid "By %{creator} · created %{created} · last used %{used} · expires %{expires}"
 msgstr ""
 
+#: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
@@ -17744,4 +17739,9 @@ msgstr ""
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once."
+msgstr ""
+
+#: lib/kanban_web/live/user_live/confirmation_components.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy it. Select the text and copy it yourself."
 msgstr ""

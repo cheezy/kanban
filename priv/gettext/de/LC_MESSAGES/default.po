@@ -1908,12 +1908,6 @@ msgstr "lib/kanban/tasks.ex"
 msgid "mix test"
 msgstr "mix test"
 
-#: lib/kanban_web/live/board_live/show.html.heex
-#: lib/kanban_web/live/user_live/confirmation_components.ex
-#, elixir-autogen, elixir-format
-msgid "Failed to copy"
-msgstr "Kopieren fehlgeschlagen"
-
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #, elixir-autogen, elixir-format
 msgid "Agent Tracking"
@@ -11202,6 +11196,7 @@ msgstr "Agentenfähigkeiten (durch Kommas getrennt, optional)"
 msgid "By %{creator} · created %{created} · last used %{used} · expires %{expires}"
 msgstr "Von %{creator} · erstellt %{created} · zuletzt verwendet %{used} · läuft ab %{expires}"
 
+#: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
@@ -17834,3 +17829,8 @@ msgstr "„%{flag}“ für alle ausschalten? Benutzer mit eigener Freigabe behal
 #, elixir-autogen, elixir-format
 msgid "Turn “%{flag}” on for everyone? Every user, and every visitor who is not signed in, gets it at once."
 msgstr "„%{flag}“ für alle einschalten? Alle Benutzer und alle nicht angemeldeten Besucher erhalten es sofort."
+
+#: lib/kanban_web/live/user_live/confirmation_components.ex
+#, elixir-autogen, elixir-format
+msgid "Couldn't copy it. Select the text and copy it yourself."
+msgstr "Kopieren fehlgeschlagen. Markieren Sie den Text und kopieren Sie ihn selbst."

@@ -288,6 +288,26 @@ defmodule KanbanWeb.UserLive.ConfirmationTest do
       assert html =~ "Copy the skills, subagents and commands into your project"
       assert has_element?(lv, "#workflow-copy-opencode-0")
       assert has_element?(lv, "#workflow-copy-opencode-1")
+      assert copy_target(lv, "workflow-copy-opencode-0") == "#workflow-command-opencode-0"
+      assert copy_target(lv, "workflow-copy-opencode-1") == "#workflow-command-opencode-1"
+    end
+
+    test "every Copy button copies its own code element through stride:copy", %{lv: lv} do
+      # D497: an inline onclick never runs under the nonce-based script-src.
+      for {button, code} <- [
+            {"agent-onboarding-copy", "#agent-onboarding-prompt"},
+            {"workflow-copy-claude_code-0", "#workflow-command-claude_code-0"},
+            {"ideation-copy-claude_code", "#ideation-command-claude_code"}
+          ] do
+        assert copy_target(lv, button) == code
+        assert has_element?(lv, code)
+        assert has_element?(lv, ~s(##{button}-copied[role="status"]), "Copied!")
+        assert has_element?(lv, ~s(##{button}-failed[role="status"]))
+      end
+
+      html = render(lv)
+      refute html =~ "onclick"
+      refute html =~ "data-token-value"
     end
 
     test "leaves the selection unchanged when given an unknown agent key", %{lv: lv} do
@@ -296,5 +316,18 @@ defmodule KanbanWeb.UserLive.ConfirmationTest do
 
       assert html =~ "/plugin install stride@stride-marketplace"
     end
+  end
+
+  # The `to` selector a Copy button's stride:copy dispatch targets.
+  defp copy_target(lv, button_id) do
+    [click] =
+      lv
+      |> element("##{button_id}")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("phx-click")
+
+    [["dispatch", %{"event" => "stride:copy", "to" => to}]] = JSON.decode!(click)
+    to
   end
 end

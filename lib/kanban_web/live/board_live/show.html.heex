@@ -629,45 +629,30 @@
           <p style="margin: 4px 0 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.5;">
             {gettext("Copy it now — you won't be able to see it again.")}
           </p>
-          <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px;">
+          <%!-- The token is copied from its visible <code> through the app-wide
+          stride:copy handler (D497), never from an attribute and never from an
+          inline handler, which the nonce-based script-src refuses. --%>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
             <code
               id="new-token-value"
               style={[
-                "flex: 1; padding: 6px 10px; border-radius: 5px;",
+                "flex: 1 1 220px; min-width: 0; padding: 6px 10px; border-radius: 5px;",
                 "background: var(--surface); border: 1px solid var(--line-strong);",
                 "color: var(--ink); font-family: var(--font-mono);",
-                "font-size: 11.5px; word-break: break-all;"
+                "font-size: 11.5px; word-break: break-all; user-select: all;"
               ]}
             >
               {@new_token.value}
             </code>
             <button
+              id="new-token-copy"
               type="button"
-              data-token-value={@new_token.value}
-              data-copy-text={gettext("Copy")}
-              data-copied-text={"✓ " <> gettext("Copied!")}
-              data-failed-msg={gettext("Failed to copy")}
-              onclick="
-                const text = this.getAttribute('data-token-value');
-                const copiedText = this.getAttribute('data-copied-text');
-                const copyText = this.getAttribute('data-copy-text');
-                const failedMsg = this.getAttribute('data-failed-msg');
-                const textarea = document.createElement('textarea');
-                textarea.value = text;
-                textarea.style.position = 'fixed';
-                textarea.style.opacity = '0';
-                document.body.appendChild(textarea);
-                textarea.select();
-                try {
-                  document.execCommand('copy');
-                  this.innerHTML = copiedText;
-                  setTimeout(() => { this.innerHTML = copyText; }, 2000);
-                } catch (err) {
-                  alert(failedMsg + ': ' + err.message);
-                } finally {
-                  document.body.removeChild(textarea);
-                }
-              "
+              phx-click={
+                JS.dispatch("stride:copy",
+                  to: "#new-token-value",
+                  detail: %{copied: "new-token-copied", failed: "new-token-copy-failed"}
+                )
+              }
               style={[
                 "padding: 6px 12px; border-radius: 5px; border: none;",
                 "background: var(--ink); color: var(--color-base-100);",
@@ -676,6 +661,20 @@
             >
               {gettext("Copy")}
             </button>
+            <span
+              id="new-token-copied"
+              role="status"
+              style="display: none; font-size: 11.5px; color: var(--ink-2);"
+            >
+              {gettext("Copied!")}
+            </span>
+            <span
+              id="new-token-copy-failed"
+              role="status"
+              style="display: none; font-size: 11.5px; color: var(--st-blocked);"
+            >
+              {gettext("Couldn't copy it. Select the token and copy it yourself.")}
+            </span>
           </div>
         </div>
         <button
