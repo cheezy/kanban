@@ -418,9 +418,12 @@ still works.
 
 ## What is not done yet
 
-- The first build has not yet been installed from TestFlight and signed in
-  on a device. Production lists the app in its app site association
-  (`STRIDE_IOS_TEAM_ID` and `STRIDE_IOS_BUNDLE_ID`,
+- No build has yet been recorded here as installed from TestFlight and signed
+  in on a device. Build 2 of 1.0.0 was to be checked on an iPhone and an
+  iPad, and that check was closed on 2026-12-07 with no results written
+  down, so whether sign-in and a push worked on a device is still open:
+  confirm both, then drop this item. Production lists the app in its app
+  site association (`STRIDE_IOS_TEAM_ID` and `STRIDE_IOS_BUNDLE_ID`,
   [Universal links](universal-links.md)) and has the four `APNS_*` settings
   ([Push notifications](push-notifications.md)), which sign-in on iOS 17.4
   and later and pushes to a TestFlight build need.
@@ -471,3 +474,14 @@ Record each run here, with its run id, what failed and what was changed.
   52c9c762: passed.** The first build reached App Store Connect: version
   1.0.0, build 1. The archive, the export of the signed ipa and the upload
   all worked.
+- **2026-12-07, run 47892872566, tag `ios-v1.0.0-beta.2`, at fc6e72d9:
+  passed.** The second beta, and the first tag run to pass at its first
+  attempt. App Store Connect's newest build of 1.0.0 was build 1, so the lane
+  built and uploaded build 2. Nothing was changed. The tag was pushed, at the
+  call of the person releasing, before the iOS CI gate on that commit had
+  finished: the gate's iPad (A16) job passed after the release had ended,
+  and its iPhone 17 job was cancelled before its first step on the first
+  attempt, having got no runner, and was run again. Production had been
+  deployed with the server changes the build reads before the tag was pushed.
+  The tester notes are in
+  [What to Test in 1.0.0 beta 2](#what-to-test-in-100-beta-2).
