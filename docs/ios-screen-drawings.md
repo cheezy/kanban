@@ -17,8 +17,10 @@ drawing is held to what must be true of it, in pixels:
 - The text is drawn in the appearance's ink: dark on light, light on dark.
 - Less than about a third of the screen is a surface of the other
   appearance, which catches a hard-coded white or black panel.
-- Light and dark end at the same row, so the theme did not change the layout
-  or the content.
+- Light and dark end within 12 rows of each other, so the theme did not
+  change the layout or the content. When they end further apart, the longer
+  drawing is measured above any shadow fading out at its end, such as the
+  glass tab bar's shadow on iOS 26 in light (W3041).
 - The largest text draws differently from the default text, and reaches
   more rows in a tall drawing, which shows a scrolled screen whole. A
   drawing the height of a phone or of an iPad's window is full either way.

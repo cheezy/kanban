@@ -244,3 +244,33 @@ the zone's line, and the line bands joined differently in the two drawings.
 `reviewPart` now takes a `height:` and the test draws 2700 points; the dump
 then showed every row apart and the test passed on the iPad. Dump a tall
 drawing once before trusting what a test reads from it.
+
+**The glass tab bar's shadow on iOS 26 (W3041).** `ScreenSnapshotTests`'
+`expectSameExtent` held a screen's light and dark drawings to end within 12
+rows of each other, sized on iOS 27, where the tab bar's glass edge ends 9 rows
+lower in light. The 2026-12-05 and 2026-12-06 nightlies' iOS 26.5 job failed
+it for the shell's review, boards and agents tabs, 17 to 20 rows apart, and
+this Mac's iOS 26.4 iPhone 17 failed the same three with the same numbers. A
+first probe in a scratch copy dumped the rows only the light drawing reached,
+but only their first four columns: there they held a tint one step off the
+background ([251, 250, 248] on [252, 251, 249]), so the first fix let those
+rows hold a tint within 2 of the background and nothing else. The skill review
+then saw that the fix no longer compared where the longer drawing's own content
+ended, and the break-it run on iOS 26.4 failed the first fix itself, with 6,630
+to 7,734 pixels more than 2 off in those rows. Whole rows, read from the
+drawings dumped as PNG, showed the glass bar's shadow: 13 off the background
+right under the bar in light, weakening a step every two rows or so to 4 off
+at the window's last row and narrowing by a column or two on each side per
+row, while the dark drawing stopped at the bar; on Boards it kept its full
+width and ended 7 off below 14. The test now walks up from the longer
+drawing's last row while each row above reaches at least as far from the
+background, reaches no more than 16 off and spans at least the same columns,
+and counts the walk only when its last row is at most half as far off as its
+top row, which a fading shadow does and a faint bar, a line of text or a strip
+that strengthens or widens going down does not
+(`Drawing.lastRowAboveFadingShadow`, pinned on hand-made bitmaps in
+`DrawingShadowTests`). It holds the row above that walk within 12 rows of the
+other drawing's end. A first version of the walk had no ceiling and no fade
+check, and the skill review saw it would excuse any uniform strip of content. Before widening a
+drawing tolerance, dump whole rows of what the tolerance would excuse, every
+column, and check what they hold.

@@ -268,6 +268,25 @@ Runs of `ios.yml` that taught the iOS app something, newest first. The rules
 they led to are in the [stride-ios-versions skill](../.claude/skills/stride-ios-versions/SKILL.md),
 and their lessons in its [CI reference](../.claude/skills/stride-ios-versions/references/ci.md).
 
+### Run 47673077105: the nightly before 1.0.0 beta 2 (2026-12-06)
+
+The nightly of 2026-12-06 tested commit aa3c2d80b, before the second beta's
+changes. Its iOS 26.5 job failed `ScreenSnapshotTests` for the shell's
+review, boards and agents tabs, whose light and dark drawings ended 17 to 20
+rows apart where 12 were allowed; this Mac's iOS 26.4 iPhone 17 failed the
+same three. The rows only the light drawing reached held the glass tab
+bar's shadow, which iOS 26 runs on to the window's last row in light,
+weakening from 13 or 14 off the background to 4 or 7 and narrowing as it
+goes, or keeping its full width on the boards tab, so the test now ends a
+drawing above such a fading shadow, one whose rows stay within 16 off and fade
+to half their strength, and still holds the two ends within 12 rows (W3041,
+and the
+[stride-ios-testing skill](../.claude/skills/stride-ios-testing/SKILL.md)).
+Its other 22 UI failures, on two iPad shards and one iPhone shard, and the
+three shards cancelled at the 120-minute limit, looked like the runners' load:
+single tests ran up to 1467 seconds and one runner crashed on a stalled wait,
+while the gate passed on the same commit.
+
 ### W2822: releases get a workflow of their own (2026-12-05)
 
 Signing and the TestFlight upload went into a new workflow,

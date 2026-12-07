@@ -66,6 +66,7 @@ the stories and measurements behind each line.
 - Give a part a test samples at fixed points `.ignoresSafeArea()` (W2797).
 - Test stacking with `inkBands(x:y:)` in a filled shape (W2796), else `rows`/`columns(where:atLeast:)` with `atLeast` above a stem's height (W2814).
 - When a break passes a drawing test, dump the drawings to PNG before changing the test again (W2814).
+- Before widening a drawing tolerance, dump whole rows of what it would excuse, every column, and check them for ink: a first probe sampled four columns at the window's edge and read iOS 26's glass tab bar shadow as a tint one step off the background, when across the bar it reaches 13 off; the shadow runs in light only to the window's last row, weakening and narrowing, so `expectSameExtent` ends a drawing above a shadow fading out at its end (`lastRowAboveFadingShadow`) when the two end over 12 rows apart, and still holds the ends within 12 rows, never a bigger row count (W3041).
 - Stack a control under its text at accessibility sizes with `.labelsHidden()`; never hide the drawn text alone: make the row the control with `.accessibilityRepresentation` (a switch) or leave the text visible to VoiceOver (a picker) (W2814, W2972).
 - Page through the whole screen in German at the largest text before completing; the audit misses mid-word breaks (W2814).
 - Tell enabled ink from disabled with `darkest(in:)` on one band of rows (W2797).

@@ -225,6 +225,13 @@ alone, so that a leak of it reaches nothing else.
 2. Run the whole scheme with its audits on a Mac, once:
    `MIX_ENV=test mix ios.test --audits` ([iOS Mix Tasks](ios-mix-tasks.md)).
    The release itself runs no test.
+
+   A quick follow-up beta may rely on one whole-scheme pass on the iPhone
+   plus the nightly CI full suite, which covers the iPad, instead of a second
+   whole-scheme pass on the iPad, when each of its changes ran its changed
+   suites and the iPad ones ran on the iPad (the user's call, 2026-12-07).
+   1.0.0 beta 2 was checked this way: the iPhone pass with the audits was the
+   one made before beta 1, and every change since ran its changed suites.
 3. Tag a commit on `main` and push the tag:
 
    ```bash
@@ -243,6 +250,31 @@ GitHub keeps only one run waiting: a third run started while the second
 waits takes its place and the second is cancelled. A manual run counts as a
 run here too. So push one tag at a time, and run a cancelled run again from
 its page under Actions.
+
+## What to Test in 1.0.0 beta 2
+
+App Store Connect shows testers a build's What to Test text in TestFlight.
+Paste the text below into that field for the second beta build of 1.0.0. It
+names no task, host or account, since testers and Apple read it, and it stays
+well under the field's limit of 4000 characters.
+
+```text
+What's new since the first beta
+
+- Goals on the board: in the Boards tab, each goal now shows as a small violet card at the head of its tasks in each column, with how far along it is.
+- Moving a goal to Ready: in "Choose what agents can pick up", picking a goal moves all of that goal's Backlog tasks to Ready at once. Tasks you pick along with their goal are marked "Picked with its goal". If the goals and tasks you pick come to more than 100 tasks, nothing moves and the app says why.
+- Column counts: the number at the top of each column now matches the cards in it.
+- Reviews on iPad: after you decide the last review waiting for you, the review workspace clears and says "No reviews are waiting for you."
+- German: the Review title and the empty screens now break long words cleanly.
+
+What to try
+
+- Open a board with goals and look at each column, in light and dark mode and at a large text size.
+- Pick a goal with tasks in Backlog and move it to Ready. Then try a goal together with one of its own tasks, and a goal with nothing left in Backlog.
+- Compare each column's count with the cards you see, before and after moving tasks.
+- On an iPad, held upright and on its side, approve or request changes on the last review in your queue, and check the workspace empties.
+- If anything looks wrong, send feedback with a screenshot from TestFlight.
+```
 
 ## When a release fails
 

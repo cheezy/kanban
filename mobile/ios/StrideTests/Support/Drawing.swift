@@ -61,6 +61,15 @@ struct Drawing {
         self.height = height
     }
 
+    /// A bitmap a test makes itself, four bytes to a pixel from the top left,
+    /// to pin what a helper reads without drawing a view (W3041).
+    init(pixels: [UInt8], width: Int, height: Int, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try #require(pixels.count == width * height * 4, "four bytes to each pixel", sourceLocation: sourceLocation)
+        self.pixels = pixels
+        self.width = width
+        self.height = height
+    }
+
     /// The red, green and blue of the top left corner, where no view draws.
     var corner: [UInt8] { pixel(x: 0, y: 0) }
 
@@ -85,6 +94,35 @@ struct Drawing {
     /// The last row that holds such a pixel, or -1 when none does.
     var lastDrawnRow: Int {
         (0..<height).last(where: rowIsDrawn) ?? -1
+    }
+
+    /// The last row above a shadow that fades out at `end`, the drawing's
+    /// last drawn row, or `end` itself when no such shadow ends there. The
+    /// shadow is the run of rows up from `end` in which each row above
+    /// reaches at least as far from the corner's colour as the row below,
+    /// reaches no more than 16 off, and spans at least the row below's
+    /// columns of pixels more than 2 off. It counts only when it fades: its
+    /// last row reaches at most half as far as its first. A shadow weakens
+    /// as it goes down, narrowing or keeping its width, while text, a bar or
+    /// a fill keeps its strength, strengthens or widens going down, or
+    /// passes 16. On iOS 26 the tab bar's glass shadow runs, in light, from
+    /// 13 or 14 off under the bar to 4 or 7 at the window's last row.
+    /// Read in place, a row at a time, since a screen is a million pixels
+    /// (W3041).
+    func lastRowAboveFadingShadow(endingAt end: Int) -> Int {
+        guard end >= 0 else { return end }
+
+        let last = shade(ofRow: end)
+        var row = end
+        var top = last
+        while row > 0 {
+            let above = shade(ofRow: row - 1)
+            guard above.strongest >= top.strongest, above.strongest <= 16, covers(above.columns, top.columns) else { break }
+            row -= 1
+            top = above
+        }
+
+        return last.strongest * 2 <= top.strongest ? row - 1 : end
     }
 
     /// The darkest green in `rows`, such as one line of text.
@@ -210,6 +248,37 @@ struct Drawing {
 
     private var greens: [UInt8] {
         stride(from: 1, to: pixels.count, by: 4).map { pixels[$0] }
+    }
+
+    /// How far a row's pixels reach from the corner's colour at most, in
+    /// any of red, green or blue, and the columns of those more than 2 off.
+    private func shade(ofRow row: Int) -> (strongest: Int, columns: ClosedRange<Int>?) {
+        var strongest = 0
+        var first: Int?
+        var last = 0
+        for column in 0..<width {
+            let start = (row * width + column) * 4
+            let off = max(
+                abs(Int(pixels[start]) - Int(pixels[0])),
+                abs(Int(pixels[start + 1]) - Int(pixels[1])),
+                abs(Int(pixels[start + 2]) - Int(pixels[2]))
+            )
+            strongest = max(strongest, off)
+            if off > 2 {
+                first = first ?? column
+                last = column
+            }
+        }
+
+        return (strongest, first.map { $0...last })
+    }
+
+    /// Whether `outer` holds every column of `inner`; no columns fit in any.
+    private func covers(_ outer: ClosedRange<Int>?, _ inner: ClosedRange<Int>?) -> Bool {
+        guard let inner else { return true }
+        guard let outer else { return false }
+
+        return outer.lowerBound <= inner.lowerBound && inner.upperBound <= outer.upperBound
     }
 
     private func rowIsDrawn(_ row: Int) -> Bool {

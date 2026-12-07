@@ -176,15 +176,23 @@ struct ScreenSnapshotTests {
         #expect(other < 0.35, "\(other) of the \(theme) screen is the other appearance's", sourceLocation: sourceLocation)
     }
 
-    /// Light and dark end at the same row: the screen kept its content and
-    /// its layout between the two, give or take a card's shadow or the tab
-    /// bar's glass edge, which ends 9 rows lower in light. A line of text is
-    /// 17 rows or more.
+    /// Light and dark end within 12 rows of each other: the screen kept its
+    /// content and its layout between the two, give or take a card's shadow
+    /// or the tab bar's glass edge, which ends 9 rows lower in light, while a
+    /// line of text is 17 rows or more. When the drawings end further apart,
+    /// the longer one ends above any shadow fading out at its end, and that
+    /// end must still lie within 12 rows of the other's: on iOS 26 the tab
+    /// bar's glass shadow runs on in light to the window's last row, 17 to 20
+    /// rows below dark, weakening from 13 or 14 off the background to 4 or 7
+    /// and narrowing as it goes, or keeping its full width on Boards (W3041).
     private func expectSameExtent(_ light: Drawing, _ dark: Drawing, sourceLocation: SourceLocation = #_sourceLocation) {
-        let apart = abs(light.lastDrawnRow - dark.lastDrawnRow)
+        let lightEnd = light.lastDrawnRow
+        let darkEnd = dark.lastDrawnRow
+        let (longer, longerEnd, shorterEnd) = lightEnd >= darkEnd ? (light, lightEnd, darkEnd) : (dark, darkEnd, lightEnd)
+        let end = longerEnd - shorterEnd <= 12 ? longerEnd : longer.lastRowAboveFadingShadow(endingAt: longerEnd)
         #expect(
-            apart <= 12,
-            "light ends at row \(light.lastDrawnRow), dark at \(dark.lastDrawnRow)",
+            abs(end - shorterEnd) <= 12,
+            "light ends at row \(lightEnd), dark at \(darkEnd), the longer one above any fading shadow at \(end)",
             sourceLocation: sourceLocation
         )
     }
