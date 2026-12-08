@@ -138,6 +138,31 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
              }
     end
 
+    test "leaves out dormant agents and subagents but keeps a subagent's goal (W3046)", ctx do
+      stale = :second |> DateTime.utc_now() |> DateTime.add(-15, :day)
+
+      {:ok, _} =
+        ctx.cols["Ready"]
+        |> agent_task(%{created_by_agent: "Ghost"})
+        |> Tasks.update_task(%{claimed_at: stale, status: :in_progress})
+
+      goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
+
+      agent_task(ctx.cols["Doing"], %{
+        created_by_agent: "Claude (stride:task-runner)",
+        parent_id: goal.id
+      })
+
+      agent_task(ctx.cols["Done"], %{}) |> complete!()
+
+      assert %{"data" => %{"agents" => agents, "goals" => [entry]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert Enum.map(agents, & &1["name"]) == ["Claude"]
+      assert Enum.all?(agents, &(&1["dormant"] == false))
+      assert entry["id"] == goal.id
+    end
+
     test "an archived task left in Doing makes its agent neither working nor stuck", ctx do
       ctx.cols["Doing"] |> agent_task(%{title: "Archived"}) |> stale!() |> archive!()
 

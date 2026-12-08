@@ -1117,6 +1117,44 @@ defmodule Kanban.AgentsTest do
     end
   end
 
+  describe "subagent?/1 (W3046)" do
+    test "is true for a name with a parenthesised part" do
+      assert Agents.subagent?("Claude Opus 5.5 (stride:task-runner)")
+      assert Agents.subagent?("Claude (stride task-runner)")
+      assert Agents.subagent?("Bot ()")
+    end
+
+    test "is false for a plain name, a lone parenthesis or a reversed pair" do
+      refute Agents.subagent?("Claude Opus 5.5")
+      refute Agents.subagent?("Agent (")
+      refute Agents.subagent?(")Agent")
+      refute Agents.subagent?(") Agent (")
+      refute Agents.subagent?("")
+    end
+
+    test "is false for nil" do
+      refute Agents.subagent?(nil)
+    end
+  end
+
+  describe "displayed_roster/1 (W3046)" do
+    test "drops dormant agents and subagents and keeps the order of the rest" do
+      agents = [
+        %Agent{name: "B", dormant: false},
+        %Agent{name: "Ghost", dormant: true},
+        %Agent{name: "B (stride:task-runner)", dormant: false},
+        %Agent{name: "A", dormant: false}
+      ]
+
+      assert agents |> Agents.displayed_roster() |> Enum.map(& &1.name) == ["B", "A"]
+    end
+
+    test "drops a dormant subagent and returns [] for []" do
+      assert Agents.displayed_roster([%Agent{name: "X (y)", dormant: true}]) == []
+      assert Agents.displayed_roster([]) == []
+    end
+  end
+
   describe "Agent struct" do
     test "defaults owner to nil" do
       assert %Agent{}.owner == nil

@@ -6863,16 +6863,6 @@ msgstr "%{date}: %{count} completadas"
 msgid "of which"
 msgstr "de los cuales"
 
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "Dormant (%{count})"
-msgstr "Inactivos (%{count})"
-
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "Last seen %{days}d ago"
-msgstr "Visto hace %{days} d"
-
 #: lib/kanban_web/components/agent_detail_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Current work"

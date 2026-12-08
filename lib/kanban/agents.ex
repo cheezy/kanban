@@ -86,6 +86,28 @@ defmodule Kanban.Agents do
   def list_agents_from(tasks, timezone \\ "Etc/UTC"), do: Roster.from_tasks(tasks, timezone)
 
   @doc """
+  The agents a roster shows people (W3046): drops every dormant agent (the
+  roster's own `dormant` flag) and every subagent (`subagent?/1`). Both the web
+  `/agents` page and the app's Agents tab show this list.
+
+  Filter only the list a page displays, never the roster itself:
+  `Kanban.Targets.DeliveryRollup` and the app's targets read the full roster's
+  stuck and dormant flags to mark goals stalled.
+  """
+  @spec displayed_roster([Agent.t()]) :: [Agent.t()]
+  def displayed_roster(agents), do: Enum.reject(agents, &(&1.dormant or subagent?(&1.name)))
+
+  @doc """
+  Whether an agent name is a subagent's: it holds a parenthesised part, an
+  opening parenthesis followed later by a closing one, as in
+  `"Claude Opus 5.5 (stride:task-runner)"`. A lone `(` or a `)` before the `(`
+  does not count.
+  """
+  @spec subagent?(String.t() | nil) :: boolean()
+  def subagent?(name) when is_binary(name), do: String.match?(name, ~r/\(.*\)/)
+  def subagent?(_name), do: false
+
+  @doc """
   The app's Agents tab: the roster and the open goals its agents work on, for
   the boards the plan unlocks. See `Kanban.Agents.AppAgents.overview/2`.
   """

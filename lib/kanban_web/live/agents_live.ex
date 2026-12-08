@@ -105,7 +105,6 @@ defmodule KanbanWeb.AgentsLive do
       filter: @default_filter,
       selected_agent: nil,
       refresh_scheduled?: false,
-      dormant_expanded?: false,
       expanded_detail_sections: MapSet.new(@detail_sections),
       connected_count: connected_count(socket),
       board_id: nil,
@@ -174,11 +173,6 @@ defmodule KanbanWeb.AgentsLive do
        :events,
        Filters.apply_filters(socket.assigns.all_events, socket.assigns.filter, nil)
      )}
-  end
-
-  @impl true
-  def handle_event("toggle_dormant", _params, socket) do
-    {:noreply, assign(socket, :dormant_expanded?, !socket.assigns.dormant_expanded?)}
   end
 
   @impl true
@@ -376,8 +370,6 @@ defmodule KanbanWeb.AgentsLive do
           <div data-agents-panes class="flex-1 min-h-0 flex flex-col md:flex-row">
             <Roster.roster
               agents={@agents}
-              dormant_agents={@dormant_agents}
-              dormant_expanded?={@dormant_expanded?}
               selected_agent={@selected_agent}
               agent_targets={@delivery_rollup.agent_targets}
             />
@@ -425,11 +417,12 @@ defmodule KanbanWeb.AgentsLive do
   end
 
   # Whether the {name, owner_key} identity is one of the agents currently in the
-  # rendered roster (live or dormant). Guards select_agent against a forged or
+  # rendered roster. Dormant agents and subagents are not in it (W3046), so a
+  # select_agent for one of them is ignored. Guards select_agent against a forged or
   # stale phx-value before it becomes a selection/filter key.
   defp known_agent_identity?(socket, {name, owner_key}) do
     Enum.any?(
-      socket.assigns.agents ++ socket.assigns.dormant_agents,
+      socket.assigns.agents,
       &(&1.name == name and &1.owner_key == owner_key)
     )
   end

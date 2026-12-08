@@ -91,7 +91,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # of assign keys.
   defp assign_agents_data(socket, tasks, throughput_tasks, delivery_rollup) do
     timezone = socket.assigns.timezone
-    agents = Agents.list_agents_from(tasks, timezone)
+    # Only the agents the page shows (W3046): dormant agents and subagents are
+    # left out before the fleet health and the roster are built, so the two
+    # agree. The dormant flag is derived in the context (W1222).
+    agents = tasks |> Agents.list_agents_from(timezone) |> Agents.displayed_roster()
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
     metrics =
@@ -150,15 +153,10 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   # The roster, event, and drill-down assigns derived from the shared task fetch.
   defp base_assigns(socket, tasks, agents, events, delivery_rollup) do
-    # Dormant agents are split out of the main roster into a collapsible group;
-    # the dormant flag is derived in the context (W1222), not recomputed here.
-    {live_agents, dormant_agents} = Enum.split_with(agents, &(not &1.dormant))
-
     %{
-      # Order the live roster risk-first: agents advancing a goal inside an
-      # at-risk target float to the top, everything else keeps its recency order.
-      agents: order_risk_first(live_agents, delivery_rollup.agent_targets),
-      dormant_agents: dormant_agents,
+      # Order the roster risk-first: agents advancing a goal inside an at-risk
+      # target float to the top, everything else keeps its recency order.
+      agents: order_risk_first(agents, delivery_rollup.agent_targets),
       all_events: events,
       events: Filters.apply_filters(events, socket.assigns.filter, socket.assigns.selected_agent),
       # Recompute the open agent's drill-down so it refreshes on the same

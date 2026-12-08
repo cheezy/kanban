@@ -75,14 +75,22 @@ one of those tasks, kept apart by the person who runs it, so an agent that
 works on two boards is one agent. Agents are ordered by their latest
 activity, newest first.
 
+Two kinds of agent are left out, on `/agents` and here alike
+(`Kanban.Agents.displayed_roster/1`): dormant agents (no activity for 14
+days) and subagents. A subagent is an agent whose name holds a parenthesised
+part, such as `Claude Opus 5.5 (stride:task-runner)`
+(`Kanban.Agents.subagent?/1`). Their tasks still count everywhere else: a
+goal a subagent is working on is still in `goals`.
+
 - `owner` is the person who runs the agent, by `id` and `name` only, or
   `null` when none is known. It never carries an email address.
 - `status` is `working` when the agent has a task in Doing, `waiting` when it
   has one in Review and none in Doing, and `idle` otherwise.
 - `stuck` is `true` when one of its Doing or Review tasks has had no activity
   for 60 minutes, and `dormant` when the agent has had none for 14 days.
-  Dormant agents stay in the list, so the app can show them apart, as
-  `/agents` does.
+  Dormant agents are left out of the list, as `/agents` leaves them out, so
+  `dormant` is always `false` here. The field stays so older apps still
+  decode the list.
 - `current_task` is its task in Doing, or `null`.
 - `today` and `last_7d` count the tasks it completed today and in the last 7
   days, in the device's time zone (as registered with

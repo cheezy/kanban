@@ -6779,16 +6779,6 @@ msgstr ""
 msgid "of which"
 msgstr ""
 
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "Dormant (%{count})"
-msgstr ""
-
-#: lib/kanban_web/live/agents_live/components/roster.ex
-#, elixir-autogen, elixir-format
-msgid "Last seen %{days}d ago"
-msgstr ""
-
 #: lib/kanban_web/components/agent_detail_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Current work"

@@ -1370,92 +1370,84 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
-  describe "dormant agents group" do
+  describe "hidden agents (W3046)" do
     setup [:register_and_log_in_user]
 
-    test "shows dormant agents in a collapsed group, excluded from the main roster",
+    test "a dormant agent is not on the page, and there is no Dormant group",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
-
       seed_live_agent(column, "LiveBot")
       seed_dormant_agent(column, "GhostBot")
 
-      {:ok, _view, html} = live(conn, ~p"/agents")
+      {:ok, view, html} = live(conn, ~p"/agents")
       roster = roster_html(html)
 
-      assert roster =~ "data-agents-dormant-group"
-      assert roster =~ "data-agents-dormant-toggle"
-      assert roster =~ "Dormant (1)"
-      # Live agent sits in the main roster.
-      assert roster =~ "LiveBot"
-      # Dormant group is collapsed by default, so its cards are not rendered.
-      refute roster =~ "data-agent-dormant-card"
+      assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="LiveBot"]))
+      refute has_element?(view, ~s([data-agent-roster-card][data-agent-name="GhostBot"]))
       refute roster =~ "GhostBot"
+      refute roster =~ "data-agents-dormant-group"
+      refute roster =~ "data-agents-dormant-toggle"
+      refute roster =~ "Dormant ("
     end
 
-    test "toggling the group reveals and hides the dormant agents with a last-seen label",
+    test "a subagent is not on the page; its parent agent is",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
-      seed_dormant_agent(column, "GhostBot")
+      seed_live_agent(column, "Claude Opus 5.5")
+      seed_live_agent(column, "Claude Opus 5.5 (stride:task-runner)")
+      seed_live_agent(column, "Claude (stride task-runner)")
 
-      {:ok, view, _html} = live(conn, ~p"/agents")
+      {:ok, view, html} = live(conn, ~p"/agents")
 
-      expanded = view |> element(~s([data-agents-dormant-toggle])) |> render_click()
-      assert expanded =~ "data-agent-dormant-card"
-      assert expanded =~ "GhostBot"
-      # seed_dormant_agent/2 claims the task 15 whole days ago.
-      assert expanded =~ "Last seen 15d ago"
-      # The absolute time behind the relative label is the hover title.
-      assert expanded =~ ~r/data-agent-last-seen="" title="[^"]+ at \d{1,2}:\d{2} [AP]M UTC"/
-
-      collapsed = view |> element(~s([data-agents-dormant-toggle])) |> render_click()
-      refute collapsed =~ "data-agent-dormant-card"
+      assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="Claude Opus 5.5"]))
+      refute roster_html(html) =~ "stride:task-runner"
+      refute roster_html(html) =~ "stride task-runner"
     end
 
-    test "the expanded/collapsed state survives a live refresh",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      column = column_fixture(board)
-      seed_dormant_agent(column, "GhostBot")
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-agents-dormant-toggle])) |> render_click()
-
-      send(view.pid, :refresh_agents_data)
-
-      assert render(view) =~ "data-agent-dormant-card"
-    end
-
-    test "the last-seen title is in the viewer's timezone and language",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      column = column_fixture(board)
-      seed_dormant_agent(column, "GhostBot")
-
-      conn =
-        conn
-        |> Plug.Test.init_test_session(%{"locale" => "de"})
-        |> put_connect_params(%{"timezone" => "America/Toronto"})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      expanded = view |> element(~s([data-agents-dormant-toggle])) |> render_click()
-
-      # de is a 24-hour clock with the zone abbreviation; never the UTC literal.
-      assert expanded =~ ~r/data-agent-last-seen="" title="[^"]+, \d{2}:\d{2} E[SD]T"/
-      refute expanded =~ ~r/data-agent-last-seen="" title="[^"]+ UTC"/
-    end
-
-    test "renders no dormant group when every agent is live",
-         %{conn: conn, user: user} do
+    test "fleet health counts only the agents shown", %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
       seed_live_agent(column, "LiveBot")
+      seed_live_agent(column, "LiveBot (helper)")
+      seed_dormant_agent(column, "GhostBot")
 
       {:ok, _view, html} = live(conn, ~p"/agents")
 
-      refute roster_html(html) =~ "data-agents-dormant-group"
+      # Both live agents are idle; only the parent is counted, not its subagent.
+      assert fleet_count(html, "idle") == 1
+      assert fleet_count(html, "working") == 0
+    end
+
+    test "shows the empty line when every agent is hidden", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      column = column_fixture(board)
+      seed_dormant_agent(column, "GhostBot")
+      seed_live_agent(column, "Claude (stride:task-runner)")
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "[data-agents-roster-empty]")
+      refute has_element?(view, "[data-agent-roster-card]")
+    end
+
+    test "a select_agent for a hidden agent is ignored", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      column = column_fixture(board)
+      seed_live_agent(column, "LiveBot")
+      seed_live_agent(column, "LiveBot (helper)")
+      seed_dormant_agent(column, "GhostBot")
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      # Every seeded task has the same creator, so they share one owner key.
+      [_, owner] = Regex.run(~r/phx-value-owner="([^"]*)"/, html)
+
+      for name <- ["GhostBot", "LiveBot (helper)"] do
+        html = render_click(view, "select_agent", %{"agent" => name, "owner" => owner})
+        refute html =~ "data-agent-detail-panel"
+        refute html =~ "data-agent-filter-indicator"
+      end
     end
   end
 

@@ -209,6 +209,16 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert board_topics(socket) == ["board:#{ctx.board.id}"]
     end
 
+    test "join leaves subagents out of the roster (W3046)", ctx do
+      agent_task(ctx.cols["Doing"], %{})
+      agent_task(ctx.cols["Doing"], %{created_by_agent: "Claude Opus 5.5 (stride:task-runner)"})
+
+      join!(ctx.device)
+
+      assert_push "agents", payload
+      assert agent_names(payload) == ["Claude"]
+    end
+
     test "the roster is taken in the device's time zone", ctx do
       # A completion that falls on today in one of UTC and the device's zone
       # and on yesterday in the other, so the zone changes the "today" count.

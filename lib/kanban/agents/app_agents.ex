@@ -11,7 +11,10 @@ defmodule Kanban.Agents.AppAgents do
       boards, every time range), less the tasks on boards the plan does not
       unlock (`Kanban.Plans.unlocked_board_ids/1`), as the app's other
       cross-board lists leave them out (design §7.10, "Plans on cross-board
-      lists"). An agent that works on two boards is one agent, as on `/agents`.
+      lists"). Like `/agents`, it leaves out dormant agents and subagents
+      (`Kanban.Agents.displayed_roster/1`, W3046). An agent that works on two
+      boards is one agent, as on `/agents`. Goals are built from every task,
+      so a goal a subagent is working on still appears.
       An archived task left in Doing or Review does not make its agent
       working, waiting or stuck, and is not its current task; it still counts
       toward the agent's completed counts and last activity (the roster's
@@ -72,7 +75,9 @@ defmodule Kanban.Agents.AppAgents do
     timezone = Keyword.get(opts, :timezone) || "Etc/UTC"
     tasks = [scope: scope, timezone: timezone] |> Agents.fetch_tasks() |> on_unlocked_boards()
 
-    %{agents: Agents.list_agents_from(tasks, timezone), goals: goals(tasks)}
+    agents = tasks |> Agents.list_agents_from(timezone) |> Agents.displayed_roster()
+
+    %{agents: agents, goals: goals(tasks)}
   end
 
   def overview(_scope, _opts), do: %{agents: [], goals: []}
