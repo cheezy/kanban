@@ -89,6 +89,37 @@ defmodule Kanban.Tasks.Dependencies do
   end
 
   @doc """
+  Unblocks the dependents of a task that a move into a Done-stage column has
+  just completed (D499), and those of its parent goal when the same move
+  completed the goal too.
+
+  Board drags and bulk moves write the status with `Repo.update_all/2`, so the
+  changeset hook in `Kanban.Tasks.Lifecycle` that calls
+  `unblock_dependent_tasks/2` never runs for them. Call this once the move's
+  transaction has committed, never inside it: the dependents' updates would
+  widen the column locks the move holds.
+  """
+  @spec unblock_after_move(Task.t(), integer()) :: :ok
+  def unblock_after_move(%Task{status: :completed} = task, board_id) do
+    unblock_dependent_tasks(task.identifier, board_id)
+    unblock_completed_goal(task.parent_id, board_id)
+  end
+
+  def unblock_after_move(%Task{}, _board_id), do: :ok
+
+  defp unblock_completed_goal(nil, _board_id), do: :ok
+
+  defp unblock_completed_goal(goal_id, board_id) do
+    case Repo.get(Task, goal_id) do
+      %Task{type: :goal, status: :completed, identifier: identifier} ->
+        unblock_dependent_tasks(identifier, board_id)
+
+      _goal ->
+        :ok
+    end
+  end
+
+  @doc """
   Validates that every identifier in a changed `dependencies` list names a
   task on the board of the changeset's `column_id`.
 

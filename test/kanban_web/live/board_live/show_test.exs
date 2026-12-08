@@ -1118,6 +1118,35 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       assert stored.changed_files == []
     end
 
+    test "dragging a dependency to Done shows its dependent unblocked without a reload (D499)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+      done = column_fixture(board, %{name: "Done"})
+      dep = task_fixture(doing, %{title: "Dependency"})
+
+      dependent =
+        doing
+        |> task_fixture(%{title: "Dependent"})
+        |> Ecto.Changeset.change(%{dependencies: [dep.identifier], status: :blocked})
+        |> Kanban.Repo.update!()
+
+      {:ok, show_live, _html} = live(conn, ~p"/boards/#{board}")
+      blocked_icon = "#task-#{dependent.id} [aria-label='Blocked']"
+      assert has_element?(show_live, blocked_icon)
+
+      show_live
+      |> render_hook("move_task", %{
+        "task_id" => to_string(dep.id),
+        "old_column_id" => to_string(doing.id),
+        "new_column_id" => to_string(done.id),
+        "new_position" => 0
+      })
+
+      assert Kanban.Repo.get!(Kanban.Tasks.Task, dependent.id).status == :open
+      refute has_element?(show_live, blocked_icon)
+    end
+
     test "a move returning {:error, :conflict} shows the conflict flash and the view stays alive",
          %{conn: conn, user: user} do
       board = board_fixture(user)

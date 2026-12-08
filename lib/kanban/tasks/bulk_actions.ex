@@ -66,6 +66,7 @@ defmodule Kanban.Tasks.BulkActions do
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.ColumnRenumbering
+  alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
@@ -78,13 +79,15 @@ defmodule Kanban.Tasks.BulkActions do
   @doc """
   Moves the selected tasks to the end of `column_id`, in their current board
   order (column, then position). Tasks already in that column are left where
-  they are; goals are skipped.
+  they are; goals are skipped. Once the move commits, the dependents of every
+  task it newly completed (a move into a Done-stage column) are unblocked, as
+  a drag does (`Kanban.Tasks.Dependencies.unblock_after_move/2`, D499).
   """
   @spec move(Scope.t() | nil, Board.t(), list(), term()) :: result()
   def move(scope, %Board{} = board, task_ids, column_id) do
     with {:ok, _user, ids} <- prepare(scope, board, task_ids),
          {:ok, column} <- fetch_column(board, column_id) do
-      board |> move_multi(ids, column) |> commit(&emit_webhooks(&1, board, :task_moved))
+      board |> move_multi(ids, column) |> commit(&after_move(&1, board))
     end
   end
 
@@ -268,12 +271,34 @@ defmodule Kanban.Tasks.BulkActions do
     # An earlier move in this batch may have renumbered a task's source
     # column; move_task_unchecked re-reads the task under the column locks, so
     # the gap it leaves is closed from its current position.
-    movable
-    |> in_board_order(columns)
+    ordered = in_board_order(movable, columns)
+
+    ordered
     |> update_each(
       &Positioning.move_task_unchecked(&1, column, ColumnRenumbering.live_count(column))
     )
     |> to_summary(tasks)
+    |> with_completed(ordered)
+  end
+
+  # The tasks this move completed: read under the column locks before the
+  # move (`fetch_tasks/4` runs after `lock_board_columns/1`), so a task already
+  # completed, or a blocked one that stays blocked in Done, is not among them.
+  defp with_completed({:ok, summary}, before) do
+    completed =
+      before
+      |> Enum.zip(summary.changed)
+      |> Enum.filter(fn {old, new} -> old.status != :completed and new.status == :completed end)
+      |> Enum.map(fn {_old, new} -> new end)
+
+    {:ok, Map.put(summary, :completed, completed)}
+  end
+
+  defp with_completed(error, _before), do: error
+
+  defp after_move(summary, board) do
+    emit_webhooks(summary, board, :task_moved)
+    Enum.each(summary.completed, &Dependencies.unblock_after_move(&1, board.id))
   end
 
   # Column position, then task position, then id.

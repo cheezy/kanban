@@ -272,4 +272,61 @@ defmodule Kanban.Tasks.DependenciesTest do
       refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
     end
   end
+
+  describe "unblock_after_move/2 (D499)" do
+    defp blocked_on(column, identifiers),
+      do: column |> task_fixture() |> set_deps(identifiers) |> set_status(:blocked)
+
+    test "a completed task unblocks its dependent and emits task.unblocked",
+         %{board: board, column: column} do
+      dep = column |> task_fixture() |> set_status(:completed)
+      dependent = blocked_on(column, [dep.identifier])
+      attach_telemetry([:kanban, :task, :unblocked])
+
+      assert Dependencies.unblock_after_move(dep, board.id) == :ok
+
+      assert Repo.get!(Task, dependent.id).status == :open
+      assert_receive {:telemetry_event, [:kanban, :task, :unblocked], _, %{task_id: id}}
+      assert id == dependent.id
+    end
+
+    test "a task that is not completed unblocks nothing", %{board: board, column: column} do
+      dep = task_fixture(column)
+      dependent = blocked_on(column, [dep.identifier])
+
+      assert Dependencies.unblock_after_move(dep, board.id) == :ok
+      assert Repo.get!(Task, dependent.id).status == :blocked
+    end
+
+    test "a dependent still waiting on another task stays blocked",
+         %{board: board, column: column} do
+      dep = column |> task_fixture() |> set_status(:completed)
+      other = task_fixture(column)
+      dependent = blocked_on(column, [dep.identifier, other.identifier])
+
+      assert Dependencies.unblock_after_move(dep, board.id) == :ok
+      assert Repo.get!(Task, dependent.id).status == :blocked
+    end
+
+    test "a completed parent goal unblocks the goal's dependents too",
+         %{board: board, column: column} do
+      goal = task_fixture(column, %{type: :goal, title: "Goal"})
+      child = column |> task_fixture(%{parent_id: goal.id}) |> set_status(:completed)
+      set_status(Repo.get!(Task, goal.id), :completed)
+      on_goal = blocked_on(column, [goal.identifier])
+
+      assert Dependencies.unblock_after_move(child, board.id) == :ok
+      assert Repo.get!(Task, on_goal.id).status == :open
+    end
+
+    test "a parent goal that is not completed keeps its dependents blocked",
+         %{board: board, column: column} do
+      goal = task_fixture(column, %{type: :goal, title: "Goal"})
+      child = column |> task_fixture(%{parent_id: goal.id}) |> set_status(:completed)
+      on_goal = blocked_on(column, [goal.identifier])
+
+      assert Dependencies.unblock_after_move(child, board.id) == :ok
+      assert Repo.get!(Task, on_goal.id).status == :blocked
+    end
+  end
 end

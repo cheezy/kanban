@@ -34,6 +34,7 @@ defmodule Kanban.Tasks.Positioning do
   alias Kanban.Tasks.ChangedFilesRetention
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.ColumnRenumbering
+  alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.GoalPlacement
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.History
@@ -52,21 +53,32 @@ defmodule Kanban.Tasks.Positioning do
 
   Returns `{:ok, task}`, `{:error, :wip_limit_reached}`, or `{:error, :conflict}`
   when concurrent moves kept changing what it must lock (D368, `perform_move/4`).
+
+  A move that newly completes the task (into a Done-stage column) unblocks its
+  dependents, and its parent goal's when the goal completed too, after the
+  move commits (`Kanban.Tasks.Dependencies.unblock_after_move/2`, D499). A
+  reorder inside Done, or a move of a task already completed, does not.
   """
   def move_task(%Task{} = task, %Column{} = new_column, new_position) do
     old_column_id = task.column_id
     result = check_wip_and_perform_move(task, new_column, new_position, old_column_id)
 
     case result do
-      {:ok, {updated_task, from_column_id}} ->
-        Broadcaster.broadcast_task_change(updated_task, :task_moved)
-        TaskTelemetry.moved(updated_task, from_column_id, new_column.board_id)
-        maybe_enqueue_forecast(updated_task, from_column_id, new_column)
+      {:ok, {updated_task, from_column_id, newly_completed?}} ->
+        after_commit(updated_task, from_column_id, new_column, newly_completed?)
         {:ok, updated_task}
 
       error ->
         error
     end
+  end
+
+  # The steps that run once the move has committed, outside its column locks.
+  defp after_commit(task, from_column_id, new_column, newly_completed?) do
+    Broadcaster.broadcast_task_change(task, :task_moved)
+    TaskTelemetry.moved(task, from_column_id, new_column.board_id)
+    maybe_enqueue_forecast(task, from_column_id, new_column)
+    if newly_completed?, do: Dependencies.unblock_after_move(task, new_column.board_id)
   end
 
   # A move into or out of Done changes the remaining count of the task's
@@ -117,10 +129,11 @@ defmodule Kanban.Tasks.Positioning do
   check the WIP limit once for the whole batch, run every move inside their
   own transaction (this one joins it) and broadcast after commit. Like every move, it re-reads
   the task under the column locks, so a struct loaded before an earlier move
-  in the same batch is safe to pass.
+  in the same batch is safe to pass. It never unblocks dependents: a caller
+  that can complete tasks does that after its own commit (D499).
   """
   def move_task_unchecked(%Task{} = task, %Column{} = column, index) do
-    with {:ok, {updated_task, _from_column_id}} <-
+    with {:ok, {updated_task, _from_column_id, _newly_completed?}} <-
            perform_move(task, column, index, task.column_id) do
       {:ok, updated_task}
     end
@@ -393,9 +406,15 @@ defmodule Kanban.Tasks.Positioning do
       Goals.update_parent_goal_position(updated_task, old_column_id, new_column.id, now)
     end
 
-    # The source column is the one re-read under the locks, not the caller's.
-    {updated_task, old_column_id}
+    # The source column and the prior status are the ones re-read under the
+    # locks, not the caller's.
+    {updated_task, old_column_id, newly_completed?(task, updated_task)}
   end
+
+  defp newly_completed?(%Task{status: before}, %Task{status: :completed}),
+    do: before != :completed
+
+  defp newly_completed?(_before, _after), do: false
 
   defp move_task_to_temp_position(task) do
     temp_position = -1 * task.id

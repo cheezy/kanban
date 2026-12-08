@@ -277,6 +277,67 @@ defmodule Kanban.Tasks.BulkActionsTest do
     end
   end
 
+  describe "move/4 unblocks dependents (D499)" do
+    defp blocked_on(column, identifiers) do
+      column
+      |> task_fixture()
+      |> Ecto.Changeset.change(%{dependencies: identifiers, status: :blocked})
+      |> Repo.update!()
+    end
+
+    test "moving both dependencies to Done unblocks a dependent that waits on both",
+         %{scope: scope, board: board, todo: todo, done: done} do
+      a = task_fixture(todo)
+      b = task_fixture(todo)
+      dependent = blocked_on(todo, [a.identifier, b.identifier])
+      attach_telemetry([:kanban, :task, :unblocked])
+
+      assert {:ok, %{count: 2}} = BulkActions.move(scope, board, [a.id, b.id], done.id)
+
+      assert reload(dependent).status == :open
+      dependent_id = dependent.id
+
+      assert_receive {:telemetry_event, [:kanban, :task, :unblocked], _,
+                      %{task_id: ^dependent_id}}
+
+      refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
+    end
+
+    test "a dependent waiting on a task left behind stays blocked",
+         %{scope: scope, board: board, todo: todo, done: done} do
+      a = task_fixture(todo)
+      b = task_fixture(todo)
+      dependent = blocked_on(todo, [a.identifier, b.identifier])
+
+      assert {:ok, %{count: 1}} = BulkActions.move(scope, board, [a.id], done.id)
+
+      assert reload(dependent).status == :blocked
+    end
+
+    test "a move to a column outside Done unblocks nothing",
+         %{scope: scope, board: board, todo: todo} do
+      doing = column_fixture(board, %{name: "Doing"})
+      a = task_fixture(todo)
+      dependent = blocked_on(todo, [a.identifier])
+
+      assert {:ok, %{count: 1}} = BulkActions.move(scope, board, [a.id], doing.id)
+
+      assert reload(dependent).status == :blocked
+    end
+
+    test "a move refused by the Done column's WIP limit unblocks nothing",
+         %{scope: scope, board: board, todo: todo, done: done} do
+      done |> Ecto.Changeset.change(%{wip_limit: 1}) |> Repo.update!()
+      _resident = task_fixture(done)
+      a = task_fixture(todo)
+      dependent = blocked_on(todo, [a.identifier])
+
+      assert {:error, :wip_limit_reached} = BulkActions.move(scope, board, [a.id], done.id)
+
+      assert reload(dependent).status == :blocked
+    end
+  end
+
   describe "assign/4" do
     test "assigns the tasks to a member, recording history and broadcasting once",
          %{owner: owner, scope: scope, board: board, todo: todo} do

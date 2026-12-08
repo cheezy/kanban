@@ -5,6 +5,7 @@ defmodule Kanban.Tasks.PositioningTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
 
   alias Kanban.Repo
   alias Kanban.Tasks.Positioning
@@ -1002,6 +1003,121 @@ defmodule Kanban.Tasks.PositioningTest do
 
       assert Kanban.Tasks.list_column_page(stranger, column) == {:error, :not_found}
       assert Kanban.Tasks.list_column_page(nil, column) == {:error, :not_found}
+    end
+  end
+
+  describe "a move into Done unblocks dependents (D499)" do
+    setup %{board: board} do
+      doing = column_fixture(board, %{name: "Doing", position: 1})
+      done = column_fixture(board, %{name: "Done", position: 2})
+      %{doing: doing, done: done}
+    end
+
+    defp set!(task, changes), do: task |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+    defp blocked_on(column, identifiers),
+      do: column |> task_fixture() |> set!(%{dependencies: identifiers, status: :blocked})
+
+    defp status(task), do: Repo.reload!(task).status
+
+    test "dragging a dependency to Done unblocks its dependent and tells the board",
+         %{board: board, doing: doing, done: done} do
+      dep = task_fixture(doing)
+      dependent = blocked_on(doing, [dep.identifier])
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{board.id}")
+      attach_telemetry([:kanban, :task, :unblocked])
+
+      assert {:ok, %{status: :completed}} = Kanban.Tasks.move_task(dep, done, 0)
+
+      assert status(dependent) == :open
+      dependent_id = dependent.id
+      assert_receive {:task_updated, %{id: ^dependent_id, status: :open}}
+
+      assert_receive {:telemetry_event, [:kanban, :task, :unblocked], _,
+                      %{task_id: ^dependent_id}}
+    end
+
+    test "a dependent waiting on another incomplete task stays blocked",
+         %{doing: doing, done: done} do
+      dep = task_fixture(doing)
+      other = task_fixture(doing)
+      dependent = blocked_on(doing, [dep.identifier, other.identifier])
+
+      assert {:ok, _} = Kanban.Tasks.move_task(dep, done, 0)
+
+      assert status(dependent) == :blocked
+    end
+
+    test "a reorder inside Done does not run the unblock again", %{doing: doing, done: done} do
+      dep = done |> task_fixture() |> set!(%{status: :completed})
+      _neighbour = done |> task_fixture() |> set!(%{status: :completed})
+      # Left blocked on purpose: a second unblock would open it.
+      dependent = blocked_on(doing, [dep.identifier])
+      attach_telemetry([:kanban, :task, :unblocked])
+
+      assert {:ok, _} = dep |> Repo.reload!() |> Kanban.Tasks.move_task(done, 1)
+
+      assert status(dependent) == :blocked
+      refute_receive {:telemetry_event, [:kanban, :task, :unblocked], _, _}
+    end
+
+    test "dragging a goal to Done unblocks a task that depends on the goal",
+         %{doing: doing, done: done} do
+      goal = task_fixture(doing, %{type: :goal, title: "Goal"})
+      on_goal = blocked_on(doing, [goal.identifier])
+
+      assert {:ok, %{status: :completed}} =
+               goal |> Repo.reload!() |> Kanban.Tasks.move_task(done, 0)
+
+      assert status(on_goal) == :open
+    end
+
+    test "the last child dragged to Done completes its goal and unblocks the goal's dependents",
+         %{doing: doing, done: done} do
+      goal = task_fixture(doing, %{type: :goal, title: "Goal"})
+      child = task_fixture(doing, %{parent_id: goal.id})
+      on_goal = blocked_on(doing, [goal.identifier])
+
+      assert {:ok, _} = child |> Repo.reload!() |> Kanban.Tasks.move_task(done, 0)
+
+      assert status(goal) == :completed
+      assert status(on_goal) == :open
+    end
+
+    test "a Done column refusing the move on its WIP limit unblocks nothing",
+         %{doing: doing, done: done} do
+      set!(done, %{wip_limit: 1})
+      _resident = task_fixture(done)
+      dep = task_fixture(doing)
+      dependent = blocked_on(doing, [dep.identifier])
+
+      assert {:error, :wip_limit_reached} =
+               Kanban.Tasks.move_task(dep, Repo.reload!(done), 0)
+
+      assert status(dependent) == :blocked
+    end
+
+    test "a dependency on another board never unblocks a dependent there",
+         %{user: user, doing: doing, done: done} do
+      dep = task_fixture(doing)
+      other_column = user |> board_fixture() |> column_fixture()
+      elsewhere = blocked_on(other_column, [dep.identifier])
+
+      assert {:ok, _} = Kanban.Tasks.move_task(dep, done, 0)
+
+      assert status(elsewhere) == :blocked
+    end
+
+    test "dragging a completed task out of Done and back does not re-block or re-run",
+         %{doing: doing, done: done} do
+      dep = task_fixture(doing)
+      dependent = blocked_on(doing, [dep.identifier])
+
+      assert {:ok, moved} = Kanban.Tasks.move_task(dep, done, 0)
+      assert status(dependent) == :open
+
+      assert {:ok, _} = Kanban.Tasks.move_task(moved, doing, 0)
+      assert status(dependent) == :open
     end
   end
 end
