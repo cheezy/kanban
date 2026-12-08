@@ -2212,6 +2212,9 @@ defmodule KanbanWeb.AgentsLiveTest do
       html = view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
 
       assert html =~ "reassign-goal-modal"
+      # D498: the dialog renders in the layout's :modals slot, outside <main>.
+      assert has_element?(view, "#app-shell > #reassign-goal-modal")
+      refute has_element?(view, "main #reassign-goal-modal")
       # Goal + the one not-started child = 2 affected tasks, both listed.
       assert html =~ goal.identifier
       assert html =~ backlog_child.identifier

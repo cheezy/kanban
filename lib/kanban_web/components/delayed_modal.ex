@@ -2,12 +2,15 @@ defmodule KanbanWeb.DelayedModal do
   @moduledoc """
   The app's modal dialog: a fixed, full-viewport overlay with a centred panel.
 
-  Its root carries `data-delayed-modal`. While one is on the page, `app.css`
-  raises the app shell's scrolling `<main>` to a positioned `z-50` layer
-  (D498): iPad Safari painted the SideNav and the WinTop bar over a fixed
-  modal inside that scroller whatever the modal's own z-index, cutting off
-  its left side and its title. Flash toasts come later in the shell at the
-  same z-index, so they still show above an open modal.
+  Render it in the `:modals` slot of `KanbanWeb.Layouts.app/1`, never in the
+  page body (D498). The body renders inside the app shell's scrolling
+  `<main>`, and iPad Safari draws the SideNav and the WinTop bar over a fixed
+  overlay inside that scroller whatever its z-index, cutting off the modal's
+  left side and its title. The slot renders after the sidebar and the main
+  column, so the modal's `z-50` puts it above both. Flash toasts come later
+  in the shell at the same z-index, so they still show above an open modal.
+  Its root carries `data-delayed-modal`, which the tests use to check that no
+  modal renders inside `<main>`.
   """
   use Phoenix.Component
 

@@ -355,10 +355,6 @@ defmodule KanbanWeb.AgentsLive do
           />
         </div>
 
-        <InterventionDialogs.reassign_dialog reassign={@reassign} />
-        <InterventionDialogs.reprioritize_dialog reprioritize={@reprioritize} />
-        <InterventionDialogs.undo_affordance undo={@undo} />
-
         <div data-agents-second-tier class="flex-1 min-h-0 flex flex-col">
           <LiveIndicator.live_indicator connected_count={@connected_count} />
 
@@ -396,6 +392,13 @@ defmodule KanbanWeb.AgentsLive do
           </div>
         </div>
       </div>
+
+      <%!-- D498: overlays render outside the scrolling <main>. --%>
+      <:modals>
+        <InterventionDialogs.reassign_dialog reassign={@reassign} />
+        <InterventionDialogs.reprioritize_dialog reprioritize={@reprioritize} />
+        <InterventionDialogs.undo_affordance undo={@undo} />
+      </:modals>
     </Layouts.app>
     """
   end

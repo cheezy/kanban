@@ -1118,6 +1118,24 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       assert stored.changed_files == []
     end
 
+    test "the task edit and view modals render outside the scrolling <main> (D498)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      column = column_fixture(board)
+      task = task_fixture(column)
+
+      {:ok, edit_live, _html} = live(conn, ~p"/boards/#{board}/tasks/#{task}/edit")
+      assert has_element?(edit_live, "#app-shell > [data-delayed-modal]")
+      refute has_element?(edit_live, "main [data-delayed-modal]")
+
+      {:ok, board_live, _html} = live(conn, ~p"/boards/#{board}")
+      render_click(board_live, "view_task", %{"id" => to_string(task.id)})
+      # The view modal opens on a delayed message; deliver it now.
+      send(board_live.pid, {:show_task_modal, task.id})
+      assert has_element?(board_live, "#app-shell #task-view-modal[data-delayed-modal]")
+      refute has_element?(board_live, "main [data-delayed-modal]")
+    end
+
     test "dragging a dependency to Done shows its dependent unblocked without a reload (D499)",
          %{conn: conn, user: user} do
       board = board_fixture(user)

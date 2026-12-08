@@ -9,6 +9,7 @@ defmodule KanbanWeb.DelayedModalTest do
   """
   use ExUnit.Case, async: true
 
+  import Phoenix.Component, only: [sigil_H: 2]
   import Phoenix.LiveViewTest
 
   alias KanbanWeb.DelayedModal
@@ -118,11 +119,34 @@ defmodule KanbanWeb.DelayedModalTest do
       end
     end
 
-    test "app.css lifts the shell's main into a z-50 layer while a modal is open" do
+    test "Layouts.app renders the :modals slot in the shell, outside the scrolling <main>" do
+      assigns = %{}
+
+      doc =
+        ~H"""
+        <KanbanWeb.Layouts.app flash={%{}}>
+          <p id="page-body">Body</p>
+          <:modals>
+            <DelayedModal.delayed_modal id="slot-modal" label="Edit task" show>
+              Content
+            </DelayedModal.delayed_modal>
+          </:modals>
+        </KanbanWeb.Layouts.app>
+        """
+        |> rendered_to_string()
+        |> LazyHTML.from_fragment()
+
+      count = fn selector -> doc |> LazyHTML.query(selector) |> Enum.count() end
+
+      assert count.("#app-shell main #page-body") == 1
+      assert count.("#app-shell > #slot-modal[data-delayed-modal]") == 1
+      assert count.("main [data-delayed-modal]") == 0
+    end
+
+    test "app.css no longer lifts <main> over the sidebar: the slot replaces that rule" do
       css = "../../../assets/css/app.css" |> Path.expand(__DIR__) |> File.read!()
 
-      assert css =~
-               ~r/#app-shell main:has\(\[data-delayed-modal\]\) \{\s*position: relative;\s*z-index: 50;\s*\}/
+      refute css =~ "main:has([data-delayed-modal])"
     end
   end
 

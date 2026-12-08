@@ -3344,15 +3344,3 @@ body:has([data-scroll-lock]) {
   overflow: hidden;
 }
 
-/* D498: while a DelayedModal is open, lift the app shell's scrolling <main>
-   into a positioned z-50 layer above the SideNav and the WinTop bar. iPad
-   Safari kept the modal (position: fixed, z-50) inside <main>'s scroll layer
-   and painted the sidebar (md:translate-x-0 gives it its own layer) and the
-   top bar over it, so the modal's left side and title were hidden. The flash
-   group comes later in #app-shell at z-50, so toasts still show above the
-   modal. Scrolling and overflow on <main> are unchanged. */
-#app-shell main:has([data-delayed-modal]) {
-  position: relative;
-  z-index: 50;
-}
-

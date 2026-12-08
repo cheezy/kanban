@@ -65,6 +65,15 @@ defmodule KanbanWeb.Layouts do
 
   slot :breadcrumbs, doc: "WinTop breadcrumbs content (overrides page_title when present)."
   slot :actions, doc: "WinTop right-side actions slot."
+
+  slot :modals,
+    doc: """
+    Modals and other full-viewport overlays. Rendered in the app shell after
+    the sidebar and the main column, never inside the scrolling `<main>`:
+    iPad Safari draws the sidebar and the WinTop bar over a fixed overlay
+    inside that scroller whatever its z-index (D498).
+    """
+
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -119,6 +128,8 @@ defmodule KanbanWeb.Layouts do
           {render_slot(@inner_block)}
         </main>
       </div>
+
+      {render_slot(@modals)}
 
       <%!-- The flash card reads its --flash-*-bg surface tokens from the
             .stride-screen scope (light: .stride-screen; dark: [data-theme=dark]
