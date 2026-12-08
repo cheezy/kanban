@@ -46,8 +46,8 @@ defmodule Kanban.Mobile.AndroidProjectTest do
   # A step's `uses:` line and its `with:` inputs.
   defp action_and_inputs(block) do
     [uses] = Regex.run(~r/^        uses: .*$/m, block)
-    [with] = Regex.run(~r/^        with:\n(?:          .*\n)+/m, block)
-    uses <> "\n" <> with
+    [inputs] = Regex.run(~r/^        with:\n(?:          .*\n)+/m, block)
+    uses <> "\n" <> inputs
   end
 
   defp included_modules(settings) do
