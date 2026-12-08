@@ -1,0 +1,138 @@
+defmodule Kanban.AndroidHookScriptsTest do
+  @moduledoc """
+  Runs the script of the Android hook set (`.android_dev.md`) in a throwaway
+  git repository, with stubs for `./gradlew` and `mix`, so what it runs, in
+  which order, and when it stops is pinned.
+  """
+  use ExUnit.Case, async: true
+
+  import Kanban.HookRepo
+
+  @gradle_checks "gradlew[mobile/android] ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain"
+
+  describe "test/android_checks.sh" do
+    setup :throwaway_repo
+    setup :task_branch
+
+    test "skips the Gradle step with a message when settings.gradle.kts is missing",
+         %{repo: repo} do
+      repo |> Path.join("mobile/android/settings.gradle.kts") |> File.rm!()
+
+      assert {output, 0} = run_script(repo, "android_checks.sh")
+      assert output =~ "mobile/android/settings.gradle.kts does not exist yet"
+      refute output =~ "gradlew["
+      assert output =~ "mix[test] test --warnings-as-errors"
+    end
+
+    test "runs ktlintCheck, testDebugUnitTest and verifyRoborazziDebug through the wrapper when the project exists",
+         %{repo: repo} do
+      assert {output, 0} = run_script(repo, "android_checks.sh")
+      assert output =~ @gradle_checks <> "\n"
+      refute output =~ "PATH_GRADLE_RAN"
+    end
+
+    test "stops before the Phoenix checks when a Gradle check fails", %{repo: repo} do
+      assert {output, 1} = run_script(repo, "android_checks.sh", [{"STUB_GRADLE_EXIT", "1"}])
+      assert output =~ "a Gradle check failed"
+      refute output =~ "mix["
+      refute output =~ "STUB_SUITE_RAN"
+    end
+
+    test "runs the Phoenix checks after the Gradle checks pass", %{repo: repo} do
+      write!(repo, "lib/x.ex")
+
+      assert {output, 0} = run_script(repo, "android_checks.sh")
+
+      assert [_, _, _, _] =
+               Regex.run(
+                 ~r/(#{Regex.escape(@gradle_checks)}).*(STUB_SUITE_RAN).*(mix\[test\] sobelow --config)/s,
+                 output
+               )
+    end
+
+    test "fails on a failing Phoenix check after the Gradle checks pass", %{repo: repo} do
+      write!(repo, "lib/x.ex")
+
+      assert {output, 1} = run_script(repo, "android_checks.sh", [{"STUB_EXIT", "1"}])
+      assert output =~ @gradle_checks
+    end
+
+    test "runs only the tests that read mobile/ when only the Android app and android.yml changed",
+         %{repo: repo} do
+      write!(repo, "mobile/android/app/src/main/kotlin/Board.kt")
+      write!(repo, ".github/workflows/android.yml")
+      write!(repo, ".stride.md")
+
+      assert {output, 0} = run_script(repo, "android_checks.sh")
+      assert output =~ "mix[test] test --warnings-as-errors test/kanban/mobile "
+      refute output =~ "STUB_SUITE_RAN"
+    end
+
+    test "fails, and never uses a gradle on the PATH, when the wrapper is missing",
+         %{repo: repo} do
+      repo |> Path.join("mobile/android/gradlew") |> File.rm!()
+
+      assert {output, 1} = run_script(repo, "android_checks.sh")
+      assert output =~ "the committed Gradle wrapper, is missing"
+      refute output =~ "PATH_GRADLE_RAN"
+      refute output =~ "mix["
+    end
+
+    test "refuses to run a wrapper that does not check the Gradle it downloads", %{repo: repo} do
+      repo
+      |> Path.join("mobile/android/gradle/wrapper/gradle-wrapper.properties")
+      |> File.write!("distributionUrl=https\\://services.gradle.org/gradle.zip\n")
+
+      assert {output, 1} = run_script(repo, "android_checks.sh")
+      assert output =~ "set distributionSha256Sum"
+      refute output =~ "gradlew["
+      refute output =~ "mix["
+    end
+
+    test "never runs the emulator tests" do
+      code =
+        "../../test/android_checks.sh"
+        |> Path.expand(__DIR__)
+        |> File.read!()
+        |> String.split("\n")
+        |> Enum.reject(&String.starts_with?(&1, "#"))
+
+      refute Enum.any?(code, &(&1 =~ ~r/connected|emulator/i))
+    end
+  end
+
+  # The repo's real scripts on main, a Gradle project with a stub wrapper, and
+  # a task branch checked out from it. The stub mix and gradle sit in bin/,
+  # which git ignores.
+  defp task_branch(%{repo: repo}) do
+    copy!(repo, "test/android_checks.sh")
+    copy!(repo, "test/ios_elixir_checks.sh")
+    stub_mix!(repo)
+    gradle_project!(repo)
+    write!(repo, "lib/kept.ex")
+    repo |> Path.join(".gitignore") |> File.write!("bin/\n")
+    git!(repo, ["add", "-A"])
+    git!(repo, ["commit", "--quiet", "-m", "script"])
+    git!(repo, ["checkout", "--quiet", "-b", "W1"])
+    :ok
+  end
+
+  # A Gradle project with a stub wrapper that echoes the directory it runs in
+  # and its arguments, and exits $STUB_GRADLE_EXIT, plus a gradle on the PATH
+  # that the script must never run.
+  defp gradle_project!(repo) do
+    stub!(repo, "gradle", "echo PATH_GRADLE_RAN\n")
+
+    executable!(repo, "mobile/android/gradlew", """
+    echo "gradlew[$(basename "$(dirname "$PWD")")/$(basename "$PWD")] $*"
+    exit "${STUB_GRADLE_EXIT:-0}"
+    """)
+
+    write!(repo, "mobile/android/settings.gradle.kts")
+    write!(repo, "mobile/android/gradle/wrapper/gradle-wrapper.properties")
+
+    repo
+    |> Path.join("mobile/android/gradle/wrapper/gradle-wrapper.properties")
+    |> File.write!("distributionSha256Sum=abc123\n")
+  end
+end

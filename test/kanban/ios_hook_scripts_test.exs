@@ -190,7 +190,7 @@ defmodule Kanban.IosHookScriptsTest do
       end
     end
 
-    test "lists every test that names a mobile/ path or an iOS workflow" do
+    test "lists every test that names a mobile/ path or an app workflow" do
       script = @root |> Path.join("test/ios_elixir_checks.sh") |> File.read!()
       [_, list] = Regex.run(~r/^guards=\(\n(.*?)^\)/ms, script)
       guards = String.split(list)
@@ -202,7 +202,7 @@ defmodule Kanban.IosHookScriptsTest do
       missing =
         for path <- @root |> Path.join("test/**/*_test.exs") |> Path.wildcard(),
             File.read!(path) =~
-              ~r{mobile/(ios|android|shared)/|workflows/ios(-rerun|-release)?\.yml},
+              ~r{mobile/(ios|android|shared)/|workflows/(ios(-rerun|-release)?|android)\.yml},
             relative = Path.relative_to(path, @root),
             not Enum.any?(guards, &String.starts_with?(relative, &1)),
             do: relative
@@ -222,32 +222,5 @@ defmodule Kanban.IosHookScriptsTest do
     git!(repo, ["commit", "--quiet", "-m", "script"])
     git!(repo, ["checkout", "--quiet", "-b", "W1"])
     :ok
-  end
-
-  defp stub_mix!(repo) do
-    stub!(repo, "mix", """
-    echo "mix[$MIX_ENV] $*"
-    [ "${STUB_MIX_FAILS:-}" != "$1" ]
-    """)
-  end
-
-  defp copy!(repo, file), do: @root |> Path.join(file) |> File.cp!(Path.join(repo, file))
-
-  defp stub!(repo, name, body) do
-    path = Path.join([repo, "bin", name])
-    path |> Path.dirname() |> File.mkdir_p!()
-    File.write!(path, "#!/usr/bin/env bash\n" <> body)
-    File.chmod!(path, 0o755)
-  end
-
-  defp write!(repo, path) do
-    path = Path.join(repo, path)
-    path |> Path.dirname() |> File.mkdir_p!()
-    File.write!(path, "changed\n")
-  end
-
-  defp run_script(repo, script, env \\ []) do
-    path = Path.join(repo, "bin") <> ":" <> System.fetch_env!("PATH")
-    run_bash(repo, ["test/" <> script], [{"PATH", path}, {"MIX_ENV", nil} | env])
   end
 end

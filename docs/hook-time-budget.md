@@ -301,9 +301,9 @@ XcodeGen.
 [`test/ios_elixir_checks.sh`](../test/ios_elixir_checks.sh) looks at everything
 the task branch changed since it left `main`:
 
-- When only `mobile/`, the iOS workflows (`.github/workflows/ios.yml`,
-  `.github/workflows/ios-rerun.yml` and `.github/workflows/ios-release.yml`)
-  and the `stride-ios` skills
+- When only `mobile/`, the app workflows (`.github/workflows/ios.yml`,
+  `.github/workflows/ios-rerun.yml`, `.github/workflows/ios-release.yml` and
+  `.github/workflows/android.yml`) and the `stride-ios` skills
   (`.claude/skills/stride-ios/` and its topic skills,
   `.claude/skills/stride-ios-*/`) changed, it runs the ExUnit tests that read
   those files, such as the fixture and contract checks. Every iOS task adds its
@@ -334,6 +334,72 @@ that also changes Elixir code adds the Stride set's `after_doing`, measured at
 150.5 s above and at 253 s on W2782, so the two together can pass 290 s. They
 fit the plugin's 600 s default.
 
+## The Android hook set
+
+Work on the native Android app uses its own hooks, in
+[`.android_dev.md`](../.android_dev.md). Switch to them, and back to the Stride
+set, from the repository root:
+
+```bash
+./android_dev.sh
+```
+
+```bash
+./stride_dev.sh
+```
+
+The set is the iOS set with two names changed: it runs `./android_dev.sh` again
+after the pull and the rebase, and its `after_doing` runs
+`test/android_checks.sh` instead of `test/ios_elixir_checks.sh`. So
+`.stride.md` stays modified and out of the clean-tree checks and the task
+commit, exactly as in iOS mode, and the dependency and security checks,
+`before_review`, `after_review` and `after_goal` are the iOS set's. Don't commit
+`.stride.md` in this mode.
+
+| Hook | Difference from the Stride set |
+|---|---|
+| `before_doing` | Ignores a modified `.stride.md`. The dependency and security checks are the same |
+| `after_doing` | Runs `test/android_checks.sh`, then commits everything except `.stride.md`. It writes no green-tree marker |
+| `before_review`, `after_review` | None |
+| `after_goal` | Ignores a modified `.stride.md`. The `mix do` legs, the dirty-tree check, the suite check and the push are the same. It runs no Gradle checks; CI runs them after the push |
+
+[`test/android_checks.sh`](../test/android_checks.sh) runs two steps and stops
+at the first failure, so a failing check leaves the task uncommitted:
+
+1. The Gradle checks of the build job in
+   [android.yml](../.github/workflows/android.yml), through the committed
+   wrapper in `mobile/android`:
+   `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug`.
+   `assembleDebug` is left out, because the unit tests compile the app. While
+   `mobile/android/settings.gradle.kts` does not exist, the step prints that it
+   is skipped, the same guard `android.yml` uses, so W2825, which creates the
+   project, runs under this mode. Once it exists, a missing `./gradlew` fails
+   the hook, and the script never falls back to a `gradle` on the `PATH`. A
+   `gradle/wrapper/gradle-wrapper.properties` without `distributionSha256Sum`
+   fails it too, since the wrapper would otherwise run whatever Gradle
+   distribution it downloads unchecked. The step needs JDK 17, the version CI pins.
+2. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
+   `mobile/` (`mobile/android/` included) and `.github/workflows/android.yml`
+   runs only the ExUnit tests that read those files; anything else runs the
+   whole partitioned suite, `format --check-formatted`, `credo --strict` and
+   `sobelow --config`.
+
+The emulator tests, `connectedDebugAndroidTest`, are in no hook: an emulator
+start alone uses much of the budget. Before the completion, the task runs them
+by hand on the `Pixel_7_API_35` and `Pixel_Tablet_API_35` emulators, or their
+API 37 successors, and CI runs them after the push.
+[`mobile/android/CLAUDE.md`](../mobile/android/CLAUDE.md) says so too.
+
+Times on one 8-core machine, measured for W3049 before the Gradle project
+existed: the skipped Gradle step costs nothing measurable, and the tests that
+read `mobile/` took 25 s, 23 s and 23 s warm (median 23 s, 664 tests). A
+change outside `mobile/` costs the Stride set's `after_doing` instead, measured
+above. The Gradle step could not be timed yet. W2825, which adds the project,
+records a cold run (a stopped Gradle daemon and an empty build cache) and a
+warm one here. A cold Gradle build can take several minutes, more than the
+290 s override allows, while the 600 s default leaves room for it; a warm
+daemon with the build cache should fit either.
+
 ## Keeping it in shape
 
 - `.stride_dev.md` is the Stride-mode copy of `.stride.md` that
@@ -341,6 +407,8 @@ fit the plugin's 600 s default.
   files, and keep their `after_doing` and `after_goal` sections identical. The
   contract test below checks this. `.ios_dev.md` keeps the same `mix do` line,
   dependency checks and `before_review`, so change those there too.
+  `.android_dev.md` is `.ios_dev.md` with `./android_dev.sh` and
+  `test/android_checks.sh` in place of the iOS names; change both together.
   `.plugin_dev.md`, the plugin-mode variant with empty hooks, is deliberately
   different.
 - [`test/kanban/stride_hooks_contract_test.exs`](../test/kanban/stride_hooks_contract_test.exs)
@@ -352,7 +420,11 @@ fit the plugin's 600 s default.
   guidelines skill in the same commit.
 - [`test/kanban/ios_hook_scripts_test.exs`](../test/kanban/ios_hook_scripts_test.exs)
   runs `test/ios_elixir_checks.sh` with a stub `mix`. It fails when a test names a
-  `mobile/` path or an iOS workflow and is missing from the list in that script.
+  `mobile/` path or an app workflow and is missing from the list in that script.
+- [`test/kanban/android_hook_scripts_test.exs`](../test/kanban/android_hook_scripts_test.exs)
+  runs `test/android_checks.sh` with a stub `./gradlew` and a stub `mix`, so the
+  skip, the order of the two steps and the stop on a failing Gradle check are
+  tested.
 - To measure again, check that no other `mix test` is running, then time each
   command on its own, three times, and compare the median with 70% of the
   budget in force.

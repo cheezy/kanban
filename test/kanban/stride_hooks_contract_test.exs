@@ -1,9 +1,10 @@
 defmodule Kanban.StrideHooksContractTest do
   @moduledoc """
   Pins the quality gates in the Stride hook sets: `.stride_dev.md`, the
-  default, and `.ios_dev.md`, the one for iOS work. `./stride_dev.sh` and
-  `./ios_dev.sh` copy one of them over `.stride.md`, so the gates are read
-  from the two sources and `.stride.md` must be one of them (W2723).
+  default, `.ios_dev.md`, the one for iOS work, and `.android_dev.md`, the one
+  for Android work. `./stride_dev.sh`, `./ios_dev.sh` and `./android_dev.sh`
+  copy one of them over `.stride.md`, so the gates are read from the sources
+  and `.stride.md` must be one of them (W2723, W3049).
 
   `## after_goal` no longer runs `mix precommit`: it runs the alias's legs
   without the suite through `mix do`, and runs the suite only when the tree
@@ -11,9 +12,10 @@ defmodule Kanban.StrideHooksContractTest do
   the leg list now lives in two places, and this test fails when they
   drift, or when a gate moves after the commit or the push it guards.
 
-  In iOS mode `.stride.md` is tracked and differs from HEAD, so the iOS set
-  has to leave it out of its dirty checks and commits.
-  `test/kanban/ios_hook_scripts_test.exs` tests the script it runs.
+  In iOS and Android mode `.stride.md` is tracked and differs from HEAD, so
+  those sets have to leave it out of their dirty checks and commits.
+  `test/kanban/ios_hook_scripts_test.exs` and
+  `test/kanban/android_hook_scripts_test.exs` test the scripts they run.
   """
   use ExUnit.Case, async: true
 
@@ -23,6 +25,7 @@ defmodule Kanban.StrideHooksContractTest do
   @stride_md Path.join(@root, ".stride.md")
   @stride_dev_md Path.join(@root, ".stride_dev.md")
   @ios_dev_md Path.join(@root, ".ios_dev.md")
+  @android_dev_md Path.join(@root, ".android_dev.md")
   @suite_leg "test --warnings-as-errors"
 
   defp section(name, file \\ @stride_dev_md) do
@@ -224,64 +227,123 @@ defmodule Kanban.StrideHooksContractTest do
     end
   end
 
-  describe "the iOS hook set's lines, run in a throwaway git repo" do
+  describe "the Android hook set" do
+    test "runs the Android checks before the task commit" do
+      lines = section("after_doing", @android_dev_md)
+      commit = index_of(lines, "git commit")
+
+      assert index_of(lines, "bash test/android_checks.sh") < commit
+      assert Enum.at(lines, commit) == "after_doing" |> section(@ios_dev_md) |> List.last()
+      refute Enum.any?(lines, &(&1 =~ "connectedDebugAndroidTest"))
+    end
+
+    test "keeps the dependency and security checks before a claim" do
+      gates = "before_doing" |> section() |> Enum.filter(&String.starts_with?(&1, "mix "))
+
+      assert length(gates) == 5
+      android_gates = "before_doing" |> section(@android_dev_md) |> Enum.filter(&(&1 in gates))
+      assert android_gates == gates
+    end
+
+    test "claims, merges, reviews and pushes as the iOS set does" do
+      for name <- ["before_doing", "before_review", "after_review", "after_goal"] do
+        ios =
+          name
+          |> section(@ios_dev_md)
+          |> Enum.map(&String.replace(&1, "./ios_dev.sh", "./android_dev.sh"))
+
+        assert section(name, @android_dev_md) == ios
+      end
+    end
+
+    test "keeps the copied hooks through a pull or a rebase" do
+      for {name, rebase} <- [{"before_doing", "git pull"}, {"after_goal", "git rebase"}] do
+        lines = section(name, @android_dev_md)
+        index = index_of(lines, rebase)
+
+        assert Enum.at(lines, index) =~ "--autostash"
+        assert Enum.at(lines, index + 1) == "git reset --quiet -- .stride.md && ./android_dev.sh"
+      end
+    end
+  end
+
+  for {label, set} <- [{"iOS", @ios_dev_md}, {"Android", @android_dev_md}] do
+    describe "the #{label} hook set's lines, run in a throwaway git repo" do
+      @describetag set: set
+
+      setup :throwaway_repo
+
+      setup %{repo: repo} do
+        # As ./ios_dev.sh or ./android_dev.sh leaves it: tracked, and different from HEAD.
+        repo |> Path.join(".stride.md") |> File.write!("the mobile set\n")
+        :ok
+      end
+
+      test "the claim check passes when only .stride.md changed", %{repo: repo, set: set} do
+        assert {_, 0} = run_set(repo, set, "before_doing", "Working tree is dirty")
+      end
+
+      test "the claim check stops on any other change, staged or not", %{repo: repo, set: set} do
+        repo |> Path.join("test/partitioned_test.sh") |> File.write!("exit 0\n")
+        assert {output, 1} = run_set(repo, set, "before_doing", "Working tree is dirty")
+        assert output =~ "dirty"
+
+        git!(repo, ["add", "test/partitioned_test.sh"])
+        assert {_, 1} = run_set(repo, set, "before_doing", "Working tree is dirty")
+      end
+
+      test "the task commit takes new files and leaves .stride.md out", %{repo: repo, set: set} do
+        repo |> Path.join("View.swift") |> File.write!("x")
+        env = [{"TASK_IDENTIFIER", "W1"}, {"TASK_TITLE", "t"}]
+
+        assert {_, 0} = run_set(repo, set, "after_doing", "git commit", env)
+        assert git!(repo, ["show", "--name-only", "--format=%s"]) =~ "Completed task W1: t"
+
+        assert git!(repo, ["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"]) ==
+                 "View.swift\n"
+
+        assert git!(repo, ["status", "--porcelain"]) == " M .stride.md\n"
+      end
+
+      test "the task commit is skipped when only .stride.md changed", %{repo: repo, set: set} do
+        assert {_, 0} = run_set(repo, set, "after_doing", "git commit")
+        assert git!(repo, ["rev-list", "--count", "HEAD"]) == "1\n"
+      end
+
+      test "after_goal runs the suite before the push, with .stride.md changed", %{
+        repo: repo,
+        set: set
+      } do
+        assert {output, 0} = run_set(repo, set, "after_goal", "stride-green-tree")
+        assert output =~ "STUB_SUITE_RAN"
+
+        assert {output, 1} =
+                 run_set(repo, set, "after_goal", "stride-green-tree", [{"STUB_EXIT", "1"}])
+
+        assert output =~ "not pushing"
+      end
+
+      test "after_goal refuses to push any other change", %{repo: repo, set: set} do
+        repo |> Path.join("untracked.txt") |> File.write!("x")
+
+        assert {output, 1} = run_set(repo, set, "after_goal", "stride-green-tree")
+        assert output =~ "not pushing"
+        refute output =~ "STUB_SUITE_RAN"
+      end
+    end
+  end
+
+  describe "the hook-mode scripts" do
     setup :throwaway_repo
 
-    setup %{repo: repo} do
-      # As ./ios_dev.sh leaves it: tracked, and different from HEAD.
-      repo |> Path.join(".stride.md") |> File.write!("the iOS set\n")
-      :ok
-    end
-
-    test "the claim check passes when only .stride.md changed", %{repo: repo} do
-      assert {_, 0} = run_ios(repo, "before_doing", "Working tree is dirty")
-    end
-
-    test "the claim check stops on any other change, staged or not", %{repo: repo} do
-      repo |> Path.join("test/partitioned_test.sh") |> File.write!("exit 0\n")
-      assert {output, 1} = run_ios(repo, "before_doing", "Working tree is dirty")
-      assert output =~ "dirty"
-
-      git!(repo, ["add", "test/partitioned_test.sh"])
-      assert {_, 1} = run_ios(repo, "before_doing", "Working tree is dirty")
-    end
-
-    test "the task commit takes new files and leaves .stride.md out", %{repo: repo} do
-      repo |> Path.join("View.swift") |> File.write!("x")
-      env = [{"TASK_IDENTIFIER", "W1"}, {"TASK_TITLE", "t"}]
-
-      assert {_, 0} = run_ios(repo, "after_doing", "git commit", env)
-      assert git!(repo, ["show", "--name-only", "--format=%s"]) =~ "Completed task W1: t"
-
-      assert git!(repo, ["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"]) ==
-               "View.swift\n"
-
-      assert git!(repo, ["status", "--porcelain"]) == " M .stride.md\n"
-    end
-
-    test "the task commit is skipped when only .stride.md changed", %{repo: repo} do
-      assert {_, 0} = run_ios(repo, "after_doing", "git commit")
-      assert git!(repo, ["rev-list", "--count", "HEAD"]) == "1\n"
-    end
-
-    test "after_goal runs the suite before the push, with .stride.md changed", %{repo: repo} do
-      assert {output, 0} = run_ios(repo, "after_goal", "stride-green-tree")
-      assert output =~ "STUB_SUITE_RAN"
-
-      assert {output, 1} = run_ios(repo, "after_goal", "stride-green-tree", [{"STUB_EXIT", "1"}])
-      assert output =~ "not pushing"
-    end
-
-    test "after_goal refuses to push any other change", %{repo: repo} do
-      repo |> Path.join("untracked.txt") |> File.write!("x")
-
-      assert {output, 1} = run_ios(repo, "after_goal", "stride-green-tree")
-      assert output =~ "not pushing"
-      refute output =~ "STUB_SUITE_RAN"
-    end
-
-    test "./ios_dev.sh and ./stride_dev.sh copy their set over .stride.md", %{repo: repo} do
-      for {script, set} <- [{"ios_dev.sh", ".ios_dev.md"}, {"stride_dev.sh", ".stride_dev.md"}] do
+    test "./stride_dev.sh, ./ios_dev.sh and ./android_dev.sh copy their set over .stride.md", %{
+      repo: repo
+    } do
+      for {script, set} <- [
+            {"ios_dev.sh", ".ios_dev.md"},
+            {"android_dev.sh", ".android_dev.md"},
+            {"stride_dev.sh", ".stride_dev.md"}
+          ] do
         for file <- [script, set] do
           @root |> Path.join(file) |> File.cp!(Path.join(repo, file))
         end
@@ -297,8 +359,8 @@ defmodule Kanban.StrideHooksContractTest do
     run_bash(repo, ["-c", line(name, fragment, @stride_dev_md)], env)
   end
 
-  defp run_ios(repo, name, fragment, env \\ []) do
-    run_bash(repo, ["-c", line(name, fragment, @ios_dev_md)], env)
+  defp run_set(repo, set, name, fragment, env \\ []) do
+    run_bash(repo, ["-c", line(name, fragment, set)], env)
   end
 
   defp line(name, fragment, file) do
@@ -308,10 +370,12 @@ defmodule Kanban.StrideHooksContractTest do
 
   defp marker(repo), do: Path.join([repo, ".git", "stride-green-tree"])
 
-  test ".stride.md is the Stride hook set or the iOS one" do
-    # ./stride_dev.sh and ./ios_dev.sh copy over .stride.md, so a gate that is
-    # only in .stride.md is lost the next time the mode is switched.
-    assert File.read!(@stride_md) in [File.read!(@stride_dev_md), File.read!(@ios_dev_md)]
+  test ".stride.md is the Stride hook set, the iOS one or the Android one" do
+    # ./stride_dev.sh, ./ios_dev.sh and ./android_dev.sh copy over .stride.md,
+    # so a gate that is only in .stride.md is lost the next time the mode is
+    # switched.
+    sets = Enum.map([@stride_dev_md, @ios_dev_md, @android_dev_md], &File.read!/1)
+    assert File.read!(@stride_md) in sets
   end
 
   test "the precommit alias still carries the suite leg this file splits out" do
