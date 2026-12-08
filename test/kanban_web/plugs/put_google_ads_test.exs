@@ -267,7 +267,8 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsTest do
                "https://www.google.com",
                "https://googleads.g.doubleclick.net",
                "https://www.googleadservices.com",
-               "https://www.googletagmanager.com"
+               "https://www.googletagmanager.com",
+               "https://ad.doubleclick.net"
              ]
 
       assert widened["script-src"] == [
@@ -371,6 +372,7 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsTest do
         "https://googleads.g.doubleclick.net",
         "https://www.googleadservices.com",
         "https://www.googletagmanager.com",
+        "https://ad.doubleclick.net",
         "https://www.facebook.com"
       ]
 
@@ -397,9 +399,9 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsTest do
                "default-src 'self'; " <>
                  "script-src 'self' 'nonce-#{nonce}' https://www.googletagmanager.com; " <>
                  "connect-src 'self' https://www.google.com https://googleads.g.doubleclick.net " <>
-                 "https://www.googleadservices.com https://www.googletagmanager.com; " <>
+                 "https://www.googleadservices.com https://www.googletagmanager.com https://ad.doubleclick.net; " <>
                  "img-src 'self' data: blob: https://www.google.com https://googleads.g.doubleclick.net " <>
-                 "https://www.googleadservices.com https://www.googletagmanager.com; " <>
+                 "https://www.googleadservices.com https://www.googletagmanager.com https://ad.doubleclick.net; " <>
                  "style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'self'; " <>
                  "form-action 'self'; object-src 'none'; frame-ancestors 'self'"
     end

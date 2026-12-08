@@ -179,7 +179,8 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
       "https://www.google.com",
       "https://googleads.g.doubleclick.net",
       "https://www.googleadservices.com",
-      "https://www.googletagmanager.com"
+      "https://www.googletagmanager.com",
+      "https://ad.doubleclick.net"
     ]
 
     test "with no options is byte-for-byte the default policy" do
@@ -332,7 +333,7 @@ defmodule KanbanWeb.Plugs.CspNonceTest do
 
       google_hits =
         "https://www.google.com https://googleads.g.doubleclick.net " <>
-          "https://www.googleadservices.com https://www.googletagmanager.com"
+          "https://www.googleadservices.com https://www.googletagmanager.com https://ad.doubleclick.net"
 
       assert CspNonce.policy("n", [analytics: false] ++ merged) ==
                "default-src 'self'; " <>

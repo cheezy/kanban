@@ -133,8 +133,9 @@ the default policy, and with Google Ads disabled no route's policy changes.
 
 On those pages `script-src` adds `https://www.googletagmanager.com`, and
 `connect-src` and `img-src` add `https://www.google.com`,
-`https://googleads.g.doubleclick.net`, `https://www.googleadservices.com` and
-`https://www.googletagmanager.com`. When Umami is also configured, `connect-src`
+`https://googleads.g.doubleclick.net`, `https://www.googleadservices.com`,
+`https://www.googletagmanager.com` and `https://ad.doubleclick.net`, which
+gtag sends its `/ccm/s/collect` hits to after a visitor accepts. When Umami is also configured, `connect-src`
 lists `'self'`, the Umami origin and the Google origins once each. `script-src`
 stays nonce-based. `put_policy/2` raises on a wildcard or anything that is not
 an exact `https://` origin. No `frame-src` is added, because gtag sends
@@ -478,7 +479,15 @@ With it, it:
    `https://connect.facebook.net/en_US/fbevents.js` with the nonce, once per
    full page load, unless the page address or the referrer could carry a token
    or an id (below);
-4. on a later Decline, in this tab or another, queues `fbq("consent",
+4. once `fbevents.js` has loaded, sends `fbq("consent", "grant")` again, live,
+   if the choice is still granted (`grantOnLoad/2`). `fbevents.js` replays the
+   queue in order and, on reaching the page-load revoke, holds every call after
+   it, the queued grant included, until a grant arrives after it loaded.
+   Without this second grant, `init` and the PageView are never sent: Meta
+   fetches no pixel settings and sends nothing to `www.facebook.com/tr/`, which
+   is what production showed until this step was added. A Decline made while
+   the script loaded leaves the calls held;
+5. on a later Decline, in this tab or another, queues `fbq("consent",
    "revoke")` through `metaConsent/1`. It cannot unload `fbevents.js`.
 
 Advanced matching stays off: `init` carries only the pixel id, and no email,

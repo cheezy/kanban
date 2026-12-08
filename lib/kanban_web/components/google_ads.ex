@@ -80,12 +80,15 @@ defmodule KanbanWeb.GoogleAds do
   # violation in the staging check and is added here by name. frame-src is
   # left out too: gtag sends conversion hits as fetch, beacon or image
   # requests, and only the td.doubleclick.net iframe would need it.
+  # ad.doubleclick.net was added by name once production showed gtag's
+  # /ccm/s/collect hits to it blocked right after a visitor accepted.
   @script_origins ["https://www.googletagmanager.com"]
   @hit_origins [
     "https://www.google.com",
     "https://googleads.g.doubleclick.net",
     "https://www.googleadservices.com",
-    "https://www.googletagmanager.com"
+    "https://www.googletagmanager.com",
+    "https://ad.doubleclick.net"
   ]
 
   @doc """

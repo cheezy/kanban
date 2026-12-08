@@ -15,7 +15,10 @@
 // fbq("consent", "grant"), fbq("init", id) with no user data and one
 // PageView, and insert fbevents.js with the page's CSP nonce, once per full
 // page load, and only when the address and referrer carry no token (see
-// addressSafe below). A later Decline (here or in another tab) queues a revoke.
+// addressSafe below). When fbevents.js has loaded it sends the grant again,
+// live (see grantOnLoad below): without that the queued revoke holds init and
+// the PageView forever. A later Decline (here or in another tab) queues a
+// revoke.
 // Nothing sends a PageView on a LiveView navigation, and no email, user id or
 // board data is ever passed to fbq: advanced matching stays off.
 
@@ -104,11 +107,28 @@ function nonceOf(el) {
   return (el && (el.nonce || (el.getAttribute && el.getAttribute("nonce")))) || ""
 }
 
-function insertScript(doc, nonce) {
+// fbevents.js replays the queue in order, and on reaching the revoke queued
+// at page load it holds everything after it, including the queued grant,
+// until a grant arrives after it loaded. So once it has loaded, the grant is
+// sent again, live, which releases init and the PageView. The choice is read
+// again first: a Decline made while the script was loading queued a revoke,
+// and the pixel then stays held.
+export function grantOnLoad(win, fbq) {
+  return () => {
+    try {
+      if (consentChoice(win) === "granted") fbq("consent", "grant")
+    } catch (_error) {
+      // A broken pixel must never break the page.
+    }
+  }
+}
+
+function insertScript(doc, nonce, onload) {
   const script = doc.createElement("script")
   script.async = true
   script.src = SCRIPT_SRC
   if (nonce) script.nonce = nonce
+  script.onload = onload
   doc.head.appendChild(script)
 }
 
@@ -143,7 +163,7 @@ export function install(win, doc) {
       // Marked before the insert: init and PageView are queued, so a blocked
       // insert must not queue them a second time.
       loaded = true
-      insertScript(doc, nonce)
+      insertScript(doc, nonce, grantOnLoad(win, fbq))
     } catch (_error) {
       // A blocked or broken pixel must never break the page.
     }

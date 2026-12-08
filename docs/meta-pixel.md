@@ -150,7 +150,12 @@ The choice maps to the pixel's consent call:
 | Accept | `grant` | loaded, once per full page load |
 | Decline | `revoke` | not loaded |
 
-`revoke` is queued first on every page load, before anything else. Meta has no
+`revoke` is queued first on every page load, before anything else. Because
+of it, `fbevents.js` holds every queued call after it, the queued `grant`
+included, until a `grant` arrives after the script loaded, so
+`assets/js/meta_pixel.js` sends the `grant` again from the script's `onload`
+while the choice is still Accept. Without that second `grant` the pixel loads
+but never sends `init`, the PageView or the conversion. Meta has no
 partial signals, so there is nothing like Google's `ad_personalization`. A
 Decline after the pixel loaded queues a `revoke`, in this tab or another, and
 stops the conversion. It cannot unload `fbevents.js` until the next full page
@@ -250,7 +255,12 @@ On staging, with `META_PIXEL_ID` set and the flag on:
 2. Open `/pricing?fbclid=test` in a private window with the Meta Pixel Helper
    browser extension. Before you choose, no request goes to a Meta origin.
 3. Accept. Pixel Helper shows the pixel with one `PageView` and no advanced
-   matching parameters, and the `_fbp` and `_fbc` cookies appear.
+   matching parameters, and the `_fbp` and `_fbc` cookies appear. In the
+   Network tab, `fbevents.js` is followed by
+   `connect.facebook.net/signals/config/<pixel id>` and a request to
+   `www.facebook.com/tr/`; `fbevents.js` alone, with `fbq.queue` still holding
+   `init` and `PageView`, means the pixel is held behind the page-load
+   `revoke`.
 4. Open the pixel's **Test Events** tab in Events Manager, follow its steps to
    send browser events from staging, and register a new account. Test Events
    and Pixel Helper show one `CompleteRegistration` with no parameters, and no

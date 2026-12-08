@@ -230,6 +230,75 @@ test("meta pixel loads with Meta's click id, campaign tags and an outside referr
   }
 })
 
+// A stand-in for fbevents.js loading: it replays the queue in order and, as
+// the real script does, holds every call after a revoke, a queued grant
+// included, until a grant arrives live, after it loaded.
+function loadFbevents(win) {
+  const sent = []
+  const held = []
+  let revoked = false
+
+  const handle = (args, live) => {
+    const [method, value] = args
+    if (method === "consent" && value === "revoke") {
+      revoked = true
+    } else if (method === "consent" && value === "grant" && live) {
+      revoked = false
+      for (const call of held.splice(0)) handle(call, false)
+    } else if (revoked) {
+      held.push(args)
+    } else {
+      sent.push(args)
+    }
+  }
+
+  for (const args of win.fbq.queue.splice(0)) handle(Array.from(args), false)
+  win.fbq.callMethod = (...args) => handle(args, true)
+  return {sent, held}
+}
+
+test("meta pixel sends the grant again once fbevents.js loads, releasing init and PageView", () => {
+  const page = fakePage()
+  install(page.win, page.doc)
+  page.win.choose("granted")
+
+  const meta = loadFbevents(page.win)
+  // The queued grant alone leaves Meta holding everything behind the revoke.
+  assert.equal(count(meta.sent, "init"), 0)
+  assert.ok(count(meta.held, "init") === 1 && count(meta.held, "track", "PageView") === 1)
+
+  page.scripts[0].onload()
+
+  assert.deepEqual(meta.held, [])
+  assert.deepEqual(meta.sent[indexOf(meta.sent, "init")], ["init", ID])
+  assert.equal(count(meta.sent, "track", "PageView"), 1)
+  assert.ok(indexOf(meta.sent, "init") < indexOf(meta.sent, "track", "PageView"))
+})
+
+test("meta pixel sends no grant on load after the visitor declined while it loaded", () => {
+  const page = fakePage()
+  install(page.win, page.doc)
+  page.win.choose("granted")
+  page.win.choose("denied")
+
+  const meta = loadFbevents(page.win)
+  page.scripts[0].onload()
+
+  assert.equal(count(meta.sent, "init"), 0)
+  assert.equal(count(meta.sent, "track"), 0)
+  assert.equal(count(meta.held, "track", "PageView"), 1)
+})
+
+test("meta pixel's load handler survives a broken fbq", () => {
+  const page = fakePage({choice: "granted"})
+  install(page.win, page.doc)
+  page.win.fbq.callMethod = () => {
+    throw new Error("broken")
+  }
+
+  assert.doesNotThrow(() => page.scripts[0].onload())
+})
+
 test("meta pixel reads the nonce from the attribute when the property is empty", () => {
   const page = fakePage({choice: "granted", nonce: ""})
   page.doc.querySelector = () => ({

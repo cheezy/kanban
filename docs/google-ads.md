@@ -103,8 +103,8 @@ enabled:
 | Directive | Added origins |
 | --- | --- |
 | `script-src` | `https://www.googletagmanager.com` |
-| `connect-src` | `https://www.google.com`, `https://googleads.g.doubleclick.net`, `https://www.googleadservices.com`, `https://www.googletagmanager.com` |
-| `img-src` | the same four as `connect-src` |
+| `connect-src` | `https://www.google.com`, `https://googleads.g.doubleclick.net`, `https://www.googleadservices.com`, `https://www.googletagmanager.com`, `https://ad.doubleclick.net` |
+| `img-src` | the same five as `connect-src` |
 
 `script-src` stays nonce-based: the tag script carries the request's nonce. No
 wildcard, no `frame-src` and no regional Google domain such as `google.ca` is
