@@ -184,9 +184,11 @@ side the apps call is described in [the person API](docs/api/me.md).
   XcodeGen; check `xcodegen --version` against the 2.47.0 CI pins, and take
   that release from XcodeGen's GitHub releases, as CI does, if they differ.
 - **Android needs JDK 17** (Temurin in CI) and the Android SDK, with an
-  emulator image like CI's: API 35, `google_apis`, `x86_64`, the `pixel_7`
-  profile, as pinned in `.github/workflows/android.yml`. The app targets
-  Android 9 (API 28) and up, and builds on macOS, Linux or Windows.
+  emulator image like CI's: API 37 (`android-37.0`), `google_apis`, `x86_64`,
+  the `pixel_7` profile, as pinned in `.github/workflows/android.yml`. Set
+  `ANDROID_HOME` to the SDK rather than writing `local.properties`. The app
+  targets Android 9 (API 28) and up, compiles against API 37, and builds on
+  macOS, Linux or Windows.
 - **Shared files** for both apps live in `mobile/shared/`
   ([what is there](mobile/shared/README.md)). `MIX_ENV=test mix mobile.api`
   checks the API contract, copies it there for the Android client and writes
@@ -194,9 +196,10 @@ side the apps call is described in [the person API](docs/api/me.md).
   `MIX_ENV=test mix mobile.tokens` and `MIX_ENV=test mix mobile.strings`
   write the design tokens and strings, the second also the iOS app's string
   catalog.
-- **The Android workflow skips** its build jobs until
-  `mobile/android/settings.gradle.kts` exists. Until then it runs only a short
-  Linux check that finds no project, so it passes without running the builds.
+- **The Android workflow** builds, lints and tests the app, and runs its
+  instrumented tests on an emulator, now that
+  `mobile/android/settings.gradle.kts` exists. A checkout without that file
+  runs only a short Linux check that finds no project and passes.
 
 **Building the iOS app.** From a clean checkout, after `mix deps.get`, with no
 local setting and no Apple developer account, run the tests on a simulator, or

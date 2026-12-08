@@ -27,6 +27,21 @@ if [ -f mobile/android/settings.gradle.kts ]; then
     { echo "== mobile/android/gradlew, the committed Gradle wrapper, is missing or not executable"; exit 1; }
   grep -q '^distributionSha256Sum=' mobile/android/gradle/wrapper/gradle-wrapper.properties 2>/dev/null ||
     { echo "== set distributionSha256Sum in mobile/android/gradle/wrapper/gradle-wrapper.properties, so the wrapper checks the Gradle it downloads"; exit 1; }
+  # The Android Gradle Plugin finds the SDK through ANDROID_HOME. A hook runs a
+  # non-login shell, which does not read the login profile that usually exports
+  # it, so when it is unset the script looks in the SDK's default folder: Android
+  # Studio's on macOS, then on Linux. It never writes local.properties.
+  if [ -z "${ANDROID_HOME:-}" ] && [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+    for sdk in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do
+      if [ -d "$sdk" ]; then
+        export ANDROID_HOME="$sdk"
+        echo "== ANDROID_HOME is not set; using the Android SDK in $sdk"
+        break
+      fi
+    done
+    [ -n "${ANDROID_HOME:-}" ] ||
+      { echo "== set ANDROID_HOME to the Android SDK folder; it is not set and the SDK is not in ~/Library/Android/sdk or ~/Android/Sdk"; exit 1; }
+  fi
   echo "== running the Gradle checks in mobile/android"
   (cd mobile/android && ./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain) ||
     { echo "== a Gradle check failed, so the Phoenix checks and the task commit do not run"; exit 1; }

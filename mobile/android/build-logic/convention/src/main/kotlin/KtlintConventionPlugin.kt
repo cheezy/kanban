@@ -15,7 +15,7 @@ class KtlintConventionPlugin : Plugin<Project> {
                 android.set(true)
                 ignoreFailures.set(false)
                 filter {
-                    exclude { it.file.path.contains("/build/") }
+                    exclude { it.file.invariantSeparatorsPath.contains("/build/") }
                 }
             }
         }

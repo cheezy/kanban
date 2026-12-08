@@ -377,7 +377,11 @@ at the first failure, so a failing check leaves the task uncommitted:
    the hook, and the script never falls back to a `gradle` on the `PATH`. A
    `gradle/wrapper/gradle-wrapper.properties` without `distributionSha256Sum`
    fails it too, since the wrapper would otherwise run whatever Gradle
-   distribution it downloads unchecked. The step needs JDK 17, the version CI pins.
+   distribution it downloads unchecked. The step needs JDK 17, the version CI pins,
+   and the Android SDK. A hook runs a non-login shell, which does not read the
+   login profile that usually exports `ANDROID_HOME`, so when it is unset the
+   step uses the SDK's default folder (`~/Library/Android/sdk` on macOS,
+   `~/Android/Sdk` on Linux) and fails with a message when neither exists.
 2. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
    `mobile/` (`mobile/android/` included) and `.github/workflows/android.yml`
    runs only the ExUnit tests that read those files; anything else runs the
@@ -394,11 +398,19 @@ Times on one 8-core machine, measured for W3049 before the Gradle project
 existed: the skipped Gradle step costs nothing measurable, and the tests that
 read `mobile/` took 25 s, 23 s and 23 s warm (median 23 s, 664 tests). A
 change outside `mobile/` costs the Stride set's `after_doing` instead, measured
-above. The Gradle step could not be timed yet. W2825, which adds the project,
-records a cold run (a stopped Gradle daemon and an empty build cache) and a
-warm one here. A cold Gradle build can take several minutes, more than the
-290 s override allows, while the 600 s default leaves room for it; a warm
-daemon with the build cache should fit either.
+above.
+
+W2825 timed the Gradle step on the same machine once the project existed,
+with the dependencies already downloaded. A cold run stopped the daemon,
+deleted every `build/`, `.gradle/` and `.kotlin/` folder under
+`mobile/android` and turned the build cache off; it took 51 s, 37 s and 41 s
+(median 41 s). A warm run on a running daemon with nothing changed took 1 s
+each time, since the configuration cache and up-to-date checks skip every
+task. A first run on a new machine also downloads Gradle and the
+dependencies, which these times leave out. Both fit the 290 s override and
+the 600 s default. W2825's own changes reach `docs/` and `test/`, so its whole
+hook ran the full Phoenix half after the warm Gradle step: 243 s in all, under
+both budgets, but with less than a minute to spare on the override.
 
 ## Keeping it in shape
 

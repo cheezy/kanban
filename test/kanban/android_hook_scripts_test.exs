@@ -18,7 +18,7 @@ defmodule Kanban.AndroidHookScriptsTest do
          %{repo: repo} do
       repo |> Path.join("mobile/android/settings.gradle.kts") |> File.rm!()
 
-      assert {output, 0} = run_script(repo, "android_checks.sh")
+      assert {output, 0} = run_checks(repo)
       assert output =~ "mobile/android/settings.gradle.kts does not exist yet"
       refute output =~ "gradlew["
       assert output =~ "mix[test] test --warnings-as-errors"
@@ -26,13 +26,13 @@ defmodule Kanban.AndroidHookScriptsTest do
 
     test "runs ktlintCheck, testDebugUnitTest and verifyRoborazziDebug through the wrapper when the project exists",
          %{repo: repo} do
-      assert {output, 0} = run_script(repo, "android_checks.sh")
+      assert {output, 0} = run_checks(repo)
       assert output =~ @gradle_checks <> "\n"
       refute output =~ "PATH_GRADLE_RAN"
     end
 
     test "stops before the Phoenix checks when a Gradle check fails", %{repo: repo} do
-      assert {output, 1} = run_script(repo, "android_checks.sh", [{"STUB_GRADLE_EXIT", "1"}])
+      assert {output, 1} = run_checks(repo, [{"STUB_GRADLE_EXIT", "1"}])
       assert output =~ "a Gradle check failed"
       refute output =~ "mix["
       refute output =~ "STUB_SUITE_RAN"
@@ -41,7 +41,7 @@ defmodule Kanban.AndroidHookScriptsTest do
     test "runs the Phoenix checks after the Gradle checks pass", %{repo: repo} do
       write!(repo, "lib/x.ex")
 
-      assert {output, 0} = run_script(repo, "android_checks.sh")
+      assert {output, 0} = run_checks(repo)
 
       assert [_, _, _, _] =
                Regex.run(
@@ -53,7 +53,7 @@ defmodule Kanban.AndroidHookScriptsTest do
     test "fails on a failing Phoenix check after the Gradle checks pass", %{repo: repo} do
       write!(repo, "lib/x.ex")
 
-      assert {output, 1} = run_script(repo, "android_checks.sh", [{"STUB_EXIT", "1"}])
+      assert {output, 1} = run_checks(repo, [{"STUB_EXIT", "1"}])
       assert output =~ @gradle_checks
     end
 
@@ -63,7 +63,7 @@ defmodule Kanban.AndroidHookScriptsTest do
       write!(repo, ".github/workflows/android.yml")
       write!(repo, ".stride.md")
 
-      assert {output, 0} = run_script(repo, "android_checks.sh")
+      assert {output, 0} = run_checks(repo)
       assert output =~ "mix[test] test --warnings-as-errors test/kanban/mobile "
       refute output =~ "STUB_SUITE_RAN"
     end
@@ -72,7 +72,7 @@ defmodule Kanban.AndroidHookScriptsTest do
          %{repo: repo} do
       repo |> Path.join("mobile/android/gradlew") |> File.rm!()
 
-      assert {output, 1} = run_script(repo, "android_checks.sh")
+      assert {output, 1} = run_checks(repo)
       assert output =~ "the committed Gradle wrapper, is missing"
       refute output =~ "PATH_GRADLE_RAN"
       refute output =~ "mix["
@@ -83,8 +83,36 @@ defmodule Kanban.AndroidHookScriptsTest do
       |> Path.join("mobile/android/gradle/wrapper/gradle-wrapper.properties")
       |> File.write!("distributionUrl=https\\://services.gradle.org/gradle.zip\n")
 
-      assert {output, 1} = run_script(repo, "android_checks.sh")
+      assert {output, 1} = run_checks(repo)
       assert output =~ "set distributionSha256Sum"
+      refute output =~ "gradlew["
+      refute output =~ "mix["
+    end
+
+    test "passes ANDROID_HOME to Gradle when it is set", %{repo: repo} do
+      assert {output, 0} = run_checks(repo, [{"ANDROID_HOME", "/opt/sdk"}])
+      assert output =~ "sdk[/opt/sdk]"
+      refute output =~ "ANDROID_HOME is not set"
+    end
+
+    test "uses the SDK's default folder when ANDROID_HOME is unset", %{repo: repo} do
+      home = Path.join(repo, "home")
+      sdk = Path.join(home, "Library/Android/sdk")
+      File.mkdir_p!(sdk)
+
+      assert {output, 0} = run_checks(repo, [{"ANDROID_HOME", nil}, {"HOME", home}])
+      assert output =~ "ANDROID_HOME is not set; using the Android SDK in #{sdk}"
+      assert output =~ "sdk[#{sdk}]"
+      assert output =~ @gradle_checks
+    end
+
+    test "fails with a message when ANDROID_HOME is unset and no SDK is in its default folder",
+         %{repo: repo} do
+      home = Path.join(repo, "home")
+      File.mkdir_p!(home)
+
+      assert {output, 1} = run_checks(repo, [{"ANDROID_HOME", nil}, {"HOME", home}])
+      assert output =~ "set ANDROID_HOME to the Android SDK folder"
       refute output =~ "gradlew["
       refute output =~ "mix["
     end
@@ -99,6 +127,18 @@ defmodule Kanban.AndroidHookScriptsTest do
 
       refute Enum.any?(code, &(&1 =~ ~r/connected|emulator/i))
     end
+  end
+
+  # Runs the script with a known SDK folder, so the result never depends on
+  # whether the machine running the tests exports ANDROID_HOME. A test passes
+  # its own value, or nil to unset it.
+  defp run_checks(repo, env \\ []) do
+    env =
+      %{"ANDROID_HOME" => "/opt/android-sdk", "ANDROID_SDK_ROOT" => nil}
+      |> Map.merge(Map.new(env))
+      |> Map.to_list()
+
+    run_script(repo, "android_checks.sh", env)
   end
 
   # The repo's real scripts on main, a Gradle project with a stub wrapper, and
@@ -118,12 +158,13 @@ defmodule Kanban.AndroidHookScriptsTest do
   end
 
   # A Gradle project with a stub wrapper that echoes the directory it runs in
-  # and its arguments, and exits $STUB_GRADLE_EXIT, plus a gradle on the PATH
+  # and its arguments, and the SDK folder it was given, and exits $STUB_GRADLE_EXIT, plus a gradle on the PATH
   # that the script must never run.
   defp gradle_project!(repo) do
     stub!(repo, "gradle", "echo PATH_GRADLE_RAN\n")
 
     executable!(repo, "mobile/android/gradlew", """
+    echo "sdk[${ANDROID_HOME:-}]"
     echo "gradlew[$(basename "$(dirname "$PWD")")/$(basename "$PWD")] $*"
     exit "${STUB_GRADLE_EXIT:-0}"
     """)

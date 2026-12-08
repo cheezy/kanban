@@ -27,7 +27,7 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     ":widget"
   ]
 
-  # android.yml's check that the Android Gradle Plugin is pinned (W2780).
+  # android.yml's check that the Android Gradle Plugin is pinned (W2775).
   @agp_line ~r/^agp[[:space:]]*=[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?)"[[:space:]]*$/m
   @exact_version ~r/\A[0-9]+(\.[0-9]+)+(-[A-Za-z0-9]+)?\z/
 
@@ -110,7 +110,7 @@ defmodule Kanban.Mobile.AndroidProjectTest do
 
     test "a range, a plus or latest is not an exact version" do
       versions = %{"a" => "1.2.+", "b" => "[1.0,2.0)", "c" => "latest.release", "d" => "9.5.3"}
-      assert Map.keys(inexact_versions(versions)) == ["a", "b", "c"]
+      assert versions |> inexact_versions() |> Map.keys() == ["a", "b", "c"]
     end
 
     test "the wrapper pins its Gradle distribution by checksum" do
@@ -145,7 +145,7 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     end
 
     test "the CI emulator runs API 37" do
-      workflow = File.read!(Path.join(@root, ".github/workflows/android.yml"))
+      workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
       assert workflow =~ ~r/^  EMULATOR_API_LEVEL: "37\.0"$/m
     end
   end
@@ -154,7 +154,7 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     test "the app asks for the internet and network state permissions only" do
       manifest = read("app/src/main/AndroidManifest.xml")
 
-      assert Enum.sort(permissions(manifest)) ==
+      assert manifest |> permissions() |> Enum.sort() ==
                ["android.permission.ACCESS_NETWORK_STATE", "android.permission.INTERNET"]
 
       assert manifest =~ ~s|android:networkSecurityConfig="@xml/network_security_config"|
@@ -170,7 +170,12 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     test "debug builds allow cleartext to a local server only" do
       config = read("app/src/debug/res/xml/network_security_config.xml")
       assert config =~ ~s|<base-config cleartextTrafficPermitted="false">|
-      assert Enum.sort(cleartext_domains(config)) == ["10.0.2.2", "127.0.0.1", "localhost"]
+
+      assert config |> cleartext_domains() |> Enum.sort() == [
+               "10.0.2.2",
+               "127.0.0.1",
+               "localhost"
+             ]
     end
   end
 end

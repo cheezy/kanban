@@ -27,26 +27,29 @@ defmodule Kanban.Mobile.FontParityTest do
 
   test "the Android Geist fonts and licence match the iOS copies byte for byte" do
     for {ios, android} <- @pairs do
-      assert File.regular?(Path.join(@root, ios)), "missing #{ios}"
-      assert File.regular?(Path.join(@root, android)), "missing #{android}"
+      assert @root |> Path.join(ios) |> File.regular?(), "missing #{ios}"
+      assert @root |> Path.join(android) |> File.regular?(), "missing #{android}"
     end
 
     assert mismatches(@root, @pairs) == [], @hint
   end
 
   test "the Android copies use lowercase resource names" do
-    for {_ios, android} <- @pairs, String.contains?(android, "/res/font/") do
-      name = Path.basename(android)
+    fonts = @root |> Path.join("#{@design}/res/font") |> File.ls!() |> Enum.sort()
+
+    assert fonts == ["geist_mono_variable.ttf", "geist_variable.ttf"]
+
+    for name <- fonts do
       assert name =~ ~r/\A[a-z0-9_]+\.ttf\z/, "#{name} is not a valid Android font resource name"
     end
   end
 
   @tag :tmp_dir
   test "a font changed on one platform only is reported", %{tmp_dir: dir} do
-    File.write!(Path.join(dir, "ios.ttf"), <<0, 1, 2, 3>>)
-    File.write!(Path.join(dir, "android.ttf"), <<0, 1, 2, 4>>)
-    File.write!(Path.join(dir, "same_a.txt"), "OFL")
-    File.write!(Path.join(dir, "same_b.txt"), "OFL")
+    dir |> Path.join("ios.ttf") |> File.write!(<<0, 1, 2, 3>>)
+    dir |> Path.join("android.ttf") |> File.write!(<<0, 1, 2, 4>>)
+    dir |> Path.join("same_a.txt") |> File.write!("OFL")
+    dir |> Path.join("same_b.txt") |> File.write!("OFL")
 
     pairs = [{"ios.ttf", "android.ttf"}, {"same_a.txt", "same_b.txt"}]
 
