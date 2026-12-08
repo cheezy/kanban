@@ -1,4 +1,14 @@
 defmodule KanbanWeb.DelayedModal do
+  @moduledoc """
+  The app's modal dialog: a fixed, full-viewport overlay with a centred panel.
+
+  Its root carries `data-delayed-modal`. While one is on the page, `app.css`
+  raises the app shell's scrolling `<main>` to a positioned `z-50` layer
+  (D498): iPad Safari painted the SideNav and the WinTop bar over a fixed
+  modal inside that scroller whatever the modal's own z-index, cutting off
+  its left side and its title. Flash toasts come later in the shell at the
+  same z-index, so they still show above an open modal.
+  """
   use Phoenix.Component
 
   import KanbanWeb.CoreComponents, only: [show_modal: 1, hide_modal: 1]
@@ -44,6 +54,7 @@ defmodule KanbanWeb.DelayedModal do
       phx-remove={hide_modal(@id)}
       data-cancel={JS.exec(@on_cancel, "phx-remove")}
       class="relative z-50 hidden"
+      data-delayed-modal
       phx-hook="DelayedModalClickAway"
     >
       <div

@@ -96,6 +96,36 @@ defmodule KanbanWeb.DelayedModalTest do
     end
   end
 
+  describe "delayed_modal/1 — iPad stacking (D498)" do
+    test "the modal root carries data-delayed-modal, with or without an opening" do
+      for {opening, id} <- [{nil, "stack-modal"}, {7, "stack-modal-7"}] do
+        html =
+          render_component(&DelayedModal.delayed_modal/1,
+            id: "stack-modal",
+            label: "Edit task",
+            opening: opening,
+            inner_block: simple_inner("Body")
+          )
+
+        [root] =
+          html
+          |> LazyHTML.from_fragment()
+          |> LazyHTML.query("[data-delayed-modal]")
+          |> Enum.to_list()
+
+        assert LazyHTML.attribute(root, "id") == [id]
+        assert LazyHTML.attribute(root, "phx-remove") != []
+      end
+    end
+
+    test "app.css lifts the shell's main into a z-50 layer while a modal is open" do
+      css = "../../../assets/css/app.css" |> Path.expand(__DIR__) |> File.read!()
+
+      assert css =~
+               ~r/#app-shell main:has\(\[data-delayed-modal\]\) \{\s*position: relative;\s*z-index: 50;\s*\}/
+    end
+  end
+
   describe "delayed_modal/1 — base render" do
     test "renders with default max_width when not mobile_fullscreen" do
       html =
