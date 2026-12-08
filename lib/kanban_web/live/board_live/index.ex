@@ -41,7 +41,7 @@ defmodule KanbanWeb.BoardLive.Index do
             class="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto"
             style="margin-top: 6px;"
           >
-            <.link navigate={~p"/boards/new"} class="w-full sm:w-auto">
+            <.link navigate={~p"/boards/new?ai_optimized=true"} class="w-full sm:w-auto">
               <.button class="btn-primary btn-sm gap-2 w-full sm:w-auto">
                 <.icon name="hero-plus" class="h-4 w-4" />
                 {gettext("Create your first board")}

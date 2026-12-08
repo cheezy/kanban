@@ -159,7 +159,7 @@ defmodule KanbanWeb.BoardLiveTest do
 
     test "empty state renders the new design's structure and CTAs",
          %{conn: conn} do
-      {:ok, _index_live, html} = live(conn, ~p"/boards")
+      {:ok, index_live, html} = live(conn, ~p"/boards")
 
       # New heading lines (both phrases present, joined by a <br />).
       assert html =~ "No boards yet."
@@ -168,13 +168,43 @@ defmodule KanbanWeb.BoardLiveTest do
       # Body copy from the design — substring match on a stable phrase.
       assert html =~ "5-column AI flow"
 
-      # Primary CTA navigates to /boards/new.
-      assert html =~ ~s(href="/boards/new")
-      assert html =~ "Create your first board"
+      # Primary CTA opens the form for an AI Optimized board, never a bare
+      # /boards/new (which creates an Empty board).
+      assert has_element?(
+               index_live,
+               ~s(a[href="/boards/new?ai_optimized=true"]),
+               "Create your first board"
+             )
+
+      refute has_element?(index_live, ~s(a[href="/boards/new"]), "Create your first board")
 
       # There is no import feature, so the empty state never offers one.
       refute html =~ "Import from Linear or Jira"
       refute html =~ "Stride can backfill history"
+    end
+
+    test "Create your first board creates an AI Optimized board", %{conn: conn, user: user} do
+      {:ok, index_live, _html} = live(conn, ~p"/boards")
+
+      {:ok, form_live, _html} =
+        index_live
+        |> element(~s(a[href="/boards/new?ai_optimized=true"]), "Create your first board")
+        |> render_click()
+        |> follow_redirect(conn, ~p"/boards/new?ai_optimized=true")
+
+      assert {:ok, _show_live, html} =
+               form_live
+               |> form("#board-form", board: %{name: "First board"})
+               |> render_submit()
+               |> follow_redirect(conn)
+
+      assert html =~ "Board created successfully"
+
+      board = user |> Kanban.Boards.list_boards() |> Enum.find(&(&1.name == "First board"))
+      assert board.ai_optimized_board == true
+
+      assert board |> Kanban.Columns.list_columns() |> Enum.map(& &1.name) ==
+               ["Backlog", "Ready", "Doing", "Review", "Done"]
     end
 
     test "renders the targets strip with an assigned target for the scoped user",
