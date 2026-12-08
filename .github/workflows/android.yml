@@ -170,7 +170,28 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The emulator runner presses the menu key (adb shell input keyevent 82)
+      # right after sys.boot_completed reads 1, once and with no retry, and
+      # fails the step when Android's input service has not started yet
+      # ("cmd: Can't find service: input"), before the tests run. Run
+      # 48161097853 failed that way. So a failed first attempt gets one more
+      # on a fresh emulator; a real test failure fails both, and the job.
+      # Drop the retry once a release has upstream pull request #495 ("fix:
+      # wait for the input service before using it") and the pin is updated.
       - name: Instrumented tests on an emulator
+        id: emulator
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: ${{ env.EMULATOR_TARGET }}
+          arch: ${{ env.EMULATOR_ARCH }}
+          profile: ${{ env.EMULATOR_PROFILE }}
+          working-directory: mobile/android
+          script: ./gradlew connectedDebugAndroidTest
+
+      - name: Instrumented tests on an emulator (second attempt)
+        if: steps.emulator.outcome == 'failure'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.EMULATOR_API_LEVEL }}

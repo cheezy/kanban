@@ -33,6 +33,23 @@ defmodule Kanban.Mobile.AndroidProjectTest do
 
   defp read(path), do: @root |> Path.join(@android) |> Path.join(path) |> File.read!()
 
+  # The lines of the workflow step named `name`, after its `- name:` line.
+  defp step_block(workflow, name) do
+    [block] =
+      Regex.run(~r/^      - name: #{Regex.escape(name)}\n((?:        .*\n)+)/m, workflow,
+        capture: :all_but_first
+      )
+
+    block
+  end
+
+  # A step's `uses:` line and its `with:` inputs.
+  defp action_and_inputs(block) do
+    [uses] = Regex.run(~r/^        uses: .*$/m, block)
+    [with] = Regex.run(~r/^        with:\n(?:          .*\n)+/m, block)
+    uses <> "\n" <> with
+  end
+
   defp included_modules(settings) do
     ~r/^include\("([^"]+)"\)/m
     |> Regex.scan(settings, capture: :all_but_first)
@@ -147,6 +164,25 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     test "the CI emulator runs API 37" do
       workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
       assert workflow =~ ~r/^  EMULATOR_API_LEVEL: "37\.0"$/m
+    end
+
+    # The emulator runner can fail before the tests run, when Android's input
+    # service starts after sys.boot_completed (run 48161097853), so CI tries a
+    # failed first attempt once more, the same way.
+    test "the CI emulator tests get one identical second attempt after a failure" do
+      workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
+      first = step_block(workflow, "Instrumented tests on an emulator")
+      second = step_block(workflow, "Instrumented tests on an emulator (second attempt)")
+
+      assert first =~ ~r/^        id: emulator$/m
+      assert first =~ ~r/^        continue-on-error: true$/m
+      refute first =~ ~r/^        if:/m
+
+      assert second =~ ~r/^        if: steps\.emulator\.outcome == 'failure'$/m
+      refute second =~ "continue-on-error"
+
+      assert action_and_inputs(first) == action_and_inputs(second)
+      assert action_and_inputs(first) =~ "script: ./gradlew connectedDebugAndroidTest"
     end
   end
 
