@@ -372,8 +372,8 @@ at the first failure, so a failing check leaves the task uncommitted:
    `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug`.
    `assembleDebug` is left out, because the unit tests compile the app. While
    `mobile/android/settings.gradle.kts` does not exist, the step prints that it
-   is skipped, the same guard `android.yml` uses, so W2825, which creates the
-   project, runs under this mode. Once it exists, a missing `./gradlew` fails
+   is skipped, the same guard `android.yml` uses. W2825 created the project, so
+   the step now runs on every task in this mode. A missing `./gradlew` fails
    the hook, and the script never falls back to a `gradle` on the `PATH`. A
    `gradle/wrapper/gradle-wrapper.properties` without `distributionSha256Sum`
    fails it too, since the wrapper would otherwise run whatever Gradle
@@ -386,8 +386,8 @@ at the first failure, so a failing check leaves the task uncommitted:
 
 The emulator tests, `connectedDebugAndroidTest`, are in no hook: an emulator
 start alone uses much of the budget. Before the completion, the task runs them
-by hand on the `Pixel_7_API_35` and `Pixel_Tablet_API_35` emulators, or their
-API 37 successors, and CI runs them after the push.
+by hand on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, and CI
+runs them on API 37 after the push.
 [`mobile/android/CLAUDE.md`](../mobile/android/CLAUDE.md) says so too.
 
 Times on one 8-core machine, measured for W3049 before the Gradle project

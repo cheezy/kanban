@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window theme before Compose draws; StrideTheme styles everything after. -->
+    <style name="Theme.Stride" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

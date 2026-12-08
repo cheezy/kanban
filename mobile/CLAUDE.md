@@ -53,9 +53,8 @@ started; [docs/ios-ci.md](../docs/ios-ci.md) describes both iOS workflows and
 what to do after a failed run.
 
 Each one is skipped while its project file is missing: `ios.yml` looks for
-`ios/project.yml`, which exists, so it builds and tests the app. `android.yml`
-looks for `android/settings.gradle.kts`, which does not exist yet, so it reports
-its build jobs as skipped. Those two workflows use
+`ios/project.yml`, and `android.yml` looks for `android/settings.gradle.kts`.
+Both exist, so each builds and tests its app. Those two workflows use
 no secrets, so pull requests from forks run them too.
 [ios-release.yml](../.github/workflows/ios-release.yml) is the one app
 workflow that reads secrets: it runs only for a pushed `ios-v*` tag or a

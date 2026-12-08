@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand name, the same untranslated "Stride" the iOS app shows. The
+         translated strings arrive from the mobile gettext domain when the
+         Android strings generator is added. -->
+    <string name="app_name" translatable="false">Stride</string>
+</resources>

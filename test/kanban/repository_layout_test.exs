@@ -86,7 +86,14 @@ defmodule Kanban.RepositoryLayoutTest do
     "mobile/ios/StrideNotificationService/PrivacyInfo.xcprivacy",
     "mobile/android/settings.gradle.kts",
     "mobile/android/gradle/libs.versions.toml",
-    "mobile/android/app/src/main/AndroidManifest.xml"
+    "mobile/android/app/src/main/AndroidManifest.xml",
+    "mobile/android/gradlew",
+    "mobile/android/gradle/wrapper/gradle-wrapper.jar",
+    "mobile/android/gradle/wrapper/gradle-wrapper.properties",
+    "mobile/android/build-logic/convention/build.gradle.kts",
+    "mobile/android/app/src/test/screenshots/PlaceholderScreenshotTest.light.png",
+    "mobile/android/core/designsystem/src/main/res/font/geist_variable.ttf",
+    "mobile/android/core/designsystem/src/main/assets/licenses/Geist-OFL.txt"
   ]
 
   @rule_headings [

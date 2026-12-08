@@ -1,0 +1,176 @@
+defmodule Kanban.Mobile.AndroidProjectTest do
+  @moduledoc """
+  The shape of the Android Gradle project (W2825): its 13 modules, the
+  core-only rule for features, exact version pins, the SDK levels, the
+  permissions and the HTTPS-only network security config. Gradle enforces some
+  of these at build time; this test catches a change without running Gradle,
+  in the hook's Elixir half and in the Elixir CI workflow.
+  """
+  use ExUnit.Case, async: true
+
+  @root Path.expand("../../..", __DIR__)
+  @android "mobile/android"
+
+  @modules [
+    ":app",
+    ":core:network",
+    ":core:auth",
+    ":core:data",
+    ":core:designsystem",
+    ":core:push",
+    ":feature:now",
+    ":feature:review",
+    ":feature:boards",
+    ":feature:agents",
+    ":feature:capture",
+    ":feature:settings",
+    ":widget"
+  ]
+
+  # android.yml's check that the Android Gradle Plugin is pinned (W2780).
+  @agp_line ~r/^agp[[:space:]]*=[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?)"[[:space:]]*$/m
+  @exact_version ~r/\A[0-9]+(\.[0-9]+)+(-[A-Za-z0-9]+)?\z/
+
+  defp read(path), do: @root |> Path.join(@android) |> Path.join(path) |> File.read!()
+
+  defp included_modules(settings) do
+    ~r/^include\("([^"]+)"\)/m
+    |> Regex.scan(settings, capture: :all_but_first)
+    |> List.flatten()
+  end
+
+  defp catalog_versions(catalog) do
+    [_before, versions] = String.split(catalog, "[versions]\n", parts: 2)
+    [versions | _rest] = String.split(versions, "\n[", parts: 2)
+
+    ~r/^([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"/m
+    |> Regex.scan(versions, capture: :all_but_first)
+    |> Map.new(fn [key, value] -> {key, value} end)
+  end
+
+  defp inexact_versions(versions) do
+    versions |> Enum.reject(fn {_key, value} -> value =~ @exact_version end) |> Map.new()
+  end
+
+  defp project_dependencies(build_file) do
+    ~r/project\("([^"]+)"\)/
+    |> Regex.scan(build_file, capture: :all_but_first)
+    |> List.flatten()
+  end
+
+  defp permissions(manifest) do
+    ~r/<uses-permission\s+android:name="([^"]+)"/
+    |> Regex.scan(manifest, capture: :all_but_first)
+    |> List.flatten()
+  end
+
+  defp cleartext_domains(config) do
+    ~r/<domain[^>]*>([^<]+)<\/domain>/
+    |> Regex.scan(config, capture: :all_but_first)
+    |> List.flatten()
+  end
+
+  defp const(source, name) do
+    [_all, value] = Regex.run(~r/const val #{name} = ([0-9.]+)f?\b/, source)
+    value
+  end
+
+  describe "modules" do
+    test "settings.gradle.kts includes exactly the 13 modules of the design" do
+      assert included_modules(read("settings.gradle.kts")) == @modules
+    end
+
+    test "feature modules and the widget depend only on core modules" do
+      for module <- @modules, module =~ ~r/\A:(feature|widget)/ do
+        path = module |> String.trim_leading(":") |> String.replace(":", "/")
+        dependencies = project_dependencies(read("#{path}/build.gradle.kts"))
+
+        assert Enum.all?(dependencies, &String.starts_with?(&1, ":core:")),
+               "#{module} depends on #{inspect(dependencies)}"
+      end
+    end
+
+    test "project_dependencies/1 finds a non-core dependency" do
+      build = ~s|dependencies {\n    implementation(project(":feature:now"))\n}|
+      assert project_dependencies(build) == [":feature:now"]
+    end
+  end
+
+  describe "versions" do
+    test "every version in the catalog is exact, and agp is the whole line android.yml reads" do
+      catalog = read("gradle/libs.versions.toml")
+      versions = catalog_versions(catalog)
+
+      assert Map.has_key?(versions, "agp")
+      assert Map.has_key?(versions, "kotlin")
+      assert Map.has_key?(versions, "composeBom")
+      assert inexact_versions(versions) == %{}
+      assert [_line, _agp | _rest] = Regex.run(@agp_line, catalog)
+    end
+
+    test "a range, a plus or latest is not an exact version" do
+      versions = %{"a" => "1.2.+", "b" => "[1.0,2.0)", "c" => "latest.release", "d" => "9.5.3"}
+      assert Map.keys(inexact_versions(versions)) == ["a", "b", "c"]
+    end
+
+    test "the wrapper pins its Gradle distribution by checksum" do
+      properties = read("gradle/wrapper/gradle-wrapper.properties")
+      assert properties =~ ~r/^distributionSha256Sum=[0-9a-f]{64}$/m
+      assert properties =~ ~r/^distributionUrl=.*gradle-[0-9.]+-bin\.zip$/m
+    end
+  end
+
+  describe "SDK levels and tolerance" do
+    setup do
+      %{
+        source:
+          read(
+            "build-logic/convention/src/main/kotlin/com/stridelikeaboss/buildlogic/StrideAndroid.kt"
+          )
+      }
+    end
+
+    test "the convention plugins set min SDK 28, compile and target SDK 37 and JDK 17", %{
+      source: source
+    } do
+      assert const(source, "MIN_SDK") == "28"
+      assert const(source, "COMPILE_SDK") == "37"
+      assert const(source, "TARGET_SDK") == "37"
+      assert source =~ "JavaVersion.VERSION_17"
+    end
+
+    test "the one Roborazzi tolerance is at most 1%", %{source: source} do
+      {threshold, ""} = source |> const("ROBORAZZI_CHANGE_THRESHOLD") |> Float.parse()
+      assert threshold >= 0 and threshold <= 0.01
+    end
+
+    test "the CI emulator runs API 37" do
+      workflow = File.read!(Path.join(@root, ".github/workflows/android.yml"))
+      assert workflow =~ ~r/^  EMULATOR_API_LEVEL: "37\.0"$/m
+    end
+  end
+
+  describe "manifest and network security" do
+    test "the app asks for the internet and network state permissions only" do
+      manifest = read("app/src/main/AndroidManifest.xml")
+
+      assert Enum.sort(permissions(manifest)) ==
+               ["android.permission.ACCESS_NETWORK_STATE", "android.permission.INTERNET"]
+
+      assert manifest =~ ~s|android:networkSecurityConfig="@xml/network_security_config"|
+      assert manifest =~ ~s|android:allowBackup="false"|
+    end
+
+    test "release builds allow HTTPS only" do
+      config = read("app/src/main/res/xml/network_security_config.xml")
+      assert config =~ ~s|<base-config cleartextTrafficPermitted="false">|
+      refute config =~ "domain-config"
+    end
+
+    test "debug builds allow cleartext to a local server only" do
+      config = read("app/src/debug/res/xml/network_security_config.xml")
+      assert config =~ ~s|<base-config cleartextTrafficPermitted="false">|
+      assert Enum.sort(cleartext_domains(config)) == ["10.0.2.2", "127.0.0.1", "localhost"]
+    end
+  end
+end
