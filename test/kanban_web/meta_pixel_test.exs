@@ -202,6 +202,31 @@ defmodule KanbanWeb.MetaPixelTest do
     end
   end
 
+  describe "domain_verification/1 (W3048)" do
+    test "renders one meta tag with the verification name and code when page is true" do
+      html = render_component(&MetaPixel.domain_verification/1, page: true)
+      tag = html |> LazyHTML.from_fragment() |> LazyHTML.query("meta")
+
+      assert Enum.count(tag) == 1
+      assert LazyHTML.attribute(tag, "name") == ["facebook-domain-verification"]
+      assert LazyHTML.attribute(tag, "content") == ["m63wqu7w7nkpwvcvwx4vl4etzvg6o9"]
+      refute html =~ "<script"
+    end
+
+    test "renders nothing when page is false or not given" do
+      assert render_component(&MetaPixel.domain_verification/1, page: false) == ""
+      assert render_component(&MetaPixel.domain_verification/1, %{}) == ""
+    end
+
+    test "ignores the flag and the pixel config" do
+      Application.delete_env(:kanban, :meta_pixel)
+      :ok = FeatureFlags.disable_for_everyone(:meta_pixel_conversion)
+
+      assert render_component(&MetaPixel.domain_verification/1, page: true) =~
+               "facebook-domain-verification"
+    end
+  end
+
   describe "signup_conversion/1" do
     test "renders the MetaPixelSignup hook element with no data when the Meta Pixel is on" do
       configure()

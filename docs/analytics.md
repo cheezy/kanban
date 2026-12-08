@@ -452,6 +452,13 @@ container, only where `KanbanWeb.Plugs.PutGoogleAds` set `:meta_pixel`: `/`,
 `/pricing`, `/resources`, `/users/register` and
 `/users/confirmation-pending`. No page renders Meta's inline base code or its
 `noscript` image, which would send a hit without consent.
+
+The same five routes also carry the `facebook-domain-verification` meta
+element in the head (`KanbanWeb.MetaPixel.domain_verification/1`), for every
+visitor and whatever the flag says, so Meta can verify the domain. It is a
+plain meta tag with a public code, not Meta code: it loads no script and sends
+nothing to Meta. [Domain verification](meta-pixel.md#domain-verification) has
+the details.
 `assets/js/meta_pixel.js`, bundled in `app.js` and installed after the
 consent module, does nothing without the container or with a malformed id.
 With it, it:

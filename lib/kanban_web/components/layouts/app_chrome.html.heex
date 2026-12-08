@@ -63,6 +63,7 @@
         mql.addEventListener("change", () => render(localStorage.getItem("phx:theme") || "system"));
       })();
     </script>
+    <MetaPixel.domain_verification page={assigns[:meta_pixel_page] == true} />
   </head>
   <body class="h-full bg-base-100">
     <div

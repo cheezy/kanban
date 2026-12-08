@@ -28,6 +28,12 @@ defmodule KanbanWeb.MetaPixel do
   id or board data is ever passed to the pixel. `docs/analytics.md` ("The Meta
   Pixel tag") has the flow.
 
+  `domain_verification/1` renders the `facebook-domain-verification` meta tag
+  that proves to Meta we own the domain (W3048). It is on the same five
+  routes, for every visitor, whatever the flag, consent or `META_PIXEL_ID`
+  say, because Meta's checker fetches the home page signed out. It is a meta
+  element with a public code: it loads no Meta code and sends nothing to Meta.
+
   The pixel may load only on the home page (`/`), `/pricing`, the
   `/resources` index and the sign-up pages `/users/register` and
   `/users/confirmation-pending` (where the conversion fires), the five routes
@@ -119,6 +125,26 @@ defmodule KanbanWeb.MetaPixel do
       hidden
     >
     </div>
+    """
+  end
+
+  # Meta issues this code for the domain; it is public, not a secret.
+  @domain_verification_code "m63wqu7w7nkpwvcvwx4vl4etzvg6o9"
+
+  @doc """
+  The `facebook-domain-verification` meta tag Meta's domain check reads, for
+  the head of a page. Layouts pass `page` on the five landing routes, where
+  `KanbanWeb.Plugs.PutGoogleAds` assigned `:meta_pixel_page`; it renders
+  nothing otherwise. It does not depend on the feature flag, consent or the
+  pixel id.
+  """
+  attr :page, :boolean, default: false, doc: "whether the page is a Meta Pixel landing page"
+
+  def domain_verification(assigns) do
+    assigns = assign(assigns, :code, @domain_verification_code)
+
+    ~H"""
+    <meta :if={@page} name="facebook-domain-verification" content={@code} />
     """
   end
 

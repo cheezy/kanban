@@ -132,6 +132,27 @@ defmodule KanbanWeb.Plugs.PutGoogleAdsTest do
       assert csp(conn) == before
     end
 
+    test "with no vendor enabled, assigns :meta_pixel_page and leaves the policy alone (W3048)" do
+      conn = browser_conn(nil)
+      before = csp(conn)
+
+      conn = PutGoogleAds.call(conn, [])
+
+      assert conn.assigns.meta_pixel_page == true
+      refute Map.has_key?(conn.assigns, :google_ads)
+      refute Map.has_key?(conn.assigns, :meta_pixel)
+      assert csp(conn) == before
+    end
+
+    test "with a vendor enabled, still assigns :meta_pixel_page" do
+      enable()
+
+      assert browser_conn(nil)
+             |> PutGoogleAds.call([])
+             |> Map.fetch!(:assigns)
+             |> Map.fetch!(:meta_pixel_page)
+    end
+
     test "unconfigured or malformed, no widening even with the flag on" do
       :ok = FeatureFlags.enable_for_everyone(@flag)
 

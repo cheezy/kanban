@@ -192,6 +192,53 @@ defmodule KanbanWeb.MetaPixelRoutesTest do
     end
   end
 
+  describe "the domain verification tag (W3048)" do
+    @verification ~s(meta[name="facebook-domain-verification"])
+    @code "m63wqu7w7nkpwvcvwx4vl4etzvg6o9"
+
+    defp assert_verification(html, path) do
+      doc = LazyHTML.from_document(html)
+      in_head = LazyHTML.query(doc, "head " <> @verification)
+
+      assert Enum.count(in_head) == 1, "#{path} has no single verification tag in head"
+      assert LazyHTML.attribute(in_head, "content") == [@code]
+      assert count(html, @verification) == 1, "#{path} renders the verification tag twice"
+    end
+
+    test "renders in head on the five landing routes with the flag off and no pixel id",
+         %{conn: conn} do
+      :ok = FeatureFlags.disable_for_everyone(@flag)
+
+      for path <- @landing_pages do
+        conn |> page(path) |> assert_verification(path)
+      end
+    end
+
+    test "renders once on the five landing routes with both vendors on for everyone",
+         %{conn: conn} do
+      enable()
+      enable_google_ads()
+
+      for path <- @landing_pages do
+        conn |> page(path) |> assert_verification(path)
+      end
+    end
+
+    test "no other page renders it", %{conn: conn} do
+      enable()
+
+      for path <- (signed_out_paths() -- @landing_pages) ++ token_paths() do
+        assert count(page(conn, path), @verification) == 0, "#{path} renders the tag"
+      end
+
+      %{conn: signed_in} = register_and_log_in_user(%{conn: build_conn()})
+
+      for path <- @signed_in_pages do
+        assert count(page(signed_in, path), @verification) == 0, "#{path} renders the tag"
+      end
+    end
+  end
+
   describe "the referrer allow-list" do
     # meta_pixel.js loads nothing when a referrer from this site is not one of
     # LANDING_PATHS in google_ads_consent.js, since fbevents.js would send the

@@ -11,7 +11,13 @@ defmodule KanbanWeb.Plugs.PutGoogleAds do
   one `KanbanWeb.Plugs.CspNonce.put_policy/2` call. `put_policy/2` replaces
   the header, so a second call, or a second plug calling it, would drop the
   first vendor's origins. With Google Ads alone the header is exactly what it
-  was before the Meta Pixel; with neither vendor on the conn is left alone.
+  was before the Meta Pixel; with neither vendor on the policy is left alone.
+
+  On every page it runs on it also assigns `meta_pixel_page: true`, whatever
+  the vendors say (W3048). The layouts read it to render
+  `KanbanWeb.MetaPixel.domain_verification/1`, the meta tag Meta's domain
+  check reads, which must be there for a signed-out visitor while the pixel
+  is off. It never touches the Content Security Policy.
 
   The router pipes only `/`, `/pricing`, `/resources` (the index, not
   `/resources/:id`), `/users/register` and `/users/confirmation-pending`
@@ -42,6 +48,8 @@ defmodule KanbanWeb.Plugs.PutGoogleAds do
 
   @impl Plug
   def call(conn, _opts) do
+    conn = assign(conn, :meta_pixel_page, true)
+
     case enabled_vendors(conn.assigns[:current_scope]) do
       [] -> conn
       vendors -> widen(conn, vendors)

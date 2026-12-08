@@ -202,13 +202,43 @@ and the code cannot stop it. In the pixel's settings in Events Manager:
 - **Do not add events with the Event Setup Tool.** The only events are the
   code's `PageView` and `CompleteRegistration`.
 
-Verify the site's domain by DNS, in Meta Business settings under the domains
-list: Meta gives a TXT record to add to the domain's DNS. That needs no change
-to the app and no meta tag in its HTML. Never commit or paste the verification
-token, the pixel id or the Business Manager id into this repository.
+The site's domain is verified with a meta tag in the page head; see "Domain
+verification" below. Never commit or paste the pixel id or the Business
+Manager id into this repository.
 
 One question is open for the owner before release: whether to set Meta's
 Limited Data Use option.
+
+## Domain verification
+
+Meta checks that we own the domain by reading a meta element in the head of
+the home page:
+
+```html
+<meta name="facebook-domain-verification" content="m63wqu7w7nkpwvcvwx4vl4etzvg6o9" />
+```
+
+`KanbanWeb.MetaPixel.domain_verification/1` renders it in the root,
+marketing and app-chrome layouts on the five landing routes (`/`, `/pricing`,
+`/resources`, `/users/register` and `/users/confirmation-pending`), where
+`KanbanWeb.Plugs.PutGoogleAds` assigns `:meta_pixel_page`. It renders there
+for every visitor, whatever the feature flag, consent or `META_PIXEL_ID` say,
+because Meta's checker fetches the home page signed out while the flag may be
+on for only a few people. No other page has it.
+
+The code is public, not a secret: Meta issues it for the domain and anyone
+can read it in the page source. The tag loads no Meta code and sends nothing
+to Meta, so it needs no consent and does not change the Content Security
+Policy. A live navigation, for example from `/users/log-in` to
+`/users/register`, does not re-render the head, so that page keeps the head
+it was loaded with; Meta's checker loads `/` in full, so verification is not
+affected.
+
+To check it, fetch the home page signed out and look for the tag in the
+head, for example with
+`curl -s https://www.stridelikeaboss.com/ | grep facebook-domain-verification`,
+then press **Verify** for the domain in Meta Business settings. Meta also
+accepts a DNS TXT record instead, which needs no code.
 
 ## Verifying it
 
