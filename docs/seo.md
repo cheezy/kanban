@@ -314,8 +314,9 @@ CSP nonce:
 Four templates render one today. Two are built in
 [`page_html.ex`](../lib/kanban_web/controllers/page_html.ex). The home page
 has an `Organization` from `home_structured_data/0`. The pricing page has a
-`SoftwareApplication` with one `Offer` per fixed-price plan from
-`pricing_structured_data/1`. There is deliberately no rating or review. Each
+`SoftwareApplication` with one `Offer` per price of each fixed-price plan
+from `pricing_structured_data/1` (the Organization plan has one in CAD and
+one in USD). There is deliberately no rating or review. Each
 blog post page has a `BlogPosting` from `post_structured_data/2` in
 [`blog_html.ex`](../lib/kanban_web/controllers/blog_html.ex), built from the
 compile-time post catalog, and each blog author page has a `Person` from
@@ -334,15 +335,17 @@ the block.
 
 The plan prices are written down only in
 [`KanbanWeb.Pricing`](../lib/kanban_web/pricing.ex). The pricing page shows
-them through `Pricing.price_label/1`, and the structured data turns
-`Pricing.fixed_price_plans/1` into its offers, so the page and the block
+every price of a plan side by side through `Pricing.prices/1` and
+`Pricing.price_label/1`, and the structured data turns each price of each
+`Pricing.fixed_price_plans/1` plan into an offer, so the page and the block
 cannot disagree. A plan priced on request has no amount and is left out of the
 structured data.
 
-The display currency is the single `@currency` attribute. `price_label/1` has
-a clause only for a currency it knows how to word, so switching the currency
-without adding a label raises rather than rendering a page whose text no
-longer matches its structured data. Plan names are English literals rather
+A plan's main price is in the `@currency` attribute (CAD), and its
+`other_prices` list adds the same plan in other currencies ($10 USD for the
+Organization plan). `price_label/1` has a clause only for a currency it knows
+how to word, so a price in a new currency without a label raises rather than
+rendering a page whose text no longer matches its structured data. Plan names are English literals rather
 than `gettext`, because the structured data stays in one language whatever the
 page locale is.
 

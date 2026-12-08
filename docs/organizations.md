@@ -63,8 +63,8 @@ The pricing page names two plans:
   not count), any agent, the full REST API and client-side hooks, metrics and
   exports, community support on GitHub, and access to the Stride Slack
   #stride-community channel.
-- **Organization**, "For teams that need more." It costs $12 CAD per user per
-  month for up to 250 users; an Organization with more than 250 users contacts
+- **Organization**, "For teams that need more." It costs $12 CAD (or $10 USD) per
+  user per month for up to 250 users; an Organization with more than 250 users contacts
   Stride for pricing. It is everything in Free with no user or board limits,
   plus notifications, the Organization audit log, single sign-on (SSO),
   workspaces, bulk actions, integrations (webhooks), task telemetry fields,

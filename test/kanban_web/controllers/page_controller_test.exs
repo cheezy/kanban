@@ -951,7 +951,7 @@ defmodule KanbanWeb.PageControllerTest do
       end
     end
 
-    test "the Organization plan costs $12 CAD per user a month for up to 250 users",
+    test "the Organization plan costs $12 CAD or $10 USD per user a month for up to 250 users",
          %{conn: conn} do
       document = conn |> get(~p"/pricing") |> html_response(200) |> LazyHTML.from_document()
 
@@ -964,7 +964,16 @@ defmodule KanbanWeb.PageControllerTest do
         |> LazyHTML.text()
 
       assert price =~ "$12 CAD"
+      assert price =~ "$10 USD"
       assert price =~ "per user / month"
+
+      # The "/" between the prices is hidden from screen readers, which hear "or".
+      assert document
+             |> LazyHTML.query("#organization-price [aria-hidden=true]")
+             |> LazyHTML.text() ==
+               "/"
+
+      assert document |> LazyHTML.query("#organization-price .sr-only") |> LazyHTML.text() == "or"
       assert limit =~ "For up to 250 users. More than 250? Contact us for pricing."
       refute document |> LazyHTML.query("#plan-free") |> LazyHTML.text() =~ "$12"
 
@@ -976,6 +985,7 @@ defmodule KanbanWeb.PageControllerTest do
       body = conn |> get(~p"/pricing?locale=de") |> html_response(200)
 
       assert body =~ "12 CAD"
+      assert body =~ "10 USD"
       assert body =~ "pro Benutzer / Monat"
       refute body =~ "per user / month"
     end

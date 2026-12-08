@@ -11873,6 +11873,7 @@ msgstr "deve ser um domínio como example.com"
 msgid "must be an https URL such as https://login.example.com"
 msgstr "deve ser um URL https como https://login.example.com"
 
+#: lib/kanban_web/controllers/page_html/pricing.html.heex
 #: lib/kanban_web/live/user_live/login.ex
 #, elixir-autogen, elixir-format
 msgid "or"
@@ -17797,3 +17798,8 @@ msgstr "Ativar “%{flag}” para todos? Todos os usuários, e todos os visitant
 #, elixir-autogen, elixir-format
 msgid "Couldn't copy it. Select the text and copy it yourself."
 msgstr "Não foi possível copiar. Selecione o texto e copie-o você mesmo."
+
+#: lib/kanban_web/pricing.ex
+#, elixir-autogen, elixir-format
+msgid "$%{amount} USD"
+msgstr "US$ %{amount}"

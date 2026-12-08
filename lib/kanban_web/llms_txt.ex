@@ -138,9 +138,12 @@ defmodule KanbanWeb.LlmsTxt do
   defp plan_text(%{amount: nil, name: name}), do: name <> ", priced on request"
 
   defp plan_text(%{unit: :user_month, name: name} = plan),
-    do: name <> ", " <> Pricing.price_label(plan) <> " per user per month"
+    do: name <> ", " <> prices_text(plan) <> " per user per month"
 
-  defp plan_text(%{name: name} = plan), do: name <> ", " <> Pricing.price_label(plan)
+  defp plan_text(%{name: name} = plan), do: name <> ", " <> prices_text(plan)
+
+  defp prices_text(plan),
+    do: plan |> Pricing.prices() |> Enum.map_join(" or ", &Pricing.price_label/1)
 
   defp section({heading, links}) do
     ["## ", heading, "\n\n", Enum.map(links, &link/1), "\n"]

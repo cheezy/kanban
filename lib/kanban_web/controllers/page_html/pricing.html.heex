@@ -83,10 +83,21 @@
           <p style="color: var(--ink-2);">
             {gettext("For teams that need more.")}
           </p>
-          <p id="organization-price" class="mt-4 flex flex-wrap items-baseline gap-x-2">
-            <span class="text-4xl font-bold text-base-content">{organization_price_label()}</span>
-            <span style="color: var(--ink-2);">{gettext("per user / month")}</span>
-          </p>
+          <div id="organization-price" class="mt-4">
+            <p class="flex flex-wrap items-baseline gap-x-3">
+              <span
+                :for={{label, index} <- Enum.with_index(organization_price_labels())}
+                class="inline-flex items-baseline gap-x-3"
+              >
+                <span :if={index > 0} class="text-2xl font-semibold" style="color: var(--ink-3);">
+                  <span aria-hidden="true">/</span>
+                  <span class="sr-only">{gettext("or")}</span>
+                </span>
+                <span class="text-4xl font-bold text-base-content">{label}</span>
+              </span>
+            </p>
+            <p class="mt-1" style="color: var(--ink-2);">{gettext("per user / month")}</p>
+          </div>
           <p id="organization-price-limit" class="mt-1 text-sm" style="color: var(--ink-2);">
             {gettext("For up to 250 users. More than 250? Contact us for pricing.")}
           </p>

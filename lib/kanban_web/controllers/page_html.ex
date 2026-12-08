@@ -22,10 +22,13 @@ defmodule KanbanWeb.PageHTML do
   @logo_path "/images/logos/abstract-s-motion.svg"
 
   @doc """
-  The Organization plan's price text on the pricing page, from
-  `KanbanWeb.Pricing` so it matches the page's structured data.
+  The Organization plan's prices as the pricing page shows them side by side,
+  main price first ("$12 CAD", then "$10 USD" in English). They come from
+  `KanbanWeb.Pricing` so they match the page's structured data.
   """
-  def organization_price_label, do: :organization |> Pricing.plan!() |> Pricing.price_label()
+  def organization_price_labels do
+    :organization |> Pricing.plan!() |> Pricing.prices() |> Enum.map(&Pricing.price_label/1)
+  end
 
   @doc """
   The schema.org `Organization` the home page renders as JSON-LD: the brand
@@ -45,8 +48,9 @@ defmodule KanbanWeb.PageHTML do
 
   @doc """
   The schema.org `SoftwareApplication` the pricing page renders as JSON-LD,
-  with one `Offer` per fixed-price plan from `KanbanWeb.Pricing`. A plan priced
-  on request is left out. There is deliberately no rating or review.
+  with one `Offer` per price of each fixed-price plan from `KanbanWeb.Pricing`
+  (the Organization plan has one in CAD and one in USD). A plan priced on
+  request is left out. There is deliberately no rating or review.
   """
   def pricing_structured_data(plans \\ Pricing.plans()) do
     %{
@@ -56,26 +60,28 @@ defmodule KanbanWeb.PageHTML do
       "applicationCategory" => "BusinessApplication",
       "operatingSystem" => "Web",
       "url" => SeoComponents.canonical_url("/"),
-      "offers" => plans |> Pricing.fixed_price_plans() |> Enum.map(&offer/1)
+      "offers" => plans |> Pricing.fixed_price_plans() |> Enum.flat_map(&offers/1)
     }
   end
 
-  defp offer(plan) do
+  defp offers(plan), do: plan |> Pricing.prices() |> Enum.map(&offer(plan, &1))
+
+  defp offer(plan, price) do
     %{
       "@type" => "Offer",
       "name" => plan.name,
-      "price" => Integer.to_string(plan.amount),
-      "priceCurrency" => plan.currency,
+      "price" => Integer.to_string(price.amount),
+      "priceCurrency" => price.currency,
       "url" => SeoComponents.canonical_url("/pricing")
     }
-    |> put_unit_price(plan)
+    |> put_unit_price(plan, price)
   end
 
-  defp put_unit_price(offer, %{unit: :user_month} = plan) do
+  defp put_unit_price(offer, %{unit: :user_month}, price) do
     Map.put(offer, "priceSpecification", %{
       "@type" => "UnitPriceSpecification",
-      "price" => Integer.to_string(plan.amount),
-      "priceCurrency" => plan.currency,
+      "price" => Integer.to_string(price.amount),
+      "priceCurrency" => price.currency,
       "billingDuration" => "P1M",
       "referenceQuantity" => %{
         "@type" => "QuantitativeValue",
@@ -85,7 +91,7 @@ defmodule KanbanWeb.PageHTML do
     })
   end
 
-  defp put_unit_price(offer, _plan), do: offer
+  defp put_unit_price(offer, _plan, _price), do: offer
 
   @changelog_body_path Path.expand("../../../priv/changelog/body.html", __DIR__)
   @external_resource @changelog_body_path

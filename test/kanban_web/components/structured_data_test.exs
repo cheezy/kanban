@@ -123,27 +123,36 @@ defmodule KanbanWeb.StructuredDataTest do
       refute Map.has_key?(block, "review")
 
       offers = block["offers"]
-      assert length(offers) == length(Pricing.fixed_price_plans())
-      assert Enum.map(offers, & &1["name"]) == ["Free", "Organization"]
+
+      assert length(offers) ==
+               Pricing.fixed_price_plans() |> Enum.flat_map(&Pricing.prices/1) |> length()
+
+      assert Enum.map(offers, & &1["name"]) == ["Free", "Organization", "Organization"]
 
       # The plan priced on request is in the price list but never offered.
       assert Enum.any?(Pricing.plans(), &is_nil(&1.amount))
       refute Enum.any?(offers, &(&1["name"] =~ "250"))
 
-      [free, organization] = offers
+      [free | organization_offers] = offers
       assert free["price"] == "0"
       assert document |> LazyHTML.query("#plan-free h2") |> LazyHTML.text() =~ "Free"
 
       plan = Pricing.plan!(:organization)
-      assert organization["price"] == Integer.to_string(plan.amount)
-      assert organization["priceCurrency"] == plan.currency
-      assert organization["priceSpecification"]["price"] == organization["price"]
-      assert organization["priceSpecification"]["billingDuration"] == "P1M"
-
       page_price = document |> LazyHTML.query("#organization-price") |> LazyHTML.text()
-      assert page_price =~ Pricing.price_label(plan)
-      assert page_price =~ organization["price"]
-      assert page_price =~ organization["priceCurrency"]
+
+      assert Enum.map(organization_offers, &{&1["price"], &1["priceCurrency"]}) ==
+               [{"12", "CAD"}, {"10", "USD"}]
+
+      for {offer, price} <- Enum.zip(organization_offers, Pricing.prices(plan)) do
+        assert offer["price"] == Integer.to_string(price.amount)
+        assert offer["priceCurrency"] == price.currency
+        assert offer["priceSpecification"]["price"] == offer["price"]
+        assert offer["priceSpecification"]["priceCurrency"] == offer["priceCurrency"]
+        assert offer["priceSpecification"]["billingDuration"] == "P1M"
+        assert page_price =~ Pricing.price_label(price)
+        assert page_price =~ offer["price"]
+        assert page_price =~ offer["priceCurrency"]
+      end
     end
 
     test "GET /pricing and compare each offer price with the price text on the page",
@@ -157,7 +166,7 @@ defmodule KanbanWeb.StructuredDataTest do
         # The block is byte-for-byte the same in every locale.
         assert ld_bodies(html) == english, "block differs in #{locale}"
 
-        [%{"offers" => [_free, organization]}] = ld_blocks(html)
+        [%{"offers" => [_free | organization_offers]}] = ld_blocks(html)
 
         page_price =
           html
@@ -165,24 +174,45 @@ defmodule KanbanWeb.StructuredDataTest do
           |> LazyHTML.query("#organization-price")
           |> LazyHTML.text()
 
-        label =
-          Gettext.with_locale(KanbanWeb.Gettext, locale, fn -> Pricing.price_label(plan) end)
+        for {offer, price} <- Enum.zip(organization_offers, Pricing.prices(plan)) do
+          label =
+            Gettext.with_locale(KanbanWeb.Gettext, locale, fn -> Pricing.price_label(price) end)
 
-        assert page_price =~ label, "page price is not #{inspect(label)} in #{locale}"
-        assert page_price =~ organization["price"], "offer price missing in #{locale}"
+          assert page_price =~ label, "page price lacks #{inspect(label)} in #{locale}"
+          assert page_price =~ offer["price"], "offer price missing in #{locale}"
+        end
       end
     end
 
     test "pricing_structured_data/1 leaves out a plan with no fixed price" do
       plans = [
-        %{key: :a, name: "A", amount: 5, currency: "CAD", unit: nil},
-        %{key: :b, name: "B", amount: nil, currency: nil, unit: nil}
+        %{key: :a, name: "A", amount: 5, currency: "CAD", other_prices: [], unit: nil},
+        %{key: :b, name: "B", amount: nil, currency: nil, other_prices: [], unit: nil}
       ]
 
       assert %{"offers" => [offer]} = PageHTML.pricing_structured_data(plans)
       assert offer["name"] == "A"
       assert offer["price"] == "5"
       refute Map.has_key?(offer, "priceSpecification")
+    end
+
+    test "pricing_structured_data/1 offers each price of a plan in its own currency" do
+      plans = [
+        %{
+          key: :a,
+          name: "A",
+          amount: 7,
+          currency: "CAD",
+          other_prices: [%{amount: 6, currency: "USD"}],
+          unit: :user_month
+        }
+      ]
+
+      assert %{"offers" => [cad, usd]} = PageHTML.pricing_structured_data(plans)
+      assert {cad["name"], cad["price"], cad["priceCurrency"]} == {"A", "7", "CAD"}
+      assert {usd["name"], usd["price"], usd["priceCurrency"]} == {"A", "6", "USD"}
+      assert usd["priceSpecification"]["price"] == "6"
+      assert usd["priceSpecification"]["priceCurrency"] == "USD"
     end
   end
 
@@ -228,6 +258,33 @@ defmodule KanbanWeb.StructuredDataTest do
 
       assert Gettext.with_locale(KanbanWeb.Gettext, "de", fn -> Pricing.price_label(plan) end) ==
                "12 CAD"
+    end
+
+    test "price_label/1 words a USD price, and is translated" do
+      usd = %{amount: 10, currency: "USD"}
+
+      assert Pricing.price_label(usd) == "$10 USD"
+
+      assert Gettext.with_locale(KanbanWeb.Gettext, "fr", fn -> Pricing.price_label(usd) end) ==
+               "10 $ US"
+    end
+
+    test "price_label/1 raises for a currency it cannot word" do
+      assert_raise FunctionClauseError, fn ->
+        Pricing.price_label(%{amount: 10, currency: "EUR"})
+      end
+    end
+
+    test "prices/1 lists the main price first, then the other prices" do
+      prices = fn key -> key |> Pricing.plan!() |> Pricing.prices() end
+
+      assert prices.(:organization) == [
+               %{amount: 12, currency: "CAD"},
+               %{amount: 10, currency: "USD"}
+             ]
+
+      assert prices.(:free) == [%{amount: 0, currency: "CAD"}]
+      assert prices.(:organization_over_250) == []
     end
 
     test "fixed_price_plans/0 keeps only the plans with an amount and a currency" do

@@ -107,7 +107,7 @@ defmodule KanbanWeb.LlmsTxtTest do
         end
       end
 
-      assert body =~ "Organization, $12 CAD per user per month"
+      assert body =~ "Organization, $12 CAD or $10 USD per user per month"
     end
 
     test "llms.txt reuses the descriptions the linked pages give themselves", %{conn: conn} do

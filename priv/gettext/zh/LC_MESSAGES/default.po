@@ -11832,6 +11832,7 @@ msgstr "必须是 example.com 这样的域名"
 msgid "must be an https URL such as https://login.example.com"
 msgstr "必须是 https://login.example.com 这样的 https URL"
 
+#: lib/kanban_web/controllers/page_html/pricing.html.heex
 #: lib/kanban_web/live/user_live/login.ex
 #, elixir-autogen, elixir-format
 msgid "or"
@@ -17727,3 +17728,8 @@ msgstr "要为所有人开启“%{flag}”吗？所有用户以及所有未登�
 #, elixir-autogen, elixir-format
 msgid "Couldn't copy it. Select the text and copy it yourself."
 msgstr "无法复制。请选中文本并手动复制。"
+
+#: lib/kanban_web/pricing.ex
+#, elixir-autogen, elixir-format
+msgid "$%{amount} USD"
+msgstr "%{amount} 美元"
