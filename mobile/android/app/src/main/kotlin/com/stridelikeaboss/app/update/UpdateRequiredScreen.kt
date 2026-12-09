@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.app.R
 import com.stridelikeaboss.core.designsystem.R as DesignR
+import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
 import com.stridelikeaboss.core.designsystem.StrideTheme
 
 /**
@@ -71,6 +72,7 @@ internal fun UpdateRequiredScreen(onOpenStore: () -> Unit, modifier: Modifier = 
                 )
                 Button(
                     onClick = onOpenStore,
+                    colors = StrideButtonDefaults.mainColors(),
                     modifier = Modifier
                         .padding(top = 8.dp)
                         .fillMaxWidth()

@@ -16,10 +16,11 @@ MIX_ENV=test mix mobile.tokens
 and commit the result in the same task.
 `test/kanban/mobile/tokens_test.exs` regenerates the file in memory and fails
 while the committed copy is stale, and
-`test/kanban/mobile/ios_design_system_test.exs` does the same for the iOS
-files the task also writes. The Elixir CI workflow skips a pull
-request confined to `mobile/`, so run that test locally before committing
-one. See section 14 of
+`test/kanban/mobile/ios_design_system_test.exs` and
+`test/kanban/mobile/android_design_system_test.exs` do the same for the iOS
+files and the Android file the task also writes. The Elixir CI workflow skips
+a pull request confined to `mobile/`, so run those tests locally before
+committing one. See section 14 of
 [docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md](../../../docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md).
 
 ## What the file holds
@@ -73,3 +74,42 @@ both themes, holds the asset pairs to the contrast floors of
 [docs/dark-mode-contract.md](../../../docs/dark-mode-contract.md), and checks
 `DesignTokens.swift` and every `StrideTextStyle` against the fonts, text styles
 and radii here.
+
+## The Android file
+
+The same task writes the Android app's Compose theme from these tokens, as
+`mobile/android/core/designsystem/src/main/kotlin/com/stridelikeaboss/core/designsystem/DesignTokens.kt`.
+`Kanban.Mobile.AndroidDesignSystem` builds it, and
+`test/kanban/mobile/android_design_system_test.exs` fails while the committed
+file is stale. It holds:
+
+- `StrideColors`: every colour as a property named in camel case, so `ink-2`
+  is `ink2` and `st-blocked-soft` is `stBlockedSoft`, with a `Light` and a
+  `Dark` value. An eight-digit hex gives the alpha. A screen reads the theme's
+  as `StrideTheme.colors`.
+- `StrideLightColorScheme` and `StrideDarkColorScheme`: Material 3's colour
+  scheme, every role drawn from a token. `Kanban.Mobile.AndroidRoles` says
+  which token each role is. The accent, `primary`, is `stride-orange-ink`,
+  which reaches 4.5:1 as text, and a form control's `outline` is `line-input`,
+  which reaches 3:1.
+- `StrideTextStyles`: the text styles in Geist and Geist Mono, with the size
+  in sp, so the device's font scale grows it, and the line height and letter
+  spacing in em. Each keeps its whole line height on a first and a last line,
+  as CSS does. `capitals` names the styles shown in capitals.
+- `StrideTypography`: Material 3's type scale, every slot drawn from one of
+  those text styles, again as `Kanban.Mobile.AndroidRoles` says. A button's
+  text, a navigation bar's label and the top bar's title are their style at
+  medium weight, as the design draws them.
+- `StrideRadius`: the radii in dp.
+
+The task writes nothing when a colour lacks a light or a dark value, when a
+role or a slot names a token that is gone, when a text style uses a font the
+app does not bundle or a weight its family does not declare (Geist Mono has
+400 and 500 only), or when the dark theme changes a font, a radius or a text
+style, which the Android app draws the same in both themes. `StrideTheme` takes the schemes and the type
+scale from this file and never the colours Android makes from the wallpaper.
+
+In the app, `DesignTokenTest` checks the file against `tokens.json` in both
+themes, holds the colours and the Material roles to the contrast floors of
+[docs/dark-mode-contract.md](../../../docs/dark-mode-contract.md), and checks
+that every text style grows with the font scale up to 200%.

@@ -21,7 +21,8 @@ defmodule Kanban.Mobile.TypeScale do
     * `uppercase`: whether its text is shown in capitals
 
   How a style grows with the reader's text size is each platform's own: iOS
-  follows the Dynamic Type style named in `StrideTextStyle.scalesLike`.
+  follows the Dynamic Type style named in `StrideTextStyle.scalesLike`, and
+  Android writes the size in sp, which the device's font scale grows.
   """
 
   @styles %{

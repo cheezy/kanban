@@ -191,3 +191,38 @@ W2828 (API client, refresh and Update required), fixed in the task:
   it, and only the emulator run compiles those: after a visibility change run
   `./gradlew :app:compileDebugAndroidTestKotlin` (`LaunchTest` exposed
   `MainActivity` until it was made `internal` too).
+
+W2830 (the generated Compose theme), fixed in the task unless it says
+otherwise:
+
+- A shared file a module's tests read is a declared input of its `Test`
+  tasks (an `@InputFile` `CommandLineArgumentProvider`), never a relative
+  path: Gradle called the test up to date after the file alone changed.
+- A generated type only its own module builds gets an `internal constructor`
+  and an `internal companion`, and the generator's header names every source
+  file to change instead of the generated one.
+- A generated `TextStyle` sets `lineHeightStyle` (centred, `Trim.None`), and
+  a generator refuses a weight the style's font family does not declare
+  (`AndroidDesignSystem.font_weights/0`, held equal to `StrideFonts.kt` by a
+  test): Compose draws an undeclared weight as a faux bold.
+- A test that checks many cases collects the failing ones and asserts the
+  list is empty; an ExUnit `for` with an `assert` inside is the same loop as
+  `.forEach {`.
+- No section-divider comment in Elixir either (`# ---- colours`), and no
+  KDoc or `@doc` that restates the name it sits on.
+- Colours a screen would otherwise write (the main button's) live in a
+  `core:designsystem` defaults object with a test in each theme, the disabled
+  state included.
+- A doc that says which state Material draws (a plain `Card` is
+  `surfaceContainerHighest`) is checked against the pinned library's token
+  classes, not memory.
+- A theme task documents the values it sets (roles, slots and their
+  departures from the design) and no others: a list of every component value
+  the theme does not give was reviewed for completeness for three rounds and
+  then cut to the rule (read the component's rule in `stride-mobile.css`
+  when building it).
+- A `@doc` says the order the list is really in (`type_slots/0` is in
+  Material's order, not largest first), a test that holds within each group
+  says so in its name, and a task's "rerun it whenever" line names every
+  source the generated file's header names; left low after round 6, the task
+  reviewer rated the first important.

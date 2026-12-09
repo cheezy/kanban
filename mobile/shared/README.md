@@ -37,6 +37,12 @@ constants in `mobile/ios/Stride/DesignSystem/DesignTokens.swift`. They are built
 by `Kanban.Mobile.IosDesignSystem`, and
 `test/kanban/mobile/ios_design_system_test.exs` fails when they are stale. The
 section on the iOS files in [tokens/README.md](tokens/README.md) describes them.
+It also writes the Android app's Compose theme,
+`mobile/android/core/designsystem/src/main/kotlin/com/stridelikeaboss/core/designsystem/DesignTokens.kt`,
+built by `Kanban.Mobile.AndroidDesignSystem`;
+`test/kanban/mobile/android_design_system_test.exs` fails when it is stale, and
+the section on the Android file in [tokens/README.md](tokens/README.md)
+describes it.
 
 `mix mobile.api` checks `priv/openapi/stride-api.json` before it copies it:
 the contract must parse, every operation needs a unique `operationId`, and

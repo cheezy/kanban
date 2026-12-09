@@ -23,23 +23,96 @@ for the other six (`values-b+zh+Hans` for Chinese). It renders from
   (`update_required_action_play`, "Open Google Play"); the plain one names the
   App Store and is iOS's.
 
-## The token generator to build
+## The token generator (W2830)
 
 `mix mobile.tokens` writes `mobile/shared/tokens/tokens.json` from the
-`.stride-screen` tokens in `assets/css/app.css`, and the iOS colour assets and
-`DesignTokens.swift`. For Android it should also write, in
-`core:designsystem`:
+`.stride-screen` tokens in `assets/css/app.css`, the iOS colour assets and
+`DesignTokens.swift`, and, through `Kanban.Mobile.AndroidDesignSystem`,
+core:designsystem's `DesignTokens.kt`:
 
-- a Kotlin file with a light and a dark `ColorScheme` mapped from the tokens,
-  and a `StrideColors` holder (exposed through a `CompositionLocal`) for the
-  tokens Material has no slot for (`ink2`, `ink3`, the status colours and
-  their soft backgrounds, `line-input`);
-- the type scale in Geist as a `Typography`, and the radii as `Dp` constants;
-- a staleness test like `ios_design_system_test.exs`.
+- `StrideColors`, every colour token by name in camel case (`--ink-2` is
+  `ink2`, `--st-done-soft` is `stDoneSoft`), with `Light` and `Dark`;
+  `StrideTheme` provides the theme's through a `CompositionLocal`, read as
+  `StrideTheme.colors`;
+- `StrideLightColorScheme` and `StrideDarkColorScheme`, all 48 Material roles;
+- `StrideTextStyles`, the nine text styles in sp and em, and
+  `StrideTypography`, Material's 15 slots drawn from them;
+- `StrideRadius`, the radii in dp.
 
-`StrideTheme` then takes the generated schemes instead of Material's
-defaults. CSS tokens map by name: `--ink-2` is `StrideColors.ink2`,
-`--st-done-soft` is `StrideColors.stDoneSoft`.
+`test/kanban/mobile/android_design_system_test.exs` regenerates in memory and
+fails while the committed file is stale, and the generator raises, writing
+nothing, on a colour without both themes, a role whose token is gone, a font,
+radius or text style the dark theme changes (the file holds one of each), a
+font the app does not bundle, or a weight its family does not declare in
+`StrideFonts.kt` (Geist Mono has 400 and 500; add a weight there and in
+`AndroidDesignSystem.font_weights/0` together, which a test holds equal). In the app, `DesignTokenTest` holds
+the file to `tokens.json`, the contrast floors and the font scale.
+
+`Kanban.Mobile.AndroidRoles` is the one place a Material role or type slot is
+given its token. What it chose, from the artifact's Android layer in
+`stride-mobile.css`:
+
+| Material | Token | Why |
+|---|---|---|
+| `primary`, `onPrimaryContainer` | `stride-orange-ink` | the accent as text: text buttons, the focused field, the selected tab, a switch that is on; iOS tints with the same token |
+| `primaryContainer`, `secondaryContainer` | `stride-orange-soft` | the selected tab's pill and a tonal button |
+| `background`, `surface`, `surfaceTint` | `bg` | the page; a tint of `bg` leaves raised surfaces their own colour |
+| `surfaceContainerLowest`, `surfaceContainerLow` | `surface` | a sheet, an `ElevatedCard`, and a card that is passed it |
+| `surfaceContainer`, `surfaceContainerHigh`, `surfaceVariant` | `surface-2` | bars and menus |
+| `surfaceContainerHighest`, `surfaceDim` | `surface-sunken` | a sunken area: the well of a switch that is off, and Material's own default for a filled `TextField` and a plain `Card` |
+| `onSurface`, `onSurfaceVariant` | `ink`, `ink-2` | text; `ink-3` and `ink-4` are in `StrideTheme.colors` only, and `ink-4` is for incidental text, held to 3:1 |
+| `outline`, `outlineVariant` | `line-input`, `line` | a form control's border (3:1) and a divider |
+| `error`, `errorContainer` | `st-blocked`, `st-blocked-soft` | |
+| `tertiary`, `tertiaryContainer` | `stride-violet-ink`, `stride-violet-soft` | |
+| `inverseSurface`, `inverseOnSurface` | `ink`, `surface` | a snackbar |
+
+A plain `Card` is `surfaceContainerHighest`, the sunken colour, so a card of
+the design, which is `surface`, passes
+`CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)`
+until core:designsystem has a card composable; a filled `TextField` is the
+sunken colour too, and the design's field is an `OutlinedTextField`.
+
+The type slots: `display*` and `headlineLarge` are `large-title`;
+`headlineMedium`, `headlineSmall` and `titleLarge` are `title`; `titleMedium`
+is `headline`; `titleSmall` is `callout`; `bodyLarge` and `labelLarge` (a
+button's text) are `body`; `bodyMedium` is `subheadline`; `bodySmall`,
+`labelMedium` and `labelSmall` are `footnote`, the smallest proportional
+style, since the design has no caption. `code` and `label` have no slot: read
+them from `StrideTextStyles`.
+
+Three slots are their style at the weight the design draws the component in,
+which `AndroidRoles.slot_weights/0` holds: `labelLarge` (`.btn`, 15 px at
+500), `labelMedium` (a navigation bar's label, `.m3-dest`, at 500) and
+`titleLarge` (the top bar's title, `.m3-topbar .ttl`, 22 px at 500) are
+medium, as the iOS button style draws `body` at medium. Only the weight
+differs: the navigation label stays `footnote`, 13 sp, where the design
+draws 12 px, because the type scale has no smaller proportional style, and
+the top bar's title keeps `title`'s letter spacing, -0.02 em, where the
+design draws -0.01 em.
+
+Every text style keeps its whole line height on a first and a last line
+(`LineHeightStyle` with `Trim.None`, centred), as CSS and Material's own
+styles do; Compose's default trims both, which makes a one-line text
+shorter than the design's.
+
+The design's main button is ink with `surface` text in both themes, which no
+Material role gives: pass `colors = StrideButtonDefaults.mainColors()` to a
+`Button`; disabled, it is `surface-sunken` with `ink-3` text, the colours of
+`.btn[disabled]`, never an opacity.
+
+A theme gives a component its role's colour and its slot's style, not every
+value the design draws (a height, a padding, a border, one component's
+weight). Before building a component, read its rule in `stride-mobile.css`,
+the `[data-platform="android"]` one too, and pass the design's value where
+Material's default differs; W2830 catalogued none of them.
+
+Material's shapes are left at their defaults, which are the radii the design's
+Android layer draws: a decision card and a section 16 (`shapes.large`), a task
+card 12 (`medium`), a filter chip 8 (`small`), a sheet 28 (`extraLarge`), a
+field and a toast 4 (`extraSmall`), and a button a pill. Take those from
+`MaterialTheme.shapes`. `StrideRadius` is for the shared components the layer
+leaves at an `--r-*` token: a notice and a code block (`lg`), a quote and a
+verdict tile (`md`).
 
 ## What the iOS screens learned that applies here
 

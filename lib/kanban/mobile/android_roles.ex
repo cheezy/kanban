@@ -1,0 +1,149 @@
+defmodule Kanban.Mobile.AndroidRoles do
+  @moduledoc """
+  Which Stride token each Material 3 colour role and type slot is on Android
+  (W2830). `Kanban.Mobile.AndroidDesignSystem` writes the app's colour schemes
+  and type scale from these two tables, so a Material component is drawn in
+  Stride's colours and type without a screen naming either.
+
+  The colour roles follow the Android layer of the Stride Mobile 1.0 design
+  (`[data-platform="android"]` in its `stride-mobile.css`):
+
+    * `primary` is `--stride-orange-ink`, the colour of a text button, a focused
+      field, a selected tab and a switch that is on, as the iOS app's tint is.
+      The design's main button is ink with surface text, which no role gives:
+      a screen passes it `StrideButtonDefaults.mainColors()`.
+    * `primaryContainer` and `secondaryContainer` are `--stride-orange-soft`
+      with `--stride-orange-ink` on them: the action button and the selected
+      destination of the navigation bar.
+    * `surface` and `background` are `--bg`, the page. The `--surface` token is
+      the lower containers (a sheet, a card), `--surface-2` the middle ones (the
+      navigation bar) and `--surface-sunken` the highest, the well of a switch
+      that is off. In the dark theme that well is darker than the page, as it is
+      on the web, where Material's own dark scheme would make it lighter.
+    * `surfaceTint` is the page's own colour, so tonal elevation mixes in no
+      colour that is not a token.
+    * `outline` is `--line-input`, which reaches 3:1 on every surface as a
+      form-control border must, and `outlineVariant` is `--line`, a divider.
+    * `inverseSurface` is ink with surface text and action, the design's toast.
+    * The `…Fixed` roles are their containers: Stride has no colour that stays
+      the same in both themes.
+
+  The type slots hold only `text_style` tokens. Material has fifteen slots and
+  Stride nine styles, so several slots share a style; `code` and `label`, the
+  two in Geist Mono, are read from `StrideTextStyles` and fill no slot.
+
+  Three slots are their text style at the weight the design draws that
+  component in, as the iOS app's button style draws `body` at medium:
+  `labelLarge`, a button's text (`.btn`, 15 px at 500), `labelMedium`, a
+  navigation bar's label (`.m3-dest`, at 500) and `titleLarge`, the top bar's
+  title (`.m3-topbar .ttl`, 22 px at 500). The size, family, line height and
+  letter spacing stay the token's: the navigation label is `footnote`, 13 sp,
+  the smallest sans style, where the design draws 12 px, and the top bar's
+  title keeps `title`'s letter spacing, -0.02 em, where the design draws
+  -0.01 em.
+
+  ## What the theme does not give
+
+  A theme gives a component its role's colour and its slot's style, not every
+  value the design draws. The screen, or the `core:designsystem` composable,
+  that first builds a component reads its rule in the design's
+  `stride-mobile.css` and passes the design's value.
+  """
+
+  @typedoc "A token's name, or one name for each theme."
+  @type tokens :: String.t() | %{String.t() => String.t()}
+
+  @color_roles [
+    {"primary", "stride-orange-ink"},
+    {"onPrimary", "surface"},
+    {"primaryContainer", "stride-orange-soft"},
+    {"onPrimaryContainer", "stride-orange-ink"},
+    {"inversePrimary", "surface"},
+    {"secondary", "ink-2"},
+    {"onSecondary", "surface"},
+    {"secondaryContainer", "stride-orange-soft"},
+    {"onSecondaryContainer", "stride-orange-ink"},
+    {"tertiary", "stride-violet-ink"},
+    {"onTertiary", "surface"},
+    {"tertiaryContainer", "stride-violet-soft"},
+    {"onTertiaryContainer", "stride-violet-ink"},
+    {"background", "bg"},
+    {"onBackground", "ink"},
+    {"surface", "bg"},
+    {"onSurface", "ink"},
+    {"surfaceVariant", "surface-2"},
+    {"onSurfaceVariant", "ink-2"},
+    {"surfaceTint", "bg"},
+    {"inverseSurface", "ink"},
+    {"inverseOnSurface", "surface"},
+    {"error", "st-blocked"},
+    {"onError", "surface"},
+    {"errorContainer", "st-blocked-soft"},
+    {"onErrorContainer", "st-blocked"},
+    {"outline", "line-input"},
+    {"outlineVariant", "line"},
+    {"scrim", %{"light" => "ink", "dark" => "surface-sunken"}},
+    {"surfaceBright", %{"light" => "surface", "dark" => "surface-2"}},
+    {"surfaceDim", "surface-sunken"},
+    {"surfaceContainer", "surface-2"},
+    {"surfaceContainerHigh", "surface-2"},
+    {"surfaceContainerHighest", "surface-sunken"},
+    {"surfaceContainerLow", "surface"},
+    {"surfaceContainerLowest", "surface"},
+    {"primaryFixed", "stride-orange-soft"},
+    {"primaryFixedDim", "stride-orange-soft"},
+    {"onPrimaryFixed", "stride-orange-ink"},
+    {"onPrimaryFixedVariant", "stride-orange-ink"},
+    {"secondaryFixed", "stride-orange-soft"},
+    {"secondaryFixedDim", "stride-orange-soft"},
+    {"onSecondaryFixed", "stride-orange-ink"},
+    {"onSecondaryFixedVariant", "stride-orange-ink"},
+    {"tertiaryFixed", "stride-violet-soft"},
+    {"tertiaryFixedDim", "stride-violet-soft"},
+    {"onTertiaryFixed", "stride-violet-ink"},
+    {"onTertiaryFixedVariant", "stride-violet-ink"}
+  ]
+
+  @type_slots [
+    {"displayLarge", "large-title"},
+    {"displayMedium", "large-title"},
+    {"displaySmall", "large-title"},
+    {"headlineLarge", "large-title"},
+    {"headlineMedium", "title"},
+    {"headlineSmall", "title"},
+    {"titleLarge", "title"},
+    {"titleMedium", "headline"},
+    {"titleSmall", "callout"},
+    {"bodyLarge", "body"},
+    {"bodyMedium", "subheadline"},
+    {"bodySmall", "footnote"},
+    {"labelLarge", "body"},
+    {"labelMedium", "footnote"},
+    {"labelSmall", "footnote"}
+  ]
+
+  @slot_weights %{"titleLarge" => 500, "labelLarge" => 500, "labelMedium" => 500}
+
+  @doc "Every Material 3 colour role with the colour token it is, in Material's own order."
+  @spec color_roles() :: [{String.t(), tokens()}]
+  def color_roles, do: @color_roles
+
+  @doc "Every Material 3 type slot with the `text_style` token it is, in Material's own order."
+  @spec type_slots() :: [{String.t(), String.t()}]
+  def type_slots, do: @type_slots
+
+  @doc """
+  The CSS weight of each type slot the design draws at another weight than its
+  text style; every other slot keeps its style's own.
+  """
+  @spec slot_weights() :: %{String.t() => 400 | 500 | 600 | 700}
+  def slot_weights, do: @slot_weights
+
+  @doc """
+  The token a role is in a theme, `"light"` or `"dark"`: the role's one token,
+  or the one it names for that theme.
+  """
+  @spec token(tokens(), String.t()) :: String.t()
+  def token(token, theme) when is_binary(token) and theme in ["light", "dark"], do: token
+  def token(%{} = tokens, theme) when theme in ["light", "dark"], do: Map.fetch!(tokens, theme)
+end

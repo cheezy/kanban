@@ -100,6 +100,8 @@ service (upstream pull request #495).
 
 Phase 1c's first goal continues with the Sign in screen with AppAuth (W2829).
 W2826 (the generated client), W2966 (the App Links callback), W2827
-(`TokenStore` in `core:auth`) and W2828 (`ApiClient` with the version header,
-refresh on 401, the read retry and the 426 Update required screen) are built.
+(`TokenStore` in `core:auth`), W2828 (`ApiClient` with the version header,
+refresh on 401, the read retry and the 426 Update required screen) and W2830
+(the Compose colour scheme, type and radii generated from the tokens, and
+`StrideButtonDefaults`) are built.
 `stride-android-data` holds what the iOS app learned about each.

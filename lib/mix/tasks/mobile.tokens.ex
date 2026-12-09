@@ -13,21 +13,31 @@ defmodule Mix.Tasks.Mobile.Tokens do
   `mobile/ios/Stride/DesignSystem/DesignTokens.swift` (W2787). A colour set in
   the catalog that is no longer a token is removed.
 
+  And it writes the Android app's Compose theme,
+  `mobile/android/core/designsystem/src/main/kotlin/com/stridelikeaboss/core/designsystem/DesignTokens.kt`
+  (W2830): every colour token in both themes, Material's colour scheme and
+  type scale drawn from the tokens, the text styles and the radii in dp.
+
   `Kanban.Mobile.Tokens` does the parsing and describes the file's shape.
-  `Kanban.Mobile.IosDesignSystem` describes the iOS files.
+  `Kanban.Mobile.IosDesignSystem` describes the iOS files, and
+  `Kanban.Mobile.AndroidDesignSystem` the Android one.
 
   ## Usage
 
       MIX_ENV=test mix mobile.tokens
 
   It takes no arguments. Rerun it and commit the result whenever the
-  `.stride-screen` tokens in `app.css` change:
-  `test/kanban/mobile/tokens_test.exs` and
-  `test/kanban/mobile/ios_design_system_test.exs` fail while a committed file
-  is stale. Never edit the generated files by hand.
+  `.stride-screen` tokens in `app.css`, the text styles in
+  `lib/kanban/mobile/type_scale.ex` or the Material roles in
+  `lib/kanban/mobile/android_roles.ex` change:
+  `test/kanban/mobile/tokens_test.exs`,
+  `test/kanban/mobile/ios_design_system_test.exs` and
+  `test/kanban/mobile/android_design_system_test.exs` fail while a committed
+  file is stale. Never edit the generated files by hand.
   """
   use Mix.Task
 
+  alias Kanban.Mobile.AndroidDesignSystem
   alias Kanban.Mobile.IosDesignSystem
   alias Kanban.Mobile.Tokens
 
@@ -42,14 +52,15 @@ defmodule Mix.Tasks.Mobile.Tokens do
   end
 
   @doc """
-  Renders the tokens and the iOS files and writes them, returning `:ok`.
+  Renders the tokens, the iOS files and the Android file and writes them,
+  returning `:ok`.
 
   Options, which tests use to stay out of the repository:
 
     * `:source` - the stylesheet to read, default `assets/css/app.css`
     * `:output` - the file to write, default `mobile/shared/tokens/tokens.json`
-    * `:root` - the folder the iOS files' paths start from, default the
-      project root
+    * `:root` - the folder the iOS and Android files' paths start from,
+      default the project root
   """
   @spec generate(keyword()) :: :ok
   def generate(opts) do
@@ -60,9 +71,18 @@ defmodule Mix.Tasks.Mobile.Tokens do
     json = Tokens.render!(css)
     tokens = Tokens.build!(css)
     ios_files = IosDesignSystem.render!(tokens)
+    android_files = AndroidDesignSystem.render!(tokens)
 
     opts |> Keyword.get(:output, Tokens.output_path()) |> write!(json)
     write_ios!(root, tokens, ios_files)
+    write_android!(root, android_files)
+  end
+
+  defp write_android!(root, android_files) do
+    for {path, content} <- Enum.sort(android_files),
+        do: root |> Path.join(path) |> write!(content)
+
+    :ok
   end
 
   defp write_ios!(root, tokens, ios_files) do

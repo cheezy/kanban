@@ -29,6 +29,13 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Test a `StateFlow` with Turbine (`test { awaitItem() }`) and assert every emission, the loading one too.
 - Give each case its own test, or a `Parameterized` runner as `ServerConfigRefusalTest` uses; never loop an assertion over cases with `.forEach {`, which hides which case failed (W2966) `lesson:loop-over-cases`
 - Keep `SmokeTest`'s "nothing stored" check true: a library that writes files, a database or preferences at startup fails it on purpose; decide, do not loosen it.
+- Check many cases of one rule (every token, every contrast pair) by collecting the failing ones into a list and asserting it is empty, so the failure names each; a `Parameterized` row per case is for cases with their own names (W2830, `DesignTokenTest`).
+- Assert a 200% font scale as "taller than at 100%", never "twice as tall": Android scales large text less (34 sp grows about 1.2 times, 13 sp about 1.9), and put the measured texts in a scrolling `Column`, since Robolectric's window squeezes the last ones to a height of 0 (W2830).
+- Write a test name without `.`, `:`, `;`, `[`, `]`, `/`, `<`, `>` or `\`, which the JVM refuses in backticks: "4.5:1" is `4_5 to 1` (W2830).
+- Read a shared JSON file in a Robolectric test with `org.json.JSONObject`, which Robolectric's Android provides, so no dependency is needed. Pass the file as a declared input of the module's `Test` tasks (an `@InputFile` `CommandLineArgumentProvider` that sets a system property, as core:designsystem's `stride.tokensFile` and core:network's `stride.fixturesDir` are), never a bare relative path: Gradle would call the test up to date, or take it from the build cache, after the file alone changed (W2830).
+- Give every generated `TextStyle` `LineHeightStyle(Alignment.Center, Trim.None)`, and test that one line is no shorter than its line height; a style whose line height is under its font's own (the titles here) draws one line taller (W2830).
+- Prove "no Material default is left" by reflection over the class's getters (`ColorScheme`'s `Long` ones, `Typography`'s `TextStyle` ones), so a role a later Material adds fails the test (W2830).
+- When a generator in `lib/kanban/mobile/` gains an output that needs more tokens, give the small stylesheets in `test/mix/tasks/mobile/tokens_test.exs` those tokens: the mix task's tests run every renderer (W2830).
 
 **Screenshots**
 - Pass `roborazziOptions = StrideRoborazzi.options` to every `captureRoboImage`; never build `RoborazziOptions(…)` or set a `changeThreshold` in a test. The tolerance is `StrideAndroid.ROBORAZZI_CHANGE_THRESHOLD` (0) in build-logic, at most 1% `lesson:roborazzi-options`

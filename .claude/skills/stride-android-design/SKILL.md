@@ -31,7 +31,11 @@ patterns.
 **Colours and type**
 - Use the theme's colours (`MaterialTheme.colorScheme`, and the Stride colours the token generator adds), never `Color(0x…)`, `Color.Red` or another named colour in a feature `lesson:hard-coded-colour`
 - No dynamic colour: never `dynamicLightColorScheme` or `dynamicDarkColorScheme` (design §13) `lesson:dynamic-colour`
-- Until `mix mobile.tokens` writes the Compose colour scheme and type, `StrideTheme` uses Material's defaults with Geist; the next screen task adds that generator, as `references/design.md` describes, and no colour is written by hand in the meantime; W2828 built Update required on the defaults and left the generator for its own task, since the task had already outgrown its size.
+- `StrideTheme` takes its colour scheme and type from `DesignTokens.kt`, which `mix mobile.tokens` generates (W2830). Read a token Material has no role for (a status, a label, a priority, `ink3`) as `StrideTheme.colors.stDone`, a design text style Material's slots lack (`code`, `label`) as `StrideTextStyles.label`, and an `--r-*` corner radius as `StrideRadius` (a notice and a code block `lg`, a quote `md`); a card, sheet, chip or field takes `MaterialTheme.shapes`, whose defaults are the Android design's radii. Show a style in `StrideTextStyles.capitals` in capitals.
+- Material's roles are mapped in `Kanban.Mobile.AndroidRoles`: `primary` is `stride-orange-ink` (text buttons, the focused field, the selected tab), `outline` is `line-input`, `surface` is `bg`, and `surfaceContainerLow` is `surface`, a card's colour. Change a role, or a type slot's weight (a button's text, a navigation label and the top bar's title are medium), there and run the generator, never in Kotlin; `references/design.md` has the table and why.
+- A plain `Card` and a filled `TextField` are Material's `surfaceContainerHighest`, the sunken colour here: give a card `CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)`, and use `OutlinedTextField` for a field (W2830).
+- Give the design's main button `colors = StrideButtonDefaults.mainColors()` (ink with `surface` text; disabled, `surface-sunken` with `ink-3` text, never an opacity), as `UpdateRequiredScreen` does, never its own `ButtonDefaults.buttonColors`. A plain `Button` is the orange accent, which the design keeps for small things (W2830).
+- Add no colour the tokens lack: a diff line or a highlighted span maps onto a status token, and a new token is added in `assets/css/app.css` in both themes, where `DesignTokenTest` holds it to the contrast floors.
 - Use the theme's text styles (`MaterialTheme.typography.bodyMedium`), never a `fontSize = 14.sp` literal in a feature `lesson:font-size-literal`
 - Check every screen in light and dark, in a screenshot test of each.
 
@@ -61,7 +65,7 @@ patterns.
 
 ## References
 
-- [references/design.md](references/design.md): the string and token generators to build, the iOS lessons that apply to Android screens, and the artifact; read before adding the first string or colour, and before building a screen.
+- [references/design.md](references/design.md): the string and token generators, the token each Material role and type slot is, the iOS lessons that apply to Android screens, and the artifact; read before adding a string or a colour, and before building a screen.
 
 ## Keep this skill current
 
