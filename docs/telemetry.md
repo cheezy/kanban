@@ -232,9 +232,13 @@ and keep the actor's `email` and `ip`. The telemetry copy can leave the app,
 so it never carries `email`, `ip` or the export `filters` (which can contain
 an email). Nor does it carry an audit log streaming destination's
 `destination_name` or `url_host`: they are stored in the row but would name
-the destination on a dashboard. These five keys are listed in
+the destination on a dashboard, nor `legal_hold_custodian_removed`'s
+`removed_user_name`, a deleted person's name. These six keys are listed in
 `@telemetry_omitted_keys` in `Kanban.AuditLog` and in `@audit_omitted_keys`
 in `test/kanban/telemetry_test.exs`, and are not declared in the catalog.
+For that one action, `Kanban.AuditLog.Redaction.log_pairs/2` also keeps
+`removed_user_name` and `email` out of the `security_audit` log line, so only
+the stored row has them.
 
 Before anything is emitted, logged or stored, `Kanban.AuditLog.Redaction`
 drops every credential-shaped key: a name containing `password`, `token`,
@@ -1290,6 +1294,14 @@ actions of a hold's lifecycle, declared in
   the matter name or reason. It is written after the rollback: directly with
   no outer transaction, otherwise from a `Kanban.TaskSupervisor` task on its
   own connection, so it survives the caller's rollback too.
+- **A deleted custodian is recorded.** Since W2881 each of the three account
+  deletion paths records `legal_hold_custodian_removed` inside its deleting
+  transaction, before the user row goes: one event per Organization with an
+  active hold that the person belonged to, by membership or as a managed
+  account's managing Organization. It has no `user_id`; `removed_user_id`
+  keeps the id. `removed_user_name` and `email` are stored in the audit row
+  only: both are kept out of telemetry, and out of the `security_audit` log
+  line for this action alone.
 
 ## Emitting an event
 
@@ -1756,6 +1768,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :audit, :legal_hold_release_cancelled]` | event, legacy | `count` | `user_id`, `organization_id`, `hold_id`, `release_request_id` | An org-admin cancelled a legal hold's waiting release request; the hold stays in place. |
 | `[:kanban, :audit, :legal_hold_released]` | event, legacy | `count` | `organization_id`, `hold_id`, `release_request_id`, `scope_type`, `scope_id` | The nightly retention job released a legal hold once its release request's 7 days were up. No actor: Stride applied it. |
 | `[:kanban, :audit, :legal_hold_deletion_refused]` | event, legacy | `count` | `user_id`, `organization_id`, `entity_type`, `entity_id`, `board_id`, `hold_ids` | A delete on a board under an active legal hold was refused. user_id is who tried; entity_type is "task", "comment", "attachment", "label", "column" or "board" and entity_id that row's id; hold_ids are the active holds covering board_id. Recorded after the rollback, so an attempt always leaves a trace. The matter name and reason are never recorded. |
+| `[:kanban, :audit, :legal_hold_custodian_removed]` | event, legacy | `count` | `organization_id`, `removed_user_id` | An account was deleted while an Organization it belonged to, by membership or as its managing Organization, had an active legal hold; one event per such Organization, written inside the deleting transaction before the user row went. removed_user_id is the deleted account; there is no actor. Its name and email are in the audit row only, never in telemetry or the log line. |
 | `[:kanban, :audit, :retention_purge]` | event, legacy | `count` | `organization_counts`, `site_count`, `archived_task_count`, `archived_task_counts`, `saml_count`, `release_signup_count`, `failed_steps`, `audit_stream_skipped` | The daily retention job ran. organization_counts maps each Organization id with a retention period to the audit events removed; site_count (audit events with no Organization) is nil when that purge is not configured; archived_task_count is the archived tasks removed across every Organization's boards and the boards outside one, nil when no board had a retention period or the Organizations' periods could not be read; archived_task_counts lists one organization_id and archived_count for each Organization whose archived tasks were removed; saml_count is the expired SAML requests and assertion IDs removed; release_signup_count is the unconfirmed release-list signups removed; failed_steps names any step that failed; audit_stream_skipped lists the Organization ids whose audit purge was skipped for the day because a streaming destination's lease could not be taken. |
 | `[:kanban, :audit, :user_deleted]` | event, legacy | `count` | `user_id`, `member_user_id` | A site admin deleted an account. user_id is the site admin, member_user_id the deleted account. |
 | `[:kanban, :audit, :user_delete_refused]` | event, legacy | `count` | `user_id`, `member_user_id`, `reason` | An account deletion was refused. user_id is the acting user, member_user_id the target account, reason why: unauthorized, cannot_delete_self, user_has_boards, last_admin, last_org_admin, owns_shared_board, personal_workspace_has_boards or not_found. |

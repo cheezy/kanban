@@ -25,4 +25,25 @@ defmodule Kanban.AuditLog.RedactionTest do
       assert Redaction.drop?(:approval_public_key, true)
     end
   end
+
+  describe "log_pairs/2" do
+    test "keeps a custodian's name and email off the legal_hold_custodian_removed log line" do
+      pairs = [
+        organization_id: 1,
+        removed_user_id: 2,
+        removed_user_name: "Pat Author",
+        email: "pat@example.com"
+      ]
+
+      assert Redaction.log_pairs(:legal_hold_custodian_removed, pairs) ==
+               [organization_id: 1, removed_user_id: 2]
+    end
+
+    test "keeps every pair on any other action's log line" do
+      pairs = [user_id: 1, email: "pat@example.com", removed_user_name: "Pat"]
+
+      assert Redaction.log_pairs(:login_failed, pairs) == pairs
+      assert Redaction.log_pairs(:account_self_deleted, pairs) == pairs
+    end
+  end
 end

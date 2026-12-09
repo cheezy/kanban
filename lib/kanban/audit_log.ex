@@ -6,13 +6,14 @@ defmodule Kanban.AuditLog do
 
     * a `:telemetry` event `[:kanban, :audit, <action>]`, emitted through
       `Kanban.Telemetry` (measurement `%{count: 1}`, metadata the sanitized
-      fields minus `email`, `ip`, `filters`, `destination_name` and
-      `url_host`) — the monitoring/alerting bus,
+      fields minus `email`, `ip`, `filters`, `destination_name`, `url_host`
+      and `removed_user_name`) — the monitoring/alerting bus,
       and what tests attach to. Telemetry can leave the app, so it never
       carries personal data; the log line and the stored row below keep those
       fields, because they are the compliance record;
     * a structured `Logger.info("security_audit", ...)` line carrying the same
-      fields as Logger metadata (never string-interpolated); and
+      fields as Logger metadata (never string-interpolated), except the pairs
+      `Kanban.AuditLog.Redaction.log_pairs/2` keeps out for one action; and
     * one row in the append-only `audit_events` table
       (`Kanban.AuditLog.AuditEvent`), so events can be queried, exported and
       retained. A database trigger rejects every edit of a stored row (except
@@ -97,8 +98,9 @@ defmodule Kanban.AuditLog do
   @telemetry_prefix [:kanban, :audit]
 
   # Kept in the audit row and log line but never sent to telemetry. `filters`
-  # (exports) can contain an email; a streaming destination's name and host.
-  @telemetry_omitted_keys [:email, :ip, :filters, :destination_name, :url_host]
+  # (exports) can contain an email; a streaming destination's name and host;
+  # a deleted custodian's name (legal_hold_custodian_removed).
+  @telemetry_omitted_keys ~w(email ip filters destination_name url_host removed_user_name)a
 
   # Longest string stored for any one metadata value; longer values are cut.
   @max_value_length 2_000
@@ -134,7 +136,7 @@ defmodule Kanban.AuditLog do
     # it) never reaches the telemetry bus or the log. Straight away otherwise.
     AfterCommit.defer(fn ->
       emit_telemetry(action, clean)
-      Logger.info("security_audit", [audit_event: action] ++ clean)
+      Logger.info("security_audit", [audit_event: action] ++ Redaction.log_pairs(action, clean))
     end)
 
     persist(action, clean)

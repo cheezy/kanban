@@ -44,6 +44,11 @@ defmodule Kanban.Accounts.AccountDeletion do
        tokens);
     4. deletes the personal workspace, then the user row.
 
+  Before step 1, while the memberships, name and email can still be read, it
+  records `legal_hold_custodian_removed` for each Organization with an active
+  hold the user belongs to (`Kanban.LegalHolds.record_custodian_removed/1`),
+  so a rolled-back deletion takes the event with it. A hold never blocks it.
+
   The user row's foreign keys remove their API tokens (board and workspace
   tokens), board memberships, Organization membership and workspace member
   rows, and nilify the attribution columns of tasks, comments and history.
@@ -68,6 +73,7 @@ defmodule Kanban.Accounts.AccountDeletion do
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardTelemetry
   alias Kanban.Boards.BoardUser
+  alias Kanban.LegalHolds
   alias Kanban.Organizations
   alias Kanban.Organizations.MembershipWrites
   alias Kanban.Organizations.Organization
@@ -267,6 +273,7 @@ defmodule Kanban.Accounts.AccountDeletion do
   defp delete_rows(user) do
     board_ids = member_board_ids(user)
 
+    :ok = LegalHolds.record_custodian_removed(user)
     settle_work_in_flight(user)
 
     with {:ok, cleared} <- Workspaces.clear_personal_boards(user),

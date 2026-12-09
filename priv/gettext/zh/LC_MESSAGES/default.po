@@ -18068,3 +18068,9 @@ msgstr "保全中"
 #, elixir-autogen, elixir-format
 msgid "This can't be deleted: deleting is turned off on this board by your Organization."
 msgstr "无法删除：你的组织已在此看板上关闭删除功能。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold custodian account deleted"
+msgstr "已删除法律保全保管人的账户"

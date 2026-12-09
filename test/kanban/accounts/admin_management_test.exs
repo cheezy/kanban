@@ -6,6 +6,7 @@ defmodule Kanban.Accounts.AdminManagementTest do
   import ExUnit.CaptureLog
   import Kanban.BoardsFixtures
   import Kanban.DevicesFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.SCIMFixtures
   import Kanban.TelemetryHelpers
@@ -345,6 +346,35 @@ defmodule Kanban.Accounts.AdminManagementTest do
       _ = disable_directly(stale_acting_admin)
 
       assert {:error, :last_admin} = Accounts.delete_user(target_admin, stale_acting_admin)
+    end
+  end
+
+  describe "delete_user/2 and legal holds (W2881)" do
+    test "delete_user/2 writes legal_hold_custodian_removed before the user row goes" do
+      organization = organization_fixture()
+      legal_hold_fixture(organization, user_fixture())
+      user = user_fixture(%{name: "Ari Member"})
+      organization_member_fixture(organization, user)
+      admin = admin_fixture()
+      observe_custodian_removals()
+
+      assert {:ok, %User{}} = Accounts.delete_user(user, admin)
+
+      # Emitted inside the deleting transaction, while the user row was there.
+      user_id = user.id
+      assert_received {:custodian_removed, ^user_id, true, true}
+      refute Repo.get(User, user.id)
+
+      assert [event] = custodian_removals()
+      assert event.organization_id == organization.id
+      assert event.actor_user_id == nil
+
+      assert event.metadata == %{
+               "organization_id" => organization.id,
+               "removed_user_id" => user.id,
+               "removed_user_name" => "Ari Member",
+               "email" => user.email
+             }
     end
   end
 

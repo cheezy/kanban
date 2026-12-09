@@ -4,11 +4,13 @@ defmodule Kanban.LegalHolds do
   a board, and while it is active nothing on the boards it covers can be
   deleted (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md` §6, §9.4).
 
-  Every public function except `held_board?/1` and `covering_hold_ids/1` takes
-  the scope first and re-reads from the database that its user is an enabled
-  org-admin, through `Kanban.LegalHolds.Access`; anyone else gets
-  `{:error, :unauthorized}` and nothing is written. A scope, workspace, board
-  or hold of another Organization is `:not_found`, as an unknown id is.
+  The reads and writes that act for an org-admin take the scope first and
+  re-read from the database that its user is an enabled org-admin, through
+  `Kanban.LegalHolds.Access`; anyone else gets `{:error, :unauthorized}` and
+  nothing is written. The internal checks (such as `held_board?/1` and
+  `covering_hold_ids/1`) and `record_custodian_removed/1` take no scope. A
+  scope, workspace, board or hold of another Organization is `:not_found`, as
+  an unknown id is.
 
   ## Writes
 
@@ -230,6 +232,14 @@ defmodule Kanban.LegalHolds do
 
   @doc "See `Kanban.LegalHolds.Coverage.covering_hold_ids/1`. Takes no scope."
   defdelegate covering_hold_ids(board_id), to: Coverage
+
+  @doc """
+  See `Kanban.LegalHolds.Custodians.record_removed/1`. Takes no scope: only
+  the account-deletion paths call it, inside their deleting transaction.
+  """
+  defdelegate record_custodian_removed(user),
+    to: Kanban.LegalHolds.Custodians,
+    as: :record_removed
 
   # --- writes ------------------------------------------------------------------
 

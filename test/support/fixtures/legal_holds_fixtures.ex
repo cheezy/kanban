@@ -7,6 +7,9 @@ defmodule Kanban.LegalHoldsFixtures do
   a sandboxed test transaction, which rolls them back: never commit one.
   """
 
+  import Ecto.Query, only: [from: 2]
+
+  alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.LegalHolds.LegalHold
   alias Kanban.LegalHolds.ReleaseRequest
@@ -120,6 +123,45 @@ defmodule Kanban.LegalHoldsFixtures do
     board = Kanban.BoardsFixtures.move_board_to_organization(board, organization)
     hold = legal_hold_fixture(organization, user, scope_type: :board, scope_id: board.id)
     %{board: board, organization: organization, hold: hold}
+  end
+
+  @doc "The recorded `legal_hold_custodian_removed` events, oldest first."
+  def custodian_removals do
+    AuditLog.list_events([action: "legal_hold_custodian_removed"], order: :asc)
+  end
+
+  @doc """
+  Sends the test process `{:custodian_removed, removed_user_id,
+  in_transaction?, user_row_present?}` the moment each of its own
+  `legal_hold_custodian_removed` events is emitted. Account deletion emits
+  it synchronously, so the two flags say whether the event was written inside
+  the deleting transaction and before the user row was deleted. The handler
+  runs in the emitting process, so it reads through the same sandboxed
+  connection and transaction.
+  """
+  def observe_custodian_removals do
+    handler_id = "custodian-removed-observer-#{System.unique_integer([:positive])}"
+
+    :ok =
+      :telemetry.attach(
+        handler_id,
+        [:kanban, :audit, :legal_hold_custodian_removed],
+        &__MODULE__.handle_custodian_removed/4,
+        %{pid: self()}
+      )
+
+    ExUnit.Callbacks.on_exit(fn -> :telemetry.detach(handler_id) end)
+    :ok
+  end
+
+  @doc false
+  def handle_custodian_removed(_event, _measurements, %{removed_user_id: id}, %{pid: pid}) do
+    if self() == pid do
+      present? = from(u in User, where: u.id == ^id) |> Repo.exists?()
+      send(pid, {:custodian_removed, id, Repo.in_transaction?(), present?})
+    end
+
+    :ok
   end
 
   @doc "The recorded `legal_hold_deletion_refused` events, oldest first."

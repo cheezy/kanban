@@ -14,11 +14,18 @@ defmodule Kanban.AuditLog.Redaction do
   signature (`docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md` §9.5), and a
   boolean cannot carry a credential. Under any other value — a key's text,
   say — `approval_key` is dropped like every other credential-shaped key.
+
+  `log_pairs/2` drops a few more pairs from the `security_audit` log line
+  only, for the actions listed in `@log_omitted_keys`: the stored row keeps
+  them. A deleted custodian's name and email stay out of the logs.
   """
 
   @sensitive_substrings ~w(password token secret authorization key otp)
   @id_suffix "_id"
   @boolean_flags ["approval_key"]
+
+  # Per action, the keys kept out of the log line but stored in the row.
+  @log_omitted_keys %{legal_hold_custodian_removed: [:removed_user_name, :email]}
 
   @doc """
   Whether the metadata pair `key` => `value` must be dropped. `key` is an
@@ -33,6 +40,15 @@ defmodule Kanban.AuditLog.Redaction do
     else
       sensitive_name?(name)
     end
+  end
+
+  @doc """
+  The already-sanitized `pairs` to put on `action`'s `security_audit` log
+  line: all of them, except the keys `@log_omitted_keys` names for `action`.
+  """
+  @spec log_pairs(atom(), keyword()) :: keyword()
+  def log_pairs(action, pairs) do
+    Keyword.drop(pairs, Map.get(@log_omitted_keys, action, []))
   end
 
   defp sensitive_name?(name) do

@@ -3,8 +3,10 @@ defmodule Kanban.Accounts.AccountDeletionTest do
 
   import Ecto.Query
   import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.ProgramsFixtures
   import Kanban.TasksFixtures
@@ -18,16 +20,21 @@ defmodule Kanban.Accounts.AccountDeletionTest do
   alias Kanban.Accounts.UserToken
   alias Kanban.ApiTokens
   alias Kanban.ApiTokens.ApiToken
+  alias Kanban.Attachments.TaskAttachment
   alias Kanban.AuditLog
   alias Kanban.Boards
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
   alias Kanban.Columns.Column
+  alias Kanban.LegalHolds
+  alias Kanban.LegalHolds.LegalHold
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Programs.Program
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskComment
+  alias Kanban.Tasks.TaskHistory
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Invitation
   alias Kanban.Workspaces.Workspace
@@ -694,6 +701,167 @@ defmodule Kanban.Accounts.AccountDeletionTest do
       assert AccountDeletion.disabled_managed?(user)
       assert {:error, :not_found} = AccountDeletion.delete_disabled_managed_account(user)
       assert Repo.get(User, user.id)
+    end
+  end
+
+  describe "legal_hold_custodian_removed (W2881)" do
+    # Fails the deletion after the custodian event: the user's programs are
+    # deleted later in the same transaction. Created inside the sandboxed test
+    # transaction, so the function and trigger roll back with it.
+    defp refuse_program_delete(program) do
+      name = "kanban_test_refuse_program_delete_#{System.unique_integer([:positive])}"
+
+      Repo.query!("""
+      CREATE FUNCTION #{name}() RETURNS trigger AS $$
+      BEGIN
+        RAISE EXCEPTION 'program delete refused by test';
+      END;
+      $$ LANGUAGE plpgsql
+      """)
+
+      Repo.query!("""
+      CREATE TRIGGER #{name} BEFORE DELETE ON programs
+      FOR EACH ROW WHEN (OLD.id = #{program.id})
+      EXECUTE FUNCTION #{name}()
+      """)
+    end
+
+    defp held_organization do
+      organization = organization_fixture()
+      legal_hold_fixture(organization, user_fixture())
+      organization
+    end
+
+    test "delete_own_account/3 on a held board's author keeps their content and writes legal_hold_custodian_removed" do
+      owner = user_fixture()
+      author = user_fixture(%{name: "Pat Author"})
+      board = board_fixture(owner)
+      add_member(board, author)
+      column = column_fixture(board)
+      task = task_fixture(column, %{created_by_id: author.id})
+
+      comment =
+        Repo.insert!(%TaskComment{
+          task_id: task.id,
+          content: "Authored",
+          author_user_id: author.id
+        })
+
+      history =
+        Repo.insert!(%TaskHistory{
+          task_id: task.id,
+          type: :assignment,
+          from_user_id: author.id,
+          to_user_id: author.id
+        })
+
+      attachment = attachment_fixture(task, uploaded_by: author)
+      %{organization: organization} = held_board_fixture(board, owner)
+      organization_member_fixture(organization, author)
+      observe_custodian_removals()
+
+      assert {:ok, %{user: %User{}}} = delete(author)
+
+      author_id = author.id
+      assert_received {:custodian_removed, ^author_id, true, true}
+      refute Repo.get(User, author.id)
+
+      assert %Task{created_by_id: nil} = Repo.get(Task, task.id)
+      assert %TaskComment{author_user_id: nil} = Repo.get(TaskComment, comment.id)
+      assert %TaskHistory{from_user_id: nil, to_user_id: nil} = Repo.get(TaskHistory, history.id)
+      assert %TaskAttachment{uploaded_by_id: nil} = Repo.get(TaskAttachment, attachment.id)
+
+      assert [event] = custodian_removals()
+      assert event.organization_id == organization.id
+      assert event.actor_user_id == nil
+
+      assert event.metadata == %{
+               "organization_id" => organization.id,
+               "removed_user_id" => author.id,
+               "removed_user_name" => "Pat Author",
+               "email" => author.email
+             }
+    end
+
+    test "delete_disabled_managed_account/1 writes legal_hold_custodian_removed inside its transaction" do
+      organization = held_organization()
+
+      # SCIM deprovisioning already ended the membership: only the managing
+      # Organization links the account to the hold.
+      user =
+        user_fixture(%{name: "Sam Managed"})
+        |> User.managed_by_changeset(organization.id)
+        |> Repo.update!()
+        |> disable_directly()
+
+      refute from(m in OrganizationMember, where: m.user_id == ^user.id) |> Repo.exists?()
+      observe_custodian_removals()
+
+      assert {:ok, %User{}} = AccountDeletion.delete_disabled_managed_account(user)
+
+      user_id = user.id
+      assert_received {:custodian_removed, ^user_id, true, true}
+      refute Repo.get(User, user.id)
+
+      assert [event] = custodian_removals()
+      assert event.organization_id == organization.id
+
+      assert event.metadata == %{
+               "organization_id" => organization.id,
+               "removed_user_id" => user.id,
+               "removed_user_name" => "Sam Managed",
+               "email" => user.email
+             }
+    end
+
+    test "a deletion that rolls back writes no legal_hold_custodian_removed event" do
+      organization = held_organization()
+      user = user_fixture()
+      organization_member_fixture(organization, user)
+      refuse_program_delete(program_fixture(user))
+      observe_custodian_removals()
+
+      assert_raise Postgrex.Error, ~r/program delete refused by test/, fn -> delete(user) end
+
+      # It was written inside the deleting transaction, and went with it.
+      user_id = user.id
+      assert_received {:custodian_removed, ^user_id, true, true}
+      assert custodian_removals() == []
+      assert Repo.get(User, user.id)
+
+      # A blocked deletion is refused before the event is written.
+      add_member(board_fixture(user), user_fixture())
+
+      assert {:error, {:blocked, [{:shared_board, _board}]}} = delete(user)
+      refute_received {:custodian_removed, _id, _in_transaction, _present}
+      assert custodian_removals() == []
+    end
+
+    test "an org-admin who placed, requested and cancelled a release of a hold can delete their account" do
+      organization = organization_fixture()
+      org_admin = user_fixture()
+      organization_member_fixture(organization, org_admin, :org_admin)
+      scope = Scope.for_user(org_admin)
+
+      {:ok, hold} =
+        LegalHolds.place_hold(scope, %{
+          matter_name: "Acme v. Initech",
+          reason: "Keep every record.",
+          scope_type: :organization,
+          scope_id: organization.id
+        })
+
+      {:ok, _request} = LegalHolds.request_release(scope, hold.id, %{note: "Settled."})
+      {:ok, _cancelled} = LegalHolds.cancel_release(scope, hold.id)
+
+      assert {:ok, %{user: %User{}}} = delete(org_admin)
+
+      refute Repo.get(User, org_admin.id)
+      assert %LegalHold{placed_by_id: nil, released_at: nil} = Repo.get(LegalHold, hold.id)
+
+      assert [event] = custodian_removals()
+      assert event.organization_id == organization.id
+      assert event.metadata["removed_user_id"] == org_admin.id
     end
   end
 end

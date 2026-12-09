@@ -15,7 +15,7 @@ defmodule Kanban.TelemetryTest do
   @real [:kanban, :task, :changed_files_missing]
 
   # Kanban.AuditLog never sends these to telemetry; the stored row keeps them.
-  @audit_omitted_keys [:email, :ip, :filters, :destination_name, :url_host]
+  @audit_omitted_keys [:email, :ip, :filters, :destination_name, :url_host, :removed_user_name]
 
   # Test-only entries, passed with the :catalog option so the real catalog
   # carries no fake events. @leaked deliberately declares forbidden keys.
