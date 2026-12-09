@@ -17,18 +17,20 @@ plans are enforced, only a workspace that belongs to an Organization can start
 an import. In an Organization workspace only the Organization's enabled
 org-admins run imports; members ask an org-admin ([§19](#19-permissions-and-plans)).
 
-Every epic comes across one of two ways, chosen epic by epic. A **direct
-import** copies the issues into Stride tasks field by field. A **rewrite**
-hands the epic's not-started issues to an agent, which writes new Stride tasks
-that cover everything in them. A coverage check shows that every issue and
-every requirement in it is cited by a task and flags thin citations, and a
-person ticks each issue as reviewed before signing the result off. The check
-proves citation, not delivery; the person signing is the one who judges
-delivery. Jira issues are often thin, out of date
-or written for people who already know the context, so Stride recommends the
-rewrite for all work that has not started. Work that has started, and work
-that is done, is always imported directly. [§6A](#6a-rewrite-or-import-epic-by-epic)
-describes the choice and the rewrite.
+Each issue comes across one of two ways, decided by its status, not by the
+importer. Work that has started, and work that is done, is **imported
+directly**: copied into Stride tasks field by field, so its people, columns,
+review state and history survive. Work that has not started is always
+**rewritten**: an agent reads an epic's not-started issues as requirements and
+writes new Stride tasks that cover everything in them. A coverage check shows
+that every issue and every requirement in it is cited by a task and flags thin
+citations, and a person ticks each issue as reviewed before signing the result
+off. The check proves citation, not delivery; the person signing is the one who
+judges delivery. Jira issues are often thin, out of date or written for people
+who already know the context, and Jira has nothing for the fields an agent
+works from, so not-started work has no field-by-field path. An epic that
+cannot be rewritten is left in Jira: nothing is written for it.
+[§6A](#6a-rewrite-or-import-epic-by-epic) describes the split and the rewrite.
 
 The agent side of the rewrite is a new plugin, **`stride-import`**, separate
 from the Stride workflow plugin. It ships in a variant for every agent runtime
@@ -91,9 +93,9 @@ nothing else.
   fields.
 - Nothing from Jira is silently thrown away. Data Stride has no field for is
   kept with the task and can be read and downloaded.
-- Work that has not started arrives as tasks an agent can work from. The
-  importer can have an agent rewrite each epic's not-started issues into new,
-  fully specified Stride tasks, and Stride recommends it. A coverage check
+- Work that has not started arrives as tasks an agent can work from. An
+  agent rewrites each epic's not-started issues into new, fully specified
+  Stride tasks; it is the only way not-started work comes across. A coverage check
   shows that every issue and every requirement in it is cited by a task, and
   a person reviews each issue and signs the result off before anything is
   written ([§6A](#6a-rewrite-or-import-epic-by-epic)).
@@ -137,8 +139,9 @@ nothing else.
 | **Mapping** | The full set of rules that turn Jira issues into Stride tasks: statuses, issue types, priorities, people, labels and custom fields |
 | **Destination board** | The Stride board an item is written to |
 | **Import link** | The permanent record joining a Stride task to the Jira issue it came from |
-| **Direct import** | Copying issues into Stride tasks field by field, through the mapping ([§9](#9-standard-field-mapping) to [§11](#11-mapping-additional-fields)) |
-| **Rewrite** | Having an agent write new Stride tasks that cover a set of not-started issues ([§6A](#6a-rewrite-or-import-epic-by-epic)) |
+| **Direct import** | Copying issues into Stride tasks field by field, through the mapping ([§9](#9-standard-field-mapping) to [§11](#11-mapping-additional-fields)). Only started and done issues, and the not-started sub-tasks of started stories, are imported this way; it is not a choice the importer makes ([§6A.3](#6a3-epics-already-in-progress)) |
+| **Rewrite** | Having an agent write new Stride tasks that cover a set of not-started issues ([§6A](#6a-rewrite-or-import-epic-by-epic)). It is the only way not-started work reaches Stride |
+| **Left in Jira** | An epic, or a group of issues with no epic, whose not-started work the importer chose not to rewrite (state `left_in_jira`). Nothing is written for it, and its issues stay in Jira ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
 | **Epic bundle** | The JSON document a rewrite is written from: the epic and the issues being rewritten, as normalised items |
 | **Draft** | The tasks an agent proposes for one epic, with its coverage map. Stored on the run, not on the board, until it is signed off |
 | **Coverage map** | For each task in a draft, the Jira keys, the source ids and the source files it covers |
@@ -187,11 +190,11 @@ the app. Each new module below names the one it follows.
 ```text
  Connect ──► Choose scope ──► Fetch ──► Rewrite or ──► Map ──► Preview ──► Import ──► Rewrite ──► Report
    │             │              │       import           │         │          │          │          │
- site,        projects,      pull     per epic,      statuses,  counts,    write the  per epic:  links to
+ site,        projects,      pull     per epic:      statuses,  counts,    write the  per epic:  links to
  email,       boards,        issues   rewrite        types,     sample     direct     agent      boards,
- token,       epics,         into     recommended    people,    cards,     imports,   drafts,    unmatched
- test it      filters, JQL   staging  for not-       labels,    warnings   one        coverage   people,
-                                      started work   fields                transaction check,    coverage,
+ token,       epics,         into     not-started    people,    cards,     imports,   drafts,    unmatched
+ test it      filters, JQL   staging  work, or       labels,    warnings   one        coverage   people,
+                                      leave in Jira  fields                transaction check,    coverage,
                                                                            per board   sign-off  downloads
                                                                                                     │
                                                                    Re-sync changes ◄────────────────┤
@@ -231,27 +234,30 @@ retry, re-sync and undo runs for a run at a time ([§16.3](#163-pipeline)).
 The credential's expiry is not a run transition. It deletes the credential and
 leaves the run `imported` ([§5.3](#53-where-credentials-live-and-for-how-long)).
 
-Each epic chosen for rewrite has its own state, stored in
+Each epic or no-epic group with not-started work has its own rewrite state, stored in
 `import_rewrites.status`, while the run is `imported`:
 
 ```text
+(Import) → left_in_jira                       (left in Jira on the Rewrite or import page)
 preparing → pending → drafted → signed_off   (the tasks are written at sign-off)
                          │
                          └──► pending         (draft discarded, or sent back with a note)
-pending / drafted → imported_directly         (the importer changes their mind)
+pending / drafted → left_in_jira              (the epic stays in Jira; nothing is written)
 ```
 
 | From | Event | By | To | Notes |
 |---|---|---|---|---|
 | (none) | **Import** writes the board | Stride | `preparing` | The source files are still being copied ([§16.3](#163-pipeline)) |
+| (none) | **Import** writes the board, for an epic marked **Leave in Jira** on the **Rewrite or import** page | Stride | `left_in_jira` | No bundle is built and no file is copied. The reason is the one given on the page |
 | `preparing` | Every file copied or failed | Stride | `pending`, or `drafted` when a draft from before a re-sync rebuild is kept (marked stale) | The bundle is frozen and hashed |
 | `pending`, `drafted` | Re-sync rebuilds the bundle (Phase 3) | Stride | `preparing` | A draft is kept and marked stale |
 | `pending`, `drafted` | `POST …/draft` accepted | The agent, through the API | `drafted` | A new draft replaces the old one |
 | `drafted` | **Send back**, or **Discard draft** | An org-admin | `pending` | |
 | `drafted` | **Sign off** | An org-admin | `signed_off` | Only the draft the signer saw, with nothing uncovered ([§6A.7](#6a7-sign-off)) |
-| `pending`, `drafted` | **Import directly instead** | An org-admin | `imported_directly` | |
+| `pending`, `drafted` | **Rebuild bundle** | An org-admin | `preparing` | Offered when the mapping has changed since the bundle was built. The bundle is built again from the staged items, a draft is kept and marked stale, and the bundle endpoint answers `409 not_ready` until it is frozen again |
+| `pending`, `drafted` | **Leave in Jira**, with a reason, after a confirmation that names the epic's not-started issues | An org-admin | `left_in_jira` | Writes nothing. The epic's not-started issues stay in Jira and are listed in the report with the reason. The started work already on the board stays. In the same transaction the bundle, draft and coverage are cleared, keeping only the keys, and the rewrite's source files are queued for deletion through the blob tombstones, so nothing of the work left in Jira stays in Stride or counts against the quota |
 
-`signed_off` and `imported_directly` are final. All the rewrite API endpoints
+`signed_off` and `left_in_jira` are final. All the rewrite API endpoints
 refuse a rewrite in either state with `409 rewrite_closed`, and the bundle
 endpoint refuses a `preparing` one with `409 not_ready`
 ([§16.6](#166-the-rewrite-api)).
@@ -262,8 +268,8 @@ A run can be finished only when no rewrite is `preparing`, `pending` or
 Fetching and importing are separate steps on purpose. Fetching copies the
 Jira issues into a staging table once, so the importer can change the
 mapping, preview it and fix warnings any number of times without calling Jira
-again. Only **Import**, **Retry this board**, and a rewrite's **Sign off** or
-**Import directly instead** write tasks (and, in Phase 3, re-sync).
+again. Only **Import**, **Retry this board** and a rewrite's **Sign off** write
+tasks (and, in Phase 3, re-sync).
 
 ---
 
@@ -337,9 +343,11 @@ Scope is chosen in three layers: containers, then (optionally) epics inside
 them, then filters. The page shows live counts as each choice changes. Counts
 come from Jira's approximate-count endpoint, not a full fetch.
 
-Choosing **how** each epic comes across, rewritten or imported directly, is a
-separate step after the fetch ([§6A](#6a-rewrite-or-import-epic-by-epic)),
-because the recommendation needs the issues' statuses and text.
+How each issue comes across follows from its status after the fetch
+([§6A](#6a-rewrite-or-import-epic-by-epic)): started and done work is imported
+directly, and not-started work is rewritten. The only choice left after the
+fetch is whether to leave an epic's not-started work out, because that needs
+the issues' statuses and text.
 
 ### 6.1 Containers, epics and filters
 
@@ -400,8 +408,9 @@ state and history. For work that has not started it carries Jira's problems
 across as well. Issues are often a title and a sentence, out of date,
 duplicated across epics, or split in ways that suited a sprint plan rather than
 the work. And Jira has nothing for the fields an agent works from
-([§9.3](#93-stride-fields-jira-does-not-fill)), so every directly imported task
-needs enriching before an agent can take it.
+([§9.3](#93-stride-fields-jira-does-not-fill)), so a not-started task copied
+field by field would need enriching before an agent could take it. That is why
+not-started work is never imported directly: it is rewritten, or left in Jira.
 
 A rewrite treats the not-started issues of an epic as requirements, not as
 tasks. An agent reads all of them, with their comments and links, and writes
@@ -418,18 +427,21 @@ Nothing is written to the board before that.
 
 After the fetch, the **Rewrite or import** page lists every epic in scope, plus
 one row per project for **Issues with no epic**. Each row shows the counts of
-not-started, in-progress and done issues, the recommended path, the signals
-behind it, and a choice the importer can change.
+not-started, in-progress and done issues, and what will happen to them. The
+path follows from the statuses; the importer does not choose it.
 
-| What the epic holds | Paths offered | Recommended |
+| What the epic holds | What happens | What the importer can change |
 |---|---|---|
-| Only not-started issues | **Rewrite** or **Import directly** | **Rewrite** |
-| Started or done issues, and not-started issues ([§6A.3](#6a3-epics-already-in-progress)) | **Import started work, rewrite the rest** or **Import directly** | **Import started work, rewrite the rest** |
-| Only started or done issues | **Import directly** | **Import directly**: there is nothing to rewrite |
+| Only not-started issues | **Rewrite** | **Leave in Jira** |
+| Started or done issues, and not-started issues ([§6A.3](#6a3-epics-already-in-progress)) | **Import started work, rewrite the rest** | **Leave in Jira**: only the not-started work stays in Jira; the started and done work is still imported |
+| Only started or done issues | **Import**: there is nothing to rewrite | Nothing on this page. Unticking the epic on the scope page leaves it out ([§6.1](#61-containers-epics-and-filters)) |
 
-**Stride recommends the rewrite for every epic with not-started work.** The
-row also shows the signals that make the case for that epic, so the importer
-can see where a rewrite matters most:
+**There is no direct import of not-started work.** Not every importer will
+expect that, so the page says it in one sentence above the list, with the
+reason: a field-by-field copy of a not-started issue arrives with the
+agent-facing fields empty, whatever its quality. The row also shows the
+signals that tell the importer where the rewrite matters most, and so which
+epics are worth their review time first:
 
 - issues with no description, or a description under 100 characters,
 - issues with nothing that reads as acceptance criteria (no checklist, no
@@ -438,16 +450,19 @@ can see where a rewrite matters most:
 - issues with no estimate,
 - titles that are near-duplicates of an issue in another epic.
 
-The signals inform the choice. They never change the recommendation to
-**Import directly** for an epic with not-started work: the agent-facing
-fields are empty on a direct import whatever the issue's quality. The page has
-**Rewrite all recommended** and **Import all directly** at the top.
+The signals also help an importer decide what to leave out: an epic whose
+issues have not been touched in years may be better left in Jira than
+rewritten.
 
-**The rewrite is always offered and always recommended.** It is preselected on
-every epic with not-started work, in every import. No Organization,
-workspace, plan or config setting turns it off, hides this page, or changes the
-recommendation. A team that wants a direct import chooses it here, epic by
-epic or with **Import all directly**, and the run report records that choice.
+**Leaving work in Jira is the only alternative to the rewrite.** **Leave in
+Jira** needs a reason, writes nothing for the epic's not-started issues, and
+lists them in the run report, with the reason, under **Left in Jira**. It can
+be chosen here, before the import, or on a pending or drafted rewrite
+afterwards ([§4](#4-the-import-at-a-glance)). An epic left in Jira before the
+import can be put back until **Import** is pressed; after that,
+`left_in_jira` is final and the work comes across only through a new run. No
+Organization, workspace, plan or config setting turns the rewrite off or adds a
+field-by-field path for not-started work.
 
 The page also offers **Rewrite without files**, which sends the agent the
 issues' text and file names but not the files themselves
@@ -484,8 +499,9 @@ Context-only issues are not part of the coverage check.
 Not-started issues with no epic are grouped into one rewrite per project
 (or, if the importer chooses, per component). Each becomes a goal named
 *<Project>: work with no epic*, editable on the sign-off page. The importer can
-also import them directly instead, as top-level tasks per [§10.2](#102-hierarchy).
-Each group has a key of its own (`import_rewrites.group_key`: the epic's Jira
+leave a group in Jira like an epic ([§6A.2](#6a2-the-choice-and-the-recommendation)).
+Started and done issues with no epic are still imported directly, as top-level
+tasks per [§10.2](#102-hierarchy). Each group has a key of its own (`import_rewrites.group_key`: the epic's Jira
 id, `noepic:<project>`, or `noepic:<project>/<component>`), so no-epic groups
 are kept unique like epics ([§17](#17-database-changes)).
 
@@ -580,7 +596,7 @@ names.
 
 - When the bundle is built, Stride copies each rewritten issue's attachments
   from Jira into attachment storage, as [§14.3](#143-attachments) does for
-  directly imported tasks, with the same allow-list, magic-byte check, size
+  the started and done tasks, with the same allow-list, magic-byte check, size
   limit. They are held by the rewrite (`import_rewrite_files`),
   not by a task, because the task they belong to does not exist yet. They are
   stored through a new `Kanban.Attachments.store_rewrite_file` function, with
@@ -683,18 +699,27 @@ tick. The person signing can:
 - **Leave out** a task from the draft,
 - **Mark dropped** an uncovered key or source id, with a reason,
 - **Confirm** a file the model never saw, or mark it dropped,
-- **Import directly instead**, which writes the epic's issues as a direct
-  import would, with their source files copied onto the tasks of the issues
-  they came from, and **Import this issue directly** for one issue, such as
-  one held out for credential-shaped text.
+- **Leave in Jira**, with a reason, which writes nothing for the epic and
+  closes the rewrite as `left_in_jira` ([§6A.2](#6a2-the-choice-and-the-recommendation)).
+
+There is no way to write one of the epic's issues field by field from this
+page. An issue the draft cannot cover is dropped with a reason, which leaves it
+in Jira, or fixed and rewritten.
 
 **What sign-off requires.**
 
 - **Nothing uncovered.** Every key, source id and file is covered or marked
   dropped by the person signing. An issue held out of the bundle for
-  credential-shaped text has no route onto the board except being dropped
-  with a reason or imported directly, so it blocks sign-off until one of those
-  is chosen.
+  credential-shaped text blocks sign-off until it is dropped with a reason, or
+  until the text is fixed and **Rebuild bundle** puts the issue into the
+  bundle, after which the next draft must cover it
+  ([§6A.8](#6a8-constraints-and-risks)). The text can be fixed from Phase 2,
+  when the match is in a custom field the mapping can stop importing
+  ([§11](#11-mapping-additional-fields)), and from Phase 3, by removing the
+  secret in Jira and re-syncing. A match in the description or a comment cannot
+  be excluded without losing that text from every issue, so **in Phase 1 the
+  issue's only route is to be dropped with a reason**, which leaves it in Jira
+  and lists it in the report.
 - **Every issue ticked** as reviewed.
 - **Coverage against the current bundle.** Coverage is computed again at
   sign-off, against the bundle as it is then. Because source ids are derived
@@ -739,11 +764,10 @@ stored file to a temp file and stores that under the new key. A file that cannot
 through the blob tombstones. The **Written from** panel still lists every
 source file with its Jira link.
 
-**Import directly instead** needs the issues at full size, and the bundle
-caps each item at 64 KB. It is written from the staged items, which are kept
-while any rewrite of the run is open ([§17](#17-database-changes)), and never
-from a capped bundle item. If the staged items are gone, the issues are
-fetched again from Jira, which needs the stored credential.
+**Rebuild bundle** builds the bundle from the staged items, which are kept
+while any rewrite of the run is open ([§17](#17-database-changes)). If the
+staged items are gone, the issues are fetched again from Jira, which needs the
+stored credential.
 
 Writing at sign-off, rather than when the agent submits, is what keeps a bad
 draft off the board. The API has no delete and no reparenting, so a draft
@@ -754,17 +778,17 @@ run can be sent back or replaced as often as needed.
 
 | Risk | Rule |
 |---|---|
-| **Jira text goes to a model provider** | The rewrite runs in the team's own agent, so whatever provider that agent uses receives the bundle. The **Rewrite or import** page says so. The importer can choose **Rewrite without files**, or import an epic directly |
+| **Jira text goes to a model provider** | The rewrite runs in the team's own agent, so whatever provider that agent uses receives the bundle. The **Rewrite or import** page says so. The importer can choose **Rewrite without files**, or leave an epic in Jira. There is no path for not-started work that keeps its text away from the provider |
 | **Files go to a model provider** | Source files are downloaded by the team's agent and read with its model, like the bundle's text. The **Rewrite or import** page says so, and **Rewrite without files** sends metadata only |
 | **A file tries to steer the agent** | Files are untrusted data from Jira users. The agent reads only manifest-listed files, never runs or unpacks one (archives are not stored at all), and reports text in a file that tries to direct it, as the attachment contract requires |
-| **Restricted issues reach the agent** | Skipped issues and comments are never in the bundle. If the importer opted in to restricted issues, those issues are imported directly unless the importer ticks a second box that names the model-provider exposure |
+| **Restricted issues reach the agent** | Skipped issues and comments are never in the bundle. If the importer opted in to restricted issues, their started and done ones are imported directly. Their not-started ones go into the bundle only if the importer ticks a second box that names the model-provider exposure; without it they are not imported, and the report lists them under **Left in Jira** as *restricted, not sent to the agent* |
 | **Imported text tries to steer the agent** | The bundle is untrusted data, not instructions: the existing agent rule applies, the reviewer flags instructions carried into a task, and the sign-off page shows every agent-facing field in full, with command-shaped text highlighted ([§6A.7](#6a7-sign-off)) |
-| **Imported text carries secrets** | The bundle is built after the same `Kanban.Tasks.CredentialShapes` scan as the preview, with the Atlassian token shapes the import adds ([§20](#20-security-and-privacy)). An issue with a match is held out of the bundle, listed by key as uncovered, and blocks sign-off until it is dropped with a reason or imported directly. After a mapping change that excludes the field, **Rebuild bundle** on the run page builds the bundle again. Drafts are scanned again on receipt |
+| **Imported text carries secrets** | The bundle is built after the same `Kanban.Tasks.CredentialShapes` scan as the preview, with the Atlassian token shapes the import adds ([§20](#20-security-and-privacy)). An issue with a match is held out of the bundle, listed by key as uncovered, and blocks sign-off until it is dropped with a reason or its text is fixed. In Phase 1 dropping is the only route. From Phase 2 a mapping change that stops importing the custom field, and from Phase 3 a re-sync that picks up the secret's removal in Jira, followed by **Rebuild bundle**, puts the issue into the bundle ([§6A.7](#6a7-sign-off)). Drafts are scanned again on receipt |
 | **The drafter reads the repository, and the repository holds `.stride_auth.md`** | Both agents' rules forbid reading `.stride_auth.md`, `.env` and other credential files, and the contract script pins that rule. Tool limits on agents are advisory on some runtimes (Codex CLI documents no tools key for custom agents), so the procedure also checks that no field of the draft contains the token before it submits, and Stride's credential scan on receipt is the last check |
 | **The draft is untrusted input** | It is validated by the task changesets and the dependency checks, capped in size (2 MiB of JSON and 200 tasks), and never written until a person signs it off. A draft submitted against an older bundle hash is refused |
 | **Two runs give different tasks** | The rewrite is not deterministic. The coverage report is what makes a result checkable. The bundle, its hash, the signed-off draft and the report are kept with the run, so a rewrite can be audited later |
 | **Jira changes after the rewrite** (Phase 3) | Re-sync never edits rewritten tasks ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)). A change to a rewritten issue is listed under **Changed after rewrite**, naming the tasks written from it |
-| **The team has no agent, or no repository** | **Import directly** is always available, and a run never waits on a rewrite to import the rest. Without a repository the agent still writes the tasks, with `key_files` left for enrichment |
+| **The team has no agent, or no repository** | Without an agent that runs the import plugin, not-started work cannot be imported: the team imports its started and done work, and leaves the rest in Jira or keeps it pending until an agent is set up. The connection page says this before the first fetch, and the **Rewrite or import** page names the supported runtimes. A run never waits on a rewrite to import the started work. Without a repository the agent still writes the tasks, with `key_files` left for enrichment |
 | **Cost and time** | Each epic costs a model run and a review. The command runs per epic or over all pending ones, and pending rewrites do not block the board: the started work is already on it |
 | **Two levels only** | Goals never contain goals ([§10.2](#102-hierarchy)). An epic's stories and sub-tasks all become tasks under one goal |
 
@@ -955,12 +979,13 @@ Stride's agent-facing fields have no equivalent in Jira: `key_files`,
 `required_capabilities`, `behaviour_test_matrix` and the rest. On a direct
 import they are left empty unless the importer maps a custom field to them
 ([§11](#11-mapping-additional-fields)). A rewrite fills them, which is the
-main reason Stride recommends it for not-started work ([§6A](#6a-rewrite-or-import-epic-by-epic)).
+main reason not-started work is always rewritten ([§6A](#6a-rewrite-or-import-epic-by-epic)).
 
 That is why imported work lands in **Backlog**, not Ready ([§10.3](#103-status-to-column)):
 a task an agent can claim needs this context. After the import the report
-offers **Enrich these tasks** for directly imported tasks that have not
-started. This is a link to the existing task-enrichment flow
+offers **Enrich these tasks** for the not-started sub-tasks imported with
+their started stories ([§6A.3](#6a3-epics-already-in-progress)), the only
+directly imported tasks that have not started. This is a link to the existing task-enrichment flow
 (`stride:task-enricher`), run task by task by a human or an agent before the
 work is promoted to Ready. The import does not run enrichment itself.
 
@@ -1013,7 +1038,7 @@ so every Jira status maps to one of its five columns. The defaults:
 | Jira status | Stride column | Stride `status` | Notes |
 |---|---|---|---|
 | *To Do* category, status named *Backlog* or in the board's backlog | Backlog | `open` | |
-| Any other *To Do* category status (*To Do*, *Selected for Development*, *Open*) | **Backlog** | `open` | Not Ready: see below. Option **Put To Do work in Ready** |
+| Any other *To Do* category status (*To Do*, *Selected for Development*, *Open*) | **Backlog** | `open` | Never Ready: see below. Not-started work is rewritten ([§6A](#6a-rewrite-or-import-epic-by-epic)), so this row applies only to the not-started sub-tasks of started stories |
 | *In Progress* category | Doing | `in_progress` | [§13](#13-work-already-in-progress) |
 | An *In Progress* category status whose name contains the whole word *review*, *QA*, *testing* or *verify* | Review | `in_progress` | Name rule is editable; `needs_review: true`, `review_status: :pending`. The rule never applies to a *To Do* or *Done* status, so *QA Done* stays Done and *Ready for QA* stays in Backlog. The mapping page shows each status's resulting column |
 | *Done* category with a "done" resolution (*Done*, *Fixed*, *Resolved*, or none) | Done | `completed` | `completed_at` falls back when Jira has no resolution date ([§9.1](#91-standard-jira-fields)) |
@@ -1030,6 +1055,13 @@ Ready, any agent connected to the board could claim a task whose description
 was written for a human and that has none of the context in [§9.3](#93-stride-fields-jira-does-not-fill),
 the moment the import finished. Backlog matches how Stride already treats new
 work: a human reviews it and promotes it.
+
+There is no option to put imported work in Ready, and the mapping page does
+not offer Ready as the column for any Jira status. The only To Do work imported
+directly is the not-started sub-tasks of started stories, and those belong to
+the person doing the story ([§6A.3](#6a3-epics-already-in-progress)); in Ready,
+any agent on the board could claim them out from under that person. Rewritten
+tasks land in Backlog at sign-off for the same reason.
 
 Goal columns are not mapped. A goal's column follows its children, by the
 rule in `Kanban.Tasks.GoalTargetColumn`. The import knows every child's
@@ -1262,7 +1294,10 @@ assignee, the lines and paragraphs of each issue the task cites, and
 **Download Jira data** for each one, with Jira email addresses and account ids
 removed as above. So nothing from a rewritten issue is dropped either. It is one
 click away from every task written from it, and an issue the rewrite left out
-is in the coverage report with its reason.
+is in the coverage report with its reason. The not-started issues of an epic
+left in Jira are not kept in Stride at all; the report lists them by key under
+**Left in Jira**, with the reason, so leaving them is never silent
+([§21.3](#213-the-report)).
 
 ---
 
@@ -1294,8 +1329,9 @@ is in the coverage report with its reason.
 
 | Jira state | Column | Task fields | Notes |
 |---|---|---|---|
-| To Do, in an epic being rewritten | No task of its own; covered by the rewrite's tasks, written to Backlog at sign-off | `status: :open` on the rewritten tasks | [§6A](#6a-rewrite-or-import-epic-by-epic). Put To Do work in Ready does not apply to rewritten tasks |
-| To Do, imported directly | Backlog (Ready if the importer opts in) | `status: :open` | |
+| To Do, in an epic being rewritten | No task of its own; covered by the rewrite's tasks, written to Backlog at sign-off | `status: :open` on the rewritten tasks | [§6A](#6a-rewrite-or-import-epic-by-epic) |
+| To Do sub-task of a started story, imported directly with it ([§6A.3](#6a3-epics-already-in-progress)) | Backlog | `status: :open` | The only To Do work imported directly. Never Ready ([§10.3](#103-status-to-column)) |
+| To Do, in an epic left in Jira | No task; the issue stays in Jira | | Listed in the report under **Left in Jira** ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
 | In Progress, assignee matched | Doing | `status: :in_progress`, `assigned_to_id` set, `claimed_at` = its first move into an *In Progress* status (from the changelog), **no** `claim_expires_at` | A claim is an agent's 60-minute lease; a person working on something holds an assignment, not a claim. `claimed_at` without `claim_expires_at` is valid, no claim query sees it, and no expiry job will move it |
 | In Progress, assignee not matched | Doing | `status: :in_progress`, unassigned, `claimed_at` as above | Listed in the report under **In progress with nobody on it**, so someone picks it up |
 | In Progress, unassigned in Jira | Doing | as above | Same report section |
@@ -1322,18 +1358,16 @@ release date to a **delivery target** on the goals instead ([§11.2](#112-what-a
   a **workspace-scoped** token can (API tokens belong to a board or a
   workspace; only org-admins create workspace tokens, and a workspace token
   names the board on each request). Nothing can be claimed during the import anyway, because the
-  board does not exist until its transaction commits and nothing is written to
-  Ready by default.
+  board does not exist until its transaction commits and nothing is ever
+  written to Ready.
 - After the import, an agent can claim only what a human moves into Ready.
   The run report links to the board's Backlog filtered to the imported tasks,
   with a reminder to add the context agents need before moving work to Ready
   ([§9.3](#93-stride-fields-jira-does-not-fill)).
-- If the importer turned on **Put To Do work in Ready**, the preview shows a
-  warning naming the number of tasks agents will be able to claim the moment
-  the import finishes, and saying that their text was written in Jira by
-  anyone who could create or comment on an issue there, so no person will
-  have read it before an agent acts on it. Re-sync never puts work in Ready,
-  whatever this option says ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)).
+- No import, sign-off or re-sync puts work in Ready
+  ([§10.3](#103-status-to-column), [§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)),
+  so no text written in Jira reaches an agent before a person has moved the
+  task.
 
 ### 13.5 Re-sync: when the team keeps working in Jira
 
@@ -1352,8 +1386,12 @@ ready to switch.
    day earlier than `last_fetched_at`. An issue whose `updated` equals the
    import link's `source_updated_at` is skipped.
 2. For each fetched issue:
-   - **New in Jira** → created as in the first import, but always in Backlog,
-     whatever the Ready option.
+   - **New in Jira, started or done**, or a not-started sub-task of a started
+     story → created as in the first import, in Backlog.
+   - **New in Jira, not started, in an epic or no-epic group the run has no
+     rewrite for** → a new `pending` rewrite is created for it, as at import.
+     Not-started work is never created field by field
+     ([§6A](#6a-rewrite-or-import-epic-by-epic)).
    - **Already imported** → compared **field by field**. The import link keeps
      a snapshot of what Stride last wrote from Jira for each field (a hash of
      the title, the description, the column, the priority, the assignee, the
@@ -1396,12 +1434,17 @@ ready to switch.
    - **Rewritten and signed off** → the tasks written from it are never
      touched. The issue is listed under **Changed after rewrite**, with the
      change and the tasks that cover it, so a person decides what to do.
-   - **New in Jira, in an epic chosen for rewrite** → not started: added to
+   - **New in Jira, in an epic being rewritten** → not started: added to
      the rewrite (a signed-off epic gets a new `pending` rewrite holding just
      the new issues; the unique index covers open rewrites only,
      [§17](#17-database-changes)). Started: imported directly under the
      epic's goal. Each task's **Written from** panel links to the rewrite that
      wrote it.
+   - **New or changed in Jira, in an epic left in Jira** → not started: nothing
+     is written, and the issue is added to **Left in Jira**. Started: imported
+     directly, as for any started work, under the epic's goal. An epic left
+     in Jira that has no goal yet (all its work was not started at import)
+     gets one, created by the re-sync from the epic, and the report says so.
 3. Updates the run's counts and report.
 
 **How it writes.** Re-sync writes to boards people are using, so it works in
@@ -1472,7 +1515,8 @@ Signed-off rewrites are on those boards, so undo removes them with
 everything else. Copied attachments go with their tasks: the attachments
 table's delete trigger queues every blob for the cleanup worker, so undo needs
 no file code of its own. Undo is not needed to throw away a rewrite before sign-off:
-**Send back** or **Import directly instead** does that ([§6A.7](#6a7-sign-off)).
+**Send back** or **Leave in Jira** does that ([§6A.7](#6a7-sign-off)).
+A rewrite left in Jira writes nothing, so undo has nothing of it to remove.
 
 ---
 
@@ -1777,7 +1821,7 @@ lib/kanban/imports/
   attachment_link.ex                       Schema: import_attachment_links (§14.3)
   rewrite_file.ex                          Schema: import_rewrite_files (§6A.5)
   attachments.ex                           Which files to copy, and why the rest stay links (§14.3)
-  rewrite/recommend.ex                     Per-epic path and quality signals (§6A.2)
+  rewrite/split.ex                         Per-epic split, quality signals and Leave in Jira (§6A.2)
   rewrite/bundle.ex                        Builds, serialises and hashes the epic bundle (§6A.5)
   rewrite/source_ids.ex                    Content-derived source ids for lines and paragraphs (§6A.5)
   rewrite/draft.ex                         Validates a submitted draft without inserting, dependencies included (§6A.5)
@@ -1931,7 +1975,8 @@ returns epics, and `fetch_page` returns already-normalised items.
 
 The import writes only the directly imported issues, including the started
 work and goals of split epics. In the same transaction it creates one
-`import_rewrites` row per epic chosen for rewrite, in `preparing`. After
+`import_rewrites` row per epic or no-epic group with not-started work: in
+`preparing`, or in `left_in_jira` for one the importer left in Jira. After
 commit, `AttachmentWorker` copies the rewritten issues' files into
 `import_rewrite_files`. Once every file is copied or has failed, the bundle is
 serialised, frozen and hashed, so the hash covers the file list too, and the
@@ -1954,7 +1999,6 @@ file is offered at sign-off instead.
   → source links → goal placement, under the locks already held, with the same
   "no broadcast, no notification" rules as the import and one board reload
   after commit; then `AttachmentWorker` copies the source files onto the tasks.
-  **Import directly instead** takes the same locks in the same order.
 
 **Re-sync** (`ResyncWorker`, Phase 3) fetches into staging with an `updated >=`
 clause, then applies [§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)
@@ -1987,7 +2031,7 @@ A rewrite is written once: sign-off locks the `import_rewrites` row and
 moves it to `signed_off` in the same transaction as the tasks, so a double
 click or a retried request finds it signed off and writes nothing. A
 re-submitted draft replaces the previous one while the rewrite is `drafted`,
-and is refused once the rewrite is `signed_off` or `imported_directly`. Files
+and is refused once the rewrite is `signed_off` or `left_in_jira`. Files
 are idempotent through `import_attachment_links`, unique on
 `(board_id, source_site, external_id, task_id)` and written in the same
 transaction as the attachment: a retried `AttachmentWorker` job, a re-sync or
@@ -2057,7 +2101,7 @@ capped at 2 MiB of JSON and 200 tasks.
 | `404` | (none) | No such rewrite, or the token may not use it | Stops this id |
 | `403` | `plan_required` | The destination is not in an Organization workspace, with plans enforced | Stops this id, with one line saying so |
 | `409` | `not_ready` | The rewrite is `preparing` | Stops this id and says to run it again later |
-| `409` | `rewrite_closed` | The rewrite is `signed_off` or `imported_directly` | Stops this id |
+| `409` | `rewrite_closed` | The rewrite is `signed_off` or `left_in_jira` | Stops this id |
 | `409` | `run_not_imported` | The run is `resyncing`, `importing`, `finished` or `undone` | Stops this id and says why |
 | `409` | `stale_bundle` | The draft names a hash that is not the current bundle's | Fetches again and redrafts, once |
 | `413` | `draft_too_large` | Over the size or task cap | Stops this id |
@@ -2119,9 +2163,9 @@ not in the Stride workflow plugin, for five reasons:
 
 **Every agent runtime Stride supports gets a variant, and all six are part of
 Phase 1** ([§23](#23-phased-delivery)). A team cannot pick its agent around
-the import, and the run page offers the rewrite to every team, so a runtime
-without a variant would leave its teams only the direct import that Stride
-advises against for not-started work.
+the import, and the rewrite is the only way not-started work reaches Stride,
+so a runtime without a variant would leave its teams no way to bring their
+not-started work across at all.
 
 `stride-import` (Claude Code) is the source. The other five are ports of it.
 Four are built the way the ideation and security-review families' ports for
@@ -2461,7 +2505,7 @@ The existing **code** that changes is listed in [§16.1](#161-modules).
 | `status` | string | [§4](#4-the-import-at-a-glance) states, moved only by compare-and-set |
 | `scope` | jsonb | Projects or boards, epics, filters, JQL, closed-work choice, with relative dates frozen to absolute ones at the first fetch |
 | `mapping` | jsonb | `Kanban.Imports.Mapping`, versioned |
-| `options` | jsonb | One-board-or-many, Ready opt-in, the path chosen per epic ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
+| `options` | jsonb | One-board-or-many, **Rewrite without files**, and the epics and groups left in Jira, each with its reason, the user who chose it and when ([§6A.2](#6a2-the-choice-and-the-recommendation)) |
 | `cursor` | jsonb | Fetch resume point (`nextPageToken`) |
 | `progress` | jsonb | `%{phase, done, total}` |
 | `counts` | jsonb | Final counts by category |
@@ -2505,7 +2549,7 @@ or `drafted`; always purged at finish, cancel or failure)
 | `source_updated_at` | utc_datetime | |
 | `fetched_at` | utc_datetime | |
 
-**Retry this board** and **Import directly instead** read these rows, never a
+**Retry this board** and **Rebuild bundle** read these rows, never a
 capped bundle item. If the rows are ever gone, the issues are fetched again
 from Jira, which needs the stored credential.
 
@@ -2529,7 +2573,7 @@ Index: unique `(board_id, source, source_site, external_id)`; index on
 `external_key` for Jira-key search (Phase 2). **Exclude imported history**
 (Phase 2) excludes every task with a row here ([§14.4](#144-history)).
 
-**`import_rewrites`** (permanent, one per epic or no-epic group chosen for rewrite)
+**`import_rewrites`** (permanent, one per epic or no-epic group with not-started work, including those left in Jira)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -2540,7 +2584,8 @@ Index: unique `(board_id, source, source_site, external_id)`; index on
 | `group_key` | string, not null | The epic's Jira id, or `noepic:<project>` / `noepic:<project>/<component>` for a no-epic group ([§6A.4](#6a4-issues-with-no-epic)) |
 | `round` | integer | 1 for the first rewrite of a group, 2 for the one re-sync adds after sign-off, and so on |
 | `epic_external_id`, `epic_external_key` | string | Nil for a no-epic group |
-| `status` | string | `preparing`, `pending`, `drafted`, `signed_off`, `imported_directly` ([§4](#4-the-import-at-a-glance)), moved only by compare-and-set |
+| `status` | string | `preparing`, `pending`, `drafted`, `signed_off`, `left_in_jira` ([§4](#4-the-import-at-a-glance)), moved only by compare-and-set |
+| `left_in_jira_reason` | string | Required with `left_in_jira`; shown in the report |
 | `bundle_json` | text | The bundle's exact bytes: the items being rewritten, the context-only items (each capped at 64 KB) and the held-out keys. Stored as text, not jsonb, because jsonb does not keep the bytes that were hashed |
 | `bundle_sha256` | string | Of `bundle_json`; a draft must name it |
 | `bundle_ready_at` | utc_datetime | When the bundle was frozen and the rewrite left `preparing` |
@@ -2552,7 +2597,8 @@ Index: unique `(board_id, source, source_site, external_id)`; index on
 | `drafted_by_agent` | string | The agent name sent with the draft |
 | `drafted_with` | string | The import plugin variant and version that drafted it ([§16A](#16a-the-agent-side-plugin-stride-import)), so an audit can tell which drafter and reviewer rules applied |
 | `signed_off_by_id` | references `users`, on delete nilify | |
-| `drafted_at`, `signed_off_at` | utc_datetime | |
+| `left_in_jira_by_id` | references `users`, on delete nilify | Who chose **Leave in Jira**, on the page before the import or on the rewrite after it |
+| `drafted_at`, `signed_off_at`, `left_in_jira_at` | utc_datetime | `left_in_jira_at` is when the choice was made, which for a choice on the page is before the row exists, so it is copied from `import_runs.options` |
 | timestamps | | |
 
 Indexes: unique `(run_id, group_key, round)`, and a partial unique index on
@@ -2596,7 +2642,7 @@ as a link has no row here; it is in the import link's unmapped data, or in the
 rewrite's bundle, with its reason.
 
 **`import_rewrite_files`** (deleted once its rewrite's files are copied after
-sign-off, at finish, or with the run)
+sign-off, when the rewrite is left in Jira, at finish, or with the run)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -2663,14 +2709,14 @@ cannot tell an org-admin from a member.
 | Page | What is on it |
 |---|---|
 | **Imports** `/imports` | Runs in this workspace: Jira site, scope summary, status, boards, who ran it, when. **New import**. Every import page is for the Organization's org-admins; a workspace member sees only a note that imports are run by an org-admin, with the org-admins' names. In a workspace outside an Organization, with plans enforced, the LockedFeature prompt for *Import* instead, and the sidebar entry shows the lock |
-| **Connect** `/imports/new` | Site URL (an `*.atlassian.net` address), email, API token, a short "where to create an API token" help with a link to Atlassian's page, **Test connection**, the result. Or pick a connection already saved in this workspace, with the runs that use it |
+| **Connect** `/imports/new` | Site URL (an `*.atlassian.net` address), email, API token, a short "where to create an API token" help with a link to Atlassian's page, **Test connection**, the result. Or pick a connection already saved in this workspace, with the runs that use it. A notice before the first fetch: not-started work comes across only through a rewrite in the team's own agent with the import plugin, the supported runtimes, and that without one only started and done work can be imported ([§6A.8](#6a8-constraints-and-risks)) |
 | **Scope** `/imports/:id/scope` | [§6](#6-choosing-what-to-import): projects or boards with counts, epics with counts, filters, the JQL box, closed-work choice, running total, limit warnings, restricted-issue count and opt-in. **Fetch** |
 | **Fetching** (on `/imports/:id`) | Progress bar by phase (issues, comments, changelog), live; **Cancel** |
-| **Rewrite or import** `/imports/:id/paths` | [§6A.2](#6a2-the-choice-and-the-recommendation): one row per epic and per no-epic group, with not-started / started / done counts, file counts, the quality signals, the recommended path and the choice; **Rewrite all recommended**, **Import all directly**, **Rewrite without files**; the note that rewritten text and files go to the team's agent and its model provider |
+| **Rewrite or import** `/imports/:id/paths` | [§6A.2](#6a2-the-choice-and-the-recommendation): one row per epic and per no-epic group, with not-started / started / done counts, file counts, the quality signals and what will happen to each; **Leave in Jira** with a reason, **Rewrite without files**; the sentence that not-started work is always rewritten, the supported runtimes, and the note that rewritten text and files go to the team's agent and its model provider |
 | **Mapping** `/imports/:id/mapping` | Tabs: *Boards* (one or many, names; every board is AI-optimized), *Status* (each Jira status to one of the five columns, with the column each status ends in), *Issue types and hierarchy*, *Priority*, *Size*, *People* (with the note beside each **Invite** that accepting gives an Organization seat), *Labels*, *Fields* ([§11](#11-mapping-additional-fields)), *Sections*. Every tab shows only values that occur, with counts. **Save as preset** |
 | **Preview** `/imports/:id/preview` | Per destination board: task counts by column and type, goals, comments, labels, people added, attachments to copy and to leave as links (with the reasons and the quota they use), dependency links that will be dropped to break cycles, and the epics and issue counts that will be rewritten; **sample cards** (ten issues chosen to cover each type and status) rendered with the real task card component; warnings grouped by kind with the issues they affect; blocking errors that must be fixed before **Import** is enabled |
 | **Run** `/imports/:id` | During import: progress per board, then file-copy progress, with **Retry failed files**. After: the rewrites, each with its state and destination board, and the command to run them in the importer's agent, for the runtime chosen in a picker remembered per user, with a link to that runtime's import plugin ([§16A.3](#16a3-the-variants)); **Rebuild bundle** after a mapping change; the report ([§21](#21-telemetry-audit-log-and-the-import-report)), **Open board**, **Retry this board**, **Download all Jira data**, **Undo import**, **Delete stored credential**. Phase 3 adds **Re-sync changes**, conflicts, **Changed after rewrite**, **Deleted in Stride** and **Finish migration** |
-| **Rewrite** `/imports/:id/rewrites/:rewrite_id` | [§6A.7](#6a7-sign-off): the draft as task cards with every agent-facing field in full, the coverage report with its warnings and the files the model never saw, the reviewer's findings under *Reported by the agent*, each Jira issue with its text, the tasks citing it and a **Reviewed** tick, each source file with the tasks it goes to, the people assigned in Jira; **Sign off**, **Send back**, **Leave out**, **Mark dropped**, **Confirm**, **Import directly instead**, **Import this issue directly** |
+| **Rewrite** `/imports/:id/rewrites/:rewrite_id` | [§6A.7](#6a7-sign-off): the draft as task cards with every agent-facing field in full, the coverage report with its warnings and the files the model never saw, the reviewer's findings under *Reported by the agent*, each Jira issue with its text, the tasks citing it and a **Reviewed** tick, each source file with the tasks it goes to, the people assigned in Jira; **Sign off**, **Send back**, **Leave out** (a task), **Mark dropped**, **Confirm**, **Leave in Jira** (the epic) |
 | **Task view** | The **Imported from PAY-88** or **Written from PAY-88, PAY-91** line under the title, and the collapsed panel of the same name ([§12](#12-data-that-does-not-map)) |
 
 ---
@@ -2679,11 +2725,11 @@ cannot tell an org-admin from a member.
 
 | Action | Who |
 |---|---|
-| Create or delete a connection, start an import, choose paths, re-sync, retry a board, undo or finish, in an Organization workspace | The Organization's **enabled org-admins** (`Kanban.Workspaces.Policy.can_manage_workspace?/2`). Members ask an org-admin |
+| Create or delete a connection, start an import, leave epics in Jira, re-sync, retry a board, undo or finish, in an Organization workspace | The Organization's **enabled org-admins** (`Kanban.Workspaces.Policy.can_manage_workspace?/2`). Members ask an org-admin |
 | The same, in a personal workspace | Nobody when plans are enforced. While they are not, the workspace's owner, as for every paid feature |
 | See a run, its report, its staged data and **Download all Jira data** | The Organization's enabled org-admins (in a personal workspace, its owner) |
 | Use a stored connection | The Organization's enabled org-admins. Creating it gives no right of its own |
-| Choose rewrite or import, send back, sign off a rewrite, import directly instead | The Organization's enabled org-admins |
+| Leave an epic in Jira, send back, sign off a rewrite | The Organization's enabled org-admins |
 | Fetch a bundle, download its files and submit a draft | An API token for the destination workspace or board whose creator is still an enabled org-admin ([§16.6](#166-the-rewrite-api)) |
 | See the **Imported from** and **Written from** panels on a task, and their unmapped data | Anyone who can see the task, with Jira email addresses and account ids removed ([§12](#12-data-that-does-not-map)) |
 
@@ -2777,13 +2823,13 @@ copied where their own limits allow ([§14.3](#143-attachments)).
 | **Imported files are untrusted** | Every file goes through `Kanban.Attachments`: the type allow-list (no SVG, HTML or archives), the magic-byte check, the size limit, and filename sanitising. They are served only by the attachment routes, with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; sandbox`, `nosniff` and `Content-Disposition: attachment` (`KanbanWeb.AttachmentResponse`). Text files with credential-shaped content are stored, as text is, and listed in the report |
 | **File downloads reach internal hosts** | Files are fetched only from the connection's own Jira site, through `UrlGuard` and the pinned request, with `?redirect=false` and Req's `redirect: false`; the attachment id comes from Jira's own issue data, never from a URL in issue text |
 | **Imported text is untrusted** | Every row goes through its changeset; text is rendered escaped as all task text is; no imported value is ever turned into an atom, a URL the server fetches, or a query fragment. JQL is sent only to the connection's own Jira site |
-| **Agents read imported text** | Imported descriptions reach agents as task data. The existing agent rule (task text is data, not instructions) covers this. Landing in Backlog means a human sees the task before an agent can claim it, but only in Backlog, so the rest is closed off too: the Ready opt-in warns that its text is unread Jira text ([§13.4](#134-agents-on-the-new-board)), re-sync never puts work in Ready and never changes the text of a task outside Backlog without a person accepting it ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)), and sign-off shows every agent-facing field of a rewritten task in full ([§6A.7](#6a7-sign-off)) |
+| **Agents read imported text** | Imported descriptions reach agents as task data. The existing agent rule (task text is data, not instructions) covers this. Landing in Backlog means a human sees the task before an agent can claim it, but only in Backlog, so the rest is closed off too: no import, sign-off or re-sync puts work in Ready ([§13.4](#134-agents-on-the-new-board)), re-sync and never changes the text of a task outside Backlog without a person accepting it ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)), and sign-off shows every agent-facing field of a rewritten task in full ([§6A.7](#6a7-sign-off)) |
 | **Rewritten text leaves Stride** | The bundle goes to the team's own agent and its model provider. The **Rewrite or import** page says so; restricted issues need a second opt-in to be rewritten ([§6A.8](#6a8-constraints-and-risks)) |
-| **A bundle carries a secret** | Issues with credential-shaped text are held out of the bundle, listed as uncovered and block sign-off until dropped or imported directly; drafts are scanned again on receipt |
+| **A bundle carries a secret** | Issues with credential-shaped text are held out of the bundle, listed as uncovered and block sign-off until dropped with a reason or fixed and the bundle rebuilt; drafts are scanned again on receipt |
 | **A draft is hostile or wrong** | Validated by the task changesets and the dependency checks without inserting, capped in size, checked against the current bundle hash, and written only when an org-admin signs off the exact draft they saw. No API call can write a rewrite to a board |
 | **The rewrite API is used by the wrong token** | Only a token for the destination workspace or board, whose creator is still an enabled org-admin, can read a bundle or submit a draft; any other gets a uniform `404`. Every bundle fetch and draft submission is audited with the token's id, and every endpoint is rate-limited per token ([§16.6](#166-the-rewrite-api)) |
 | **Who sees what** | [§19](#19-permissions-and-plans). Unmapped data follows the task's visibility, with Jira email addresses and account ids removed ([§12](#12-data-that-does-not-map)); the run, its report and its staged data are visible only to org-admins, through the run page |
-| **Retention** | Staging purged 14 days after import, but kept while a board has failed or a rewrite is open, and always purged at finish ([§17](#17-database-changes)); the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their tasks; drafts and bundles of rewrites that ended `imported_directly` purged at finish; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones |
+| **Retention** | Staging purged 14 days after import, but kept while a board has failed or a rewrite is open, and always purged at finish ([§17](#17-database-changes)); the report kept with the run; import links kept with their tasks; bundles and source links of signed-off rewrites kept with their tasks; drafts, bundles and source files of a rewrite left in Jira deleted when it is left, keeping only its keys and reason; rewrite source files deleted once copied onto their tasks, and at finish, through the blob tombstones. A rewrite kept `pending` keeps the run's staged items too, and Phase 1 has no Finish, so the run page shows how long the staged data has been kept and offers **Leave in Jira** for each pending rewrite |
 | **Load on Stride and on Jira** | One running fetch per workspace; a second is queued. Only one of import, retry, re-sync and undo runs per run ([§16.3](#163-pipeline)). The adapter keeps to Jira's limits by snoozing on `429` |
 
 ---
@@ -2815,7 +2861,7 @@ is not on that list, so the rewrite decision is carried as `outcome`.
 | `[:kanban, :import, :run_finished]` (Phase 3) | event | `count`, `days_open`, `resyncs` | `source`, `run_id` | `counter: :count`; persisted; `source` |
 | `[:kanban, :import, :run_undone]` | event | `count`, `boards`, `tasks` | `source`, `run_id` | `counter: :count`; persisted; `source` |
 | `[:kanban, :import, :rewrite_drafted]` | event | `count`, `tasks`, `issues`, `uncovered`, `warnings`, `attempt` | `source`, `run_id`, `rewrite_id`, `outcome` (`accepted`, `refused`) | `counter: :count`; persisted; `outcome` |
-| `[:kanban, :import, :rewrite_decided]` | event | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` (`signed_off`, `sent_back`, `imported_directly`) | `counter: :count`; persisted; `outcome` |
+| `[:kanban, :import, :rewrite_decided]` | event | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` (`signed_off`, `sent_back`, `left_in_jira`) | `counter: :count`; persisted; `outcome` |
 
 The decision events are persisted because they are rare and need a signed-in
 org-admin or a valid token; the spans are not. No site URL, account, issue
@@ -2845,15 +2891,18 @@ acted, or no user for the automatic credential expiry.
 | `import_run_undone` | `user_id`, `run_id`, `board_count`, `task_count` | **Undo import** |
 | `import_bundle_fetched` | `user_id`, `run_id`, `rewrite_id`, `token_id` | A bundle is served |
 | `import_draft_submitted` | `user_id`, `run_id`, `rewrite_id`, `token_id`, `task_count` | A draft is accepted |
-| `import_rewrite_signed_off`, `import_rewrite_sent_back`, `import_rewrite_imported_directly` | `user_id`, `run_id`, `rewrite_id`, `dropped_count`, `dropped_issues` | The person's decision on a rewrite |
+| `import_rewrite_signed_off`, `import_rewrite_sent_back`, `import_rewrite_left_in_jira` | `user_id`, `run_id`, `rewrite_id`, `dropped_count`, `dropped_issues` (and `left_in_jira_reason` for `import_rewrite_left_in_jira`) | The person's decision on a rewrite. An epic left in Jira on the **Rewrite or import** page writes its `import_rewrite_left_in_jira` row when **Import** creates the rewrite, with the user who chose it |
 | `import_action_refused` | `user_id`, `run_id`, `reason` | An import action refused because the person is not, or is no longer, an org-admin |
 
 **Jira keys never reach telemetry.** `AuditLog.event/2` also emits every event
 as `[:kanban, :audit, action]` with its declared keys. So the Jira keys of the
-issues marked dropped go in `dropped_issues`, which is added to
-`@telemetry_omitted_keys` in `Kanban.AuditLog` (beside `email`, `ip` and
-`filters`) and to `@audit_omitted_keys` in the telemetry test, so it is kept in
-the stored row and the log line only. The name must not contain `key`:
+issues marked dropped go in `dropped_issues`, and the org-admin's free-text
+reason for leaving an epic in Jira (which often names keys, titles or people)
+goes in `left_in_jira_reason`. Both are added to `@telemetry_omitted_keys` in
+`Kanban.AuditLog` (beside the keys already there) and to `@audit_omitted_keys`
+in the telemetry test, so they are kept in the stored row and the log line
+only. The key is not called `reason`, because other import actions use
+`reason` for a fixed label that telemetry may carry. The name must not contain `key`:
 `AuditLog` drops any metadata key whose name contains `key` (or `token`,
 `secret`, `password`, `authorization`, `otp`), unless it ends in `_id`, from
 the stored row as well. Stored values are cut at 2,000 characters, so the list
@@ -2874,6 +2923,7 @@ Kept as `import_runs.report` and downloadable as JSON and CSV:
 
 - **Created:** boards, goals, tasks by type and column, comments, labels, history entries, people added to boards.
 - **Rewritten:** per epic, its state, the issues it covers, the tasks written, the keys, source ids and files dropped with their reasons, the files the model never saw, and the warnings the person signed off past. An epic that is not yet signed off is listed as *pending*.
+- **Left in Jira:** per epic or no-epic group left in Jira, its not-started issues by key, the reason, who chose it and when; and restricted not-started issues not sent to the agent ([§6A.8](#6a8-constraints-and-risks)). None of them has a task in Stride.
 - **Attachments:** files copied, bytes used against the quota, and every file left as a link to Jira with its reason (*plan*, *type not stored*, *type mismatch*, *empty*, *bad name*, *too large*, *too many files*, *quota*, *restricted*, *failed*), by Jira key.
 - **Repaired:** shortened label names and comments; labels merged by case or after shortening; `completed_at` taken from a fallback; mapped values a changeset refused, kept as unmapped data; unknown document nodes and unmatched media nodes.
 - **People:** matched (by email or by hand), invited, invitations still queued behind the hourly limit, left unassigned, **not added** because the membership check failed at write time.
@@ -2897,15 +2947,15 @@ Kept as `import_runs.report` and downloadable as JSON and CSV:
 | Writer | One transaction per board; a bad row rolls back that board only; identifiers sequential; dependencies and duplicates resolved in the second pass; goals written with their own `completed_at` and status, not the import time; history rows with no actor, and priority changes that map to one Stride priority not written; no broadcast, notification, webhook or Oban notification job; board and column telemetry only after commit; every membership through `lock_and_check/3`, and a person removed from the Organization after mapping not added | `Kanban.DataCase`; telemetry attached with `Kanban.TelemetryHelpers.attach_telemetry/2`; `refute_enqueued` for notification and webhook workers |
 | Idempotency | Retried import job, including one whose transaction already committed (no second board); retried fetch page; retried file copy (one attachment per task) | Run the worker twice, assert counts unchanged |
 | Exclusivity | A second re-sync, a retry during the import, and undo during a file copy are refused or wait | DataCase with Oban testing |
-| Re-sync (Phase 3) | New, updated, conflicting, agent-claimed, deleted-in-Jira and deleted-in-Stride issues; a sibling moved in Stride raises no conflict; a label changed in Stride is kept; a key-only check that does not report aged-out issues; a signed-off epic gets a second rewrite; new issues land in Backlog with the Ready option on | DataCase, one test per case |
-| Lock order | Sign-off and **Import directly instead** while a task is created on the same board finish without a deadlock | DataCase, two processes |
+| Re-sync (Phase 3) | New, updated, conflicting, agent-claimed, deleted-in-Jira and deleted-in-Stride issues; a sibling moved in Stride raises no conflict; a label changed in Stride is kept; a key-only check that does not report aged-out issues; a signed-off epic gets a second rewrite; new started issues land in Backlog, and new not-started issues get a `pending` rewrite | DataCase, one test per case |
+| Lock order | Sign-off while a task is created on the same board finishes without a deadlock | DataCase, two processes |
 | Undo | Boards created by the run deleted; nothing else touched; copied attachments' blobs queued for deletion; the confirmation lists Stride-side changes; an org-admin who does not own the board can undo; (Phase 3) an existing board keeps everything the run did not write | DataCase |
 | Attachments | Each rule of [§14.3](#143-attachments): plan gate, allow-list, magic bytes, size, the per-task limit, quota; a body larger than Jira reported; `redirect: false`, a redirect treated as an error, and `UrlGuard` with pinning on every download; uploader from people matching; comment matching by file name; a file referenced only from a restricted comment skipped; a retried job copies nothing twice; a failed file leaves a link | DataCase with `Req.Test` Jira stubs and the local storage adapter in `tmp/test_attachments` |
 | Rewrite files | Copied into `import_rewrite_files` with the same rules and the pending-tombstone steps; counted in `Usage`; a due tombstone for a live source file not deleted by the cleanup worker; the eight-key bundle entries; the file download endpoint's headers, 404s and rate limit; copied onto every task the coverage map names after sign-off; blobs tombstoned after copy, at finish and on undo | DataCase, ConnCase |
-| Rewrite recommendation | Each row of [§6A.2](#6a2-the-choice-and-the-recommendation) and [§6A.3](#6a3-epics-already-in-progress), each quality signal, the rewrite preselected for every epic with not-started work | Unit tests on `Rewrite.Recommend` with hand-built items |
-| Bundle | Rewritten and context-only items, restricted issues left out, credential-shaped issues listed as held out, the 64 KB cap, the stored bytes hashing to the stored hash, `409 not_ready` while `preparing` | Unit tests on `Rewrite.Bundle` |
+| Rewrite split | Each row of [§6A.2](#6a2-the-choice-and-the-recommendation) and [§6A.3](#6a3-epics-already-in-progress), each quality signal, every epic and group with not-started work rewritten unless left in Jira, no field-by-field path for a not-started issue, **Leave in Jira** refused without a reason and refused after sign-off | Unit tests on `Rewrite.Split` with hand-built items |
+| Bundle | Rewritten and context-only items, restricted issues left out, credential-shaped issues listed as held out, the 64 KB cap, the stored bytes hashing to the stored hash, `409 not_ready` while `preparing`, **Rebuild bundle** after a mapping change (back to `preparing`, the draft kept and marked stale), and **Leave in Jira** clearing the bundle, draft and source files | Unit tests on `Rewrite.Bundle` |
 | Source ids | An id unchanged when another line is added before it, changed when its own text changes, repeated text numbered; paragraph ids for description and comment prose | Unit tests on `Rewrite.SourceIds` |
-| Draft and coverage | A valid draft, an invalid task, an out-of-range and a self dependency, a cycle within the draft and one formed with Jira links, an uncovered key, an uncovered id, a dropped key without a reason, a merge and a split, each computed warning, a file cited but never downloaded, a held-out issue uncovered, a stale hash, a draft after sign-off or after **Import directly instead** | Unit tests on `Rewrite.Draft` and `Rewrite.Coverage`; controller tests for each refusal in [§16.6](#166-the-rewrite-api) |
+| Draft and coverage | A valid draft, an invalid task, an out-of-range and a self dependency, a cycle within the draft and one formed with Jira links, an uncovered key, an uncovered id, a dropped key without a reason, a merge and a split, each computed warning, a file cited but never downloaded, a held-out issue uncovered, a stale hash, a draft after sign-off or after **Leave in Jira** | Unit tests on `Rewrite.Draft` and `Rewrite.Coverage`; controller tests for each refusal in [§16.6](#166-the-rewrite-api) |
 | Sign-off writer | One transaction; tasks under a new goal, and under the existing goal of a split epic; dependencies from the draft and from Jira links; source links; no broadcast or notification; a double sign-off writes once; sign-off refused while anything is uncovered or unticked, when the draft changed since the page loaded, and for a stale draft until new ids are covered; a failed transaction leaves the rewrite `drafted` | DataCase, `refute_enqueued` |
 | Rewrite API | Token reach (board, workspace, another board), the token's creator no longer an org-admin, a workspace token with no board header, run state, size cap, rate limits, an audit event per bundle fetch and draft | `KanbanWeb.ConnCase` |
 | People | Email match, case, hidden email, disabled user, user outside the Organization, app accounts; in a personal workspace only the importer matched; Invite sending a workspace invitation, and queuing past the hourly limit | Mirrors the workspace importer's user tests |
@@ -2915,7 +2965,7 @@ Kept as `import_runs.report` and downloadable as JSON and CSV:
 | Plan gate | `:imports` refused in a workspace outside an Organization with plans enforced, allowed with them off; refused on every run-advancing function, LiveView event and rewrite endpoint; `feature_refused` emitted; plans turned on while a personal-workspace run is open keeps Undo and credential deletion; an archived destination workspace refused | DataCase and ConnCase with `:plans_enforced` set per test |
 | LiveViews | Each wizard page, permissions per role, translations rendered | `Phoenix.LiveViewTest`; locale tests with the session set |
 | Dark mode | Every new page and the task panel | `mix dark_mode.scan` and the contrast check (run by `mix precommit`), and a check of every page and form control in both themes, per the [dark-mode contract](../dark-mode-contract.md)'s verification steps |
-| End to end | A real Jira Cloud site made for the purpose, with epics, sub-tasks, custom fields, a security level and restricted comments, imported into the dev app, with one epic rewritten, one split epic and one imported directly | Manual / exploratory, Phase 1 and Phase 2 exit |
+| End to end | A real Jira Cloud site made for the purpose, with epics, sub-tasks, custom fields, a security level and restricted comments, imported into the dev app, with one epic rewritten, one split epic, one epic left in Jira, and one done epic imported | Manual / exploratory, Phase 1 and Phase 2 exit |
 | Rewrite quality | A set of real, messy epics rewritten by the import plugin, checked by hand for missed requirements the coverage report did not flag | Manual, Phase 1 exit; the misses found become reviewer rules |
 | Agent commands | `Kanban.Imports.AgentCommands` has an entry for each of the six variants, and each entry matches the checked-in entry-point fixture | Unit test against the fixture; each variant's `test-all.sh` checks its README against its copy ([§16A.3](#16a3-the-variants)) |
 | Import plugin, offline | In each of the six variants: contract pins, the draft shape check, the download script, and the pinned field rules against their recorded copy ([§16A.7](#16a7-testing-and-release)) | Each variant's `scripts/test-all.sh`, in its own CI |
@@ -2931,7 +2981,7 @@ Each phase ships on its own and is useful on its own.
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **1. Core Jira Cloud import** | Task Attachments (G488–G491) shipped in Stride 3.1.0, so nothing waits on it. Connections (API token, `EncryptedBinary`, `*.atlassian.net` only), runs and their state table, staging with its byte limit, the adapter behaviour, the Jira Cloud adapter with the shared pinned-request helper, document-format conversion, epics and sub-task flattening, default mapping, status/type/priority/complexity/people/label mapping tables, `claimed_at` and the other Jira times, restricted issues and comments, preview, writer with the non-broadcasting board builder in `Kanban.Boards.Creation`, `import_run_boards`, attachment copying, report, **Imported from** panel, undo, the org-admin permission checks, Invite through workspace invitations, `lock_and_check/3` on every membership, the credential-expiry job in `CleanupWorker`, the Atlassian token shapes in `CredentialShapes`, telemetry, audit. **The rewrite** ([§6A](#6a-rewrite-or-import-epic-by-epic)): the **Rewrite or import** page and its recommendation, split epics, bundles (stored as exact bytes, with content-derived source ids for lines and paragraphs) and source files (with `store_rewrite_file`, the cleanup-worker and `Usage` changes), the rewrite API with its refusals, drafts, the coverage report with its computed warnings and the per-issue tick, sign-off, the **Written from** panel, and the new `stride-import` plugin in all six variants: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode and Pi ([§16A](#16a-the-agent-side-plugin-stride-import)). Before `stride-pi-import`: the `stride-pi` task that makes its dispatch registry extensible, released first ([§16A.8](#16a8-pi-the-first-companion-package)). A Phase 1 spike first answers the Jira questions in [Appendix A](#appendix-a-jira-api-reference) | A Jira project of ~2,000 issues with epics, sub-tasks and comments imports with no silent loss; the report accounts for every issue and every file. A 20,000-issue board is measured ([§16.5](#165-long-transactions)). Every not-started epic in it can be rewritten and signed off, and a hand check of the rewritten epics finds no requirement missing that the coverage report did not flag. The fixture epic rewrites and is accepted through every one of the six variants, each released through its runtime's distribution channel ([§16A.7](#16a7-testing-and-release)) |
+| **1. Core Jira Cloud import** | Task Attachments (G488–G491) shipped in Stride 3.1.0, so nothing waits on it. Connections (API token, `EncryptedBinary`, `*.atlassian.net` only), runs and their state table, staging with its byte limit, the adapter behaviour, the Jira Cloud adapter with the shared pinned-request helper, document-format conversion, epics and sub-task flattening, default mapping, status/type/priority/complexity/people/label mapping tables, `claimed_at` and the other Jira times, restricted issues and comments, preview, writer with the non-broadcasting board builder in `Kanban.Boards.Creation`, `import_run_boards`, attachment copying, report, **Imported from** panel, undo, the org-admin permission checks, Invite through workspace invitations, `lock_and_check/3` on every membership, the credential-expiry job in `CleanupWorker`, the Atlassian token shapes in `CredentialShapes`, telemetry, audit. **The rewrite** ([§6A](#6a-rewrite-or-import-epic-by-epic)): the **Rewrite or import** page with its quality signals and **Leave in Jira**, split epics, bundles (stored as exact bytes, with content-derived source ids for lines and paragraphs) and source files (with `store_rewrite_file`, the cleanup-worker and `Usage` changes), the rewrite API with its refusals, drafts, the coverage report with its computed warnings and the per-issue tick, sign-off, the **Written from** panel, and the new `stride-import` plugin in all six variants: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode and Pi ([§16A](#16a-the-agent-side-plugin-stride-import)). Before `stride-pi-import`: the `stride-pi` task that makes its dispatch registry extensible, released first ([§16A.8](#16a8-pi-the-first-companion-package)). A Phase 1 spike first answers the Jira questions in [Appendix A](#appendix-a-jira-api-reference) | A Jira project of ~2,000 issues with epics, sub-tasks and comments imports with no silent loss; the report accounts for every issue and every file. A 20,000-issue board is measured ([§16.5](#165-long-transactions)). Every not-started epic in it can be rewritten and signed off, and a hand check of the rewritten epics finds no requirement missing that the coverage report did not flag. The fixture epic rewrites and is accepted through every one of the six variants, each released through its runtime's distribution channel ([§16A.7](#16a7-testing-and-release)) |
 | **2. Custom fields and polish** | Custom field discovery and mapping ([§11](#11-mapping-additional-fields)), section extraction, mapping presets, Jira-key search, *Exclude imported history* on metrics, which excludes by the task's import link ([§14.4](#144-history)) | A project whose acceptance criteria and team data live in custom fields imports them into Stride fields |
 | **3. Moving while working** | Re-sync with the per-field snapshot and conflicts (including stale drafts, **Changed after rewrite** and **Deleted in Stride**), Finish migration, the optional "moved to Stride" marker, import into an existing board with its own undo ([§13.7](#137-undo)), OAuth 2.0 (3LO) | A team can import, keep working in Jira for two weeks, re-sync, and finish with no lost changes |
 | **4. Jira Data Center** | `jira_dc` adapter, PAT auth, REST v2, wiki markup, self-hosted private-address switch | A Data Center instance imports through the same pipeline |
@@ -2948,7 +2998,7 @@ this design found questions the corrections could not answer alone.
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Where should To Do work land: Backlog or Ready? | **Backlog**, with an opt-in for Ready ([§10.3](#103-status-to-column)). It is the only default that cannot hand an agent a context-free task |
+| 1 | Where should To Do work land: Backlog or Ready? | **Backlog**, always ([§10.3](#103-status-to-column)). It is the only default that cannot hand an agent a context-free task. **Settled on 2026-12-09:** the opt-in for Ready is removed, because the only To Do work still imported directly is the sub-tasks of started stories, which belong to the person doing the story |
 | 2 | Should the import offer custom boards as well as AI-optimized ones? | **No**: AI-optimized boards only ([§7.2](#72-ai-optimized-board-or-custom-board)). The fixed five columns are what agents and the rewrite rely on, and they remove the column-stage guessing a custom layout would need. An explicit stage per column is no longer needed for imports |
 | 3 | Is import available on every plan? | **No: Organization only.** Import, re-sync and mapping presets are the `:imports` plan feature; when plans are enforced only a workspace in an Organization can start an import ([§19](#19-permissions-and-plans)) |
 | 4 | Where does unmapped data live? | **On the import link**, shown in a collapsed panel ([§12](#12-data-that-does-not-map)), not in the description or `technical_details` |
@@ -2958,15 +3008,15 @@ this design found questions the corrections could not answer alone.
 | 8 | Should Stride ever write to Jira? | **Only** the opt-in "moved to Stride" marker at finish, Phase 3 ([§13.6](#136-cutover-and-the-optional-moved-to-stride-marker)) |
 | 9 | How long is closed work imported by default? | **Last 90 days** to Done ([§6.2](#62-completed-and-cancelled-work)) |
 | 10 | Should the roadmap item be renamed now that Linear is out of scope? | **Yes**: *Import from Jira*, so the roadmap does not promise Linear |
-| 11 | Should Stride recommend the rewrite for not-started work, or the direct import? | **The rewrite**, always, for every epic with not-started work, including the not-started part of an epic in progress ([§6A.2](#6a2-the-choice-and-the-recommendation)). There is no setting to turn it off. The direct import stays a per-epic choice on the page and is always used for started and done work |
+| 11 | Should Stride recommend the rewrite for not-started work, or the direct import? | **Settled on 2026-12-09: the rewrite is the only path for not-started work.** Every epic with not-started work is rewritten, including the not-started part of an epic in progress ([§6A.2](#6a2-the-choice-and-the-recommendation)). There is no direct import of not-started work, per epic or per issue, and no setting adds one. The importer's only alternative is **Leave in Jira**. The direct import is used only for started and done work, and for the not-started sub-tasks of started stories ([§6A.3](#6a3-epics-already-in-progress)) |
 | 12 | Where does the rewrite's model run: in the team's agent, or on Stride's servers? | **In the team's agent** ([§6A.5](#6a5-how-a-rewrite-runs)). It has the repository the agent-facing fields need, and Stride never holds a model provider's credentials or decides where Jira text is sent |
 | 13 | Should the rewrite be on every plan? | **No: Organization only**, under the same `:imports` feature as the import ([§19](#19-permissions-and-plans)). The rewrite API endpoints check it too, so a board that has left its Organization cannot be rewritten into |
 | 14 | Should rewritten tasks inherit assignees from Jira? | **No**: written unassigned, with the Jira assignees on the sign-off page to assign by hand ([§6A.7](#6a7-sign-off)). One task often covers issues held by different people |
 | 15 | Should attachments be copied, or only linked? | **Copied** by default, where the board's plan allows it ([§14.3](#143-attachments)), with **Link to Jira only** as the choice. A link needs a Jira login, and stops working when the team leaves Jira |
 | 16 | Should files Stride cannot store (archives, office documents, video) be converted or bundled? | **No**: they stay links, listed by reason. Widening the allow-list is a change to `Kanban.Attachments` ([Which files can be attached](../attachments.md#which-files-can-be-attached)), not to the import |
 | 17 | Should the rewrite's agent side go in the Stride workflow plugin or in a plugin of its own? | **Its own plugin, `stride-import`** ([§16A.1](#16a1-why-a-new-plugin)). A team uses it once; the workflow plugin is paid for by every session; the rewrite reads untrusted Jira input and claims no tasks; and it must work next to the lite plugins too |
-| 18 | Which runtimes get a variant, and when? | **All six** (Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode and Pi), **in Phase 1** ([§16A.3](#16a3-the-variants)). The lite plugins share their runtime's variant. Shipping some runtimes later would leave their teams with only the direct import that Stride advises against |
-| 19 | Who can run an import in an Organization workspace: org-admins only, or org-admins and workspace members? | **Settled on 2026-11-10: enabled org-admins of the Organization only.** They alone create connections and start, re-sync, retry, undo or finish an import, and choose paths and sign off rewrites. Members ask an org-admin. An Organization workspace has no owner role, and an import invites people, adds them to boards and holds a Jira token, which are org-admin decisions. The creator of a run or connection has no right of their own: every right is read from the person's current role at call time ([§19](#19-permissions-and-plans)) |
+| 18 | Which runtimes get a variant, and when? | **All six** (Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode and Pi), **in Phase 1** ([§16A.3](#16a3-the-variants)). The lite plugins share their runtime's variant. Shipping some runtimes later would leave their teams with no way to import not-started work at all. **Settled on 2026-12-09:** a pilot behind a feature flag (`Kanban.FeatureFlags`) may run on the Claude Code variant alone, while the five ports are built; the import is released to customers only once all six variants are released |
+| 19 | Who can run an import in an Organization workspace: org-admins only, or org-admins and workspace members? | **Settled on 2026-11-10: enabled org-admins of the Organization only.** They alone create connections and start, re-sync, retry, undo or finish an import, and leave epics in Jira and sign off rewrites. Members ask an org-admin. An Organization workspace has no owner role, and an import invites people, adds them to boards and holds a Jira token, which are org-admin decisions. The creator of a run or connection has no right of their own: every right is read from the person's current role at call time ([§19](#19-permissions-and-plans)) |
 | 20 | Where does the actor of an imported history row go: the import link's changelog, or a new column on `task_history`? | **Settled on 2026-11-10: the import link's changelog.** History rows are written as Stride writes them today, with no actor, and the Jira actor of each change is kept in the import link's unmapped changelog ([§14.4](#144-history)). No existing table changes ([§17](#17-database-changes)) |
 | 21 | How does Pi load the import plugin's agents: a dispatch extension inside `stride-pi-import`, or an extensible `stride-pi` registry? | **Settled on 2026-11-10: an extensible `stride-pi` registry.** A `stride-pi` task first makes `extensions/subagent-dispatch/agents-registry.ts`, a closed list of five agents today, accept agents registered by other packages, and that `stride-pi` release ships before `stride-pi-import`. Pi has no ideation or security-review family to follow, so `stride-pi-import` is the first Pi companion package ([§16A.8](#16a8-pi-the-first-companion-package)) |
 | 22 | How much of the coverage check to build beyond the id check? | **Settled on 2026-11-10: all three parts.** Stride computes paragraph-level source ids for description prose and comments, so prose can be cited; Stride computes the warnings it can check (prose cited only by key, one task citing many keys, a task sharing no terms with what it cites); and the person signing ticks each Jira issue as reviewed. Reviewer findings and the `independent` flag are shown as the agent's claim and never trusted. The id check proves citation, not delivery. Source ids are content-derived (a hash of the normalised line), and coverage is recomputed against the current bundle at sign-off ([§6A.5](#6a5-how-a-rewrite-runs), [§6A.6](#6a6-the-second-pass-a-coverage-report), [§6A.7](#6a7-sign-off)) |
