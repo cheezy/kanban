@@ -401,16 +401,27 @@ defmodule Kanban.Organizations.ArchivedTaskRetention do
   defp pending(policy),
     do: {policy.pending_archived_task_retention, policy.pending_archived_task_retention_days}
 
-  # Nothing is deleted under a period that applies forever.
-  defp estimate(organization_id, new, at, site_days) do
-    case ArchivedTaskCutoffs.days_kept(new, site_days) do
+  defp estimate(organization_id, new, at, site_days),
+    do: estimate_deletable(new, at, site_days, organization_board_ids(organization_id))
+
+  @doc """
+  About how many archived tasks on `board_ids` a run at `at` would delete
+  under `period`, given the site setting `site_days` (`nil` when unset): those
+  archived more than the period's days before `at`. Nothing is deleted under a
+  period that applies forever, and the 7-day join grace is not counted, so it
+  is an estimate. Legal holds use it for a release's estimate.
+  """
+  @spec estimate_deletable(period(), DateTime.t(), pos_integer() | nil, [pos_integer()]) ::
+          non_neg_integer()
+  def estimate_deletable(period, at, site_days, board_ids) when is_list(board_ids) do
+    case ArchivedTaskCutoffs.days_kept(period, site_days) do
       :infinity ->
         0
 
       days ->
         at
         |> DateTime.add(-days * @seconds_per_day, :second)
-        |> Archives.count_archived_before(organization_board_ids(organization_id))
+        |> Archives.count_archived_before(board_ids)
     end
   end
 

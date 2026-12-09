@@ -14,15 +14,21 @@ defmodule Kanban.Notifications.LegalHoldAlerts do
   The kinds today are the archived task retention changes:
   `:retention_change_scheduled`, `:retention_change_replaced`,
   `:retention_change_cancelled`, and `:retention_change_applied`, which the
-  nightly run sends with no actor when a waiting change takes effect. The
-  legal hold emails add theirs later.
+  nightly run sends with no actor when a waiting change takes effect; and the
+  legal hold steps: `:hold_placed`, `:release_requested`,
+  `:release_cancelled` (queued by `Kanban.LegalHolds`) and `:release_applied`
+  (queued by the nightly release with no actor). Each hold email names its
+  hold by `:hold_id` and, but for `:hold_placed`, its release request by
+  `:release_request_id`.
 
   The job args are ids, periods, dates and counts only: the kind, a `ref`
   shared by the occurrence's jobs, the Organization, recipient and actor ids,
-  when it happened, and the change's periods (`"site"`, `"forever"` or the
-  number of days), its date and its estimated count. They never hold a name,
-  an email address or free text; the worker reads the actor by id when it
-  sends. Nothing here logs an address.
+  when it happened, the change's periods (`"site"`, `"forever"` or the
+  number of days), its date and its estimated count, and the hold and release
+  request ids. They never hold a name, a matter name, a reason, a release
+  note, an email address or free text; the worker reads the actor, the
+  matter name and the note by id when it sends. Nothing here logs an
+  address.
   """
 
   alias Ecto.Changeset
@@ -36,8 +42,14 @@ defmodule Kanban.Notifications.LegalHoldAlerts do
     :retention_change_scheduled,
     :retention_change_replaced,
     :retention_change_cancelled,
-    :retention_change_applied
+    :retention_change_applied,
+    :hold_placed,
+    :release_requested,
+    :release_cancelled,
+    :release_applied
   ]
+
+  @id_keys [:hold_id, :release_request_id]
 
   @period_keys [:from_period, :to_period, :replaced_period]
 
@@ -55,8 +67,9 @@ defmodule Kanban.Notifications.LegalHoldAlerts do
   Enqueues the `kind` email about `organization_id` for every enabled
   org-admin of it. `actor` is the user who acted, or `nil` when Stride did.
   `details` may carry `:from_period`, `:to_period`, `:replaced_period` (each a
-  `t:period/0`), `:effective_at` (a `DateTime`) and `:estimated_count`; any
-  other key is dropped.
+  `t:period/0`), `:effective_at` (a `DateTime`), `:estimated_count`,
+  `:hold_id` and `:release_request_id` (positive integers); any other key is
+  dropped.
 
   Returns `:ok` — also when the Organization has no enabled org-admin — or
   `{:error, changeset}` for the first job it could not insert.
@@ -94,7 +107,7 @@ defmodule Kanban.Notifications.LegalHoldAlerts do
   defp actor_id(%User{id: id}), do: id
   defp actor_id(nil), do: nil
 
-  # An allow-list, so nothing but periods, a date and a count gets through.
+  # An allow-list, so nothing but periods, a date, a count and ids gets through.
   defp email_details(details) do
     periods =
       for key <- @period_keys,
@@ -106,6 +119,15 @@ defmodule Kanban.Notifications.LegalHoldAlerts do
     periods
     |> put_effective_at(details[:effective_at])
     |> put_count(details[:estimated_count])
+    |> put_ids(details)
+  end
+
+  defp put_ids(map, details) do
+    for key <- @id_keys,
+        id = details[key],
+        is_integer(id) and id > 0,
+        into: map,
+        do: {key, id}
   end
 
   defp put_effective_at(map, %DateTime{} = at),

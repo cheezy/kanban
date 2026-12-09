@@ -104,6 +104,37 @@ defmodule Kanban.LegalHolds.Coverage do
     Map.new(holds, fn hold -> {hold.id, count_for(hold, boards)} end)
   end
 
+  @doc """
+  The ids of the boards `hold` (of `organization_id`) covers now and no other
+  active hold of the Organization covers, for a release's estimate: once
+  `hold` is released, only these boards lose their hold.
+  """
+  @spec released_board_ids(pos_integer(), LegalHold.t()) :: [pos_integer()]
+  def released_board_ids(organization_id, %LegalHold{id: hold_id} = hold) do
+    others = from(h in covering_hold_subquery(), where: h.id != ^hold_id)
+
+    from(b in Board,
+      as: :held_board,
+      join: w in Workspace,
+      as: :held_workspace,
+      on: w.id == b.workspace_id,
+      where: w.organization_id == ^organization_id,
+      where: not exists(others),
+      order_by: b.id,
+      select: b.id
+    )
+    |> scoped_to(hold)
+    |> Repo.all()
+  end
+
+  defp scoped_to(query, %LegalHold{scope_type: :organization}), do: query
+
+  defp scoped_to(query, %LegalHold{scope_type: :workspace, scope_id: id}),
+    do: from([held_workspace: w] in query, where: w.id == ^id)
+
+  defp scoped_to(query, %LegalHold{scope_type: :board, scope_id: id}),
+    do: from([held_board: b] in query, where: b.id == ^id)
+
   defp ordered_ids(query), do: from(h in query, order_by: h.id, select: h.id)
 
   defp covering_query(board_id) do

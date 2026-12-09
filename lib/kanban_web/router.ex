@@ -731,6 +731,18 @@ defmodule KanbanWeb.Router do
       # The org-admin security policy page (W2244); OrgLive.Security re-declares
       # the same gate and re-checks the role on every event.
       live "/org/security", OrgLive.Security, :index
+      # The org-admin legal hold list (W2882); OrgLive.LegalHolds re-declares
+      # the same gate and re-checks the role on every event.
+      live "/org/legal-holds", OrgLive.LegalHolds, :index
+      # The Place a hold form (W2882). OrgLive.LegalHoldForm re-declares the
+      # same gate and re-checks the role on every event; /new comes before /:id
+      # so it is never read as an id.
+      live "/org/legal-holds/new", OrgLive.LegalHoldForm, :new
+      # One hold's page (W2882): its details, reason, release requests and
+      # Release / Cancel release. OrgLive.LegalHoldDetail re-declares the same
+      # gate, re-checks the role on every event and loads the hold scoped to
+      # the caller's Organization.
+      live "/org/legal-holds/:id", OrgLive.LegalHoldDetail, :show
       # The org-admin single sign-on page (W2245): verified domains and the
       # OIDC connection. OrgLive.SSO re-declares the same gate and re-checks
       # the role and paid access on every event.

@@ -1,0 +1,221 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:organization}>
+  <div :if={@page} class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <.link
+      id="legal-hold-back"
+      navigate={~p"/org/legal-holds"}
+      class="text-sm underline"
+      style="color: var(--ink-2);"
+    >
+      {gettext("Back to legal holds")}
+    </.link>
+
+    <header style="padding: 12px 0 14px;">
+      <div class="flex flex-wrap items-center gap-2">
+        <h1
+          id="legal-hold-title"
+          style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink); overflow-wrap: anywhere;"
+        >
+          {@page.hold.matter_name}
+        </h1>
+        <span
+          id="legal-hold-state"
+          data-hold-state={if @page.hold.released_at, do: "released", else: "active"}
+          style={[
+            "font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px;",
+            "background: var(--st-#{if @page.hold.released_at, do: "done", else: "blocked"}-soft);",
+            "color: var(--ink); border: 1px solid var(--line);"
+          ]}
+        >
+          {if @page.hold.released_at, do: gettext("Released"), else: gettext("Active")}
+        </span>
+      </div>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+        {scope_label(@page.hold.scope_type, @page.scope_name)}
+      </p>
+    </header>
+
+    <div class="flex flex-col gap-5 max-w-3xl">
+      <.settings_card id="legal-hold-details" title={gettext("Details")}>
+        <dl class="flex flex-col gap-2" style="margin: 0; font-size: 13px;">
+          <div class="flex flex-wrap gap-2">
+            <dt style="color: var(--ink-2);">{gettext("Placed by")}</dt>
+            <dd
+              id="legal-hold-placed-by"
+              style="margin: 0; color: var(--ink); overflow-wrap: anywhere;"
+            >
+              {person(@page.placed_by_email)} · <.local_time value={@page.hold.placed_at} />
+            </dd>
+          </div>
+          <div :if={@page.hold.released_at} class="flex flex-wrap gap-2">
+            <dt style="color: var(--ink-2);">{gettext("Released")}</dt>
+            <dd id="legal-hold-released-at" style="margin: 0; color: var(--ink);">
+              <.local_time value={@page.hold.released_at} />
+            </dd>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <dt style="color: var(--ink-2);">{gettext("Covers")}</dt>
+            <dd id="legal-hold-coverage" style="margin: 0; color: var(--ink);">
+              {counts(@page)}
+            </dd>
+          </div>
+          <div :if={@page.hold.scope_type == :organization} class="flex flex-wrap gap-2">
+            <dt style="color: var(--ink-2);">{gettext("Audit log retention")}</dt>
+            <dd id="legal-hold-audit-pause" style="margin: 0; color: var(--ink);">
+              {if @page.hold.pauses_audit_retention,
+                do: gettext("Paused while the hold is active"),
+                else: gettext("Not paused")}
+            </dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt style="color: var(--ink-2);">{gettext("Reason")}</dt>
+            <dd
+              id="legal-hold-reason"
+              style="margin: 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55;"
+            >
+              {@page.hold.reason}
+            </dd>
+          </div>
+        </dl>
+      </.settings_card>
+
+      <.settings_card
+        :if={is_nil(@page.hold.released_at) and is_nil(@pending)}
+        id="legal-hold-release"
+        title={gettext("Release")}
+      >
+        <p
+          id="legal-hold-estimate"
+          style="margin: 0 0 8px; font-size: 13px; color: var(--ink); line-height: 1.55;"
+        >
+          {estimate_sentence(@estimate.release_at, @estimate.estimated_count)}
+        </p>
+        <p style="margin: 0 0 8px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5;">
+          {gettext(
+            "This is an estimate: tasks archived, boards moved and holds placed or released before then can change it."
+          )}
+        </p>
+        <p
+          id="legal-hold-export-first"
+          style="margin: 0 0 12px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5;"
+        >
+          {gettext(
+            "Export what you need before you release it. A hold covers deletes that start after it is saved, so anything deleted before it was placed is not kept."
+          )}
+        </p>
+        <.form
+          for={@note_form}
+          id="legal-hold-release-form"
+          phx-change="validate_note"
+          phx-submit="request_release"
+          class="flex flex-col gap-3"
+        >
+          <.input
+            field={@note_form[:note]}
+            type="textarea"
+            label={gettext("Note")}
+            maxlength="500"
+            rows="3"
+          />
+          <div>
+            <.button
+              id="legal-hold-request-release"
+              variant="primary"
+              phx-disable-with={gettext("Requesting...")}
+            >
+              {gettext("Release")}
+            </.button>
+          </div>
+        </.form>
+      </.settings_card>
+
+      <.settings_card
+        :if={is_nil(@page.hold.released_at) and @pending}
+        id="legal-hold-pending"
+        title={gettext("Release pending")}
+      >
+        <p style="margin: 0 0 12px; font-size: 13px; color: var(--ink); line-height: 1.55;">
+          {gettext("This hold is released on %{date} unless the release is cancelled first.",
+            date: KanbanWeb.LocalTime.format(@pending.effective_at, :datetime)
+          )}
+        </p>
+        <.button
+          id="legal-hold-cancel-release"
+          type="button"
+          phx-click="cancel_release"
+          data-confirm={gettext("Cancel this release? The hold stays in place.")}
+        >
+          {gettext("Cancel release")}
+        </.button>
+      </.settings_card>
+
+      <.settings_card id="legal-hold-requests" title={gettext("Release requests")} compact>
+        <p
+          :if={@page.release_requests == []}
+          id="legal-hold-requests-empty"
+          style="margin: 0; padding: 10px 0; font-size: 13px; color: var(--ink-2);"
+        >
+          {gettext("No release has been requested.")}
+        </p>
+        <ul id="legal-hold-request-rows" style="list-style: none; margin: 0; padding: 0;">
+          <li
+            :for={request <- @page.release_requests}
+            id={"release-request-#{request.id}"}
+            data-request-state={request_state(request)}
+            class="flex flex-col gap-1"
+            style="padding: 12px 0; border-bottom: 1px solid var(--line);"
+          >
+            <div class="flex flex-wrap items-center gap-2" style="font-size: 12.5px;">
+              <span style="font-weight: 600; color: var(--ink);">
+                {gettext("Request #%{id}", id: request.id)}
+              </span>
+              <span style={[
+                "font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px;",
+                "background: var(--st-#{request_state_token(request_state(request))}-soft);",
+                "color: var(--ink); border: 1px solid var(--line);"
+              ]}>
+                {request_state_label(request_state(request))}
+              </span>
+            </div>
+            <p
+              data-request-note
+              style="margin: 0; font-size: 13px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;"
+            >
+              {request.note}
+            </p>
+            <dl
+              class="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-x-6"
+              style="margin: 0; font-size: 12px;"
+            >
+              <div class="flex gap-2">
+                <dt style="color: var(--ink-3);">{gettext("Asked by")}</dt>
+                <dd style="margin: 0; color: var(--ink); overflow-wrap: anywhere;">
+                  {person(@page.people[request.requested_by_id])} ·
+                  <.local_time value={request.requested_at} style={:short_date} />
+                </dd>
+              </div>
+              <div class="flex gap-2">
+                <dt style="color: var(--ink-3);">{gettext("Release date")}</dt>
+                <dd style="margin: 0; color: var(--ink);">
+                  <.local_time value={request.effective_at} />
+                </dd>
+              </div>
+              <div :if={request.cancelled_at} class="flex gap-2">
+                <dt style="color: var(--ink-3);">{gettext("Cancelled by")}</dt>
+                <dd style="margin: 0; color: var(--ink); overflow-wrap: anywhere;">
+                  {person(@page.people[request.cancelled_by_id])} ·
+                  <.local_time value={request.cancelled_at} style={:short_date} />
+                </dd>
+              </div>
+              <div :if={request.applied_at} class="flex gap-2">
+                <dt style="color: var(--ink-3);">{gettext("Applied")}</dt>
+                <dd style="margin: 0; color: var(--ink);">
+                  <.local_time value={request.applied_at} />
+                </dd>
+              </div>
+            </dl>
+          </li>
+        </ul>
+      </.settings_card>
+    </div>
+  </div>
+</Layouts.app>

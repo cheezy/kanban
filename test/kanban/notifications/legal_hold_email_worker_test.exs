@@ -224,4 +224,189 @@ defmodule Kanban.Notifications.LegalHoldEmailWorkerTest do
     refute log =~ ctx.actor.email
     refute log =~ "no such mailbox"
   end
+
+  describe "legal hold emails" do
+    setup ctx do
+      scope = Kanban.AccountsFixtures.user_scope_fixture(ctx.actor)
+
+      {:ok, hold} =
+        Kanban.LegalHolds.place_hold(scope, %{
+          matter_name: "Acme v. Initech",
+          reason: "Never in an email",
+          scope_type: :organization,
+          scope_id: ctx.organization.id
+        })
+
+      Repo.delete_all(Oban.Job)
+      flush_emails()
+      %{scope: scope, hold: hold}
+    end
+
+    # The args of the jobs queued for the recipient, in the order queued.
+    defp admin_args do
+      [worker: LegalHoldEmailWorker]
+      |> all_enqueued()
+      |> Enum.filter(&(&1.args["user_id"] != nil))
+      |> Enum.sort_by(& &1.id)
+    end
+
+    defp args_for(ctx, kind) do
+      Enum.find(admin_args(), &(&1.args["user_id"] == ctx.admin.id and &1.args["kind"] == kind)).args
+    end
+
+    test "sends the placed, requested, cancelled and released emails with a link to the hold",
+         ctx do
+      {:ok, _request} =
+        Kanban.LegalHolds.request_release(ctx.scope, ctx.hold.id, %{note: "Matter settled"})
+
+      {:ok, _cancelled} = Kanban.LegalHolds.cancel_release(ctx.scope, ctx.hold.id)
+
+      for {kind, subject} <- [
+            {"release_requested", "A legal hold's release was requested"},
+            {"release_cancelled", "A legal hold's release was cancelled"}
+          ] do
+        assert :ok = perform_job(LegalHoldEmailWorker, args_for(ctx, kind))
+
+        assert_email_sent(fn email ->
+          assert email.subject =~ subject
+          assert email.text_body =~ "Acme v. Initech"
+          assert email.text_body =~ "/org/legal-holds/#{ctx.hold.id}"
+          refute email.text_body =~ "Never in an email"
+          true
+        end)
+      end
+
+      placed = %{args_for(ctx, "release_cancelled") | "kind" => "hold_placed"}
+      placed = Map.update!(placed, "details", &Map.delete(&1, "release_request_id"))
+      assert :ok = perform_job(LegalHoldEmailWorker, placed)
+
+      assert_email_sent(fn email ->
+        assert email.subject =~ "A legal hold was placed"
+        assert email.text_body =~ "#{ctx.actor.email} placed a legal hold"
+        assert email.text_body =~ "The Organization"
+      end)
+
+      applied = %{
+        args_for(ctx, "release_cancelled")
+        | "kind" => "release_applied",
+          "actor_id" => nil
+      }
+
+      assert :ok = perform_job(LegalHoldEmailWorker, applied)
+      assert_email_sent(fn email -> assert email.text_body =~ "Stride released a legal hold" end)
+    end
+
+    test "the requested email shows its own request's note after a cancel and a new request",
+         ctx do
+      {:ok, _first} =
+        Kanban.LegalHolds.request_release(ctx.scope, ctx.hold.id, %{note: "First note"})
+
+      first_args = args_for(ctx, "release_requested")
+      {:ok, _cancelled} = Kanban.LegalHolds.cancel_release(ctx.scope, ctx.hold.id)
+      Repo.delete_all(Oban.Job)
+
+      {:ok, _second} =
+        Kanban.LegalHolds.request_release(ctx.scope, ctx.hold.id, %{note: "Second note"})
+
+      second_args = args_for(ctx, "release_requested")
+
+      assert :ok = perform_job(LegalHoldEmailWorker, first_args)
+
+      assert_email_sent(fn email ->
+        assert email.text_body =~ "First note"
+        refute email.text_body =~ "Second note"
+        true
+      end)
+
+      assert :ok = perform_job(LegalHoldEmailWorker, second_args)
+
+      assert_email_sent(fn email ->
+        assert email.text_body =~ "Second note"
+        refute email.text_body =~ "First note"
+        true
+      end)
+    end
+
+    test "skips a recipient who is no longer an enabled org-admin and shows a deleted requester as a deleted account",
+         ctx do
+      requester = user_fixture()
+      organization_member_fixture(ctx.organization, requester, :org_admin)
+      flush_emails()
+
+      {:ok, _request} =
+        requester
+        |> Kanban.AccountsFixtures.user_scope_fixture()
+        |> Kanban.LegalHolds.request_release(ctx.hold.id, %{note: "Matter settled"})
+
+      args = args_for(ctx, "release_requested")
+
+      from(m in OrganizationMember, where: m.user_id == ^ctx.admin.id)
+      |> Repo.update_all(set: [role: :member])
+
+      assert :ok = perform_job(LegalHoldEmailWorker, args)
+      assert_no_email_sent()
+
+      from(m in OrganizationMember, where: m.user_id == ^ctx.admin.id)
+      |> Repo.update_all(set: [role: :org_admin])
+
+      # The requester comes from the request row, not the job's actor id.
+      assert :ok = perform_job(LegalHoldEmailWorker, %{args | "actor_id" => ctx.actor.id})
+
+      assert_email_sent(fn email ->
+        assert email.text_body =~ "#{requester.email} asked to release"
+      end)
+
+      User |> Repo.get!(requester.id) |> Repo.delete!()
+
+      assert :ok = perform_job(LegalHoldEmailWorker, args)
+
+      assert_email_sent(fn email ->
+        assert email.text_body =~ "A deleted account asked to release"
+        refute email.text_body =~ requester.email
+        true
+      end)
+    end
+
+    test "a hold or request from another Organization or that is gone is skipped", ctx do
+      {:ok, _request} =
+        Kanban.LegalHolds.request_release(ctx.scope, ctx.hold.id, %{note: "Matter settled"})
+
+      args = args_for(ctx, "release_requested")
+      other = organization_fixture()
+
+      for bad <- [
+            put_in(args, ["details", "hold_id"], ctx.hold.id + 1_000_000),
+            put_in(args, ["details", "release_request_id"], 0),
+            put_in(
+              args,
+              ["details", "release_request_id"],
+              args["details"]["release_request_id"] + 1_000_000
+            ),
+            %{args | "organization_id" => other.id}
+          ] do
+        assert :ok = perform_job(LegalHoldEmailWorker, bad)
+      end
+
+      assert_no_email_sent()
+    end
+
+    test "renders each hold email in the recipient's locale", ctx do
+      {:ok, _user} = Accounts.update_user_locale(ctx.admin, "de")
+
+      {:ok, _request} =
+        Kanban.LegalHolds.request_release(ctx.scope, ctx.hold.id, %{note: "Matter settled"})
+
+      {:ok, _cancelled} = Kanban.LegalHolds.cancel_release(ctx.scope, ctx.hold.id)
+
+      for kind <- ["release_requested", "release_cancelled"] do
+        assert :ok = perform_job(LegalHoldEmailWorker, args_for(ctx, kind))
+
+        assert_email_sent(fn email ->
+          refute email.subject =~ "A legal hold"
+          assert email.text_body =~ "?locale=de"
+          true
+        end)
+      end
+    end
+  end
 end

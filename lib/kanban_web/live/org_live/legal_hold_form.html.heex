@@ -1,0 +1,186 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:organization}>
+  <div class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <.link
+      id="legal-hold-form-back"
+      navigate={~p"/org/legal-holds"}
+      class="text-sm underline"
+      style="color: var(--ink-2);"
+    >
+      {gettext("Back to legal holds")}
+    </.link>
+
+    <header style="padding: 12px 0 14px;">
+      <h1
+        id="legal-hold-form-title"
+        style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Place a legal hold")}
+      </h1>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+        {gettext(
+          "Keep everything on the boards a matter needs from being deleted until the matter ends. Every org-admin is emailed when a hold is placed."
+        )}
+      </p>
+    </header>
+
+    <div class="flex flex-col gap-5 max-w-3xl">
+      <p
+        :if={@error}
+        id="legal-hold-form-error"
+        role="alert"
+        style={[
+          "margin: 0; font-size: 13px; color: var(--ink); line-height: 1.5;",
+          "background: var(--st-blocked-soft); border: 1px solid var(--line);",
+          "border-radius: 8px; padding: 8px 12px;"
+        ]}
+      >
+        {@error}
+      </p>
+
+      <.form
+        :if={!@confirming}
+        for={@form}
+        id="legal-hold-form"
+        phx-change="validate"
+        phx-submit="review"
+        class="flex flex-col gap-5"
+      >
+        <.settings_card id="legal-hold-form-matter" title={gettext("Matter")}>
+          <.input
+            field={@form[:matter_name]}
+            label={gettext("Matter name")}
+            maxlength="120"
+            autocomplete="off"
+          />
+          <.input
+            field={@form[:reason]}
+            type="textarea"
+            label={gettext("Reason")}
+            maxlength="2000"
+            rows="5"
+          />
+          <p style="margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.5;">
+            {gettext(
+              "Only org-admins see the reason, on the hold's own page. It is stored encrypted."
+            )}
+          </p>
+        </.settings_card>
+
+        <.settings_card id="legal-hold-form-scope" title={gettext("What it covers")}>
+          <.input
+            type="select"
+            id="hold_scope"
+            name="hold[scope]"
+            label={gettext("Hold")}
+            value={@scope_value}
+            options={scope_options(@organization, @options)}
+            errors={Enum.map(@form[:scope_id].errors, &translate_error/1)}
+          />
+          <div :if={@organization_scope?} id="legal-hold-form-pause">
+            <.input
+              type="checkbox"
+              id="hold_pauses_audit_retention"
+              name="hold[pauses_audit_retention]"
+              label={gettext("Pause audit log retention")}
+              checked={pause_on?(@params)}
+            />
+            <p style="margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.5;">
+              {gettext(
+                "While the hold is active, no audit event of this Organization is deleted, however old."
+              )}
+            </p>
+          </div>
+          <p
+            :if={@form[:pauses_audit_retention].errors != []}
+            id="legal-hold-form-pause-error"
+            role="alert"
+            style="margin: 0; font-size: 12.5px; color: var(--ink);"
+          >
+            {gettext("Pause audit log retention is only for a hold on the whole Organization.")}
+          </p>
+        </.settings_card>
+
+        <div class="flex flex-wrap gap-2">
+          <.button
+            id="legal-hold-review"
+            variant="primary"
+            phx-disable-with={gettext("Checking...")}
+          >
+            {gettext("Review")}
+          </.button>
+          <.button id="legal-hold-cancel" navigate={~p"/org/legal-holds"}>
+            {gettext("Cancel")}
+          </.button>
+        </div>
+      </.form>
+
+      <.settings_card
+        :if={@confirming}
+        id="legal-hold-confirm"
+        title={gettext("Place this hold?")}
+      >
+        <dl class="flex flex-col gap-1" style="margin: 0 0 12px; font-size: 13px;">
+          <div class="flex flex-wrap gap-2">
+            <dt style="color: var(--ink-2);">{gettext("Matter")}</dt>
+            <dd
+              id="legal-hold-confirm-matter"
+              style="margin: 0; color: var(--ink); overflow-wrap: anywhere;"
+            >
+              {@params["matter_name"]}
+            </dd>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <dt style="color: var(--ink-2);">{gettext("Covers")}</dt>
+            <dd
+              id="legal-hold-confirm-scope"
+              style="margin: 0; color: var(--ink); overflow-wrap: anywhere;"
+            >
+              {chosen_scope_label(@organization, @options, @scope_value)}
+            </dd>
+          </div>
+        </dl>
+        <p style="margin: 0 0 8px; font-size: 13px; color: var(--ink); line-height: 1.55;">
+          {gettext("While this hold is active:")}
+        </p>
+        <ul
+          id="legal-hold-confirm-stops"
+          style="margin: 0 0 12px; padding-left: 20px; list-style: disc; font-size: 13px; color: var(--ink); line-height: 1.6;"
+        >
+          <li>
+            {gettext(
+              "No task, comment, attachment, column or board it covers can be deleted, and a workspace or account holding them cannot be deleted either."
+            )}
+          </li>
+          <li>{gettext("Retention deletes no archived task on the boards it covers.")}</li>
+          <li>
+            {gettext(
+              "Earlier versions of edited tasks, comments and boards are kept, so changes can be traced."
+            )}
+          </li>
+          <li :if={@organization_scope? and pause_on?(@params)} id="legal-hold-confirm-pause">
+            {gettext("No audit event of this Organization is deleted, however old.")}
+          </li>
+        </ul>
+        <p style="margin: 0 0 12px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5;">
+          {gettext(
+            "A hold covers deletes that start after it is saved. It cannot be edited: to change it, release it and place a new one."
+          )}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <.button
+            id="legal-hold-place"
+            type="button"
+            variant="primary"
+            phx-click="place"
+            phx-disable-with={gettext("Placing...")}
+          >
+            {gettext("Place hold")}
+          </.button>
+          <.button id="legal-hold-edit" type="button" phx-click="edit">
+            {gettext("Back to the form")}
+          </.button>
+        </div>
+      </.settings_card>
+    </div>
+  </div>
+</Layouts.app>

@@ -1,0 +1,93 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:organization}>
+  <div class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <.link
+      id="legal-holds-back"
+      navigate={~p"/org"}
+      class="text-sm underline"
+      style="color: var(--ink-2);"
+    >
+      {gettext("Back to the Organization")}
+    </.link>
+
+    <header style="padding: 12px 0 14px;">
+      <h1
+        id="legal-holds-title"
+        style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Legal holds")}
+      </h1>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+        {gettext(
+          "While a legal hold is active, nothing on the boards it covers can be deleted, by a person or by retention. A hold is only ever released, 7 days after a release is requested."
+        )}
+      </p>
+    </header>
+
+    <div class="flex flex-col gap-5 max-w-3xl">
+      <div class="flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <.button
+            :if={!@at_limit?}
+            id="place-legal-hold"
+            variant="primary"
+            navigate={~p"/org/legal-holds/new"}
+          >
+            {gettext("Place a hold")}
+          </.button>
+          <.button
+            :if={@at_limit?}
+            id="place-legal-hold"
+            type="button"
+            variant="primary"
+            disabled
+            aria-describedby="legal-holds-limit-reason"
+          >
+            {gettext("Place a hold")}
+          </.button>
+          <span
+            :if={@at_limit?}
+            id="legal-holds-limit-reason"
+            style="font-size: 12.5px; color: var(--ink);"
+          >
+            {ngettext(
+              "The Organization has %{count} active legal hold, the most it can have. Release one to place another.",
+              "The Organization has %{count} active legal holds, the most it can have. Release one to place another.",
+              @max_active_holds
+            )}
+          </span>
+        </div>
+      </div>
+
+      <.settings_card id="legal-holds-active" title={gettext("Active holds")} compact>
+        <p
+          :if={@active == [] and @released == []}
+          id="legal-holds-empty"
+          style="margin: 0; padding: 10px 0; font-size: 13px; color: var(--ink-2);"
+        >
+          {gettext("No legal holds yet. Nothing is kept from deletion by a hold.")}
+        </p>
+        <p
+          :if={@active == [] and @released != []}
+          id="legal-holds-no-active"
+          style="margin: 0; padding: 10px 0; font-size: 13px; color: var(--ink-2);"
+        >
+          {gettext("No hold is active.")}
+        </p>
+        <ul id="legal-holds-active-rows" style="list-style: none; margin: 0; padding: 0;">
+          <.hold_row :for={row <- @active} row={row} />
+        </ul>
+      </.settings_card>
+
+      <.settings_card
+        :if={@released != []}
+        id="legal-holds-released"
+        title={gettext("Released holds")}
+        compact
+      >
+        <ul id="legal-holds-released-rows" style="list-style: none; margin: 0; padding: 0;">
+          <.hold_row :for={row <- @released} row={row} />
+        </ul>
+      </.settings_card>
+    </div>
+  </div>
+</Layouts.app>

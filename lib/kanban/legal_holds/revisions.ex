@@ -32,4 +32,35 @@ defmodule Kanban.LegalHolds.Revisions do
     |> select([r], count(r.id))
     |> Repo.one()
   end
+
+  @doc """
+  The number of revisions kept for each of `hold_ids`, in one query:
+  `%{hold_id => count}`, with every id present (`0` when none). Like
+  `count_for_hold/1` it takes no scope.
+
+  ## Examples
+
+      iex> counts_for_holds([1, 2])
+      %{1 => 3, 2 => 0}
+
+  """
+  @spec counts_for_holds([pos_integer()]) :: %{pos_integer() => non_neg_integer()}
+  def counts_for_holds([]), do: %{}
+
+  def counts_for_holds(hold_ids) when is_list(hold_ids) do
+    %{rows: rows} =
+      Repo.query!(
+        """
+        SELECT h.id, count(*)
+        FROM legal_hold_revisions r
+        CROSS JOIN LATERAL unnest(r.hold_ids) AS h(id)
+        WHERE r.hold_ids && $1::bigint[] AND h.id = ANY($1::bigint[])
+        GROUP BY h.id
+        """,
+        [hold_ids]
+      )
+
+    found = Map.new(rows, fn [id, count] -> {id, count} end)
+    Map.new(hold_ids, &{&1, Map.get(found, &1, 0)})
+  end
 end

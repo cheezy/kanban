@@ -116,6 +116,9 @@ config :error_tracker,
 # sends to /api/me/reviews/:task_id/approve (W2754). "changed_files" keeps a
 # task's uploaded diff out of the logged params, so a needs_review: false
 # task's diff, which is never stored, is not logged either (W2985).
+# "matter_name", "reason" and "note" keep a legal hold's matter name, its
+# reason and a release request's note out of logged params and out of the
+# event params ErrorTracker stores when a legal hold page raises (W2882).
 config :phoenix, :filter_parameters, [
   "password",
   "token",
@@ -125,7 +128,10 @@ config :phoenix, :filter_parameters, [
   "approval_public_key",
   "nonce",
   "signature",
-  "changed_files"
+  "changed_files",
+  "matter_name",
+  "reason",
+  "note"
 ]
 
 # ErrorTracker stores raw query strings, params and headers, which

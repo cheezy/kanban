@@ -205,6 +205,7 @@ msgstr "ボードが正常に更新されました"
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/review_live.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
@@ -1371,6 +1372,7 @@ msgstr "従うべきパターン"
 
 #: lib/kanban_web/components/acceptance_checklist.ex
 #: lib/kanban_web/live/board_live/webhook_views.ex
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
 #: lib/kanban_web/live/task_live/components/review_status_section.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
 #, elixir-autogen, elixir-format
@@ -2493,6 +2495,7 @@ msgstr "キューと待ち時間の分析"
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Review"
@@ -2695,6 +2698,8 @@ msgstr "未ディスパッチ"
 
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
 #: lib/kanban_web/live/task_live/components/explorer_result_section.ex
 #: lib/kanban_web/live/task_live/components/workflow_steps_section.ex
 #, elixir-autogen, elixir-format
@@ -3968,6 +3973,7 @@ msgstr[0] "%{count}件アクティブ"
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
 #, elixir-autogen, elixir-format
@@ -5002,6 +5008,7 @@ msgstr "タスクに変更を依頼できませんでした。"
 msgid "oldest %{age}"
 msgstr "最古 %{age}"
 
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelled"
@@ -6085,6 +6092,7 @@ msgstr "エージェントがタスクを完了するためのコードを書き
 #: lib/kanban_web/live/org_live/audit_log.html.heex
 #: lib/kanban_web/live/org_live/console.ex
 #: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
 #, elixir-autogen, elixir-format
 msgid "Details"
 msgstr "詳細"
@@ -7830,6 +7838,7 @@ msgstr "値"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
 #: lib/kanban_web/live/my_work_live.ex
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} task"
 msgid_plural "%{count} tasks"
@@ -9122,6 +9131,7 @@ msgstr "6桁のコード"
 msgid "Add a second step to signing in: a 6-digit code from an authenticator app such as 1Password, Google Authenticator or Authy."
 msgstr "サインインに2つ目のステップを追加します。1Password、Google Authenticator、Authy などの認証アプリに表示される6桁のコードです。"
 
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
 #: lib/kanban_web/live/org_live/sso.html.heex
 #: lib/kanban_web/live/user_live/two_factor_component.ex
 #, elixir-autogen, elixir-format
@@ -10336,6 +10346,7 @@ msgstr "ワークスペースの名前を変更しました。"
 #: lib/kanban_web/controllers/page_html/pricing.html.heex
 #: lib/kanban_web/live/org_live/console.ex
 #: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
 #, elixir-autogen, elixir-format
 msgid "Workspaces"
 msgstr "ワークスペース"
@@ -11102,6 +11113,7 @@ msgid "API tokens · create · revoke"
 msgstr "APIトークン · 作成 · 取り消し"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
 #: lib/kanban_web/live/org_live/scim.html.heex
 #: lib/kanban_web/live/workspace_live/tokens_card.ex
 #, elixir-autogen, elixir-format
@@ -11401,6 +11413,7 @@ msgstr "最近のエクスポート"
 msgid "Request export"
 msgstr "エクスポートをリクエスト"
 
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
 msgid "Requesting..."
@@ -11518,6 +11531,7 @@ msgstr "ボードをサイト管理者に移管"
 msgid "A daily job removes your Organization's audit events older than this many days. Leave it empty to keep them forever. Events are always kept for at least %{min} days."
 msgstr "毎日のジョブが、この日数より古い組織の監査イベントを削除します。空欄にすると無期限に保持します。イベントは常に少なくとも %{min} 日間保持されます。"
 
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Audit log retention"
@@ -14702,6 +14716,7 @@ msgstr[0] "%{count} 件の監査イベントはこの送信先に届きません
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/emails/legal_hold_email.ex
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
 #, elixir-autogen, elixir-format
 msgid "A deleted account"
 msgstr "削除されたアカウント"
@@ -17930,6 +17945,7 @@ msgid "Archived task retention saved. It applies now."
 msgstr "アーカイブ済みタスクの保持期間を保存しました。今すぐ適用されます。"
 
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
 #, elixir-autogen, elixir-format
 msgid "Asked by"
 msgstr "依頼者"
@@ -18071,3 +18087,445 @@ msgstr "削除できません。このボードでの削除は組織によって
 msgctxt "audit action"
 msgid "Legal hold custodian account deleted"
 msgstr "リーガルホールド対象のカストディアンのアカウントを削除"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} asked to release a legal hold. It is released on the date below unless an org-admin cancels the request first."
+msgstr "%{actor} がリーガルホールドの解除を申請しました。組織管理者がそれまでに申請を取り消さない限り、下記の日時に解除されます。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} cancelled the request to release a legal hold, so the hold stays in place."
+msgstr "%{actor} がリーガルホールドの解除申請を取り消しました。ホールドは引き続き有効です。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} placed a legal hold. While it is active, nothing on the boards it covers can be deleted, by a person or by retention."
+msgstr "%{actor} がリーガルホールドを設定しました。有効な間、対象のボード上のものは、人による操作でも保持期間によっても削除できません。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{actor} released a legal hold: the 7 days of its release request are up, so what it covered follows the retention rules again."
+msgstr "%{actor} がリーガルホールドを解除しました。解除申請から 7 日が経過したため、対象だったものには再び保持ルールが適用されます。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
+#, elixir-autogen, elixir-format
+msgid "%{board} (in %{workspace})"
+msgstr "%{board}（%{workspace} 内）"
+
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} board"
+msgid_plural "%{count} boards"
+msgstr[0] "%{count} 件のボード"
+
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} kept revision"
+msgid_plural "%{count} kept revisions"
+msgstr[0] "保管された版 %{count} 件"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "(no longer here)"
+msgstr "（現在は存在しません）"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "A hold covers deletes that start after it is saved. It cannot be edited: to change it, release it and place a new one."
+msgstr "ホールドは、保存後に始まる削除に適用されます。編集はできません。変更するには解除して新しいホールドを設定してください。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "A legal hold was placed"
+msgstr "リーガルホールドが設定されました"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "A legal hold was released"
+msgstr "リーガルホールドが解除されました"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "A legal hold's release was cancelled"
+msgstr "リーガルホールドの解除が取り消されました"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "A legal hold's release was requested"
+msgstr "リーガルホールドの解除が申請されました"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "A release of this hold is already pending. Nothing was requested."
+msgstr "このホールドの解除はすでに申請中です。何も申請されませんでした。"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "Active holds"
+msgstr "有効なホールド"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "Applied"
+msgstr "適用済み"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to legal holds"
+msgstr "リーガルホールドに戻る"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to the Organization"
+msgstr "組織に戻る"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to the form"
+msgstr "フォームに戻る"
+
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "Board: %{name}"
+msgstr "ボード: %{name}"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel release"
+msgstr "解除を取り消す"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel this release? The hold stays in place."
+msgstr "この解除を取り消しますか？ホールドは引き続き有効です。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancelled by"
+msgstr "取り消した人"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Covers"
+msgstr "対象"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Earlier versions of edited tasks, comments and boards are kept, so changes can be traced."
+msgstr "編集されたタスク、コメント、ボードの以前の版が保管され、変更を追跡できます。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Export what you need before you release it. A hold covers deletes that start after it is saved, so anything deleted before it was placed is not kept."
+msgstr "解除する前に必要なものをエクスポートしてください。ホールドは保存後に始まる削除に適用されるため、設定前に削除されたものは保管されていません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Hold"
+msgstr "ホールド"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Keep everything on the boards a matter needs from being deleted until the matter ends. Every org-admin is emailed when a hold is placed."
+msgstr "案件に必要なボード上のものを、案件が終わるまで削除されないように保管します。ホールドが設定されると、すべての組織管理者にメールが届きます。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Legal hold"
+msgstr "リーガルホールド"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Legal hold not found."
+msgstr "リーガルホールドが見つかりません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
+#, elixir-autogen, elixir-format
+msgid "Legal hold placed. Every org-admin has been emailed."
+msgstr "リーガルホールドを設定しました。すべての組織管理者にメールを送信しました。"
+
+#: lib/kanban_web/live/org_live/console.html.heex
+#: lib/kanban_web/live/org_live/legal_holds.ex
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "Legal holds"
+msgstr "リーガルホールド"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Matter"
+msgstr "案件"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Matter name"
+msgstr "案件名"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "No audit event of this Organization is deleted, however old."
+msgstr "この組織の監査イベントは、どれだけ古くても削除されません。"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "No hold is active."
+msgstr "有効なホールドはありません。"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "No legal holds yet. Nothing is kept from deletion by a hold."
+msgstr "リーガルホールドはまだありません。ホールドによって削除が防がれているものはありません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "No release has been requested."
+msgstr "解除は申請されていません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "No task, comment, attachment, column or board it covers can be deleted, and a workspace or account holding them cannot be deleted either."
+msgstr "対象のタスク、コメント、添付ファイル、列、ボードは削除できず、それらを含むワークスペースやアカウントも削除できません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Not paused"
+msgstr "一時停止していません"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Note"
+msgstr "メモ"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Only org-admins see the reason, on the hold's own page. It is stored encrypted."
+msgstr "理由はホールドのページで組織管理者だけが見られます。暗号化して保存されます。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Open the legal hold"
+msgstr "リーガルホールドを開く"
+
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "Organization: %{name}"
+msgstr "組織: %{name}"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Pause audit log retention"
+msgstr "監査ログの保持期間を一時停止"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Pause audit log retention is only for a hold on the whole Organization."
+msgstr "監査ログの保持期間の一時停止は、組織全体のホールドでのみ使えます。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Paused while the hold is active"
+msgstr "ホールドが有効な間は一時停止"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "Place a hold"
+msgstr "ホールドを設定"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Place a legal hold"
+msgstr "リーガルホールドを設定"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Place hold"
+msgstr "ホールドを設定する"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Place this hold?"
+msgstr "このホールドを設定しますか？"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Placed by"
+msgstr "設定した人"
+
+#: lib/kanban_web/live/org_live/legal_holds.ex
+#, elixir-autogen, elixir-format
+msgid "Placed by %{person}"
+msgstr "%{person} が設定"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Placing..."
+msgstr "設定中..."
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Release"
+msgstr "解除"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Release cancelled. The hold stays in place."
+msgstr "解除を取り消しました。ホールドは引き続き有効です。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Release date"
+msgstr "解除日時"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Release pending"
+msgstr "解除申請中"
+
+#: lib/kanban_web/live/org_live/legal_holds.ex
+#, elixir-autogen, elixir-format
+msgid "Release pending: %{date}"
+msgstr "解除申請中: %{date}"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Release request"
+msgstr "解除申請"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Release requested."
+msgstr "解除を申請しました。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Release requests"
+msgstr "解除申請"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#: lib/kanban_web/live/org_live/legal_holds.ex
+#, elixir-autogen, elixir-format
+msgid "Released"
+msgstr "解除済み"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "Released holds"
+msgstr "解除されたホールド"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "Request #%{id}"
+msgstr "申請 #%{id}"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Retention deletes no archived task on the boards it covers."
+msgstr "保持期間によって、対象のボード上のアーカイブ済みタスクが削除されることはありません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
+#, elixir-autogen, elixir-format
+msgid "That workspace or board is not in your Organization. Choose another."
+msgstr "そのワークスペースまたはボードはあなたの組織にありません。別のものを選んでください。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The Organization %{name}"
+msgstr "組織 %{name}"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
+#, elixir-autogen, elixir-format
+msgid "The Organization already has %{count} active legal hold, the most it can have. Release one to place another."
+msgid_plural "The Organization already has %{count} active legal holds, the most it can have. Release one to place another."
+msgstr[0] "この組織にはすでに有効なリーガルホールドが %{count} 件あり、これが上限です。別のホールドを設定するには、どれかを解除してください。"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "The Organization has %{count} active legal hold, the most it can have. Release one to place another."
+msgid_plural "The Organization has %{count} active legal holds, the most it can have. Release one to place another."
+msgstr[0] "この組織には有効なリーガルホールドが %{count} 件あり、これが上限です。別のホールドを設定するには、どれかを解除してください。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.ex
+#, elixir-autogen, elixir-format
+msgid "The Organization: %{name}"
+msgstr "組織全体: %{name}"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The board %{name}"
+msgstr "ボード %{name}"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "The workspace %{name}"
+msgstr "ワークスペース %{name}"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This hold has already been released."
+msgstr "このホールドはすでに解除されています。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This hold has no pending release."
+msgstr "このホールドに申請中の解除はありません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "This hold is released on %{date} unless the release is cancelled first."
+msgstr "このホールドは、それまでに解除が取り消されない限り、%{date} に解除されます。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#, elixir-autogen, elixir-format
+msgid "This is an estimate: tasks archived, boards moved and holds placed or released before then can change it."
+msgstr "これは見積もりです。それまでにアーカイブされるタスク、移動されるボード、設定または解除されるホールドによって変わる場合があります。"
+
+#: lib/kanban_web/emails/legal_hold_email.ex
+#, elixir-autogen, elixir-format
+msgid "Until then, any org-admin can cancel the release on the legal hold's page."
+msgstr "それまでは、どの組織管理者もリーガルホールドのページで解除を取り消せます。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "What it covers"
+msgstr "対象範囲"
+
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "When this hold is released on %{date}, about %{count} archived task that is past the retention period will be deleted at the next nightly run."
+msgid_plural "When this hold is released on %{date}, about %{count} archived tasks that are past the retention period will be deleted at the next nightly run."
+msgstr[0] "このホールドが %{date} に解除されると、保持期間を過ぎたアーカイブ済みタスク約 %{count} 件が次の夜間実行で削除されます。"
+
+#: lib/kanban_web/live/org_live/legal_holds.html.heex
+#, elixir-autogen, elixir-format
+msgid "While a legal hold is active, nothing on the boards it covers can be deleted, by a person or by retention. A hold is only ever released, 7 days after a release is requested."
+msgstr "リーガルホールドが有効な間、対象のボード上のものは、人による操作でも保持期間によっても削除できません。ホールドは、解除が申請されてから 7 日後に解除されるだけです。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "While the hold is active, no audit event of this Organization is deleted, however old."
+msgstr "ホールドが有効な間、この組織の監査イベントは、どれだけ古くても削除されません。"
+
+#: lib/kanban_web/live/org_live/legal_hold_form.html.heex
+#, elixir-autogen, elixir-format
+msgid "While this hold is active:"
+msgstr "このホールドが有効な間:"
+
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "Workspace: %{name}"
+msgstr "ワークスペース: %{name}"
+
+#: lib/kanban_web/live/org_live/legal_holds_view.ex
+#, elixir-autogen, elixir-format
+msgid "no longer in this Organization"
+msgstr "この組織にはもうありません"

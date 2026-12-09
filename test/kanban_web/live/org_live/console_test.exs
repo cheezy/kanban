@@ -148,6 +148,17 @@ defmodule KanbanWeb.OrgLive.ConsoleTest do
       assert html =~ "Organization audit log"
     end
 
+    test "the console header links to Legal holds", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/org")
+
+      assert has_element?(view, ~s(#org-legal-holds-link[href="/org/legal-holds"]), "Legal holds")
+
+      assert {:ok, _holds_view, html} =
+               view |> element("#org-legal-holds-link") |> render_click() |> follow_redirect(conn)
+
+      assert html =~ "legal-holds-title"
+    end
+
     test "shows only the org-admin's own Organization and ignores an id in params", %{
       conn: conn,
       organization: organization

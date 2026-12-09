@@ -10,6 +10,7 @@ defmodule Kanban.Notifications.LegalHoldAlertsTest do
   import Kanban.OrganizationsFixtures
 
   alias Kanban.Accounts.User
+  alias Kanban.LegalHolds
   alias Kanban.Notifications
   alias Kanban.Notifications.LegalHoldAlerts
   alias Kanban.Notifications.LegalHoldEmailWorker
@@ -157,6 +158,86 @@ defmodule Kanban.Notifications.LegalHoldAlertsTest do
     end
   end
 
+  describe "legal hold emails" do
+    setup ctx do
+      %{scope: user_scope_fixture(ctx.admin)}
+    end
+
+    defp hold_attrs(ctx) do
+      %{
+        matter_name: "Secret matter",
+        reason: "Secret reason",
+        scope_type: :organization,
+        scope_id: ctx.organization.id,
+        pauses_audit_retention: true
+      }
+    end
+
+    test "queues one hold email per enabled org-admin inside the change's transaction, and none when it rolls back",
+         ctx do
+      assert {:error, :undo} =
+               Repo.transact(fn ->
+                 {:ok, _hold} = LegalHolds.place_hold(ctx.scope, hold_attrs(ctx))
+                 assert length(jobs()) == 2
+                 {:error, :undo}
+               end)
+
+      assert jobs() == []
+
+      {:ok, hold} = LegalHolds.place_hold(ctx.scope, hold_attrs(ctx))
+      placed = jobs()
+
+      assert placed |> Enum.map(& &1.args["user_id"]) |> Enum.sort() ==
+               Enum.sort([ctx.admin.id, ctx.other_admin.id])
+
+      assert Enum.all?(placed, &(&1.args["kind"] == "hold_placed"))
+      assert Enum.all?(placed, &(&1.args["details"] == %{"hold_id" => hold.id}))
+
+      Repo.delete_all(Oban.Job)
+      {:ok, request} = LegalHolds.request_release(ctx.scope, hold.id, %{note: "Secret note"})
+      [requested | _rest] = jobs()
+      assert length(jobs()) == 2
+      assert requested.args["kind"] == "release_requested"
+      assert requested.args["details"]["release_request_id"] == request.id
+
+      Repo.delete_all(Oban.Job)
+      {:ok, _cancelled} = LegalHolds.cancel_release(ctx.scope, hold.id)
+      assert jobs() |> Enum.map(& &1.args["kind"]) == ["release_cancelled", "release_cancelled"]
+    end
+
+    test "job args hold only ids, periods, dates and counts, never the matter name, reason or note",
+         ctx do
+      {:ok, hold} = LegalHolds.place_hold(ctx.scope, hold_attrs(ctx))
+      {:ok, _request} = LegalHolds.request_release(ctx.scope, hold.id, %{note: "Secret note"})
+
+      :ok =
+        LegalHoldAlerts.enqueue(:release_applied, ctx.organization.id, nil, %{
+          hold_id: hold.id,
+          release_request_id: -1,
+          matter_name: "Secret matter",
+          reason: "Secret reason",
+          note: "Secret note"
+        })
+
+      for job <- jobs() do
+        assert job.args["details"]
+               |> Map.keys()
+               |> MapSet.new()
+               |> MapSet.subset?(MapSet.new(~w(hold_id release_request_id effective_at)))
+
+        serialized = inspect(job.args)
+        refute serialized =~ "Secret"
+
+        for user <- [ctx.admin, ctx.other_admin, ctx.member] do
+          refute serialized =~ user.email
+        end
+      end
+
+      applied = Enum.filter(jobs(), &(&1.args["kind"] == "release_applied"))
+      assert Enum.all?(applied, &(&1.args["details"] == %{"hold_id" => hold.id}))
+    end
+  end
+
   describe "period_value/1" do
     test "writes a period as site, forever or the number of days" do
       assert LegalHoldAlerts.period_value({:site, nil}) == "site"
@@ -165,12 +246,16 @@ defmodule Kanban.Notifications.LegalHoldAlertsTest do
     end
   end
 
-  test "kinds/0 lists the retention change kinds" do
+  test "kinds/0 lists the retention change and legal hold kinds" do
     assert LegalHoldAlerts.kinds() == [
              :retention_change_scheduled,
              :retention_change_replaced,
              :retention_change_cancelled,
-             :retention_change_applied
+             :retention_change_applied,
+             :hold_placed,
+             :release_requested,
+             :release_cancelled,
+             :release_applied
            ]
   end
 end

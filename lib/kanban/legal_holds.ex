@@ -29,7 +29,10 @@ defmodule Kanban.LegalHolds do
   pause never change.
 
   Each write is one `Repo.transact` holding the Organization row lock, and
-  records its audit action inside it. Telemetry waits for the commit
+  records its audit action and queues its email to every enabled org-admin
+  (`Kanban.Notifications.LegalHoldAlerts`: `:hold_placed`,
+  `:release_requested`, `:release_cancelled`) inside it, so a change that
+  rolls back emails nobody; a job that cannot be queued rolls the change back. Telemetry waits for the commit
   (`Kanban.Telemetry.AfterCommit`), so a rolled-back placement emits nothing.
   Audit metadata and telemetry name a hold by its id and scope only, never
   its matter name, reason or a release note (§11.2). Nothing here logs.
@@ -49,17 +52,25 @@ defmodule Kanban.LegalHolds do
   alias Kanban.LegalHolds.Access
   alias Kanban.LegalHolds.Coverage
   alias Kanban.LegalHolds.LegalHold
+  alias Kanban.LegalHolds.Listing
+  alias Kanban.LegalHolds.ReleaseEstimate
   alias Kanban.LegalHolds.ReleaseRequest
+  alias Kanban.LegalHolds.Scopes
+  alias Kanban.Notifications
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
 
   @max_active_holds 100
+  @release_wait_days 7
 
   @type listed :: %{
           hold: LegalHold.t(),
           pending_release: ReleaseRequest.t() | nil,
           board_count: non_neg_integer(),
-          task_count: non_neg_integer()
+          task_count: non_neg_integer(),
+          scope_name: String.t() | nil,
+          revision_count: non_neg_integer(),
+          placed_by_email: String.t() | nil
         }
 
   @doc "How many active holds one Organization may have."
@@ -93,6 +104,12 @@ defmodule Kanban.LegalHolds do
          :ok <- check_scope(organization_id, changeset),
          :ok <- check_limit(organization_id),
          {:ok, hold} <- Repo.insert(changeset) do
+      announce_placed(actor, hold)
+    end
+  end
+
+  defp announce_placed(actor, hold) do
+    with :ok <- notify(:hold_placed, actor, hold, %{}) do
       record_placed(hold)
       {:ok, hold}
     end
@@ -121,6 +138,14 @@ defmodule Kanban.LegalHolds do
          :ok <- check_unreleased(hold),
          :ok <- check_no_open_request(hold),
          {:ok, request} <- insert_request(hold, actor, attrs) do
+      announce_release_requested(actor, hold, request)
+    end
+  end
+
+  defp announce_release_requested(actor, hold, request) do
+    details = %{release_request_id: request.id, effective_at: request.effective_at}
+
+    with :ok <- notify(:release_requested, actor, hold, details) do
       record_release_requested(actor, hold, request)
       {:ok, request}
     end
@@ -151,8 +176,9 @@ defmodule Kanban.LegalHolds do
   defp cancel_open_request(actor, organization_id, hold_id) do
     with :ok <- Access.authorize_locked(actor, organization_id),
          {:ok, hold} <- Access.fetch_hold(organization_id, hold_id, lock: true),
-         {:ok, request} <- fetch_open_request(hold) do
-      cancelled = mark_cancelled(request, actor)
+         {:ok, request} <- fetch_open_request(hold),
+         cancelled = mark_cancelled(request, actor),
+         :ok <- notify(:release_cancelled, actor, hold, %{release_request_id: cancelled.id}) do
       record_release_cancelled(actor, hold, cancelled)
       {:ok, cancelled}
     end
@@ -167,8 +193,9 @@ defmodule Kanban.LegalHolds do
   @doc """
   The Organization's holds: active ones first, newest first, each with its
   open release request if any, then released ones, most recently released
-  first. Each carries the boards and tasks its scope covers now. The reason is
-  never loaded.
+  first. Each carries the boards and tasks its scope covers now, the name of
+  that scope, the revisions kept for it and the email of who placed it
+  (`Kanban.LegalHolds.Listing`). The reason is never loaded.
   """
   @spec list_holds(Scope.t() | nil) :: {:ok, [listed()]} | {:error, :unauthorized}
   def list_holds(scope) do
@@ -183,43 +210,130 @@ defmodule Kanban.LegalHolds do
         )
         |> Repo.all()
 
-      open = open_requests(Enum.map(holds, & &1.id))
-      counts = Coverage.counts(organization_id, holds)
-
-      {:ok,
-       Enum.map(holds, fn hold ->
-         Map.merge(%{hold: hold, pending_release: Map.get(open, hold.id)}, counts[hold.id])
-       end)}
+      {:ok, listed(organization_id, holds)}
     end
+  end
+
+  defp listed(organization_id, holds) do
+    open = open_requests(Enum.map(holds, & &1.id))
+    counts = Coverage.counts(organization_id, holds)
+    extras = Listing.extras(organization_id, holds)
+
+    Enum.map(holds, fn hold ->
+      %{hold: hold, pending_release: Map.get(open, hold.id)}
+      |> Map.merge(counts[hold.id])
+      |> Map.merge(extras[hold.id])
+    end)
   end
 
   @doc """
   One of the Organization's holds, with its reason, every release request
-  newest first, and the boards and tasks its scope covers now.
+  newest first, and the boards and tasks its scope covers now. `people` maps
+  the id of each requester and canceller who still has an account to their
+  email; the extras are those of `list_holds/1`.
   """
   @spec get_hold(Scope.t() | nil, term()) ::
           {:ok,
            %{
              hold: LegalHold.t(),
              release_requests: [ReleaseRequest.t()],
+             people: %{pos_integer() => String.t()},
              board_count: non_neg_integer(),
-             task_count: non_neg_integer()
+             task_count: non_neg_integer(),
+             scope_name: String.t() | nil,
+             revision_count: non_neg_integer(),
+             placed_by_email: String.t() | nil
            }}
           | {:error, :unauthorized | :not_found}
   def get_hold(scope, hold_id) do
     with {:ok, _actor, organization_id} <- Access.authorize(scope),
          {:ok, hold} <- Access.fetch_hold(organization_id, hold_id, include_reason: true) do
-      requests =
-        from(r in ReleaseRequest,
-          where: r.legal_hold_id == ^hold.id,
-          order_by: [desc: r.requested_at, desc: r.id]
-        )
-        |> Repo.all()
-
-      counts = Coverage.counts(organization_id, [hold])
-      {:ok, Map.merge(%{hold: hold, release_requests: requests}, counts[hold.id])}
+      {:ok, hold_page(organization_id, hold)}
     end
   end
+
+  defp hold_page(organization_id, hold) do
+    requests =
+      from(r in ReleaseRequest,
+        where: r.legal_hold_id == ^hold.id,
+        order_by: [desc: r.requested_at, desc: r.id]
+      )
+      |> Repo.all()
+
+    people =
+      requests
+      |> Enum.flat_map(&[&1.requested_by_id, &1.cancelled_by_id])
+      |> Listing.emails()
+
+    %{hold: hold, release_requests: requests, people: people}
+    |> Map.merge(Coverage.counts(organization_id, [hold])[hold.id])
+    |> Map.merge(Listing.extras(organization_id, [hold])[hold.id])
+  end
+
+  @doc """
+  A changeset for the Place a hold form, checking the matter name, reason,
+  scope and pause as `place_hold/2` will. It writes nothing and checks no
+  rights; `place_hold/2` checks everything again.
+  """
+  @spec change_hold(map()) :: Changeset.t()
+  def change_hold(attrs \\ %{}) when is_map(attrs),
+    do: %LegalHold{} |> LegalHold.create_changeset(attrs) |> Map.put(:action, :validate)
+
+  @doc """
+  A changeset for the Release form's note, checked as `request_release/3`
+  will. It writes nothing and checks no rights.
+  """
+  @spec change_release_request(map()) :: Changeset.t()
+  def change_release_request(attrs \\ %{}) when is_map(attrs),
+    do:
+      %ReleaseRequest{}
+      |> ReleaseRequest.create_changeset(attrs)
+      |> Map.put(:action, :validate)
+
+  @doc """
+  The Organization's workspaces and the boards in them, by name, for the form
+  that places a hold: `{:ok, %{workspaces: [...], boards: [...]}}` (see
+  `Kanban.LegalHolds.Scopes.options/1`). Placing a hold checks the scope again,
+  so this only lists choices.
+  """
+  @spec scope_options(Scope.t() | nil) ::
+          {:ok, %{workspaces: [Scopes.option()], boards: [Scopes.board_option()]}}
+          | {:error, :unauthorized}
+  def scope_options(scope) do
+    with {:ok, _actor, organization_id} <- Access.authorize(scope) do
+      {:ok, Scopes.options(organization_id)}
+    end
+  end
+
+  @doc """
+  When `hold_id` would be released and about how many archived tasks the next
+  nightly run would then delete (`Kanban.LegalHolds.ReleaseEstimate`):
+  `{:ok, %{release_at: at, estimated_count: n}}`. `release_at` is the open
+  request's date, or 7 days after `now` when none is open.
+  """
+  @spec release_estimate(Scope.t() | nil, term(), DateTime.t()) ::
+          {:ok, %{release_at: DateTime.t(), estimated_count: non_neg_integer()}}
+          | {:error, :unauthorized | :not_found}
+  def release_estimate(scope, hold_id, now \\ DateTime.utc_now()) do
+    with {:ok, _actor, organization_id} <- Access.authorize(scope),
+         {:ok, hold} <- Access.fetch_hold(organization_id, hold_id) do
+      release_at = release_at(open_requests([hold.id])[hold.id], now)
+
+      {:ok,
+       %{
+         release_at: release_at,
+         estimated_count: ReleaseEstimate.count(organization_id, hold, release_at)
+       }}
+    end
+  end
+
+  @doc """
+  See `Kanban.LegalHolds.EmailFacts.fetch/3`. Takes no scope: only the legal
+  hold email worker calls it, after checking its recipient.
+  """
+  defdelegate email_facts(organization_id, hold_id, request_id),
+    to: Kanban.LegalHolds.EmailFacts,
+    as: :fetch
 
   @doc "See `Kanban.LegalHolds.Coverage.held_board?/1`. Takes no scope."
   defdelegate held_board?(board_id), to: Coverage
@@ -307,6 +421,22 @@ defmodule Kanban.LegalHolds do
       nil -> {:error, :no_pending_release}
       request -> {:ok, request}
     end
+  end
+
+  defp release_at(%ReleaseRequest{effective_at: at}, _now), do: at
+
+  defp release_at(nil, now),
+    do: now |> DateTime.truncate(:second) |> DateTime.add(@release_wait_days, :day)
+
+  # The hold emails, queued inside the change's transaction: an error rolls
+  # it back. The details are ids and a date only (`LegalHoldAlerts`).
+  defp notify(kind, actor, hold, details) do
+    Notifications.enqueue_legal_hold_email(
+      kind,
+      hold.organization_id,
+      actor,
+      Map.put(details, :hold_id, hold.id)
+    )
   end
 
   defp open_requests([]), do: %{}

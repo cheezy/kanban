@@ -184,6 +184,38 @@ defmodule KanbanWeb.ErrorTrackerFilterTest do
            }
   end
 
+  # W2882: the legal hold form and release form events carry the matter
+  # name, the hold's reason and a release request's note.
+  test "filters a legal hold's matter name, reason and release note from a failing event's params" do
+    hold =
+      ErrorTrackerFilter.sanitize(%{
+        "live_view.view" => KanbanWeb.OrgLive.LegalHoldForm,
+        "live_view.event_params" => %{
+          "hold" => %{
+            "scope" => "organization",
+            "matter_name" => "W2882-probe-matter",
+            "reason" => "W2882-probe-reason"
+          }
+        }
+      })
+
+    assert hold["live_view.event_params"] == %{
+             "hold" => %{
+               "scope" => "organization",
+               "matter_name" => "[FILTERED]",
+               "reason" => "[FILTERED]"
+             }
+           }
+
+    release =
+      ErrorTrackerFilter.sanitize(%{
+        "live_view.view" => KanbanWeb.OrgLive.LegalHoldDetail,
+        "live_view.event_params" => %{"release" => %{"note" => "W2882-probe-note"}}
+      })
+
+    assert release["live_view.event_params"] == %{"release" => %{"note" => "[FILTERED]"}}
+  end
+
   # W2746: the device sign-in token endpoints take codes, verifiers and
   # refresh tokens as params.
   test "filters the params and redacts the query of a failing /oauth/token or /oauth/revoke" do

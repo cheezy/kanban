@@ -4,7 +4,14 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
   receives (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md` §5.3, §12.3), sent
   by `Kanban.Notifications.LegalHoldEmailWorker`.
 
-  The kinds today are the archived task retention changes: a shorter period
+  The legal hold kinds name the hold's matter and what it covers, read when
+  the email is sent: a hold placed (who placed it), a release requested (who
+  asked, their note and the release date, and that any org-admin can cancel
+  it until then), a release cancelled (who cancelled it) and a release that
+  took effect (sent by Stride from the nightly run). The three release kinds
+  also name their release request, and every kind links to the hold's page.
+
+  The retention kinds are the archived task retention changes: a shorter period
   scheduled (who, the period in force and the new one, the date from which
   the next nightly run applies it, and about how many archived tasks it
   would delete then, said to be an estimate), a waiting change replaced, a
@@ -52,7 +59,13 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
           optional(:to_period) => period() | nil,
           optional(:replaced_period) => period() | nil,
           optional(:effective_at) => DateTime.t() | nil,
-          optional(:estimated_count) => non_neg_integer() | nil
+          optional(:estimated_count) => non_neg_integer() | nil,
+          optional(:hold_id) => pos_integer() | nil,
+          optional(:release_request_id) => pos_integer() | nil,
+          optional(:matter_name) => String.t(),
+          optional(:scope_type) => :organization | :workspace | :board,
+          optional(:scope_name) => String.t() | nil,
+          optional(:request) => map() | nil
         }
 
   @doc "Builds the email for `alert` to `user`."
@@ -76,13 +89,26 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
       heading: heading(alert.kind),
       paragraphs: [lead(alert, actor) | schedule_paragraphs(alert)],
       details: details(alert),
-      link: {gettext("Open security settings"), localized(url(~p"/org/security"))},
+      link: link(alert),
       notice:
         gettext(
           "You are receiving this security notice because you are an org-admin of this Organization. Every org-admin receives it, whatever their notification settings."
         )
     }
   end
+
+  @hold_kinds [:hold_placed, :release_requested, :release_cancelled, :release_applied]
+
+  defp link(%{kind: kind, hold_id: hold_id}) when kind in @hold_kinds,
+    do: {gettext("Open the legal hold"), localized(url(~p"/org/legal-holds/#{hold_id}"))}
+
+  defp link(_alert),
+    do: {gettext("Open security settings"), localized(url(~p"/org/security"))}
+
+  defp heading(:hold_placed), do: gettext("A legal hold was placed")
+  defp heading(:release_requested), do: gettext("A legal hold's release was requested")
+  defp heading(:release_cancelled), do: gettext("A legal hold's release was cancelled")
+  defp heading(:release_applied), do: gettext("A legal hold was released")
 
   defp heading(:retention_change_scheduled),
     do: gettext("Archived tasks will be kept for a shorter time")
@@ -95,6 +121,34 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
 
   defp heading(:retention_change_applied),
     do: gettext("The waiting change to how long archived tasks are kept took effect")
+
+  defp lead(%{kind: :hold_placed}, actor),
+    do:
+      gettext(
+        "%{actor} placed a legal hold. While it is active, nothing on the boards it covers can be deleted, by a person or by retention.",
+        actor: actor
+      )
+
+  defp lead(%{kind: :release_requested}, actor),
+    do:
+      gettext(
+        "%{actor} asked to release a legal hold. It is released on the date below unless an org-admin cancels the request first.",
+        actor: actor
+      )
+
+  defp lead(%{kind: :release_cancelled}, actor),
+    do:
+      gettext(
+        "%{actor} cancelled the request to release a legal hold, so the hold stays in place.",
+        actor: actor
+      )
+
+  defp lead(%{kind: :release_applied}, actor),
+    do:
+      gettext(
+        "%{actor} released a legal hold: the 7 days of its release request are up, so what it covered follows the retention rules again.",
+        actor: actor
+      )
 
   defp lead(%{kind: :retention_change_scheduled}, actor),
     do:
@@ -140,6 +194,11 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
     ]
   end
 
+  defp schedule_paragraphs(%{kind: :release_requested}),
+    do: [gettext("Until then, any org-admin can cancel the release on the legal hold's page.")]
+
+  defp schedule_paragraphs(%{kind: kind}) when kind in @hold_kinds, do: []
+
   # The date, the estimate and how to stop it, for a change that waits.
   defp schedule_paragraphs(%{effective_at: %DateTime{}, estimated_count: count})
        when is_integer(count) do
@@ -157,6 +216,20 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
   end
 
   defp schedule_paragraphs(_alert), do: []
+
+  defp details(%{kind: :hold_placed} = alert), do: hold_rows(alert)
+
+  defp details(%{kind: :release_requested, request: request} = alert) do
+    hold_rows(alert) ++
+      [
+        request_row(alert),
+        {gettext("Note"), request.note},
+        {gettext("Release date"), utc(request.effective_at)}
+      ]
+  end
+
+  defp details(%{kind: kind} = alert) when kind in @hold_kinds,
+    do: hold_rows(alert) ++ [request_row(alert)]
 
   defp details(%{kind: :retention_change_cancelled} = alert) do
     [
@@ -188,12 +261,30 @@ defmodule KanbanWeb.Emails.LegalHoldEmail do
   end
 
   defp date_row(%{effective_at: %DateTime{} = at}),
-    do: [
-      {gettext("Applies after"),
-       gettext("%{date} UTC", date: LocalTime.format(at, :datetime, "Etc/UTC"))}
-    ]
+    do: [{gettext("Applies after"), utc(at)}]
 
   defp date_row(_alert), do: []
+
+  defp utc(at), do: gettext("%{date} UTC", date: LocalTime.format(at, :datetime, "Etc/UTC"))
+
+  defp hold_rows(alert) do
+    [
+      {gettext("Matter"), alert.matter_name},
+      {gettext("Covers"), scope_label(alert.scope_type, alert.scope_name)}
+    ]
+  end
+
+  defp request_row(%{release_request_id: id}),
+    do: {gettext("Release request"), gettext("Request #%{id}", id: id)}
+
+  defp scope_label(:organization, name),
+    do: gettext("The Organization %{name}", name: name || gettext("(no longer here)"))
+
+  defp scope_label(:workspace, name),
+    do: gettext("The workspace %{name}", name: name || gettext("(no longer here)"))
+
+  defp scope_label(:board, name),
+    do: gettext("The board %{name}", name: name || gettext("(no longer here)"))
 
   defp period_label(:site), do: gettext("Follow the site setting")
   defp period_label(:forever), do: gettext("Forever")
