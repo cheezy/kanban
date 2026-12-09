@@ -26,7 +26,10 @@ the contract.
 `mix mobile.strings` also writes a file outside this folder, the iOS app's string
 catalog `mobile/ios/Stride/Resources/Localizable.xcstrings`. It is built by
 `Kanban.Mobile.StringCatalog`, and `test/kanban/mobile/string_catalog_test.exs`
-fails when it is stale.
+fails when it is stale. It also writes the Android app's string resources,
+`mobile/android/core/designsystem/src/main/res/values*/strings.xml`, built by
+`Kanban.Mobile.AndroidStrings`; `test/kanban/mobile/android_strings_test.exs`
+fails when they are stale.
 
 `mix mobile.tokens` likewise writes the iOS app's colour asset catalog,
 `mobile/ios/Stride/DesignSystem/Colors.xcassets`, and its other tokens as Swift

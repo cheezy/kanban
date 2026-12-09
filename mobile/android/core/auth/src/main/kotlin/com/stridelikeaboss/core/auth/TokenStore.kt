@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.map
  * error that may pass leaves the file alone and fails the call with
  * [TokenStoreException].
  */
-public class TokenStore internal constructor(private val store: DataStore<StoredTokens>) {
+public class TokenStore internal constructor(private val store: DataStore<StoredTokens>) : SessionTokens {
     /**
      * Whether a pair is stored: the current answer first, then each change.
      * When the store can't be read just now it fails with
@@ -41,7 +41,7 @@ public class TokenStore internal constructor(private val store: DataStore<Stored
         .distinctUntilChanged()
 
     /** The stored pair, or null when signed out. */
-    internal suspend fun read(): TokenPair? = guarded { store.data.first().pair }
+    override suspend fun read(): TokenPair? = guarded { store.data.first().pair }
 
     /** Stores [pair] after a sign-in, replacing any pair stored before. */
     internal suspend fun save(pair: TokenPair) {
@@ -54,7 +54,8 @@ public class TokenStore internal constructor(private val store: DataStore<Stored
      * another refresh or a sign-out got there first. A cleared store never
      * comes back this way.
      */
-    internal suspend fun rotate(previous: TokenPair, next: TokenPair): Boolean {
+    @SessionWriter
+    override suspend fun rotate(previous: TokenPair, next: TokenPair): Boolean {
         var replaced = false
         guarded {
             store.updateData { current ->
@@ -69,9 +70,11 @@ public class TokenStore internal constructor(private val store: DataStore<Stored
      * Removes every token. Clearing an empty store does nothing. DataStore
      * reads the file before it writes, so while the Keystore refuses this
      * fails with [TokenStoreException] and the tokens stay. The caller must
-     * retry it: W2828's refused refresh, the first caller, and the sign-out.
+     * retry it: the API client's refused refresh tries three times, then never
+     * sends the refused pair again in this process (W2828).
      */
-    internal suspend fun clear() {
+    @SessionWriter
+    override suspend fun clear() {
         guarded { store.updateData { StoredTokens(null) } }
     }
 
@@ -95,7 +98,7 @@ public class TokenStore internal constructor(private val store: DataStore<Stored
 }
 
 /** The store could not be read or written: a disk or Keystore error, not a sign-out. */
-internal class TokenStoreException(cause: Throwable) : Exception("The token store failed", cause)
+public class TokenStoreException(cause: Throwable) : Exception("The token store failed", cause)
 
 internal fun tokenDataStore(file: File, cipher: TokenCipher, scope: CoroutineScope? = null): DataStore<StoredTokens> {
     val serializer = TokenSerializer(cipher)

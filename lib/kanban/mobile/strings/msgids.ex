@@ -113,7 +113,9 @@ defmodule Kanban.Mobile.Strings.Msgids do
         "update_required_message",
         "This version of Stride is no longer supported. Update the app to continue."
       ),
-      dpgettext_noop("mobile", "update_required_action", "Open the App Store")
+      dpgettext_noop("mobile", "update_required_action", "Open the App Store"),
+      # The Android app's button: the shared key above names the App Store.
+      dpgettext_noop("mobile", "update_required_action_play", "Open Google Play")
     ]
   end
 

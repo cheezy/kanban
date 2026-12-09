@@ -476,6 +476,7 @@
     "task_security": "安全注意事项",
     "task_title": "任务",
     "update_required_action": "打开 App Store",
+    "update_required_action_play": "打开 Google Play",
     "update_required_message": "此版本的 Stride 已不再受支持。请更新应用以继续使用。",
     "update_required_title": "需要更新",
     "verdict_failed": "{section}：未通过",

@@ -8,9 +8,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Installs the app on a device or emulator, launches it and finds the placeholder. */
+/**
+ * Installs the app on a device or emulator, launches it and finds the placeholder.
+ * Internal because `MainActivity` is; Kotlin still compiles the class public for JUnit.
+ */
 @RunWith(AndroidJUnit4::class)
-class LaunchTest {
+internal class LaunchTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 

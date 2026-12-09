@@ -2524,3 +2524,9 @@ msgstr "Sélectionnée avec son objectif"
 msgctxt "boards_promote_gone"
 msgid "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
 msgstr "Une tâche ou un objectif sélectionné a été archivé ou déplacé vers un autre tableau, ou un objectif sélectionné n’a plus de tâche dans le Backlog, donc rien n’a été déplacé."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "update_required_action_play"
+msgid "Open Google Play"
+msgstr "Ouvrir Google Play"

@@ -46,6 +46,7 @@ defmodule Kanban.Mobile.StringsTest do
   # workspace's empty detail and its note under Approve are the app's own (W2817),
   # as are the review shortcuts' names in the ⌘ menu and the footer (W2818).
   # The line on what quiet hours hold is the app's own (W2970).
+  # The Android app's Update required button names Google Play (W2828).
   @app_only ~w(
     notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
@@ -53,7 +54,8 @@ defmodule Kanban.Mobile.StringsTest do
     sign_in_passcode_required sign_in_point_ready sign_in_point_review_face_id
     sign_in_point_review_passcode sign_in_point_review_touch_id sign_in_point_unblock
     sign_in_tagline sign_in_working info_plist_face_id_usage
-    update_required_action update_required_message update_required_title
+    update_required_action update_required_action_play update_required_message
+    update_required_title
     decision_kind_claim_expired decision_kind_hook_failed decision_kind_ready_empty
     decision_kind_released diff_line_added diff_line_removed diff_line_unchanged
     goal_hook_failed offline_banner progress_no_tasks verdict_failed verdict_not_assessed
@@ -238,7 +240,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 363
+      assert length(pot_keys(:string)) == 364
       assert length(pot_keys(:plural)) == 42
 
       for {locale, strings} <- built do

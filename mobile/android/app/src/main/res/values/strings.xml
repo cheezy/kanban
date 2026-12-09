@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The brand name, the same untranslated "Stride" the iOS app shows. The
-         translated strings arrive from the mobile gettext domain when the
-         Android strings generator is added. -->
+         translated strings are core:designsystem's, which mix mobile.strings
+         writes from the mobile gettext domain (W2828). -->
     <string name="app_name" translatable="false">Stride</string>
 </resources>

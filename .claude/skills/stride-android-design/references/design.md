@@ -1,37 +1,27 @@
 # Stride Android: strings, tokens and the design
 
-## The string generator to build
+## The string generator (W2828)
 
-`mix mobile.strings` reads the `mobile` gettext domain in
-`priv/gettext/<locale>/LC_MESSAGES/mobile.po` and writes the shared JSON
-(`mobile/shared/strings/<locale>.json`) and the iOS files. The design (§14)
-says it writes Android's `strings.xml` too; no task has built that yet.
+`mix mobile.strings` reads the `mobile` gettext domain and writes the shared
+JSON, the iOS files and, through `Kanban.Mobile.AndroidStrings`, core:designsystem's
+`src/main/res/values/strings.xml` (English) and `values-<qualifier>/strings.xml`
+for the other six (`values-b+zh+Hans` for Chinese). It renders from
+`Kanban.Mobile.Strings`, so both apps read one parse.
 
-The first Android task that shows a string builds it:
-
-- a module beside `Kanban.Mobile.StringCatalog` (say
-  `Kanban.Mobile.AndroidStrings`) that renders from `Kanban.Mobile.Strings`, so
-  both apps read one parse;
-- `mobile/android/core/designsystem/src/main/res/values/strings.xml` for
-  English and `values-<qualifier>/strings.xml` for the other six, so every
-  module reaches them through `core:designsystem`'s `R` (with
-  `nonTransitiveRClass`, a feature names
-  `com.stridelikeaboss.core.designsystem.R`);
-- keys in snake case, as the gettext keys already are;
-- `%{name}` becomes `%1$s` (or `%1$d` for `count`), numbered in the order of
-  the English text, and the same numbers in every locale;
-- gettext plurals become `<plurals>` with Android's quantities (`one`,
-  `other`, and `zero`/`few`/`many` where the locale has them);
-- escape `\`, `'`, `"`, `@` and `?` at the start, and newlines as `\n`; mark
-  `formatted="false"` on a string with a literal `%`;
-- a staleness test like `test/kanban/mobile/string_catalog_test.exs` that
-  regenerates in memory and compares, and one that fails when a key is missing
-  in any locale;
-- `app_name` stays hand-written in the app module, non-translatable, until
-  the generator writes it; then it moves.
-
-Add the generated files to `mix mobile.strings`' moduledoc and to
-`mobile/android/CLAUDE.md`.
+- Every module reads them as `com.stridelikeaboss.core.designsystem.R`
+  (`nonTransitiveRClass`); in `:app`, import it `as DesignR` beside the app's
+  own `R`, which keeps only the hand-written `app_name`.
+- `{name}` becomes `%1$s` (`%1$d` for `count` and `done`), numbered by where it
+  first appears in English, the same numbers in every locale; plurals become
+  `<plurals>`; `&`, `<`, `>`, `\\`, `"`, `'`, newlines and a leading `@` or `?`
+  are escaped; a `%` with no placeholder is `formatted="false"`.
+- `render/1` raises, naming the locale and key, on a key missing in a locale,
+  an extra key, an argument English lacks, or whitespace aapt would collapse.
+- `test/kanban/mobile/android_strings_test.exs` regenerates in memory and fails
+  while a committed file is stale.
+- A string that names a store has an Android twin ending `_play`
+  (`update_required_action_play`, "Open Google Play"); the plain one names the
+  App Store and is iOS's.
 
 ## The token generator to build
 
@@ -123,3 +113,14 @@ anything, and send every change with `shared_live` set to `public` and
 name the changed artboards in the completion notes.
 `stride-ios-design/references/design-system.md` has the steps for adding an
 artboard.
+
+Changing the artifact publishes to the public, which needs the user's own
+word in chat: a task runner, which cannot ask, leaves the change for the
+user, builds the screen, and names the missing or differing artboard in a
+follow-up. The Update required screen has no Android artboard yet: W2828
+built it from the iOS `UpdateRequiredView` (download icon, title, message,
+Google Play button, 400 dp wide and 640 dp from 1.5 times the font scale). It
+departs from iOS in one way the note must say: the Android button always fills
+the content's width, where iOS widens it only at the accessibility sizes. The
+`AndroidUpdateRequired` board and its "as built (W2828)" note wait for the
+user.

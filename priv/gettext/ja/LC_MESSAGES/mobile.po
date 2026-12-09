@@ -2482,3 +2482,9 @@ msgstr "ゴールとともに選択済み"
 msgctxt "boards_promote_gone"
 msgid "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
 msgstr "選択したタスクまたはゴールがアーカイブされたか別のボードに移動されたか、選択したゴールのタスクがバックログに残っていないため、何も移動していません。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "update_required_action_play"
+msgid "Open Google Play"
+msgstr "Google Play を開く"

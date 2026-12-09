@@ -3,6 +3,7 @@ package com.stridelikeaboss.app.auth
 import android.content.Context
 import com.stridelikeaboss.app.BuildConfig
 import com.stridelikeaboss.core.auth.ServerConfig
+import com.stridelikeaboss.core.auth.SessionTokens
 import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.TokenStore
 import dagger.Module
@@ -28,4 +29,8 @@ internal object AuthModule {
     @Provides
     @Singleton
     fun tokenStore(@ApplicationContext context: Context): TokenStore = TokenStore.create(context)
+
+    /** What the API client reads and rotates: the token store, which a test can stand in for. */
+    @Provides
+    fun sessionTokens(store: TokenStore): SessionTokens = store
 }

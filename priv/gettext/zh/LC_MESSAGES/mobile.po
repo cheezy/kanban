@@ -2482,3 +2482,9 @@ msgstr "已随目标选中"
 msgctxt "boards_promote_gone"
 msgid "A selected task or goal was archived or moved to another board, or a selected goal has no task left in Backlog, so nothing moved."
 msgstr "所选任务或目标已归档或移到其他看板，或所选目标在待办事项中已没有任务，因此没有移动任何任务。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "update_required_action_play"
+msgid "Open Google Play"
+msgstr "打开 Google Play"

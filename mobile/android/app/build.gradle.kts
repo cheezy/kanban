@@ -78,6 +78,10 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":widget"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+
+    testImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
+    testImplementation(libs.okhttp.mockwebserver)
 
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)

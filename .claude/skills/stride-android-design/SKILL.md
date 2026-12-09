@@ -24,14 +24,14 @@ patterns.
 
 **Adding a string**
 - App strings live in gettext's `mobile` domain, in all seven locales (de, en, es, fr, ja, pt, zh). Add the msgid to `lib/kanban/mobile/strings/msgids.ex` (or its review helper), run `MIX_ENV=test mix gettext.extract --merge`, translate in all seven `priv/gettext/<locale>/LC_MESSAGES/mobile.po`, delete every new `#, fuzzy` line, and run `MIX_ENV=test mix mobile.strings`.
-- `mix mobile.strings` writes no `strings.xml` yet. The first Android task with a visible string adds the generator (a `Kanban.Mobile` module beside `StringCatalog`, with a staleness test like `string_catalog_test.exs`) that writes `values/strings.xml` and `values-<locale>/strings.xml`, converts `%{name}` to `%1$s` positional arguments and gettext plurals to `<plurals>`, and escapes `'`, `"`, `@`, `?` and `\n` (`references/design.md`). Until then, no other hand-written string.
-- Write `zh` as `values-zh-rCN` or `values-b+zh+Hans`; pick one in the generator and test it.
+- `mix mobile.strings` writes core:designsystem's `res/values*/strings.xml` through `Kanban.Mobile.AndroidStrings` (W2828): `{name}` becomes a positional `%1$s` (`%1$d` for `count` and `done`), plurals become `<plurals>`, and `zh` is `values-b+zh+Hans`. Read them as `com.stridelikeaboss.core.designsystem.R` (import it `as DesignR` beside the app's own `R`); `android_strings_test.exs` fails while a file is stale.
+- On Android name Google Play, never the App Store: a string that names a store gets a `_play` twin (`update_required_action_play`, W2828), and a test asserts the App Store text is absent.
 - Keep each locale's form of address: German "Sie", French "vous", Spanish "tú", Portuguese "você"; French uses the typographic apostrophe (U+2019) (iOS W2794, W2821).
 
 **Colours and type**
 - Use the theme's colours (`MaterialTheme.colorScheme`, and the Stride colours the token generator adds), never `Color(0x…)`, `Color.Red` or another named colour in a feature `lesson:hard-coded-colour`
 - No dynamic colour: never `dynamicLightColorScheme` or `dynamicDarkColorScheme` (design §13) `lesson:dynamic-colour`
-- Until `mix mobile.tokens` writes the Compose colour scheme and type, `StrideTheme` uses Material's defaults with Geist; the first screen task adds that generator, as `references/design.md` describes, and no colour is written by hand in the meantime.
+- Until `mix mobile.tokens` writes the Compose colour scheme and type, `StrideTheme` uses Material's defaults with Geist; the next screen task adds that generator, as `references/design.md` describes, and no colour is written by hand in the meantime; W2828 built Update required on the defaults and left the generator for its own task, since the task had already outgrown its size.
 - Use the theme's text styles (`MaterialTheme.typography.bodyMedium`), never a `fontSize = 14.sp` literal in a feature `lesson:font-size-literal`
 - Check every screen in light and dark, in a screenshot test of each.
 

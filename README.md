@@ -195,7 +195,7 @@ side the apps call is described in [the person API](docs/api/me.md).
   and Android clients are generated from into StrideKit and core:network, and
   `MIX_ENV=test mix mobile.tokens` and `MIX_ENV=test mix mobile.strings`
   write the design tokens and strings, the second also the iOS app's string
-  catalog.
+  catalog and the Android app's `strings.xml` files.
 - **The Android workflow** builds, lints and tests the app, and runs its
   instrumented tests on an emulator, now that
   `mobile/android/settings.gradle.kts` exists. A checkout without that file

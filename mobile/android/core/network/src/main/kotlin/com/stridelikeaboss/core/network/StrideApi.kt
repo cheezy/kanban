@@ -42,9 +42,10 @@ import com.stridelikeaboss.core.network.generated.models.UserDeviceUpdate
  * The Stride API operations the app calls, one per `operationId` tagged
  * `Mobile` or `OAuth` in the contract, with the generated request and response
  * types. Code that reads the API takes this interface, so a test or a preview
- * runs on `FixtureStrideApi` (debug builds only). The real client over
- * OkHttp, which will send the `X-Stride-App` header itself and so takes none
- * here, and the repositories that take this interface arrive with W2828.
+ * runs on `FixtureStrideApi` (debug builds only). The real client is
+ * [ApiClient.create]'s, over OkHttp; it sends the `X-Stride-App` header
+ * itself, so this interface takes none, and failures of the sign-in reach the
+ * caller as a [SessionException].
  *
  * A response that does not match its schema fails to decode with an exception
  * (kotlinx.serialization's `SerializationException`, or `DateTimeParseException`

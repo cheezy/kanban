@@ -7,14 +7,16 @@ defmodule Mix.Tasks.Mobile.Strings do
   string catalog, `mobile/ios/Stride/Resources/Localizable.xcstrings` (W2785),
   its typed accessors, `mobile/ios/Stride/DesignSystem/L10n.swift` (W2788), and
   its Info.plist strings, `mobile/ios/Stride/Resources/InfoPlist.xcstrings`
-  (W2798). The
-  native apps read these files so their text is translated in the same pass as the
+  (W2798), and the Android app's string resources,
+  `mobile/android/core/designsystem/src/main/res/values*/strings.xml` (W2828).
+  The native apps read these files so their text is translated in the same pass as the
   web's.
 
   `Kanban.Mobile.Strings` holds the strings and describes the files' shape.
   `Kanban.Mobile.StringCatalog` describes the catalog,
   `Kanban.Mobile.StringAccessors` the accessors and
-  `Kanban.Mobile.InfoPlistCatalog` the Info.plist strings.
+  `Kanban.Mobile.InfoPlistCatalog` the Info.plist strings and
+  `Kanban.Mobile.AndroidStrings` the Android resources.
 
   ## Usage
 
@@ -25,13 +27,15 @@ defmodule Mix.Tasks.Mobile.Strings do
   then rerun this task and commit the result:
   `test/kanban/mobile/strings_test.exs`,
   `test/kanban/mobile/string_catalog_test.exs`,
-  `test/kanban/mobile/string_accessors_test.exs` and
-  `test/kanban/mobile/info_plist_catalog_test.exs` fail while a committed file
-  is stale.
+  `test/kanban/mobile/string_accessors_test.exs`,
+  `test/kanban/mobile/info_plist_catalog_test.exs` and
+  `test/kanban/mobile/android_strings_test.exs` fail while a committed file is
+  stale.
   Never edit the generated files by hand.
   """
   use Mix.Task
 
+  alias Kanban.Mobile.AndroidStrings
   alias Kanban.Mobile.InfoPlistCatalog
   alias Kanban.Mobile.StringAccessors
   alias Kanban.Mobile.StringCatalog
@@ -49,7 +53,8 @@ defmodule Mix.Tasks.Mobile.Strings do
 
   @doc """
   Renders every locale's strings and writes one file per locale, the iOS
-  string catalog, its accessors and the Info.plist strings, returning `:ok`.
+  string catalog, its accessors, the Info.plist strings and the Android
+  resources, returning `:ok`.
 
   Options, which tests use to stay out of the repository:
 
@@ -61,22 +66,48 @@ defmodule Mix.Tasks.Mobile.Strings do
       `mobile/ios/Stride/DesignSystem/L10n.swift`
     * `:info_plist` - the Info.plist strings to write, default
       `mobile/ios/Stride/Resources/InfoPlist.xcstrings`
+    * `:android` - the folder of Android resource directories to write,
+      default `mobile/android/core/designsystem/src/main/res`
   """
   @spec generate(keyword()) :: :ok
   def generate(opts) do
     source = Keyword.get(opts, :source, Strings.source_path())
 
     # Everything is rendered before anything is written.
-    rendered = Strings.render!(source)
-    strings = Strings.build!(source)
-    catalog = StringCatalog.render(strings)
-    accessors = StringAccessors.render(strings)
-    info_plist = InfoPlistCatalog.render(strings)
+    rendered = render_all(source)
 
-    opts |> Keyword.get(:output, Strings.output_dir()) |> write_locales!(rendered)
-    opts |> Keyword.get(:catalog, StringCatalog.output_path()) |> write!(catalog)
-    opts |> Keyword.get(:accessors, StringAccessors.output_path()) |> write!(accessors)
-    opts |> Keyword.get(:info_plist, InfoPlistCatalog.output_path()) |> write!(info_plist)
+    opts |> Keyword.get(:output, Strings.output_dir()) |> write_locales!(rendered.locales)
+    opts |> Keyword.get(:catalog, StringCatalog.output_path()) |> write!(rendered.catalog)
+    opts |> Keyword.get(:accessors, StringAccessors.output_path()) |> write!(rendered.accessors)
+
+    opts
+    |> Keyword.get(:info_plist, InfoPlistCatalog.output_path())
+    |> write!(rendered.info_plist)
+
+    opts |> Keyword.get(:android, AndroidStrings.output_dir()) |> write_android!(rendered.android)
+  end
+
+  defp render_all(source) do
+    strings = Strings.build!(source)
+
+    %{
+      locales: Strings.render!(source),
+      catalog: StringCatalog.render(strings),
+      accessors: StringAccessors.render(strings),
+      info_plist: InfoPlistCatalog.render(strings),
+      android: AndroidStrings.render(strings)
+    }
+  end
+
+  defp write_android!(output, rendered) do
+    for {locale, xml} <- Enum.sort(rendered) do
+      output
+      |> Path.join(AndroidStrings.values_dir(locale))
+      |> Path.join("strings.xml")
+      |> write!(xml)
+    end
+
+    :ok
   end
 
   defp write_locales!(output, rendered) do

@@ -29,7 +29,13 @@ Never edit these files by hand. To add or change a string:
    each plural by `count`, and names zh `zh-Hans` as iOS does. The Info.plist
    strings hold the text iOS shows from the app's Info.plist, such as Face ID's
    reason (`info_plist_face_id_usage`), under the Info.plist key
-   `Kanban.Mobile.InfoPlistCatalog` names for it.
+   `Kanban.Mobile.InfoPlistCatalog` names for it. It also writes the Android
+   app's `strings.xml` files into
+   `mobile/android/core/designsystem/src/main/res/values*/` through
+   `Kanban.Mobile.AndroidStrings`: each `{name}` becomes a positional `%1$s`
+   (`%1$d` for a count), plurals become `<plurals>`, and zh is
+   `values-b+zh+Hans`. Commit them too;
+   `test/kanban/mobile/android_strings_test.exs` fails while one is stale.
 
 `test/kanban/mobile/strings_test.exs` fails while a copy is stale, and when a
 string is missing, empty, fuzzy or loses a placeholder in any locale. The

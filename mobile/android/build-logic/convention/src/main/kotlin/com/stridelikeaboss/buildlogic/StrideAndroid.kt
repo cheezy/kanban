@@ -94,6 +94,16 @@ internal fun LibraryExtension.configureStrideAndroid() {
     }
 }
 
+/**
+ * The JVM test libraries every module's tests share (design §19.3): JUnit,
+ * coroutines' test dispatchers, and Turbine for flows.
+ */
+internal fun Project.addUnitTestLibraries() {
+    listOf("junit", "kotlinx-coroutines-test", "turbine").forEach { alias ->
+        dependencies.add("testImplementation", libs.library(alias))
+    }
+}
+
 /** True for the modules that may depend on core modules only: the features and the widget. */
 internal fun Project.isCoreOnlyModule(): Boolean = path.startsWith(":feature:") || path == ":widget"
 

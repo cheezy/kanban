@@ -5,6 +5,7 @@ defmodule Mix.Tasks.Mobile.StringsTest do
 
   import ExUnit.CaptureIO
 
+  alias Kanban.Mobile.AndroidStrings
   alias Kanban.Mobile.InfoPlistCatalog
   alias Kanban.Mobile.StringAccessors
   alias Kanban.Mobile.StringCatalog
@@ -49,19 +50,34 @@ defmodule Mix.Tasks.Mobile.StringsTest do
     catalog = Path.join([dir, "resources", "Localizable.xcstrings"])
     accessors = Path.join([dir, "design", "L10n.swift"])
     info_plist = Path.join([dir, "plist", "InfoPlist.xcstrings"])
+    android = Path.join([dir, "android", "res"])
 
     opts = [
       source: source,
       output: output,
       catalog: catalog,
       accessors: accessors,
-      info_plist: info_plist
+      info_plist: info_plist,
+      android: android
     ]
 
     copy_domain!(source)
 
     printed = capture_io(fn -> assert @task.generate(opts) == :ok end)
     rendered = Strings.render!(source)
+    android_rendered = source |> Strings.build!() |> AndroidStrings.render()
+
+    paths =
+      Map.new(
+        Strings.locales(),
+        &{&1, Path.join([android, AndroidStrings.values_dir(&1), "strings.xml"])}
+      )
+
+    assert Enum.reject(paths, fn {_locale, path} -> printed =~ "Wrote #{path}" end) == []
+    assert Map.new(paths, fn {locale, path} -> {locale, File.read!(path)} end) == android_rendered
+
+    assert android |> File.ls!() |> Enum.sort() ==
+             ~w(values values-b+zh+Hans values-de values-es values-fr values-ja values-pt)
 
     assert printed =~ "Wrote #{catalog}"
     assert File.read!(catalog) == source |> Strings.build!() |> StringCatalog.render()
@@ -123,6 +139,17 @@ defmodule Mix.Tasks.Mobile.StringsTest do
              |> Path.join(Strings.source_path())
              |> Strings.build!()
              |> InfoPlistCatalog.render()
+
+    android =
+      dir |> Path.join(Strings.source_path()) |> Strings.build!() |> AndroidStrings.render()
+
+    written =
+      Map.new(
+        Strings.locales(),
+        &{&1, dir |> Path.join(AndroidStrings.output_path(&1)) |> File.read!()}
+      )
+
+    assert written == android
   end
 
   test "a broken domain writes nothing", %{tmp_dir: dir} do
@@ -131,6 +158,7 @@ defmodule Mix.Tasks.Mobile.StringsTest do
     catalog = Path.join(dir, "Localizable.xcstrings")
     accessors = Path.join(dir, "L10n.swift")
     info_plist = Path.join(dir, "InfoPlist.xcstrings")
+    android = Path.join(dir, "res")
     copy_domain!(source)
     [source, "zh", "LC_MESSAGES", "mobile.po"] |> Path.join() |> File.rm!()
 
@@ -140,9 +168,12 @@ defmodule Mix.Tasks.Mobile.StringsTest do
         output: output,
         catalog: catalog,
         accessors: accessors,
-        info_plist: info_plist
+        info_plist: info_plist,
+        android: android
       )
     end
+
+    refute File.exists?(android)
 
     refute File.exists?(output)
     refute File.exists?(catalog)

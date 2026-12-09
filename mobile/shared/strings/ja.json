@@ -476,6 +476,7 @@
     "task_security": "セキュリティ考慮事項",
     "task_title": "タスク",
     "update_required_action": "App Store を開く",
+    "update_required_action_play": "Google Play を開く",
     "update_required_message": "このバージョンの Stride はサポートが終了しました。続けるにはアプリをアップデートしてください。",
     "update_required_title": "アップデートが必要です",
     "verdict_failed": "{section}：不合格",

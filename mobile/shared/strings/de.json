@@ -518,6 +518,7 @@
     "task_security": "Sicherheitsüberlegungen",
     "task_title": "Aufgabe",
     "update_required_action": "Zum App Store",
+    "update_required_action_play": "Zu Google Play",
     "update_required_message": "Diese Version von Stride wird nicht mehr unterstützt. Bitte aktualisieren Sie die App.",
     "update_required_title": "Update erforderlich",
     "verdict_failed": "{section} nicht bestanden",

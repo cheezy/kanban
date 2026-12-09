@@ -34,5 +34,12 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
-    testImplementation(libs.kotlinx.coroutines.test)
+    // ApiClient.create takes core:auth's SessionTokens, so core:auth is part of
+    // this module's API; its writers need @SessionWriter's opt-in, which only
+    // RefreshCoordinator gives.
+    api(project(":core:auth"))
+    // ApiClient.create takes a CoroutineDispatcher and AppUpdateState exposes
+    // a StateFlow, so coroutines are part of this module's API.
+    api(libs.kotlinx.coroutines.core)
+    testImplementation(libs.okhttp.mockwebserver)
 }

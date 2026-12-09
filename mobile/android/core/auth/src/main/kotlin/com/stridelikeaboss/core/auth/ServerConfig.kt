@@ -9,9 +9,13 @@ import java.net.URISyntaxException
  * only a debug build may point at a local development server over cleartext,
  * which only the debug network security config allows.
  */
-class ServerConfig private constructor(internal val scheme: String, internal val host: String, internal val port: Int) {
-    /** The scheme, host and any port, with no trailing slash. */
-    internal val origin: String
+public class ServerConfig private constructor(
+    internal val scheme: String,
+    internal val host: String,
+    internal val port: Int
+) {
+    /** The scheme, host and any port, with no trailing slash: the API client's base URL (W2828). */
+    public val origin: String
         get() = if (port == NO_PORT) "$scheme://$host" else "$scheme://$host:$port"
 
     /** True for a cleartext server on one of the hosts the debug network security config allows. */

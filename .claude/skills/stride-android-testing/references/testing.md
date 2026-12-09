@@ -20,6 +20,14 @@ The stories and commands behind the `stride-android-testing` checklist.
 | `app/src/test/.../BackupRulesTest.kt` | Robolectric | the data extraction rules (cloud backup, device transfer) and the backup rules exclude `files/auth/`; `ReleaseManifestTest` checks the merged manifest names both and keeps `allowBackup` false (W2827) |
 | `test/kanban/mobile/android_project_test.exs` | ExUnit | modules, core-only dependencies, exact pins, the wrapper checksum, SDK levels, the tolerance, CI's emulator and retry, permissions, network security; the one verified callback filter, the debug-only scheme, the contract's redirect and client values, and the three local-host lists (W2966); only core:network names the generated APIs and infrastructure, and the fake and its fixtures are debug-only (W2826) |
 | `core/network/src/test/...` | JVM | every shared fixture decodes and encodes back, through `FixtureStrideApi` and through the generated APIs' own methods (Parameterized); unknown enum values and fields, nulls, a missing required field, dates, error bodies, the fake's misspelt keys, and `StrideApi` against core:network's `openapi.json` (W2826) |
+| `core/network/src/test/.../ApiClientTest.kt` | JVM (MockWebServer) | the client end to end: the version header, one refresh and one retry on a 401, parallel 401s sharing one refresh, a refused refresh signing out (cleanups and store), a 426 on a request and on the refresh, a read repeated once while the server restarts and a write never, no redirect followed (W2828) |
+| `core/network/src/test/.../RefreshCoordinatorTest.kt`, `RefreshOutcomeTest.kt`, `SessionFakes.kt` | JVM | the refresh under its lock: two callers share one refresh, a token already replaced is not refreshed again, a cancelled caller still stores the pair, a store failure fails without a sign-out, a sign-in or sign-out during the refresh wins, the bounded clear and the refused pair kept in memory; `FakeSessionTokens` suspends on read and rotate so a missing lock shows (W2828) |
+| `core/network/src/test/.../UpdateRequiredInterceptorTest.kt`, `AppUpdateStateTest.kt`, `ReadRetryInterceptorTest.kt`, `AppVersionTest.kt` | JVM (Parameterized) | which answers set Update required and with which link, the first 426 kept, which requests are repeated, and the header's text (W2828) |
+| `app/src/test/.../AppViewModelTest.kt` | JVM (Turbine) | the root's state follows `AppUpdateState`, a refusal before the root starts included (W2828) |
+| `app/src/test/.../StrideAppTest.kt`, `update/UpdateRequiredTest.kt`, `update/UpdateRequiredWidthTest.kt`, `update/OpenStoreTest.kt` | Robolectric (Compose, ATF) | the root swaps to Update required, its heading, message and Google Play button (never the App Store text), the store link check (Parameterized), the width at large font scales, and the intent the button sends (W2828) |
+| `app/src/test/.../update/UpdateRequiredScreenshotTest.kt` | Roborazzi | Update required on the phone and the tablet, light and dark, at 100% and 200% in German (W2828) |
+| `app/src/test/.../AppGraphTest.kt` | Robolectric (Hilt) | the app's real graph with the server and tokens replaced: a 426 the injected client receives shows Update required in the running activity, so both share one `AppUpdateState` (W2828) |
+| `test/kanban/mobile/android_strings_test.exs` | ExUnit | `mix mobile.strings` writes each locale's `strings.xml` and they are current: placeholders, plurals, escaping, `values-b+zh+Hans`, and the Play button string in all seven (W2828) |
 | `test/kanban/mobile/kotlin_contract_test.exs` | ExUnit | core:network's `openapi.json` matches what `KotlinContract` derives, keeps the app's operations and what they reach, and has no schema the Kotlin generator cannot compile (W2826) |
 | `test/kanban/mobile/font_parity_test.exs` | ExUnit | the Geist files match the iOS app's byte for byte |
 | `test/kanban/android_hook_scripts_test.exs` | ExUnit | `android_dev.sh`, `.android_dev.md` and `test/android_checks.sh` |
@@ -106,10 +114,10 @@ shape:
 Key it by test, not by break: one break that fails three tests is three
 entries, each with its own `test` and failing line. A test an ExUnit
 module-level `for` generates gets one entry per value, all pointing at the
-`test` line. A Parameterized row is the same: `test` stays a plain
-`file:line` of its `@Test` and the row's name goes in a `case` field; the
-skill gate reads only `file:line`, so a `file:line[row]` key matches no test
-(W2827). Restore each break byte for byte and check it with
+`test` line. A Parameterized row is the same: key it `file:line[row]`, the
+test's own line (its `@Test` or `fun` line; W2828 keys the `fun` line) with the row's name as JUnit prints it (`AppVersionTest.kt:17[1.0 (1)]`, the `fun` line); the
+skill gate drops the suffix and counts the entry for that line, so each row
+gets its own entry and its own break (W2827, W2828). Restore each break byte for byte and check it with
 `git diff --exit-code <file>` before writing `passes_when_restored`. A test
 that cannot be broken gets `"not_broken_reason"` and nulls for the two
 booleans. Write the record before the first review and give the same path to

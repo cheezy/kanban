@@ -518,6 +518,7 @@
     "task_security": "Consideraciones de Seguridad",
     "task_title": "Tarea",
     "update_required_action": "Abrir el App Store",
+    "update_required_action_play": "Abrir Google Play",
     "update_required_message": "Esta versión de Stride ya no es compatible. Actualiza la app para continuar.",
     "update_required_title": "Actualización necesaria",
     "verdict_failed": "{section}: fallido",

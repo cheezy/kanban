@@ -158,6 +158,36 @@ W2827 (token store), fixed in the task:
 - A doc comment and a skill line say which call a failure clears and which it
   fails (a read clears, a write keeps the pair), and name the task that builds
   a caller they rely on (W2828 retries `clear()`).
-- A break-it entry's `test` is a plain `file:line` of the `@Test` line, with a
-  Parameterized row in a `case` field, and is rekeyed when a doc comment
+- A break-it entry's `test` is the `file:line` of a line of the test's own
+  (its `@Test` or `fun` line; W2828's record keys the `fun` line), with a
+  Parameterized row as a `[row]` suffix naming the row as JUnit prints it
+  (one entry and break per row, W2828), and is rekeyed when a doc comment
   above the test moves it.
+
+W2828 (API client, refresh and Update required), fixed in the task:
+
+- Each `src/main` choice a test cannot see gets a test and a break: the
+  client's `limitedParallelism` dispatcher (`AppGraphTest` checks
+  `Dispatchers.IO` still runs a task while every client thread is busy), the
+  real graph's `X-Stride-App` against `BuildConfig`, the store link's null
+  row, and `FLAG_ACTIVITY_NEW_TASK` on the store intent (removing it crashes
+  `startActivity` from an application context, so assert it instead).
+- A pause is tested through an injected sleep that records what it was asked
+  for (`ApiClient.readRetry(sleep)`), never a wall-clock window.
+- A `MockWebServer` shared by a class's tests cannot start again after
+  `close()`: make a new one in `@Before`, before `hilt.inject()` reads its
+  port.
+- A store's writers that only one caller may use get a `@RequiresOptIn`
+  annotation (`@SessionWriter`), opted in by that caller and the fakes, and a
+  module whose API takes the store's type exposes it with `api(...)`.
+- A test's name says what it proves: rename it when a fix changes what it
+  checks.
+- 426 fixtures carry the server's body (`"error":"app_update_required"`).
+- A doctest line that generates a test per function gets one break-it entry
+  per function, the second keyed `[function/arity]`.
+- When a task changes what a convention plugin adds, every row that states it
+  (`references/build.md`) changes too.
+- Narrowing a class to `internal` breaks a `src/androidTest` file that names
+  it, and only the emulator run compiles those: after a visibility change run
+  `./gradlew :app:compileDebugAndroidTestKotlin` (`LaunchTest` exposed
+  `MainActivity` until it was made `internal` too).

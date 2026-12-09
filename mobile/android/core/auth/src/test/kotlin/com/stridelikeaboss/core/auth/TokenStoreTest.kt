@@ -23,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+@OptIn(SessionWriter::class)
 class TokenStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
