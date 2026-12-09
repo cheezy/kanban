@@ -191,8 +191,8 @@ side the apps call is described in [the person API](docs/api/me.md).
   macOS, Linux or Windows.
 - **Shared files** for both apps live in `mobile/shared/`
   ([what is there](mobile/shared/README.md)). `MIX_ENV=test mix mobile.api`
-  checks the API contract, copies it there for the Android client and writes
-  the version the iOS client is generated from into StrideKit, and
+  checks the API contract, copies it there, and writes the versions the iOS
+  and Android clients are generated from into StrideKit and core:network, and
   `MIX_ENV=test mix mobile.tokens` and `MIX_ENV=test mix mobile.strings`
   write the design tokens and strings, the second also the iOS app's string
   catalog.

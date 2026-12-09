@@ -29,6 +29,7 @@ mobile/android/
 | `stride.android.compose` | the Compose compiler plugin and the Compose BOM |
 | `stride.android.hilt` | Hilt on KSP, with `kotlin-metadata-jvm` on the KSP classpath |
 | `stride.android.roborazzi` | Roborazzi and Robolectric for JVM screenshot tests; hands the one tolerance to the test JVM as `stride.roborazzi.changeThreshold` |
+| `stride.android.openapi` | core:network only (W2826): the kotlinx.serialization compiler plugin, kotlinx-serialization-json and OkHttp, and one openapi-generator `GenerateTask` per variant that turns the module's `openapi.json` into the Kotlin client under `build/generated/kotlin/`, added to the variant's Kotlin sources (`StrideApiClient.kt` holds the options) |
 | `stride.ktlint` | ktlint 1.8.0, excluding generated sources under `build/` |
 
 A module's `build.gradle.kts` applies these by id, with no version, and adds
@@ -74,6 +75,25 @@ here shows up there.
   design's section 6.2). `android_project_test.exs` pins the list.
 - **No backup.** `android:allowBackup="false"`, so the tokens the app stores
   never reach a backup. Keep it off.
+- **The generated client (W2826).** openapi-generator 7.28's `kotlin`
+  generator, `jvm-okhttp4` with kotlinx.serialization, reads
+  `core/network/openapi.json`, which `mix mobile.api` derives through
+  `Kanban.Mobile.KotlinContract`, never `mobile/shared/openapi.json`: the whole
+  contract has operations outside the app whose schemas do not compile as
+  Kotlin (an `additionalProperties: true` object extends `HashMap`, a
+  several-type schema becomes an empty class). The generator writes no source
+  into the tree. The task class is used directly, so `org.openapi.generator`
+  is never applied and adds no `openApiGenerate` task. The generated APIs are
+  blocking calls that take an `xStrideApp` argument; `StrideApi` is the
+  module's suspend interface over them, and its real implementation (W2828)
+  adds the header through an interceptor. A generated enum falls back to
+  `unknown_default_open_api` for a value it does not know.
+- **Fixtures in debug only.** core:network's debug variant adds
+  `mobile/shared/fixtures` as Java resources (`addStaticSourceDirectory`) and
+  holds `FixtureStrideApi` and `SharedFixtures` in `src/debug`, so previews and
+  JVM tests in any module can read them and a release AAR carries neither;
+  check with `unzip -l` on `build/outputs/aar/network-release.aar`'s
+  `classes.jar` after `:core:network:assembleRelease`.
 - **Network security.** Release allows HTTPS only; debug allows cleartext to
   `localhost`, `10.0.2.2` (the emulator's host) and `127.0.0.1` only.
 

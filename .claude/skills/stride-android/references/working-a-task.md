@@ -98,8 +98,9 @@ service (upstream pull request #495).
 
 ## The goal ahead
 
-Phase 1c's first goal continues with: the generated Kotlin OpenAPI client in
-`core:network` (W2826), `TokenStore` in `core:auth` (W2827), `ApiClient` with
-the version header, refresh on 401 and the 426 update screen (W2828), the
-Sign in screen with AppAuth (W2829) and the App Links callback (W2966).
+Phase 1c's first goal continues with: `TokenStore` in `core:auth` (W2827),
+`ApiClient` with the version header, refresh on 401 and the 426 update screen
+over the generated client and `StrideApi` (W2828), and the Sign in screen with
+AppAuth (W2829). W2826 (the generated client) and W2966 (the App Links
+callback) are built.
 `stride-android-data` holds what the iOS app learned about each.

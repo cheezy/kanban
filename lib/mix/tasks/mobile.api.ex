@@ -8,6 +8,8 @@ defmodule Mix.Tasks.Mobile.Api do
     * `mobile/shared/openapi.json` (W2779), which keeps the contract's exact bytes
     * `mobile/ios/StrideKit/Sources/StrideKit/openapi.json` (W2783), which
       `Kanban.Mobile.SwiftContract.derive!/1` derives for the Swift generator
+    * `mobile/android/core/network/openapi.json` (W2826), which
+      `Kanban.Mobile.KotlinContract.derive!/1` derives for the Kotlin generator
 
   It first checks the contract with
   `Kanban.Mobile.ApiContract.validate/1`: it must parse, every operation needs
@@ -23,13 +25,15 @@ defmodule Mix.Tasks.Mobile.Api do
       MIX_ENV=test mix mobile.api
 
   It takes no arguments. Rerun it and commit the result whenever the contract
-  changes: `test/kanban/mobile/api_contract_test.exs` and
-  `test/kanban/mobile/swift_contract_test.exs` fail while a committed copy is
+  changes: `test/kanban/mobile/api_contract_test.exs`,
+  `test/kanban/mobile/swift_contract_test.exs` and
+  `test/kanban/mobile/kotlin_contract_test.exs` fail while a committed copy is
   stale. Never edit a copy by hand.
   """
   use Mix.Task
 
   alias Kanban.Mobile.ApiContract
+  alias Kanban.Mobile.KotlinContract
   alias Kanban.Mobile.SwiftContract
 
   @impl Mix.Task
@@ -43,7 +47,7 @@ defmodule Mix.Tasks.Mobile.Api do
   end
 
   @doc """
-  Checks the contract and writes both copies, returning `:ok`. Raises
+  Checks the contract and writes the three copies, returning `:ok`. Raises
   `ArgumentError` listing every problem, without writing, when the contract
   is invalid.
 
@@ -53,6 +57,8 @@ defmodule Mix.Tasks.Mobile.Api do
     * `:output` - the exact copy to write, default `mobile/shared/openapi.json`
     * `:swift_output` - the Swift document to write, default
       `mobile/ios/StrideKit/Sources/StrideKit/openapi.json`
+    * `:kotlin_output` - the Kotlin document to write, default
+      `mobile/android/core/network/openapi.json`
   """
   @spec generate(keyword()) :: :ok
   def generate(opts) do
@@ -60,12 +66,15 @@ defmodule Mix.Tasks.Mobile.Api do
     output = Keyword.get(opts, :output, ApiContract.output_path())
 
     swift_output = Keyword.get(opts, :swift_output, SwiftContract.output_path())
+    kotlin_output = Keyword.get(opts, :kotlin_output, KotlinContract.output_path())
 
     json = source |> File.read!() |> ApiContract.validate_source!()
     swift_json = SwiftContract.derive!(json)
+    kotlin_json = KotlinContract.derive!(json)
 
     write!(output, json)
     write!(swift_output, swift_json)
+    write!(kotlin_output, kotlin_json)
   end
 
   defp write!(path, contents) do

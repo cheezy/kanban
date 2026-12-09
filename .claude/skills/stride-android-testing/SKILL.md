@@ -13,7 +13,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 ## Before you write
 
 **Which kind of test**
-- Test a view model, repository or mapper with a JVM unit test (JUnit 4, `kotlinx-coroutines-test`, Turbine for flows) and fakes, not mocks of our own classes (`android-skills:android-testing`). The catalog has JUnit, Robolectric and Roborazzi only; the first task that tests a view model adds `kotlinx-coroutines-test` and Turbine, pinned, through a convention plugin (design §19.3).
+- Test a view model, repository or mapper with a JVM unit test (JUnit 4, `kotlinx-coroutines-test`, Turbine for flows) and fakes, not mocks of our own classes (`android-skills:android-testing`). The catalog has `kotlinx-coroutines-test` since W2826 (core:network's tests); the first task that tests a view model adds Turbine, pinned, and moves both into a convention plugin (design §19.3).
 - Test a screen's look with a Roborazzi screenshot under Robolectric: light and dark, each at 100% and 200% font scale, on the phone and the tablet qualifiers, for every state the task names (design §19.3).
 - Test a screen's behaviour (taps, keys, what shows after an event) with a Compose UI test on Robolectric where it can run there; keep instrumented tests (`src/androidTest`) for what needs a real device: the launch, the Keystore, BiometricPrompt, App Links, notifications.
 - Fake BiometricPrompt and the Keystore behind an interface the app owns, as iOS fakes the Secure Enclave (`stride-android-data`).

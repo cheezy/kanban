@@ -43,7 +43,7 @@ W2966 (sign-in callback), fixed in the task:
   Gradle check and the debug cleartext domains) gets a guard test that the
   copies match; a comment saying they "cannot drift" is not one.
 - A placeholder's comment ("until its first real types arrive") is updated
-  when the real types land.
+  when the real types land (W2966, again in W2826).
 - An exported activity, a method and a constant no other module names are
   `internal` too; Kotlin compiles them public, so the manifest and Hilt still
   find them.
@@ -99,3 +99,34 @@ found these, and each has a Kotlin form. The agent checks them:
 - A UI assertion must be able to fail: `assertDoesNotExist()` on a node a lazy
   list never composed proves nothing.
 - Two kinds of node with one test tag make `onNodeWithTag` pick the wrong one.
+
+W2826 (generated API client), fixed in the task:
+
+- A generated method whose return type is `kotlin.Any` cannot decode with
+  kotlinx.serialization: map its schema (`schemaMappings` in
+  `StrideApiClient.kt`) and test every fixture through the generated APIs'
+  own methods (`GeneratedClientStrideApi`), not only through the models.
+- A type the module's interface takes is the module's own, never an enum
+  nested in a generated API class; a test checks the two hold the same values.
+- Only core:network names the generated `apis` and `infrastructure` packages
+  (`android_project_test.exs` checks it); other modules see `StrideApi`.
+- An interface copied from a contract by hand gets a test that its method
+  names equal the contract's `operationId`s, compared as lists with one name
+  per method, never sets, so an overload shows as a repeat.
+- A fake that takes keys by name refuses a name that matches nothing, so a
+  misspelt key cannot leave a test passing on the default answer.
+- A convention plugin that configures another plugin's extension waits for it
+  with `pluginManager.withPlugin`, so the order a module applies them in does
+  not matter; its `dependencies` block goes inside too, since `implementation`
+  exists only once the Android plugin is applied.
+- A fake decodes every body the real client decodes, even one the caller drops
+  (`oauthRevoke`), and refuses a replacement for an operation with no body.
+- A set of operations written out by hand is derived instead (the bodiless
+  ones are those with no fixture), and a test over it is Parameterized on the
+  derived rows.
+- A folder a test reads goes in through a `CommandLineArgumentProvider` with a
+  relative `@InputDirectory`, never an absolute `systemProperty`, so the cache
+  key does not depend on the checkout.
+- A claim the build makes ("release builds carry neither") gets a guard test.
+- A doc comment says what exists now; what a later task adds is named with
+  that task's id.

@@ -1,0 +1,128 @@
+package com.stridelikeaboss.core.network
+
+import com.stridelikeaboss.core.network.generated.models.ApprovalChallengeRequest
+import com.stridelikeaboss.core.network.generated.models.ApprovalChallengeResponse
+import com.stridelikeaboss.core.network.generated.models.ApproveReviewRequest
+import com.stridelikeaboss.core.network.generated.models.ApprovedReviewResponse
+import com.stridelikeaboss.core.network.generated.models.ChangesRequestedReviewResponse
+import com.stridelikeaboss.core.network.generated.models.DecisionListResponse
+import com.stridelikeaboss.core.network.generated.models.MeAfterGoalResponse
+import com.stridelikeaboss.core.network.generated.models.MeAgentsResponse
+import com.stridelikeaboss.core.network.generated.models.MeBoardListResponse
+import com.stridelikeaboss.core.network.generated.models.MeCaptureRequest
+import com.stridelikeaboss.core.network.generated.models.MeColumnPageResponse
+import com.stridelikeaboss.core.network.generated.models.MeCommentRequest
+import com.stridelikeaboss.core.network.generated.models.MeGoalDetailResponse
+import com.stridelikeaboss.core.network.generated.models.MeGoalListResponse
+import com.stridelikeaboss.core.network.generated.models.MeMoveToBacklogResponse
+import com.stridelikeaboss.core.network.generated.models.MeProgramDetailResponse
+import com.stridelikeaboss.core.network.generated.models.MeProgramListResponse
+import com.stridelikeaboss.core.network.generated.models.MePromoteRequest
+import com.stridelikeaboss.core.network.generated.models.MePromoteResponse
+import com.stridelikeaboss.core.network.generated.models.MeResponse
+import com.stridelikeaboss.core.network.generated.models.MeSocketTokenResponse
+import com.stridelikeaboss.core.network.generated.models.MeTargetDetailResponse
+import com.stridelikeaboss.core.network.generated.models.MeTargetListResponse
+import com.stridelikeaboss.core.network.generated.models.MeTaskDetailResponse
+import com.stridelikeaboss.core.network.generated.models.NotificationSettingsResponse
+import com.stridelikeaboss.core.network.generated.models.NotificationSettingsUpdate
+import com.stridelikeaboss.core.network.generated.models.OAuthRevokeRequest
+import com.stridelikeaboss.core.network.generated.models.OAuthTokenRequest
+import com.stridelikeaboss.core.network.generated.models.OAuthTokenResponse
+import com.stridelikeaboss.core.network.generated.models.RequestReviewChangesRequest
+import com.stridelikeaboss.core.network.generated.models.ReviewDetailResponse
+import com.stridelikeaboss.core.network.generated.models.ReviewFileDiffResponse
+import com.stridelikeaboss.core.network.generated.models.ReviewQueueResponse
+import com.stridelikeaboss.core.network.generated.models.TaskCommentEnvelope
+import com.stridelikeaboss.core.network.generated.models.UserDeviceList
+import com.stridelikeaboss.core.network.generated.models.UserDeviceResponse
+import com.stridelikeaboss.core.network.generated.models.UserDeviceUpdate
+
+/**
+ * The Stride API operations the app calls, one per `operationId` tagged
+ * `Mobile` or `OAuth` in the contract, with the generated request and response
+ * types. Code that reads the API takes this interface, so a test or a preview
+ * runs on `FixtureStrideApi` (debug builds only). The real client over
+ * OkHttp, which will send the `X-Stride-App` header itself and so takes none
+ * here, and the repositories that take this interface arrive with W2828.
+ *
+ * A response that does not match its schema fails to decode with an exception
+ * (kotlinx.serialization's `SerializationException`, or `DateTimeParseException`
+ * for a date with no offset); the repository turns it into a domain error.
+ */
+public interface StrideApi {
+    public suspend fun oauthToken(request: OAuthTokenRequest): OAuthTokenResponse
+
+    public suspend fun oauthRevoke(request: OAuthRevokeRequest)
+
+    public suspend fun getMe(): MeResponse
+
+    public suspend fun listMyDecisions(): DecisionListResponse
+
+    public suspend fun listMyReviews(): ReviewQueueResponse
+
+    public suspend fun getMyReview(taskId: Int): ReviewDetailResponse
+
+    public suspend fun getMyReviewFile(taskId: Int, index: Int, filesVersion: String? = null): ReviewFileDiffResponse
+
+    public suspend fun createMyReviewApprovalChallenge(
+        taskId: Int,
+        request: ApprovalChallengeRequest
+    ): ApprovalChallengeResponse
+
+    public suspend fun approveMyReview(
+        taskId: Int,
+        request: ApproveReviewRequest,
+        idempotencyKey: String? = null
+    ): ApprovedReviewResponse
+
+    public suspend fun requestMyReviewChanges(
+        taskId: Int,
+        request: RequestReviewChangesRequest,
+        idempotencyKey: String? = null
+    ): ChangesRequestedReviewResponse
+
+    public suspend fun listMyBoards(): MeBoardListResponse
+
+    public suspend fun getMyBoardColumn(id: Int, name: String, page: Int? = null): MeColumnPageResponse
+
+    public suspend fun promoteMyBoardTasks(id: Int, request: MePromoteRequest): MePromoteResponse
+
+    public suspend fun getMyTask(id: Int): MeTaskDetailResponse
+
+    public suspend fun captureMyTask(request: MeCaptureRequest): MeTaskDetailResponse
+
+    public suspend fun commentOnMyTask(id: Int, request: MeCommentRequest): TaskCommentEnvelope
+
+    public suspend fun moveMyTaskToBacklog(id: Int): MeMoveToBacklogResponse
+
+    public suspend fun listMyGoals(filter: GoalFilter? = null, page: Int? = null): MeGoalListResponse
+
+    public suspend fun getMyGoal(id: Int): MeGoalDetailResponse
+
+    public suspend fun getMyGoalAfterGoal(id: Int): MeAfterGoalResponse
+
+    public suspend fun listMyPrograms(): MeProgramListResponse
+
+    public suspend fun getMyProgram(id: Int): MeProgramDetailResponse
+
+    public suspend fun listMyTargets(): MeTargetListResponse
+
+    public suspend fun getMyTarget(id: Int): MeTargetDetailResponse
+
+    public suspend fun listMyAgents(): MeAgentsResponse
+
+    public suspend fun createMySocketToken(): MeSocketTokenResponse
+
+    public suspend fun getMyNotificationSettings(): NotificationSettingsResponse
+
+    public suspend fun updateMyNotificationSettings(request: NotificationSettingsUpdate): NotificationSettingsResponse
+
+    public suspend fun listMyDevices(): UserDeviceList
+
+    public suspend fun updateCurrentDevice(request: UserDeviceUpdate): UserDeviceResponse
+
+    public suspend fun revokeMyDevice(id: Int)
+
+    public suspend fun signOutCurrentDevice()
+}

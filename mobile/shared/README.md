@@ -13,7 +13,7 @@ names a single `mobile/shared/tokens.json`, the generated tokens live in the
 | [tokens/](tokens/README.md) | colour and type tokens | the `.stride-screen` tokens in `assets/css/app.css` and the text styles in `lib/kanban/mobile/type_scale.ex` | `mix mobile.tokens` (generated) |
 | [strings/](strings/README.md) | app strings in seven locales | `priv/gettext/*/LC_MESSAGES/mobile.po` | `mix mobile.strings` (generated) |
 | [fixtures/](fixtures/README.md) | example API responses | `priv/openapi/stride-api.json` | written by hand, checked against the contract |
-| [openapi.json](openapi.json) | the API contract, which the Android app generates its client from | `priv/openapi/stride-api.json` | `mix mobile.api` (checked, then copied byte for byte) |
+| [openapi.json](openapi.json) | the API contract, from which each app's own generator document is derived | `priv/openapi/stride-api.json` | `mix mobile.api` (checked, then copied byte for byte) |
 
 `mix mobile.tokens`, `mix mobile.strings` and `mix mobile.api` exist, and
 `tokens/tokens.json`, the seven `strings/<locale>.json` files and
@@ -41,9 +41,7 @@ every `/api/me` operation must require `deviceAuth` and give a response schema
 for each 2xx response that has a body. It writes nothing when a rule fails.
 `test/kanban/mobile/api_contract_test.exs` fails when `openapi.json` is stale;
 refresh it with `MIX_ENV=test mix mobile.api`. Each app's own build generates
-its client, so no client generator runs in the Elixir build. The Android build
-will read `openapi.json` with the Gradle OpenAPI plugin; its config is not
-committed yet.
+its client, so no client generator runs in the Elixir build.
 
 The iOS build reads a second document that the same task writes,
 `mobile/ios/StrideKit/Sources/StrideKit/openapi.json`. It is derived from the
@@ -52,6 +50,17 @@ OpenAPI Generator would drop or refuse: for example, it opens the enums the app
 reads, so a value the API adds later still decodes. Its module documentation
 lists every change. `test/kanban/mobile/swift_contract_test.exs` fails when that
 document is stale.
+
+The Android build reads a third, `mobile/android/core/network/openapi.json`
+(W2826). `Kanban.Mobile.KotlinContract` derives it: it keeps only the `Mobile`
+and `OAuth` operations and the components they reach, and loosens the two
+shapes the Kotlin generator cannot compile. core:network's
+`stride.android.openapi` convention plugin generates the Kotlin client from it
+into the build directory, so no generated source is committed.
+`test/kanban/mobile/kotlin_contract_test.exs` fails when that document is
+stale. Debug builds of core:network also carry `fixtures/` as Java resources
+for `FixtureStrideApi`, and its `FixtureDecodingTest` decodes every fixture
+with the generated types.
 
 Never edit a generated file by hand: change its source and run the
 generator.

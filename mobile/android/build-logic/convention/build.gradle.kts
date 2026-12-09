@@ -21,6 +21,8 @@ dependencies {
     implementation(libs.hilt.gradlePlugin)
     implementation(libs.roborazzi.gradlePlugin)
     implementation(libs.ktlint.gradlePlugin)
+    implementation(libs.openapi.generator.gradlePlugin)
+    implementation(libs.kotlin.serialization.gradlePlugin)
 }
 
 ktlint {
@@ -48,6 +50,10 @@ gradlePlugin {
         register("androidRoborazzi") {
             id = "stride.android.roborazzi"
             implementationClass = "RoborazziConventionPlugin"
+        }
+        register("androidOpenApi") {
+            id = "stride.android.openapi"
+            implementationClass = "AndroidOpenApiConventionPlugin"
         }
         register("ktlint") {
             id = "stride.ktlint"

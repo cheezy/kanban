@@ -291,4 +291,43 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       end
     end
   end
+
+  describe "the generated API client (W2826)" do
+    test "only core:network names the generated client's APIs and infrastructure" do
+      outside =
+        for path <- kotlin_sources(),
+            not String.starts_with?(path, "core/network/"),
+            read(path) =~ ~r/core\.network\.generated\.(apis|infrastructure)\b/,
+            do: path
+
+      assert outside == []
+    end
+
+    test "the fake and its fixtures are in core:network's debug variant only" do
+      fakes =
+        for path <- kotlin_sources(),
+            Path.basename(path) in ["FixtureStrideApi.kt", "SharedFixtures.kt"],
+            do: path
+
+      assert Enum.all?(fakes, &String.starts_with?(&1, "core/network/src/debug/"))
+      assert length(fakes) == 2
+
+      build = read("core/network/build.gradle.kts")
+
+      assert [_one] = Regex.scan(~r/addStaticSourceDirectory\(sharedFixtures/, build)
+
+      assert build =~
+               ~r/onVariants\(selector\(\)\.withBuildType\("debug"\)\)[^}]*addStaticSourceDirectory\(sharedFixtures/
+    end
+  end
+
+  # Every Kotlin source under mobile/android, relative to it, without build output.
+  defp kotlin_sources do
+    base = Path.join(@root, @android)
+
+    for path <- base |> Path.join("**/*.kt") |> Path.wildcard(),
+        relative = Path.relative_to(path, base),
+        not String.contains?("/" <> relative, "/build/"),
+        do: relative
+  end
 end

@@ -16,7 +16,9 @@ general patterns. The design's sections 7, 9 and 11 are the contract.
 ## Before you write
 
 **The API client (W2826, W2828)**
-- Generate the client in `core:network` with openapi-generator (OkHttp and kotlinx.serialization) from `mobile/shared/openapi.json`, in the build, never committed; pin the generator plugin in the catalog. `mix mobile.api` checks and copies the contract; when the client lacks something, change the contract, not the generated code.
+- The client is generated in `core:network` by the `stride.android.openapi` convention plugin (openapi-generator 7.28, OkHttp, kotlinx.serialization) from `core/network/openapi.json`, which `mix mobile.api` derives through `Kanban.Mobile.KotlinContract`, into `build/`, never committed (W2826). When the client lacks something or does not compile, change the contract or the derivation, never the generated code; a new generator workaround goes in `StrideApiClient.kt` with its reason.
+- Take `StrideApi` (suspend functions over the generated types) in repositories, and `FixtureStrideApi` in their tests and in previews; it is in core:network's debug variant only, with the fixtures as debug Java resources (W2826).
+- Expect a response missing a required field to throw kotlinx.serialization's `SerializationException`, and a date with no offset `DateTimeParseException`; the repository maps both to a domain error (W2826).
 - Keep the generated types inside `core:network` and the repositories; map them to domain models at the repository, so a contract change does not reach a view model.
 - Build one `OkHttpClient` and one API client for the process (a Hilt `@Singleton`); two would refresh the same token twice, and the server revokes the device for a reused refresh token (design §7.1).
 - Send `X-Stride-App: android/<versionName> (<versionCode>)` on every request through an interceptor (design §7.2).
