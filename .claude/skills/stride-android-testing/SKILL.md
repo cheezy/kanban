@@ -45,7 +45,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Put the emulator back as you found it: English, light theme, font scale 1.0, animations on.
 
 **Break-its**
-- Record a break-it for every test the task adds or changes, instrumented and ExUnit tests included, before the first review; the skill gate warns at the `stride-android-reviewer` dispatch and refuses the task review until each has a proven entry (W2825, W2826, W2827).
+- Record a break-it for every test the task adds or changes, instrumented and ExUnit tests included, before the first review, and again for every test a round's fixes add or move before the next round; the skill gate refuses each `stride-android-reviewer` dispatch and the task review until each has a proven entry under its current line (W2825, W2826, W2827, W2828).
 - Then break each branch, constant and exception mapping in the changed `src/main` lines once, apart from the per-test breaks, and add a test for every break no test fails (a promised key size, an SDK check, an error mapping); W2827's reviewer found four such changes passing every test, across three rounds (W2827).
 - Count each test an ExUnit module-level `for` generates as its own test, and break each value it checks (W2966).
 - Break the product code, never the test or a test helper; a break that fails the build proves nothing, so break a value, a branch or a string the test reads.

@@ -55,6 +55,7 @@ patterns.
 
 **The design artifact**
 - Build every screen from its artboard in the Stride Mobile 1.0 artifact (slug `092b31aa-ce81-4c06-b13b-50b421ad1bbf`), the same one the iOS app uses: read `project/Android<Name>.dc.html` and the shared `project/<Name>.dc.html` it wraps before you write the composable, and check it against `AndroidDark` and `AndroidLargestText`. List the live files before deciding an artboard is missing; `references/design.md` maps each module to its artboards.
+- When a screen the task builds has no artboard (neither `Android<Name>` nor `<Name>`), decide at planning: add `Android<Name>.dc.html` to the artifact from the iOS screen it mirrors before the first review (with the user's word, since the artifact is public), or record that the user waived it; name the decision in every `stride-android-reviewer` dispatch. W2828's update screen had none, and the reviewer raised it in five rounds (W2828).
 - When a screen is built differently from its artboard, update the artifact in the same task, reading the live version first, and add an "as built (Wnnnn)" note on that artboard that says which platform departs. The artifact is public: send every change with `shared_live` set to `public`.
 - Read a component's spec in the artifact's `stride-mobile.css` before drawing it; reuse a composable in `core:designsystem` before drawing a pill, card or notice again.
 

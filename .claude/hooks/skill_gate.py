@@ -849,15 +849,16 @@ def pre_agent(root, data):
 
 
 def reviewer_break_its(root, tool_input):
-    """A warning when stride-android-reviewer is dispatched before the break-it record
-    covers the branch's tests: a key it cannot match cost W2827 a review round."""
+    """Refuses stride-android-reviewer until the break-it record covers the branch's
+    tests. A warning here was dispatched past in W2828, and its rounds 2 and 3
+    (about 40 minutes) went on records the warning had already listed (W2827, W2828)."""
     problem = break_its_missing(root, changed_files(root), tool_input)
     if not problem:
         return None
-    return context(
-        "pre-agent",
-        f"Skill gate, before {ANDROID_REVIEWER}: {problem}. The task review will refuse until it does. "
-        "This is a warning only: the dispatch went through.",
+    return deny(
+        f"Skill gate, before {ANDROID_REVIEWER}: {problem}. Prove and key every test the branch "
+        "adds or changes, including those the last round's fixes added or moved (rekey any "
+        "test an edit shifted), then dispatch the review."
     )
 
 

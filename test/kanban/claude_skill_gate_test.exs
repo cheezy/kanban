@@ -891,20 +891,43 @@ EOF],
       assert denied!(review(ctx)) =~ "has no proven entry for 1 test(s)"
     end
 
-    test "warns, never refuses, at the stride-android-reviewer dispatch until the record is whole (W2827)",
-         ctx do
+    test "refuses the stride-android-reviewer dispatch until the record is whole (W2828)", ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
-      text = ctx |> android_review() |> dispatch_warned!()
+      reason = denied!(android_review(ctx))
 
-      assert text =~ "Skill gate, before stride-android-reviewer:"
+      assert reason =~ "Skill gate, before stride-android-reviewer:"
 
-      assert text =~
+      assert reason =~
                ".stride/.break-it-W1.json (it does not exist) has no proven entry for 2 test(s)"
 
-      assert text =~ "ReviewScreenTest.kt:4 approvesTheTask"
+      assert reason =~ "ReviewScreenTest.kt:4 approvesTheTask"
+      assert reason =~ "rekey any test an edit shifted"
 
       break_it_record(ctx, "W1", [proven("#{@review_test}:4"), proven("#{@review_test}:9")])
       assert android_review(ctx) == nil
+    end
+
+    test "refuses the stride-android-reviewer dispatch when an edit above a test moved its line",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      break_it_record(ctx, "W1", [proven("#{@review_test}:4"), proven("#{@review_test}:9")])
+      assert android_review(ctx) == nil
+
+      # Ten lines above the class put both old keys before either test.
+      blank = String.duplicate("\n", 10)
+
+      shifted =
+        String.replace(
+          @kotlin_test,
+          "class ReviewScreenTest {",
+          blank <> "class ReviewScreenTest {"
+        )
+
+      add_test_file(ctx, @review_test, shifted)
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ "has no proven entry for 2 test(s)"
+      assert reason =~ "ReviewScreenTest.kt:14 approvesTheTask"
     end
 
     test "stays quiet at the stride-android-reviewer dispatch on a branch without tests", ctx do
@@ -1277,13 +1300,6 @@ EOF],
     assert %{"hookSpecificOutput" => %{"additionalContext" => text} = hook} = out
     refute hook["permissionDecision"]
     assert text =~ "This is a warning only: the edit went through."
-    text
-  end
-
-  defp dispatch_warned!(out) do
-    assert %{"hookSpecificOutput" => %{"additionalContext" => text} = hook} = out
-    refute hook["permissionDecision"]
-    assert text =~ "This is a warning only: the dispatch went through."
     text
   end
 
