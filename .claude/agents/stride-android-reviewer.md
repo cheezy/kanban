@@ -54,6 +54,11 @@ Work in the repository root (the folder holding `.stride.md`). The base is
   `strings.xml`, colour scheme and API client, once their generators exist).
 - Read the other files the change adds (a manifest, a resource XML, an ExUnit
   guard test, android.yml) for what they break of the skills.
+- From the first round, review the branch's changes to `README.md`, `docs/`
+  and the Android skills too, and grep `README.md` and `docs/` for each value
+  the branch changes (a redirect, a server URL, a setup step, a "will be
+  documented" note); report every stale statement. W2966 found them one round
+  at a time over four rounds.
 
 ## 3. Run the lessons check
 
@@ -87,6 +92,17 @@ Check every changed line, and the code it touches, against:
   `StateFlow` collected with `collectAsStateWithLifecycle`, effects through a
   `Channel`, no decision in a composable, injected dispatchers, errors mapped
   at the repository, feature modules depending only on core.
+
+For each rule a finding breaks, search every changed file for the same
+pattern (a public declaration, a loop over cases, a regex guard, a stale
+value) and report every instance in this round, one finding each, never only
+the first: W2966 needed seven rounds because the same rules came back.
+
+When the dispatch names a break-it record, list every test the branch adds or
+changes (Kotlin `@Test` functions, ExUnit `test` blocks, and each test an
+ExUnit module-level `for` generates, once per value) and report each one the
+record does not name as a `stride-android-testing` finding with rule
+`break-it`.
 
 Report only genuine problems, the low ones too: the user asked for every
 finding to be fixed. Do not report style the skills and ktlint do not ask for.

@@ -64,11 +64,13 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Run the checks the hook runs from `mobile/android`: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain`. `./gradlew ktlintFormat` fixes most ktlint findings; read what it changed.
 - Run one module's or one class's tests with `./gradlew :app:testDebugUnitTest --tests 'com.stridelikeaboss.app.SmokeTest'`.
 - Record changed screenshots with `./gradlew recordRoborazziDebug` on this Mac and commit the images with the change (`stride-android-testing`).
-- Before completing, run `./gradlew connectedDebugAndroidTest` on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, one at a time; no hook runs them (`stride-android-testing`).
+- Before completing, run `./gradlew :app:connectedDebugAndroidTest` on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, one at a time; no hook runs them (`stride-android-testing`). Only `app` has `src/androidTest`; the root task builds a test APK for every module, and one stalled for 13 minutes in W2966.
+- When a backgrounded Gradle run's log stops growing for three minutes, run `./gradlew --stop` and start it again (W2966).
+- Run `./gradlew ktlintFormat` after each batch of new Kotlin files, before `ktlintCheck` or a test run: the style here refuses trailing commas and wants one argument per line once a call wraps (W2966).
 - Run anything over two minutes in the background and never under a `timeout`: a killed Gradle run has to be run again from the start.
 - After changing `mobile/shared/`, run `MIX_ENV=test mix mobile.strings`, `mobile.tokens` and `mobile.api`, then `test/kanban/mobile/` and `test/mix/tasks/mobile/`.
 - When an Android CI run fails, dispatch the `stride-android-ci-triage` agent with the run id; do not read the logs in the main context.
-- Script a file edit with `python3 -I`, never `ruby -e` (W2813).
+- Edit a mapped file with the Edit tool; use a `python3 -I` script only for a break-it or a bulk change the Edit tool cannot make, and never `ruby -e` (W2813, W2966).
 
 **Hooks**
 - Switch hooks with `./android_dev.sh` and back with `./stride_dev.sh`; never commit or "fix" the modified `.stride.md`.
@@ -91,6 +93,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Dispatch the `stride-android-reviewer` agent after the last Kotlin or Gradle change and before `stride:task-reviewer`, fix every finding (the low ones too), and dispatch it again after the fixes; the skill gate refuses the task-reviewer dispatch on a Kotlin or Gradle branch until it has run after the last such change.
 - Dispatch the last reviewer round with the Agent tool, never by resuming an earlier run through SendMessage: the gate counts only a dispatch that starts after the last change (W2970).
 - Record a break-it for every test the task adds or changes, the instrumented ones and the ExUnit guard tests included, before the first review; W2825's review marked two tests without one (`stride-android-testing`).
+- Before the first review, quote each acceptance criterion and each "say so in <file>" in the task's description, and write beside each the file and line that meets it; one with no line is not done (W2966 missed a sentence its description asked for in `docs/api/oauth.md`).
 - Check every task id a comment credits with `git log -S`: W2825 credited android.yml's AGP check to W2780, a docs task, when W2775 added it.
 - When a value changes, change every file that states it: README still said API 35 after W2825 moved the emulator to 37 (`references/review-rules.md`).
 

@@ -37,11 +37,13 @@ commands in full. `android-skills:android-testing` has the general patterns.
 **Emulators**
 - Use `Pixel_7_API_37` (phone) and `Pixel_Tablet_API_37` (tablet); the API 35 images are from before W2825. The SDK names the image `android-37.0`; a bare `37` names no package (W2825).
 - Start an emulator in the background, wait for `sys.boot_completed`, and leave it running between runs; run one device at a time when reading a failure (`stride-android/references/commands.md`).
-- Before completing a task that changes app code, run `./gradlew connectedDebugAndroidTest` on both emulators; no hook runs them, and CI runs only the phone.
+- Before completing a task that changes app code, run `./gradlew :app:connectedDebugAndroidTest` on both emulators; no hook runs them, and CI runs only the phone.
+- While you iterate, run the instrumented tests on the phone and leave it running; run both emulators once, after the last reviewer round's fixes, not after every round (W2966 booted emulators five times).
 - Put the emulator back as you found it: English, light theme, font scale 1.0, animations on.
 
 **Break-its**
 - Record a break-it for every test the task adds or changes, instrumented and ExUnit tests included, before the first review: W2825's review marked `LaunchTest.kt` and `repository_layout_test.exs` without one.
+- Count each test an ExUnit module-level `for` generates as its own test, and break each value it checks; list the branch's tests against the break-it record before the first review, as W2966's task review found seven without one.
 - Break the product code, never the test or a test helper; a break that fails the build proves nothing, so break a value, a branch or a string the test reads.
 - Break in a scratch copy, or in the tree with a byte-for-byte restore checked by `git diff --exit-code` on the file; never leave a break behind for `after_doing`'s `git add -A`.
 - Record for each break: the file and exact change, the command, the failing test's name and the key failure line, and the restore. Write every failing test's name out in full.

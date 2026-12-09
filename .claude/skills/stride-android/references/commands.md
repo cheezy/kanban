@@ -27,7 +27,7 @@ The commands an Android task runs, in full. Gradle commands run in
 | Record screenshots | `./gradlew recordRoborazziDebug` (or one module's `:app:recordRoborazziDebug`) |
 | Compare screenshots | `./gradlew verifyRoborazziDebug` |
 | Lint | `./gradlew lintDebug` |
-| Emulator tests | `./gradlew connectedDebugAndroidTest` (every connected device) |
+| Emulator tests | `./gradlew :app:connectedDebugAndroidTest` (every connected device; only `app` has instrumented tests) |
 | Install | `./gradlew installDebug` |
 | Dependencies of a module | `./gradlew :app:dependencies --configuration debugRuntimeClasspath` |
 
