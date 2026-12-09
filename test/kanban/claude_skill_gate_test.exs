@@ -433,6 +433,79 @@ EOF],
       end
     end
 
+    # Payload builders: every write lands in scratch space, named literally,
+    # so the Kotlin and Elixir paths in the payload's strings are data (W2966).
+    @kotlin "mobile/android/core/auth/src/main/kotlin/com/stridelikeaboss/core/auth/OAuthAttempt.kt"
+    @scratch_writes [
+      """
+      python3 -I - <<'EOF'
+      import json
+      payload = {"key_files": ["#{@kotlin}", "lib/kanban/tasks.ex"]}
+      with open('.stride/complete.json', 'w') as f:
+          f.write(json.dumps(payload))
+      EOF
+      """,
+      """
+      cat > .stride/complete.json <<'EOF'
+      {"key_files": ["#{@kotlin}"], "summary": "File.write in lib/kanban/tasks.ex"}
+      EOF
+      """,
+      """
+      python3 -I - <<'EOF'
+      from pathlib import Path
+      Path('/private/tmp/claude-501/scratchpad/payload.json').write_text('["#{@kotlin}"]')
+      EOF
+      """,
+      """
+      cd mobile/android && python3 -I - <<'EOF'
+      open("/tmp/payload.json", "w").write('["#{@kotlin}"]')
+      EOF
+      """
+    ]
+
+    # The same builders, with one write that is not a literal scratch path.
+    @mixed_writes [
+      """
+      python3 -I - <<'EOF'
+      open('.stride/complete.json', 'w').write('x')
+      open('#{@kotlin}', 'w').write('x')
+      EOF
+      """,
+      """
+      python3 -I - <<'EOF'
+      path = '.stride/complete.json'
+      open(path, 'w').write('["#{@kotlin}"]')
+      EOF
+      """,
+      """
+      cat > "$TMPDIR/complete.json" <<'EOF'
+      {"key_files": ["#{@kotlin}"], "summary": "File.write"}
+      EOF
+      """,
+      """
+      cat > .stride/complete.json <<'EOF'
+      {"summary": "File.write"}
+      EOF
+      cp .stride/complete.json #{@kotlin}
+      """
+    ]
+
+    test "counts no path a payload builder's text names when it writes only to scratch space",
+         ctx do
+      write_transcript(ctx, [])
+
+      for command <- @scratch_writes do
+        assert run(ctx, "pre-bash", "Bash", %{"command" => command}) == nil,
+               "expected no warning for: #{command}"
+      end
+
+      for command <- @mixed_writes do
+        out = run(ctx, "pre-bash", "Bash", %{"command" => command})
+        assert out, "expected a warning for: #{command}"
+        assert warned!(out) =~ "(Bash write)"
+      end
+    end
+
     test "allows the write once the skills are loaded", ctx do
       skills = ~w(stride-development-guidelines elixir-phoenix-guide:elixir-essentials)
       write_transcript(ctx, loads(ctx, skills, 10))

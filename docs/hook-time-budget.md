@@ -319,6 +319,11 @@ the task branch changed since it left `main`:
   to about five cold, that the whole suite takes (the measurements above) on
   every task that adds a visible string. The web's own `.po` files
   and the code in `lib/kanban/mobile/strings.ex` still run the whole suite.
+- The guard tests the script lists count as part of the mobile apps too: a
+  change to one runs the same tests, plus the format check and credo on it.
+  `docs/**/*.md` and `README.md` count as well; a change to one of them, or to
+  a test in the script's second list (every other test that reads `docs/` or
+  `README.md`), adds that list's tests to the run (W2966).
 - When anything else changed, or the branch's base cannot be found, it runs the
   partitioned suite, `format --check-formatted`, `credo --strict` and
   `sobelow --config`.
@@ -353,14 +358,18 @@ after the pull and the rebase, and its `after_doing` runs
 `test/android_checks.sh` instead of `test/ios_elixir_checks.sh`. So
 `.stride.md` stays modified and out of the clean-tree checks and the task
 commit, exactly as in iOS mode, and the dependency and security checks,
-`before_review`, `after_review` and `after_goal` are the iOS set's. Don't commit
-`.stride.md` in this mode.
+`after_review` and `after_goal` are the iOS set's. Its `before_review` differs
+in one way: when `main` moved since the task branched and the fast-forward
+merge fails, it rebases the task branch onto `main` with `--autostash` and
+merges again; a conflicting rebase is aborted and the hook fails (W2966).
+Don't commit `.stride.md` in this mode.
 
 | Hook | Difference from the Stride set |
 |---|---|
 | `before_doing` | Ignores a modified `.stride.md`. The dependency and security checks are the same |
 | `after_doing` | Runs `test/android_checks.sh`, then commits everything except `.stride.md`. It writes no green-tree marker |
-| `before_review`, `after_review` | None |
+| `before_review` | When the fast-forward merge fails, rebases the task branch onto `main` and merges again; stops on a conflict |
+| `after_review` | None |
 | `after_goal` | Ignores a modified `.stride.md`. The `mix do` legs, the dirty-tree check, the suite check and the push are the same. It runs no Gradle checks; CI runs them after the push |
 
 [`test/android_checks.sh`](../test/android_checks.sh) runs three steps and stops
@@ -425,7 +434,8 @@ both budgets, but with less than a minute to spare on the override.
   contract test below checks this. `.ios_dev.md` keeps the same `mix do` line,
   dependency checks and `before_review`, so change those there too.
   `.android_dev.md` is `.ios_dev.md` with `./android_dev.sh` and
-  `test/android_checks.sh` in place of the iOS names; change both together.
+  `test/android_checks.sh` in place of the iOS names, and a `before_review`
+  that rebases the task branch when `main` moved; change both together.
   `.plugin_dev.md`, the plugin-mode variant with empty hooks, is deliberately
   different.
 - [`test/kanban/stride_hooks_contract_test.exs`](../test/kanban/stride_hooks_contract_test.exs)
@@ -437,7 +447,8 @@ both budgets, but with less than a minute to spare on the override.
   guidelines skill in the same commit.
 - [`test/kanban/ios_hook_scripts_test.exs`](../test/kanban/ios_hook_scripts_test.exs)
   runs `test/ios_elixir_checks.sh` with a stub `mix`. It fails when a test names a
-  `mobile/` path or an app workflow and is missing from the list in that script.
+  `mobile/` path or an app workflow and is missing from the list in that script,
+  and when a test reads `docs/` or `README.md` and is in neither of its lists.
 - [`test/kanban/android_hook_scripts_test.exs`](../test/kanban/android_hook_scripts_test.exs)
   runs `test/android_checks.sh` with a stub `./gradlew` and a stub `mix`, so the
   skip, the order of the two steps and the stop on a failing Gradle check are

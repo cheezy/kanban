@@ -42,7 +42,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Keep `compileSdk 37` with `compileSdkMinor 2`: Compose 1.13.1's AAR metadata needs 37.1 or later, and `checkDebugAarMetadata` failed until the minor was set. The target stays 37 (W2825).
 - Keep `kotlin-metadata-jvm` at the Kotlin version on the KSP classpath until Dagger reads Kotlin 2.5 metadata: Dagger 2.61 bundles a reader for 2.4 at most (W2825).
 - Add a module to `settings.gradle.kts`, the module list in `test/kanban/mobile/android_project_test.exs` and the design together; a feature or the widget depends only on `:core:` modules, and the build fails otherwise.
-- Make a declaration `internal` unless another module uses it: every module here is a Gradle module, and Kotlin's default is public (`android-skills:modularization`).
+- Make a declaration `internal` unless another module uses it, and mark one another module uses `public`: every module here is a Gradle module, and Kotlin's default is public (`android-skills:modularization`, W2966) `lesson:default-public`
 - Match a path in build logic with `invariantSeparatorsPath`, never with `/` in `File.path`: the ktlint exclude missed `build\` on Windows until the review caught it (W2825).
 - Write a resource name in lower case; aapt rejects a `.txt` in `res/font`, so the font licence lives in `src/main/assets/licenses/` (W2825).
 
@@ -153,4 +153,4 @@ use the changed ones on it. It is a self-improvement loop, not a log.
 - When the reviewer agent finds something, add it to `references/skill-review.md` in the same task.
 - Correct or delete a line that turned out wrong.
 - The project skill gate (`docs/claude-skill-gate.md`) warns on an edit made before the skills in the Skill map are loaded, and refuses the task review until they are; load the skills it names and never turn it off, since only the user does.
-- Edit a mapped file with the Edit or Write tool. A `python3` or heredoc script that writes counts every path it mentions as a target (W2971).
+- Edit a mapped file with the Edit or Write tool. A `python3` or heredoc script that writes counts every path it mentions as a target (W2971), unless each file it writes is a literal path under `.stride/`, `/tmp` or the scratchpad: build a completion payload there (W2966).

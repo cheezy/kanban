@@ -25,6 +25,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Use the `v2` Compose test rules (`androidx.compose.ui.test.junit4.v2.createComposeRule`, `createEmptyComposeRule`), as the existing tests do.
 - Test coroutines with `runTest` and a `StandardTestDispatcher` injected through the dispatcher qualifier; never `Thread.sleep` or a real `delay` to wait for state `lesson:sleep-in-test`
 - Test a `StateFlow` with Turbine (`test { awaitItem() }`) and assert every emission, the loading one too.
+- Give each case its own test, or a `Parameterized` runner as `ServerConfigRefusalTest` uses; never loop an assertion over cases with `.forEach {`, which hides which case failed (W2966) `lesson:loop-over-cases`
 - Keep `SmokeTest`'s "nothing stored" check true: a library that writes files, a database or preferences at startup fails it on purpose; decide, do not loosen it.
 
 **Screenshots**

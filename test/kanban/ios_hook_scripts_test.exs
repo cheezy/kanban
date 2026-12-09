@@ -87,6 +87,71 @@ defmodule Kanban.IosHookScriptsTest do
       assert output =~ "STUB_SUITE_RAN"
     end
 
+    test "adds the tests that read the docs when a doc or README.md changed", %{repo: repo} do
+      write!(repo, "mobile/android/app/src/main/kotlin/Board.kt")
+      write!(repo, "docs/api/me.md")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      refute output =~ "STUB_SUITE_RAN"
+
+      assert output =~
+               ~r/mix\[test\] test --warnings-as-errors test\/kanban\/mobile .*docs_test\.exs/
+
+      refute output =~ "format"
+
+      git!(repo, ["clean", "--quiet", "-fd"])
+      write!(repo, "README.md")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      refute output =~ "STUB_SUITE_RAN"
+      assert output =~ "test/kanban/readme_plan_claims_test.exs"
+    end
+
+    test "leaves the doc tests out when no doc changed", %{repo: repo} do
+      write!(repo, "mobile/android/app/src/main/kotlin/Board.kt")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      refute output =~ "test/kanban/readme_plan_claims_test.exs"
+    end
+
+    test "runs the suite for a doc that is not markdown", %{repo: repo} do
+      write!(repo, "docs/images/board.png")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      assert output =~ "docs/images/board.png is outside mobile/"
+      assert output =~ "STUB_SUITE_RAN"
+    end
+
+    test "counts a changed guard test as part of the mobile apps, with format and credo",
+         %{repo: repo} do
+      write!(repo, "test/kanban/claude_skill_gate_test.exs")
+      write!(repo, "test/mix/tasks/android/lessons_test.exs")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      refute output =~ "STUB_SUITE_RAN"
+      refute output =~ "test/kanban/readme_plan_claims_test.exs"
+      sources = "test/kanban/claude_skill_gate_test.exs test/mix/tasks/android/lessons_test.exs"
+      assert output =~ "mix[test] format --check-formatted #{sources}\n"
+      assert output =~ "mix[test] credo --strict #{sources}\n"
+    end
+
+    test "counts a changed doc test as a doc change, with format and credo", %{repo: repo} do
+      write!(repo, "test/kanban/telemetry_docs_test.exs")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      refute output =~ "STUB_SUITE_RAN"
+      assert output =~ "test/kanban/readme_plan_claims_test.exs"
+      assert output =~ "mix[test] credo --strict test/kanban/telemetry_docs_test.exs\n"
+    end
+
+    test "runs the suite for a test that is in neither list", %{repo: repo} do
+      write!(repo, "test/kanban/tasks_test.exs")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      assert output =~ "test/kanban/tasks_test.exs is outside mobile/"
+      assert output =~ "STUB_SUITE_RAN"
+    end
+
     test "fails when one of those tests fails", %{repo: repo} do
       write!(repo, "mobile/ios/View.swift")
 
@@ -225,6 +290,30 @@ defmodule Kanban.IosHookScriptsTest do
 
       assert missing == []
     end
+
+    test "lists every test that reads docs/ or README.md" do
+      guards = listed("guards") ++ listed("doc_guards")
+
+      for guard <- guards do
+        assert @root |> Path.join(guard) |> File.exists?(), "#{guard} does not exist"
+      end
+
+      missing =
+        for path <- @root |> Path.join("test/**/*_test.exs") |> Path.wildcard(),
+            File.read!(path) =~ ~r{"(\.\./)*docs/|"(\.\./)*README\.md"|"docs"},
+            relative = Path.relative_to(path, @root),
+            not Enum.any?(guards, &String.starts_with?(relative, &1)),
+            do: relative
+
+      assert missing == []
+    end
+  end
+
+  # The entries of one of the script's test lists.
+  defp listed(name) do
+    script = @root |> Path.join("test/ios_elixir_checks.sh") |> File.read!()
+    [_, list] = Regex.run(~r/^#{name}=\(\n(.*?)^\)/ms, script)
+    String.split(list)
   end
 
   # The repo's real script on main, and a task branch checked out from it.

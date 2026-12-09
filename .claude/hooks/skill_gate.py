@@ -534,6 +534,15 @@ WRITERS = {"cp", "mv", "rsync", "install", "ln", "touch", "rm", "truncate"}
 SCRIPTS = {"python", "python3", "ruby", "node", "perl", "swift", "osascript"}
 WRITE_MARKS = re.compile(r"""open\([^)]*['"][wa]b?\+?['"]|write_text|write_bytes|\.write\(|File\.write|writeFile|\.replace\(""")
 REDIRECT = re.compile(r"(?:^|[^\d&>])(?:>>?|&>>?)\s*([^\s;&|<>'\"]+)")
+# A script's writes to a literal path, and the writes left once those are taken out.
+SCRIPT_WRITES = (
+    re.compile(r"""open\(\s*(['"])([^'"\n]+)\1\s*,\s*(?:mode\s*=\s*)?['"][wax]b?\+?['"]"""),
+    re.compile(r"""Path\(\s*(['"])([^'"\n]+)\1\s*\)\.write_(?:text|bytes)\("""),
+    re.compile(r"""File\.write\(\s*(['"])([^'"\n]+)\1"""),
+    re.compile(r"""writeFile(?:Sync)?\(\s*(['"])([^'"\n]+)\1"""),
+)
+OTHER_WRITES = re.compile(r"""open\([^)]*['"][wax]b?\+?['"]|write_text|write_bytes|File\.write|writeFile|os\.(?:replace|rename)\(|shutil\.""")
+SCRATCH_DIRS = ("/tmp", "/private/tmp")
 PATHISH = re.compile(r"[\w./@+-]*/[\w./@+-]+|[\w.@+-]+\.(?:ex|exs|heex|swift|xcstrings|js|css|json|yml|kt|kts|xml|toml)\b")
 
 
@@ -608,14 +617,50 @@ def after_cd(cwd, tokens):
     return os.path.normpath(os.path.join(cwd, target))
 
 
-def bash_targets(command, cwd):
+def script_writes(command):
+    """(the literal paths a script's text opens for writing, whether it also
+    writes somewhere its text does not name literally)."""
+    paths, rest = [], command
+    for pattern in SCRIPT_WRITES:
+        paths += [m.group(2) for m in pattern.finditer(rest)]
+        rest = pattern.sub("", rest)
+    return paths, bool(OTHER_WRITES.search(rest))
+
+
+def in_scratch(root, cwd, path):
+    """Whether a path is a literal one in scratch space: the project's .stride/,
+    or /tmp and /private/tmp outside the project, where the session scratchpad
+    lives."""
+    if re.search(r"[$`*?~{}\[\]]", path):
+        return False
+    full = os.path.normpath(os.path.join(cwd, path))
+    rel = rel_path(root, full, cwd) if root else None
+    if rel is not None:
+        return rel.startswith(".stride/")
+    return any(full.startswith(d + os.sep) for d in SCRATCH_DIRS)
+
+
+def scratch_only(root, dirs, writes, command, script):
+    """True when every file the command writes is named literally and lies in
+    scratch space, so the paths its text names (a JSON payload's key_files)
+    are data, not edit targets."""
+    if script:
+        found, other = script_writes(command)
+        if other:
+            return False
+        writes = writes + [(d, p) for p in found for d in dict.fromkeys(dirs)]
+    return bool(writes) and all(in_scratch(root, d, p) for d, p in writes)
+
+
+def bash_targets(command, cwd, root=None):
     """(paths written, paths a script may write), each joined to the directory
-    the command is in when it reaches it: a plain `cd` moves the later ones."""
+    the command is in when it reaches it: a plain `cd` moves the later ones.
+    A command whose every write lands in scratch space may write nothing else."""
     try:
         segs = segments(strip_heredocs(command))
     except ValueError:
         segs = None
-    targets, script, dirs = [], False, [cwd]
+    writes, script, dirs = [], False, [cwd]
     if segs is not None:
         for tokens in segs:
             moved = after_cd(dirs[-1], tokens)
@@ -625,14 +670,16 @@ def bash_targets(command, cwd):
             if tokens and os.path.basename(tokens[0]) in PASS_COMMANDS and not any(t in (">", ">>", ">|") for t in tokens):
                 continue
             found, is_script = segment_targets(tokens)
-            targets += [os.path.join(dirs[-1], t) for t in found]
+            writes += [(dirs[-1], t) for t in found]
             script = script or is_script
     else:
         script = True
-        targets += [os.path.join(cwd, t) for t in REDIRECT.findall(command) if not t.startswith("/dev/")]
+        writes += [(cwd, t) for t in REDIRECT.findall(command) if not t.startswith("/dev/")]
+    targets = [os.path.join(d, t) for d, t in writes]
     maybe = []
     if (script or "<<" in command) and WRITE_MARKS.search(command):
-        maybe = [os.path.join(d, p) for p in PATHISH.findall(command) for d in dict.fromkeys(dirs)]
+        if segs is None or not scratch_only(root, dirs, writes, command, script):
+            maybe = [os.path.join(d, p) for p in PATHISH.findall(command) for d in dict.fromkeys(dirs)]
     return targets, maybe
 
 
@@ -644,13 +691,13 @@ def pre_bash(root, data):
         if problem:
             return deny(problem)
     if re.search(r"ios\.test\.|build", command):
-        written, maybe = bash_targets(command, cwd)
+        written, maybe = bash_targets(command, cwd, root)
         if any(protected(rel_path(root, p, cwd)) for p in written + maybe):
             return deny(PROTECTED_REASON + " (Bash write)")
     if not re.search(r"mobile/ios|mobile/android|lib/|test/|config/|priv/|assets/|\.exs?\b|\.heex\b|\.swift\b|\.xcstrings\b|\.kts?\b|mix\.exs", command):
         return None
     cwd = data.get("cwd") or root
-    written, maybe = bash_targets(command, cwd)
+    written, maybe = bash_targets(command, cwd, root)
     cfg = load_map(root)
     targets = []
     for path in written + maybe:

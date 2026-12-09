@@ -141,7 +141,12 @@ checked at the place the link points to. In each simple command it looks for:
 - `cp`, `mv`, `rsync`, `install`, `ln`, `touch`, `rm` and `truncate`;
 - an interpreter or a heredoc whose text writes a file (`open(..., 'w')`,
   `write_text`, `File.write`), with every path-like word in the command taken
-  as a possible target.
+  as a possible target, unless every file the command writes is named
+  literally and lies in scratch space: the project's `.stride/`, or `/tmp` and
+  `/private/tmp`, where the session scratchpad is. A script that builds a
+  completion payload in `.stride/` names the task's Kotlin files in its
+  strings, and those are data, not edits (W2966). A write to a variable path,
+  or to any path outside scratch space, keeps the whole rule.
 
 Reads and runs pass. These include `git`, `mix`, `xcodebuild`, `grep`, `cat`,
 `sed -n`, and a script with no write in its text. This is a heuristic that

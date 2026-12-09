@@ -30,6 +30,10 @@ defmodule Mix.Android.Lessons do
 
   @main [:ui, :design_system, :core]
 
+  # A top-level declaration (it starts the line, as ktlint leaves it) whose
+  # modifiers, after any annotations on the same line, name no visibility.
+  @default_public ~r/^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:abstract|annotation|const|data|enum|fun|infix|inline|lateinit|open|operator|sealed|suspend|tailrec|value)\s+)*(?:class|object|interface|fun|val|var|typealias)\b/
+
   @impl Mix.Lessons
   def name, do: "Android"
 
@@ -154,6 +158,15 @@ defmodule Mix.Android.Lessons do
         "The app does not log: a device token, refresh token, approval key or signature " <>
           "could reach Logcat",
         "stride-android, Before you write"
+      ),
+      rule(
+        "default-public",
+        @default_public,
+        @main,
+        "Make a top-level declaration `internal` (or `private`) unless another module uses it, " <>
+          "and mark one that is used elsewhere `public`: every module here is a Gradle module, " <>
+          "and Kotlin's default is public",
+        "stride-android, Before you write; from android-skills:modularization (W2966)"
       )
     ]
   end
@@ -201,6 +214,14 @@ defmodule Mix.Android.Lessons do
         [:test],
         "Pass `StrideRoborazzi.options` to `captureRoboImage`: the one tolerance lives in build-logic",
         "stride-android-testing, Before you write (W2825)"
+      ),
+      rule(
+        "loop-over-cases",
+        ~r/\.forEach\s*\{/,
+        [:test],
+        "Give each case its own test, or run them through a `Parameterized` runner: " <>
+          "an assertion looped over cases hides which case failed",
+        "stride-android-testing, Before you write (W2966)"
       )
     ]
   end

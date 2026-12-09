@@ -245,8 +245,8 @@ defmodule Kanban.StrideHooksContractTest do
       assert android_gates == gates
     end
 
-    test "claims, merges, reviews and pushes as the iOS set does" do
-      for name <- ["before_doing", "before_review", "after_review", "after_goal"] do
+    test "claims, reviews and pushes as the iOS set does" do
+      for name <- ["before_doing", "after_review", "after_goal"] do
         ios =
           name
           |> section(@ios_dev_md)
@@ -265,6 +265,66 @@ defmodule Kanban.StrideHooksContractTest do
         assert Enum.at(lines, index + 1) == "git reset --quiet -- .stride.md && ./android_dev.sh"
       end
     end
+
+    test "merges as the iOS set does, rebasing the task branch when main moved" do
+      [checkout, merge, delete] = section("before_review", @android_dev_md)
+      [ios_checkout, ios_merge, ios_delete] = section("before_review", @ios_dev_md)
+
+      assert {checkout, delete} == {ios_checkout, ios_delete}
+      assert String.starts_with?(merge, ~s(git merge --ff-only "$TASK_IDENTIFIER" || {))
+      refute ios_merge =~ "rebase"
+      assert merge =~ ~s(git rebase --autostash main || { git rebase --abort)
+    end
+  end
+
+  describe "the Android before_review merge, run in a throwaway git repo" do
+    setup :throwaway_repo
+
+    setup %{repo: repo} do
+      commit_file!(repo, "shared.txt", "base\n", "base")
+      git!(repo, ["checkout", "--quiet", "-b", "W1"])
+      commit_file!(repo, "task.txt", "task\n", "task")
+      git!(repo, ["checkout", "--quiet", "main"])
+      # As ./android_dev.sh leaves it: tracked, and different from HEAD.
+      repo |> Path.join(".stride.md") |> File.write!("the mobile set\n")
+      :ok
+    end
+
+    test "fast-forwards main when main has not moved", %{repo: repo} do
+      assert {_, 0} = run_merge(repo)
+      assert git!(repo, ["log", "--format=%s", "main"]) == "task\nbase\ninit\n"
+    end
+
+    test "rebases the task branch onto main when main moved, then fast-forwards", %{repo: repo} do
+      commit_file!(repo, "other.txt", "other\n", "other")
+
+      assert {output, 0} = run_merge(repo)
+      assert output =~ "rebasing W1 onto main"
+      assert git!(repo, ["rev-parse", "--abbrev-ref", "HEAD"]) == "main\n"
+      assert git!(repo, ["log", "--format=%s", "main"]) == "task\nother\nbase\ninit\n"
+      assert git!(repo, ["status", "--porcelain"]) == " M .stride.md\n"
+    end
+
+    test "aborts the rebase and fails when it conflicts", %{repo: repo} do
+      commit_file!(repo, "task.txt", "main's own\n", "clash")
+
+      assert {output, 1} = run_merge(repo)
+      assert output =~ "rebasing W1 onto main failed — resolve manually"
+      refute repo |> Path.join(".git/rebase-merge") |> File.exists?()
+      refute repo |> Path.join(".git/rebase-apply") |> File.exists?()
+      assert git!(repo, ["log", "--format=%s", "main"]) == "clash\nbase\ninit\n"
+      assert git!(repo, ["status", "--porcelain"]) == " M .stride.md\n"
+    end
+  end
+
+  defp run_merge(repo) do
+    run_set(repo, @android_dev_md, "before_review", "git merge", [{"TASK_IDENTIFIER", "W1"}])
+  end
+
+  defp commit_file!(repo, file, content, message) do
+    repo |> Path.join(file) |> File.write!(content)
+    git!(repo, ["add", file])
+    git!(repo, ["commit", "--quiet", "-m", message])
   end
 
   for {label, set} <- [{"iOS", @ios_dev_md}, {"Android", @android_dev_md}] do

@@ -38,23 +38,23 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {"literal-text", @design, ~S|snackbarHostState.showSnackbar("Saved")|},
     {"literal-text", @widget, ~S|.setContentTitle("W2701 needs you")|},
     {"literal-text", @ui, ~S|Toast.makeText(context, "Moved", Toast.LENGTH_SHORT).show()|},
-    {"joined-text", @ui, ~S|val reading = parts.joinToString(", ")|},
+    {"joined-text", @ui, ~S|    val reading = parts.joinToString(", ")|},
     {"joined-text", @design, ~S|parts.joinToString(separator = " ")|},
     {"hard-coded-colour", @ui, ~S|color = Color(0xFFE5484D),|},
     {"hard-coded-colour", @ui, ~S|.background(Color.White)|},
-    {"hard-coded-colour", @widget, ~S|val ink = Color(red = 1f, green = 0f, blue = 0f)|},
+    {"hard-coded-colour", @widget, ~S|    val ink = Color(red = 1f, green = 0f, blue = 0f)|},
     {"hard-coded-colour", @app, ~S|window.statusBarColor = Color.parseColor("#000000")|},
     {"dynamic-colour", @design, ~S|dynamicDarkColorScheme(context)|},
-    {"dynamic-colour", @ui, ~S|val scheme = dynamicLightColorScheme(LocalContext.current)|},
+    {"dynamic-colour", @ui, ~S|    val scheme = dynamicLightColorScheme(LocalContext.current)|},
     {"font-size-literal", @ui, ~S|Text(title, fontSize = 14.sp)|},
     {"font-size-literal", @widget, ~S|fontSize = 12.5.sp,|},
     {"max-lines-one", @ui, ~S|Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)|},
     {"max-lines-one", @design, ~S|maxLines = 1,|},
-    {"collect-as-state", @ui, ~S|val state by viewModel.state.collectAsState()|},
+    {"collect-as-state", @ui, ~S|    val state by viewModel.state.collectAsState()|},
     {"live-data", @core, ~S|private val _state = MutableLiveData<UiState>()|},
-    {"live-data", @ui, ~S|val state by viewModel.items.observeAsState()|},
+    {"live-data", @ui, ~S|    val state by viewModel.items.observeAsState()|},
     {"global-scope", @core, ~S|GlobalScope.launch { refresh() }|},
-    {"run-blocking", @core, ~S|val token = runBlocking { store.read() }|},
+    {"run-blocking", @core, ~S|    val token = runBlocking { store.read() }|},
     {"hard-coded-dispatcher", @core, ~S|withContext(Dispatchers.IO) { dataStore.edit(save) }|},
     {"hard-coded-dispatcher", @ui, ~S|viewModelScope.launch(Dispatchers.Default) { sort() }|},
     {"logging", @core, ~S|Log.d("ApiClient", "refresh $refreshToken")|},
@@ -79,7 +79,19 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {"sleep-in-test", @fixtures, ~S|TimeUnit.SECONDS.sleep(1)|},
     {"roborazzi-options", @test,
      ~S|captureRoboImage(options = RoborazziOptions(compareOptions = CompareOptions()))|},
-    {"roborazzi-options", @test, ~S|CompareOptions(changeThreshold = 0.05f)|}
+    {"roborazzi-options", @test, ~S|CompareOptions(changeThreshold = 0.05f)|},
+    {"loop-over-cases", @test, ~S|    listOf("a", "b").forEach { assertEquals(it, parse(it)) }|},
+    {"loop-over-cases", @device_test, ~S|        links.forEach { link ->|},
+    {"default-public", @core, ~S|class ApiClient(private val http: OkHttpClient) {|},
+    {"default-public", @ui, ~S|fun ReviewScreen(state: ReviewUiState, onApprove: () -> Unit) {|},
+    {"default-public", @design, ~S|object StrideFonts {|},
+    {"default-public", @core, ~S|const val API_VERSION = "1"|},
+    {"default-public", @app, ~S|data class Route(val path: String)|},
+    {"default-public", @widget, ~S|@Composable fun DecisionsWidgetContent() {|},
+    {"default-public", @core, ~S|sealed interface CallbackResult {|},
+    {"default-public", @core, ~S|fun interface Clock {|},
+    {"default-public", @core, ~S|val Context.dataStore by preferencesDataStore("auth")|},
+    {"default-public", @core, ~S|typealias Headers = Map<String, String>|}
   ]
 
   for {{id, path, line}, index} <- Enum.with_index(@broken) do
@@ -95,21 +107,21 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {@ui, ~S|Icon(Icons.Default.Close, contentDescription = null)|},
     {@ui, ~S|contentDescription = stringResource(R.string.close)|},
     {@ui, ~S|BasicTextField(value = text, onValueChange = onChange)|},
-    {@core, ~S|val query = params.joinToString("&")|},
-    {@ui, ~S|val path = segments.joinToString("/")|},
+    {@core, ~S|    val query = params.joinToString("&")|},
+    {@ui, ~S|    val path = segments.joinToString("/")|},
     {@ui, ~S|color = MaterialTheme.colorScheme.primary,|},
     {@ui, ~S|.background(Color.Transparent)|},
-    {@ui, ~S|val scheme = lightColorScheme()|},
+    {@ui, ~S|    val scheme = lightColorScheme()|},
     {@ui, ~S|style = MaterialTheme.typography.bodyMedium,|},
     {@ui, ~S|Text(title, maxLines = 3)|},
-    {@ui, ~S|val state by viewModel.state.collectAsStateWithLifecycle()|},
+    {@ui, ~S|    val state by viewModel.state.collectAsStateWithLifecycle()|},
     {@core, ~S|private val _state = MutableStateFlow(UiState())|},
     {@core, ~S|viewModelScope.launch(ioDispatcher) { refresh() }|},
     {@core,
-     ~S|class Repository @Inject constructor(@IoDispatcher private val io: CoroutineDispatcher)|},
-    {@core, ~S|val blueprint = blueprintOf(value)|},
+     ~S|internal class Repository @Inject constructor(@IoDispatcher private val io: CoroutineDispatcher)|},
+    {@core, ~S|    val blueprint = blueprintOf(value)|},
     {@core, ~S|logger.print(value)|},
-    {@ui, ~S|val catalog = Logcat()|},
+    {@ui, ~S|    val catalog = Logcat()|},
     {@gradle, ~S|id("stride.android.library")|},
     {@gradle, ~S|alias(libs.plugins.ksp)|},
     {@gradle, ~S|ksp(libs.hilt.compiler)|},
@@ -123,7 +135,23 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {@test, ~S|val token = runBlocking { store.read() }|},
     {@fixtures,
      ~S|RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = threshold()))|},
-    {@ui, ~S|/// Never `Text("Approve")`: the string comes from strings.xml.|}
+    {@ui, ~S|/// Never `Text("Approve")`: the string comes from strings.xml.|},
+    {@test, ~S|@RunWith(Parameterized::class)|},
+    {@test, ~S|    assertEquals(expected, links.map { parse(it) })|},
+    {@test, ~S|    cases.forEachIndexed { index, case -> check(index, case) }|},
+    {@core, ~S|internal class ApiClient(private val http: OkHttpClient) {|},
+    {@ui, ~S|private fun ReviewScreenPreview() {|},
+    {@design, ~S|public object StrideTheme {|},
+    {@core, ~S|internal const val API_VERSION = "1"|},
+    {@ui, ~S|@Composable internal fun ReviewScreen(state: ReviewUiState) {|},
+    {@core, ~S|@Suppress("unused") private val cache = mutableMapOf<String, String>()|},
+    {@core, ~S|    fun refresh() {|},
+    {@core, ~S|package com.stridelikeaboss.core.network|},
+    {@core, ~S|import kotlinx.coroutines.flow.Flow|},
+    {@core, ~S|@file:JvmName("Api")|},
+    {@core, ~S|class ApiClient { // lesson-ok: the app module injects it|},
+    {@core, ~S|value = 3|},
+    {@core, ~S|funnel(value)|}
   ]
 
   for {{path, line}, index} <- Enum.with_index(@kept) do
@@ -135,11 +163,15 @@ defmodule Mix.Tasks.Android.LessonsTest do
   describe "scopes" do
     test "a lesson applies only to its own code" do
       assert ids(@test, ~S|println(result)|) == []
-      assert ids(@design, ~S|val red = Color(0xFFE5484D)|) == []
+      assert ids(@design, ~S|    val red = Color(0xFFE5484D)|) == []
       assert ids(@core, ~S|Text("Approve")|) == []
       assert ids(@ui, ~S|Thread.sleep(500)|) == []
       assert ids(@logic, ~S|println("configuring")|) == []
       assert ids(@gradle, ~S|GlobalScope.launch { }|) == []
+      assert ids(@test, ~S|class ApiClientTest {|) == []
+      assert ids(@fixtures, ~S|object StrideRoborazzi {|) == []
+      assert ids(@logic, ~S|class HiltConventionPlugin : Plugin<Project> {|) == []
+      assert ids(@ui, ~S|    items.forEach { draw(it) }|) == []
     end
 
     test "build output, other files and other folders are not checked" do
@@ -271,7 +303,7 @@ defmodule Mix.Tasks.Android.LessonsTest do
     end
 
     test "leaves lines the branch did not add", %{tmp_dir: dir} do
-      write!(dir, @core, "println(old)\nval a = 1\n")
+      write!(dir, @core, "println(old)\n    val a = 1\n")
       opts = git!(dir, diff(@core, 2), "")
 
       assert Lessons.check!(opts) == :ok

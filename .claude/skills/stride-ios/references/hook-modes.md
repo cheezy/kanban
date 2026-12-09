@@ -22,7 +22,10 @@ How the iOS hook mode runs, what the Elixir checks cost, and how earlier tasks l
   `lib/kanban/mobile/strings/*_msgids.ex`, `priv/gettext/mobile.pot`, a locale's
   `mobile.po` and `test/kanban/mobile/strings_test.exs`. Those add only
   `format --check-formatted` and `credo --strict` on the Elixir files among
-  them (W2797). Any other file, including `strings.ex`, a doc or a web `.po`,
+  them (W2797). A guard test the script lists counts too, with the same format
+  check and credo; `docs/**/*.md`, `README.md` and the tests that read them
+  add the script's doc tests (W2966). Any other file, including `strings.ex`, a
+  doc that is not markdown or a web `.po`,
   runs the whole partitioned Elixir suite plus `mix format --check-formatted`,
   `credo --strict` and sobelow, about 280 seconds. So keep an iOS task inside
   `mobile/` and the string files when it can be, and when it cannot, write
