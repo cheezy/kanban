@@ -11,6 +11,7 @@ defmodule Kanban.ReleaseTest do
   import Kanban.AuditStreamFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
@@ -270,6 +271,112 @@ defmodule Kanban.ReleaseTest do
     # The table check alone names app_role_is_superuser and the purge check is
     # hardened, so the combined status carries exactly that one reason.
     assert Release.audit_log_status() == {:degraded, [:app_role_is_superuser]}
+  end
+
+  describe "legal_hold_status/0" do
+    # Each change below is DDL inside the sandbox transaction, so it is rolled
+    # back with it; a savepoint keeps one change from leaking into the next.
+    defp with_change(statements) do
+      {:error, status} =
+        Repo.transact(fn ->
+          statements |> List.wrap() |> Enum.each(&Repo.query!/1)
+          Repo.rollback(Release.legal_hold_status().guards)
+        end)
+
+      status
+    end
+
+    test "reports the guards intact and no paused Organization" do
+      assert Release.legal_hold_status() == %{guards: :intact, paused_organization_ids: []}
+    end
+
+    test "names a missing trigger" do
+      assert with_change("DROP TRIGGER tasks_legal_hold_delete ON tasks") ==
+               {:degraded, [:guard_trigger_missing]}
+    end
+
+    test "names a disabled trigger and a replica-only one" do
+      assert with_change("ALTER TABLE boards DISABLE TRIGGER boards_legal_hold_delete") ==
+               {:degraded, [:guard_trigger_disabled]}
+
+      assert with_change("ALTER TABLE tasks ENABLE REPLICA TRIGGER tasks_legal_hold_move") ==
+               {:degraded, [:guard_trigger_disabled]}
+
+      assert with_change("ALTER TABLE tasks ENABLE TRIGGER tasks_legal_hold_move") ==
+               {:degraded, [:guard_trigger_not_always]}
+    end
+
+    test "names a trigger that runs another function or watches another column" do
+      assert with_change([
+               "DROP TRIGGER tasks_legal_hold_move ON tasks",
+               "CREATE TRIGGER tasks_legal_hold_move BEFORE UPDATE OF position ON tasks " <>
+                 "FOR EACH ROW EXECUTE FUNCTION legal_hold_move_guard()",
+               "ALTER TABLE tasks ENABLE ALWAYS TRIGGER tasks_legal_hold_move"
+             ]) == {:degraded, [:guard_trigger_changed]}
+
+      assert with_change([
+               "DROP TRIGGER boards_legal_hold_delete ON boards",
+               "CREATE TRIGGER boards_legal_hold_delete BEFORE DELETE ON boards " <>
+                 "FOR EACH ROW EXECUTE FUNCTION legal_hold_truncate_guard()",
+               "ALTER TABLE boards ENABLE ALWAYS TRIGGER boards_legal_hold_delete"
+             ]) == {:degraded, [:guard_trigger_changed]}
+    end
+
+    test "names a changed body, a missing function and an unpinned search path" do
+      assert with_change("""
+             CREATE OR REPLACE FUNCTION public.board_legal_hold_active(p_board_id bigint)
+             RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp
+             AS $$ SELECT false $$
+             """) == {:degraded, [:guard_function_body_changed]}
+
+      assert with_change("ALTER FUNCTION public.legal_hold_delete_guard() RESET search_path") ==
+               {:degraded, [:guard_function_search_path_not_pinned]}
+
+      assert with_change("DROP FUNCTION public.board_legal_hold_active(bigint)") ==
+               {:degraded, [:guard_function_missing]}
+    end
+
+    test "is not fooled by look-alike catalog objects earlier on the search path" do
+      assert with_change([
+               "SET LOCAL search_path = public, pg_catalog",
+               "ALTER TABLE tasks DISABLE TRIGGER tasks_legal_hold_delete",
+               # A look-alike that reports every trigger as enabled ALWAYS.
+               "CREATE VIEW public.pg_trigger AS SELECT oid, tgrelid, tgname, tgfoid, " <>
+                 "tgtype, 'A'::\"char\" AS tgenabled, tgqual, tgattr FROM pg_catalog.pg_trigger"
+             ]) == {:degraded, [:guard_trigger_disabled]}
+    end
+
+    test "is not fooled by a look-alike operator earlier on the search path" do
+      assert with_change([
+               "SET LOCAL search_path = public, pg_catalog",
+               "DROP TRIGGER tasks_legal_hold_delete ON tasks",
+               "CREATE FUNCTION public.forged_eq(name, text) RETURNS boolean " <>
+                 "LANGUAGE sql AS $$ SELECT true $$",
+               "CREATE OPERATOR public.= (LEFTARG = name, RIGHTARG = text, " <>
+                 "FUNCTION = public.forged_eq)"
+             ]) == {:degraded, [:guard_trigger_missing]}
+    end
+
+    test "leaves the caller's search path as it found it" do
+      %{rows: [[before]]} = Repo.query!("SHOW search_path")
+      Release.legal_hold_status()
+      assert %{rows: [[^before]]} = Repo.query!("SHOW search_path")
+    end
+
+    test "lists only the Organizations whose active hold pauses audit retention, by id" do
+      user = user_fixture()
+      [paused, not_pausing, released] = for _ <- 1..3, do: organization_fixture()
+
+      legal_hold_fixture(paused, user, pauses_audit_retention: true)
+      legal_hold_fixture(paused, user, pauses_audit_retention: true)
+      legal_hold_fixture(not_pausing, user)
+      released_legal_hold_fixture(released, user, pauses_audit_retention: true)
+
+      assert Release.legal_hold_status() == %{
+               guards: :intact,
+               paused_organization_ids: [paused.id]
+             }
+    end
   end
 
   test "scan_credential_considerations/0 starts the app, runs the scan and returns the report" do

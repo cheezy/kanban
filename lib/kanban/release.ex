@@ -28,7 +28,9 @@ defmodule Kanban.Release do
   repair after a logical database move, described under "Re-seeding audit
   streaming after a logical database move" in
   `docs/audit-log-database-roles.md` (W2714), and `purge_reviewed_diffs/1`,
-  the one-time removal of stored diffs on tasks not awaiting review (W2990).
+  the one-time removal of stored diffs on tasks not awaiting review (W2990),
+  and `legal_hold_status/0`, the post-deploy check that the legal-hold
+  database guards are intact (W2876).
 
   Log lines from this module carry reason atoms and exception types only,
   never the admin URL, its host or its password.
@@ -40,6 +42,7 @@ defmodule Kanban.Release do
   alias Kanban.AuditStream.Reseed
   alias Kanban.Boards
   alias Kanban.Boards.Membership
+  alias Kanban.LegalHolds.Guards
   alias Kanban.Notifications.Announcement
   alias Kanban.Release.InternalOrganization
   alias Kanban.Release.LaunchAnnouncement
@@ -150,6 +153,49 @@ defmodule Kanban.Release do
     {:ok, status, _} =
       Ecto.Migrator.with_repo(Repo, fn repo ->
         combined_status(fn sql -> repo.query!(sql) end, app_role())
+      end)
+
+    status
+  end
+
+  @doc """
+  Reports whether the legal-hold database guards are in place, checked
+  through the app Repo (design §7.2, §7.4), and which Organizations have an
+  active hold that pauses audit retention.
+
+  Returns `%{guards: :intact | {:degraded, reasons}, paused_organization_ids:
+  ids}`, the reasons from `Kanban.LegalHolds.Guards.status/1`. It reads with
+  the search path pinned to `pg_catalog` and changes nothing. It carries ids
+  only, never a matter name or reason, and logs nothing.
+  """
+  @spec legal_hold_status() :: %{
+          guards: :intact | {:degraded, [Guards.reason()]},
+          paused_organization_ids: [pos_integer()]
+        }
+  def legal_hold_status do
+    load_app()
+
+    {:ok, status, _} = Ecto.Migrator.with_repo(Repo, &read_legal_hold_status/1)
+    status
+  end
+
+  # Reads inside a transaction that pins the search path to pg_catalog and is
+  # then rolled back, so a schema the app role put first on its search path
+  # cannot shadow a catalog object or operator the check relies on, and the
+  # pinned path never outlives the check.
+  defp read_legal_hold_status(repo) do
+    {:error, {:legal_hold_status, status}} =
+      repo.transaction(fn ->
+        repo.query!("SET LOCAL search_path = pg_catalog, pg_temp")
+        runner = fn sql -> repo.query!(sql) end
+
+        repo.rollback(
+          {:legal_hold_status,
+           %{
+             guards: Guards.status(runner),
+             paused_organization_ids: Guards.paused_organization_ids(runner)
+           }}
+        )
       end)
 
     status
