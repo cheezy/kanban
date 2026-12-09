@@ -24,7 +24,7 @@ defmodule Kanban.LegalHolds do
     * `cancel_release/2` sets `cancelled_at` and `cancelled_by_id` on the open
       request and clears nothing.
 
-  The nightly retention job releases a hold once its request is due (H7).
+  The nightly retention job releases a hold when its request is due (`Releases`).
   Holds and requests are never deleted, and their matter, scope and audit
   pause never change.
 
@@ -50,6 +50,7 @@ defmodule Kanban.LegalHolds do
   alias Kanban.Accounts.Scope
   alias Kanban.AuditLog
   alias Kanban.LegalHolds.Access
+  alias Kanban.LegalHolds.AuditPause
   alias Kanban.LegalHolds.Coverage
   alias Kanban.LegalHolds.LegalHold
   alias Kanban.LegalHolds.Listing
@@ -334,6 +335,12 @@ defmodule Kanban.LegalHolds do
   defdelegate email_facts(organization_id, hold_id, request_id),
     to: Kanban.LegalHolds.EmailFacts,
     as: :fetch
+
+  @doc "See `Kanban.LegalHolds.AuditPause.paused?/1`. Takes no scope."
+  defdelegate audit_retention_paused?(organization_id), to: AuditPause, as: :paused?
+
+  @doc "See `Kanban.LegalHolds.AuditPause.paused_organization_ids/0`. Takes no scope."
+  defdelegate audit_paused_organization_ids(), to: AuditPause, as: :paused_organization_ids
 
   @doc "See `Kanban.LegalHolds.Coverage.held_board?/1`. Takes no scope."
   defdelegate held_board?(board_id), to: Coverage

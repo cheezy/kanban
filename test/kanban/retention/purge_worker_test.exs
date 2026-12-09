@@ -491,7 +491,9 @@ defmodule Kanban.Retention.PurgeWorkerTest do
 
       assert :ok = run()
 
-      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 5}, _metadata}
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 5, held: 0},
+                      _metadata}
+
       refute_receive {:telemetry_event, @archived_event, _measurements, _metadata}
     end
 
@@ -503,7 +505,7 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       assert :ok = run()
 
       assert_receive {:telemetry_event, @archived_event, measurements, metadata}
-      assert measurements == %{count: 1, tasks: 1}
+      assert measurements == %{count: 1, tasks: 1, held: 0}
       assert metadata == %{}
     end
 
@@ -518,7 +520,9 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       metadata = hd(purge_events()).metadata
       assert metadata["archived_task_count"] == 0
       assert metadata["archived_task_counts"] == []
-      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0}, _metadata}
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0, held: 0},
+                      _metadata}
     end
 
     test "a rerun the same night deletes nothing and reports 0" do
@@ -568,8 +572,8 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       metadata = hd(purge_events()).metadata
 
       assert metadata["archived_task_counts"] == [
-               %{"organization_id" => first.id, "archived_count" => 2},
-               %{"organization_id" => second.id, "archived_count" => 1}
+               %{"organization_id" => first.id, "archived_count" => 2, "held_count" => 0},
+               %{"organization_id" => second.id, "archived_count" => 1, "held_count" => 0}
              ]
 
       assert metadata["organization_counts"] == %{}
@@ -601,11 +605,13 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       assert metadata["failed_steps"] == ["archived_tasks:#{failing.id}"]
 
       assert metadata["archived_task_counts"] == [
-               %{"organization_id" => other.id, "archived_count" => 1}
+               %{"organization_id" => other.id, "archived_count" => 1, "held_count" => 0}
              ]
 
       assert metadata["archived_task_count"] == 1
-      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 1}, _metadata}
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 1, held: 0},
+                      _metadata}
     end
 
     test "every Organization step failed: the total counts what the outside step deleted" do
@@ -634,7 +640,9 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       metadata = hd(purge_events()).metadata
       assert metadata["failed_steps"] == ["archived_tasks"]
       assert metadata["archived_task_count"] == 0
-      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0}, _metadata}
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0, held: 0},
+                      _metadata}
     end
 
     test "every Organization step failed with no site setting: the total is 0, not nil" do
@@ -649,7 +657,9 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       assert metadata["failed_steps"] == ["archived_tasks:#{failing.id}"]
       assert metadata["archived_task_counts"] == []
       assert metadata["archived_task_count"] == 0
-      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0}, _metadata}
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0, held: 0},
+                      _metadata}
     end
   end
 

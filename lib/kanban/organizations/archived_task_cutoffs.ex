@@ -123,6 +123,17 @@ defmodule Kanban.Organizations.ArchivedTaskCutoffs do
   end
 
   @doc """
+  How many archived tasks past their cutoff in `groups` are kept because a
+  legal hold covers their board (§5.2).
+  """
+  @spec held_count([group()]) :: non_neg_integer()
+  def held_count(groups) do
+    Enum.reduce(groups, 0, fn {cutoff, ids}, total ->
+      total + Archives.count_held_before(cutoff, ids)
+    end)
+  end
+
+  @doc """
   The plan for one Organization's boards at `now` under `period`.
   """
   @spec organization_groups(pos_integer(), period(), pos_integer() | nil, DateTime.t()) ::

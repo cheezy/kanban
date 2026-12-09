@@ -18529,3 +18529,14 @@ msgstr "ワークスペース: %{name}"
 #, elixir-autogen, elixir-format
 msgid "no longer in this Organization"
 msgstr "この組織にはもうありません"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} archived task is past this period and kept by legal holds."
+msgid_plural "%{count} archived tasks are past this period and kept by legal holds."
+msgstr[0] "%{count} 件のアーカイブ済みタスクがこの期間を過ぎていますが、リーガルホールドにより保持されています。"
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Audit log retention is paused by a legal hold"
+msgstr "監査ログの保持はリーガルホールドにより一時停止されています"

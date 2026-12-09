@@ -47,6 +47,7 @@ defmodule Kanban.Organizations.SecurityPolicies do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.Organizations
+  alias Kanban.Organizations.ArchivedTaskCutoffs
   alias Kanban.Organizations.ArchivedTaskRetention
   alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Organizations.OrganizationMember
@@ -148,21 +149,38 @@ defmodule Kanban.Organizations.SecurityPolicies do
   site setting `archived_task_retention_days` (`nil` when unset), and who
   asked for the waiting change: `nil` when none waits, `{:user, label}` with
   their name (or email when they have none), or `:deleted` when their
-  account is gone. Callers must be the Organization's org-admins.
+  account is gone; and `held_count`, how many archived tasks past the period
+  in force legal holds keep (a count only, never which hold). Callers must
+  be the Organization's org-admins.
   """
   @spec archived_task_retention_view(pos_integer()) :: %{
           policy: SecurityPolicy.t(),
           site_days: pos_integer() | nil,
-          requester: retention_requester()
+          requester: retention_requester(),
+          held_count: non_neg_integer()
         }
   def archived_task_retention_view(organization_id) when is_integer(organization_id) do
     policy = policy_for_organization(organization_id)
+    site_days = ArchivedTaskRetention.site_archived_task_retention_days()
 
     %{
       policy: policy,
-      site_days: ArchivedTaskRetention.site_archived_task_retention_days(),
-      requester: requester(policy)
+      site_days: site_days,
+      requester: requester(policy),
+      held_count: held_count(organization_id, policy, site_days)
     }
+  end
+
+  # Only tasks past the period in force, with the join grace, as the nightly
+  # job counts them.
+  defp held_count(organization_id, policy, site_days) do
+    organization_id
+    |> ArchivedTaskCutoffs.organization_groups(
+      {policy.archived_task_retention, policy.archived_task_retention_days},
+      site_days,
+      DateTime.utc_now()
+    )
+    |> ArchivedTaskCutoffs.held_count()
   end
 
   defp requester(%SecurityPolicy{pending_archived_task_retention: nil}), do: nil

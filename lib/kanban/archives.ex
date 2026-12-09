@@ -40,6 +40,9 @@ defmodule Kanban.Archives do
   @doc "See `Kanban.Archives.Retention.count_archived_before/2`."
   defdelegate count_archived_before(cutoff, board_ids), to: Kanban.Archives.Retention
 
+  @doc "See `Kanban.Archives.Retention.count_held_before/2`."
+  defdelegate count_held_before(cutoff, board_ids), to: Kanban.Archives.Retention
+
   @doc """
   Returns the list of archived tasks, newest first.
 

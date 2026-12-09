@@ -85,6 +85,16 @@ defmodule Kanban.LegalHolds.Enforcement do
   end
 
   @doc """
+  True when `error` is the guard trigger's `KLH01` refusal, matched by
+  SQLSTATE. For a caller that must stop quietly on a refusal rather than
+  record one, as the nightly retention job does when a hold is placed
+  during its run (§7.2).
+  """
+  @spec refusal?(term()) :: boolean()
+  def refusal?(%Postgrex.Error{postgres: %{pg_code: @refusal_code}}), do: true
+  def refusal?(_error), do: false
+
+  @doc """
   Records a refusal (the telemetry event and the audit event) and returns
   `{:error, :legal_hold}`.
   """
@@ -125,10 +135,9 @@ defmodule Kanban.LegalHolds.Enforcement do
   end
 
   # Matched by SQLSTATE, never by message, as AuditLog.purge_before/1 matches KAP01.
-  defp refusal_or_reraise(%Postgrex.Error{postgres: %{pg_code: @refusal_code}}, ctx, _stacktrace),
-    do: refuse(ctx)
-
-  defp refusal_or_reraise(error, _ctx, stacktrace), do: reraise(error, stacktrace)
+  defp refusal_or_reraise(error, ctx, stacktrace) do
+    if refusal?(error), do: refuse(ctx), else: reraise(error, stacktrace)
+  end
 
   # Read after the rollback on the caller's connection, so a hold placed
   # earlier in the caller's own transaction is named too.

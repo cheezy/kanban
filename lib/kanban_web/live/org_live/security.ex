@@ -55,6 +55,7 @@ defmodule KanbanWeb.OrgLive.Security do
   on_mount {KanbanWeb.UserAuth, :require_org_admin}
 
   alias Kanban.FeatureFlags
+  alias Kanban.LegalHolds
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Organizations.SecurityPolicy
   alias KanbanWeb.LocalTime
@@ -75,6 +76,7 @@ defmodule KanbanWeb.OrgLive.Security do
        FeatureFlags.enabled?(socket.assigns.current_scope, :mobile_app_preview)
      )
      |> assign_policy(policy)
+     |> assign(:audit_retention_paused?, LegalHolds.audit_retention_paused?(organization.id))
      |> ArchivedRetentionCard.assign_retention(
        SecurityPolicies.archived_task_retention_view(organization.id)
      )}

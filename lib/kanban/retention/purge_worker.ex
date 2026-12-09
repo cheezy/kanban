@@ -3,6 +3,13 @@ defmodule Kanban.Retention.PurgeWorker do
   Daily cron job (`Oban.Plugins.Cron`, every day at 03:47 UTC, on the
   `:maintenance` queue) that applies the data retention settings:
 
+    0. **Legal hold releases** (`Kanban.Retention.LegalHoldSteps`), first, so
+       the same run applies retention to what is no longer held: every open
+       release request whose `effective_at` has passed is applied, each in
+       its own transaction with `legal_hold_released` and the took-effect
+       email. One that fails rolls back, emails nobody, is named
+       `legal_hold_release:<hold id>` in `failed_steps`, and is tried again
+       the next night.
     1. **Organization audit events.** For each Organization whose security
        policy sets `audit_retention_days`
        (`Kanban.Organizations.SecurityPolicies.list_audit_retention/0`), removes
@@ -15,14 +22,16 @@ defmodule Kanban.Retention.PurgeWorker do
        destination loses before receiving it. When a lease can't be taken
        within 30 seconds, that Organization's purge is skipped for the day
        and named in `audit_stream_skipped`; the other Organizations and steps
-       still run.
+       still run. While an active Organization-wide legal hold pauses audit
+       retention, `purge_organization_before/3` deletes nothing for that
+       Organization, so its stream destinations record no gap (§6.8).
     2. **Site-level audit events** (rows with no Organization), only when
        `site_audit_retention_days` is set. `config/config.exs` sets 90, the
        period `/privacy` promises; unset keeps them all.
     3. **Archived tasks**, per Organization
        (`Kanban.Organizations.ArchivedTaskCutoffs`), through
        `Kanban.Archives.purge_archived_before/3` with each set of boards and
-       its own cutoff:
+       its own cutoff (`Kanban.Retention.ArchivedTasks`):
          * first, before anything is deleted, every waiting archived task
            retention change whose date has come is applied, each in its own
            transaction with `archived_task_retention_change_applied` and the
@@ -40,15 +49,23 @@ defmodule Kanban.Retention.PurgeWorker do
            its own step, named `archived_tasks:<id>` when it fails, so the
            others still run;
          * boards outside every Organization keep `archived_task_retention_days`
-           (step `archived_tasks`).
+           (step `archived_tasks`);
+         * a task on a board under an active legal hold is never deleted.
+           A hold placed during the run makes the database refuse that
+           Organization's next batch; its step ends for the night with what
+           it already deleted, and the other Organizations continue.
        Unset, the default, the site setting keeps everything it covers.
        `archived_task_count` is the total removed, `nil` when no board had a
        period (or when the step that reads the Organizations' periods failed
-       and no site setting is set), and `archived_task_counts` lists `organization_id` and
-       `archived_count` for each Organization that had tasks removed. While
-       any board had a period, the step emits one
-       `[:kanban, :retention, :archived_tasks_purged]` event, with `tasks`
-       the total and no Organization id.
+       and no site setting is set), and `archived_task_counts` lists `organization_id`,
+       `archived_count` and `held_count` (the archived tasks past the cutoff
+       kept because a hold covers their board) for each Organization that
+       had tasks removed or kept. While any board had a period, the step
+       emits one `[:kanban, :retention, :archived_tasks_purged]` event, with
+       `tasks` the total, `held` the total kept by holds, and no
+       Organization id. Then the legal hold revisions whose holds were all
+       released more than 30 days ago are deleted (§6.5), in batches; a
+       failure is named `legal_hold_revisions`.
     4. **Expired SAML sign-in state** (W2246), always: SAML requests and
        replay-cache assertion IDs whose `expires_at` has passed, through
        `Kanban.SSO.SAMLLogin.purge_expired/2`. An assertion ID is kept until
@@ -88,13 +105,13 @@ defmodule Kanban.Retention.PurgeWorker do
   # A run that fails is simply re-run by the next day's cron tick.
   use Oban.Worker, queue: :maintenance, max_attempts: 1
 
-  alias Kanban.Archives
   alias Kanban.AuditLog
   alias Kanban.AuditLog.Hardening.Purge
   alias Kanban.AuditStream
-  alias Kanban.Organizations.ArchivedTaskCutoffs
-  alias Kanban.Organizations.ArchivedTaskRetention
   alias Kanban.Organizations.SecurityPolicies
+  alias Kanban.Retention.ArchivedTasks
+  alias Kanban.Retention.LegalHoldSteps
+  alias Kanban.Retention.Step
   alias Kanban.SSO.SAMLLogin
   alias Kanban.Subscribers
 
@@ -121,19 +138,27 @@ defmodule Kanban.Retention.PurgeWorker do
   end
 
   defp run_steps(settings, now, batch_size) do
+    # In order: releases first, so the steps after them see what is no
+    # longer held.
     [
-      organization_counts: purge_organizations(now, batch_size),
-      site_count: purge_site(settings, now, batch_size),
-      archived_task_count: purge_archived(settings, now, batch_size),
+      {:failures, LegalHoldSteps.apply_due_releases(now)},
+      {:organization_counts, purge_organizations(now, batch_size)},
+      {:site_count, purge_site(settings, now, batch_size)},
+      {:archived_task_count, purge_archived(settings, now, batch_size)},
+      {:failures, LegalHoldSteps.purge_revisions(now, batch_size)},
       saml_count: purge_saml(now, batch_size),
       release_signup_count: purge_release_signups(now, batch_size)
     ]
   end
 
+  # A step that adds only failed_steps entries, never a key of its own.
+  defp summarize_step({:failures, failures}, summary),
+    do: Map.update!(summary, :failed_steps, &(&1 ++ failures))
+
   defp summarize_step({:archived_task_count, {{total, by_organization}, failures}}, summary) do
     {:archived_task_count, {total, failures}}
     |> summarize_step(summary)
-    |> Map.put(:archived_task_counts, archived_task_counts(by_organization))
+    |> Map.put(:archived_task_counts, ArchivedTasks.counts(by_organization))
   end
 
   defp summarize_step({key, {count, failures, skipped}}, summary) do
@@ -205,42 +230,10 @@ defmodule Kanban.Retention.PurgeWorker do
   end
 
   defp purge_archived(settings, now, batch_size) do
-    site_days = site_archived_days(Keyword.get(settings, :archived_task_retention_days))
-    # Before any delete, so a change that comes due tonight applies tonight.
-    apply_failures = apply_due_changes(now)
-
-    {organization_counts, organization_failures, organization_period} =
-      purge_organization_boards(site_days, now, batch_size)
-
-    {outside_count, outside_failures} = purge_outside_boards(site_days, now, batch_size)
-
-    # A failed Organization step still had a period, so the total is 0, not
-    # nil; failed_steps names it.
-    total =
-      total_removed([outside_count, organization_period | Map.values(organization_counts)])
-
-    emit_archived_tasks_purged(total)
-
-    {{total, organization_counts}, apply_failures ++ organization_failures ++ outside_failures}
-  end
-
-  # One event per run, with no Organization id, only when a board had a period.
-  defp emit_archived_tasks_purged(nil), do: :ok
-
-  defp emit_archived_tasks_purged(total) do
-    Kanban.Telemetry.emit(
-      [:kanban, :retention, :archived_tasks_purged],
-      %{count: 1, tasks: total},
-      %{}
-    )
-  end
-
-  # Only the Organizations that had archived tasks removed; organization_counts
-  # counts audit events, so this is its own key.
-  defp archived_task_counts(by_organization) do
-    for {id, removed} <- Enum.sort(by_organization), removed > 0 do
-      %{organization_id: id, archived_count: removed}
-    end
+    settings
+    |> Keyword.get(:archived_task_retention_days)
+    |> site_archived_days()
+    |> ArchivedTasks.run(now, batch_size)
   end
 
   defp site_archived_days(nil), do: nil
@@ -249,93 +242,6 @@ defmodule Kanban.Retention.PurgeWorker do
   defp site_archived_days(invalid) do
     warn_invalid("archived_task_retention_days", invalid)
     nil
-  end
-
-  defp apply_due_changes(now) do
-    case run_step(:archived_task_retention_changes, fn ->
-           {:ok, ArchivedTaskRetention.list_due(now)}
-         end) do
-      {:ok, ids} -> Enum.flat_map(ids, &apply_due_change(&1, now))
-      :error -> ["archived_task_retention_changes"]
-    end
-  end
-
-  defp apply_due_change(organization_id, now) do
-    step = {:archived_task_retention_change, organization_id}
-
-    case run_step(step, fn -> ArchivedTaskRetention.apply_due(organization_id, now) end) do
-      {:ok, _applied_or_not_due} ->
-        []
-
-      failure ->
-        log_refused(step, failure)
-        ["archived_task_retention_change:#{organization_id}"]
-    end
-  end
-
-  # A rescued database error is already logged by run_step/2; a refused
-  # change is logged by its step only, never with the changeset.
-  defp log_refused(_step, :error), do: :ok
-
-  defp log_refused(step, {:error, _reason}),
-    do: Logger.error("retention purge failed step=#{inspect(step)} reason=refused")
-
-  defp purge_organization_boards(site_days, now, batch_size) do
-    case run_step(:archived_task_plans, fn ->
-           {:ok, ArchivedTaskCutoffs.organization_plans(site_days, now)}
-         end) do
-      {:ok, plans} ->
-        {counts, failures} =
-          Enum.reduce(plans, {%{}, []}, &purge_organization_plan(&1, &2, batch_size))
-
-        {counts, failures, plans_period(plans)}
-
-      :error ->
-        {%{}, ["archived_tasks:organizations"], nil}
-    end
-  end
-
-  defp purge_organization_plan({id, groups}, {counts, failures}, batch_size) do
-    case run_step({:archived_tasks, id}, fn -> purge_groups(groups, batch_size) end) do
-      {:ok, removed} -> {Map.put(counts, id, removed), failures}
-      :error -> {counts, failures ++ ["archived_tasks:#{id}"]}
-    end
-  end
-
-  # 0 when any Organization board had a period, so total_removed/1 counts it.
-  defp plans_period([]), do: nil
-  defp plans_period(_plans), do: 0
-
-  defp purge_outside_boards(nil, _now, _batch_size), do: {nil, []}
-
-  defp purge_outside_boards(days, now, batch_size) do
-    case run_step(:archived_tasks, fn ->
-           purge_groups(
-             [{cutoff(now, days), ArchivedTaskCutoffs.outside_board_ids()}],
-             batch_size
-           )
-         end) do
-      {:ok, removed} -> {removed, []}
-      # The site setting is a period, so a failure counts 0, not nil.
-      :error -> {0, ["archived_tasks"]}
-    end
-  end
-
-  defp purge_groups(groups, batch_size) do
-    removed =
-      Enum.reduce(groups, 0, fn {cutoff, board_ids}, total ->
-        {count, _batches} = Archives.purge_archived_before(cutoff, batch_size, board_ids)
-        total + count
-      end)
-
-    {:ok, removed}
-  end
-
-  defp total_removed(counts) do
-    case Enum.reject(counts, &is_nil/1) do
-      [] -> nil
-      removed -> Enum.sum(removed)
-    end
   end
 
   defp purge_saml(now, batch_size) do
@@ -387,18 +293,7 @@ defmodule Kanban.Retention.PurgeWorker do
     {:ok, removed}
   end
 
-  # The exception type and SQLSTATE are code-defined, never row data, so they
-  # are safe to log.
-  defp run_step(step, fun) do
-    fun.()
-  rescue
-    error in [Postgrex.Error, DBConnection.ConnectionError] ->
-      Logger.error("retention purge failed step=#{inspect(step)} reason=#{failure_reason(error)}")
-      :error
-  end
-
-  defp failure_reason(%Postgrex.Error{postgres: %{code: code}}), do: code
-  defp failure_reason(%module{}), do: inspect(module)
+  defp run_step(step, fun), do: Step.run(step, fun)
 
   # --- settings --------------------------------------------------------------
 

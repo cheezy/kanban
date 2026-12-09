@@ -390,6 +390,79 @@ defmodule Kanban.Notifications.LegalHoldEmailWorkerTest do
       assert_no_email_sent()
     end
 
+    test "the took-effect email is queued for every enabled org-admin inside the release transaction, with ids and dates only in the args",
+         ctx do
+      disabled = user_fixture()
+      organization_member_fixture(ctx.organization, disabled, :org_admin)
+
+      from(u in User, where: u.id == ^disabled.id)
+      |> Repo.update_all(set: [disabled_at: DateTime.utc_now(:second)])
+
+      member = user_fixture()
+      organization_member_fixture(ctx.organization, member, :member)
+      request = Kanban.LegalHoldsFixtures.due_release_request_fixture(ctx.hold, ctx.actor)
+
+      {:ok, :applied} =
+        Repo.transact(fn ->
+          result = Kanban.LegalHolds.Releases.apply_due(ctx.hold.id, DateTime.utc_now())
+          # Queued in the same transaction as the release itself.
+          assert Repo.in_transaction?()
+          assert length(Enum.filter(admin_args(), &(&1.args["kind"] == "release_applied"))) == 2
+          result
+        end)
+
+      applied = Enum.filter(admin_args(), &(&1.args["kind"] == "release_applied"))
+
+      assert applied |> Enum.map(& &1.args["user_id"]) |> Enum.sort() ==
+               Enum.sort([ctx.admin.id, ctx.actor.id])
+
+      for job <- applied do
+        assert job.args["actor_id"] == nil
+
+        assert job.args["details"] == %{
+                 "hold_id" => ctx.hold.id,
+                 "release_request_id" => request.id
+               }
+
+        refute inspect(job.args) =~ "Acme"
+        refute inspect(job.args) =~ request.note
+      end
+    end
+
+    test "the took-effect email reads the matter name from the hold at send time, in the recipient's locale, and skips a recipient who is no longer an org-admin",
+         ctx do
+      Kanban.LegalHoldsFixtures.due_release_request_fixture(ctx.hold, ctx.actor)
+      {:ok, :applied} = Kanban.LegalHolds.Releases.apply_due(ctx.hold.id, DateTime.utc_now())
+      args = args_for(ctx, "release_applied")
+      refute inspect(args) =~ "Acme"
+
+      assert :ok = perform_job(LegalHoldEmailWorker, args)
+
+      assert_email_sent(fn email ->
+        assert email.to == [{"", ctx.admin.email}]
+        assert email.text_body =~ "Stride released a legal hold"
+        assert email.text_body =~ "Acme v. Initech"
+        refute email.text_body =~ "Never in an email"
+        true
+      end)
+
+      {:ok, _user} = Accounts.update_user_locale(ctx.admin, "de")
+      assert :ok = perform_job(LegalHoldEmailWorker, args)
+
+      assert_email_sent(fn email ->
+        assert email.text_body =~ "Acme v. Initech"
+        assert email.text_body =~ "?locale=de"
+        refute email.text_body =~ "Stride released a legal hold"
+        true
+      end)
+
+      from(m in OrganizationMember, where: m.user_id == ^ctx.admin.id)
+      |> Repo.update_all(set: [role: :member])
+
+      assert :ok = perform_job(LegalHoldEmailWorker, args)
+      assert_no_email_sent()
+    end
+
     test "renders each hold email in the recipient's locale", ctx do
       {:ok, _user} = Accounts.update_user_locale(ctx.admin, "de")
 

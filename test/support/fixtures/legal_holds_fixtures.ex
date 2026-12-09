@@ -60,19 +60,20 @@ defmodule Kanban.LegalHoldsFixtures do
   Releases `hold` as the nightly job does: a release request backdated 7
   days, so it is due, then, in one transaction, the hold's released_at and
   the request's applied_at, in the order the guards require. Returns the
-  released hold.
+  released hold. `released_at` (the database's now by default) may be in
+  the past: the request is then backdated to 7 days before it.
   """
-  def release_legal_hold_fixture(hold, user) do
-    now = db_now()
-    request = backdated_release_request_fixture(hold, user, DateTime.add(now, -7, :day))
+  def release_legal_hold_fixture(hold, user, released_at \\ nil) do
+    at = released_at || db_now()
+    request = backdated_release_request_fixture(hold, user, DateTime.add(at, -7, :day))
 
     {:ok, _result} =
       Repo.transact(fn ->
-        Repo.query!("UPDATE legal_holds SET released_at = $2 WHERE id = $1", [hold.id, now])
+        Repo.query!("UPDATE legal_holds SET released_at = $2 WHERE id = $1", [hold.id, at])
 
         Repo.query(
           "UPDATE legal_hold_release_requests SET applied_at = $2 WHERE id = $1",
-          [request.id, now]
+          [request.id, at]
         )
       end)
 
@@ -103,6 +104,31 @@ defmodule Kanban.LegalHoldsFixtures do
       end)
 
     request
+  end
+
+  @doc """
+  A release request for `hold` made 8 days before the database's now, so the
+  nightly job finds it due. Not async-safe (see
+  `backdated_release_request_fixture/3`).
+  """
+  def due_release_request_fixture(hold, user),
+    do: backdated_release_request_fixture(hold, user, DateTime.add(db_now(), -8, :day))
+
+  @doc """
+  Inserts a revision kept for `hold_ids` straight into
+  `legal_hold_revisions`, as the revision triggers would. Returns its id.
+  """
+  def revision_fixture(hold_ids, board_id \\ 1) when is_list(hold_ids) do
+    %{rows: [[id]]} =
+      Repo.query!(
+        """
+        INSERT INTO legal_hold_revisions (board_id, entity_type, entity_id, hold_ids, before)
+        VALUES ($1, 'task', $2, $3, '{}') RETURNING id
+        """,
+        [board_id, System.unique_integer([:positive]), hold_ids]
+      )
+
+    id
   end
 
   @doc "The database's own clock, to the second, as the guards read it."

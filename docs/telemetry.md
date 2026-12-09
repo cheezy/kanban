@@ -1267,7 +1267,7 @@ actions of a hold's lifecycle, declared in
 | Event | Measurements | Metadata | Emitted by |
 |---|---|---|---|
 | `[:kanban, :legal_hold, :placed]` | `count` | `scope_type` | `Kanban.LegalHolds.place_hold/2`, once the hold's transaction commits |
-| `[:kanban, :legal_hold, :released]` | `count`, `duration_days` | `scope_type` | The nightly retention job, when it releases a hold whose release request is due (H7; no call site yet) |
+| `[:kanban, :legal_hold, :released]` | `count`, `duration_days` | `scope_type` | The nightly retention job, when it releases a hold whose release request is due (`Kanban.LegalHolds.Releases`), after the release commits |
 | `[:kanban, :legal_hold, :deletion_refused]` | `count` | `entity_type` | `Kanban.LegalHolds.Enforcement`, when a delete on a held board is refused (W2877) |
 
 - **What they carry.** `scope_type` is `:organization`, `:workspace` or
@@ -1281,7 +1281,7 @@ actions of a hold's lifecycle, declared in
 - **The audit actions.** `legal_hold_placed`, `legal_hold_release_requested`
   and `legal_hold_release_cancelled` are recorded by `Kanban.LegalHolds` in
   the same transaction as the change; `legal_hold_released` by the nightly
-  job (H7). They name a hold by its `hold_id`, `scope_type` and `scope_id`
+  job, in the release's own transaction. They name a hold by its `hold_id`, `scope_type` and `scope_id`
   only: the matter name, the reason and a release request's note are never
   in an audit row, its telemetry copy or a log line. `effective_at` is ISO
   8601, UTC. None of their keys is kept out of telemetry.
@@ -1607,10 +1607,19 @@ older than each Organization's own retention period
 site-level audit events older than `site_audit_retention_days`, archived tasks
 older than each Organization's archived task retention period (the boards
 outside an Organization, and Organizations that follow the site setting, use
-`archived_task_retention_days`), and expired SAML sign-in state. Before it
-deletes any archived task it applies every waiting retention change whose 7
-days are up, recording `archived_task_retention_change_applied`. It
-reads these settings, also from `config/config.exs`:
+`archived_task_retention_days`), and expired SAML sign-in state. Before any
+other step it applies every legal hold release whose request is due,
+recording `legal_hold_released` and emitting
+`[:kanban, :legal_hold, :released]`. Before it deletes any archived task it
+applies every waiting retention change whose 7 days are up, recording
+`archived_task_retention_change_applied`. It never deletes an archived task
+on a board under a legal hold: `archived_tasks_purged` carries `held`, the
+archived tasks past the cutoff kept that way, summed by its `held` metric,
+and each `archived_task_counts` entry of `retention_purge` carries the
+Organization's `held_count`. While an Organization-wide hold pauses audit
+retention it removes none of that Organization's audit events. It also
+deletes the legal hold revisions whose holds were all released more than 30
+days ago. It reads these settings, also from `config/config.exs`:
 
 ```elixir
 config :kanban, Kanban.Retention.PurgeWorker,
@@ -1769,7 +1778,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :audit, :legal_hold_released]` | event, legacy | `count` | `organization_id`, `hold_id`, `release_request_id`, `scope_type`, `scope_id` | The nightly retention job released a legal hold once its release request's 7 days were up. No actor: Stride applied it. |
 | `[:kanban, :audit, :legal_hold_deletion_refused]` | event, legacy | `count` | `user_id`, `organization_id`, `entity_type`, `entity_id`, `board_id`, `hold_ids` | A delete on a board under an active legal hold was refused. user_id is who tried; entity_type is "task", "comment", "attachment", "label", "column" or "board" and entity_id that row's id; hold_ids are the active holds covering board_id. Recorded after the rollback, so an attempt always leaves a trace. The matter name and reason are never recorded. |
 | `[:kanban, :audit, :legal_hold_custodian_removed]` | event, legacy | `count` | `organization_id`, `removed_user_id` | An account was deleted while an Organization it belonged to, by membership or as its managing Organization, had an active legal hold; one event per such Organization, written inside the deleting transaction before the user row went. removed_user_id is the deleted account; there is no actor. Its name and email are in the audit row only, never in telemetry or the log line. |
-| `[:kanban, :audit, :retention_purge]` | event, legacy | `count` | `organization_counts`, `site_count`, `archived_task_count`, `archived_task_counts`, `saml_count`, `release_signup_count`, `failed_steps`, `audit_stream_skipped` | The daily retention job ran. organization_counts maps each Organization id with a retention period to the audit events removed; site_count (audit events with no Organization) is nil when that purge is not configured; archived_task_count is the archived tasks removed across every Organization's boards and the boards outside one, nil when no board had a retention period or the Organizations' periods could not be read; archived_task_counts lists one organization_id and archived_count for each Organization whose archived tasks were removed; saml_count is the expired SAML requests and assertion IDs removed; release_signup_count is the unconfirmed release-list signups removed; failed_steps names any step that failed; audit_stream_skipped lists the Organization ids whose audit purge was skipped for the day because a streaming destination's lease could not be taken. |
+| `[:kanban, :audit, :retention_purge]` | event, legacy | `count` | `organization_counts`, `site_count`, `archived_task_count`, `archived_task_counts`, `saml_count`, `release_signup_count`, `failed_steps`, `audit_stream_skipped` | The daily retention job ran. organization_counts maps each Organization id with a retention period to the audit events removed; site_count (audit events with no Organization) is nil when that purge is not configured; archived_task_count is the archived tasks removed across every Organization's boards and the boards outside one, nil when no board had a retention period or the Organizations' periods could not be read; archived_task_counts lists one organization_id, archived_count and held_count (the archived tasks past the cutoff kept because a legal hold covers their board) for each Organization whose archived tasks were removed or kept by a hold; saml_count is the expired SAML requests and assertion IDs removed; release_signup_count is the unconfirmed release-list signups removed; failed_steps names any step that failed; audit_stream_skipped lists the Organization ids whose audit purge was skipped for the day because a streaming destination's lease could not be taken. |
 | `[:kanban, :audit, :user_deleted]` | event, legacy | `count` | `user_id`, `member_user_id` | A site admin deleted an account. user_id is the site admin, member_user_id the deleted account. |
 | `[:kanban, :audit, :user_delete_refused]` | event, legacy | `count` | `user_id`, `member_user_id`, `reason` | An account deletion was refused. user_id is the acting user, member_user_id the target account, reason why: unauthorized, cannot_delete_self, user_has_boards, last_admin, last_org_admin, owns_shared_board, personal_workspace_has_boards or not_found. |
 | `[:kanban, :audit, :account_self_deleted]` | event, legacy | `count` | `user_id` | A user deleted their own account from the account settings. user_id is the deleted account; no email is recorded. |
@@ -1996,7 +2005,7 @@ the sections above explain which code emits each family and when.
 
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
-| `[:kanban, :retention, :archived_tasks_purged]` | event | `count`, `tasks` | none | The nightly retention job finished its archived-task step while at least one board had a retention period; a failed step counts as 0 and the retention_purge failed_steps names it. count is 1, tasks the archived tasks removed across every board. It carries no Organization id; the retention_purge audit event has the per-Organization counts. |
+| `[:kanban, :retention, :archived_tasks_purged]` | event | `count`, `tasks`, `held` | none | The nightly retention job finished its archived-task step while at least one board had a retention period; a failed step counts as 0 and the retention_purge failed_steps names it. count is 1, tasks the archived tasks removed across every board, held the archived tasks past the cutoff kept because a legal hold covers their board. It carries no Organization id; the retention_purge audit event has the per-Organization counts. |
 
 ### Domain `review`
 

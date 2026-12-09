@@ -148,13 +148,13 @@ defmodule Kanban.Telemetry.CatalogFamiliesTest do
     assert entry.description =~ "archived_task_counts"
   end
 
-  test "archived_tasks_purged sums tasks and carries no metadata" do
+  test "archived_tasks_purged sums tasks and held and carries no metadata" do
     entry =
       Enum.find(Catalog.events(), &(&1.name == [:kanban, :retention, :archived_tasks_purged]))
 
-    assert entry.measurements == [:count, :tasks]
+    assert entry.measurements == [:count, :tasks, :held]
     assert entry.metadata == []
-    assert entry.metrics == [sum: :tasks]
+    assert entry.metrics == [sum: :tasks, sum: :held]
     refute entry.persist
   end
 

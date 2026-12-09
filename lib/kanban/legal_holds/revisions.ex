@@ -1,8 +1,9 @@
 defmodule Kanban.LegalHolds.Revisions do
   @moduledoc """
   Reads the revisions the database keeps for held boards
-  (`Kanban.LegalHolds.Revision`, design §6.5 and §9.3). The revision purge
-  comes later (H7).
+  (`Kanban.LegalHolds.Revision`, design §6.5 and §9.3), and purges them 30
+  days after the last hold they were kept for is released (`purge_released/2`,
+  D4), for the nightly `Kanban.Retention.PurgeWorker`.
   """
 
   import Ecto.Query, warn: false
@@ -10,6 +11,8 @@ defmodule Kanban.LegalHolds.Revisions do
   alias Kanban.LegalHolds.LegalHold
   alias Kanban.LegalHolds.Revision
   alias Kanban.Repo
+
+  @keep_after_release_days 30
 
   @doc """
   The number of revisions kept for `hold`: those whose `hold_ids` name it.
@@ -62,5 +65,49 @@ defmodule Kanban.LegalHolds.Revisions do
 
     found = Map.new(rows, fn [id, count] -> {id, count} end)
     Map.new(hold_ids, &{&1, Map.get(found, &1, 0)})
+  end
+
+  @doc """
+  Deletes the revisions whose holds are all released, the latest of those
+  releases more than 30 days before `now`, `batch_size` at a time, and
+  returns how many it deleted. A revision kept for any active hold, or for a
+  hold released within the last 30 days, stays. Holds are never deleted, so
+  that is the same as: its `hold_ids` overlap the holds released before the
+  cutoff and none of the others, which the GIN index on `hold_ids` serves.
+  """
+  @spec purge_released(DateTime.t(), pos_integer()) :: non_neg_integer()
+  def purge_released(%DateTime{} = now, batch_size)
+      when is_integer(batch_size) and batch_size > 0 do
+    cutoff =
+      now |> DateTime.truncate(:second) |> DateTime.add(-@keep_after_release_days, :day)
+
+    {old, kept} = holds_by_release(cutoff)
+    delete_revisions(old, kept, batch_size, 0)
+  end
+
+  defp holds_by_release(cutoff) do
+    from(h in LegalHold, select: {h.id, not is_nil(h.released_at) and h.released_at < ^cutoff})
+    |> Repo.all()
+    |> Enum.split_with(&elem(&1, 1))
+    |> then(fn {old, kept} -> {Enum.map(old, &elem(&1, 0)), Enum.map(kept, &elem(&1, 0))} end)
+  end
+
+  defp delete_revisions([], _kept, _batch_size, removed), do: removed
+
+  defp delete_revisions(old, kept, batch_size, removed) do
+    ids =
+      from(r in Revision,
+        where: fragment("? && ?::bigint[]", r.hold_ids, ^old),
+        where: not fragment("? && ?::bigint[]", r.hold_ids, ^kept),
+        order_by: r.id,
+        limit: ^batch_size,
+        select: r.id
+      )
+
+    {count, _rows} = from(r in Revision, where: r.id in subquery(ids)) |> Repo.delete_all()
+
+    if count < batch_size,
+      do: removed + count,
+      else: delete_revisions(old, kept, batch_size, removed + count)
   end
 end

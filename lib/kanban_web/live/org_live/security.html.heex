@@ -90,7 +90,14 @@
             )
           }
         />
-        <%!-- H7 adds its audit-pause notice here. --%>
+        <p
+          :if={@audit_retention_paused?}
+          id="audit-retention-paused"
+          class="m-0 rounded-lg p-3 text-sm"
+          style="background: var(--surface-2); border: 1px solid var(--line); color: var(--ink);"
+        >
+          {gettext("Audit log retention is paused by a legal hold")}
+        </p>
       </.settings_card>
 
       <.settings_card

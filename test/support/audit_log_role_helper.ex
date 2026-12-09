@@ -26,7 +26,8 @@ defmodule Kanban.AuditLogRoleHelper do
   `Kanban.AuditLog.Hardening.apply/2`.
 
   Before hardening, the role is given every right on `audit_events` and on
-  `users` — as a real application role has — so the
+  `users`, and read access to `legal_holds` (the audit purge checks whether a
+  hold pauses audit retention) — as a real application role has — so the
   hardening must strip the extra audit rights, and a test can delete a user as
   that role. Returns the role name. Must run while the connection is still the
   superuser.
@@ -38,6 +39,7 @@ defmodule Kanban.AuditLogRoleHelper do
 
     Repo.query!("CREATE ROLE #{role} NOLOGIN")
     Repo.query!("GRANT ALL ON TABLE audit_events, users TO #{role}")
+    Repo.query!("GRANT SELECT ON TABLE legal_holds TO #{role}")
     :ok = Hardening.apply(runner(), app_role: name)
     name
   end

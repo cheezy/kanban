@@ -306,8 +306,6 @@ defmodule Kanban.AuditLog do
 
   # --- retention -------------------------------------------------------------
 
-  @purge_refused_code Kanban.AuditLog.Hardening.Purge.cutoff_too_recent_code()
-
   @doc """
   Removes every stored event inserted strictly before `cutoff` through the
   database purge function, returning `{:ok, removed_count}`.
@@ -318,20 +316,15 @@ defmodule Kanban.AuditLog do
   maintenance call, not a request path, so a silent failure would hide lost
   retention. Inside an open transaction the call runs under a savepoint, so a
   refusal does not abort the caller's transaction.
+
+  While a legal hold pauses any Organization's audit retention (design §6.8),
+  the site-wide function would purge that Organization's events too, so the
+  purge runs Organization by Organization instead and skips the paused ones,
+  still removing events with no Organization
+  (`Kanban.AuditLog.Retention.purge_unpaused_before/2`).
   """
   @spec purge_before(DateTime.t()) :: {:ok, non_neg_integer()} | {:error, :cutoff_too_recent}
-  def purge_before(%DateTime{} = cutoff) do
-    case Repo.query("SELECT audit_events_purge($1)", [cutoff], statement_opts()) do
-      {:ok, %{rows: [[removed]]}} ->
-        {:ok, removed}
-
-      {:error, %Postgrex.Error{postgres: %{pg_code: @purge_refused_code}}} ->
-        {:error, :cutoff_too_recent}
-
-      {:error, error} ->
-        raise error
-    end
-  end
+  defdelegate purge_before(cutoff), to: Kanban.AuditLog.Retention
 
   @doc """
   Removes up to `batch_limit` events of one Organization (or, for `nil`, events

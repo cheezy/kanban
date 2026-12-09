@@ -209,6 +209,16 @@ defmodule Kanban.LegalHolds.EnforcementTest do
     end
   end
 
+  describe "refusal?/1" do
+    test "is true only for a database error carrying the KLH01 SQLSTATE" do
+      assert Enforcement.refusal?(%Postgrex.Error{postgres: %{pg_code: "KLH01"}})
+      refute Enforcement.refusal?(%Postgrex.Error{postgres: %{pg_code: "P0001"}})
+      refute Enforcement.refusal?(%Postgrex.Error{message: "no postgres field"})
+      refute Enforcement.refusal?(%ArgumentError{})
+      refute Enforcement.refusal?(:legal_hold)
+    end
+  end
+
   describe "guard/2" do
     test "runs the delete on an unheld board", %{task: task} = setup do
       assert {:ok, %Task{}} =

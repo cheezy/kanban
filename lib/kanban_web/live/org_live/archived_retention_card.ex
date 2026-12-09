@@ -223,8 +223,19 @@ defmodule KanbanWeb.OrgLive.ArchivedRetentionCard do
         )
       }
     >
-      <%!-- H7 adds its held-task and audit-pause notices here. --%>
       <div class="flex flex-col gap-3">
+        <p
+          :if={@retention.held_count > 0}
+          id="archived-retention-held"
+          class="m-0 rounded-lg p-3 text-sm"
+          style="background: var(--surface-2); border: 1px solid var(--line); color: var(--ink);"
+        >
+          {ngettext(
+            "%{count} archived task is past this period and kept by legal holds.",
+            "%{count} archived tasks are past this period and kept by legal holds.",
+            @retention.held_count
+          )}
+        </p>
         <.pending_notice
           :if={@retention.policy.pending_archived_task_retention}
           retention={@retention}

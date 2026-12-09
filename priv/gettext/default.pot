@@ -18550,3 +18550,15 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "no longer in this Organization"
 msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} archived task is past this period and kept by legal holds."
+msgid_plural "%{count} archived tasks are past this period and kept by legal holds."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/live/org_live/security.html.heex
+#, elixir-autogen, elixir-format
+msgid "Audit log retention is paused by a legal hold"
+msgstr ""
