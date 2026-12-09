@@ -1,8 +1,8 @@
 # Import from Jira — Implementation Design
 
 **Roadmap item:** *Import from Jira*, under *Planned* ([ROADMAP](../../ROADMAP.md)). This design covers **Jira only**; Linear is out of scope.
-**Status:** Proposed design, not yet decomposed into tasks. Decisions 1–18 in [§24](#24-decisions-needed) were settled on 2026-10-30, and decisions 19–23 on 2026-11-10
-**Date:** 2026-10-28, revised 2026-10-30 to make the epic rewrite part of the core import, and again on 2026-10-30 to move the agent side into a new plugin, `stride-import`, with a variant for every agent runtime; revised again on 2026-11-10 to apply the exploratory review (`.exploratory/jira-import-design/SUMMARY.md`) and record decisions 19–23
+**Status:** Decomposed into Stride goals and tasks on 2026-12-09: 38 goals (G580–G617) with 106 tasks (W3050–W3155), all in the Backlog and none started ([§23.1](#231-goals-on-the-stride-board)). Decisions 1–18 in [§24](#24-decisions-needed) were settled on 2026-10-30, decisions 19–23 on 2026-11-10, and decisions 1, 11 and 18 were revised on 2026-12-09
+**Date:** 2026-10-28, revised 2026-10-30 to make the epic rewrite part of the core import, and again on 2026-10-30 to move the agent side into a new plugin, `stride-import`, with a variant for every agent runtime; revised again on 2026-11-10 to apply the exploratory review (`.exploratory/jira-import-design/SUMMARY.md`) and record decisions 19–23; revised on 2026-12-09 to remove the direct import of not-started work, so that it is always rewritten or left in Jira, and to allow a Claude Code-only pilot behind a feature flag (decisions 1, 11 and 18); updated on 2026-12-09 with the goals and tasks it was decomposed into ([§23.1](#231-goals-on-the-stride-board))
 
 This document describes how a team brings its existing work from Jira into
 Stride: how Stride connects to Jira, how the team chooses what to bring
@@ -2986,6 +2986,32 @@ Each phase ships on its own and is useful on its own.
 | **3. Moving while working** | Re-sync with the per-field snapshot and conflicts (including stale drafts, **Changed after rewrite** and **Deleted in Stride**), Finish migration, the optional "moved to Stride" marker, import into an existing board with its own undo ([§13.7](#137-undo)), OAuth 2.0 (3LO) | A team can import, keep working in Jira for two weeks, re-sync, and finish with no lost changes |
 | **4. Jira Data Center** | `jira_dc` adapter, PAT auth, REST v2, wiki markup, self-hosted private-address switch | A Data Center instance imports through the same pipeline |
 
+### 23.1 Goals on the Stride board
+
+On 2026-12-09 this design was decomposed into 38 small goals with 106 tasks,
+all created in the Backlog. Each goal ends in something that can be shown
+working, and its first tasks depend on the last tasks of the goals before it.
+Phase 1 is split into three steps on the board. Its exit criteria above are
+met at the end of step 1c, and the import reaches customers only then
+(decision 18).
+
+| Step | Goals | Tasks | Marked | What it delivers |
+|---|---|---|---|---|
+| **MVP (Phase 1a pilot)** | G580–G593, titled *MVP 01* to *MVP 14* | W3050–W3097 | Task titles start with **[MVP]**; priority high | The pilot behind the `jira_import` flag: Organization workspaces only, the Claude Code variant only, open work only (no done work), the default mapping, project and epic scope, rewrites without files, and attachments left as links. Started work is imported directly; not-started epics are rewritten or left in Jira, and rewrites are signed off. It ends with the report, **Undo import** and the pilot exit demo (G593) |
+| **Phase 1b** | G594–G599, G601 and G602, titled *1b 01* to *1b 08* | W3098–W3116 and W3120–W3124 | **[1b]**; priority medium | Still behind the flag: rewrites with the issues' own files, copied attachments, done work, scope by Jira board, filter or JQL, the mapping page and **Invite**, sample cards and quality signals, **Rebuild bundle**, **Discard draft** and the restricted-issue opt-ins, and **Download all Jira data** with the full report |
+| **Phase 1c** | G600 and G603–G608, titled *1c 01* to *1c 07* | W3117–W3119 and W3125–W3139 | **[1c]**; priority medium | The other five `stride-import` variants (after the `stride-pi` registry release), the remaining review fixes, translations, dark mode and the customer docs, the 2,000-issue and 20,000-issue runs, then the release to customers and the removal of the flag |
+| **Phase 2** | G609, G610 and G615 | W3140–W3143, W3150 and W3151 | **[P2]**; priority low | Custom fields, section extraction and presets, Jira-key search and *Exclude imported history* |
+| **Phase 3** | G611–G613 and G616 | W3144–W3148, W3152 and W3153 | **[P3]**; priority low | Re-sync, Finish and the moved-to-Stride marker, import into an existing board, and OAuth 2.0 |
+| **Phase 4** | G614 and G617 | W3149, W3154 and W3155 | **[P4]**; priority low | The Data Center adapter, wiki markup and private hosts |
+
+Findings from the second exploratory review (2026-12-09: the debrief
+`.exploratory/sessions/2026-12-09-0638-docs-plans-import-from-jira-design-md.md`
+and its charters in `.exploratory/jira-import-design-2026-12-09/`) that this design does not yet
+resolve are tracked as tasks in these goals, not as changes to this document.
+Two of them leave a choice for the task to make and record here: W3108 decides
+how imported done work meets the archived-task retention purge, and W3118
+needs a decision on rewrites in personal workspaces.
+
 ---
 
 ## 24. Decisions needed
@@ -2995,6 +3021,8 @@ were settled on 2026-10-30: decisions 3 and 13 were changed to
 Organization-only, and every other recommendation was accepted as written.
 Decisions 19–23 were settled on 2026-11-10, after an exploratory review of
 this design found questions the corrections could not answer alone.
+Decisions 1, 11 and 18 were revised on 2026-12-09, when the direct import of
+not-started work was removed and a Claude Code-only pilot was allowed.
 
 | # | Question | Decision |
 |---|---|---|
