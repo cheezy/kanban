@@ -225,6 +225,7 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
         "reading-the-organization-audit-log" => [3, 5],
         "streaming-your-audit-log-to-a-security-tool" => [],
         "organization-security-policy" => [2, 5],
+        "keeping-and-holding-your-organizations-data" => [],
         "setting-up-single-sign-on" => [2, 4, 5],
         "provisioning-users-with-scim" => [2]
       }
@@ -256,6 +257,27 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
 
       {:ok, _view, audit} = live(conn, ~p"/resources/reading-the-organization-audit-log")
       assert audit =~ ~s(href="/resources/streaming-your-audit-log-to-a-security-tool")
+
+      {:ok, _view, holds} =
+        live(conn, ~p"/resources/keeping-and-holding-your-organizations-data")
+
+      assert holds =~ "Keeping and Holding Your Organization&#39;s Data"
+      assert holds =~ "What a Hold Can&#39;t Do"
+      assert holds =~ ~s(href="/resources/organization-security-policy")
+      assert holds =~ ~s(href="/resources/streaming-your-audit-log-to-a-security-tool")
+      refute holds =~ ~s(href="/docs), "the guide links to docs/, not another guide"
+
+      for step <- [2, 3, 5, 8, 9], theme <- ["light", "dark"] do
+        assert holds =~
+                 ~s(src="/images/resources/guides/keeping-and-holding-your-organizations-data-step-#{step}-#{theme}.png")
+      end
+
+      {:ok, _view, policy} = live(conn, ~p"/resources/organization-security-policy")
+      assert policy =~ ~s(href="/resources/keeping-and-holding-your-organizations-data")
+      assert policy =~ "<strong>Save archived task retention</strong>"
+
+      {:ok, _view, console} = live(conn, ~p"/resources/administering-your-organization")
+      assert console =~ "<strong>Legal holds</strong>"
 
       {:ok, _view, sso} = live(conn, ~p"/resources/setting-up-single-sign-on")
       assert sso =~ ~r{<code[^>]*>_stride-verification\.</code>}

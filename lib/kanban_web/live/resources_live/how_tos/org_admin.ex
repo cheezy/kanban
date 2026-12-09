@@ -1,22 +1,28 @@
 defmodule KanbanWeb.ResourcesLive.HowTos.OrgAdmin do
   @moduledoc """
   Guides for an Organization's org-admins: the org console, the audit log,
-  audit streaming, the security policy, single sign-on and SCIM provisioning.
+  audit streaming, the security policy, archived task retention and legal
+  holds, single sign-on and SCIM provisioning.
 
   One of the data modules `KanbanWeb.ResourcesLive.HowToData` concatenates,
   in order, into the Resources catalog. It sits right after
   `HowTos.Organizations`, and every guide leads with the `organizations` tag,
   so navigation runs on from the member guides: accepting an invitation →
-  the console → audit log → audit streaming → security policy → single
-  sign-on → SCIM.
+  the console → audit log → audit streaming → security policy → keeping and
+  holding data → single sign-on → SCIM. The keeping-and-holding guide lives in
+  `HowTos.OrgAdmin.DataRetention`, to keep this module a readable size.
 
   The guides follow the `/org` LiveViews (`OrgLive.Console`,
   `OrgLive.AuditLog`, `OrgLive.AuditStreaming`, `OrgLive.AuditStreamForm`,
   `OrgLive.AuditStreamDestination`, `OrgLive.Security`, `OrgLive.SSO`,
-  `OrgLive.SCIM`). `docs/organizations.md`, `docs/audit-log-streaming.md`,
+  `OrgLive.SCIM`), and `HowTos.OrgAdmin.DataRetention` follows the retention
+  and legal-hold pages.
+  `docs/organizations.md`, `docs/audit-log-streaming.md`,
   `docs/organization-security-policies.md`, `docs/single-sign-on.md` and
   `docs/scim-provisioning.md` are the technical references behind them.
   """
+
+  alias KanbanWeb.ResourcesLive.HowTos.OrgAdmin.DataRetention
 
   @doc "The guides in this group, in display order."
   def how_tos do
@@ -40,7 +46,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.OrgAdmin do
           %{
             title: "The Organization Console",
             content:
-              "The console has three tabs:\n\n- **Details**: your Organization's name, address and contact.\n- **Members**: everyone in the Organization.\n- **Workspaces**: where the Organization's boards live.\n\nThe buttons at the top open the other org-admin pages: **Security**, **Single sign-on**, **SCIM provisioning**, **Audit log** and **Audit streaming**. The rest of this group covers each of them.",
+              "The console has three tabs:\n\n- **Details**: your Organization's name, address and contact.\n- **Members**: everyone in the Organization.\n- **Workspaces**: where the Organization's boards live.\n\nThe buttons at the top open the other org-admin pages: **Security**, **Single sign-on**, **SCIM provisioning**, **Audit log**, **Audit streaming** and **Legal holds**. The rest of this group covers each of them.",
             image: "/images/resources/guides/administering-your-organization-step-2.png",
             image_width: 1191,
             image_height: 352
@@ -256,7 +262,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.OrgAdmin do
           %{
             title: "Opening the Security Policy",
             content:
-              "In the Organization console, click **Security**. Only org-admins can open or change this page. All of its settings are saved together with **Save security policy**.",
+              "In the Organization console, click **Security**. Only org-admins can open or change this page. Its settings are saved together with **Save security policy**, except the **Archived task retention** card, which has its own **Save archived task retention** button. [Keeping and Holding Your Organization's Data](/resources/keeping-and-holding-your-organizations-data) covers that card and legal holds.",
             image: nil
           },
           %{
@@ -282,7 +288,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.OrgAdmin do
           %{
             title: "Audit Log Retention",
             content:
-              "Under **Audit log retention**, enter how many days to keep your Organization's audit events, from 90 to 3650, and click **Save security policy**. A daily job then removes older events.\n\nLeave the field empty, as its **Keep forever** placeholder says, to keep every event.",
+              "Under **Audit log retention**, enter how many days to keep your Organization's audit events, from 90 to 3650, and click **Save security policy**. A daily job then removes older events.\n\nLeave the field empty, as its **Keep forever** placeholder says, to keep every event. While a legal hold pauses audit log retention, no audit event is deleted and the card says so.",
             image: "/images/resources/guides/organization-security-policy-step-5.png",
             image_width: 742,
             image_height: 257
@@ -295,6 +301,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.OrgAdmin do
           }
         ]
       },
+      DataRetention.how_to(),
       %{
         id: "setting-up-single-sign-on",
         title: "Setting Up Single Sign-On",

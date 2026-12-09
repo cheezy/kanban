@@ -4,6 +4,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
   alias Kanban.Tasks.Task.HierarchyValidations
   alias KanbanWeb.ResourcesLive.HowToData
   alias KanbanWeb.ResourcesLive.HowTos.AgentPlugins
+  alias KanbanWeb.ResourcesLive.HowTos.OrgAdmin.DataRetention
 
   require Phoenix.LiveViewTest
 
@@ -55,6 +56,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
     "reading-the-organization-audit-log",
     "streaming-your-audit-log-to-a-security-tool",
     "organization-security-policy",
+    "keeping-and-holding-your-organizations-data",
     "setting-up-single-sign-on",
     "provisioning-users-with-scim"
   ]
@@ -1827,8 +1829,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
   end
 
   describe "total guide count" do
-    test "has all 51 guides" do
-      assert length(HowToData.all_how_tos()) == 51
+    test "has all 52 guides" do
+      assert length(HowToData.all_how_tos()) == 52
     end
 
     test "every guide id is unique across the area modules" do
@@ -2336,6 +2338,66 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
         assert light =~ "light mode" and dark =~ "dark mode"
         refute step[:image], "step #{n} mixes image and images"
       end
+
+      assert {:ok, holds} = HowToData.get_how_to("keeping-and-holding-your-organizations-data")
+      assert holds == DataRetention.how_to()
+      assert holds.title == "Keeping and Holding Your Organization's Data"
+      assert holds.tags == ["organizations", "admin"]
+      assert holds.content_type == "guide"
+      assert holds.created_at == ~D[2026-12-09]
+      assert length(holds.steps) >= 10
+      assert holds.description =~ ~r/^For org-admins: /
+      refute "security" in holds.tags
+
+      for step <- holds.steps do
+        assert String.length(step.title) > 0
+        assert String.length(step.content) > 10, "#{step.title} has no content"
+        refute step.content =~ ~r/^#/m, "#{step.title} uses a heading"
+        refute step.content =~ ~r/^\d+\. /m, "#{step.title} uses an ordered list"
+        refute step.content =~ "](/docs", "#{step.title} links to docs/, not a guide"
+      end
+
+      illustrated_holds =
+        holds.steps
+        |> Enum.with_index(1)
+        |> Enum.filter(fn {step, _n} -> step[:images] end)
+
+      assert Enum.map(illustrated_holds, &elem(&1, 1)) == [2, 3, 5, 8, 9]
+
+      for {step, n} <- illustrated_holds do
+        base = "/images/resources/guides/keeping-and-holding-your-organizations-data-step-#{n}"
+
+        assert Enum.map(step.images, & &1.url) == ["#{base}-light.png", "#{base}-dark.png"],
+               "step #{n} needs a light and a dark screenshot"
+
+        assert [light, dark] = Enum.map(step.images, & &1.alt)
+        assert light =~ "light mode" and dark =~ "dark mode"
+        refute step[:image], "step #{n} mixes image and images"
+      end
+
+      holds_text = Enum.map_join(holds.steps, "\n", & &1.content)
+
+      for label <- [
+            "Archived task retention",
+            "Cancel change",
+            "On hold",
+            "Pause audit log retention",
+            "Cancel release",
+            "Export held data"
+          ] do
+        assert holds_text =~ "**#{label}**", "the guide doesn't cover **#{label}**"
+      end
+
+      assert holds_text =~ "README.txt"
+      assert holds_text =~ "Deleting is turned off on this board by your Organization."
+
+      assert {:ok, console} = HowToData.get_how_to("administering-your-organization")
+      assert Enum.any?(console.steps, &(&1.content =~ "**Legal holds**"))
+
+      assert {:ok, policy} = HowToData.get_how_to("organization-security-policy")
+      [opening | _] = policy.steps
+      assert opening.content =~ "**Save archived task retention**"
+      assert opening.content =~ "(/resources/keeping-and-holding-your-organizations-data)"
     end
 
     test "the org-admin guides continue the organizations navigation" do
@@ -2437,8 +2499,9 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       kinds = File.read!(org_live <> "audit_stream_kinds.ex")
       row = File.read!(org_live <> "audit_streaming_row.ex")
 
-      assert console =~ "**Audit log** and **Audit streaming**"
+      assert console =~ "**Audit log**, **Audit streaming** and **Legal holds**"
       assert File.read!(org_live <> "console.html.heex") =~ ~s|{gettext("Audit streaming")}|
+      assert File.read!(org_live <> "console.html.heex") =~ ~s|{gettext("Legal holds")}|
       assert audit =~ "**Streaming** opens audit streaming"
       assert audit =~ "](/resources/streaming-your-audit-log-to-a-security-tool)"
       assert File.read!(org_live <> "audit_log.html.heex") =~ ~s|{gettext("Streaming")}|
