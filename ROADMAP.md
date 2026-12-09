@@ -26,11 +26,27 @@ This roadmap describes what we are considering for Stride next. What has already
 
   Set how long archived tasks are kept, and hold them when a legal matter requires it.
 
-## 🔜 Planned
-
 - **Import from Jira**
 
   Bring boards and tasks across with their titles, descriptions, comments, labels and status, so a team can move without losing its history.
+
+## 🔜 Planned
+
+- **Live agent view**
+
+  See what each agent is doing right now: its task, its current workflow step and its hook output.
+
+- **AI cost per task**
+
+  Agents report the model and the tokens they used when they complete a task, so you can see what each task, goal and board cost.
+
+- **Approval policies**
+
+  Require human review automatically for chosen kinds of work, such as tasks that touch certain files, carry security considerations, or are large or critical.
+
+- **Timeline view**
+
+  See goals and delivery targets laid out over time.
 
 ## 💡 Import from other tools
 
@@ -44,10 +60,6 @@ Bring more of a team's existing work into Stride instead of starting from an emp
 
 Show what AI work costs and how well each agent does it.
 
-- **AI cost per task**
-
-  Agents report the model and the tokens they used when they complete a task, so you can see what each task, goal and board cost.
-
 - **Monthly AI budgets**
 
   Set a monthly budget for a board or workspace, and get an alert as spending nears the limit.
@@ -60,10 +72,6 @@ Show what AI work costs and how well each agent does it.
 
 Give people firm control over what agents may do.
 
-- **Approval policies**
-
-  Require human review automatically for chosen kinds of work, such as tasks that touch certain files, carry security considerations, or are large or critical.
-
 - **Two-person approval**
 
   Require a second person to approve sensitive work before it counts as done.
@@ -75,10 +83,6 @@ Give people firm control over what agents may do.
 - **Stop switch**
 
   Pause every agent on a board at once.
-
-- **Live agent view**
-
-  See what each agent is doing right now: its task, its current workflow step and its hook output.
 
 ## 💡 Everyday task management
 
@@ -99,10 +103,6 @@ Make day-to-day work on a board easier.
 - **Checklists**
 
   Track small steps inside a task when they don't need a task of their own.
-
-- **Timeline view**
-
-  See goals and delivery targets laid out over time.
 
 ## 💡 Enterprise administration
 
