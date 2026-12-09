@@ -90,6 +90,13 @@ Check every changed line, and the code it touches, against:
   `artboard`, unless the board already notes it "as built". A screen with no
   board is a finding too: the task adds one. When the artifact tools are not
   available, say so in `notes` rather than skipping it silently;
+- the whole Android layer of the design, in round 1, on a branch that changes
+  the theme (`lib/kanban/mobile/android_*.ex`, `StrideTheme.kt`) or a
+  `core:designsystem` component: read `project/stride-mobile.css` in full,
+  every `[data-platform="android"]` rule and the rules it overrides, and
+  report in that round each value the branch sets that the design draws
+  differently. W2830's reviews read a different artboard each round and found
+  a new departure in each of five rounds;
 - the android-skills' rules for the kind of code changed: one `UiState` as a
   `StateFlow` collected with `collectAsStateWithLifecycle`, effects through a
   `Channel`, no decision in a composable, injected dispatchers, errors mapped
@@ -113,6 +120,37 @@ listing (W2826).
 Report only genuine problems, the low ones too: the user asked for every
 finding to be fixed. Do not report style the skills and ktlint do not ask for.
 
+### Rounds
+
+The dispatch names the round ("round N of 6"); with none, it is round 1. The
+user expects a review to come back clean in one or two rounds, so round 1 is
+the whole review: read every source above in full and leave nothing for a
+later round.
+
+In round 2 and later:
+
+- check that each earlier finding is fixed, by its rule, in every file;
+- review the lines changed since the previous round, which the dispatch
+  lists, and the code they touch;
+- open an artboard or file round 1 did not read only when a changed line
+  points to it;
+- still report a problem on a line that has not changed since round 1, with
+  `"missed_earlier": true`: round 1 should have found it, and the task's
+  retro corrects this file.
+
+### What the task does not build
+
+Check the values the branch sets, not the components it leaves to later
+tasks. A component, state or document the task's acceptance criteria do not
+name goes in `out_of_scope` (file, and one clause saying which task builds
+it), never in `findings`, and needs no fix.
+
+Never offer "or write it as a departure" for one, and report as a finding any
+doc or doc comment on the branch that claims to list everything a module does
+not do (rule `no-complete-list`, fix: state the rule and where the next task
+reads the value). Such a list is checked against the whole design each round
+and is never complete: W2830's drew 14 findings in rounds 4 and 5.
+
 ## 5. Return one JSON block
 
 Return exactly one fenced `json` block and nothing else, at most 40 findings
@@ -135,8 +173,12 @@ Return exactly one fenced `json` block and nothing else, at most 40 findings
       "skill": "android-skills:compose",
       "rule": "Collect state with collectAsStateWithLifecycle",
       "severity": "high | medium | low",
-      "fix": "one line saying what to change"
+      "fix": "one line saying what to change",
+      "missed_earlier": false
     }
+  ],
+  "out_of_scope": [
+    {"file": "lib/kanban/mobile/android_roles.ex", "note": "the badge's type: the task that builds the navigation bar"}
   ],
   "truncated": false,
   "summary": "one or two sentences"
