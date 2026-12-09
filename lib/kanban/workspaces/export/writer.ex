@@ -36,30 +36,29 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   A hold's export (W2883) keeps only `opts[:board_ids]` of the workspace's
   own boards (`[]`: all) and adds the two files of `Writer.HoldFiles`, read
-  in the same snapshot, as format version 3; otherwise it is version 2.
+  in the same snapshot, as format version 3; otherwise it is version 2. Its
+  manifest, and when a signing key is configured its `manifest.json.sig`
+  and `README.txt`, are written by `Writer.HoldManifest` (W2884), which
+  hashes every other file once the attachments are copied.
 
-  Errors come back as one of two codes and never as a message or a path:
+  Errors come back as a code and never as a message or a path:
   `:storage_unavailable` when the disk or attachment storage refused a read
-  or a write, `:export_failed` for anything else.
+  or a write, `:signing_key_changed` when a hold's export would be signed by
+  another key than the one current when it started (or by none),
+  `:export_failed` for anything else.
   """
 
   import Ecto.Query, warn: false
 
   alias Kanban.Accounts.User
-  alias Kanban.Attachments.TaskAttachment
   alias Kanban.Boards.Board
-  alias Kanban.Boards.BoardUser
-  alias Kanban.Columns.Column
-  alias Kanban.Labels.Label
-  alias Kanban.Labels.TaskLabel
   alias Kanban.Repo
-  alias Kanban.Tasks.Task
-  alias Kanban.Tasks.TaskComment
-  alias Kanban.Tasks.TaskHistory
   alias Kanban.TmpDirGuard
   alias Kanban.Workspaces.Export.AttachmentBlobs
   alias Kanban.Workspaces.Export.Serializer
+  alias Kanban.Workspaces.Export.Writer.BoardQueries
   alias Kanban.Workspaces.Export.Writer.HoldFiles
+  alias Kanban.Workspaces.Export.Writer.HoldManifest
   alias Kanban.Workspaces.Workspace
   alias Kanban.Workspaces.WorkspaceMember
 
@@ -88,7 +87,12 @@ defmodule Kanban.Workspaces.Export.Writer do
     :archived_by_id
   ]
 
-  @type result :: %{path: String.t(), byte_size: non_neg_integer(), counts: map()}
+  @type result :: %{
+          path: String.t(),
+          byte_size: non_neg_integer(),
+          counts: map(),
+          signed_key_id: String.t() | nil
+        }
 
   @doc """
   Writes the archive of `workspace` for the export with `export_id` under
@@ -98,10 +102,13 @@ defmodule Kanban.Workspaces.Export.Writer do
   guard can be started the export fails with `:export_failed` before anything
   is written. `:supervisor` names the task supervisor for the guard, for
   tests (default `Kanban.TaskSupervisor`). `:legal_hold_id` and `:board_ids`
-  make it a hold's export; the Worker reads both from the export row.
+  make it a hold's export; the Worker reads both, and `:requested_by`
+  (`%{user_id, email}`) and `:requested_at` for its manifest, from the export
+  row. `signed_key_id` is the key that signed a hold's archive, else nil.
   """
   @spec write_archive(Workspace.t(), integer(), String.t(), keyword()) ::
-          {:ok, result()} | {:error, :storage_unavailable | :export_failed}
+          {:ok, result()}
+          | {:error, :storage_unavailable | :signing_key_changed | :export_failed}
   def write_archive(%Workspace{} = workspace, export_id, export_dir, opts \\ [])
       when is_integer(export_id) and is_binary(export_dir) do
     job = {workspace, hold_filter(opts)}
@@ -115,8 +122,12 @@ defmodule Kanban.Workspaces.Export.Writer do
     end
   end
 
-  defp hold_filter(opts),
-    do: %{legal_hold_id: opts[:legal_hold_id], board_ids: opts[:board_ids]}
+  defp hold_filter(opts) do
+    %{legal_hold_id: nil, board_ids: nil, requested_by: nil, requested_at: nil}
+    |> Map.merge(Map.new(opts))
+    |> Map.take([:legal_hold_id, :board_ids, :requested_by, :requested_at])
+    |> Map.put(:key_id, opts[:legal_hold_id] && HoldManifest.start_key_id())
+  end
 
   # The guard creates the directory itself, once it is monitoring this process.
   defp checkout_scratch(export_dir, opts) do
@@ -157,7 +168,12 @@ defmodule Kanban.Workspaces.Export.Writer do
 
       {:error, error_code(error)}
   catch
-    {:storage, reason} -> {:error, error_code(reason)}
+    {:storage, reason} ->
+      {:error, error_code(reason)}
+
+    {:signing, :key_changed} ->
+      Logger.warning("workspace export #{export_id} failed: signing_key_changed")
+      {:error, :signing_key_changed}
   after
     TmpDirGuard.release(scratch, @label)
   end
@@ -167,9 +183,10 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   defp build_archive(job, tmp_dir, final) do
     with :ok <- final |> Path.dirname() |> mkdir(),
-         {:ok, {counts, blob_names}} <- write_contents(job, tmp_dir),
-         {:ok, size} <- finish_archive(tmp_dir, final, entry_names(job, blob_names)) do
-      {:ok, %{path: final, byte_size: size, counts: counts}}
+         {:ok, %{names: names} = contents} <- write_contents(job, tmp_dir),
+         {:ok, size} <- finish_archive(tmp_dir, final, entry_names(job, names)) do
+      {:ok,
+       %{path: final, byte_size: size, counts: contents.counts, signed_key_id: contents.key_id}}
     else
       {:error, reason} -> {:error, error_code(reason)}
     end
@@ -177,13 +194,19 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   # The snapshot transaction first; the blobs are copied once it has ended,
   # and the manifest is written last, once the attachments left out are known.
+  # The names returned are the blobs and any signature and README.
   defp write_contents(job, tmp_dir) do
-    with {:ok, {counts, blobs, exported_at}} <- write_files(job, tmp_dir),
-         {:ok, %{names: blob_names, skipped: skipped}} <- AttachmentBlobs.copy(blobs, tmp_dir) do
-      counts = drop_skipped(tmp_dir, counts, skipped)
-      write_manifest(tmp_dir, job, counts, {exported_at, skipped})
-      {:ok, {counts, blob_names}}
+    with {:ok, {counts, blobs, snapshot}} <- write_files(job, tmp_dir),
+         {:ok, copied} <- AttachmentBlobs.copy(blobs, tmp_dir) do
+      counts = drop_skipped(tmp_dir, counts, copied.skipped)
+      {:ok, finish_contents(tmp_dir, job, snapshot, counts, copied)}
     end
+  end
+
+  defp finish_contents(tmp_dir, job, snapshot, counts, %{names: blob_names, skipped: skipped}) do
+    snapshot = Map.merge(snapshot, %{counts: counts, skipped: skipped, blob_names: blob_names})
+    {extra_names, key_id} = write_manifest(tmp_dir, job, snapshot)
+    %{counts: counts, names: blob_names ++ extra_names, key_id: key_id}
   end
 
   # A blob left out of the archive takes its attachments.json row with it,
@@ -232,14 +255,15 @@ defmodule Kanban.Workspaces.Export.Writer do
     do: (job |> version() |> Serializer.file_names()) ++ blob_names
 
   # Runs inside the transaction: every entity file. Returns the counts, the
-  # blobs to copy once the transaction has ended and the snapshot's time.
+  # blobs to copy once the transaction has ended, the snapshot's time and
+  # the boards exported.
   defp write_snapshot({workspace, filter} = job, tmp_dir) do
     snapshot()
     exported_at = DateTime.utc_now()
     board_ids = board_ids(workspace.id, filter.board_ids)
     {counts, user_ids, blobs} = write_board_entities(tmp_dir, board_ids)
     counts = write_people_and_hold(tmp_dir, job, board_ids, {counts, user_ids})
-    {counts, Enum.reverse(blobs), exported_at}
+    {counts, Enum.reverse(blobs), %{exported_at: exported_at, board_ids: board_ids}}
   end
 
   # The members, the hold's two files (a hold's export only) and, last, every
@@ -261,12 +285,16 @@ defmodule Kanban.Workspaces.Export.Writer do
     end)
   end
 
-  defp write_manifest(tmp_dir, {workspace, _filter} = job, counts, {exported_at, skipped}) do
-    manifest =
-      Serializer.encode_manifest(workspace.name, counts, exported_at, skipped, version(job))
+  defp write_manifest(tmp_dir, {workspace, %{legal_hold_id: nil}}, snapshot) do
+    %{counts: counts, exported_at: exported_at, skipped: skipped} = snapshot
+    manifest = Serializer.encode_manifest(workspace.name, counts, exported_at, skipped)
+    write_file!(Path.join(tmp_dir, Serializer.file_name(:manifest)), manifest)
+    {[], nil}
+  end
 
-    path = Path.join(tmp_dir, Serializer.file_name(:manifest))
-    write_file!(path, manifest)
+  defp write_manifest(tmp_dir, {workspace, filter}, snapshot) do
+    input = filter |> Map.merge(snapshot) |> Map.put(:workspace, workspace)
+    HoldManifest.write!(tmp_dir, input)
   end
 
   # The export reads one snapshot. The test sandbox runs every transaction
@@ -303,7 +331,7 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   defp write_board_rows(io, entity, board_id, acc) do
     entity
-    |> board_query(board_id)
+    |> BoardQueries.board_query(board_id)
     |> Repo.stream(max_rows: @max_rows)
     |> Enum.reduce(acc, fn row, {count, ids, blobs} ->
       write_row!(io, entity, row, count)
@@ -356,50 +384,6 @@ defmodule Kanban.Workspaces.Export.Writer do
       end)
 
     count
-  end
-
-  defp board_query(:boards, board_id), do: from(b in Board, where: b.id == ^board_id)
-
-  defp board_query(:columns, board_id),
-    do: from(c in Column, where: c.board_id == ^board_id, order_by: c.id)
-
-  defp board_query(:labels, board_id),
-    do: from(l in Label, where: l.board_id == ^board_id, order_by: l.id)
-
-  defp board_query(:board_users, board_id),
-    do: from(bu in BoardUser, where: bu.board_id == ^board_id, order_by: bu.id)
-
-  defp board_query(:tasks, board_id) do
-    from t in Task,
-      join: c in Column,
-      on: c.id == t.column_id,
-      where: c.board_id == ^board_id,
-      order_by: t.id
-  end
-
-  defp board_query(:task_labels, board_id) do
-    from tl in TaskLabel,
-      join: t in Task,
-      on: t.id == tl.task_id,
-      join: c in Column,
-      on: c.id == t.column_id,
-      where: c.board_id == ^board_id,
-      order_by: tl.id,
-      select: %{task_id: tl.task_id, label_id: tl.label_id}
-  end
-
-  defp board_query(:comments, board_id), do: task_child_query(TaskComment, board_id)
-  defp board_query(:task_history, board_id), do: task_child_query(TaskHistory, board_id)
-  defp board_query(:attachments, board_id), do: task_child_query(TaskAttachment, board_id)
-
-  defp task_child_query(schema, board_id) do
-    from r in schema,
-      join: t in Task,
-      on: t.id == r.task_id,
-      join: c in Column,
-      on: c.id == t.column_id,
-      where: c.board_id == ^board_id,
-      order_by: r.id
   end
 
   defp collect_user_ids(:tasks, task, ids),

@@ -109,6 +109,42 @@ ordinary archive, limited to those boards, and two more:
 Importing a version 3 archive creates the workspace as usual and ignores both
 files: an import never creates a hold or a revision.
 
+### The signed manifest of a hold's archive
+
+A held-data archive is evidence, so whoever receives it can check that nobody
+changed it after Stride built it. Its `manifest.json` keeps every field the
+importer reads and adds, in this fixed key order:
+
+`format`, `format_version`, `schema` (`stride.legal-hold-export.v1`),
+`instance`, `exported_at`, `notes`, `app_version`, `workspace` (its id and
+name), `legal_hold_id`, `board_ids`, `requested_by` (the org-admin's user id
+and email), `requested_at`, `counts`, `files`, `skipped_attachments` (always
+present, empty when none), `entries` and `key_id`.
+
+`entries` lists every other file in the archive, the `attachments/<id>` files
+included, with its `name`, `bytes` and `sha256`. `notes` says in words that
+`exported_at` is the start of the database snapshot, that every JSON file is as
+of that moment, and that attachment files are copied after it: one changed or
+deleted by then is left out and listed in `skipped_attachments`. The manifest
+names no matter and carries no reason.
+
+When the instance has an audit signing key, the archive also holds
+`manifest.json.sig`, the Ed25519 signature over the exact bytes of
+`manifest.json` made with the same key that signs audit exports, and
+`README.txt`, which gives the OpenSSL 3 commands that check the signature and
+then each file's SHA-256. Neither is listed in `entries`.
+[Signed Audit Log Exports](audit-log-signed-exports.md) explains the
+published keys, and keys that were replaced or revoked. If the key changes
+while an archive is being built, the export fails as `signing_key_changed`;
+request it again. With no signing key the archive is built unsigned: no
+signature, no README and a null `key_id`, and every hash is still listed. The
+hold's page marks each export signed or unsigned from its own record, so an
+export built unsigned stays unsigned after a key is added.
+
+An import accepts a version 3 archive with or without the signature and
+README and never checks them, so an archive from another instance, or signed
+with a key since removed, still imports.
+
 ## How long an archive is kept
 
 A finished archive stays downloadable for 7 days. An hourly cleanup job then

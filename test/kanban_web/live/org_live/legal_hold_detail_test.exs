@@ -224,4 +224,122 @@ defmodule KanbanWeb.OrgLive.LegalHoldDetailTest do
 
     assert requests(ctx.hold) == []
   end
+
+  describe "signed and unsigned exports (W2884)" do
+    setup ctx do
+      saved = Application.fetch_env(:kanban, Kanban.AuditLog.Signing)
+
+      on_exit(fn ->
+        case saved do
+          {:ok, config} -> Application.put_env(:kanban, Kanban.AuditLog.Signing, config)
+          :error -> Application.delete_env(:kanban, Kanban.AuditLog.Signing)
+        end
+      end)
+
+      workspace = Kanban.WorkspacesFixtures.org_workspace_fixture(ctx.org, name: "Held workspace")
+      now = DateTime.truncate(DateTime.utc_now(), :second)
+
+      insert = fn attrs ->
+        %Kanban.Workspaces.Export.WorkspaceExport{
+          workspace_id: workspace.id,
+          legal_hold_id: ctx.hold.id,
+          requested_by_id: ctx.org_admin.id,
+          board_ids: []
+        }
+        |> struct(attrs)
+        |> Repo.insert!()
+      end
+
+      ready = %{status: "succeeded", file_path: "/nowhere.zip", byte_size: 10, completed_at: now}
+      ready = Map.put(ready, :expires_at, DateTime.add(now, 7, :day))
+
+      %{
+        signed: ready |> Map.put(:signed_key_id, "k-signed-key") |> insert.(),
+        unsigned: insert.(ready),
+        key_changed: insert.(%{status: "failed", error: "signing_key_changed"})
+      }
+    end
+
+    defp signature(lv, export), do: element(lv, "#legal-hold-export-signature-#{export.id}")
+
+    test "each export is marked signed or unsigned from its own row, even after a key is added, and a key-changed failure says to request it again",
+         ctx do
+      Application.put_env(:kanban, Kanban.AuditLog.Signing, [])
+      {:ok, lv, _html} = live(ctx.conn, path(ctx.hold))
+
+      assert has_element?(
+               lv,
+               ~s(#legal-hold-export-signature-#{ctx.signed.id}[data-signed="true"])
+             )
+
+      assert render(signature(lv, ctx.signed)) =~ "Signed with key k-signed-key"
+
+      assert has_element?(
+               lv,
+               ~s(#legal-hold-export-signature-#{ctx.unsigned.id}[data-signed="false"])
+             )
+
+      assert render(signature(lv, ctx.unsigned)) =~
+               "Unsigned: this archive can&#39;t be verified."
+
+      refute has_element?(lv, "#legal-hold-export-signature-#{ctx.key_changed.id}")
+
+      assert has_element?(
+               lv,
+               "#legal-hold-export-error-#{ctx.key_changed.id}",
+               "The signing key changed while this archive was being built. Request the export again."
+             )
+
+      # A key added later changes nothing an existing export says.
+      Application.put_env(:kanban, Kanban.AuditLog.Signing,
+        private_key: :crypto.strong_rand_bytes(32)
+      )
+
+      {:ok, lv, _html} = live(ctx.conn, path(ctx.hold))
+
+      assert has_element?(
+               lv,
+               ~s(#legal-hold-export-signature-#{ctx.unsigned.id}[data-signed="false"])
+             )
+
+      assert has_element?(
+               lv,
+               ~s(#legal-hold-export-signature-#{ctx.signed.id}[data-signed="true"])
+             )
+    end
+
+    test "the signed, unsigned and key-changed messages read in every supported locale", ctx do
+      checks = [
+        {"#legal-hold-export-signature-#{ctx.unsigned.id}",
+         "Unsigned: this archive can't be verified."},
+        {"#legal-hold-export-error-#{ctx.key_changed.id}",
+         "The signing key changed while this archive was being built. Request the export again."}
+      ]
+
+      for locale <- ~w(de en es fr ja pt zh) do
+        {:ok, lv, _html} =
+          ctx.conn |> Plug.Test.init_test_session(%{"locale" => locale}) |> live(path(ctx.hold))
+
+        for {selector, msgid} <- checks do
+          translated =
+            Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+              Gettext.gettext(KanbanWeb.Gettext, msgid)
+            end)
+
+          if locale != "en", do: assert(translated != msgid, "#{locale} lacks #{msgid}")
+          assert has_element?(lv, selector, translated), "#{locale}: #{msgid}"
+        end
+
+        signed =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            Gettext.gettext(KanbanWeb.Gettext, "Signed with key %{key_id}",
+              key_id: "k-signed-key"
+            )
+          end)
+
+        if locale != "en", do: assert(signed != "Signed with key k-signed-key", locale)
+        assert has_element?(lv, "#legal-hold-export-signature-#{ctx.signed.id}", signed)
+      end
+    end
+  end
 end

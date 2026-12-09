@@ -5,8 +5,12 @@ defmodule Kanban.Workspaces.Export.WriterTest do
 
   import Kanban.AttachmentHookStorage, only: [use_hook_storage: 0]
   import Kanban.AttachmentsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.WorkspaceExportFixtures
 
+  alias Kanban.Attachments.Storage
+  alias Kanban.AuditLog.Signing
+  alias Kanban.Workspaces.Export.Serializer
   alias Kanban.Workspaces.Export.Writer
 
   setup do
@@ -141,6 +145,170 @@ defmodule Kanban.Workspaces.Export.WriterTest do
                Writer.write_archive(ctx.workspace, 4, ctx.export_dir, supervisor: supervisor)
 
       assert tmp_entries(ctx.export_dir) == []
+    end
+  end
+
+  describe "a hold's export (W2884)" do
+    @manifest_keys ~w(format format_version schema instance exported_at notes app_version
+                      workspace legal_hold_id board_ids requested_by requested_at counts files
+                      skipped_attachments entries key_id)
+    @unlisted ~w(manifest.json manifest.json.sig README.txt)
+
+    # Signing config is global; every test here restores it.
+    setup ctx do
+      saved = Application.fetch_env(:kanban, Signing)
+
+      on_exit(fn ->
+        case saved do
+          {:ok, config} -> Application.put_env(:kanban, Signing, config)
+          :error -> Application.delete_env(:kanban, Signing)
+        end
+      end)
+
+      ctx = seed_workspace(ctx)
+
+      hold =
+        legal_hold_fixture(ctx.organization, ctx.org_admin, %{
+          matter_name: "Acme v. Initech",
+          reason: "Keep the Initech contract records."
+        })
+
+      attachment =
+        stored_attachment_fixture(ctx.first, "held bytes", %{
+          filename: "a.txt",
+          content_type: "text/plain"
+        })
+
+      Map.merge(ctx, %{hold: hold, attachment: attachment})
+    end
+
+    defp hold_opts(ctx) do
+      [
+        legal_hold_id: ctx.hold.id,
+        board_ids: [ctx.alpha.id],
+        requested_by: %{user_id: ctx.org_admin.id, email: ctx.org_admin.email},
+        requested_at: ~U[2026-12-01 10:00:00Z]
+      ]
+    end
+
+    defp hold_archive(ctx, export_id) do
+      assert {:ok, result} =
+               Writer.write_archive(ctx.workspace, export_id, ctx.export_dir, hold_opts(ctx))
+
+      files = raw_archive(result.path)
+      {result, files, Jason.decode!(files["manifest.json"])}
+    end
+
+    defp sha256(bytes), do: :sha256 |> :crypto.hash(bytes) |> Base.encode16(case: :lower)
+
+    # Every listed entry names a file of the archive with its real size and hash.
+    defp assert_entries_match(manifest, files) do
+      for %{"name" => name, "bytes" => bytes, "sha256" => hash} <- manifest["entries"] do
+        assert Map.has_key?(files, name), "#{name} is listed but not in the archive"
+        assert byte_size(files[name]) == bytes, "#{name} size"
+        assert sha256(files[name]) == hash, "#{name} sha256"
+      end
+    end
+
+    test "a signed hold export's manifest has the schema, instance, hold, boards, requester, key_id and every other file's size and SHA-256",
+         ctx do
+      {result, files, manifest} = hold_archive(ctx, 21)
+      key_id = Signing.current_key().key_id
+
+      ordered = Jason.decode!(files["manifest.json"], objects: :ordered_objects)
+      assert Enum.map(ordered.values, &elem(&1, 0)) == @manifest_keys
+
+      assert manifest["format"] == Serializer.format()
+      assert manifest["format_version"] == 3
+      assert manifest["schema"] == "stride.legal-hold-export.v1"
+      assert manifest["instance"] == KanbanWeb.Endpoint.host()
+      assert manifest["workspace"] == %{"id" => ctx.workspace.id, "name" => ctx.workspace.name}
+      assert manifest["legal_hold_id"] == ctx.hold.id
+      assert manifest["board_ids"] == [ctx.alpha.id]
+
+      assert manifest["requested_by"] == %{
+               "user_id" => ctx.org_admin.id,
+               "email" => ctx.org_admin.email
+             }
+
+      assert manifest["requested_at"] == "2026-12-01T10:00:00Z"
+      assert manifest["key_id"] == key_id
+      assert result.signed_key_id == key_id
+      assert manifest["counts"]["legal_hold"] == 1
+      assert manifest["files"] == 3 |> Serializer.entities() |> Enum.map(&Serializer.file_name/1)
+      assert manifest["notes"]["exported_at"] =~ "start of the database snapshot"
+      assert manifest["notes"]["attachments"] =~ "copied after the snapshot"
+
+      assert_entries_match(manifest, files)
+      assert byte_size(files["manifest.json.sig"]) == 64
+      assert Signing.verify(files["manifest.json"], files["manifest.json.sig"], key_id)
+      assert files["README.txt"] =~ key_id
+
+      # The manifest, signature and README name no matter and carry no reason.
+      for name <- @unlisted do
+        refute files[name] =~ "Acme v. Initech", "#{name} names the matter"
+        refute files[name] =~ "Initech contract", "#{name} carries the reason"
+      end
+    end
+
+    test "the manifest lists every other file, attachments included, and leaves out manifest.json.sig and README.txt",
+         ctx do
+      changed =
+        stored_attachment_fixture(ctx.first, "will change", %{
+          filename: "b.txt",
+          content_type: "text/plain"
+        })
+
+      # Its blob no longer matches its row, so it is left out as changed.
+      :ok = Storage.put(changed.storage_key, {:binary, "changed"})
+
+      {_result, files, manifest} = hold_archive(ctx, 22)
+      listed = Enum.map(manifest["entries"], & &1["name"])
+
+      assert Serializer.blob_entry_name(ctx.attachment.id) in listed
+      refute Serializer.blob_entry_name(changed.id) in listed
+      assert manifest["skipped_attachments"] == [%{"id" => changed.id, "reason" => "changed"}]
+
+      for name <- @unlisted, do: refute(name in listed)
+
+      assert Enum.sort(listed ++ @unlisted) == files |> Map.keys() |> Enum.sort()
+      assert_entries_match(manifest, files)
+    end
+
+    test "with no signing key the archive is unsigned, has no signature or README, and still lists every file's hash",
+         ctx do
+      Application.put_env(:kanban, Signing, [])
+
+      {result, files, manifest} = hold_archive(ctx, 23)
+
+      assert result.signed_key_id == nil
+      assert manifest["key_id"] == nil
+      refute Map.has_key?(files, "manifest.json.sig")
+      refute Map.has_key?(files, "README.txt")
+
+      listed = Enum.map(manifest["entries"], & &1["name"])
+      assert Enum.sort(listed ++ ["manifest.json"]) == files |> Map.keys() |> Enum.sort()
+      assert Serializer.blob_entry_name(ctx.attachment.id) in listed
+      assert_entries_match(manifest, files)
+    end
+
+    test "an ordinary export's manifest and entries are unchanged and it is never signed", ctx do
+      assert {:ok, result} = Writer.write_archive(ctx.workspace, 24, ctx.export_dir)
+      files = raw_archive(result.path)
+      manifest = Jason.decode!(files["manifest.json"])
+
+      assert result.signed_key_id == nil
+
+      assert manifest |> Map.keys() |> Enum.sort() ==
+               ~w(app_version counts exported_at files format format_version workspace)
+
+      assert manifest["format_version"] == 2
+      assert manifest["workspace"] == %{"name" => ctx.workspace.name}
+
+      assert files |> Map.keys() |> Enum.sort() ==
+               Enum.sort(
+                 Serializer.file_names() ++ [Serializer.blob_entry_name(ctx.attachment.id)]
+               )
     end
   end
 end

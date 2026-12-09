@@ -18708,3 +18708,18 @@ msgstr "caduca"
 msgctxt "audit action"
 msgid "Legal hold data export requested"
 msgstr "Exportación de datos de retención legal solicitada"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Signed with key %{key_id}"
+msgstr "Firmado con la clave %{key_id}"
+
+#: lib/kanban_web/live/workspace_live/exports.ex
+#, elixir-autogen, elixir-format
+msgid "The signing key changed while this archive was being built. Request the export again."
+msgstr "La clave de firma cambió mientras se creaba este archivo. Solicita la exportación de nuevo."
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Unsigned: this archive can't be verified."
+msgstr "Sin firmar: este archivo no se puede verificar."

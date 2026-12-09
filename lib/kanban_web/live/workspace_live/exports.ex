@@ -66,6 +66,13 @@ defmodule KanbanWeb.WorkspaceLive.Exports do
 
   def error_label("workspace_unavailable"), do: gettext("The workspace is no longer available.")
   def error_label("timed_out"), do: gettext("The export took too long and was stopped.")
+
+  def error_label("signing_key_changed"),
+    do:
+      gettext(
+        "The signing key changed while this archive was being built. Request the export again."
+      )
+
   def error_label(_code), do: gettext("The export failed. Please try again.")
 
   @doc "A byte count in B, KB, MB or GB, or a dash when unknown."

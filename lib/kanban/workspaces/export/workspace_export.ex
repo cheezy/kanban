@@ -14,7 +14,10 @@ defmodule Kanban.Workspaces.Export.WorkspaceExport do
   each legal hold's export of the same workspace have their own slot (W2883,
   D19). A hold's export carries `legal_hold_id` and `board_ids` (the boards
   it is limited to; empty means every board of the workspace); an ordinary
-  export leaves both, and `signed_key_id`, empty.
+  export leaves both, and `signed_key_id`, empty. `signed_key_id` is the id
+  of the key that signed a hold's archive (W2884), recorded when it
+  succeeds, and stays empty for one built unsigned: the hold's page reads it,
+  never the current signing config.
   """
 
   use Ecto.Schema
@@ -22,7 +25,7 @@ defmodule Kanban.Workspaces.Export.WorkspaceExport do
   import Ecto.Changeset
 
   @statuses ~w(pending running succeeded failed expired)
-  @error_codes ~w(storage_unavailable workspace_unavailable export_failed timed_out)
+  @error_codes ~w(storage_unavailable workspace_unavailable export_failed timed_out signing_key_changed)
 
   @type t :: %__MODULE__{}
 
@@ -104,7 +107,15 @@ defmodule Kanban.Workspaces.Export.WorkspaceExport do
   @spec transition_changeset(t(), map()) :: Ecto.Changeset.t()
   def transition_changeset(%__MODULE__{} = export, attrs) do
     export
-    |> cast(attrs, [:status, :file_path, :byte_size, :expires_at, :completed_at, :error])
+    |> cast(attrs, [
+      :status,
+      :file_path,
+      :byte_size,
+      :expires_at,
+      :completed_at,
+      :error,
+      :signed_key_id
+    ])
     |> validate_required([:status])
     |> validate_inclusion(:status, @statuses)
     |> validate_inclusion(:error, @error_codes)

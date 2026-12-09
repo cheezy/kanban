@@ -18663,3 +18663,18 @@ msgstr "expire"
 msgctxt "audit action"
 msgid "Legal hold data export requested"
 msgstr "Export des données d'une conservation légale demandé"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Signed with key %{key_id}"
+msgstr "Signé avec la clé %{key_id}"
+
+#: lib/kanban_web/live/workspace_live/exports.ex
+#, elixir-autogen, elixir-format
+msgid "The signing key changed while this archive was being built. Request the export again."
+msgstr "La clé de signature a changé pendant la création de cette archive. Demandez à nouveau l’export."
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Unsigned: this archive can't be verified."
+msgstr "Non signée : cette archive ne peut pas être vérifiée."

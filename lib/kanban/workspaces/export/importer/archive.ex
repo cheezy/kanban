@@ -19,6 +19,12 @@ defmodule Kanban.Workspaces.Export.Importer.Archive do
   `legal_hold.json` and `legal_hold_revisions.json`, whose rows are counted
   here like every other entity's and then ignored by the importer.
 
+  A version 3 archive may also hold `manifest.json.sig` and `README.txt`, the
+  signature and README of a signed held-data export (W2884), or neither.
+  They are accepted and ignored: never inflated and never verified (D18), so
+  an archive from another instance, or signed with a key since removed,
+  still imports. Each may appear once, and in no other version.
+
   No two rows of an entity that other rows refer to by id — boards, columns,
   labels, tasks and users — may share an id: the importer remaps references
   by source id, so a repeated one would link rows to the wrong board, column,
@@ -83,9 +89,18 @@ defmodule Kanban.Workspaces.Export.Importer.Archive do
   @spec read(String.t()) :: {:ok, t()} | {:error, error()}
   def read(path) when is_binary(path) do
     with :ok <- regular_file(path),
-         {:ok, json, blobs} <- split_entries(path),
-         {:ok, archive} <- read_json(path, json) do
-      index_archive_blobs(Map.put(archive, :path, path), blobs)
+         {:ok, archive, blobs} <- read_entries(path) do
+      archive |> Map.put(:path, path) |> index_archive_blobs(blobs)
+    end
+  end
+
+  # The JSON files decoded, and the signature and README only checked to be
+  # where a version 3 archive may carry them; the blobs stay unread.
+  defp read_entries(path) do
+    with {:ok, json, blobs, ignored} <- split_entries(path),
+         {:ok, archive} <- read_json(path, json),
+         :ok <- check_ignored(ignored, archive.version) do
+      {:ok, archive, blobs}
     end
   end
 
@@ -107,13 +122,30 @@ defmodule Kanban.Workspaces.Export.Importer.Archive do
   @spec max_attachment_bytes() :: non_neg_integer()
   def max_attachment_bytes, do: setting(:max_attachment_bytes, @default_max_attachment_bytes)
 
-  # Blob entries are set aside here, so only the JSON entries are inflated.
+  @ignored_names ~w(manifest.json.sig README.txt)
+
+  # Blob entries, and a signed export's signature and README, are set aside
+  # here, so only the JSON entries are inflated.
   defp split_entries(path) do
     with {:ok, entries} <- list_entries(path) do
+      {ignored, entries} = Enum.split_with(entries, &(entry_name(&1) in @ignored_names))
       {json, blobs} = Enum.split_with(entries, &(not blob_entry?(&1)))
-      {:ok, json, blobs}
+      {:ok, json, blobs, ignored}
     end
   end
+
+  defp entry_name({name, _info, _offset, _comp}), do: List.to_string(name)
+
+  # Only a version 3 archive may carry them, each at most once. Their
+  # contents are never read.
+  defp check_ignored([], _version), do: :ok
+
+  defp check_ignored(ignored, version) when version >= 3 do
+    names = Enum.map(ignored, &entry_name/1)
+    if names == Enum.uniq(names), do: :ok, else: {:error, :invalid_archive}
+  end
+
+  defp check_ignored(_ignored, _version), do: {:error, :invalid_archive}
 
   defp read_json(path, json) do
     limit = max_uncompressed()
@@ -150,8 +182,7 @@ defmodule Kanban.Workspaces.Export.Importer.Archive do
     end
   end
 
-  defp blob_entry?({name, _info, _offset, _comp}),
-    do: name |> List.to_string() |> Serializer.blob_entry?()
+  defp blob_entry?(entry), do: entry |> entry_name() |> Serializer.blob_entry?()
 
   defp decode_manifest(files) do
     files

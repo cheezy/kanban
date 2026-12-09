@@ -332,8 +332,9 @@ defmodule Kanban.LegalHolds.HeldDataExportTest do
       assert record["release_requests"] == []
       refute Map.has_key?(record, "reason")
 
+      # The signature and README are raw bytes; every other file is JSON.
       for {name, data} <- files, name != "attachments" do
-        text = Jason.encode!(data)
+        text = if is_binary(data), do: data, else: Jason.encode!(data)
         refute text =~ hold.reason, "#{name} holds the reason"
         refute text =~ "Other matter", "#{name} holds another hold"
         refute text =~ "Other note.", "#{name} holds another hold's request"

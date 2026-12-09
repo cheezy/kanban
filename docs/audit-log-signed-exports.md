@@ -30,6 +30,14 @@ document covers exports only;
 [Audit Log Streaming](audit-log-streaming.md#verifying-an-https-delivery)
 covers verifying a streamed batch.
 
+The same key also signs the archive of a legal hold's export, whose manifest
+has the schema `stride.legal-hold-export.v1` rather than
+`stride.audit-export.v1`, so the two cannot be mistaken for each other. Its
+`README.txt` gives its own commands, and
+[Workspace Export](workspace-export.md#the-signed-manifest-of-a-holds-archive)
+describes its manifest. The published keys, previous keys and revoked keys
+below apply to both.
+
 ## What the zip holds
 
 The zip, named `org_audit_log_<date>_signed.zip`, holds exactly four files:

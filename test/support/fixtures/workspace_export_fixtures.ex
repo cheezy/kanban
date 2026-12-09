@@ -206,7 +206,8 @@ defmodule Kanban.WorkspaceExportFixtures do
 
   @doc """
   Reads a written archive into a map of file name => decoded JSON. Attachment
-  blob entries (`attachments/<id>`) are kept as raw bytes.
+  blob entries (`attachments/<id>`), and a signed hold export's
+  `manifest.json.sig` and `README.txt`, are kept as raw bytes.
   """
   def read_archive(path) do
     {:ok, files} = path |> String.to_charlist() |> :zip.unzip([:memory])
@@ -214,7 +215,10 @@ defmodule Kanban.WorkspaceExportFixtures do
   end
 
   defp decode_entry("attachments/" <> _id = name, data), do: {name, data}
-  defp decode_entry(name, data), do: {name, Jason.decode!(data)}
+
+  defp decode_entry(name, data) do
+    if String.ends_with?(name, ".json"), do: {name, Jason.decode!(data)}, else: {name, data}
+  end
 
   @doc """
   Writes `files` (name => raw bytes, as `raw_archive/1` returns them) as a

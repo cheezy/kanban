@@ -18604,3 +18604,18 @@ msgstr "到期"
 msgctxt "audit action"
 msgid "Legal hold data export requested"
 msgstr "已请求导出法律保全数据"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Signed with key %{key_id}"
+msgstr "已使用密钥 %{key_id} 签名"
+
+#: lib/kanban_web/live/workspace_live/exports.ex
+#, elixir-autogen, elixir-format
+msgid "The signing key changed while this archive was being built. Request the export again."
+msgstr "生成此归档期间签名密钥已更改。请重新请求导出。"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Unsigned: this archive can't be verified."
+msgstr "未签名：无法验证此归档。"

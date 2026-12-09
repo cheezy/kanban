@@ -549,4 +549,65 @@ defmodule Kanban.Workspaces.Export.ImporterTest do
     )
     |> Repo.one!()
   end
+
+  describe "a signed held-data archive (version 3, W2884)" do
+    # `files` as a version 3 archive, its counts redone, plus `raw` entries
+    # (name => bytes) written as they are.
+    defp import_v3(ctx, files, raw) do
+      files =
+        files
+        |> Map.put("legal_hold.json", [])
+        |> Map.put("legal_hold_revisions.json", [])
+        |> put_in(["manifest.json", "format_version"], 3)
+
+      counts =
+        3
+        |> Serializer.entities()
+        |> Map.new(fn entity ->
+          {Atom.to_string(entity), length(files[Serializer.file_name(entity)])}
+        end)
+
+      files = put_in(files, ["manifest.json", "counts"], counts)
+      import_raw(ctx, Enum.map(files, &zip_entry/1) ++ raw_entries(raw))
+    end
+
+    defp raw_entries(raw),
+      do: Enum.map(raw, fn {name, data} -> {String.to_charlist(name), data} end)
+
+    defp import_raw(ctx, entries) do
+      path = Path.join(ctx.dir, "crafted-#{System.unique_integer([:positive])}.zip")
+      {:ok, _} = path |> String.to_charlist() |> :zip.create(entries)
+      Importer.import_archive(path, ctx.org_admin.email)
+    end
+
+    test "the importer accepts a version 3 archive with and without manifest.json.sig and README.txt, without verifying them",
+         ctx do
+      # A signature from no key at all: it is never checked.
+      signed = [
+        {"manifest.json.sig", :crypto.strong_rand_bytes(64)},
+        {"README.txt", "Not a real README."}
+      ]
+
+      assert {:ok, %{counts: %{tasks: 6}}} = import_v3(ctx, ctx.files, signed)
+      assert {:ok, %{counts: %{tasks: 6}}} = import_v3(ctx, ctx.files, [])
+
+      assert {:ok, %{counts: %{tasks: 6}}} =
+               import_v3(ctx, ctx.files, [{"README.txt", "Only the README."}])
+    end
+
+    test "a version 2 archive with a signature, or a repeated README, is refused", ctx do
+      v2 = ctx.files |> recount() |> Enum.map(&zip_entry/1)
+
+      assert {:error, :invalid_archive} =
+               import_raw(ctx, v2 ++ raw_entries([{"manifest.json.sig", <<0::512>>}]))
+
+      assert {:error, :invalid_archive} =
+               import_v3(ctx, ctx.files, [{"README.txt", "one"}, {"README.txt", "two"}])
+    end
+
+    test "a version 2 archive still imports (version 1: attachments_roundtrip_test.exs)",
+         ctx do
+      assert {:ok, %{counts: %{tasks: 6}}} = import_files(ctx, ctx.files)
+    end
+  end
 end

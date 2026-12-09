@@ -9,6 +9,12 @@ defmodule KanbanWeb.OrgLive.LegalHoldExports do
   the LiveView, and the download link goes through
   `KanbanWeb.WorkspaceExportController`, which re-checks org-admin of the
   export's workspace. It shows no matter name or reason.
+
+  Each ready or expired export is marked signed or unsigned from its own
+  row's `signed_key_id` (W2884), never from the current signing config, so
+  what it says stays true for the export's whole life; a
+  `signing_key_changed` failure says to request the export again
+  (`KanbanWeb.WorkspaceLive.Exports.error_label/1`).
   """
   use KanbanWeb, :html
 
@@ -96,6 +102,23 @@ defmodule KanbanWeb.OrgLive.LegalHoldExports do
             >
               {Exports.error_label(export.error)}
             </span>
+            <span
+              :if={export.status in ["succeeded", "expired"]}
+              id={"legal-hold-export-signature-#{export.id}"}
+              data-signed={to_string(signed?(export))}
+              style="display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--ink-2);"
+            >
+              <.icon
+                name={if signed?(export), do: "hero-check-badge", else: "hero-exclamation-triangle"}
+                class="size-4 flex-shrink-0"
+              />
+              <span :if={signed?(export)}>
+                {gettext("Signed with key %{key_id}", key_id: export.signed_key_id)}
+              </span>
+              <span :if={!signed?(export)}>
+                {gettext("Unsigned: this archive can't be verified.")}
+              </span>
+            </span>
           </span>
           <span
             id={"legal-hold-export-status-#{export.id}"}
@@ -119,6 +142,10 @@ defmodule KanbanWeb.OrgLive.LegalHoldExports do
     </.settings_card>
     """
   end
+
+  # From the row only, never the current signing config, so an export built
+  # unsigned stays unsigned after a key is added.
+  defp signed?(%WorkspaceExport{signed_key_id: key_id}), do: is_binary(key_id) and key_id != ""
 
   defp requester(%WorkspaceExport{requested_by: %{name: name}})
        when is_binary(name) and name != "",

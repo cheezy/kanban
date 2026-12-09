@@ -491,7 +491,9 @@ defmodule Kanban.Workspaces.Export.Serializer do
   defp dump_value(%NaiveDateTime{} = value), do: NaiveDateTime.to_iso8601(value)
   defp dump_value(value), do: value
 
-  defp app_version do
+  @doc false
+  # Also Kanban.Workspaces.Export.Writer.HoldManifest's app_version.
+  def app_version do
     case Application.spec(:kanban, :vsn) do
       nil -> nil
       vsn -> to_string(vsn)

@@ -427,15 +427,17 @@ defmodule Kanban.Workspaces.Export do
     do: transition(export, ["pending", "running"], status: "running")
 
   @doc false
-  @spec mark_succeeded(WorkspaceExport.t(), String.t(), non_neg_integer()) ::
+  # signed_key_id: the key that signed a hold's archive, nil when unsigned.
+  @spec mark_succeeded(WorkspaceExport.t(), String.t(), non_neg_integer(), String.t() | nil) ::
           {:ok, WorkspaceExport.t()} | :skip
-  def mark_succeeded(%WorkspaceExport{} = export, path, byte_size) do
+  def mark_succeeded(%WorkspaceExport{} = export, path, byte_size, signed_key_id \\ nil) do
     now = now()
 
     transition(export, ["running"],
       status: "succeeded",
       file_path: path,
       byte_size: byte_size,
+      signed_key_id: signed_key_id,
       completed_at: now,
       expires_at: DateTime.add(now, @retention_days, :day),
       error: nil
