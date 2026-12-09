@@ -59,11 +59,12 @@ Look for each of these, and note the line and the time it cost:
 For each piece of evidence, decide what would have prevented it, and where
 that belongs:
 
-- A pattern in Kotlin or Gradle a regex can catch: a rule in
-  `lib/mix/android/lessons.ex`, its tests, and its `lesson:<id>` tag.
-- A step that was skipped although a skill says it: a mechanism, a check in
-  `.claude/hooks/skill_gate.py`, `test/android_checks.sh` or an agent's steps,
-  not stronger wording.
+- A mistake an earlier task already made (a skill line, a reviewer finding
+  in `skill-review.md` or a lesson already covers it) and that a pattern or a
+  check can catch: a mechanism, a rule in `lib/mix/android/lessons.ex` with
+  its tests and `lesson:<id>` tag, or a check in `.claude/hooks/skill_gate.py`,
+  `test/android_checks.sh` or an agent's steps. Name the earlier task.
+- A mistake seen for the first time: a skill line, never a mechanism.
 - Something no skill says: one instruction line, with the task id, in the
   checklist of the skill whose step it belongs to, at the point it is needed.
 - A line that misled the work or turned out wrong: correct or delete it.
@@ -75,8 +76,11 @@ repeat an improvement across two files.
 
 ## 5. Return one JSON block
 
-Return exactly one fenced `json` block and nothing else, at most 15
-improvements, never a diff or transcript text longer than one line:
+Return exactly one fenced `json` block and nothing else, at most 3
+improvements, ranked by time lost, biggest first, never a diff or transcript
+text longer than one line. The user wants the whole improvement round to take
+about 5 minutes, so keep the search short: the claim-to-completion span, the
+review rounds and the errors are enough.
 
 ```json
 {
@@ -87,6 +91,7 @@ improvements, never a diff or transcript text longer than one line:
   "improvements": [
     {
       "kind": "lessons-rule | hook | agent | skill-line | correct | delete",
+      "repeat_of": "W1200, or null when this is the first time",
       "file": ".claude/skills/stride-android-testing/SKILL.md",
       "change": "the line or rule to add, or what to change, written as an instruction",
       "evidence": "what happened, in one line, with the transcript line number",

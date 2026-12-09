@@ -223,10 +223,13 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   `{"test": "<file>:<line>", "break": ..., "command": ...,
   "failing_line": ..., "failed_when_broken": true,
   "passes_when_restored": true}`. The line can be any line of the test, and
-  an entry for a test that cannot be broken gives a `not_broken_reason`
-  instead. The refusal names each test without a proven entry, with its file
-  and line, and the record's path. A branch of iOS or Phoenix tests only
-  never gets this check.
+  a `[row]` suffix (`File.kt:42[3]`) names a row of a parameterised test and
+  counts for its line (W2827). An entry for a test that cannot be broken
+  gives a `not_broken_reason` instead. The refusal names each test without a
+  proven entry, with its file and line, and the record's path. A
+  `stride-android-reviewer` dispatch gets the same check as a warning, never a
+  refusal, so a missing or unmatched entry is fixed before the review rounds
+  start (W2827). A branch of iOS or Phoenix tests only never gets this check.
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the

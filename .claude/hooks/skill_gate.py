@@ -29,6 +29,7 @@ REVIEWERS = (
     ("mobile/android/", (".kt", ".kts"), "Kotlin", "stride-android-reviewer"),
 )
 TASK_REVIEWER = "stride:task-reviewer"
+ANDROID_REVIEWER = "stride-android-reviewer"
 EVENT_NAMES = {
     "pre-write": "PreToolUse",
     "pre-bash": "PreToolUse",
@@ -815,6 +816,8 @@ def branch_needs(root, cfg, files=None):
 
 def pre_agent(root, data):
     tool_input = data.get("tool_input") or {}
+    if tool_input.get("subagent_type") == ANDROID_REVIEWER:
+        return reviewer_break_its(root, tool_input)
     if tool_input.get("subagent_type") != TASK_REVIEWER:
         return None
     cfg = load_map(root)
@@ -843,6 +846,19 @@ def pre_agent(root, data):
     if not problems:
         return None
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
+
+
+def reviewer_break_its(root, tool_input):
+    """A warning when stride-android-reviewer is dispatched before the break-it record
+    covers the branch's tests: a key it cannot match cost W2827 a review round."""
+    problem = break_its_missing(root, changed_files(root), tool_input)
+    if not problem:
+        return None
+    return context(
+        "pre-agent",
+        f"Skill gate, before {ANDROID_REVIEWER}: {problem}. The task review will refuse until it does. "
+        "This is a warning only: the dispatch went through.",
+    )
 
 
 def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer):
@@ -956,8 +972,9 @@ def proven_entry(entry):
 
 
 def entry_hits(entry, rel, start, end):
-    """Whether the entry's "test" names a line of this test."""
-    m = re.fullmatch(r"\s*(?:\./)?(.+?):(\d+)\s*", str(entry.get("test") or ""))
+    """Whether the entry's "test" names a line of this test; a "[row]" suffix names a
+    row of a parameterised test and counts for its line (W2827)."""
+    m = re.fullmatch(r"\s*(?:\./)?(.+?):(\d+)(?:\s*\[[^\]]*\])?\s*", str(entry.get("test") or ""))
     return bool(m) and m.group(1) == rel and start <= int(m.group(2)) <= end
 
 

@@ -877,6 +877,40 @@ EOF],
       assert review(ctx) == nil
     end
 
+    test "counts a [row] suffix on an entry's key as the test's line (W2827)", ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+
+      break_it_record(ctx, "W1", [
+        proven("#{@review_test}:4[0]"),
+        proven("#{@review_test}:10 [second row]")
+      ])
+
+      assert review(ctx) == nil
+
+      break_it_record(ctx, "W1", [proven("#{@review_test}:4"), proven("#{@review_test}:10[")])
+      assert denied!(review(ctx)) =~ "has no proven entry for 1 test(s)"
+    end
+
+    test "warns, never refuses, at the stride-android-reviewer dispatch until the record is whole (W2827)",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      text = ctx |> android_review() |> dispatch_warned!()
+
+      assert text =~ "Skill gate, before stride-android-reviewer:"
+
+      assert text =~
+               ".stride/.break-it-W1.json (it does not exist) has no proven entry for 2 test(s)"
+
+      assert text =~ "ReviewScreenTest.kt:4 approvesTheTask"
+
+      break_it_record(ctx, "W1", [proven("#{@review_test}:4"), proven("#{@review_test}:9")])
+      assert android_review(ctx) == nil
+    end
+
+    test "stays quiet at the stride-android-reviewer dispatch on a branch without tests", ctx do
+      assert android_review(ctx) == nil
+    end
+
     test "takes the task from the dispatch when the branch is not named for one", ctx do
       git!(ctx.root, ["checkout", "--quiet", "-b", "spike"])
       add_test_file(ctx, @review_test, @kotlin_test)
@@ -1171,6 +1205,17 @@ EOF],
         "prompt" => "review"
       })
 
+  # tmp_dir is inside this repository: without a ceiling, git in a test root that is
+  # not a repository finds the real one, and its last task decides the claim gate (W2827).
+  defp git_ceiling(ctx), do: [{"GIT_CEILING_DIRECTORIES", ctx.tmp_dir}]
+
+  defp android_review(ctx),
+    do:
+      run(ctx, "pre-agent", "Agent", %{
+        "subagent_type" => "stride-android-reviewer",
+        "prompt" => "review"
+      })
+
   defp run(ctx, event, tool, tool_input, extra \\ %{}) do
     data =
       Map.merge(
@@ -1194,7 +1239,7 @@ EOF],
   # System.cmd has no stdin, so bash redirects the input file, as Claude Code pipes it.
   defp gate(ctx, event, input) do
     System.cmd("bash", ["-c", ~S(exec python3 -I "$0" "$1" < "$2"), @script, event, input],
-      env: [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root}],
+      env: [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root} | git_ceiling(ctx)],
       stderr_to_stdout: true
     )
   end
@@ -1216,7 +1261,11 @@ EOF],
 
   # Runs skill-gate.sh itself, as .claude/settings.json does, with extra env.
   defp wrapper(ctx, input, env) do
-    base = [{"HOME", ctx.home}, {"CLAUDE_PROJECT_DIR", ctx.root}, {"STRIDE_SKILL_GATE", nil}]
+    base = [
+      {"HOME", ctx.home},
+      {"CLAUDE_PROJECT_DIR", ctx.root},
+      {"STRIDE_SKILL_GATE", nil} | git_ceiling(ctx)
+    ]
 
     System.cmd("/bin/bash", ["-c", ~S(exec /bin/bash "$0" pre-write < "$1"), @wrapper, input],
       env: base ++ env,
@@ -1228,6 +1277,13 @@ EOF],
     assert %{"hookSpecificOutput" => %{"additionalContext" => text} = hook} = out
     refute hook["permissionDecision"]
     assert text =~ "This is a warning only: the edit went through."
+    text
+  end
+
+  defp dispatch_warned!(out) do
+    assert %{"hookSpecificOutput" => %{"additionalContext" => text} = hook} = out
+    refute hook["permissionDecision"]
+    assert text =~ "This is a warning only: the dispatch went through."
     text
   end
 

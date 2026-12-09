@@ -31,6 +31,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Dispatch the planner on a medium task, as the decision matrix says. W2825 was estimated medium and came out large (150 minutes): say so to the user as soon as a task outgrows its size, not at the end.
 - Plan a fixture state and a test for each edge case the task names, on the screen as well as in the view model (a screenshot or a Compose UI test); a view-model test alone failed an iOS review (W2802).
 - Put no side project inside a task. A defect the task finds in earlier work is fixed in the task, with its own tests: W2825 fixed W3049's `test/android_checks.sh`, which missed `ANDROID_HOME` in the hook's shell.
+- When a class decides what a failure means (retry, keep, clear, sign out), write a table before coding: every call that can throw, each exception it throws, and what it causes; give each cell a test, and check the table against the code before the first review. Without one, W2827's reviewer found one more mis-sorted layer per round, three rounds running, as W2966 did (W2827).
 - Add a dependency only when the task uses it. W2825 researched lifecycle, `androidx.hilt`, core-ktx and Espresso and left them for the tasks that need them.
 
 **Gradle and the build**
@@ -143,8 +144,9 @@ after completing the task, find what went well, what went wrong and how to do
 better; change the skills, agents and hooks so the next task does better; and
 use the changed ones on it. It is a self-improvement loop, not a log.
 
-- After the completion call and before the next claim, dispatch the `stride-android-retro` agent with the task id and this session's transcript path; it returns what failed, what was redone and what cost time, each with the file to change.
-- Make each change where it will act on the next task: an instruction line at the point the step happens, in the skill that owns the step; a `lib/mix/android/lessons.ex` rule with its tests when a pattern can catch it; a hook or agent step with its tests when a step was skipped that a skill already asked for.
+- Keep the round to about 5 minutes (the user, 2026-12-09): after the completion call and before the next claim, dispatch the `stride-android-retro` agent with the task id and the runner's transcript path; it returns at most 3 improvements, ranked by time lost.
+- Make the skill and agent text changes yourself, inline; no second agent and no research.
+- A mistake seen for the first time gets a skill line at the point the step happens, in the skill that owns the step. Only a mistake an earlier task already made gets a mechanism: a `lib/mix/android/lessons.ex` rule with its tests, or a hook, gate or agent step with its tests.
 - Write what to do, never what happened: no log, no history, no file of reflections. A task id at the end of a line says where it came from.
 - Correct or delete a line that misled the work; a skill that grows without pruning gets skimmed.
 - Load each changed skill again, then commit the changes (`Improve the Android skills after W1234: …`) before claiming: `before_doing` refuses a dirty tree, and the skill gate refuses the claim until a commit after the task's `Completed task` commit changes the Android skills, agents, hooks or lessons rules (`docs/claude-skill-gate.md`).
