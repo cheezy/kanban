@@ -195,6 +195,18 @@ defmodule Kanban.Telemetry.Catalog do
       persist: true
     },
     %{
+      name: [:kanban, :retention, :archived_tasks_purged],
+      kind: :event,
+      domain: :retention,
+      measurements: [:count, :tasks],
+      metadata: [],
+      description:
+        "The nightly retention job finished its archived-task step while at least one board had a retention period; a failed step counts as 0 and the retention_purge failed_steps names it. count is 1, tasks the archived tasks removed across every board. It carries no Organization id; the retention_purge audit event has the per-Organization counts.",
+      legacy: false,
+      metrics: [sum: :tasks],
+      persist: false
+    },
+    %{
       name: [:kanban, :export],
       kind: :span,
       domain: :export,

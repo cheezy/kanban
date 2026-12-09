@@ -43,7 +43,12 @@ defmodule Kanban.Retention.PurgeWorker do
            (step `archived_tasks`).
        Unset, the default, the site setting keeps everything it covers.
        `archived_task_count` is the total removed, `nil` when no board had a
-       period.
+       period (or when the step that reads the Organizations' periods failed
+       and no site setting is set), and `archived_task_counts` lists `organization_id` and
+       `archived_count` for each Organization that had tasks removed. While
+       any board had a period, the step emits one
+       `[:kanban, :retention, :archived_tasks_purged]` event, with `tasks`
+       the total and no Organization id.
     4. **Expired SAML sign-in state** (W2246), always: SAML requests and
        replay-cache assertion IDs whose `expires_at` has passed, through
        `Kanban.SSO.SAMLLogin.purge_expired/2`. An assertion ID is kept until
@@ -125,6 +130,12 @@ defmodule Kanban.Retention.PurgeWorker do
     ]
   end
 
+  defp summarize_step({:archived_task_count, {{total, by_organization}, failures}}, summary) do
+    {:archived_task_count, {total, failures}}
+    |> summarize_step(summary)
+    |> Map.put(:archived_task_counts, archived_task_counts(by_organization))
+  end
+
   defp summarize_step({key, {count, failures, skipped}}, summary) do
     {key, {count, failures}}
     |> summarize_step(summary)
@@ -198,15 +209,38 @@ defmodule Kanban.Retention.PurgeWorker do
     # Before any delete, so a change that comes due tonight applies tonight.
     apply_failures = apply_due_changes(now)
 
-    {organization_counts, organization_failures} =
+    {organization_counts, organization_failures, organization_period} =
       purge_organization_boards(site_days, now, batch_size)
 
     {outside_count, outside_failures} = purge_outside_boards(site_days, now, batch_size)
 
-    # organization_counts (Organization id => tasks removed) is kept for the
-    # per-Organization archived_task_counts a later change records.
-    {total_removed([outside_count | Map.values(organization_counts)]),
-     apply_failures ++ organization_failures ++ outside_failures}
+    # A failed Organization step still had a period, so the total is 0, not
+    # nil; failed_steps names it.
+    total =
+      total_removed([outside_count, organization_period | Map.values(organization_counts)])
+
+    emit_archived_tasks_purged(total)
+
+    {{total, organization_counts}, apply_failures ++ organization_failures ++ outside_failures}
+  end
+
+  # One event per run, with no Organization id, only when a board had a period.
+  defp emit_archived_tasks_purged(nil), do: :ok
+
+  defp emit_archived_tasks_purged(total) do
+    Kanban.Telemetry.emit(
+      [:kanban, :retention, :archived_tasks_purged],
+      %{count: 1, tasks: total},
+      %{}
+    )
+  end
+
+  # Only the Organizations that had archived tasks removed; organization_counts
+  # counts audit events, so this is its own key.
+  defp archived_task_counts(by_organization) do
+    for {id, removed} <- Enum.sort(by_organization), removed > 0 do
+      %{organization_id: id, archived_count: removed}
+    end
   end
 
   defp site_archived_days(nil), do: nil
@@ -251,10 +285,13 @@ defmodule Kanban.Retention.PurgeWorker do
            {:ok, ArchivedTaskCutoffs.organization_plans(site_days, now)}
          end) do
       {:ok, plans} ->
-        Enum.reduce(plans, {%{}, []}, &purge_organization_plan(&1, &2, batch_size))
+        {counts, failures} =
+          Enum.reduce(plans, {%{}, []}, &purge_organization_plan(&1, &2, batch_size))
+
+        {counts, failures, plans_period(plans)}
 
       :error ->
-        {%{}, ["archived_tasks:organizations"]}
+        {%{}, ["archived_tasks:organizations"], nil}
     end
   end
 
@@ -264,6 +301,10 @@ defmodule Kanban.Retention.PurgeWorker do
       :error -> {counts, failures ++ ["archived_tasks:#{id}"]}
     end
   end
+
+  # 0 when any Organization board had a period, so total_removed/1 counts it.
+  defp plans_period([]), do: nil
+  defp plans_period(_plans), do: 0
 
   defp purge_outside_boards(nil, _now, _batch_size), do: {nil, []}
 
@@ -275,7 +316,8 @@ defmodule Kanban.Retention.PurgeWorker do
            )
          end) do
       {:ok, removed} -> {removed, []}
-      :error -> {nil, ["archived_tasks"]}
+      # The site setting is a period, so a failure counts 0, not nil.
+      :error -> {0, ["archived_tasks"]}
     end
   end
 

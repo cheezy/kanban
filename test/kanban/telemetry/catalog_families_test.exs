@@ -138,6 +138,24 @@ defmodule Kanban.Telemetry.CatalogFamiliesTest do
            "the families' entries must end Catalog.events/0"
   end
 
+  test "retention_purge declares archived_task_counts" do
+    entry = Enum.find(Families.events(), &(&1.name == [:kanban, :audit, :retention_purge]))
+
+    assert :archived_task_counts in entry.metadata
+    assert :archived_task_count in entry.metadata
+    assert entry.description =~ "archived_task_counts"
+  end
+
+  test "archived_tasks_purged sums tasks and carries no metadata" do
+    entry =
+      Enum.find(Catalog.events(), &(&1.name == [:kanban, :retention, :archived_tasks_purged]))
+
+    assert entry.measurements == [:count, :tasks]
+    assert entry.metadata == []
+    assert entry.metrics == [sum: :tasks]
+    refute entry.persist
+  end
+
   test "no event name is claimed by two families" do
     claimed =
       for family <- @families, entry <- family.events(), do: {entry.name, family}

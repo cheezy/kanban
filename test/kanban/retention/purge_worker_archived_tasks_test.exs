@@ -366,8 +366,9 @@ defmodule Kanban.Retention.PurgeWorkerArchivedTasksTest do
       metadata = purge_event().metadata
 
       assert Map.keys(metadata) |> Enum.sort() ==
-               Enum.sort(~w(organization_counts site_count archived_task_count saml_count
-                            release_signup_count failed_steps audit_stream_skipped))
+               Enum.sort(~w(organization_counts site_count archived_task_count
+                            archived_task_counts saml_count release_signup_count failed_steps
+                            audit_stream_skipped))
 
       assert metadata["organization_counts"] == %{}
       assert metadata["failed_steps"] == []

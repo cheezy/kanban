@@ -11,17 +11,22 @@ defmodule Kanban.Retention.PurgeWorkerTest do
   import Kanban.ColumnsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
+  import Kanban.WorkspacesFixtures
 
   alias Kanban.AuditLog.AuditEvent
   alias Kanban.AuditStream.Cursor
   alias Kanban.AuditStream.Destination
   alias Kanban.AuditStream.Gap
   alias Kanban.AuditStream.Lease
+  alias Kanban.Boards.Board
   alias Kanban.Organizations.SecurityPolicies
+  alias Kanban.Organizations.SecurityPolicy
   alias Kanban.Retention.PurgeWorker
   alias Kanban.Tasks.Task
 
   @day 24 * 60 * 60
+  @archived_event [:kanban, :retention, :archived_tasks_purged]
 
   setup do
     original = Application.get_env(:kanban, PurgeWorker)
@@ -474,6 +479,216 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       assert log =~ "archived_task_retention_days"
       assert task_exists?(task)
     end
+  end
+
+  describe "archived-task telemetry and per-Organization counts" do
+    test "a run that deletes tasks emits archived_tasks_purged once with tasks as the total" do
+      put_config(archived_task_retention_days: 30)
+      org = org_with_archived_period(30)
+      for _ <- 1..2, do: org |> org_column() |> task_fixture() |> archive!(60)
+      for _ <- 1..3, do: column() |> task_fixture() |> archive!(60)
+      attach_telemetry(@archived_event)
+
+      assert :ok = run()
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 5}, _metadata}
+      refute_receive {:telemetry_event, @archived_event, _measurements, _metadata}
+    end
+
+    test "the event carries no organization id" do
+      org = org_with_archived_period(30)
+      org |> org_column() |> task_fixture() |> archive!(60)
+      attach_telemetry(@archived_event)
+
+      assert :ok = run()
+
+      assert_receive {:telemetry_event, @archived_event, measurements, metadata}
+      assert measurements == %{count: 1, tasks: 1}
+      assert metadata == %{}
+    end
+
+    test "archived_task_count is 0, not nil, when boards had a period but nothing was old enough" do
+      put_config(archived_task_retention_days: 30)
+      kept = column() |> task_fixture() |> archive!(10)
+      attach_telemetry(@archived_event)
+
+      assert :ok = run()
+
+      assert task_exists?(kept)
+      metadata = hd(purge_events()).metadata
+      assert metadata["archived_task_count"] == 0
+      assert metadata["archived_task_counts"] == []
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0}, _metadata}
+    end
+
+    test "a rerun the same night deletes nothing and reports 0" do
+      put_config(archived_task_retention_days: 30)
+      column() |> task_fixture() |> archive!(60)
+
+      assert :ok = run()
+      assert :ok = run()
+
+      assert Enum.map(purge_events(), & &1.metadata["archived_task_count"]) == [1, 0]
+    end
+
+    test "archived_task_count is nil and no event is emitted when no board had a period" do
+      task = column() |> task_fixture() |> archive!(1_000)
+      attach_telemetry(@archived_event)
+
+      assert :ok = run()
+
+      assert task_exists?(task)
+      metadata = hd(purge_events()).metadata
+      assert metadata["archived_task_count"] == nil
+      assert metadata["archived_task_counts"] == []
+      refute_receive {:telemetry_event, @archived_event, _measurements, _metadata}
+    end
+
+    test "archived_task_count totals the boards inside and outside Organizations" do
+      put_config(archived_task_retention_days: 30)
+      org = org_with_archived_period(30)
+      org |> org_column() |> task_fixture() |> archive!(60)
+      for _ <- 1..2, do: column() |> task_fixture() |> archive!(60)
+
+      assert :ok = run()
+
+      assert hd(purge_events()).metadata["archived_task_count"] == 3
+    end
+
+    test "archived_task_counts has one entry per Organization that had tasks deleted" do
+      first = org_with_archived_period(30)
+      second = org_with_archived_period(30)
+      nothing_old = org_with_archived_period(30)
+      for _ <- 1..2, do: first |> org_column() |> task_fixture() |> archive!(60)
+      second |> org_column() |> task_fixture() |> archive!(60)
+      nothing_old |> org_column() |> task_fixture() |> archive!(10)
+
+      assert :ok = run()
+
+      metadata = hd(purge_events()).metadata
+
+      assert metadata["archived_task_counts"] == [
+               %{"organization_id" => first.id, "archived_count" => 2},
+               %{"organization_id" => second.id, "archived_count" => 1}
+             ]
+
+      assert metadata["organization_counts"] == %{}
+    end
+
+    test "only boards outside an Organization had a period: no entries and a total" do
+      put_config(archived_task_retention_days: 30)
+      column() |> task_fixture() |> archive!(60)
+
+      assert :ok = run()
+
+      metadata = hd(purge_events()).metadata
+      assert metadata["archived_task_counts"] == []
+      assert metadata["archived_task_count"] == 1
+    end
+
+    test "a failed Organization step still reports the other Organizations' counts and the event" do
+      failing = org_with_archived_period(30)
+      other = org_with_archived_period(30)
+      stuck = failing |> org_column() |> task_fixture() |> archive!(60)
+      other |> org_column() |> task_fixture() |> archive!(60)
+      fail_delete_of(stuck)
+      attach_telemetry(@archived_event)
+
+      log = capture_log(fn -> assert :ok = run() end)
+
+      assert log =~ "retention purge failed"
+      metadata = hd(purge_events()).metadata
+      assert metadata["failed_steps"] == ["archived_tasks:#{failing.id}"]
+
+      assert metadata["archived_task_counts"] == [
+               %{"organization_id" => other.id, "archived_count" => 1}
+             ]
+
+      assert metadata["archived_task_count"] == 1
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 1}, _metadata}
+    end
+
+    test "every Organization step failed: the total counts what the outside step deleted" do
+      put_config(archived_task_retention_days: 30)
+      failing = org_with_archived_period(30)
+      stuck = failing |> org_column() |> task_fixture() |> archive!(60)
+      for _ <- 1..2, do: column() |> task_fixture() |> archive!(60)
+      fail_delete_of(stuck)
+
+      capture_log(fn -> assert :ok = run() end)
+
+      metadata = hd(purge_events()).metadata
+      assert metadata["archived_task_counts"] == []
+      assert metadata["archived_task_count"] == 2
+    end
+
+    test "a failed outside-Organization step with no Organization period: the total is 0, not nil" do
+      put_config(archived_task_retention_days: 30)
+      stuck = column() |> task_fixture() |> archive!(60)
+      fail_delete_of(stuck)
+      attach_telemetry(@archived_event)
+
+      capture_log(fn -> assert :ok = run() end)
+
+      assert task_exists?(stuck)
+      metadata = hd(purge_events()).metadata
+      assert metadata["failed_steps"] == ["archived_tasks"]
+      assert metadata["archived_task_count"] == 0
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0}, _metadata}
+    end
+
+    test "every Organization step failed with no site setting: the total is 0, not nil" do
+      failing = org_with_archived_period(30)
+      stuck = failing |> org_column() |> task_fixture() |> archive!(60)
+      fail_delete_of(stuck)
+      attach_telemetry(@archived_event)
+
+      capture_log(fn -> assert :ok = run() end)
+
+      metadata = hd(purge_events()).metadata
+      assert metadata["failed_steps"] == ["archived_tasks:#{failing.id}"]
+      assert metadata["archived_task_counts"] == []
+      assert metadata["archived_task_count"] == 0
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0}, _metadata}
+    end
+  end
+
+  # An Organization whose archived tasks are kept `days` days.
+  defp org_with_archived_period(days) do
+    org = organization_fixture()
+
+    Repo.insert!(%SecurityPolicy{
+      organization_id: org.id,
+      archived_task_retention: :days,
+      archived_task_retention_days: days
+    })
+
+    org
+  end
+
+  # A column on a board in one of the Organization's workspaces, joined long
+  # enough ago that the join grace does not apply.
+  defp org_column(org) do
+    workspace = org_workspace_fixture(org)
+    board = board_fixture(user_fixture())
+
+    from(b in Board, where: b.id == ^board.id)
+    |> Repo.update_all(set: [workspace_id: workspace.id, organization_joined_at: days_ago(365)])
+
+    column_fixture(board)
+  end
+
+  defp fail_delete_of(task) do
+    Repo.query!("""
+    CREATE FUNCTION fail_archived_task_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'archived task delete failed'; END
+    $$
+    """)
+
+    Repo.query!(
+      "CREATE TRIGGER fail_archived_task_delete BEFORE DELETE ON tasks " <>
+        "FOR EACH ROW WHEN (OLD.id = #{task.id}) EXECUTE FUNCTION fail_archived_task_delete()"
+    )
   end
 
   describe "unconfirmed release-list signups" do
