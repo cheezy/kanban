@@ -9,7 +9,11 @@ The stories and commands behind the `stride-android-testing` checklist.
 | `app/src/test/.../SmokeTest.kt` | Robolectric | the core modules link into the app and Geist loads; the Hilt application starts with no files, databases or shared preferences and shows `app_name` |
 | `app/src/test/.../PlaceholderScreenshotTest.kt` | Roborazzi | the placeholder screen in light and dark on the phone qualifier |
 | `app/src/androidTest/.../LaunchTest.kt` | instrumented | the installed app launches and shows `app_name` |
-| `test/kanban/mobile/android_project_test.exs` | ExUnit | modules, core-only dependencies, exact pins, the wrapper checksum, SDK levels, the tolerance, CI's emulator and retry, permissions, network security |
+| `app/src/test/.../ReleaseManifestTest.kt` | JVM | the merged release manifest registers no custom scheme, a library's included (W2966) |
+| `app/src/test/.../auth/OAuthCallbackActivityTest.kt` | Robolectric | each route the callback activity takes, the browser pick, the no-browser fallback, and that it keeps the app in Recents (W2966) |
+| `app/src/androidTest/.../auth/OAuthCallbackFilterTest.kt`, `OAuthCallbackOtherPagesTest.kt` | instrumented | the device resolves the HTTPS callback (and in a debug build the scheme) to the callback activity, and no other Stride page (W2966) |
+| `core/auth/src/test/...` | JVM | the OAuth attempt, the callback check and its refusals (Parameterized), the redirect choice, the server URL rules and the waiting sign-in (W2966) |
+| `test/kanban/mobile/android_project_test.exs` | ExUnit | modules, core-only dependencies, exact pins, the wrapper checksum, SDK levels, the tolerance, CI's emulator and retry, permissions, network security; the one verified callback filter, the debug-only scheme, the contract's redirect and client values, and the three local-host lists (W2966) |
 | `test/kanban/mobile/font_parity_test.exs` | ExUnit | the Geist files match the iOS app's byte for byte |
 | `test/kanban/android_hook_scripts_test.exs` | ExUnit | `android_dev.sh`, `.android_dev.md` and `test/android_checks.sh` |
 

@@ -81,6 +81,15 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     |> List.flatten()
   end
 
+  defp set_of(source, pattern) do
+    [_, items] = Regex.run(pattern, source)
+
+    ~r/"([^"]+)"/
+    |> Regex.scan(items, capture: :all_but_first)
+    |> List.flatten()
+    |> Enum.sort()
+  end
+
   defp cleartext_domains(config) do
     ~r/<domain[^>]*>([^<]+)<\/domain>/
     |> Regex.scan(config, capture: :all_but_first)
@@ -212,6 +221,74 @@ defmodule Kanban.Mobile.AndroidProjectTest do
                "127.0.0.1",
                "localhost"
              ]
+    end
+  end
+
+  # W2966: the OAuth callback is a verified App Link in every build, and the
+  # private-use scheme is registered in the debug build only. ReleaseManifestTest
+  # checks the merged release manifest; this checks the sources without Gradle.
+  @verified_filter ~r/<intent-filter\b[^>]*android:autoVerify="true"[^>]*>.*?<\/intent-filter>/s
+
+  describe "OAuth callback" do
+    test "the main manifest's callback filter is autoVerify on the HTTPS host and exact path" do
+      manifest = read("app/src/main/AndroidManifest.xml")
+
+      assert [[filter]] = Regex.scan(@verified_filter, manifest),
+             "the main manifest has exactly one verified filter"
+
+      [callback_activity] =
+        Regex.run(
+          ~r/<activity\s+android:name="\.auth\.OAuthCallbackActivity".*?<\/activity>/s,
+          manifest
+        )
+
+      assert callback_activity =~ filter, "the verified filter is on OAuthCallbackActivity"
+      assert filter =~ ~s|android:scheme="https"|
+      assert filter =~ ~s|android:host="www.stridelikeaboss.com"|
+      assert filter =~ ~s|android:path="/oauth/callback"|
+      refute filter =~ ~r/android:path(Prefix|Pattern|AdvancedPattern|Suffix)=/
+    end
+
+    test "the Kotlin and Gradle local-host lists match the debug cleartext domains" do
+      domains =
+        "app/src/debug/res/xml/network_security_config.xml"
+        |> read()
+        |> cleartext_domains()
+        |> Enum.sort()
+
+      server_config =
+        read("core/auth/src/main/kotlin/com/stridelikeaboss/core/auth/ServerConfig.kt")
+
+      gradle = read("app/build.gradle.kts")
+
+      assert set_of(server_config, ~r/LOCAL_HOSTS: Set<String> = setOf\(([^)]*)\)/) == domains
+      assert set_of(gradle, ~r/val localHosts = setOf\(([^)]*)\)/) == domains
+    end
+
+    test "the custom scheme is registered in the debug manifest only" do
+      scheme = ~s|android:scheme="com.stridelikeaboss.app"|
+
+      refute read("app/src/main/AndroidManifest.xml") =~ scheme
+      assert read("app/src/debug/AndroidManifest.xml") =~ scheme
+      refute [@root, @android, "app/src/release"] |> Path.join() |> File.exists?()
+    end
+
+    for value <- [
+          "https://www.stridelikeaboss.com/oauth/callback",
+          "com.stridelikeaboss.app:/oauth/callback",
+          "stride-android"
+        ] do
+      @value value
+
+      test "the Kotlin tests check #{value}, which the API contract lists" do
+        contract = @root |> Path.join("mobile/shared/openapi.json") |> File.read!()
+
+        tests =
+          read("core/auth/src/test/kotlin/com/stridelikeaboss/core/auth/OAuthRedirectTest.kt")
+
+        assert contract =~ ~s|"#{@value}"|
+        assert tests =~ ~s|"#{@value}"|
+      end
     end
   end
 end

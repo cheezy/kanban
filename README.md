@@ -230,15 +230,18 @@ above, on `http://localhost:4000`. What is already true on the server side:
 
 - The development server listens on `127.0.0.1` only (`config/dev.exs`). The
   iOS Simulator reaches the Mac's `localhost` directly, and the Android
-  Emulator reaches it at `10.0.2.2`. A physical phone or tablet needs the
-  server bound to `{0, 0, 0, 0}` instead, on a network you trust.
+  Emulator reaches it at `10.0.2.2`. A physical Android device keeps the
+  server on `127.0.0.1` and reaches it through `adb reverse tcp:4000 tcp:4000`
+  with `-Pstride.serverUrl=http://localhost:4000`: its debug build refuses a
+  LAN address ([the server URL](docs/android-sign-in.md#the-server-url)).
 - Paid plans are not enforced in development, so every app route is unlocked
   and `GET /api/me` returns `app_unlocked: true`.
 - Development never contacts Apple or Google, so no push is sent
   ([push notifications](docs/push-notifications.md#development-and-tests)).
-- Sign-in always returns to the apps' fixed redirect,
-  `com.stridelikeaboss.app:/oauth/callback`
-  ([the OAuth flow](docs/api/oauth.md)).
+- A debug Android build signing in to the local server returns to
+  `com.stridelikeaboss.app:/oauth/callback`, since a local `http` server has no
+  verified App Link; the hosted Stride uses its HTTPS callback
+  ([the OAuth flow](docs/api/oauth.md), [Android sign-in](docs/android-sign-in.md)).
 - The web's Devices list and Push settings show while the `:mobile_app_preview`
   flag is on for you, which a site admin turns on at `/admin/feature-flags`, and
   also once you have a signed-in device, or for Push one a push can reach
@@ -250,8 +253,10 @@ app at a local server. To see its screens without a server, start a debug
 build with `-StrideStubSignIn allow`, which signs in through the fixtures in
 `mobile/shared/fixtures/`
 ([seeing the screen without a server](docs/ios-sign-in.md#seeing-the-screen-without-a-server)).
-How the Android app is pointed at a local server will be documented with its
-project.
+A debug Android build talks to `http://10.0.2.2:4000`, the emulator's name for
+the Mac's local server; build with `-Pstride.serverUrl=<url>` to point it
+elsewhere
+([the server URL](docs/android-sign-in.md#the-server-url)).
 
 ---
 

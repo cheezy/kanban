@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Debug builds only: the private-use OAuth redirect for a local server,
+         where an App Link cannot verify and the server builds its HTTPS
+         redirect from a local URL. A release build never registers this scheme;
+         the sign-in sends it only from a debug build pointed at a local http
+         server (docs/android-sign-in.md). Android ignores a path without a
+         host, so the callback check enforces /oauth/callback. -->
+    <application>
+        <activity android:name="com.stridelikeaboss.app.auth.OAuthCallbackActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.stridelikeaboss.app" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

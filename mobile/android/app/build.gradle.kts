@@ -1,7 +1,32 @@
+import java.net.URI
+
 plugins {
     id("stride.android.application")
     id("stride.android.compose")
     id("stride.android.hilt")
+}
+
+/**
+ * The debug server URL check, run in the build rather than at the app's first
+ * sign-in. It parses with java.net.URI and applies ServerConfig.parse's rules
+ * rather than a regex of its own: https with no port, or http to a local host
+ * with a port from 1 to 65535; no user, path, query or fragment. The local
+ * hosts are a copy of ServerConfig.LOCAL_HOSTS and the debug cleartext domains,
+ * and android_project_test.exs fails when the three differ. URI refuses a quote
+ * or a backslash, so none reaches the Java literal.
+ */
+fun isServerUrl(url: String): Boolean {
+    val localHosts = setOf("localhost", "127.0.0.1", "10.0.2.2")
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    val authority = uri.rawAuthority ?: return false
+    val plain = uri.host != null && !authority.contains('@') && uri.rawQuery == null && uri.rawFragment == null &&
+        (uri.rawPath.isNullOrEmpty() || uri.rawPath == "/")
+    return plain &&
+        when (uri.scheme) {
+            "https" -> uri.port == -1
+            "http" -> uri.host in localHosts && (uri.port == -1 || uri.port in 1..65535)
+            else -> false
+        }
 }
 
 android {
@@ -16,9 +41,26 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // The server the app signs in to. A release build always uses the hosted
+    // server; a debug build uses a local one by default (10.0.2.2 is the Mac
+    // from the emulator) or the one -Pstride.serverUrl names. docs/android-sign-in.md
+    // says which OAuth redirect each pair sends.
     buildTypes {
+        debug {
+            val serverUrl = providers.gradleProperty("stride.serverUrl").getOrElse("http://10.0.2.2:4000")
+            require(isServerUrl(serverUrl)) {
+                "stride.serverUrl must be https://host, or http://localhost, 127.0.0.1 or 10.0.2.2 with a port " +
+                    "from 1 to 65535: $serverUrl"
+            }
+            buildConfigField("String", "STRIDE_SERVER_URL", "\"$serverUrl\"")
+        }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "STRIDE_SERVER_URL", "\"https://www.stridelikeaboss.com\"")
         }
     }
 }

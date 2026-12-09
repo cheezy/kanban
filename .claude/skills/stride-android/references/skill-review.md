@@ -11,8 +11,70 @@ catch, add a rule to `lib/mix/android/lessons.ex` as well.
 
 ## Findings
 
-None yet: the first task that runs the agent (W2826 or later) starts this
-list.
+W2966 (sign-in callback), fixed in the task:
+
+- A shared "waiting" slot is cleared only for the attempt that set it
+  (`cancel(attempt)` with `compareAndSet`), so a late cancel from an earlier
+  press cannot end a newer one.
+- A waiter that is replaced is told so (a result, not silence), so a caller
+  suspended on its callback always resumes.
+- An intent that may be null (no browser installed) falls back to the app's
+  own screen; a callback never leaves the person with nothing on screen.
+- Each route an activity can take is tested at the activity or through the one
+  function it calls, not only in the model.
+- A `listOf(...).forEach { assert }` over cases becomes a JUnit
+  `Parameterized` class, one row per case; instrumented ones too.
+- Percent-decoding encodes runs of plain text to UTF-8, never one `Char` at a
+  time: each half of a surrogate pair became `?`.
+- A release build refuses an `http` server outright, rather than turning it
+  into an HTTPS redirect to a local host.
+- Every declaration another module does not use is `internal`.
+- A Gradle property that reaches `buildConfigField` is checked in the build by
+  the same rules the Kotlin parser applies (host, scheme and port range), so a
+  bad value fails there rather than at first injection. Parse it with the same
+  parser (`java.net.URI`, imported: `java` alone names Gradle's extension in a
+  build script), never a regex of its own: two regexes in a row let through
+  URLs the parser refuses.
+- A manifest guard test scans for every matching element (`Regex.scan`, one
+  expected), matches the tag with any attributes and line breaks
+  (`<intent-filter\b[^>]*android:autoVerify="true"[^>]*>`), and checks the
+  element it sits in, so a second, reworded or moved filter fails it.
+- A list copied into a second file (the local hosts in `ServerConfig`, the
+  Gradle check and the debug cleartext domains) gets a guard test that the
+  copies match; a comment saying they "cannot drift" is not one.
+- A placeholder's comment ("until its first real types arrive") is updated
+  when the real types land.
+- An exported activity, a method and a constant no other module names are
+  `internal` too; Kotlin compiles them public, so the manifest and Hilt still
+  find them.
+- A character-class assertion uses an ASCII regex (`[A-Za-z0-9_-]{43}`),
+  never `isLetterOrDigit()`, which passes non-ASCII letters.
+- A text search of a merged manifest looks for the attribute as Gradle writes
+  it (`android:scheme="com.stridelikeaboss.app"`), never the URI form with its
+  colon, which no manifest contains.
+- When a task gives the app a value (the debug server URL, its redirect),
+  README's development section says it too, not "will be documented".
+- When a check refuses a setup the docs recommend (a LAN address for a
+  physical phone), change the docs to the setup that works (`adb reverse
+  tcp:4000 tcp:4000` with `http://localhost:4000`).
+- Kept, not changed: a debug build pointed at the review app or production
+  sends the HTTPS redirect, as the task's pitfall requires ("a debug build
+  pointed at the review app or production uses HTTPS"); the callback then opens
+  in the browser, which `docs/android-sign-in.md` says. The task's text wins
+  over a reviewer's preference.
+- `excludeFromRecents` on an activity a link can start cold hides the app's
+  whole task, since that activity is the task's root; a trampoline uses
+  `noHistory` and `finish()` alone.
+- Hex digits in percent-decoding are ASCII only: `Character.digit` also reads
+  Arabic-Indic and fullwidth digits. Test the decoder itself: `java.net.URI`
+  already refuses such an escape, so a test through the callback cannot fail.
+- A type stays `internal` until another module uses it, even when that forces
+  a Parameterized test's constructor `internal` (still public on the JVM).
+- Every intent an exported activity can receive is tested, an intent with no
+  data included; a `savedInstanceState` branch in an activity that finishes in
+  `onCreate` never runs and is removed.
+- An ExUnit `for` over cases inside one test becomes a module-level `for`
+  around `test`, one named test per value.
 
 ## What the iOS reviews found that Kotlin can repeat
 

@@ -67,14 +67,21 @@ of the two, never anything else from the request.
   again ([GET /oauth/callback](#get-oauthcallback)). The iOS app sends it
   from iOS 17.4, whose sign-in session can wait on an HTTPS callback; that
   also needs the app listed under `webcredentials` in the association file
-  (W2965).
+  (W2965). The Android app sends it from its first release: it waits on the
+  callback through a verified App Link on that one path, which needs the app
+  listed in `assetlinks.json` ([Android sign-in](../android-sign-in.md),
+  W2966).
 - **The legacy private-use scheme**, `com.stridelikeaboss.app:/oauth/callback`.
   Any app on a phone can register that scheme, so another app could start its
   own sign-in, with its own PKCE pair, and receive the code once the person
   taps Allow. PKCE does not stop that. It is still accepted for a migration
   window, so installed apps that send it keep signing in, and it will be
   retired once no sign-in uses it. The iOS app still sends it on iOS 17.0 to
-  17.3, which cannot wait on an HTTPS callback.
+  17.3, which cannot wait on an HTTPS callback. The Android app sends it only
+  from a debug build signed in to a local `http` server, where no App Link can
+  verify; a release build does not register the scheme at all. When the
+  scheme is retired for installed apps, the server keeps accepting it in
+  development, so a debug Android build can still sign in to a local server.
 
 A code is bound to the redirect URI it was issued for: `POST /oauth/token`
 refuses it with `invalid_grant` when the request names the other one. Each

@@ -5,6 +5,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- OAuthCallbackActivity opens a page in a named browser, so it may see
+         which apps open web pages (package visibility, Android 11 and later). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <!-- allowBackup is off so the tokens the app stores later never reach a backup.
          The network security config allows HTTPS only; the debug build adds
          cleartext to a local development server. -->
@@ -21,6 +31,27 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- The OAuth callback, as a verified App Link on this one host and path
+             only (docs/android-sign-in.md). No custom scheme is registered here:
+             only the debug build's own manifest adds the private-use scheme, for
+             a local server. ReleaseManifestTest checks the merged release manifest.
+             No excludeFromRecents: on a cold start from a link this activity is
+             the task's root, and the flag would take the whole app out of Recents. -->
+        <activity
+            android:name=".auth.OAuthCallbackActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="www.stridelikeaboss.com"
+                    android:path="/oauth/callback"
+                    android:scheme="https" />
             </intent-filter>
         </activity>
     </application>

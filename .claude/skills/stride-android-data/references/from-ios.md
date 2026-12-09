@@ -57,3 +57,22 @@ references.
 - **Nothing sensitive leaves the app.** iOS prints `TokenPair(redacted)`,
   `SignedApproval` redacted, and never logs a `ClientError`; the Android types
   do the same, and the app has no logging at all.
+- **The callback is checked on its raw text (W2966).** iOS compares the
+  callback's scheme, host and path with `URLComponents` and refuses a port, a
+  user and a trailing slash. On Android, `android.net.Uri` and OkHttp's
+  `HttpUrl` drop an empty user and an explicit `:443`, so `core:auth`'s
+  `CallbackCheck` uses `java.net.URI`'s `rawAuthority` and `rawPath`.
+- **`web=1` cannot be excluded on Android (W2966).** iOS's association file
+  excludes `web=1` links, so a callback with no sign-in waiting opens on the
+  web. An Android intent filter has no exclude, so `WebFallback` opens the
+  marked page in a browser named with `setPackage`.
+- **A library can add a scheme (W2966).** AppAuth's `RedirectUriReceiverActivity`
+  registers a scheme filter in every build. `ReleaseManifestTest` reads the
+  merged release manifest, so the task that adds AppAuth removes that activity
+  with `tools:node="remove"` and receives the callback in `OAuthCallbackActivity`.
+- **An exported callback activity takes forged callbacks (W2966).** iOS
+  receives the callback through `ASWebAuthenticationSession`, which only its
+  own browser sheet can answer. Android's callback activity is exported for
+  the App Link, so any app can send it an explicit intent. `SignInCallbacks`
+  hands a callback to the waiting attempt only when `OAuthAttempt.owns` it
+  (redirect and `state`); anything else leaves the attempt waiting.

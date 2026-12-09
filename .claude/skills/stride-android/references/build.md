@@ -24,8 +24,8 @@ mobile/android/
 
 | Id | What it does |
 |---|---|
-| `stride.android.application` | the app: SDK levels, JDK, lint |
-| `stride.android.library` | every other module: SDK levels, JDK, lint, and the core-only dependency guard for features and the widget |
+| `stride.android.application` | the app: SDK levels, JDK, lint; builds the merged release manifest and names it to the app's JVM tests as `stride.releaseManifest` (`ReleaseManifest.kt`, W2966), so `testDebugUnitTest` also checks what a release build registers |
+| `stride.android.library` | every other module: SDK levels, JDK, lint, JUnit for plain JVM tests (W2966), and the core-only dependency guard for features and the widget |
 | `stride.android.compose` | the Compose compiler plugin and the Compose BOM |
 | `stride.android.hilt` | Hilt on KSP, with `kotlin-metadata-jvm` on the KSP classpath |
 | `stride.android.roborazzi` | Roborazzi and Robolectric for JVM screenshot tests; hands the one tolerance to the test JVM as `stride.roborazzi.changeThreshold` |

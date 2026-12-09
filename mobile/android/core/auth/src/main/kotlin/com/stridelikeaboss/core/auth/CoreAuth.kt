@@ -1,8 +1,8 @@
 package com.stridelikeaboss.core.auth
 
 /**
- * Anchors the core:auth module until its first real types arrive, so the app's
- * smoke test can prove the module links into the app.
+ * Names the module for the app's smoke test, which proves each core module
+ * links into the app by the same constant in every one of them.
  */
 object CoreAuth {
     const val NAME = "core:auth"

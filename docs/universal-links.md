@@ -76,6 +76,18 @@ The Android file has no paths. An Android app declares the paths it handles in
 the intent filters of its own manifest. This file only says which signed app
 may handle this host's links.
 
+The Android app claims one path: `/oauth/callback`, in an
+`android:autoVerify="true"` filter on `https://www.stridelikeaboss.com`
+(W2966). Android checks this file when the app is installed; on a device,
+`adb shell pm get-app-links com.stridelikeaboss.app` shows whether the host
+verified, and `adb shell pm verify-app-links --re-verify com.stridelikeaboss.app`
+checks again. It verifies only for a build signed with a certificate listed in
+`STRIDE_ANDROID_CERT_FINGERPRINTS`. An Android filter cannot exclude a query,
+so a `web=1` callback would come back to the app: when the callback reaches the
+app outside a sign-in, it opens the page with `web=1` in a browser it names by
+package, never through a plain link. [Android sign-in](android-sign-in.md) has
+the details.
+
 ## Environment variables
 
 `config/runtime.exs` reads these variables in every environment. Each value is

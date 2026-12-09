@@ -28,8 +28,13 @@ general patterns. The design's sections 7, 9 and 11 are the contract.
 - Read a 403 whose body is not `plan_required` as forbidden from the status, since the body may not decode (iOS W2969).
 
 **Sign-in (W2829, W2966)**
-- Sign in through AppAuth with a Custom Tab and PKCE `S256`, a new verifier and `state` for each press, and check the callback's `state`; never a WebView.
+- Sign in in a Custom Tab, never a WebView, with PKCE `S256` and a new verifier and `state` for each press, all from `OAuthAttempt`: AppAuth (W2829) only opens the tab on `OAuthAttempt.authorizeUrl`, and makes no second PKCE pair or second `state` check of its own (W2966).
 - Wait on the claimed HTTPS callback `https://www.stridelikeaboss.com/oauth/callback` through a verified App Link (`android:autoVerify="true"` on that path only), with the private scheme `com.stridelikeaboss.app:/oauth/callback` only where the HTTPS one cannot work; one attempt keeps one redirect, since the server binds the code to it (iOS `OAuthRedirect`). The server's `assetlinks.json` lists the app only once `STRIDE_ANDROID_PACKAGE` and `STRIDE_ANDROID_CERT_FINGERPRINTS` are set.
+- Build on `core:auth`'s `OAuthAttempt`, `OAuthRedirect.forServer` and `SignInCallbacks`, and receive the callback in `OAuthCallbackActivity`; the scheme is registered in `src/debug`'s manifest only, for a debug build against a local `http` server (W2966, `docs/android-sign-in.md`).
+- Remove AppAuth's `RedirectUriReceiverActivity` from the merged manifest (`tools:node="remove"`) when adding AppAuth: its scheme filter would put the custom scheme back in the release build, and it drops a callback with no sign-in waiting; `ReleaseManifestTest` fails until it is gone (W2966).
+- Compare a callback's raw text with `java.net.URI`'s `rawAuthority` and `rawPath`, never `android.net.Uri` or OkHttp's `HttpUrl`, which normalise `:443` and an empty user away (W2966, iOS `OAuthAttempt`).
+- Open a `web=1` page in a browser named with `setPackage`: an intent filter cannot exclude a query, so a plain VIEW intent comes back to the verified App Link (W2966).
+- Hand a callback to the waiting attempt only when it owns it (its redirect and its `state`, `OAuthAttempt.owns`): the callback activity is exported, so any app can send a made-up callback, which must not end the real sign-in (W2966).
 - Exchange the code once: the server burns a code it refuses.
 - Send the device details and the approval public key (uncompressed P-256 point, unpadded base64url, 87 characters) with the exchange; make the key before the browser opens.
 - Call `GET /api/me` after every sign-in and at launch; show the locked panel when the plan does not include the app.
