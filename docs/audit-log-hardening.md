@@ -254,6 +254,16 @@ It calls it for each Organization that sets a retention period and, with
 `org_id` `NULL`, for site-level events when `site_audit_retention_days` is set
 in `config/config.exs`.
 
+**Neither database purge function knows about legal holds.** A legal hold on
+a whole Organization can pause its audit retention, and the application then
+skips that Organization: `Kanban.AuditLog.purge_organization_before/3`
+deletes nothing for it and `Kanban.AuditLog.purge_before/1` leaves its events
+alone. Calling `audit_events_purge` or `audit_events_purge_organization`
+directly, from `psql` or a script, deletes the events anyway. **Don't run
+either function by hand while `Kanban.Release.legal_hold_status/0` lists any
+`paused_organization_ids`**; see
+[For operators](retention-and-legal-hold.md#for-operators).
+
 ## Tests
 
 `test/kanban/audit_log/hardening_test.exs` proves the separation. A superuser

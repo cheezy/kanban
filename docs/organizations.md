@@ -8,9 +8,10 @@ Organization, and for the org-admins who run one.
 
 It covers what an Organization and a workspace are, the two plans, how an
 Organization is created, the roles, inviting people, moving a board into a
-workspace, workspace tokens and export, the audit log, and what happens when
-someone deletes their account. Single sign-on, SCIM provisioning and the
-Organization's security policies have their own guides, linked from
+workspace, workspace tokens and export, the audit log, keeping and holding
+data, and what happens when someone deletes their account. Single sign-on,
+SCIM provisioning and the Organization's security policies have their own
+guides, linked from
 [Single sign-on, SCIM and security policies](#single-sign-on-scim-and-security-policies).
 
 > **Plan limits apply only when plans are enforced.** A Stride instance
@@ -417,6 +418,23 @@ Events are kept forever unless the Organization sets an audit retention
 period; see [Audit retention](organization-security-policies.md#audit-retention).
 No one can edit an audit event.
 
+## Keeping and holding data
+
+An Organization chooses how long its archived tasks are kept, and can place a
+legal hold so that nothing on the boards a matter needs is deleted until the
+hold is released:
+
+- [Retention and Legal Holds](retention-and-legal-hold.md): the archived task
+  retention period and its 7-day wait, what a hold blocks and keeps,
+  releasing and exporting a hold, and what a hold can't do.
+- [Archived task retention](organization-security-policies.md#archived-task-retention):
+  the setting on the security policy page.
+- [A legal hold's export](workspace-export.md#a-legal-holds-export): the
+  files in a held-data archive and how to verify a signed one.
+
+A hold never stops anyone from deleting their account; see
+[People who leave or delete their account](retention-and-legal-hold.md#people-who-leave-or-delete-their-account).
+
 ## Single sign-on, SCIM and security policies
 
 These have their own guides:
@@ -428,7 +446,7 @@ These have their own guides:
   members from your identity provider.
 - [Organization Security Policies](organization-security-policies.md):
   require two-factor authentication for members, and set how long audit events
-  are kept.
+  and archived tasks are kept.
 
 ## When someone deletes their account
 

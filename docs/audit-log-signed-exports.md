@@ -428,6 +428,13 @@ Exports signed with the old key still verify: step 1 of
 [Verifying with OpenSSL 3](#verifying-with-openssl-3) fetches its PEM by
 `kid`, as before. Its entry also stays in the key set.
 
+The same key signs the archives of legal hold exports
+(`stride.legal-hold-export.v1`), which may need checking for as long as the
+legal matter lasts. Keep a rotated key in
+`AUDIT_SIGNING_KEYS_PREVIOUS`, so its public half stays published, for as
+long as any archive it signed still matters; see
+[Verifying a signed archive](workspace-export.md#verifying-a-signed-archive).
+
 ## Revoking a leaked key
 
 Revoke a key when its private key may have leaked. A leaked key lets anyone

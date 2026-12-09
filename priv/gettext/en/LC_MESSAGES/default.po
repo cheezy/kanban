@@ -17743,11 +17743,6 @@ msgstr ""
 msgid "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
 msgstr ""
 
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "December 6, 2026"
-msgstr ""
-
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Turn “%{flag}” off for everyone? Users with their own gate keep it."
@@ -18638,4 +18633,19 @@ msgstr ""
 #: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #, elixir-autogen, elixir-format
 msgid "Unsigned: this archive can't be verified."
+msgstr ""
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "A legal matter does not stop you from deleting your account: the account is still removed."
+msgstr ""
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "An Organization may keep its data, including its audit events and a record of who wrote what, for as long as a legal matter requires."
+msgstr ""
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 9, 2026"
 msgstr ""

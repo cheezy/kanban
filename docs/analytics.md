@@ -325,8 +325,8 @@ heading reads "Ad measurement" whenever the Meta Pixel is on, and the "How we
 use your information", "Data sharing" and "Cookies and local storage"
 sections name Meta, Google, or both, to match what is enabled. With its flag
 off the page is exactly as above. Every variant of the page shows the same
-last-updated date, December 6, 2026, since the Code diffs section (W2999)
-changed all of them.
+last-updated date, December 9, 2026, since the legal hold sentence in Data
+retention (W2885) changed all of them.
 `test/kanban_web/controllers/privacy_meta_pixel_test.exs` pins Meta only and
 both vendors in English, the Meta wording in every locale, and the page with
 the flag off.

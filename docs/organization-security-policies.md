@@ -5,6 +5,8 @@ An Organization's org-admins set three security policies for everyone in it:
 - **Require two-factor authentication**, with a grace period, for every member.
 - **Audit retention**: how long the Organization's audit events are kept
   before a daily job removes them.
+- **Archived task retention**: how long the Organization's archived tasks are
+  kept before the same job deletes them.
 - **Notification privacy**: whether push notifications to its members leave
   out task, goal and target titles, so none shows on a lock screen.
 
@@ -28,7 +30,9 @@ save, so an org-admin demoted while the page is open cannot save.
 
 The page has four cards, **Two-factor authentication**, **Audit log
 retention**, **Code diffs** and **Notification privacy**, saved together with
-**Save security policy**:
+**Save security policy**. Below them, the **Archived task retention** card is
+a form of its own, saved with **Save archived task retention**; see
+[Archived task retention](#archived-task-retention).
 
 | Setting | Allowed values | Default |
 |---|---|---|
@@ -37,6 +41,7 @@ retention**, **Code diffs** and **Notification privacy**, saved together with
 | Retention in days | 90 to 3,650 days, or empty (the field shows "Keep forever") to keep events forever | Empty |
 | Refuse all code diffs | On or off | Off |
 | Hide task titles in push notifications | On or off | Off |
+| Keep archived tasks (its own card) | Follow the site setting, Forever, or 30 to 3,650 days | Follow the site setting |
 
 An Organization without a saved policy behaves as if it had the defaults.
 The policy is stored in `organization_security_policies`, one row per
@@ -185,11 +190,43 @@ application cannot erase recent history. It is installed and hardened the same
 way as the site purge; see
 [Retention purge](audit-log-hardening.md#retention-purge).
 
+### The audit pause
+
+A legal hold on the whole Organization can pause audit retention. While one
+does, the daily job deletes none of the Organization's audit events, however
+old, and the **Audit log retention** card says "Audit log retention is paused
+by a legal hold". Once the last pausing hold is released, the next run removes
+what is past the period. The database purge functions themselves know nothing
+of holds; only the application skips a paused Organization. See
+[Pausing audit log retention](retention-and-legal-hold.md#pausing-audit-log-retention).
+
+## Archived task retention
+
+The **Archived task retention** card sets how long the Organization's
+archived tasks are kept: **Follow the site setting** (the default, which
+follows `archived_task_retention_days`), **Forever**, or a number of days from
+30 to 3,650. The daily retention job deletes archived tasks older than that,
+with their attachment files, and they can't be recovered.
+
+- A period that keeps as much as the current one, or more, applies at once.
+- A shorter period waits 7 days, shown as **A shorter period is waiting**,
+  and every enabled org-admin is emailed. Any org-admin can **Cancel change**
+  until it applies.
+- A board moved into the Organization in the last 7 days keeps whichever of
+  the site setting and the Organization's period is longer.
+- An archived task on a board a legal hold covers is never deleted.
+
+[Retention and Legal Holds](retention-and-legal-hold.md#how-long-archived-tasks-are-kept)
+describes the wait, the emails and legal holds in full.
+
 ## The daily retention job
 
 `Kanban.Retention.PurgeWorker` runs every day at 03:47 UTC on the
 `:maintenance` Oban queue. It:
 
+0. first applies every legal hold release whose 7 days are up, each in its own
+   transaction with `legal_hold_released` and an email to every org-admin, so
+   the same run applies retention to what is no longer held;
 1. removes each Organization's audit events older than its retention period;
 2. removes site events (no Organization) older than
    `site_audit_retention_days`, only when that is set (90 days in
@@ -202,7 +239,10 @@ way as the site purge; see
    keeps that many days), a board moved into the Organization less than 7
    days ago keeps whichever of the site setting and the Organization's period
    is longer, and boards outside an Organization, like Organizations with no
-   policy, use `archived_task_retention_days`;
+   policy, use `archived_task_retention_days`. An archived task on a board
+   under an active legal hold is never deleted. Then it deletes the earlier
+   versions legal holds kept whose holds were all released more than 30 days
+   ago;
 4. removes expired SAML sign-in state (request records and the assertion IDs
    kept against replay) on every run; see
    [Single Sign-On](single-sign-on.md#a-saml-sign-in).
@@ -228,6 +268,10 @@ config :kanban, Kanban.Retention.PurgeWorker,
   archived on the same board still depends on it.
 - A step that fails, for example because the database refuses the purge
   function, is logged and named in `failed_steps`; the other steps still run.
+  A failed hold release is named `legal_hold_release:<id>`, a failed
+  retention change `archived_task_retention_change:<id>`, one Organization's
+  archived tasks `archived_tasks:<id>`, and the deletion of earlier versions
+  `legal_hold_revisions`.
   The job is not retried, because the next day's run repeats it.
 - Retention is never held back for an audit stream destination. For an
   Organization with destinations, the purge first takes each destination's
@@ -263,6 +307,13 @@ same way, because it calls the same function, so `failed_steps` also holds
 `"site"` and audit events with no Organization are kept past
 `site_audit_retention_days` (90 days by default) until the hardening command
 has been run again.
+
+After every deploy, also check the legal hold guards with
+`Kanban.Release.legal_hold_status/0`, as described in
+[After every deploy](retention-and-legal-hold.md#after-every-deploy). It
+reports whether every guard trigger is in place, and which Organizations a
+hold pauses audit retention for; while it lists any, do not run the database
+audit purge functions by hand.
 
 The cron schedule is read when the application boots, so a running server
 picks up the job only after a restart.

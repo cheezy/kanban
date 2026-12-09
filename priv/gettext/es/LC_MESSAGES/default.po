@@ -17827,11 +17827,6 @@ msgstr "Solo conservamos un diff para una tarea que necesita una revisión human
 msgid "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
 msgstr "Cuando un agente de IA completa una tarea, puede enviar a Stride un diff del código que cambió para que una persona lo revise."
 
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "December 6, 2026"
-msgstr "6 de diciembre de 2026"
-
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Turn “%{flag}” off for everyone? Users with their own gate keep it."
@@ -18723,3 +18718,18 @@ msgstr "La clave de firma cambió mientras se creaba este archivo. Solicita la e
 #, elixir-autogen, elixir-format
 msgid "Unsigned: this archive can't be verified."
 msgstr "Sin firmar: este archivo no se puede verificar."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "A legal matter does not stop you from deleting your account: the account is still removed."
+msgstr "Un asunto legal no te impide eliminar tu cuenta: la cuenta se elimina igualmente."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "An Organization may keep its data, including its audit events and a record of who wrote what, for as long as a legal matter requires."
+msgstr "Una organización puede conservar sus datos, incluidos sus eventos de auditoría y un registro de quién escribió qué, durante el tiempo que lo requiera un asunto legal."
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 9, 2026"
+msgstr "9 de diciembre de 2026"

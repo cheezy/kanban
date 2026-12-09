@@ -145,6 +145,57 @@ An import accepts a version 3 archive with or without the signature and
 README and never checks them, so an archive from another instance, or signed
 with a key since removed, still imports.
 
+### Verifying a signed archive
+
+Verify a signed archive in two steps: the signature on `manifest.json`, then
+each file's SHA-256 against the manifest. The archive's `README.txt` gives the
+same commands with its key id filled in, but `README.txt` is not signed, so
+take the host from what you expect, never from the README.
+
+The commands need **OpenSSL 3.0 or later**; check with `openssl version`. The
+`openssl` that ships with macOS is LibreSSL, which cannot check Ed25519
+signatures: install OpenSSL 3 and run it by its full path, as
+[Verifying with OpenSSL 3](audit-log-signed-exports.md#verifying-with-openssl-3)
+describes. Unzip the archive and run the commands in its folder:
+
+1. **Get the public key** named by `key_id` in `manifest.json`, or use the
+   one you recorded earlier. Replace `<stride host>` with the host you expect
+   the Organization's Stride to be on, and keep the quotes:
+
+   ```bash
+   curl -fsS "https://<stride host>/.well-known/stride-audit-signing-keys?format=pem&kid=<key_id>" -o stride-audit.pem
+   ```
+
+   Then compare its fingerprint with one recorded outside Stride, as
+   [Checking the key itself](audit-log-signed-exports.md#checking-the-key-itself)
+   describes.
+
+2. **Check the signature on the manifest.** It prints
+   `Signature Verified Successfully`. Do not go on if it prints anything else:
+
+   ```bash
+   openssl pkeyutl -verify -pubin -inkey stride-audit.pem -rawin -in manifest.json -sigfile manifest.json.sig
+   ```
+
+3. **Check every file against the manifest.** Each file the command prints,
+   apart from `manifest.json`, which step 2 checked, must be listed under
+   `entries` with exactly the `sha256` printed beside it, and every file
+   listed there must be printed. Leave out `attachments/*` when the archive
+   has no `attachments` folder:
+
+   ```bash
+   openssl dgst -sha256 -r *.json attachments/*
+   ```
+
+   `shasum -a 256 *.json attachments/*` gives the same values.
+
+[Signed Audit Log Exports](audit-log-signed-exports.md) explains the published
+keys. A replaced key stays published, so an archive it signed still verifies
+([Rotating the key](audit-log-signed-exports.md#rotating-the-key)); a revoked
+key is no longer published, and an archive it signed proves nothing, so
+export the hold's data again
+([Revoking a leaked key](audit-log-signed-exports.md#revoking-a-leaked-key)).
+
 ## How long an archive is kept
 
 A finished archive stays downloadable for 7 days. An hourly cleanup job then

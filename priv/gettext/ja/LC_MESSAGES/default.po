@@ -17732,11 +17732,6 @@ msgstr "差分を保持するのは、人によるレビューが必要なタス
 msgid "When an AI agent completes a task, it can send Stride a diff of the code it changed so that a person can review it."
 msgstr "AIエージェントがタスクを完了すると、人がレビューできるように、変更したコードの差分をStrideに送信することがあります。"
 
-#: lib/kanban_web/controllers/page_html/privacy.html.heex
-#, elixir-autogen, elixir-format
-msgid "December 6, 2026"
-msgstr "2026年12月6日"
-
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Turn “%{flag}” off for everyone? Users with their own gate keep it."
@@ -18616,3 +18611,18 @@ msgstr "このアーカイブの作成中に署名キーが変更されました
 #, elixir-autogen, elixir-format
 msgid "Unsigned: this archive can't be verified."
 msgstr "未署名: このアーカイブは検証できません。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "A legal matter does not stop you from deleting your account: the account is still removed."
+msgstr "法的案件があっても、アカウントの削除は妨げられません。アカウントは削除されます。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "An Organization may keep its data, including its audit events and a record of who wrote what, for as long as a legal matter requires."
+msgstr "組織は、監査イベントや誰が何を書いたかの記録を含むデータを、法的案件に必要な期間保持することがあります。"
+
+#: lib/kanban_web/controllers/page_html/privacy.html.heex
+#, elixir-autogen, elixir-format
+msgid "December 9, 2026"
+msgstr "2026年12月9日"

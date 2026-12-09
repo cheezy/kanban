@@ -341,7 +341,7 @@ defmodule KanbanWeb.PageControllerTest do
   for {path, localized, english} <- [
         {"/terms", "21. Oktober 2026", "October 21, 2026"},
         {"/acceptable-use", "11. Juni 2026", "June 11, 2026"},
-        {"/privacy", "6. Dezember 2026", "December 6, 2026"},
+        {"/privacy", "9. Dezember 2026", "December 9, 2026"},
         {"/security", "14. Mai 2026", "May 14, 2026"}
       ] do
     test "GET #{path} shows the Last updated date with a German month under de", %{conn: conn} do
@@ -737,6 +737,42 @@ defmodule KanbanWeb.PageControllerTest do
       |> html_response(200)
 
     assert de =~ "Aufbewahrungseinstellung dieser Organisation"
+  end
+
+  # §11.3 of the retention and legal hold design: a hold can keep personal
+  # data longer than the usual periods, and account deletion still works.
+  @privacy_legal_matter %{
+    "en" => {"for as long as a legal matter requires", "the account is still removed"},
+    "de" => {"wie es ein Rechtsverfahren erfordert", "Das Konto wird trotzdem entfernt"},
+    "es" =>
+      {"durante el tiempo que lo requiera un asunto legal", "la cuenta se elimina igualmente"},
+    "fr" =>
+      {"aussi longtemps qu'une affaire juridique l'exige", "le compte est tout de même supprimé"},
+    "ja" => {"法的案件に必要な期間保持", "アカウントは削除されます"},
+    "pt" => {"pelo tempo que um assunto jurídico exigir", "a conta é removida mesmo assim"},
+    "zh" => {"在法律事务需要的期间内保留其数据", "账户仍会被删除"}
+  }
+
+  for {locale, {legal_matter, account_removed}} <- @privacy_legal_matter do
+    test "GET /privacy says an Organization may keep its data for a legal matter, translated in every locale (#{locale})",
+         %{conn: conn} do
+      text =
+        conn
+        |> init_test_session(%{locale: unquote(locale)})
+        |> get(~p"/privacy")
+        |> html_response(200)
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#privacy-retention")
+        |> LazyHTML.text()
+
+      assert text =~ unquote(legal_matter)
+      assert text =~ unquote(account_removed)
+
+      if unquote(locale) != "en" do
+        refute text =~ "legal matter requires"
+        refute text =~ "still removed"
+      end
+    end
   end
 
   test "/privacy discloses that audit events about a deleted account are kept", %{conn: conn} do
@@ -2243,13 +2279,13 @@ defmodule KanbanWeb.PageControllerTest do
     @no_advertising "We do not run advertising on Stride."
     @no_ad_cookies "We do not use third-party advertising or analytics cookies."
     @google_ads_dates %{
-      "en" => "December 6, 2026",
-      "de" => "6. Dezember 2026",
-      "es" => "6 de diciembre de 2026",
-      "fr" => "6 décembre 2026",
-      "ja" => "2026年12月6日",
-      "pt" => "6 de dezembro de 2026",
-      "zh" => "2026年12月6日"
+      "en" => "December 9, 2026",
+      "de" => "9. Dezember 2026",
+      "es" => "9 de diciembre de 2026",
+      "fr" => "9 décembre 2026",
+      "ja" => "2026年12月9日",
+      "pt" => "9 de dezembro de 2026",
+      "zh" => "2026年12月9日"
     }
 
     setup do
@@ -2284,7 +2320,7 @@ defmodule KanbanWeb.PageControllerTest do
 
       assert text =~ @no_advertising
       assert text =~ @no_ad_cookies
-      assert text =~ "Last updated: December 6, 2026"
+      assert text =~ "Last updated: December 9, 2026"
       refute text =~ "Google"
       refute text =~ "_gcl"
 
@@ -2347,7 +2383,7 @@ defmodule KanbanWeb.PageControllerTest do
       assert text =~ "We advertise Stride through Google Ads, but we show no ads in Stride."
       assert text =~ "Our analytics use no cookies."
       assert text =~ "Google Ads also sets advertising cookies"
-      assert text =~ "Last updated: December 6, 2026"
+      assert text =~ "Last updated: December 9, 2026"
     end
 
     test "docs/analytics.md still describes Umami as it runs" do
@@ -2401,7 +2437,7 @@ defmodule KanbanWeb.PageControllerTest do
                 "Our analytics use no cookies",
                 "See Google Ads measurement above",
                 "if you accept ad measurement",
-                "December 6, 2026"
+                "December 9, 2026"
               ] do
             refute text =~ english, "#{unquote(locale)} shows #{inspect(english)}"
           end

@@ -123,6 +123,17 @@ one above its ceiling stops the boot. They are stored as
 `Kanban.Attachments.Limits` reads them each time a limit is checked, and
 falls back to the defaults above for any key that is not set.
 
+Files on boards a legal hold covers count toward the Organization's storage
+like any other, and can't be deleted until their hold is released
+([Retention and Legal Holds](retention-and-legal-hold.md#what-a-hold-blocks)).
+When a file does not fit, the upload is refused with "There is not enough
+attachment storage left for this file." When held files take up some of the
+storage, a second sentence names the amount: "1.2 GB of this storage is held:
+held files can't be deleted until their hold is released. An org-admin can
+ask Stride for more storage." It names no hold or matter. A board move into
+the Organization refused for storage adds the same sentence, and
+`mix kanban.import_workspace` adds its English equivalent.
+
 ## Which files can be attached
 
 An attachment must be one of these types:

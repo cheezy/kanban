@@ -28,13 +28,13 @@ defmodule KanbanWeb.PrivacyMetaPixelTest do
     "If you decline or make no choice, the pixel is never loaded."
   ]
   @meta_dates %{
-    "en" => "December 6, 2026",
-    "de" => "6. Dezember 2026",
-    "es" => "6 de diciembre de 2026",
-    "fr" => "6 décembre 2026",
-    "ja" => "2026年12月6日",
-    "pt" => "6 de dezembro de 2026",
-    "zh" => "2026年12月6日"
+    "en" => "December 9, 2026",
+    "de" => "9. Dezember 2026",
+    "es" => "9 de diciembre de 2026",
+    "fr" => "9 décembre 2026",
+    "ja" => "2026年12月9日",
+    "pt" => "9 de dezembro de 2026",
+    "zh" => "2026年12月9日"
   }
 
   setup do
@@ -136,7 +136,7 @@ defmodule KanbanWeb.PrivacyMetaPixelTest do
       assert text =~ "We measure our ads only as described in Ad measurement above."
       assert text =~ "the Meta Pixel also sets advertising cookies"
       assert text =~ "See Ad measurement above."
-      assert text =~ "Last updated: December 6, 2026"
+      assert text =~ "Last updated: December 9, 2026"
 
       for id <- ~w(privacy-advertising privacy-cookies) do
         assert document
@@ -186,7 +186,7 @@ defmodule KanbanWeb.PrivacyMetaPixelTest do
                "We advertise Stride through Google Ads and Meta, but we show no ads in Stride."
 
       assert text =~ "Google Ads and the Meta Pixel also set advertising cookies"
-      assert text =~ "Last updated: December 6, 2026"
+      assert text =~ "Last updated: December 9, 2026"
       refute text =~ "Google Ads measurement above"
       refute text =~ @no_advertising
       refute text =~ @no_ad_cookies
@@ -200,7 +200,7 @@ defmodule KanbanWeb.PrivacyMetaPixelTest do
       baseline_off = main_html(conn)
       Application.put_env(:kanban, :meta_pixel, @meta_config)
       assert main_html(build_conn()) == baseline_off
-      assert baseline_off =~ "Last updated: December 6, 2026"
+      assert baseline_off =~ "Last updated: December 9, 2026"
       assert baseline_off =~ @no_advertising
       refute baseline_off =~ ~r/\bMeta\b/
 
@@ -210,7 +210,7 @@ defmodule KanbanWeb.PrivacyMetaPixelTest do
       baseline_google = main_html(build_conn())
       Application.put_env(:kanban, :meta_pixel, @meta_config)
       assert main_html(build_conn()) == baseline_google
-      assert baseline_google =~ "Last updated: December 6, 2026"
+      assert baseline_google =~ "Last updated: December 9, 2026"
       assert baseline_google =~ "Google Ads measurement"
       refute baseline_google =~ ~r/\bMeta\b/
       refute baseline_google =~ "_fbp"
@@ -234,7 +234,7 @@ defmodule KanbanWeb.PrivacyMetaPixelTest do
 
       doc = File.read!("docs/analytics.md")
       assert doc =~ "Meta Pixel"
-      assert doc =~ "December 6, 2026"
+      assert doc =~ "December 9, 2026"
     end
 
     for {locale, date} <- @meta_dates do
@@ -264,7 +264,7 @@ defmodule KanbanWeb.PrivacyMetaPixelTest do
                     "See Ad measurement above",
                     "if you accept ad measurement",
                     "To remove cookies Meta already set",
-                    "December 6, 2026"
+                    "December 9, 2026"
                   ] do
             refute text =~ english, "#{unquote(locale)} shows #{inspect(english)}"
           end

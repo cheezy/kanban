@@ -124,10 +124,11 @@ plugins" in Multi-Agent Instructions, under Guides above).
 - [Organizations and Workspaces](organizations.md) — What Organizations and workspaces are, the Free and Organization plans, roles, invitations, moving a board into a workspace and account deletion.
 - [Single Sign-On](single-sign-on.md) — Letting an Organization's members sign in through your identity provider.
 - [SCIM Provisioning](scim-provisioning.md) — Creating and removing an Organization's members from your identity provider.
-- [Organization Security Policies](organization-security-policies.md) — Requiring two-factor authentication for members and setting how long audit events are kept.
+- [Organization Security Policies](organization-security-policies.md) — Requiring two-factor authentication for members and setting how long audit events and archived tasks are kept.
 - [Workspace Export](workspace-export.md) — Downloading an Organization workspace as a zip archive, and importing one into a self-hosted instance.
 - [Signed Audit Log Exports](audit-log-signed-exports.md) — Verifying a signed audit log export with OpenSSL 3 or Python, and setting up, rotating and revoking the signing key.
 - [Audit Log Streaming](audit-log-streaming.md) — Sending the Organization audit log to Splunk, Datadog or an HTTPS endpoint, verifying a delivery, lag, failures and gaps, and the operator settings.
+- [Retention and Legal Holds](retention-and-legal-hold.md) — How long an Organization keeps archived tasks, placing, releasing and exporting a legal hold, and what a hold can't do.
 
 ## Self-hosting operators
 
