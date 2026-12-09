@@ -35,6 +35,7 @@ defmodule Kanban.Labels do
   alias Kanban.Boards.Board
   alias Kanban.Labels.Label
   alias Kanban.Labels.TaskLabel
+  alias Kanban.LegalHolds.Actor
   alias Kanban.LegalHolds.Enforcement
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
@@ -230,6 +231,10 @@ defmodule Kanban.Labels do
   A label deleted since it was loaded yields `{:error, changeset}` with an
   error on `:id`, rather than raising `Ecto.StaleEntryError`.
 
+  On a board under a legal hold, renaming a label a task carries keeps its
+  old name, with the caller recorded as who renamed it
+  (`Kanban.LegalHolds.Actor`).
+
   ## Examples
 
       iex> update_label(scope, label, %{color: :green})
@@ -238,9 +243,13 @@ defmodule Kanban.Labels do
   """
   def update_label(scope, %Label{board_id: board_id} = label, attrs) do
     with :ok <- authorize_write(scope, board_id) do
-      label
-      |> Label.changeset(attrs)
-      |> Repo.update(stale_error_field: :id)
+      Repo.transact(fn ->
+        :ok = Actor.put(scope_user(scope))
+
+        label
+        |> Label.changeset(attrs)
+        |> Repo.update(stale_error_field: :id)
+      end)
       |> broadcast_labels_changed(board_id)
     end
   end
@@ -315,6 +324,11 @@ defmodule Kanban.Labels do
   chips (the task form saves the task first and its labels second, so the
   task save's own broadcast can arrive before the labels exist).
 
+  Only the links to labels no longer in the list are removed, so on a board
+  under a legal hold each removed label is kept as a revision once, with the
+  caller recorded as who removed it (`Kanban.LegalHolds.Actor`), and a label
+  the task keeps writes nothing.
+
   ## Examples
 
       iex> set_task_labels(scope, task, [label.id])
@@ -331,7 +345,7 @@ defmodule Kanban.Labels do
 
     with :ok <- authorize_write(scope, board_id),
          :ok <- validate_label_id_types(label_ids),
-         {:ok, task} <- replace_task_labels(task, label_ids, board_id) do
+         {:ok, task} <- replace_task_labels(scope_user(scope), task, label_ids, board_id) do
       # No webhook: labels are not in the payload (as for bulk label changes).
       Broadcaster.broadcast_task_change(task, :task_updated, webhook: false)
       {:ok, task}
@@ -346,8 +360,10 @@ defmodule Kanban.Labels do
   # a FOR KEY SHARE lock on every label it accepts: a label deleted concurrently is
   # then either already gone (an :invalid_labels error) or cannot be deleted
   # until this write commits, so the insert never hits a foreign-key error.
-  defp replace_task_labels(%Task{id: task_id} = task, label_ids, board_id) do
+  defp replace_task_labels(user, %Task{id: task_id} = task, label_ids, board_id) do
     Repo.transact(fn ->
+      :ok = Actor.put(user)
+
       with :ok <- lock_task(task_id),
            :ok <- lock_board_labels(label_ids, board_id) do
         write_task_labels(task, label_ids)
@@ -383,8 +399,10 @@ defmodule Kanban.Labels do
   end
 
   defp write_task_labels(%Task{id: task_id} = task, label_ids) do
+    # Only the labels no longer wanted: a kept link is left alone (and the
+    # insert below skips it), so it is never recorded as removed.
     TaskLabel
-    |> where([tl], tl.task_id == ^task_id)
+    |> where([tl], tl.task_id == ^task_id and tl.label_id not in ^label_ids)
     |> Repo.delete_all()
 
     now = NaiveDateTime.truncate(NaiveDateTime.utc_now(), :second)

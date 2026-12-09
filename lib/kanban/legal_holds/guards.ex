@@ -19,7 +19,10 @@ defmodule Kanban.LegalHolds.Guards do
   The application role owns these tables and could drop or disable the
   triggers or replace a function (§7.4). `Kanban.Release.legal_hold_status/0`
   runs `status/1` and `paused_organization_ids/1` after every deploy so an
-  operator can see that the protection is in place.
+  operator can see that the protection is in place. The status also checks
+  the revision triggers and the guard on `legal_hold_revisions`, whose text
+  lives in `Kanban.LegalHolds.Guards.RevisionTriggers` because a later
+  migration creates them.
   """
 
   alias Kanban.LegalHolds.Guards.Status

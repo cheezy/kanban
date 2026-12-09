@@ -9,6 +9,7 @@ defmodule Kanban.Tasks.Lifecycle do
 
   alias Ecto.Multi
   alias Kanban.ChangesetText
+  alias Kanban.LegalHolds.Actor
   alias Kanban.Notifications.Events
   alias Kanban.Organizations.CodeDiffPolicy
   alias Kanban.Repo
@@ -38,7 +39,9 @@ defmodule Kanban.Tasks.Lifecycle do
 
     * `:actor` — the user making the change; assigning a task to yourself
       notifies nobody. Omitted, the change is treated as a system change and
-      the assignee is notified.
+      the assignee is notified. On a board under a legal hold, it is also
+      recorded as who made any revision the write keeps
+      (`Kanban.LegalHolds.Actor`); omitted, that is recorded as unknown.
     * `:telemetry` — `false` skips the `[:kanban, :task, :updated]` event.
       Only for internal bookkeeping writes that are not an edit, such as the
       position shifts after a delete. Defaults to `true`.
@@ -65,9 +68,9 @@ defmodule Kanban.Tasks.Lifecycle do
 
     result =
       if assignment_changed? and task.type == :goal do
-        update_goal_with_cascade(task, changeset)
+        update_goal_with_cascade(task, changeset, Keyword.get(opts, :actor))
       else
-        update_without_cascade(task, changeset, Keyword.take(opts, [:webhook]))
+        update_without_cascade(task, changeset, Keyword.take(opts, [:webhook, :actor]))
       end
 
     result
@@ -240,12 +243,23 @@ defmodule Kanban.Tasks.Lifecycle do
 
   # Existing single-task update path. Preserves the original side-effect
   # ordering (priority/assignment/dependencies/status histories, then broadcast).
-  defp update_without_cascade(task, changeset, broadcast_opts \\ []) do
+  defp update_without_cascade(task, changeset, opts \\ []) do
+    {actor, broadcast_opts} = Keyword.pop(opts, :actor)
+
     # Wrap only the DB write: a 22001 on a bounded column without a per-field
     # validator becomes {:error, value_too_long_changeset} (a clean 422) rather
     # than a raised Postgrex.Error / HTTP 500. The success-path side effects run
     # outside the rescue so a history/broadcast error is never mis-attributed.
-    case DbErrors.translate_value_too_long(fn -> Repo.update(changeset) end, &{:error, &1}) do
+    # The write runs in its own transaction so the actor setting reaches the
+    # legal-hold revision trigger and ends with it.
+    write = fn ->
+      Repo.transact(fn ->
+        :ok = Actor.put(actor)
+        Repo.update(changeset)
+      end)
+    end
+
+    case DbErrors.translate_value_too_long(write, &{:error, &1}) do
       {:ok, updated_task} ->
         updated_task = fire_update_side_effects(task, updated_task, changeset)
         Broadcaster.broadcast_task_update(updated_task, changeset, broadcast_opts)
@@ -324,10 +338,11 @@ defmodule Kanban.Tasks.Lifecycle do
   # If any step fails, the whole transaction rolls back and the function
   # returns {:error, changeset}. After commit, the function broadcasts
   # task_update events for the goal AND each cascaded child.
-  defp update_goal_with_cascade(goal, changeset) do
+  defp update_goal_with_cascade(goal, changeset, actor) do
     new_assigned_to_id = Ecto.Changeset.get_change(changeset, :assigned_to_id)
     children = fetch_eligible_children(goal.id, new_assigned_to_id)
-    multi = build_cascade_multi(goal, changeset, new_assigned_to_id, children)
+
+    multi = build_cascade_multi(goal, changeset, new_assigned_to_id, children, actor)
 
     case Repo.transaction(multi) do
       {:ok, changes} ->
@@ -348,9 +363,17 @@ defmodule Kanban.Tasks.Lifecycle do
     end
   end
 
-  defp build_cascade_multi(goal, changeset, new_assigned_to_id, children) do
+  # Names the actor to the legal-hold revision triggers for the rest of the
+  # cascade's transaction.
+  defp actor_multi(actor) do
+    Multi.new()
+    |> Multi.run(:actor, fn _repo, _changes -> {:ok, Actor.put(actor)} end)
+  end
+
+  defp build_cascade_multi(goal, changeset, new_assigned_to_id, children, actor) do
     multi =
-      Multi.new()
+      actor
+      |> actor_multi()
       |> Multi.update(:goal, changeset)
       |> Multi.insert(
         :goal_history,

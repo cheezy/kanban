@@ -31,6 +31,7 @@ defmodule Kanban.Tasks.Comments do
   alias Kanban.AuditLog
   alias Kanban.Boards
   alias Kanban.Boards.Board
+  alias Kanban.LegalHolds.Actor
   alias Kanban.LegalHolds.Enforcement
   alias Kanban.Repo
   alias Kanban.Tasks.CommentNotifier
@@ -80,10 +81,13 @@ defmodule Kanban.Tasks.Comments do
   `mentioned_user_ids` is recomputed from the new content against the board's
   current members, so removed mentions drop out. The returned comment's
   `newly_mentioned_user_ids` holds only the ids the edit added.
+
+  On a board under a legal hold, the editor is recorded as who made the
+  revision that keeps the earlier content (`Kanban.LegalHolds.Actor`).
   """
   def update_comment(scope, %TaskComment{id: id}, attrs) do
     with {:ok, current, board_id} <- fetch_authorized(id, &CommentPolicy.can_edit?(scope, &1, &2)),
-         {:ok, updated} <- persist_update(current, attrs, board_id) do
+         {:ok, updated} <- persist_update(scope_user(scope), current, attrs, board_id) do
       after_write(scope, updated, current.mentioned_user_ids, board_id)
     end
   end
@@ -264,12 +268,18 @@ defmodule Kanban.Tasks.Comments do
     |> with_newly_mentioned([])
   end
 
-  defp persist_update(current, attrs, board_id) do
-    current
-    |> TaskComment.changeset(attrs)
-    |> put_mentions(board_id)
-    |> Ecto.Changeset.put_change(:edited_at, DateTime.utc_now() |> DateTime.truncate(:second))
-    |> Repo.update(stale_error_field: :id)
+  # The write runs in its own transaction so the actor setting reaches the
+  # legal-hold revision trigger and ends with it.
+  defp persist_update(user, current, attrs, board_id) do
+    Repo.transact(fn ->
+      :ok = Actor.put(user)
+
+      current
+      |> TaskComment.changeset(attrs)
+      |> put_mentions(board_id)
+      |> Ecto.Changeset.put_change(:edited_at, DateTime.utc_now() |> DateTime.truncate(:second))
+      |> Repo.update(stale_error_field: :id)
+    end)
     |> map_stale()
     |> with_newly_mentioned(current.mentioned_user_ids)
   end

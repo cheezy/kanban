@@ -1,8 +1,10 @@
 defmodule Kanban.LegalHolds.Guards.Status do
   @moduledoc """
   Checks the live catalog against the legal-hold guards that
-  `Kanban.LegalHolds.Guards` defines, and the guards on `legal_holds` and
-  `legal_hold_release_requests` they depend on, in one query.
+  `Kanban.LegalHolds.Guards` defines, the revision triggers and the guard on
+  `legal_hold_revisions` that `Kanban.LegalHolds.Guards.RevisionTriggers`
+  defines, and the guards on `legal_holds` and `legal_hold_release_requests`
+  they depend on, in one query.
 
   `Kanban.LegalHolds.Guards.status/1` delegates here, and
   `Kanban.Release.legal_hold_status/0` runs it after every deploy. It returns
@@ -10,6 +12,7 @@ defmodule Kanban.LegalHolds.Guards.Status do
   """
 
   alias Kanban.LegalHolds.Guards
+  alias Kanban.LegalHolds.Guards.RevisionTriggers
 
   @type reason ::
           :guard_trigger_missing
@@ -124,7 +127,8 @@ defmodule Kanban.LegalHolds.Guards.Status do
   Checks the live catalog through `runner` with one query.
 
   Returns `:intact`, or `{:degraded, reasons}` naming every way the guards
-  differ from what `Kanban.LegalHolds.Guards` expects: a trigger missing, disabled or set to
+  differ from what `Kanban.LegalHolds.Guards` and
+  `Kanban.LegalHolds.Guards.RevisionTriggers` expect: a trigger missing, disabled or set to
   replica (only `tgenabled` origin `O` and always `A` count as live), enabled
   but no longer `ALWAYS` (an `O` trigger does not fire under
   `session_replication_role = replica`), changed (another function, timing,
@@ -188,7 +192,11 @@ defmodule Kanban.LegalHolds.Guards.Status do
     do: Enum.join([trigger_ctes(), other_trigger_ctes(), schema_ctes(), function_ctes()])
 
   defp trigger_ctes do
-    expected_triggers = values(Guards.triggers() ++ @hold_table_triggers, &trigger_row/1)
+    expected_triggers =
+      values(
+        Guards.triggers() ++ RevisionTriggers.triggers() ++ @hold_table_triggers,
+        &trigger_row/1
+      )
 
     """
     WITH et(tbl, name, fn, tgtype, col) AS (VALUES #{expected_triggers}),
@@ -342,8 +350,9 @@ defmodule Kanban.LegalHolds.Guards.Status do
   defp function_row(f), do: "('#{f.signature}', '#{f.body_md5}')"
 
   defp expected_functions do
-    Enum.map(Guards.functions(), &%{signature: &1.signature, body_md5: md5(&1.body)}) ++
-      @hold_table_functions
+    (Guards.functions() ++ RevisionTriggers.functions())
+    |> Enum.map(&%{signature: &1.signature, body_md5: md5(&1.body)})
+    |> Kernel.++(@hold_table_functions)
   end
 
   defp md5(text), do: :md5 |> :crypto.hash(text) |> Base.encode16(case: :lower)

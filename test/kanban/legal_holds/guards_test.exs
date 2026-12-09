@@ -2,6 +2,7 @@ defmodule Kanban.LegalHolds.GuardsTest do
   use ExUnit.Case, async: true
 
   alias Kanban.LegalHolds.Guards
+  alias Kanban.LegalHolds.Guards.RevisionTriggers
 
   @reasons [
     :guard_trigger_missing,
@@ -64,6 +65,12 @@ defmodule Kanban.LegalHolds.GuardsTest do
 
       for trigger <- Guards.triggers(), do: assert(sql =~ "'#{trigger.name}'")
       for function <- Guards.functions(), do: assert(sql =~ "'#{function.signature}'")
+
+      for trigger <- RevisionTriggers.triggers(), do: assert(sql =~ "'#{trigger.name}'")
+
+      for function <- RevisionTriggers.functions(),
+          do: assert(sql =~ "'#{function.signature}'")
+
       assert sql =~ "tgenabled IN ('O', 'A')"
       assert sql =~ "tgenabled = 'A'"
 

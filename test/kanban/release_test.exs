@@ -306,6 +306,31 @@ defmodule Kanban.ReleaseTest do
                {:degraded, [:guard_trigger_not_always]}
     end
 
+    test "legal_hold_status flags a missing or disabled revision trigger" do
+      assert with_change("DROP TRIGGER tasks_hold_revision ON tasks") ==
+               {:degraded, [:guard_trigger_missing]}
+
+      assert with_change("ALTER TABLE task_labels DISABLE TRIGGER task_labels_hold_revision") ==
+               {:degraded, [:guard_trigger_disabled]}
+
+      assert with_change("ALTER TABLE labels ENABLE TRIGGER labels_hold_revision") ==
+               {:degraded, [:guard_trigger_not_always]}
+
+      assert with_change(
+               "ALTER TABLE legal_hold_revisions DISABLE TRIGGER legal_hold_revisions_guard_delete"
+             ) == {:degraded, [:guard_trigger_disabled]}
+
+      assert with_change(
+               "DROP TRIGGER legal_hold_revisions_guard_truncate ON legal_hold_revisions"
+             ) == {:degraded, [:guard_trigger_missing]}
+
+      assert with_change("""
+             CREATE OR REPLACE FUNCTION public.legal_hold_keep_revision()
+             RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+             AS $$ BEGIN RETURN NULL; END; $$
+             """) == {:degraded, [:guard_function_body_changed]}
+    end
+
     test "names a trigger that runs another function or watches another column" do
       assert with_change([
                "DROP TRIGGER tasks_legal_hold_move ON tasks",
