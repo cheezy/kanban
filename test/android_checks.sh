@@ -10,7 +10,9 @@
 # wrapper in mobile/android: ktlint, the JVM unit tests and the Roborazzi
 # screenshot check. assembleDebug is left out, since the unit tests compile the
 # app. The emulator tests (connectedDebugAndroidTest) cannot fit in a hook; the
-# agent runs them by hand before completing, and CI runs them.
+# agent runs them by hand before completing, and CI runs them. When KSP fails on
+# a stale incremental snapshot, the script cleans the modules it failed in and
+# runs the checks once more.
 #
 # Until W2825 adds the Gradle project, mobile/android/settings.gradle.kts does
 # not exist and the Gradle step is skipped, the guard android.yml uses. Once it
@@ -25,6 +27,35 @@
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
+
+# Runs the Gradle checks with their output in the log file $1, then prints it.
+# KSP's stale snapshot error lists every Gradle transform path it read, so for
+# that error only the "What went wrong" lines are printed.
+run_gradle_checks() {
+  (cd mobile/android && ./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain) >"$1" 2>&1
+  status=$?
+  if grep -q 'Number of loaded files in snapshots differs' "$1"; then
+    sed -n -e "s/^\(Execution failed for task '[^']*'\).*/* What went wrong: \1: Number of loaded files in snapshots differs/p" "$1"
+  else
+    cat "$1"
+  fi
+  return "$status"
+}
+
+# The clean tasks (" :app:clean :core:network:clean") of the modules whose
+# kspDebugKotlin failed on a stale snapshot in the log file $1; empty for any
+# other failure.
+stale_ksp_clean_tasks() {
+  grep -q 'Number of loaded files in snapshots differs' "$1" || return 0
+  tasks=""
+  for module in $(sed -n "s/^Execution failed for task '\(:[A-Za-z0-9_:-]*\):kspDebugKotlin'.*/\1/p" "$1"); do
+    case "$tasks " in
+      *" $module:clean "*) ;;
+      *) tasks="$tasks $module:clean" ;;
+    esac
+  done
+  printf '%s' "$tasks"
+}
 
 echo "== checking the added Kotlin and Gradle lines against the stride-android lessons"
 MIX_ENV=test mix android.lessons ||
@@ -51,7 +82,24 @@ if [ -f mobile/android/settings.gradle.kts ]; then
       { echo "== set ANDROID_HOME to the Android SDK folder; it is not set and the SDK is not in ~/Library/Android/sdk or ~/Android/Sdk"; exit 1; }
   fi
   echo "== running the Gradle checks in mobile/android"
-  (cd mobile/android && ./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain) ||
+  gradle_log=$(mktemp "${TMPDIR:-/tmp}/android-gradle.XXXXXX") ||
+    { echo "== could not create a log file for the Gradle checks"; exit 1; }
+  run_gradle_checks "$gradle_log"
+  gradle_status=$?
+  # KSP's incremental snapshot can go stale ("Number of loaded files in
+  # snapshots differs"), and a plain rerun fails the same way: clean each
+  # module whose kspDebugKotlin failed, then run the checks once more (W2826).
+  clean_tasks=$(stale_ksp_clean_tasks "$gradle_log")
+  if [ "$gradle_status" -ne 0 ] && [ -n "$clean_tasks" ]; then
+    echo "== KSP's snapshot is stale; running$clean_tasks, then the Gradle checks once more"
+    # shellcheck disable=SC2086 # one word per clean task
+    (cd mobile/android && ./gradlew $clean_tasks --console=plain) ||
+      { rm -f "$gradle_log"; echo "== the clean failed, so the Phoenix checks and the task commit do not run"; exit 1; }
+    run_gradle_checks "$gradle_log"
+    gradle_status=$?
+  fi
+  rm -f "$gradle_log"
+  [ "$gradle_status" -eq 0 ] ||
     { echo "== a Gradle check failed, so the Phoenix checks and the task commit do not run"; exit 1; }
 else
   echo "== mobile/android/settings.gradle.kts does not exist yet, so the Gradle checks are skipped"

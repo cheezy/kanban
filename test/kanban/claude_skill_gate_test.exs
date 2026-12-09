@@ -513,6 +513,61 @@ EOF],
       assert run(ctx, "pre-bash", "Bash", %{"command" => ~S(echo "x" >> lib/kanban/tasks.ex)}) ==
                nil
     end
+
+    # Edits of a mapped file by a script, sed -i or cat >, with every skill loaded (W2826).
+    @unrestored_edits [
+      ~S[sed -i '' 's/a/b/' lib/kanban/tasks.ex],
+      "cat > lib/kanban/tasks.ex <<'EOF'\ndefmodule Kanban.Tasks, do: nil\nEOF",
+      ~S[python3 -c "open('lib/kanban/tasks.ex', 'w').write('x')"],
+      ~S[cd lib/kanban && perl -pi -e 's/a/b/' tasks.ex]
+    ]
+
+    # The same edits as a break-it that puts the file back in the same command.
+    @restored_edits [
+      "cp lib/kanban/tasks.ex /tmp/t.bak && sed -i '' 's/a/b/' lib/kanban/tasks.ex; " <>
+        "mix test; cp /tmp/t.bak lib/kanban/tasks.ex",
+      "sed -i '' 's/a/b/' lib/kanban/tasks.ex; mix test; cp /tmp/t.bak lib/kanban/; " <>
+        "cmp lib/kanban/tasks.ex /tmp/t.bak",
+      "python3 -I - <<'EOF'\nimport shutil\nopen('lib/kanban/tasks.ex', 'w').write('x')\n" <>
+        "shutil.copy('/tmp/t.bak', 'lib/kanban/tasks.ex')\nEOF\ngit diff --exit-code lib/kanban/tasks.ex"
+    ]
+
+    # W2826's payload builder: a script written to .stride and run, whose notes name lib/ files.
+    @payload_builder """
+    cat > .stride/build_payload.py <<'EOF'
+    notes = "Changed lib/kanban/tasks.ex and lib/mix/tasks/mobile.api.ex."
+    R = '.stride/'
+    open(R + 'payload.json', 'w').write(notes)
+    EOF
+    python3 -I .stride/build_payload.py
+    """
+
+    test "warns, naming the Edit tool, on an in-place edit of a mapped file it does not put back",
+         ctx do
+      skills = ~w(stride-development-guidelines elixir-phoenix-guide:elixir-essentials)
+      write_transcript(ctx, loads(ctx, skills, 10))
+
+      for command <- @unrestored_edits do
+        out = run(ctx, "pre-bash", "Bash", %{"command" => command})
+        assert out, "expected a warning for: #{command}"
+        text = warned!(out)
+        assert text =~ "edits lib/kanban/tasks.ex with a script, sed -i or cat >"
+        assert text =~ "Edit a mapped file with the Edit or Write tool"
+        refute text =~ "needs these skills"
+      end
+
+      for command <- @restored_edits ++ [@payload_builder] do
+        assert run(ctx, "pre-bash", "Bash", %{"command" => command}) == nil,
+               "expected no warning for: #{command}"
+      end
+    end
+
+    test "names the Edit tool beside the missing skills", ctx do
+      write_transcript(ctx, [])
+      text = ctx |> run("pre-bash", "Bash", %{"command" => hd(@unrestored_edits)}) |> warned!()
+      assert text =~ "needs these skills"
+      assert text =~ "Edit a mapped file with the Edit or Write tool"
+    end
   end
 
   describe "the iOS test run log and record" do
@@ -560,6 +615,30 @@ EOF],
       end
 
       assert write(ctx, "mobile/ios/build/ios.test.log") == nil
+    end
+
+    test "checks a path a script merely mentions against the two files only, never their folders",
+         ctx do
+      write_transcript(ctx, [])
+
+      payload = """
+      python3 -I - <<'EOF'
+      path = '.stride/' + 'complete.json'
+      open(path, 'w').write('{"note": "changed lib/ and the build, outside mobile/."}')
+      EOF
+      """
+
+      assert run(ctx, "pre-bash", "Bash", %{"command" => payload}) == nil
+
+      named = """
+      python3 -I - <<'EOF'
+      path = 'mobile/ios/build/ios.test.record'
+      open(path, 'a').write('x')
+      EOF
+      """
+
+      assert ctx |> run("pre-bash", "Bash", %{"command" => named}) |> denied!() =~
+               "only the user changes or removes them"
     end
   end
 
@@ -664,6 +743,163 @@ EOF],
 
       assert denied!(review(ctx)) =~
                "no stride-android-reviewer run started after the last Kotlin change"
+    end
+  end
+
+  describe "pre-agent, the break-it record before an Android review (W2826)" do
+    @review_test "mobile/android/feature/review/src/test/kotlin/com/stridelikeaboss/feature/review/ReviewScreenTest.kt"
+    @kotlin_test """
+    package com.stridelikeaboss.feature.review
+
+    class ReviewScreenTest {
+        @Test
+        fun approvesTheTask() {
+            assertTrue(true)
+        }
+
+        @Test
+        fun `shows the error`() = runTest {
+            assertTrue(true)
+        }
+    }
+    """
+    @strings_test "test/kanban/mobile/strings_test.exs"
+    @exunit_test """
+    defmodule Kanban.Mobile.StringsTest do
+      use ExUnit.Case, async: true
+
+      @locales ~w(de en es)
+
+      for locale <- @locales do
+        test "\#{locale} has every string" do
+          assert unquote(locale)
+        end
+      end
+
+      test "the catalog loads" do
+        assert true
+      end
+    end
+    """
+    @test_skills @screen_skills ++
+                   ~w(android-skills:android-testing stride-development-guidelines
+                      elixir-phoenix-guide:elixir-essentials elixir-phoenix-guide:testing-essentials)
+
+    setup ctx do
+      init_repo(ctx.root)
+      kotlin = Path.join(ctx.root, @review_screen)
+      kotlin |> Path.dirname() |> File.mkdir_p!()
+      File.write!(kotlin, "class ReviewScreen\n")
+      File.touch!(kotlin, unix(ctx, -100))
+
+      write_transcript(
+        ctx,
+        [claim(ctx, -200) | loads(ctx, @test_skills, -150)] ++
+          [dispatch(ctx, "stride-android-reviewer", 0)]
+      )
+
+      %{kotlin: kotlin}
+    end
+
+    test "refuses until the record proves every Kotlin test, naming each missing one and the file",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      reason = denied!(review(ctx))
+
+      assert reason =~
+               ".stride/.break-it-W1.json (it does not exist) has no proven entry for 2 test(s)"
+
+      assert reason =~ "ReviewScreenTest.kt:4 approvesTheTask"
+      assert reason =~ "ReviewScreenTest.kt:9 `shows the error`"
+      assert reason =~ ~s("failed_when_broken": true, "passes_when_restored": true)
+
+      break_it_record(ctx, "W1", [
+        proven("#{@review_test}:5"),
+        "#{@review_test}:9" |> proven() |> Map.put("failed_when_broken", false)
+      ])
+
+      reason = denied!(review(ctx))
+      assert reason =~ "has no proven entry for 1 test(s)"
+      assert reason =~ "ReviewScreenTest.kt:9"
+      refute reason =~ "ReviewScreenTest.kt:4"
+
+      break_it_record(ctx, "W1", [
+        proven("#{@review_test}:5"),
+        %{"test" => "#{@review_test}:10", "not_broken_reason" => "needs the network"}
+      ])
+
+      assert review(ctx) == nil
+    end
+
+    test "asks only for the tests the branch changes in a file main already has", ctx do
+      git!(ctx.root, ["checkout", "--quiet", "main"])
+      commit!(ctx.root, %{@review_test => @kotlin_test}, "Add the tests")
+      git!(ctx.root, ["checkout", "--quiet", "W1"])
+      git!(ctx.root, ["merge", "--quiet", "--ff-only", "main"])
+
+      changed =
+        String.replace(
+          @kotlin_test,
+          "runTest {\n        assertTrue(true)",
+          "runTest {\n        assertTrue(false)"
+        )
+
+      add_test_file(ctx, @review_test, changed)
+
+      reason = denied!(review(ctx))
+      assert reason =~ "for 1 test(s) the branch adds or changes: #{@review_test}:9"
+      refute reason =~ ":4 approvesTheTask"
+    end
+
+    test "counts each value of a for that generates ExUnit tests, with the Android hook set on",
+         ctx do
+      File.rm!(ctx.kotlin)
+      add_test_file(ctx, @strings_test, @exunit_test)
+      assert review(ctx) == nil
+
+      ctx.root
+      |> Path.join(".stride.md")
+      |> File.write!("## after_doing\nbash test/android_checks.sh\n")
+
+      reason = denied!(review(ctx))
+      assert reason =~ ~s|#{@strings_test}:7 "\#{locale} has every string" (3 values, 0 proven)|
+      assert reason =~ ~s|#{@strings_test}:12 "the catalog loads"|
+
+      break_it_record(ctx, "W1", [proven("#{@strings_test}:12"), proven("#{@strings_test}:7")])
+      assert denied!(review(ctx)) =~ "(3 values, 1 proven)"
+
+      break_it_record(
+        ctx,
+        "W1",
+        [proven("#{@strings_test}:12")] ++ for(_ <- 1..3, do: proven("#{@strings_test}:7"))
+      )
+
+      assert review(ctx) == nil
+    end
+
+    test "takes the task from the dispatch when the branch is not named for one", ctx do
+      git!(ctx.root, ["checkout", "--quiet", "-b", "spike"])
+      add_test_file(ctx, @review_test, @kotlin_test)
+
+      out =
+        run(ctx, "pre-agent", "Agent", %{
+          "subagent_type" => "stride:task-reviewer",
+          "description" => "Review W7 round 1",
+          "prompt" => "review"
+        })
+
+      assert denied!(out) =~ ".stride/.break-it-W7.json (it does not exist)"
+    end
+
+    test "stays quiet on a branch without Kotlin, Gradle or mobile ExUnit test changes", ctx do
+      File.rm!(ctx.kotlin)
+      add_test_file(ctx, "test/kanban/tasks_test.exs", @exunit_test)
+
+      ctx.root
+      |> Path.join(".stride.md")
+      |> File.write!("## after_doing\nbash test/android_checks.sh\n")
+
+      assert review(ctx) == nil
     end
   end
 
@@ -1121,6 +1357,31 @@ EOF],
   defp unix(ctx, at), do: ctx.base |> DateTime.add(at, :second) |> DateTime.to_unix()
 
   # ------------------------------------------------------------ files
+
+  # Writes a test file dated before the reviewer's run, so only the break-its are missing.
+  defp add_test_file(ctx, path, content) do
+    full = Path.join(ctx.root, path)
+    full |> Path.dirname() |> File.mkdir_p!()
+    File.write!(full, content)
+    File.touch!(full, unix(ctx, -100))
+  end
+
+  defp break_it_record(ctx, task, entries) do
+    dir = Path.join(ctx.root, ".stride")
+    File.mkdir_p!(dir)
+    dir |> Path.join(".break-it-#{task}.json") |> File.write!(Jason.encode!(entries))
+  end
+
+  defp proven(test) do
+    %{
+      "test" => test,
+      "break" => "returned early at ReviewScreen.kt:3",
+      "command" => "./gradlew :feature:review:testDebugUnitTest",
+      "failing_line" => "expected true",
+      "failed_when_broken" => true,
+      "passes_when_restored" => true
+    }
+  end
 
   defp write_old(path) do
     path |> Path.dirname() |> File.mkdir_p!()

@@ -164,6 +164,16 @@ the exempt `docs/README.md` was refused because a `mix test` of three test
 files was chained after it with `&&` (W2971). Run the tests as a call of
 their own.
 
+A Bash command that edits a mapped file in place gets a warning even when its
+skills are loaded. That covers `sed -i`, `perl -i`, `cat >` and a script that
+writes a path it names as a whole quoted string (`'lib/x.ex'`, not a path
+inside a sentence). The warning names the Edit tool, which edits the file the
+gate can check. A break-it in the tree passes without one when the same
+command puts the file back: it checks with `cmp` or `git diff --exit-code`,
+copies the file back with `cp`, `mv`, `install` or `rsync`, or calls
+`shutil.copy` (W2826). A script in scratch space whose notes mention `lib/`
+paths gets no warning, since those paths are data.
+
 ### The iOS test record and run log
 
 `mobile/ios/build/ios.test.record` (the passing runs of `mix ios.test`) and
@@ -172,11 +182,13 @@ are refused to every `Edit`, `Write` and `Bash` write, whatever skills are
 loaded, and so is removing `mobile/ios/build` with them
 ([iOS CI](ios-ci.md#the-local-gates-record)). Unlike a missing skill, this
 still refuses. Only the user changes or clears them. A script that writes another file but names either path is
-refused too, as above; edit that file with the `Edit` tool (W2817).
+refused too, as above; edit that file with the `Edit` tool (W2817). A path a
+script only mentions is checked against these two files, not their folders, so
+a completion payload whose notes say "outside mobile/" passes (W2826).
 
 ## The review gate
 
-A dispatch of `stride:task-reviewer` is refused until both of these hold:
+A dispatch of `stride:task-reviewer` is refused until each of these holds:
 
 - **The branch's skills were loaded since the last task claim.** The branch is
   `git diff main...HEAD` plus uncommitted and untracked files, without
@@ -195,6 +207,26 @@ A dispatch of `stride:task-reviewer` is refused until both of these hold:
   every changed Kotlin and Gradle file against them, runs
   `mix android.lessons`, and returns one bounded JSON block of findings. A run
   of one app's reviewer never counts for the other app.
+- **On an Android branch, a break-it record proves every test it adds or
+  changes (W2826).** The check runs on a branch that changes Kotlin or Gradle
+  under `mobile/android/`. It also runs when the Android hook set is on
+  (`.stride.md` runs `test/android_checks.sh`) and the branch changes a mobile
+  ExUnit test (`test/kanban/mobile/`, `test/mix/tasks/mobile/`,
+  `test/mix/tasks/android/`, `test/kanban/android_*`). The tests counted are
+  the branch's changed Kotlin `@Test` functions and its changed ExUnit `test`
+  blocks: a test counts when a line in it differs from `main`, and every test
+  in an untracked file counts. A `test` inside a module-level `for` needs one
+  entry for each value the `for` runs over. The record is
+  `.stride/.break-it-<task>.json`. The task id comes from a branch named for
+  the task (`W1234`), or else the first id in the dispatch's description or
+  prompt. The record is a JSON list with one entry per test:
+  `{"test": "<file>:<line>", "break": ..., "command": ...,
+  "failing_line": ..., "failed_when_broken": true,
+  "passes_when_restored": true}`. The line can be any line of the test, and
+  an entry for a test that cannot be broken gives a `not_broken_reason`
+  instead. The refusal names each test without a proven entry, with its file
+  and line, and the record's path. A branch of iOS or Phoenix tests only
+  never gets this check.
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the

@@ -98,11 +98,15 @@ pattern (a public declaration, a loop over cases, a regex guard, a stale
 value) and report every instance in this round, one finding each, never only
 the first: W2966 needed seven rounds because the same rules came back.
 
-When the dispatch names a break-it record, list every test the branch adds or
-changes (Kotlin `@Test` functions, ExUnit `test` blocks, and each test an
-ExUnit module-level `for` generates, once per value) and report each one the
-record does not name as a `stride-android-testing` finding with rule
-`break-it`.
+List every test the branch adds or changes (Kotlin `@Test` functions, ExUnit
+`test` blocks, and each test an ExUnit module-level `for` generates, once per
+value). When the dispatch names a break-it record
+(`.stride/.break-it-<task>.json`), report each listed test without an entry
+proving it (`failed_when_broken` and `passes_when_restored` both true) as a
+`stride-android-testing` finding with rule `break-it`. When the dispatch names
+no record, report one `stride-android-testing` finding with rule `break-it`
+saying the record is missing and naming the listed tests; never skip the
+listing (W2826).
 
 Report only genuine problems, the low ones too: the user asked for every
 finding to be fixed. Do not report style the skills and ktlint do not ask for.

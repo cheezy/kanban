@@ -44,6 +44,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Add a module to `settings.gradle.kts`, the module list in `test/kanban/mobile/android_project_test.exs` and the design together; a feature or the widget depends only on `:core:` modules, and the build fails otherwise.
 - Make a declaration `internal` unless another module uses it, and mark one another module uses `public`: every module here is a Gradle module, and Kotlin's default is public (`android-skills:modularization`, W2966) `lesson:default-public`
 - Match a path in build logic with `invariantSeparatorsPath`, never with `/` in `File.path`: the ktlint exclude missed `build\` on Windows until the review caught it (W2825).
+- Before wiring a code generator or a new Gradle plugin into `build-logic`, run it once in a throwaway Gradle project under `.stride/` on the real input, and read its output and warnings (W2826).
 - Write a resource name in lower case; aapt rejects a `.txt` in `res/font`, so the font licence lives in `src/main/assets/licenses/` (W2825).
 
 **Kotlin and Compose**
@@ -64,20 +65,21 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Run the checks the hook runs from `mobile/android`: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain`. `./gradlew ktlintFormat` fixes most ktlint findings; read what it changed.
 - Run one module's or one class's tests with `./gradlew :app:testDebugUnitTest --tests 'com.stridelikeaboss.app.SmokeTest'`.
 - Record changed screenshots with `./gradlew recordRoborazziDebug` on this Mac and commit the images with the change (`stride-android-testing`).
-- Before completing, run `./gradlew :app:connectedDebugAndroidTest` on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, one at a time; no hook runs them (`stride-android-testing`). Only `app` has `src/androidTest`; the root task builds a test APK for every module, and one stalled for 13 minutes in W2966.
+- Run `./gradlew :app:connectedDebugAndroidTest` on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, one at a time, whenever a `src/main` file or a dependency changes in `:app` or any `core:*` module; skip it only for tests, docs or debug-only fixtures, and say which in the completion notes (`stride-android-testing`, W2826). Only `app` has `src/androidTest`; the root task builds a test APK for every module, and one stalled for 13 minutes in W2966.
 - When a backgrounded Gradle run's log stops growing for three minutes, run `./gradlew --stop` and start it again (W2966).
-- When `kspDebugKotlin` fails with "Number of loaded files in snapshots differs", run that module's `clean` (`./gradlew :app:clean`); a plain rerun fails the same way (W2826).
+- When `kspDebugKotlin` fails with "Number of loaded files in snapshots differs", `test/android_checks.sh` cleans each failing module and reruns the checks once; by hand, run that module's `clean` (`./gradlew :app:clean`), since a plain rerun fails the same way (W2826).
+- Watch a long background batch with Monitor on its end only (an until-loop on its final line or a done marker), never `tail -f` piped to `grep` on per-item lines, which wakes you for every item (W2826).
 - Run `./gradlew ktlintFormat` after each batch of new Kotlin files, before `ktlintCheck` or a test run: the style here refuses trailing commas and wants one argument per line once a call wraps (W2966).
 - Run anything over two minutes in the background and never under a `timeout`: a killed Gradle run has to be run again from the start.
 - After changing `mobile/shared/`, run `MIX_ENV=test mix mobile.strings`, `mobile.tokens` and `mobile.api`, then `test/kanban/mobile/` and `test/mix/tasks/mobile/`.
 - When an Android CI run fails, dispatch the `stride-android-ci-triage` agent with the run id; do not read the logs in the main context.
-- Edit a mapped file with the Edit tool; use a `python3 -I` script only for a break-it or a bulk change the Edit tool cannot make, and never `ruby -e` (W2813, W2966).
+- Edit a mapped file with the Edit tool; use a `python3 -I` script only for a break-it or a bulk change the Edit tool cannot make, and never `ruby -e`. The skill gate warns on a script, `sed -i` or `cat >` that writes a mapped file and does not restore it in the same command with `cmp`, `git diff --exit-code` or a copy back (W2813, W2966, W2826).
 
 **Hooks**
 - Switch hooks with `./android_dev.sh` and back with `./stride_dev.sh`; never commit or "fix" the modified `.stride.md`.
 - `after_doing` runs `test/android_checks.sh`: `mix android.lessons`, then the Gradle checks, then the Phoenix tests that read `mobile/`. A Gradle step that passes in your shell can fail in the hook's: the hook runs a non-login shell, which did not export `ANDROID_HOME` until the script learned to fall back to `~/Library/Android/sdk` (W2825). When you change the script, run it as the hook does: `env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin bash test/android_checks.sh`.
 - Expect the Gradle step to take about 40 seconds cold and a second warm; the whole hook took 243 seconds when the change left `mobile/` and the full Phoenix suite ran (W2825, `docs/hook-time-budget.md`).
-- Keep the task inside `mobile/`, `android.yml`, the Android skills and the mobile string files, so the Phoenix half stays on its fast path.
+- Keep the task inside `mobile/`, `android.yml`, the Android skills and the mobile string files, so the Phoenix half stays on its fast path. A task that adds or changes a generator in `lib/kanban/mobile/` leaves `mobile/`: plan the full Phoenix suite in `after_doing` (about 6.5 minutes in W2826) and report the size change at planning.
 - Push before completing only with the user's word: W2825 pushed its branch early, with permission, so android.yml could run on it.
 - Keep scratch copies and notes in the session scratchpad: `after_doing` commits with `git add -A`.
 - Write Elixir that passes credo the first time (pipes, ABC size under 20), and run `MIX_ENV=test mix credo --strict` on every new or changed test file before the first review (W2971).
@@ -93,7 +95,8 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 **Review**
 - Dispatch the `stride-android-reviewer` agent after the last Kotlin or Gradle change and before `stride:task-reviewer`, fix every finding (the low ones too), and dispatch it again after the fixes; the skill gate refuses the task-reviewer dispatch on a Kotlin or Gradle branch until it has run after the last such change.
 - Dispatch the last reviewer round with the Agent tool, never by resuming an earlier run through SendMessage: the gate counts only a dispatch that starts after the last change (W2970).
-- Record a break-it for every test the task adds or changes, the instrumented ones and the ExUnit guard tests included, before the first review; W2825's review marked two tests without one (`stride-android-testing`).
+- Write the break-it record `.stride/.break-it-<task>.json` for every test the task adds or changes before the first review, and name it in both reviewer dispatches; the skill gate refuses the task review until each test has a proven entry (`stride-android-testing`, W2825, W2826).
+- Write the `references/skill-review.md` lines once, after the last `stride-android-reviewer` round, merging each with any existing line it repeats; lines written between rounds are reviewed again each round (W2826).
 - Before the first review, quote each acceptance criterion and each "say so in <file>" in the task's description, and write beside each the file and line that meets it; one with no line is not done (W2966 missed a sentence its description asked for in `docs/api/oauth.md`).
 - Check every task id a comment credits with `git log -S`: W2825 credited android.yml's AGP check to W2780, a docs task, when W2775 added it.
 - When a value changes, change every file that states it: README still said API 35 after W2825 moved the emulator to 37 (`references/review-rules.md`).
@@ -151,7 +154,7 @@ use the changed ones on it. It is a self-improvement loop, not a log.
 
 - When an Android task teaches something the android-skills and CLAUDE.md files lack, add it in the same task as one line here (with the task id, and `lesson:<id>` when `mix android.lessons` enforces it), or in the topic skill it belongs to; put the detail a line cannot hold in the matching reference file, as what to do. Rules the app must follow go in `mobile/android/CLAUDE.md`.
 - When the lesson is a line of Kotlin or Gradle a pattern can catch, add a rule to `lib/mix/android/lessons.ex`, with a breaking and a keeping line in `test/mix/tasks/android/lessons_test.exs`.
-- When the reviewer agent finds something, add it to `references/skill-review.md` in the same task.
+- When the reviewer agent finds something, add it to `references/skill-review.md` in the same task, after its last round (Review above).
 - Correct or delete a line that turned out wrong.
 - The project skill gate (`docs/claude-skill-gate.md`) warns on an edit made before the skills in the Skill map are loaded, and refuses the task review until they are; load the skills it names and never turn it off, since only the user does.
 - Edit a mapped file with the Edit or Write tool. A `python3` or heredoc script that writes counts every path it mentions as a target (W2971), unless each file it writes is a literal path under `.stride/`, `/tmp` or the scratchpad: build a completion payload there (W2966).

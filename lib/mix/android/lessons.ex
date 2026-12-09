@@ -20,10 +20,16 @@ defmodule Mix.Android.Lessons do
 
   @android "mobile/android/"
 
+  # A module's main code: src/main and the variant source sets beside it
+  # (src/debug, src/release), which ship in that variant's build. The test
+  # source sets (src/test, src/androidTest, src/testFixtures and their
+  # variants) are not main code.
+  @main_source_set "/src/(?!test|androidTest)[^/]+/"
+
   # Main code that draws: the app module, the feature modules and the widget.
-  @ui_modules ~r{^(app|widget|feature/[^/]+)/src/main/}
-  @design_system ~r{^core/designsystem/src/main/}
-  @core ~r{^core/[^/]+/src/main/}
+  @ui_modules ~r{^(app|widget|feature/[^/]+)#{@main_source_set}}
+  @design_system ~r{^core/designsystem#{@main_source_set}}
+  @core ~r{^core/[^/]+#{@main_source_set}}
   @tests ~r{/src/(test|androidTest)/}
   @test_fixtures ~r{/src/testFixtures/}
   @build_logic ~r{^build-logic/}
@@ -48,7 +54,8 @@ defmodule Mix.Android.Lessons do
 
   @doc """
   The lessons. A rule's `scopes` name the code it applies to: `:ui` is the main
-  code of `app`, the feature modules and `widget`; `:design_system` is
+  code of `app`, the feature modules and `widget` (`src/main` and the variant
+  source sets such as `src/debug`); `:design_system` is
   `core:designsystem`'s; `:core` is the other core modules'; `:test` is the
   JVM and emulator tests; `:test_fixtures` is the shared test fixtures;
   `:build_logic` is the convention plugins' Kotlin; and `:gradle` is every

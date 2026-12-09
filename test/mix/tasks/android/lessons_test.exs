@@ -17,6 +17,7 @@ defmodule Mix.Tasks.Android.LessonsTest do
   @test "mobile/android/app/src/test/kotlin/com/stridelikeaboss/app/SmokeTest.kt"
   @device_test "mobile/android/app/src/androidTest/kotlin/com/stridelikeaboss/app/LaunchTest.kt"
   @fixtures "mobile/android/core/designsystem/src/testFixtures/kotlin/StrideRoborazzi.kt"
+  @debug "mobile/android/core/network/src/debug/kotlin/com/stridelikeaboss/core/network/SharedFixtures.kt"
   @logic "mobile/android/build-logic/convention/src/main/kotlin/HiltConventionPlugin.kt"
   @gradle "mobile/android/feature/review/build.gradle.kts"
   @settings "mobile/android/settings.gradle.kts"
@@ -91,7 +92,9 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {"default-public", @core, ~S|sealed interface CallbackResult {|},
     {"default-public", @core, ~S|fun interface Clock {|},
     {"default-public", @core, ~S|val Context.dataStore by preferencesDataStore("auth")|},
-    {"default-public", @core, ~S|typealias Headers = Map<String, String>|}
+    {"default-public", @core, ~S|typealias Headers = Map<String, String>|},
+    {"default-public", @debug, ~S|object SharedFixtures {|},
+    {"logging", @debug, ~S|Log.d("Fixtures", body)|}
   ]
 
   for {{id, path, line}, index} <- Enum.with_index(@broken) do
@@ -151,7 +154,8 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {@core, ~S|@file:JvmName("Api")|},
     {@core, ~S|class ApiClient { // lesson-ok: the app module injects it|},
     {@core, ~S|value = 3|},
-    {@core, ~S|funnel(value)|}
+    {@core, ~S|funnel(value)|},
+    {@debug, ~S|internal object SharedFixtures {|}
   ]
 
   for {{path, line}, index} <- Enum.with_index(@kept) do
@@ -200,6 +204,18 @@ defmodule Mix.Tasks.Android.LessonsTest do
       assert Lessons.path_scopes(@settings) == [:gradle]
       logic_build = "mobile/android/build-logic/convention/build.gradle.kts"
       assert Lessons.path_scopes(logic_build) == [:gradle]
+    end
+
+    test "a variant source set is its module's main code, and a test variant is not" do
+      assert Lessons.path_scopes(@debug) == [:core]
+      assert Lessons.path_scopes("mobile/android/app/src/release/kotlin/Flags.kt") == [:ui]
+      assert Lessons.path_scopes("mobile/android/feature/review/src/debug/kotlin/X.kt") == [:ui]
+
+      assert Lessons.path_scopes("mobile/android/core/designsystem/src/debug/kotlin/X.kt") ==
+               [:design_system]
+
+      assert Lessons.path_scopes("mobile/android/app/src/testDebug/kotlin/XTest.kt") == []
+      assert Lessons.path_scopes("mobile/android/app/src/androidTestDebug/kotlin/X.kt") == []
     end
   end
 

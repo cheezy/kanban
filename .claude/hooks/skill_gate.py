@@ -502,10 +502,15 @@ PROTECTED_REASON = (
 )
 
 
-def protected(rel):
-    """Whether the path is one of PROTECTED or a folder holding one."""
+def protected(rel, exact=False):
+    """Whether the path is one of PROTECTED or, unless exact, a folder holding one.
+
+    A path a script's text merely mentions is checked exactly: a payload whose
+    note says "outside mobile/" names no protected file (W2826)."""
     if not rel:
         return False
+    if exact:
+        return rel in PROTECTED
     folder = rel.rstrip("/") + "/"
     return any(p == rel or p.startswith(folder) for p in PROTECTED)
 
@@ -569,11 +574,13 @@ def segments(command):
 
 
 def segment_targets(tokens):
-    """Files one simple command writes, as far as its words show."""
+    """(files one simple command writes, as far as its words show; whether it
+    runs a script; the files among them it edits in place: `sed -i`,
+    `perl -i` and `cat >`)."""
     while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
         tokens = tokens[1:]
     if not tokens:
-        return [], False
+        return [], False, []
     targets = []
     words = []
     i = 0
@@ -594,17 +601,33 @@ def segment_targets(tokens):
         words.append(t)
         i += 1
     if not words:
-        return targets, False
+        return targets, False, []
     cmd = os.path.basename(words[0])
     args = [w for w in words[1:] if not w.startswith("-")]
     flags = [w for w in words[1:] if w.startswith("-")]
+    edits = list(targets) if cmd == "cat" else []
     if cmd == "tee":
         targets += args
     elif cmd in ("sed", "perl") and any(f.startswith("-i") or f == "--in-place" or re.fullmatch(r"-[a-z]*i[a-z.]*", f) for f in flags):
         targets += args
+        edits += args
     elif cmd in WRITERS and args:
         targets += args if cmd in ("touch", "rm", "truncate") else [args[-1]] + [os.path.join(args[-1], os.path.basename(a)) for a in args[:-1]]
-    return targets, cmd in SCRIPTS
+    return targets, cmd in SCRIPTS, edits
+
+
+PATH_LITERAL = re.compile(r"""(['"])([\w./@+-]+)\1""")
+COPIERS = {"cp", "mv", "install", "rsync"}
+# A command that checks or puts back what it edited: a break-it in the tree.
+RESTORE_CHECK = re.compile(r"\bcmp\b|\bgit\s+diff\b[^\n;&|]*--exit-code|\bshutil\.(?:copy|copyfile|copy2|move)\(")
+
+
+def copy_destinations(tokens):
+    """The files a cp, mv, install or rsync segment writes, else []."""
+    words = [t for t in tokens if not t.startswith("-")]
+    if len(words) < 3 or os.path.basename(words[0]) not in COPIERS:
+        return []
+    return [words[-1]] + [os.path.join(words[-1], os.path.basename(a)) for a in words[1:-1]]
 
 
 def after_cd(cwd, tokens):
@@ -653,14 +676,16 @@ def scratch_only(root, dirs, writes, command, script):
 
 
 def bash_targets(command, cwd, root=None):
-    """(paths written, paths a script may write), each joined to the directory
-    the command is in when it reaches it: a plain `cd` moves the later ones.
-    A command whose every write lands in scratch space may write nothing else."""
+    """(paths written, paths a script may write, paths edited in place by a
+    script, `sed -i`, `perl -i` or `cat >`, paths a copy writes), each joined
+    to the directory the command is in when it reaches it: a plain `cd` moves
+    the later ones. A command whose every write lands in scratch space may
+    write nothing else."""
     try:
         segs = segments(strip_heredocs(command))
     except ValueError:
         segs = None
-    writes, script, dirs = [], False, [cwd]
+    writes, edits, copies, script, dirs = [], [], [], False, [cwd]
     if segs is not None:
         for tokens in segs:
             moved = after_cd(dirs[-1], tokens)
@@ -669,8 +694,10 @@ def bash_targets(command, cwd, root=None):
                 continue
             if tokens and os.path.basename(tokens[0]) in PASS_COMMANDS and not any(t in (">", ">>", ">|") for t in tokens):
                 continue
-            found, is_script = segment_targets(tokens)
+            found, is_script, edited = segment_targets(tokens)
             writes += [(dirs[-1], t) for t in found]
+            edits += [os.path.join(dirs[-1], t) for t in edited]
+            copies += [os.path.join(dirs[-1], t) for t in copy_destinations(tokens)]
             script = script or is_script
     else:
         script = True
@@ -680,7 +707,36 @@ def bash_targets(command, cwd, root=None):
     if (script or "<<" in command) and WRITE_MARKS.search(command):
         if segs is None or not scratch_only(root, dirs, writes, command, script):
             maybe = [os.path.join(d, p) for p in PATHISH.findall(command) for d in dict.fromkeys(dirs)]
-    return targets, maybe
+    # A script edits a path it names as a whole string ('lib/x.ex'); a path in
+    # prose, such as a completion payload's notes, is data (W2826).
+    named = [m.group(2) for m in PATH_LITERAL.finditer(command) if PATHISH.fullmatch(m.group(2))] if maybe else []
+    edits += [os.path.join(d, p) for p in named for d in dict.fromkeys(dirs)]
+    return targets, maybe, edits, copies
+
+
+def unrestored_edits(root, cwd, cfg, command, edits, copies):
+    """The mapped files a command edits in place and does not put back in the
+    same command (a copy back, or a check with cmp or git diff --exit-code)."""
+    if RESTORE_CHECK.search(command):
+        return []
+    copied = {rel_path(root, p, cwd) for p in copies}
+    out = []
+    for path in edits:
+        rel = rel_path(root, path, cwd)
+        if rel is None or rel in out or rel in copied:
+            continue
+        if required_skills(cfg, rel, read_text(os.path.join(root, rel))):
+            out.append(rel)
+    return out
+
+
+def edit_tool_note(rels):
+    return (
+        "Skill gate: this command edits " + ", ".join(rels) + " with a script, sed -i or cat >, and does not put "
+        "them back in the same command. Edit a mapped file with the Edit or Write tool. A break-it in the tree "
+        "restores the file in the same command and checks it with cmp or git diff --exit-code. "
+        f"{DOC} explains the gate."
+    )
 
 
 def pre_bash(root, data):
@@ -691,13 +747,12 @@ def pre_bash(root, data):
         if problem:
             return deny(problem)
     if re.search(r"ios\.test\.|build", command):
-        written, maybe = bash_targets(command, cwd, root)
-        if any(protected(rel_path(root, p, cwd)) for p in written + maybe):
+        written, maybe, _, _ = bash_targets(command, cwd, root)
+        if any(protected(rel_path(root, p, cwd)) for p in written) or any(protected(rel_path(root, p, cwd), exact=True) for p in maybe):
             return deny(PROTECTED_REASON + " (Bash write)")
     if not re.search(r"mobile/ios|mobile/android|lib/|test/|config/|priv/|assets/|\.exs?\b|\.heex\b|\.swift\b|\.xcstrings\b|\.kts?\b|mix\.exs", command):
         return None
-    cwd = data.get("cwd") or root
-    written, maybe = bash_targets(command, cwd, root)
+    written, maybe, edits, copies = bash_targets(command, cwd, root)
     cfg = load_map(root)
     targets = []
     for path in written + maybe:
@@ -710,6 +765,11 @@ def pre_bash(root, data):
     if not targets:
         return None
     reason, note = missing_for(root, data, cfg, targets)
+    unrestored = unrestored_edits(root, cwd, cfg, command, edits, copies)
+    if unrestored:
+        edit_note = edit_tool_note(unrestored)
+        reason = reason + " (Bash write) " + edit_note if reason else edit_note
+        return warn("pre-bash", reason, note)
     if reason:
         return warn("pre-bash", reason + " (Bash write)", note)
     return context("pre-bash", note) if note else None
@@ -777,6 +837,9 @@ def pre_agent(root, data):
         problem = reviewer_missing(root, files, transcripts, folder, endings, language, reviewer)
         if problem:
             problems.append(problem)
+    problem = break_its_missing(root, files, tool_input)
+    if problem:
+        problems.append(problem)
     if not problems:
         return None
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
@@ -796,6 +859,259 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
         f"the branch changes {language} files and no {reviewer} run started after the last {language} change "
         f"(dispatch the {reviewer} agent, fix what it finds, then dispatch the task reviewer)"
     )
+
+
+# ---------------------------------------------------------------- the break-it record
+#
+# On an Android branch (Kotlin or Gradle under mobile/android/, or, with the
+# Android hook set on, a mobile ExUnit test) the task review waits until
+# .stride/.break-it-<task>.json proves every test the branch adds or changes:
+# each Kotlin @Test function, each ExUnit test, and each value of a `for` that
+# generates tests (W2826: the task reviewer asked for the record two tasks in a row).
+
+
+KOTLIN_TEST = re.compile(r"mobile/android/.+/src/(?:test|androidTest)[^/]*/.+\.kt\Z")
+EXUNIT_TEST = re.compile(r"test/.+_test\.exs\Z")
+MOBILE_EXUNIT = re.compile(r"test/(?:kanban/mobile/|mix/tasks/(?:mobile|android)/|kanban/android_)")
+TASK_ID = re.compile(r"\b([WDG]\d+)\b")
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
+KOTLIN_TEST_START = re.compile(r"^\s*@Test\b(?!\w)")
+KOTLIN_FUN = re.compile(r"\bfun\s+(`[^`]+`|\w+)\s*\(")
+EXUNIT_TEST_START = re.compile(r"^(\s*)test[\s(]+([\"~][^\n]*?)(?:,\s*\w+)?\s*(?:do)?\s*$")
+EXUNIT_FOR = re.compile(r"^(\s*)for\b(.*?)\bdo\s*$")
+BREAK_IT_SHAPE = (
+    '{"test": "<file>:<line>", "break": "<file>:<line> and the exact change", "command": "...", '
+    '"failing_line": "...", "failed_when_broken": true, "passes_when_restored": true}'
+)
+BREAK_IT_LIST_LIMIT = 40
+
+
+def break_its_missing(root, files, tool_input):
+    """Why the review must wait for the break-it record, or None."""
+    android = any(f.startswith("mobile/android/") and f.endswith((".kt", ".kts")) for f in files)
+    if not android and not (any(MOBILE_EXUNIT.match(f) for f in files) and android_hook_set(root)):
+        return None
+    tests = []
+    for rel in files:
+        if (KOTLIN_TEST.match(rel) or EXUNIT_TEST.match(rel)) and os.path.isfile(os.path.join(root, rel)):
+            tests += changed_tests(root, rel)
+    if not tests:
+        return None
+    task = task_id(root, tool_input)
+    record = f".stride/.break-it-{task or '<task>'}.json"
+    entries, trouble = read_break_its(root, record) if task else ([], "neither the branch nor the dispatch names the task")
+    short = []
+    for rel, line, end, name, needed in tests:
+        proven = sum(1 for e in entries if proven_entry(e) and entry_hits(e, rel, line, end))
+        if proven < needed:
+            values = f" ({needed} values, {proven} proven)" if needed > 1 else ""
+            short.append(f"{rel}:{line} {name}{values}")
+    if not short:
+        return None
+    listed = "; ".join(short[:BREAK_IT_LIST_LIMIT]) + (f"; and {len(short) - BREAK_IT_LIST_LIMIT} more" if len(short) > BREAK_IT_LIST_LIMIT else "")
+    why = f" ({trouble})" if trouble else ""
+    return (
+        f"the break-it record {record}{why} has no proven entry for {len(short)} test(s) the branch adds or changes: {listed}. "
+        f"Break each in the product code, run it, restore it byte for byte, and write one entry per test, and per value of "
+        f"a for that generates tests, to {record} as a JSON list of {BREAK_IT_SHAPE} (a test that cannot be broken "
+        f"without a side effect outside the repository gets a not_broken_reason instead); give the same file to "
+        f"stride-android-reviewer and the task reviewer (stride-android-testing, Break-its)"
+    )
+
+
+def android_hook_set(root):
+    return "android_checks.sh" in read_text(os.path.join(root, ".stride.md"))
+
+
+def task_id(root, tool_input):
+    """The task the review is for: the branch when it is named for one, else the first id in the dispatch."""
+    branch = (git(root, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
+    if re.fullmatch(r"[WDG]\d+", branch):
+        return branch
+    m = TASK_ID.search(" ".join(str(tool_input.get(k) or "") for k in ("description", "prompt")))
+    return m.group(1) if m else None
+
+
+def read_break_its(root, record):
+    """(the record's entries, what is wrong with the file or None)."""
+    path = os.path.join(root, record)
+    if not os.path.isfile(path):
+        return [], "it does not exist"
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return [], "it is not valid JSON"
+    if isinstance(data, dict):
+        data = data.get("break_it", data.get("entries"))
+    if not isinstance(data, list):
+        return [], "it is not a JSON list of entries"
+    return [e for e in data if isinstance(e, dict)], None
+
+
+def proven_entry(entry):
+    if isinstance(entry.get("not_broken_reason"), str) and entry["not_broken_reason"].strip():
+        return True
+    return bool(str(entry.get("break") or "").strip()) and entry.get("failed_when_broken") is True and entry.get("passes_when_restored") is True
+
+
+def entry_hits(entry, rel, start, end):
+    """Whether the entry's "test" names a line of this test."""
+    m = re.fullmatch(r"\s*(?:\./)?(.+?):(\d+)\s*", str(entry.get("test") or ""))
+    return bool(m) and m.group(1) == rel and start <= int(m.group(2)) <= end
+
+
+def changed_lines(root, rel):
+    """The lines of the file that differ from main (every line of a new file), or None for all."""
+    if not git(root, "ls-files", "--error-unmatch", "--", rel):
+        return None
+    base = (git(root, "merge-base", "main", "HEAD") or "").strip()
+    diff = git(root, "diff", "-U0", "--no-color", base, "--", rel) if base else None
+    if diff is None:
+        return None
+    lines = set()
+    for m in HUNK.finditer(diff):
+        start, count = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+        lines.update(range(start, start + count) if count else [max(start, 1)])
+    return lines
+
+
+def changed_tests(root, rel):
+    """[(file, first line, last line, name, entries needed)] for the tests the branch adds or changes."""
+    text = read_text(os.path.join(root, rel))
+    lines = text.split("\n")
+    tests = kotlin_tests(lines) if rel.endswith(".kt") else exunit_tests(lines, text)
+    touched = changed_lines(root, rel)
+    return [(rel, s, e, n, k) for s, e, n, k in tests if touched is None or any(s <= l <= e for l in touched)]
+
+
+def indent(line):
+    return len(line) - len(line.lstrip())
+
+
+def block_end(lines, head, closer):
+    """The last line (from 1) of the block whose head is lines[head]: its closer at
+    the head's indentation, or the line before the next one indented no deeper."""
+    depth = indent(lines[head])
+    for i in range(head + 1, len(lines)):
+        line = lines[i]
+        if not line.strip() or indent(line) > depth:
+            continue
+        return i + 1 if line.strip().startswith(closer) else i
+    return len(lines)
+
+
+def kotlin_tests(lines):
+    tests = []
+    for i, line in enumerate(lines):
+        if not KOTLIN_TEST_START.match(line):
+            continue
+        fun = next((j for j in range(i, min(i + 6, len(lines))) if KOTLIN_FUN.search(lines[j])), None)
+        if fun is None:
+            continue
+        name = KOTLIN_FUN.search(lines[fun]).group(1)
+        tests.append((i + 1, block_end(lines, fun, "}"), name, 1))
+    return tests
+
+
+def exunit_tests(lines, text):
+    fors = []
+    for i, line in enumerate(lines):
+        m = EXUNIT_FOR.match(line)
+        if m and "<-" in m.group(2):
+            fors.append((i + 1, block_end(lines, i, "end"), for_values(m.group(2), text)))
+    tests = []
+    for i, line in enumerate(lines):
+        m = EXUNIT_TEST_START.match(line)
+        if not m:
+            continue
+        start, end = i + 1, block_end(lines, i, "end")
+        needed = 1
+        for f_start, f_end, values in fors:
+            if f_start < start and end <= f_end:
+                needed *= values or 1
+        tests.append((start, end, m.group(2)[:70], needed))
+    return tests
+
+
+def split_top(text, sep=","):
+    """The parts of text split on sep outside brackets and strings."""
+    parts, depth, quote, current = [], 0, None, ""
+    for ch in text:
+        if quote:
+            quote = None if ch == quote else quote
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == sep and depth == 0:
+            parts.append(current)
+            current = ""
+            continue
+        current += ch
+    parts.append(current)
+    return [p.strip() for p in parts if p.strip()]
+
+
+def for_values(head, text):
+    """How many times a `for` head runs its body, or None when the gate cannot tell
+    (a filter, or a source that is not a literal list, sigil, range or module attribute)."""
+    total = 1
+    for part in split_top(head):
+        if "<-" not in part:
+            return None
+        count = count_values(part.split("<-", 1)[1].strip(), text, 0)
+        if count is None:
+            return None
+        total *= count
+    return total
+
+
+def count_values(source, text, depth):
+    source = source.strip()
+    m = re.fullmatch(r"Enum\.with_index\((.*)\)", source, re.S)
+    if m:
+        return count_values(m.group(1), text, depth)
+    m = re.fullmatch(r"~w(?:\((.*?)\)|\[(.*?)\]|\{(.*?)\}|\|(.*?)\|)[a-z]*", source, re.S)
+    if m:
+        return len(next(g for g in m.groups() if g is not None).split())
+    m = re.fullmatch(r"(-?\d+)\.\.(-?\d+)", source)
+    if m:
+        return abs(int(m.group(2)) - int(m.group(1))) + 1
+    if source.startswith("[") and source.endswith("]"):
+        return len(split_top(source[1:-1]))
+    m = re.fullmatch(r"@(\w+)", source)
+    if m and depth < 3:
+        definition = attribute_source(text, m.group(1))
+        return count_values(definition, text, depth + 1) if definition else None
+    return None
+
+
+SIGIL_CLOSERS = {"(": ")", "[": "]", "{": "}", "|": "|"}
+
+
+def attribute_source(text, name):
+    """The text of a module attribute's value: a list through its closing
+    bracket, a ~w sigil through its closer, else the rest of its line."""
+    text = "\n".join(l for l in text.split("\n") if not l.lstrip().startswith("#"))
+    m = re.search(r"^\s*@" + re.escape(name) + r"\s+(.*)$", text, re.M)
+    if not m:
+        return None
+    rest = text[m.start(1):]
+    sigil = re.match(r"~w([(\[{|])", rest)
+    if sigil:
+        close = rest.find(SIGIL_CLOSERS[sigil.group(1)], 3)
+        return rest[: close + 1] if close > 0 else None
+    if not rest.startswith("["):
+        return m.group(1)
+    depth = 0
+    for i, ch in enumerate(rest):
+        depth += 1 if ch == "[" else -1 if ch == "]" else 0
+        if depth == 0:
+            return rest[: i + 1]
+    return None
 
 
 # ---------------------------------------------------------------- the improvement gate

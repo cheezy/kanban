@@ -38,16 +38,16 @@ commands in full. `android-skills:android-testing` has the general patterns.
 **Emulators**
 - Use `Pixel_7_API_37` (phone) and `Pixel_Tablet_API_37` (tablet); the API 35 images are from before W2825. The SDK names the image `android-37.0`; a bare `37` names no package (W2825).
 - Start an emulator in the background, wait for `sys.boot_completed`, and leave it running between runs; run one device at a time when reading a failure (`stride-android/references/commands.md`).
-- Before completing a task that changes app code, run `./gradlew :app:connectedDebugAndroidTest` on both emulators; no hook runs them, and CI runs only the phone.
+- Run `./gradlew :app:connectedDebugAndroidTest` on both emulators whenever a `src/main` file or a dependency changes in `:app` or a module it links (every `core:*` module); skip it only for a change to tests, docs or debug-only fixtures, and say in the completion notes which applies. No hook runs them, and CI runs only the phone (W2826).
 - While you iterate, run the instrumented tests on the phone and leave it running; run both emulators once, after the last reviewer round's fixes, not after every round (W2966 booted emulators five times).
 - Put the emulator back as you found it: English, light theme, font scale 1.0, animations on.
 
 **Break-its**
-- Record a break-it for every test the task adds or changes, instrumented and ExUnit tests included, before the first review: W2825's review marked `LaunchTest.kt` and `repository_layout_test.exs` without one.
-- Count each test an ExUnit module-level `for` generates as its own test, and break each value it checks; list the branch's tests against the break-it record before the first review, as W2966's task review found seven without one.
+- Record a break-it for every test the task adds or changes, instrumented and ExUnit tests included, before the first review; the skill gate refuses the task review until each has a proven entry (W2825, W2826).
+- Count each test an ExUnit module-level `for` generates as its own test, and break each value it checks (W2966).
 - Break the product code, never the test or a test helper; a break that fails the build proves nothing, so break a value, a branch or a string the test reads.
 - Break in a scratch copy, or in the tree with a byte-for-byte restore checked by `git diff --exit-code` on the file; never leave a break behind for `after_doing`'s `git add -A`.
-- Record for each break: the file and exact change, the command, the failing test's name and the key failure line, and the restore. Write every failing test's name out in full.
+- Record one entry per test in the task reviewer's shape (test `file:line`, the break as file and exact change, the command, the failing line, `failed_when_broken`, `passes_when_restored`), keyed by test, not by break; write it to `.stride/.break-it-<task>.json` and give the same file to both reviewers (W2826).
 - Break a screenshot test by changing a colour, padding or string the screen draws and run `verifyRoborazziDebug`; it must fail with a diff image under `build/outputs/roborazzi/`.
 - Break an instrumented test on an emulator (W2825 broke `MainActivity` to fail `LaunchTest`).
 
@@ -58,7 +58,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 
 ## References
 
-- [references/testing.md](references/testing.md): the test kinds with examples, the emulator commands, the break-it script shape, and what CI runs; read before writing a new kind of test or a break-it.
+- [references/testing.md](references/testing.md): the test kinds with examples, the emulator commands, the break-it record's shape, and what CI runs; read before writing a new kind of test or a break-it.
 
 ## Keep this skill current
 

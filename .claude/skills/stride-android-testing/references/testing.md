@@ -81,19 +81,32 @@ shows the crash; save it to the scratchpad rather than reading it all here.
 
 ## A break-it record
 
-```text
-Break 3 of 5: LaunchTest.theAppLaunchesAndShowsThePlaceholder
-  File: mobile/android/app/src/main/kotlin/com/stridelikeaboss/app/MainActivity.kt
-  Change: PlaceholderScreen() -> Box {}   (checked: occurs once)
-  Command: ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
-  Failed: com.stridelikeaboss.app.LaunchTest > theAppLaunchesAndShowsThePlaceholder
-          AssertionError: Failed: assertExists. Reason: Expected exactly '1' node but could not find any node
-  Restored: git diff --exit-code mobile/android/app/src/main/kotlin/com/stridelikeaboss/app/MainActivity.kt
+`.stride/.break-it-<task>.json`, one entry per test, in the task reviewer's
+shape:
+
+```json
+[
+  {
+    "test": "mobile/android/app/src/androidTest/kotlin/com/stridelikeaboss/app/LaunchTest.kt:21",
+    "break": "mobile/android/app/src/main/kotlin/com/stridelikeaboss/app/MainActivity.kt: PlaceholderScreen() -> Box {} (occurs once)",
+    "command": "ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest",
+    "failing_line": "LaunchTest > theAppLaunchesAndShowsThePlaceholder: AssertionError: Failed: assertExists. Reason: Expected exactly '1' node but could not find any node",
+    "failed_when_broken": true,
+    "passes_when_restored": true
+  }
+]
 ```
 
-Write the list before the first review, one break per test, baseline run
-first and the restored run last. A break that also fails a sibling test says
-so and names it.
+Key it by test, not by break: one break that fails three tests is three
+entries, each with its own `test` and failing line. A test an ExUnit
+module-level `for` generates gets one entry per value, all pointing at the
+`test` line. Restore each break byte for byte and check it with
+`git diff --exit-code <file>` before writing `passes_when_restored`. A test
+that cannot be broken gets `"not_broken_reason"` and nulls for the two
+booleans. Write the record before the first review and give the same path to
+`stride-android-reviewer` and the task reviewer; the skill gate refuses the
+task review until every changed test has a proven entry
+(`docs/claude-skill-gate.md`).
 
 ## CI
 

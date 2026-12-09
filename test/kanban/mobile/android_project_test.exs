@@ -1,7 +1,8 @@
 defmodule Kanban.Mobile.AndroidProjectTest do
   @moduledoc """
   The shape of the Android Gradle project (W2825): its 13 modules, the
-  core-only rule for features, exact version pins, the SDK levels, the
+  core-only rule for features, the core anchors' wording once a module has
+  real types (W2826), exact version pins, the SDK levels, the
   permissions and the HTTPS-only network security config. Gradle enforces some
   of these at build time; this test catches a change without running Gradle,
   in the hook's Elixir half and in the Elixir CI workflow.
@@ -119,6 +120,21 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     test "project_dependencies/1 finds a non-core dependency" do
       build = ~s|dependencies {\n    implementation(project(":feature:now"))\n}|
       assert project_dependencies(build) == [":feature:now"]
+    end
+
+    test "a core module's anchor stops calling itself a placeholder once real types arrive" do
+      assert stale_anchors(core_main_sources()) == []
+    end
+
+    test "stale_anchors/1 finds an anchor still waiting beside real types, and only that" do
+      waiting = "/** Anchors the core:data module until its first real types arrive. */"
+      anchor = "core/data/src/main/kotlin/com/stridelikeaboss/core/data/CoreData.kt"
+      real = "core/data/src/main/kotlin/com/stridelikeaboss/core/data/TaskCache.kt"
+
+      assert stale_anchors(%{"data" => %{anchor => waiting}}) == []
+      assert stale_anchors(%{"data" => %{anchor => waiting, real => ""}}) == [anchor]
+      assert stale_anchors(%{"data" => %{anchor => "/** Names the module. */", real => ""}}) == []
+      assert stale_anchors(%{"designsystem" => %{real => ""}}) == []
     end
   end
 
@@ -320,6 +336,30 @@ defmodule Kanban.Mobile.AndroidProjectTest do
                ~r/onVariants\(selector\(\)\.withBuildType\("debug"\)\)[^}]*addStaticSourceDirectory\(sharedFixtures/
     end
   end
+
+  # The anchors (Core<Name>.kt in a core module's src/main) that still say they
+  # wait for the module's first real types while another main source sits
+  # beside them. `modules` maps each core module's folder name to its main
+  # Kotlin sources, path to text.
+  defp stale_anchors(modules) do
+    for {module, sources} <- modules,
+        {path, text} <- sources,
+        Path.basename(path) == "Core#{Macro.camelize(module)}.kt",
+        map_size(sources) > 1,
+        text =~ "until its first real types arrive",
+        do: path
+  end
+
+  defp core_main_sources do
+    kotlin_sources()
+    |> Enum.filter(&String.match?(&1, ~r{\Acore/[^/]+/src/main/}))
+    |> Enum.group_by(&core_module/1)
+    |> Map.new(fn {module, paths} -> {module, Map.new(paths, &with_text/1)} end)
+  end
+
+  defp core_module(path), do: path |> Path.split() |> Enum.at(1)
+
+  defp with_text(path), do: {path, read(path)}
 
   # Every Kotlin source under mobile/android, relative to it, without build output.
   defp kotlin_sources do
