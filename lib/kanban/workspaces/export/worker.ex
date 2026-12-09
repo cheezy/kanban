@@ -20,6 +20,12 @@ defmodule Kanban.Workspaces.Export.Worker do
   by a killed node would otherwise block every future export of the workspace
   until Oban's Lifeline discards it an hour later. The cleanup worker fails
   the export row such a job leaves running.
+
+  A legal hold's export (W2883) is the same job with the hold's id in its
+  args as `"legal_hold_id"` (nil for an ordinary export), and uniqueness is
+  per workspace and hold, so a hold's export and an ordinary export of the
+  same workspace never collide. The args carry ids only: the board filter
+  and the hold are read from the export row, never from the job.
   """
 
   use Oban.Worker,
@@ -28,7 +34,7 @@ defmodule Kanban.Workspaces.Export.Worker do
     unique: [
       period: :infinity,
       fields: [:worker, :args],
-      keys: [:workspace_id],
+      keys: [:workspace_id, :legal_hold_id],
       states: [:available, :scheduled, :retryable]
     ]
 
@@ -71,7 +77,9 @@ defmodule Kanban.Workspaces.Export.Worker do
   defp write(:skip, _workspace), do: :ok
 
   defp write({:ok, export}, workspace) do
-    case Writer.write_archive(workspace, export.id, Export.export_dir()) do
+    filter = [legal_hold_id: export.legal_hold_id, board_ids: export.board_ids]
+
+    case Writer.write_archive(workspace, export.id, Export.export_dir(), filter) do
       {:ok, %{path: path, byte_size: byte_size}} ->
         finish(export, path, byte_size)
 

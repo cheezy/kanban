@@ -78,6 +78,8 @@
         </dl>
       </.settings_card>
 
+      <.hold_exports exports={@exports} />
+
       <.settings_card
         :if={is_nil(@page.hold.released_at) and is_nil(@pending)}
         id="legal-hold-release"

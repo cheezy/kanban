@@ -121,6 +121,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("legal_hold_deletion_refused"),
     do: pgettext("audit action", "Legal hold deletion refused")
 
+  def action_label("legal_hold_export_requested"),
+    do: pgettext("audit action", "Legal hold data export requested")
+
   def action_label("legal_hold_custodian_removed"),
     do: pgettext("audit action", "Legal hold custodian account deleted")
 

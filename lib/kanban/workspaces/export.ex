@@ -22,6 +22,11 @@ defmodule Kanban.Workspaces.Export do
   only from the row, which only the worker writes; a path outside
   `export_dir/0` is refused as not found.
 
+  A legal hold's export (W2883) is the same export limited to the hold's
+  boards, in its own slot beside the ordinary one. `Kanban.LegalHolds` starts
+  and lists them (`insert_hold_exports/3`, `list_hold_exports/2`);
+  `list_exports/2` leaves them out; they download like any other.
+
   Archives are kept for `retention_days/0` days on the disk of the machine
   that wrote them (a deployment with more than one machine shares
   `export_dir/0` between them); the hourly
@@ -40,6 +45,7 @@ defmodule Kanban.Workspaces.Export do
 
   @retention_days 7
   @list_limit 10
+  @hold_list_limit 50
   @max_bigint 9_223_372_036_854_775_807
 
   @doc "How many days a finished archive stays downloadable."
@@ -111,19 +117,148 @@ defmodule Kanban.Workspaces.Export do
   end
 
   defp enqueue(export) do
-    %{"export_id" => export.id, "workspace_id" => export.workspace_id}
+    case insert_job(export) do
+      {:ok, export} -> export
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  # The args carry ids only; the Worker reads the board filter from the row.
+  defp insert_job(export) do
+    %{
+      "export_id" => export.id,
+      "workspace_id" => export.workspace_id,
+      "legal_hold_id" => export.legal_hold_id
+    }
     |> Worker.new()
     |> Oban.insert()
     |> case do
-      {:ok, %Oban.Job{conflict?: true}} -> Repo.rollback(:already_running)
-      {:ok, _job} -> export
-      {:error, _reason} -> Repo.rollback(:export_failed)
+      {:ok, %Oban.Job{conflict?: true}} -> {:error, :already_running}
+      {:ok, _job} -> {:ok, export}
+      {:error, _reason} -> {:error, :export_failed}
     end
   end
 
   @doc """
-  The workspace's most recent exports, newest first, with the requester
-  preloaded — or `[]` unless `actor` is an enabled org-admin of the
+  Inserts, as `actor`, a pending export and its job for the legal hold
+  `legal_hold_id` of each `{workspace, board_ids}` in `targets`, and returns
+  them. All or nothing: it must run inside the caller's transaction, and it
+  returns an error at the first refusal, for the caller to roll everything
+  back. `{:error, {:already_running, workspace}}` names the first workspace
+  for which this hold already has a pending or running export.
+
+  It checks no one: `Kanban.LegalHolds` calls it only after re-checking the
+  org-admin role and working out the targets from the hold itself. It
+  broadcasts nothing; call `broadcast_exports/1` once the transaction has
+  committed.
+  """
+  @spec insert_hold_exports(User.t(), pos_integer(), [{Workspace.t(), [pos_integer()]}]) ::
+          {:ok, [WorkspaceExport.t()]}
+          | {:error, {:already_running, Workspace.t()} | :export_failed}
+  def insert_hold_exports(%User{} = actor, legal_hold_id, targets)
+      when is_integer(legal_hold_id) and is_list(targets) do
+    unless Repo.in_transaction?(), do: raise(ArgumentError, "must run inside a transaction")
+
+    case active_hold_export(legal_hold_id, targets) do
+      nil -> insert_each(actor, legal_hold_id, targets)
+      workspace -> {:error, {:already_running, workspace}}
+    end
+  end
+
+  defp active_hold_export(legal_hold_id, targets) do
+    by_id = Map.new(targets, fn {workspace, _board_ids} -> {workspace.id, workspace} end)
+
+    from(e in WorkspaceExport,
+      where: e.legal_hold_id == ^legal_hold_id and e.workspace_id in ^Map.keys(by_id),
+      where: e.status in ["pending", "running"],
+      order_by: e.workspace_id,
+      limit: 1,
+      select: e.workspace_id
+    )
+    |> Repo.one()
+    |> then(&(&1 && Map.fetch!(by_id, &1)))
+  end
+
+  # Stops at the first error: once an insert has failed, the database has
+  # aborted the transaction, so nothing more may run in it.
+  defp insert_each(actor, legal_hold_id, targets) do
+    targets
+    |> Enum.reduce_while({:ok, []}, &insert_next(&1, &2, {actor, legal_hold_id}))
+    |> in_order()
+  end
+
+  defp insert_next({workspace, board_ids}, {:ok, exports}, {actor, legal_hold_id}) do
+    workspace.id
+    |> WorkspaceExport.hold_changeset(actor.id, legal_hold_id, board_ids)
+    |> insert_hold_export(workspace)
+    |> case do
+      {:ok, export} -> {:cont, {:ok, [export | exports]}}
+      error -> {:halt, error}
+    end
+  end
+
+  defp in_order({:ok, exports}), do: {:ok, Enum.reverse(exports)}
+  defp in_order(error), do: error
+
+  defp insert_hold_export(changeset, workspace) do
+    with {:ok, export} <- changeset |> Repo.insert() |> refused_as(workspace) do
+      export |> insert_job() |> refused_as(workspace)
+    end
+  end
+
+  # Only the one-active-export index or Oban's uniqueness means "running".
+  defp refused_as({:ok, export}, _workspace), do: {:ok, export}
+
+  defp refused_as({:error, :already_running}, workspace),
+    do: {:error, {:already_running, workspace}}
+
+  defp refused_as({:error, %Ecto.Changeset{} = changeset}, workspace) do
+    if active_export_taken?(changeset),
+      do: {:error, {:already_running, workspace}},
+      else: {:error, :export_failed}
+  end
+
+  defp refused_as({:error, _reason}, _workspace), do: {:error, :export_failed}
+
+  defp active_export_taken?(changeset) do
+    Enum.any?(changeset.errors, fn {_field, {_message, opts}} ->
+      opts[:constraint] == :unique and
+        opts[:constraint_name] == "workspace_exports_one_active_index"
+    end)
+  end
+
+  @doc false
+  # After a hold's request commits: tells each workspace's listeners.
+  @spec broadcast_exports([WorkspaceExport.t()]) :: :ok
+  def broadcast_exports(exports) do
+    exports |> Enum.map(& &1.workspace_id) |> Enum.uniq() |> Enum.each(&broadcast/1)
+  end
+
+  @doc """
+  The exports of the legal hold `legal_hold_id`, newest first, each with its
+  workspace and requester preloaded, limited to the Organization
+  `organization_id`'s workspaces. It checks no one: `Kanban.LegalHolds` calls
+  it after its org-admin check and after finding the hold in that
+  Organization.
+  """
+  @spec list_hold_exports(pos_integer(), pos_integer()) :: [WorkspaceExport.t()]
+  def list_hold_exports(organization_id, legal_hold_id)
+      when is_integer(organization_id) and is_integer(legal_hold_id) do
+    from(e in WorkspaceExport,
+      join: w in Workspace,
+      on: w.id == e.workspace_id,
+      where: e.legal_hold_id == ^legal_hold_id and w.organization_id == ^organization_id,
+      order_by: [desc: e.inserted_at, desc: e.id],
+      limit: @hold_list_limit,
+      preload: [:requested_by, workspace: w]
+    )
+    |> Repo.all()
+  end
+
+  @doc """
+  The workspace's most recent ordinary exports, newest first, with the
+  requester preloaded; a legal hold's exports are listed on the hold's page
+  instead (`list_hold_exports/2`). `[]` unless `actor` is an enabled org-admin of the
   workspace's Organization.
   """
   @spec list_exports(User.t(), Workspace.t()) :: [WorkspaceExport.t()]
@@ -141,7 +276,7 @@ defmodule Kanban.Workspaces.Export do
 
   defp recent_exports_query(workspace_id) do
     from e in WorkspaceExport,
-      where: e.workspace_id == ^workspace_id,
+      where: e.workspace_id == ^workspace_id and is_nil(e.legal_hold_id),
       order_by: [desc: e.inserted_at, desc: e.id],
       limit: @list_limit,
       preload: [:requested_by]

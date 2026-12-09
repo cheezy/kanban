@@ -10,7 +10,11 @@ defmodule Kanban.Workspaces.Export.WorkspaceExport do
   never a message or a path.
 
   The database allows at most one pending or running export per workspace
-  (`workspace_exports_one_active_index`).
+  and hold (`workspace_exports_one_active_index`): an ordinary export and
+  each legal hold's export of the same workspace have their own slot (W2883,
+  D19). A hold's export carries `legal_hold_id` and `board_ids` (the boards
+  it is limited to; empty means every board of the workspace); an ordinary
+  export leaves both, and `signed_key_id`, empty.
   """
 
   use Ecto.Schema
@@ -29,8 +33,11 @@ defmodule Kanban.Workspaces.Export.WorkspaceExport do
     field :expires_at, :utc_datetime
     field :completed_at, :utc_datetime
     field :error, :string
+    field :board_ids, {:array, :integer}
+    field :signed_key_id, :string
 
     belongs_to :workspace, Kanban.Workspaces.Workspace
+    belongs_to :legal_hold, Kanban.LegalHolds.LegalHold
     belongs_to :requested_by, Kanban.Accounts.User
 
     timestamps(type: :utc_datetime)
@@ -54,6 +61,33 @@ defmodule Kanban.Workspaces.Export.WorkspaceExport do
     %__MODULE__{}
     |> change(workspace_id: workspace_id, requested_by_id: requested_by_id, status: "pending")
     |> validate_required([:workspace_id])
+    |> active_constraints()
+  end
+
+  @doc """
+  A pending export of the workspace with `workspace_id` for the legal hold
+  with `legal_hold_id`, limited to `board_ids` (`[]` for every board of the
+  workspace). Nothing is cast. A second pending or running export of the same
+  workspace for the same hold comes back as an error on `:workspace_id`; an
+  ordinary export or another hold's export of the workspace does not block it.
+  """
+  @spec hold_changeset(integer(), integer(), integer(), [integer()]) :: Ecto.Changeset.t()
+  def hold_changeset(workspace_id, requested_by_id, legal_hold_id, board_ids)
+      when is_integer(legal_hold_id) and is_list(board_ids) do
+    %__MODULE__{}
+    |> change(
+      workspace_id: workspace_id,
+      requested_by_id: requested_by_id,
+      legal_hold_id: legal_hold_id,
+      board_ids: board_ids,
+      status: "pending"
+    )
+    |> validate_required([:workspace_id, :legal_hold_id])
+    |> active_constraints()
+  end
+
+  defp active_constraints(changeset) do
+    changeset
     |> foreign_key_constraint(:workspace_id)
     |> foreign_key_constraint(:requested_by_id)
     |> unique_constraint(:workspace_id,

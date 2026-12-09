@@ -127,6 +127,60 @@ defmodule Kanban.LegalHolds.Coverage do
     |> Repo.all()
   end
 
+  @doc """
+  The workspaces of `organization_id` that `hold` covers now, oldest first,
+  each with the boards a hold export of it is limited to: `[board_id]` for a
+  board hold (in the board's workspace now), `[]` — every board of the
+  workspace — for a workspace or Organization hold. Released or not: a
+  released hold can still be exported. `[]` when it covers none.
+  """
+  @spec covered_workspaces(pos_integer(), LegalHold.t()) :: [{Workspace.t(), [pos_integer()]}]
+  def covered_workspaces(organization_id, %LegalHold{} = hold) do
+    from(w in Workspace,
+      as: :held_workspace,
+      where: w.organization_id == ^organization_id and not w.personal,
+      order_by: w.id
+    )
+    |> workspaces_of(hold)
+    |> Repo.all()
+    |> Enum.map(&{&1, export_board_ids(hold)})
+  end
+
+  defp workspaces_of(query, %LegalHold{scope_type: :organization}), do: query
+
+  defp workspaces_of(query, %LegalHold{scope_type: :workspace, scope_id: id}),
+    do: from([held_workspace: w] in query, where: w.id == ^id)
+
+  defp workspaces_of(query, %LegalHold{scope_type: :board, scope_id: id}) do
+    from([held_workspace: w] in query,
+      join: b in Board,
+      on: b.workspace_id == w.id,
+      where: b.id == ^id
+    )
+  end
+
+  defp export_board_ids(%LegalHold{scope_type: :board, scope_id: id}), do: [id]
+  defp export_board_ids(%LegalHold{}), do: []
+
+  @doc """
+  The ids of every board of `organization_id` that `hold`'s scope covers now,
+  ascending, released or not.
+  """
+  @spec covered_board_ids(pos_integer(), LegalHold.t()) :: [pos_integer()]
+  def covered_board_ids(organization_id, %LegalHold{} = hold) do
+    from(b in Board,
+      as: :held_board,
+      join: w in Workspace,
+      as: :held_workspace,
+      on: w.id == b.workspace_id,
+      where: w.organization_id == ^organization_id and not w.personal,
+      order_by: b.id,
+      select: b.id
+    )
+    |> scoped_to(hold)
+    |> Repo.all()
+  end
+
   defp scoped_to(query, %LegalHold{scope_type: :organization}), do: query
 
   defp scoped_to(query, %LegalHold{scope_type: :workspace, scope_id: id}),

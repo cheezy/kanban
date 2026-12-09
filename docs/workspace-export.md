@@ -83,6 +83,32 @@ hashes, no session or invitation tokens, no API tokens and no webhook secrets.
 It also leaves out the Organization itself, webhook endpoints, notifications,
 workspace invitations, metrics, audit events and earlier exports.
 
+## A legal hold's export
+
+An org-admin can export the data a legal hold covers with **Export held data**
+on the hold's page under `/org/legal-holds`. It starts one export per
+workspace the hold covers: every board of the workspace for an Organization
+or workspace hold, and only the held board for a board hold. A released hold
+can still be exported. Each runs in its own slot beside the workspace's
+ordinary export, so neither blocks the other, but a second request for the
+same hold is refused while any of its exports is still pending or running.
+The hold's exports are listed and downloaded on the hold's page, not on the
+workspace's settings page, and each request records one
+`legal_hold_export_requested` audit event.
+
+A hold's archive is `format_version` 3. It holds the same files as an
+ordinary archive, limited to those boards, and two more:
+
+- `legal_hold.json` — this hold alone: its matter name, scope, whether it
+  pauses audit retention, who placed it and when, its release time, and its
+  release requests with their notes. The hold's reason is never included.
+- `legal_hold_revisions.json` — the earlier versions of edited rows on those
+  boards that were kept for this hold. Which other holds kept a revision is
+  not included.
+
+Importing a version 3 archive creates the workspace as usual and ignores both
+files: an import never creates a hold or a revision.
+
 ## How long an archive is kept
 
 A finished archive stays downloadable for 7 days. An hourly cleanup job then
@@ -164,7 +190,8 @@ anything is kept:
 An archive from before attachments were exported (`format_version` 1) still
 imports, with no attachments. An archive this version writes
 (`format_version` 2) cannot be imported by an older Stride instance, which
-refuses the unknown version; upgrade the instance first.
+refuses the unknown version; upgrade the instance first. The same holds for
+a legal hold's archive (`format_version` 3).
 
 In a production release, where Mix is not available, call
 `Kanban.Release.import_workspace/3` with `bin/kanban eval` instead.

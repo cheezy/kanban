@@ -34,6 +34,10 @@ defmodule Kanban.Workspaces.Export.Writer do
   the manifest's `skipped_attachments` lists each id left out with its
   reason, `"missing"` or `"changed"`.
 
+  A hold's export (W2883) keeps only `opts[:board_ids]` of the workspace's
+  own boards (`[]`: all) and adds the two files of `Writer.HoldFiles`, read
+  in the same snapshot, as format version 3; otherwise it is version 2.
+
   Errors come back as one of two codes and never as a message or a path:
   `:storage_unavailable` when the disk or attachment storage refused a read
   or a write, `:export_failed` for anything else.
@@ -55,12 +59,15 @@ defmodule Kanban.Workspaces.Export.Writer do
   alias Kanban.TmpDirGuard
   alias Kanban.Workspaces.Export.AttachmentBlobs
   alias Kanban.Workspaces.Export.Serializer
+  alias Kanban.Workspaces.Export.Writer.HoldFiles
   alias Kanban.Workspaces.Workspace
   alias Kanban.Workspaces.WorkspaceMember
 
   require Logger
 
   @max_rows 500
+  @doc false
+  def max_rows, do: @max_rows
   @label "workspace export"
   @board_entities [
     :boards,
@@ -90,20 +97,26 @@ defmodule Kanban.Workspaces.Export.Writer do
   The scratch directory is checked out through `Kanban.TmpDirGuard`; when no
   guard can be started the export fails with `:export_failed` before anything
   is written. `:supervisor` names the task supervisor for the guard, for
-  tests (default `Kanban.TaskSupervisor`).
+  tests (default `Kanban.TaskSupervisor`). `:legal_hold_id` and `:board_ids`
+  make it a hold's export; the Worker reads both from the export row.
   """
   @spec write_archive(Workspace.t(), integer(), String.t(), keyword()) ::
           {:ok, result()} | {:error, :storage_unavailable | :export_failed}
   def write_archive(%Workspace{} = workspace, export_id, export_dir, opts \\ [])
       when is_integer(export_id) and is_binary(export_dir) do
+    job = {workspace, hold_filter(opts)}
+
     case checkout_scratch(export_dir, opts) do
       {:ok, scratch} ->
-        build_in(workspace, export_id, scratch, archive_path(export_dir, workspace.id, export_id))
+        build_in(job, export_id, scratch, archive_path(export_dir, workspace.id, export_id))
 
       {:error, reason} ->
         {:error, error_code(reason)}
     end
   end
+
+  defp hold_filter(opts),
+    do: %{legal_hold_id: opts[:legal_hold_id], board_ids: opts[:board_ids]}
 
   # The guard creates the directory itself, once it is monitoring this process.
   defp checkout_scratch(export_dir, opts) do
@@ -136,8 +149,8 @@ defmodule Kanban.Workspaces.Export.Writer do
     with :ok <- File.mkdir(path), do: restrict(path, 0o700)
   end
 
-  defp build_in(workspace, export_id, scratch, final) do
-    build_archive(workspace, scratch.path, final)
+  defp build_in(job, export_id, scratch, final) do
+    build_archive(job, scratch.path, final)
   rescue
     error ->
       Logger.warning("workspace export #{export_id} failed: #{inspect(error.__struct__)}")
@@ -152,10 +165,10 @@ defmodule Kanban.Workspaces.Export.Writer do
   defp archive_path(export_dir, workspace_id, export_id),
     do: Path.join([export_dir, Integer.to_string(workspace_id), "#{export_id}.zip"])
 
-  defp build_archive(workspace, tmp_dir, final) do
+  defp build_archive(job, tmp_dir, final) do
     with :ok <- final |> Path.dirname() |> mkdir(),
-         {:ok, {counts, blob_names}} <- write_contents(workspace, tmp_dir),
-         {:ok, size} <- finish_archive(tmp_dir, final, blob_names) do
+         {:ok, {counts, blob_names}} <- write_contents(job, tmp_dir),
+         {:ok, size} <- finish_archive(tmp_dir, final, entry_names(job, blob_names)) do
       {:ok, %{path: final, byte_size: size, counts: counts}}
     else
       {:error, reason} -> {:error, error_code(reason)}
@@ -164,11 +177,11 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   # The snapshot transaction first; the blobs are copied once it has ended,
   # and the manifest is written last, once the attachments left out are known.
-  defp write_contents(workspace, tmp_dir) do
-    with {:ok, {counts, blobs, exported_at}} <- write_files(workspace, tmp_dir),
+  defp write_contents(job, tmp_dir) do
+    with {:ok, {counts, blobs, exported_at}} <- write_files(job, tmp_dir),
          {:ok, %{names: blob_names, skipped: skipped}} <- AttachmentBlobs.copy(blobs, tmp_dir) do
       counts = drop_skipped(tmp_dir, counts, skipped)
-      write_manifest(tmp_dir, workspace.name, counts, {exported_at, skipped})
+      write_manifest(tmp_dir, job, counts, {exported_at, skipped})
       {:ok, {counts, blob_names}}
     end
   end
@@ -188,8 +201,8 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   # Zips the scratch directory into the final path, restricts the archive to
   # its owner and returns its size.
-  defp finish_archive(tmp_dir, final, blob_names) do
-    with :ok <- zip(tmp_dir, final, blob_names),
+  defp finish_archive(tmp_dir, final, names) do
+    with :ok <- zip(tmp_dir, final, names),
          :ok <- restrict(final, 0o600),
          {:ok, %File.Stat{size: size}} <- File.stat(final) do
       {:ok, size}
@@ -208,24 +221,37 @@ defmodule Kanban.Workspaces.Export.Writer do
     :ok
   end
 
-  defp write_files(workspace, tmp_dir) do
-    Repo.transaction(fn -> write_snapshot(workspace, tmp_dir) end, timeout: :infinity)
+  defp write_files(job, tmp_dir) do
+    Repo.transaction(fn -> write_snapshot(job, tmp_dir) end, timeout: :infinity)
   end
+
+  defp version({_workspace, %{legal_hold_id: nil}}), do: Serializer.format_version()
+  defp version({_workspace, %{legal_hold_id: _hold_id}}), do: Serializer.hold_format_version()
+
+  defp entry_names(job, blob_names),
+    do: (job |> version() |> Serializer.file_names()) ++ blob_names
 
   # Runs inside the transaction: every entity file. Returns the counts, the
   # blobs to copy once the transaction has ended and the snapshot's time.
-  defp write_snapshot(workspace, tmp_dir) do
+  defp write_snapshot({workspace, filter} = job, tmp_dir) do
     snapshot()
     exported_at = DateTime.utc_now()
-    board_ids = board_ids(workspace.id)
+    board_ids = board_ids(workspace.id, filter.board_ids)
     {counts, user_ids, blobs} = write_board_entities(tmp_dir, board_ids)
-    {member_count, user_ids} = write_members(tmp_dir, workspace.id, user_ids)
-    user_count = write_users(tmp_dir, user_ids)
-
-    counts =
-      counts |> Map.put(:workspace_members, member_count) |> Map.put(:users, user_count)
-
+    counts = write_people_and_hold(tmp_dir, job, board_ids, {counts, user_ids})
     {counts, Enum.reverse(blobs), exported_at}
+  end
+
+  # The members, the hold's two files (a hold's export only) and, last, every
+  # user the other files name.
+  defp write_people_and_hold(tmp_dir, {workspace, _filter} = job, board_ids, {counts, user_ids}) do
+    {member_count, user_ids} = write_members(tmp_dir, workspace.id, user_ids)
+    {hold_counts, user_ids} = HoldFiles.write(tmp_dir, job, board_ids, user_ids)
+
+    counts
+    |> Map.merge(hold_counts)
+    |> Map.put(:workspace_members, member_count)
+    |> Map.put(:users, write_users(tmp_dir, user_ids))
   end
 
   defp write_board_entities(tmp_dir, board_ids) do
@@ -235,8 +261,10 @@ defmodule Kanban.Workspaces.Export.Writer do
     end)
   end
 
-  defp write_manifest(tmp_dir, workspace_name, counts, {exported_at, skipped}) do
-    manifest = Serializer.encode_manifest(workspace_name, counts, exported_at, skipped)
+  defp write_manifest(tmp_dir, {workspace, _filter} = job, counts, {exported_at, skipped}) do
+    manifest =
+      Serializer.encode_manifest(workspace.name, counts, exported_at, skipped, version(job))
+
     path = Path.join(tmp_dir, Serializer.file_name(:manifest))
     write_file!(path, manifest)
   end
@@ -254,10 +282,16 @@ defmodule Kanban.Workspaces.Export.Writer do
     :ok
   end
 
-  defp board_ids(workspace_id) do
+  # Always the workspace's own boards: a hold's list only narrows them, so a
+  # board id of another workspace in the row is never exported.
+  defp board_ids(workspace_id, only) do
     from(b in Board, where: b.workspace_id == ^workspace_id, order_by: b.id, select: b.id)
+    |> only_boards(only)
     |> Repo.all()
   end
+
+  defp only_boards(query, [_ | _] = ids), do: from(b in query, where: b.id in ^ids)
+  defp only_boards(query, _every_board), do: query
 
   defp write_entity(tmp_dir, entity, board_ids, {user_ids, blobs}) do
     path = Path.join(tmp_dir, Serializer.file_name(entity))
@@ -296,22 +330,27 @@ defmodule Kanban.Workspaces.Export.Writer do
   end
 
   defp write_users(tmp_dir, user_ids) do
-    path = Path.join(tmp_dir, Serializer.file_name(:users))
     ids = user_ids |> MapSet.delete(nil) |> MapSet.to_list()
 
-    rows =
-      from(u in User,
-        where: u.id in ^ids,
-        order_by: u.id,
-        select: %{id: u.id, email: u.email, name: u.name}
-      )
-      |> Repo.all()
+    from(u in User,
+      where: u.id in ^ids,
+      order_by: u.id,
+      select: %{id: u.id, email: u.email, name: u.name}
+    )
+    |> Repo.all()
+    |> then(&write_rows!(tmp_dir, :users, &1))
+  end
+
+  @doc false
+  # A small, already-loaded list of rows as one entity file; its count.
+  def write_rows!(tmp_dir, entity, rows) do
+    path = Path.join(tmp_dir, Serializer.file_name(entity))
 
     {count, _ids} =
       open_array!(path, fn io ->
         rows
         |> Enum.with_index()
-        |> Enum.each(fn {row, index} -> write_row!(io, :users, row, index) end)
+        |> Enum.each(fn {row, index} -> write_row!(io, entity, row, index) end)
 
         {length(rows), nil}
       end)
@@ -386,7 +425,9 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   defp collect_blob(_entity, _row, blobs), do: blobs
 
-  defp open_array!(path, fun) do
+  @doc false
+  # Writes a JSON array to `path`; `fun` writes its rows and its result is returned.
+  def open_array!(path, fun) do
     # No :delayed_write: a disk-full error then surfaces on the write itself,
     # as a storage error, rather than on close as a MatchError.
     case File.open(path, [:write, :binary], fn io ->
@@ -400,7 +441,8 @@ defmodule Kanban.Workspaces.Export.Writer do
     end
   end
 
-  defp write_row!(io, entity, row, index) do
+  @doc false
+  def write_row!(io, entity, row, index) do
     separator = if index == 0, do: "", else: ","
     json = entity |> Serializer.encode_row(row) |> Jason.encode_to_iodata!()
     write!(io, [separator, json])
@@ -422,9 +464,9 @@ defmodule Kanban.Workspaces.Export.Writer do
 
   # Files only, never the attachments directory itself, so the zip holds no
   # directory entry for the importer to refuse.
-  defp zip(tmp_dir, final, blob_names) do
+  defp zip(tmp_dir, final, names) do
     tmp_zip = Path.join(tmp_dir, "archive.zip")
-    files = Enum.map(Serializer.file_names() ++ blob_names, &String.to_charlist/1)
+    files = Enum.map(names, &String.to_charlist/1)
 
     zip_name = String.to_charlist(tmp_zip)
     cwd = String.to_charlist(tmp_dir)

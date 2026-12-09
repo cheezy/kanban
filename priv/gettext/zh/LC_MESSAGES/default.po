@@ -11365,6 +11365,7 @@ msgstr "已成功退出登录。"
 msgid "A zip archive of this workspace's boards, columns, labels, tasks, comments, history and memberships, for a backup or to move the workspace to another Stride instance. It is prepared in the background; its status and download link appear below. Archives are kept for %{days} days."
 msgstr "包含此工作区的看板、列、标签、任务、评论、历史记录和成员关系的 zip 归档，可用于备份或将工作区迁移到另一个 Stride 实例。它在后台生成；状态和下载链接显示在下方。归档保留 %{days} 天。"
 
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
 msgid "An export is being prepared. You can leave this page; it keeps going."
@@ -11380,6 +11381,7 @@ msgstr "此工作区已有一个导出正在进行。"
 msgid "By %{requester} · requested %{requested} · %{size} · expires %{expires}"
 msgstr "由 %{requester} · 请求于 %{requested} · %{size} · 过期于 %{expires}"
 
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
@@ -11396,6 +11398,7 @@ msgstr "已请求导出。准备就绪后，其状态和下载链接会显示在
 msgid "Export this workspace"
 msgstr "导出此工作区"
 
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
 msgid "No exports yet."
@@ -11417,6 +11420,7 @@ msgid "Request export"
 msgstr "请求导出"
 
 #: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
 msgid "Requesting..."
@@ -18543,3 +18547,60 @@ msgstr[0] "%{count} 个已归档任务已超过此期限，但因法律保留而
 #, elixir-autogen, elixir-format
 msgid "Audit log retention is paused by a legal hold"
 msgstr "审计日志保留已因法律保留而暂停"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "An export of this hold's data from %{workspace} is still being prepared. Nothing was started."
+msgstr "来自 %{workspace} 的此法律保全数据导出仍在准备中。未启动任何内容。"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "By %{requester}"
+msgstr "由 %{requester}"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Export held data"
+msgstr "导出保全数据"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Export started for %{count} workspace. Its status and download link appear below."
+msgid_plural "Export started for %{count} workspaces. Their status and download links appear below."
+msgstr[0] "已为 %{count} 个工作区开始导出。其状态和下载链接显示在下方。"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Exports of this hold"
+msgstr "此保全的导出"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "One zip archive for each workspace this hold covers, with the boards it covers, the earlier versions it kept and this hold's record and release requests. The reason is never included. Archives are kept for %{days} days."
+msgstr "此保全覆盖的每个工作区各一个 zip 归档，包含其覆盖的看板、保留的早期版本，以及此保全的记录和解除请求。从不包含原因。归档保留 %{days} 天。"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Only org-admins of this Organization can download an archive."
+msgstr "只有此组织的组织管理员可以下载归档。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "The export could not be started. Please try again."
+msgstr "无法启动导出。请重试。"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This hold covers no workspace, so there is nothing to export."
+msgstr "此保全未覆盖任何工作区，因此没有可导出的内容。"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "expires"
+msgstr "到期"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold data export requested"
+msgstr "已请求导出法律保全数据"

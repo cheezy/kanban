@@ -590,7 +590,12 @@ defmodule Kanban.Workspaces.Export.ImporterArchiveAttachmentsTest do
     end
 
     test "knows each version's entities and files" do
-      assert Serializer.format_versions() == [1, 2]
+      assert Serializer.format_versions() == [1, 2, 3]
+      assert Serializer.hold_format_version() == 3
+
+      assert Serializer.file_names(3) -- Serializer.file_names() ==
+               ["legal_hold.json", "legal_hold_revisions.json"]
+
       refute :attachments in Serializer.entities(1)
       assert :attachments in Serializer.entities(2)
       assert Serializer.entities(2) == Serializer.entities()

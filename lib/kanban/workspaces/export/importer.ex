@@ -167,7 +167,8 @@ defmodule Kanban.Workspaces.Export.Importer do
     %{
       admin: admin,
       organization_id: organization_id,
-      rows: rows,
+      # A hold's two files (version 3) are never imported: no hold or revision.
+      rows: Map.drop(rows, [:legal_hold, :legal_hold_revisions]),
       archive: Map.take(archive, [:path, :blobs]),
       export_skipped: Serializer.skipped_attachments(archive.manifest),
       dry_run?: dry_run?,

@@ -18,11 +18,19 @@ defmodule KanbanWeb.OrgLive.LegalHoldDetail do
   once more and refuses a second open release. A refused event is audited as
   `permission_denied` and redirects to `/boards`.
 
+  **Export held data** (W2883, `KanbanWeb.OrgLive.LegalHoldExports`) starts
+  one export per workspace the hold covers, released or not, through
+  `Kanban.LegalHolds.export_held_data/2`, and lists the hold's exports with
+  their status and download link. Once connected the page follows those
+  workspaces' export topics and re-reads the list, after the org-admin check,
+  when one changes.
+
   The reason is decrypted only for this page: it is never put in the page
   title, a flash, a URL or a `phx-value`, and the matter name never is either.
   """
   use KanbanWeb, :live_view
 
+  import KanbanWeb.OrgLive.LegalHoldExports, only: [hold_exports: 1]
   import KanbanWeb.OrgLive.OrgAdminCheck, only: [with_org_admin: 2, refuse: 1]
   import KanbanWeb.UserLive.SettingsComponents, only: [settings_card: 1]
 
@@ -31,6 +39,7 @@ defmodule KanbanWeb.OrgLive.LegalHoldDetail do
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.LegalHolds
+  alias Kanban.Workspaces.Export
   alias KanbanWeb.OrgLive.FormParams
   alias KanbanWeb.OrgLive.LegalHoldsView
 
@@ -41,6 +50,7 @@ defmodule KanbanWeb.OrgLive.LegalHoldDetail do
       |> assign(:page_title, gettext("Legal hold"))
       |> assign(:organization, socket.assigns.current_organization)
       |> assign(:hold_id, id)
+      |> assign(:subscribed, MapSet.new())
       |> assign_note(%{})
 
     {:ok, load(socket, socket.assigns.current_scope.user)}
@@ -71,8 +81,41 @@ defmodule KanbanWeb.OrgLive.LegalHoldDetail do
     end)
   end
 
+  def handle_event("export_held_data", _params, socket) do
+    with_org_admin(socket, fn actor ->
+      actor
+      |> Scope.for_user()
+      |> LegalHolds.export_held_data(socket.assigns.hold_id)
+      |> respond_export(socket, actor)
+    end)
+  end
+
   def handle_event(_event, _params, socket),
     do: with_org_admin(socket, fn _actor -> {:noreply, socket} end)
+
+  @impl true
+  def handle_info({Export, :export_updated, _workspace_id}, socket),
+    do: with_org_admin(socket, fn actor -> {:noreply, load_exports(socket, actor)} end)
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  # Its own replies, so a half-typed release note is never cleared.
+  defp respond_export({:ok, exports}, socket, actor) do
+    message =
+      ngettext(
+        "Export started for %{count} workspace. Its status and download link appear below.",
+        "Export started for %{count} workspaces. Their status and download links appear below.",
+        length(exports)
+      )
+
+    {:noreply, socket |> load_exports(actor) |> put_flash(:info, message)}
+  end
+
+  defp respond_export({:error, :unauthorized}, socket, _actor), do: {:noreply, refuse(socket)}
+  defp respond_export({:error, :not_found}, socket, _actor), do: {:noreply, not_found(socket)}
+
+  defp respond_export({:error, reason}, socket, actor),
+    do: {:noreply, socket |> load_exports(actor) |> put_flash(:error, error_text(reason))}
 
   defp respond({:ok, _request}, socket, actor, done) do
     {:noreply, socket |> assign_note(%{}) |> load(actor) |> put_flash(:info, done)}
@@ -94,6 +137,19 @@ defmodule KanbanWeb.OrgLive.LegalHoldDetail do
   defp error_text(:released), do: gettext("This hold has already been released.")
   defp error_text(:no_pending_release), do: gettext("This hold has no pending release.")
 
+  defp error_text({:already_running, workspace}),
+    do:
+      gettext(
+        "An export of this hold's data from %{workspace} is still being prepared. Nothing was started.",
+        workspace: workspace.name
+      )
+
+  defp error_text(:nothing_to_export),
+    do: gettext("This hold covers no workspace, so there is nothing to export.")
+
+  defp error_text(:export_failed),
+    do: gettext("The export could not be started. Please try again.")
+
   defp assign_note(socket, params) do
     changeset =
       params |> Map.take(["note"]) |> FormParams.scalar() |> LegalHolds.change_release_request()
@@ -106,6 +162,33 @@ defmodule KanbanWeb.OrgLive.LegalHoldDetail do
     |> Scope.for_user()
     |> fetch_page(socket.assigns.hold_id)
     |> assign_page(socket)
+    |> load_exports(actor)
+  end
+
+  defp load_exports(%{assigns: %{page: nil}} = socket, _actor), do: assign(socket, :exports, [])
+
+  defp load_exports(socket, %User{} = actor) do
+    actor
+    |> Scope.for_user()
+    |> LegalHolds.list_held_data_exports(socket.assigns.hold_id)
+    |> case do
+      {:ok, %{exports: exports, workspace_ids: workspace_ids}} ->
+        socket |> assign(:exports, exports) |> subscribe(workspace_ids)
+
+      {:error, _reason} ->
+        assign(socket, :exports, [])
+    end
+  end
+
+  # Only after the org-admin check has passed, as Export.subscribe/1 requires.
+  defp subscribe(socket, workspace_ids) do
+    if connected?(socket) do
+      new = Enum.reject(workspace_ids, &MapSet.member?(socket.assigns.subscribed, &1))
+      Enum.each(new, &Export.subscribe/1)
+      update(socket, :subscribed, &MapSet.union(&1, MapSet.new(new)))
+    else
+      socket
+    end
   end
 
   defp fetch_page(scope, hold_id) do

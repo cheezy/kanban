@@ -14,7 +14,10 @@ defmodule Kanban.Workspaces.Export.Importer.Archive do
   bomb with false size headers is never inflated in full. The
   manifest is decoded first, so an unknown `format_version` is refused before
   any entity file is parsed, and every entity file must hold exactly the
-  number of rows the manifest counts.
+  number of rows the manifest counts. Versions 1, 2 and 3 are read; a
+  version 3 archive (a legal hold's export, W2883) also holds
+  `legal_hold.json` and `legal_hold_revisions.json`, whose rows are counted
+  here like every other entity's and then ignored by the importer.
 
   No two rows of an entity that other rows refer to by id — boards, columns,
   labels, tasks and users — may share an id: the importer remaps references

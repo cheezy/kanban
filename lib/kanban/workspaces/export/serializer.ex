@@ -35,6 +35,15 @@ defmodule Kanban.Workspaces.Export.Serializer do
   `attachments.json` and no blob entries, and refuses any version it does
   not know.
 
+  Version 3 is a legal hold's export (W2883, design section 8): the same
+  files limited to the hold's boards, plus `legal_hold.json` (this hold and
+  its release requests, never its reason) and `legal_hold_revisions.json`
+  (the earlier versions kept for this hold on those boards, without
+  `hold_ids`, so no other hold is named). An ordinary export stays version 2,
+  byte for byte, so older instances still import it; `format_version/0` is
+  what it writes and `hold_format_version/0` what a hold's export writes. The
+  importer reads both hold files' counts and ignores their rows.
+
   A field added to a row does not change the version: an importer that does
   not list it drops it (`decode_rows/2`), and a row written before it was
   listed imports without it. A task's `created_via` (W2760, `"mobile"` for a
@@ -51,7 +60,8 @@ defmodule Kanban.Workspaces.Export.Serializer do
 
   @format "stride-workspace-export"
   @format_version 2
-  @versions [1, 2]
+  @hold_format_version 3
+  @versions [1, 2, 3]
   @blob_prefix "attachments/"
   @blob_entry_name ~r/\Aattachments\/([1-9][0-9]{0,17})\z/
 
@@ -66,10 +76,12 @@ defmodule Kanban.Workspaces.Export.Serializer do
     :attachments,
     :board_users,
     :workspace_members,
-    :users
+    :users,
+    :legal_hold,
+    :legal_hold_revisions
   ]
 
-  @added_in %{attachments: 2}
+  @added_in %{attachments: 2, legal_hold: 3, legal_hold_revisions: 3}
 
   @fields %{
     boards: [
@@ -194,7 +206,28 @@ defmodule Kanban.Workspaces.Export.Serializer do
     ],
     board_users: [:board_id, :user_id, :access, :inserted_at, :updated_at],
     workspace_members: [:user_id, :role, :inserted_at, :updated_at],
-    users: [:id, :email, :name]
+    users: [:id, :email, :name],
+    legal_hold: [
+      :id,
+      :matter_name,
+      :scope_type,
+      :scope_id,
+      :pauses_audit_retention,
+      :placed_at,
+      :placed_by_id,
+      :released_at,
+      :release_requests
+    ],
+    legal_hold_revisions: [
+      :id,
+      :board_id,
+      :entity_type,
+      :entity_id,
+      :task_id,
+      :before,
+      :changed_by_id,
+      :inserted_at
+    ]
   }
 
   @embed_fields %{
@@ -208,6 +241,16 @@ defmodule Kanban.Workspaces.Export.Serializer do
       :status,
       :na_reason,
       :position
+    ],
+    release_requests: [
+      :id,
+      :note,
+      :requested_by_id,
+      :requested_at,
+      :effective_at,
+      :cancelled_at,
+      :cancelled_by_id,
+      :applied_at
     ]
   }
 
@@ -215,17 +258,24 @@ defmodule Kanban.Workspaces.Export.Serializer do
   @spec format() :: String.t()
   def format, do: @format
 
-  @doc "The archive format version this code writes."
+  @doc "The archive format version an ordinary export writes."
   @spec format_version() :: pos_integer()
   def format_version, do: @format_version
+
+  @doc "The archive format version a legal hold's export writes."
+  @spec hold_format_version() :: pos_integer()
+  def hold_format_version, do: @hold_format_version
 
   @doc "Every archive format version this code reads."
   @spec format_versions() :: [pos_integer()]
   def format_versions, do: @versions
 
-  @doc "The entities in an archive, in the order they are written and imported."
+  @doc """
+  The entities in an ordinary export's archive (`format_version/0`), in the
+  order they are written and imported.
+  """
   @spec entities() :: [atom()]
-  def entities, do: @entities
+  def entities, do: entities(@format_version)
 
   @doc "The entities an archive of format `version` holds, in import order."
   @spec entities(pos_integer()) :: [atom()]
@@ -238,8 +288,8 @@ defmodule Kanban.Workspaces.Export.Serializer do
   def file_name(entity) when entity in @entities, do: "#{entity}.json"
 
   @doc """
-  The JSON file names an archive of the current format holds: the manifest
-  and one per entity. Blob entries (`blob_entry_name/1`) come on top.
+  The JSON file names an ordinary export's archive holds: the manifest and
+  one per entity. Blob entries (`blob_entry_name/1`) come on top.
   """
   @spec file_names() :: [String.t()]
   def file_names, do: file_names(@format_version)
@@ -295,9 +345,14 @@ defmodule Kanban.Workspaces.Export.Serializer do
     |> Map.new(fn field -> {Atom.to_string(field), dump(field, Map.fetch!(row, field))} end)
   end
 
+  defp entity_counts(entities, counts),
+    do: Map.new(entities, &{Atom.to_string(&1), Map.get(counts, &1, 0)})
+
   @doc """
-  Encodes the manifest for `workspace_name` with per-entity `counts`. When
-  the export left attachments out (`skipped`, `%{id, reason}` maps from
+  Encodes the manifest of a format `version` archive (default
+  `format_version/0`) for `workspace_name`, with a count and a file for each
+  of that version's entities. When the export left attachments out
+  (`skipped`, `%{id, reason}` maps from
   `Kanban.Workspaces.Export.AttachmentBlobs.copy/2`), it lists them under
   `"skipped_attachments"`; otherwise the key is absent.
   """
@@ -305,17 +360,27 @@ defmodule Kanban.Workspaces.Export.Serializer do
           String.t(),
           %{atom() => non_neg_integer()},
           DateTime.t(),
-          [%{id: pos_integer(), reason: :missing | :changed}]
+          [%{id: pos_integer(), reason: :missing | :changed}],
+          pos_integer()
         ) :: iodata()
-  def encode_manifest(workspace_name, counts, %DateTime{} = exported_at, skipped \\ []) do
+  def encode_manifest(
+        workspace_name,
+        counts,
+        %DateTime{} = exported_at,
+        skipped \\ [],
+        version \\ @format_version
+      )
+      when version in @versions do
+    entities = entities(version)
+
     %{
       "format" => @format,
-      "format_version" => @format_version,
+      "format_version" => version,
       "exported_at" => DateTime.to_iso8601(exported_at),
       "app_version" => app_version(),
       "workspace" => %{"name" => workspace_name},
-      "counts" => Map.new(@entities, &{Atom.to_string(&1), Map.get(counts, &1, 0)}),
-      "files" => Enum.map(@entities, &file_name/1)
+      "counts" => entity_counts(entities, counts),
+      "files" => Enum.map(entities, &file_name/1)
     }
     |> put_skipped(skipped)
     |> Jason.encode_to_iodata!()

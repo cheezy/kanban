@@ -11428,6 +11428,7 @@ msgstr "Sesión cerrada correctamente."
 msgid "A zip archive of this workspace's boards, columns, labels, tasks, comments, history and memberships, for a backup or to move the workspace to another Stride instance. It is prepared in the background; its status and download link appear below. Archives are kept for %{days} days."
 msgstr "Un archivo zip con los tableros, columnas, etiquetas, tareas, comentarios, historial y membresías de este espacio de trabajo, como copia de seguridad o para trasladarlo a otra instancia de Stride. Se prepara en segundo plano; su estado y el enlace de descarga aparecen abajo. Los archivos se conservan %{days} días."
 
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
 msgid "An export is being prepared. You can leave this page; it keeps going."
@@ -11443,6 +11444,7 @@ msgstr "Ya hay una exportación de este espacio de trabajo en curso."
 msgid "By %{requester} · requested %{requested} · %{size} · expires %{expires}"
 msgstr "Por %{requester} · solicitada %{requested} · %{size} · caduca %{expires}"
 
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/task_live/components/attachment_items.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
@@ -11459,6 +11461,7 @@ msgstr "Exportación solicitada. Su estado y el enlace de descarga aparecerán a
 msgid "Export this workspace"
 msgstr "Exportar este espacio de trabajo"
 
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
 msgid "No exports yet."
@@ -11480,6 +11483,7 @@ msgid "Request export"
 msgstr "Solicitar exportación"
 
 #: lib/kanban_web/live/org_live/legal_hold_detail.html.heex
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
 #: lib/kanban_web/live/workspace_live/export_card.ex
 #, elixir-autogen, elixir-format
 msgid "Requesting..."
@@ -18646,3 +18650,61 @@ msgstr[1] "%{count} tareas archivadas superan este período y se conservan por r
 #, elixir-autogen, elixir-format
 msgid "Audit log retention is paused by a legal hold"
 msgstr "La retención del registro de auditoría está en pausa por una retención legal"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "An export of this hold's data from %{workspace} is still being prepared. Nothing was started."
+msgstr "Todavía se está preparando una exportación de los datos de esta retención desde %{workspace}. No se inició nada."
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "By %{requester}"
+msgstr "Por %{requester}"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Export held data"
+msgstr "Exportar datos retenidos"
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "Export started for %{count} workspace. Its status and download link appear below."
+msgid_plural "Export started for %{count} workspaces. Their status and download links appear below."
+msgstr[0] "Exportación iniciada para %{count} espacio de trabajo. Su estado y enlace de descarga aparecen abajo."
+msgstr[1] "Exportación iniciada para %{count} espacios de trabajo. Sus estados y enlaces de descarga aparecen abajo."
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Exports of this hold"
+msgstr "Exportaciones de esta retención"
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "One zip archive for each workspace this hold covers, with the boards it covers, the earlier versions it kept and this hold's record and release requests. The reason is never included. Archives are kept for %{days} days."
+msgstr "Un archivo zip por cada espacio de trabajo que cubre esta retención, con los tableros que cubre, las versiones anteriores que conservó y el registro y las solicitudes de liberación de esta retención. El motivo nunca se incluye. Los archivos se conservan durante %{days} días."
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "Only org-admins of this Organization can download an archive."
+msgstr "Solo los administradores de esta organización pueden descargar un archivo."
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "The export could not be started. Please try again."
+msgstr "No se pudo iniciar la exportación. Inténtalo de nuevo."
+
+#: lib/kanban_web/live/org_live/legal_hold_detail.ex
+#, elixir-autogen, elixir-format
+msgid "This hold covers no workspace, so there is nothing to export."
+msgstr "Esta retención no cubre ningún espacio de trabajo, así que no hay nada que exportar."
+
+#: lib/kanban_web/live/org_live/legal_hold_exports.ex
+#, elixir-autogen, elixir-format
+msgid "expires"
+msgstr "caduca"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold data export requested"
+msgstr "Exportación de datos de retención legal solicitada"

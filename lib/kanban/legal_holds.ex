@@ -41,7 +41,7 @@ defmodule Kanban.LegalHolds do
 
   `list_holds/1` never loads the reason; only `get_hold/2` decrypts it.
   `Kanban.LegalHolds.Coverage` works out which boards a hold covers from
-  where they are now.
+  where they are now. `export_held_data/2` exports them (`HeldDataExport`).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -353,6 +353,13 @@ defmodule Kanban.LegalHolds do
 
   @doc "See `Kanban.LegalHolds.Coverage.covering_hold_ids/1`. Takes no scope."
   defdelegate covering_hold_ids(board_id), to: Coverage
+
+  @doc "See `Kanban.LegalHolds.HeldDataExport.request/2`."
+  defdelegate export_held_data(scope, hold_id), to: Kanban.LegalHolds.HeldDataExport, as: :request
+  @doc "See `Kanban.LegalHolds.HeldDataExport.list/2`."
+  defdelegate list_held_data_exports(scope, hold_id),
+    to: Kanban.LegalHolds.HeldDataExport,
+    as: :list
 
   @doc """
   See `Kanban.LegalHolds.Custodians.record_removed/1`. Takes no scope: only
