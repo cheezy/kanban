@@ -8,7 +8,10 @@
          server (docs/android-sign-in.md). Android ignores a path without a
          host, so the callback check enforces /oauth/callback. -->
     <application>
-        <activity android:name="com.stridelikeaboss.app.auth.OAuthCallbackActivity">
+        <!-- exported as in the main manifest, which lint reads only after the merge -->
+        <activity
+            android:name="com.stridelikeaboss.app.auth.OAuthCallbackActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

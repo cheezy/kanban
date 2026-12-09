@@ -166,10 +166,10 @@ The native iPhone, iPad and Android apps live in `mobile/`, beside the Phoenix
 app at the repository root. `mobile/ios/` holds the iPhone and iPad app, which
 is built and being tested before its first beta; it is not on TestFlight or in
 the App Store yet ([iOS Release](docs/ios-release.md)). `mobile/android/` holds
-only its `CLAUDE.md` rules,
-because the iOS app comes first
-([phased delivery](docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#20-phased-delivery)),
-and its build and run steps will be added here with its project. The
+the Android app's Gradle project, which follows the iOS app
+([phased delivery](docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#20-phased-delivery));
+its build and test commands are in
+[`mobile/android/CLAUDE.md`](mobile/android/CLAUDE.md). The
 user guide is [The Stride Mobile Apps](docs/mobile-apps.md), and the server
 side the apps call is described in [the person API](docs/api/me.md).
 

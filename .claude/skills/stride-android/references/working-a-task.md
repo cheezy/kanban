@@ -98,9 +98,9 @@ service (upstream pull request #495).
 
 ## The goal ahead
 
-Phase 1c's first goal continues with: `TokenStore` in `core:auth` (W2827),
-`ApiClient` with the version header, refresh on 401 and the 426 update screen
-over the generated client and `StrideApi` (W2828), and the Sign in screen with
-AppAuth (W2829). W2826 (the generated client) and W2966 (the App Links
-callback) are built.
+Phase 1c's first goal continues with: `ApiClient` with the version header,
+refresh on 401 and the 426 update screen over the generated client and
+`StrideApi` (W2828), and the Sign in screen with AppAuth (W2829). W2826 (the
+generated client), W2966 (the App Links callback) and W2827 (`TokenStore` in
+`core:auth`) are built.
 `stride-android-data` holds what the iOS app learned about each.

@@ -38,7 +38,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 **Emulators**
 - Use `Pixel_7_API_37` (phone) and `Pixel_Tablet_API_37` (tablet); the API 35 images are from before W2825. The SDK names the image `android-37.0`; a bare `37` names no package (W2825).
 - Start an emulator in the background, wait for `sys.boot_completed`, and leave it running between runs; run one device at a time when reading a failure (`stride-android/references/commands.md`).
-- Run `./gradlew :app:connectedDebugAndroidTest` on both emulators whenever a `src/main` file or a dependency changes in `:app` or a module it links (every `core:*` module); skip it only for a change to tests, docs or debug-only fixtures, and say in the completion notes which applies. No hook runs them, and CI runs only the phone (W2826).
+- Run `./gradlew :app:connectedDebugAndroidTest :core:auth:connectedDebugAndroidTest` (every module with `src/androidTest`, W2827) on both emulators whenever a `src/main` file or a dependency changes in `:app` or a module it links (every `core:*` module); skip it only for a change to tests, docs or debug-only fixtures, and say in the completion notes which applies. No hook runs them, and CI runs only the phone (W2826).
 - While you iterate, run the instrumented tests on the phone and leave it running; run both emulators once, after the last reviewer round's fixes, not after every round (W2966 booted emulators five times).
 - Put the emulator back as you found it: English, light theme, font scale 1.0, animations on.
 
@@ -47,9 +47,10 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Count each test an ExUnit module-level `for` generates as its own test, and break each value it checks (W2966).
 - Break the product code, never the test or a test helper; a break that fails the build proves nothing, so break a value, a branch or a string the test reads.
 - Break in a scratch copy, or in the tree with a byte-for-byte restore checked by `git diff --exit-code` on the file; never leave a break behind for `after_doing`'s `git add -A`.
-- Record one entry per test in the task reviewer's shape (test `file:line`, the break as file and exact change, the command, the failing line, `failed_when_broken`, `passes_when_restored`), keyed by test, not by break; write it to `.stride/.break-it-<task>.json` and give the same file to both reviewers (W2826).
+- Record one entry per test in the task reviewer's shape (test `file:line`, the break as file and exact change, the command, the failing line, `failed_when_broken`, `passes_when_restored`), keyed by test, not by break; write it to `.stride/.break-it-<task>.json` and give the same file to both reviewers (W2826). Keep `test` a plain `file:line` of the `@Test` line and put a Parameterized row's name in a `case` field: the gate matches no `file:line[row]` key. Rekey every entry of a test file you edit above its tests (W2827).
 - Break a screenshot test by changing a colour, padding or string the screen draws and run `verifyRoborazziDebug`; it must fail with a diff image under `build/outputs/roborazzi/`.
 - Break an instrumented test on an emulator (W2825 broke `MainActivity` to fail `LaunchTest`).
+- Break a concurrency test by removing the atomicity it guards (read, then write outside one `updateData`), so it fails with two winners; a flipped comparison only proves what another test already does (W2827).
 
 **CI**
 - android.yml runs ktlint, the unit and screenshot tests, and `connectedDebugAndroidTest` on an API 37.0 `google_apis` x86_64 `pixel_7` emulator.

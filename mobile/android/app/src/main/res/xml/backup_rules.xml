@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 to 11, which read these rules instead of data_extraction_rules.xml.
+     The token store (core:auth's TokenStore, files/auth/) never reaches a
+     backup, even if allowBackup is turned on later. BackupRulesTest checks it. -->
+<full-backup-content>
+    <exclude domain="file" path="auth/" />
+</full-backup-content>

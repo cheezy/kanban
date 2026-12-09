@@ -44,6 +44,10 @@ holds:
 - `MIN_SDK = 28`, `COMPILE_SDK = 37`, `COMPILE_SDK_MINOR = 2`, `TARGET_SDK = 37`;
 - `JDK = JavaVersion.VERSION_17`, the version CI pins;
 - `ROBORAZZI_CHANGE_THRESHOLD = 0f`, at most `ROBORAZZI_MAX_CHANGE_THRESHOLD = 0.01f`;
+- `TEST_INSTRUMENTATION_RUNNER`, AndroidX's `AndroidJUnitRunner`, which
+  `configureStrideAndroid` sets for the application and every library, so a
+  module's first `src/androidTest` needs no build-file line (moved there from
+  `app/build.gradle.kts` in W2827);
 - lint: `abortOnError`, `checkDependencies`, and the "newer version available"
   checks disabled, since every version is pinned on purpose;
 - `enforceCoreOnlyDependencies()`: a feature or the widget that depends on a
@@ -74,7 +78,11 @@ here shows up there.
   another (push adds POST_NOTIFICATIONS on Android 13 and later, asked from the
   design's section 6.2). `android_project_test.exs` pins the list.
 - **No backup.** `android:allowBackup="false"`, so the tokens the app stores
-  never reach a backup. Keep it off.
+  never reach a backup. Keep it off. It does not stop a device-to-device
+  transfer on Android 12 and later, so `res/xml/data_extraction_rules.xml`
+  (12 and later) and `res/xml/backup_rules.xml` (9 to 11) also exclude
+  `files/auth/`, `TokenStore.FOLDER`; `BackupRulesTest` and
+  `ReleaseManifestTest` guard both (W2827).
 - **The generated client (W2826).** openapi-generator 7.28's `kotlin`
   generator, `jvm-okhttp4` with kotlinx.serialization, reads
   `core/network/openapi.json`, which `mix mobile.api` derives through

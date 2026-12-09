@@ -26,6 +26,9 @@ object StrideAndroid {
     const val TARGET_SDK = 37
     val JDK: JavaVersion = JavaVersion.VERSION_17
 
+    /** The runner every module's instrumented tests (`src/androidTest`) run under. */
+    const val TEST_INSTRUMENTATION_RUNNER = "androidx.test.runner.AndroidJUnitRunner"
+
     /**
      * The one Roborazzi comparison tolerance, the share of pixels a screenshot
      * may differ from its reference (decision C4). It is the smallest value
@@ -62,6 +65,7 @@ internal fun ApplicationExtension.configureStrideAndroid() {
     defaultConfig {
         minSdk = StrideAndroid.MIN_SDK
         targetSdk = StrideAndroid.TARGET_SDK
+        testInstrumentationRunner = StrideAndroid.TEST_INSTRUMENTATION_RUNNER
     }
     compileOptions {
         sourceCompatibility = StrideAndroid.JDK
@@ -75,6 +79,7 @@ internal fun LibraryExtension.configureStrideAndroid() {
     compileSdkMinor = StrideAndroid.COMPILE_SDK_MINOR
     defaultConfig {
         minSdk = StrideAndroid.MIN_SDK
+        testInstrumentationRunner = StrideAndroid.TEST_INSTRUMENTATION_RUNNER
     }
     compileOptions {
         sourceCompatibility = StrideAndroid.JDK

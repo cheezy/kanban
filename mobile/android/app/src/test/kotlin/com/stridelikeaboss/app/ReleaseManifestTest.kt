@@ -14,7 +14,9 @@ import org.w3c.dom.Element
  * before this test runs and names in the `stride.releaseManifest` property.
  * The release build must answer the OAuth callback only as a verified App Link
  * on its one path, and register no custom URL scheme: a library that adds one
- * (AppAuth's redirect receiver does) fails here until it is removed.
+ * (AppAuth's redirect receiver does) fails here until it is removed. It must
+ * also keep `allowBackup` false and name both backup rule files, which keep
+ * the token store out of a backup and a device transfer.
  */
 class ReleaseManifestTest {
     private val text: String by lazy {
@@ -60,6 +62,15 @@ class ReleaseManifestTest {
             "com.stridelikeaboss.app.auth.OAuthCallbackActivity",
             android(filter.parentNode as Element, "name")
         )
+    }
+
+    @Test
+    fun `the release merged manifest turns backup off and names both backup rule files`() {
+        val application = children(manifest, "application").single()
+
+        assertEquals("false", android(application, "allowBackup"))
+        assertEquals("@xml/data_extraction_rules", android(application, "dataExtractionRules"))
+        assertEquals("@xml/backup_rules", android(application, "fullBackupContent"))
     }
 
     private fun filters(): List<Element> = children(manifest, "application")

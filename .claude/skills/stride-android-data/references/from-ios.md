@@ -9,7 +9,7 @@ references.
 | Android piece | iOS twin | Doc |
 |---|---|---|
 | `core:network` client, interceptors, 426 | `StrideKit/API/` (`APIClient`), `AppUpdateState` | `mobile/ios/CLAUDE.md` ("Reach the API through `StrideAPI`") |
-| `core:auth` token store | `StrideKit/Auth/` (`AuthStore`, `TokenPair`) | `mobile/ios/CLAUDE.md` ("Keep device tokens in `AuthStore`") |
+| `core:auth` token store (`TokenStore`, built in W2827) | `StrideKit/Auth/` (`AuthStore`, `TokenPair`) | `mobile/ios/CLAUDE.md` ("Keep device tokens in `AuthStore`") |
 | Sign-in screen and callback | `OAuthAttempt`, `OAuthFlow`, `OAuthRedirect`, `SignInModel` | [docs/ios-sign-in.md](../../../../docs/ios-sign-in.md) |
 | Approval key and signing | `StrideKit/Approval/` (`ApprovalSigner`, `ApprovalPayload`) | [docs/ios-approval-signer.md](../../../../docs/ios-approval-signer.md) |
 | Room cache | `StrideKit/Cache/` (`Cache`, `CacheKind`) | [docs/ios-cache.md](../../../../docs/ios-cache.md) |
@@ -43,9 +43,11 @@ references.
   anywhere (a widget, a worker) that refreshes is a device revocation waiting
   to happen: give the widget and workers read access only.
 - **Signed out versus locked.** iOS's Keychain refuses reads until the first
-  unlock; Android's Keystore can lose a key after a lock-screen change or a
-  restore. Both are "sign in again", never "crash" and never "signed out"
-  shown as an error.
+  unlock; Android's token key needs no user authentication, so a lock-screen
+  change keeps it, but a restore arrives without it and the Keystore can stop
+  being able to use it. Both are "sign in again", never "crash" and never
+  "signed out" shown as an error. Confirmed on Android in W2827: `TokenStore`
+  clears what it can't decrypt and reads as signed out.
 - **The stale answer.** A list fetched before a sign-out, or a reload that
   fails after a newer one landed, overwrote state on iOS until every screen
   got a request counter and the cache an epoch (W2793, W2797, W2808, W2814).

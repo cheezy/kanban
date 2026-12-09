@@ -130,3 +130,34 @@ W2826 (generated API client), fixed in the task:
 - A claim the build makes ("release builds carry neither") gets a guard test.
 - A doc comment says what exists now; what a later task adds is named with
   that task's id.
+
+W2827 (token store), fixed in the task:
+
+- A Keystore call sorts what it throws in one place (`keystoreCall`):
+  `GeneralSecurityException` is "for good" unless a cause in its chain is a
+  transient `android.security.KeyStoreException`; `ProviderException`,
+  `IllegalStateException`, `IllegalArgumentException` and a failed `KeyStore`
+  load (`KeyStoreException`, `NoSuchAlgorithmException`,
+  `CertificateException`) are "not now". Every sorted type has a test row.
+- A broad catch of `IllegalStateException` rethrows `CancellationException`
+  first, even in an inline helper no suspend call reaches yet.
+- A check on an SDK class whose constructor is hidden is tested on
+  Robolectric with the real class built by reflection, and an older release
+  by setting `Build.VERSION.SDK_INT` through `ReflectionHelpers`; a stand-in
+  exception leaves the real check untested.
+- A key's settings the task promises (size, mode, padding, purposes, no user
+  authentication) get an instrumented `KeyInfo` test; a round trip passes
+  with a 128-bit key too.
+- A ciphertext too short to hold the IV and tag is a bad tag ("for good"),
+  checked before `GCMParameterSpec`, whose `IllegalArgumentException` would
+  read as "not now" and keep a truncated file forever.
+- A dependency used only inside the module is `implementation`, never `api`
+  with a comment saying the app needs it; `TokenPair`, `TokenStore`'s methods
+  and helpers like `mayPass` are `internal` or `private` until another module
+  uses them.
+- A doc comment and a skill line say which call a failure clears and which it
+  fails (a read clears, a write keeps the pair), and name the task that builds
+  a caller they rely on (W2828 retries `clear()`).
+- A break-it entry's `test` is a plain `file:line` of the `@Test` line, with a
+  Parameterized row in a `case` field, and is rekeyed when a doc comment
+  above the test moves it.

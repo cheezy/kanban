@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. allowBackup="false" stops cloud backup but not a
+     device-to-device transfer, so the token store (core:auth's TokenStore,
+     files/auth/) is excluded from both here. BackupRulesTest checks it. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="auth/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="auth/" />
+    </device-transfer>
+</data-extraction-rules>

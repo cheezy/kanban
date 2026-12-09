@@ -13,6 +13,11 @@ The stories and commands behind the `stride-android-testing` checklist.
 | `app/src/test/.../auth/OAuthCallbackActivityTest.kt` | Robolectric | each route the callback activity takes, the browser pick, the no-browser fallback, and that it keeps the app in Recents (W2966) |
 | `app/src/androidTest/.../auth/OAuthCallbackFilterTest.kt`, `OAuthCallbackOtherPagesTest.kt` | instrumented | the device resolves the HTTPS callback (and in a debug build the scheme) to the callback activity, and no other Stride page (W2966) |
 | `core/auth/src/test/...` | JVM | the OAuth attempt, the callback check and its refusals (Parameterized), the redirect choice, the server URL rules and the waiting sign-in (W2966) |
+| `core/auth/src/test/.../TokenStoreTest.kt` | JVM | the token store over a temporary file and a fake cipher: save, rotate (and two at once), clear, signed out, a store cleared when it can't be decrypted or parsed, a Keystore refusal and a disk error that keep the file and fail the call (a clear included), and `signedIn` (W2827) |
+| `core/auth/src/test/.../KeystoreFailureTest.kt`, `KeystoreCallTest.kt`, `KeyReplacementTest.kt`, `KeystoreLoadTest.kt` | JVM (Parameterized) | how each Keystore failure is sorted into "not now" (keep the file) or "for good" (clear it), what leaves a Keystore call (a cancellation leaves as itself), when encrypting replaces the key, and that a failed `KeyStore` load is "not now"; `PassingRefusal` stands in for a transient `android.security.KeyStoreException` (W2827) |
+| `core/auth/src/test/.../TransientKeystoreErrorTest.kt` | JVM (Robolectric, SDK 34) | `isTransientKeystoreError` on a real `android.security.KeyStoreException` made through its hidden constructor (KeyMint's `SECURE_HW_BUSY`, -48, is transient; Keystore's `KEY_NOT_FOUND`, 7, is not), and with `Build.VERSION.SDK_INT` set to 32 through `ReflectionHelpers` (W2827) |
+| `core/auth/src/androidTest/.../KeystoreCipherTest.kt` | instrumented | the real Keystore cipher: the key's `KeyInfo` (AES-256, GCM, no padding, encrypt and decrypt, no user authentication), a round trip, a fresh IV, a changed byte, a truncated file cleared, a lost key not replaced, an unusable key replaced, a restored store without its key read as signed out, and `TokenStore.create` writing only ciphertext to `files/auth/` (W2827) |
+| `app/src/test/.../BackupRulesTest.kt` | Robolectric | the data extraction rules (cloud backup, device transfer) and the backup rules exclude `files/auth/`; `ReleaseManifestTest` checks the merged manifest names both and keeps `allowBackup` false (W2827) |
 | `test/kanban/mobile/android_project_test.exs` | ExUnit | modules, core-only dependencies, exact pins, the wrapper checksum, SDK levels, the tolerance, CI's emulator and retry, permissions, network security; the one verified callback filter, the debug-only scheme, the contract's redirect and client values, and the three local-host lists (W2966); only core:network names the generated APIs and infrastructure, and the fake and its fixtures are debug-only (W2826) |
 | `core/network/src/test/...` | JVM | every shared fixture decodes and encodes back, through `FixtureStrideApi` and through the generated APIs' own methods (Parameterized); unknown enum values and fields, nulls, a missing required field, dates, error bodies, the fake's misspelt keys, and `StrideApi` against core:network's `openapi.json` (W2826) |
 | `test/kanban/mobile/kotlin_contract_test.exs` | ExUnit | core:network's `openapi.json` matches what `KotlinContract` derives, keeps the app's operations and what they reach, and has no schema the Kotlin generator cannot compile (W2826) |
@@ -72,10 +77,11 @@ value.
 ```
 
 ```bash
-ANDROID_SERIAL=emulator-5556 ./gradlew connectedDebugAndroidTest
+ANDROID_SERIAL=emulator-5556 ./gradlew :app:connectedDebugAndroidTest :core:auth:connectedDebugAndroidTest
 ```
 
-Instrumented test reports land in `app/build/reports/androidTests/connected/`.
+Instrumented test reports land in each module's `build/reports/androidTests/connected/`
+(`app/` and `core/auth/`).
 A run on two emulators reports each device. `adb logcat -d` after a failure
 shows the crash; save it to the scratchpad rather than reading it all here.
 
@@ -100,7 +106,10 @@ shape:
 Key it by test, not by break: one break that fails three tests is three
 entries, each with its own `test` and failing line. A test an ExUnit
 module-level `for` generates gets one entry per value, all pointing at the
-`test` line. Restore each break byte for byte and check it with
+`test` line. A Parameterized row is the same: `test` stays a plain
+`file:line` of its `@Test` and the row's name goes in a `case` field; the
+skill gate reads only `file:line`, so a `file:line[row]` key matches no test
+(W2827). Restore each break byte for byte and check it with
 `git diff --exit-code <file>` before writing `passes_when_restored`. A test
 that cannot be broken gets `"not_broken_reason"` and nulls for the two
 booleans. Write the record before the first review and give the same path to

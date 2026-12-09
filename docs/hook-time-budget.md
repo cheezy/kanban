@@ -402,10 +402,11 @@ at the first failure, so a failing check leaves the task uncommitted:
    whole partitioned suite, `format --check-formatted`, `credo --strict` and
    `sobelow --config`.
 
-The emulator tests, `connectedDebugAndroidTest`, are in no hook: an emulator
-start alone uses much of the budget. Before the completion, the task runs them
-by hand on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, and CI
-runs them on API 37 after the push.
+The emulator tests are in no hook: an emulator start alone uses much of the
+budget. Before the completion, the task runs them by hand, naming each module
+that has a `src/androidTest` (`./gradlew :app:connectedDebugAndroidTest :core:auth:connectedDebugAndroidTest`),
+on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, and CI runs the
+root `connectedDebugAndroidTest` on API 37 after the push.
 [`mobile/android/CLAUDE.md`](../mobile/android/CLAUDE.md) says so too.
 
 Times on one 8-core machine, measured for W3049 before the Gradle project

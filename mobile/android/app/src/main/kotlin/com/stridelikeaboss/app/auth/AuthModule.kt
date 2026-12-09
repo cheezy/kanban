@@ -1,15 +1,18 @@
 package com.stridelikeaboss.app.auth
 
+import android.content.Context
 import com.stridelikeaboss.app.BuildConfig
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.auth.SignInCallbacks
+import com.stridelikeaboss.core.auth.TokenStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** The server this build signs in to, and the one place a sign-in callback is handed to. */
+/** The server this build signs in to, the one place a sign-in callback is handed to, and the token store. */
 @Module
 @InstallIn(SingletonComponent::class)
 internal object AuthModule {
@@ -20,4 +23,9 @@ internal object AuthModule {
     @Provides
     @Singleton
     fun signInCallbacks(server: ServerConfig): SignInCallbacks = SignInCallbacks(server)
+
+    // One store per process: DataStore refuses a second instance on the same file.
+    @Provides
+    @Singleton
+    fun tokenStore(@ApplicationContext context: Context): TokenStore = TokenStore.create(context)
 }
