@@ -33,5 +33,20 @@ defmodule KanbanWeb.BulkActionBarTest do
         assert html =~ "Actions groupées"
       end)
     end
+
+    test "the bulk Archive confirmation carries the period sentence" do
+      html = render_component(&BulkActionBar.bulk_action_bar/1, count: 2, retention_days: 30)
+
+      assert html =~
+               ~s(data-confirm="Archive 2 selected tasks? Goals are skipped. Archived tasks are deleted 30 days after they are archived.")
+    end
+
+    test "the bulk Archive confirmation has no period sentence when nothing is deleted" do
+      for days <- [nil, :infinity] do
+        html = render_component(&BulkActionBar.bulk_action_bar/1, count: 1, retention_days: days)
+
+        assert html =~ ~s(data-confirm="Archive 1 selected task? Goals are skipped.")
+      end
+    end
   end
 end

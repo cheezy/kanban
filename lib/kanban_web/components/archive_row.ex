@@ -23,6 +23,7 @@ defmodule KanbanWeb.ArchiveRow do
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.ArchivePeriod
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
   alias KanbanWeb.Duration
@@ -44,14 +45,15 @@ defmodule KanbanWeb.ArchiveRow do
       kebab button. Receives `phx-value-id={task.id}`.
     * `row_state` — what will happen to the row: `:on_hold` while a legal
       hold covers the board (shown with a lock and no date: it is never
-      deleted while held), or `nil`.
+      deleted while held), a `t:Kanban.Archives.RetentionStatus.row_state/0`
+      (its deletion date or why it is kept), or `nil`.
   """
   attr :task, :map, required: true
   attr :on_action_menu, :string, required: true
-  attr :row_state, :atom, default: nil
   attr :toggle_event, :string, default: nil
   attr :toggle_group_key, :string, default: nil
   attr :expanded, :boolean, default: true
+  attr :row_state, :any, default: nil
 
   def archive_row(assigns) do
     assigns = assign(assigns, :reason, normalized_reason(assigns.task))
@@ -339,7 +341,7 @@ defmodule KanbanWeb.ArchiveRow do
   end
 
   attr :task, :map, required: true
-  attr :row_state, :atom, default: nil
+  attr :row_state, :any, default: nil
 
   defp archived_by_cell(assigns) do
     user = loaded(assigns.task, :archived_by)
@@ -372,6 +374,13 @@ defmodule KanbanWeb.ArchiveRow do
       >
         <.icon name="hero-lock-closed" class="h-3 w-3" />
         {gettext("On hold")}
+      </span>
+      <span
+        :if={@row_state not in [nil, :on_hold]}
+        data-archive-row-retention={ArchivePeriod.row_state_kind(@row_state)}
+        style="font-size: 10.5px; line-height: 1.3; color: var(--ink-3);"
+      >
+        {ArchivePeriod.row_state_text(@row_state)}
       </span>
     </div>
     """

@@ -73,9 +73,12 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenuTest do
       assert html =~ ~s(phx-click="delete")
     end
 
-    test "row_state/1 is :on_hold only while held" do
-      assert RowWithMenu.row_state(true) == :on_hold
-      assert RowWithMenu.row_state(false) == nil
+    test "row_state/2 is :on_hold while held, before any retention state, else the retention state" do
+      date = ~U[2027-01-01 00:00:00Z]
+      assert RowWithMenu.row_state(true, {:deleted_after, date}) == :on_hold
+      assert RowWithMenu.row_state(true, nil) == :on_hold
+      assert RowWithMenu.row_state(false, {:deleted_after, date}) == {:deleted_after, date}
+      assert RowWithMenu.row_state(false, nil) == nil
     end
   end
 end

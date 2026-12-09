@@ -2776,6 +2776,21 @@ defmodule KanbanWeb.API.TaskControllerTest do
       %{task: task}
     end
 
+    test "an archived task on a board with a retention period carries no retention date or state (D14, W2872)",
+         %{conn: conn, task: task} do
+      Kanban.RetentionFixtures.put_site_archived_days(30)
+      {:ok, _} = Tasks.archive_task(task)
+
+      for path <- [~p"/api/tasks/#{task.id}", ~p"/api/tasks/#{task.id}?response_view=slim"] do
+        body = conn |> get(path) |> json_response(200)
+        text = Jason.encode!(body)
+
+        for word <- ~w(retention deleted_after kept_goal kept_dependency kept_forever) do
+          refute text =~ word, "#{path} mentions #{word}"
+        end
+      end
+    end
+
     test "response_view=slim returns the canonical summary row (W2074)", %{
       conn: conn,
       task: task

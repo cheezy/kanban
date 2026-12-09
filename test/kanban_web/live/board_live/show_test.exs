@@ -4523,6 +4523,64 @@ defmodule KanbanWeb.BoardLive.ShowTest do
                "列を削除できません: 他の列のタスクがこの列のタスクに依存しています。先にその依存関係を削除してください。"
     end
   end
+
+  describe "archive retention (W2872)" do
+    setup [:register_and_log_in_user]
+
+    setup do
+      Kanban.RetentionFixtures.put_site_archived_days(nil)
+      :ok
+    end
+
+    test "the task card Archive action shows the period sentence under it",
+         %{conn: conn, user: user} do
+      Kanban.RetentionFixtures.put_site_archived_days(60)
+      board = board_fixture(user)
+      task = board |> column_fixture() |> task_fixture()
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
+
+      assert view |> element("#archive-period-#{task.id}") |> render() =~
+               "Archived tasks are deleted 60 days after they are archived."
+
+      # Shown at every width, but in the card's flow below md: the action overlay
+      # is always visible on phones, so a caption inside it would cover the card.
+      caption = view |> element("#archive-period-#{task.id}") |> render()
+      refute caption =~ ~r/class="[^"]*(?<![:\w-])hidden\b/
+      assert caption =~ ~r/class="[^"]*\bmd:absolute\b/
+      refute caption =~ ~r/class="[^"]*(?<![:\w-])absolute\b/
+      refute has_element?(view, ".task-actions #archive-period-#{task.id}")
+
+      assert has_element?(
+               view,
+               ~s(.task-actions button[phx-click="archive_task"][aria-describedby="archive-period-#{task.id}"])
+             )
+    end
+
+    test "a board kept forever shows no period sentence on the card", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      task = board |> column_fixture() |> task_fixture()
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
+
+      assert has_element?(view, ~s(.task-actions button[phx-click="archive_task"]))
+      refute has_element?(view, "#archive-period-#{task.id}")
+      refute has_element?(view, ~s(button[phx-click="archive_task"][aria-describedby]))
+    end
+
+    test "a read-only member sees no card actions and so no period sentence",
+         %{conn: conn, user: user} do
+      Kanban.RetentionFixtures.put_site_archived_days(60)
+      owner = user_fixture()
+      board = board_fixture(owner)
+      task = board |> column_fixture() |> task_fixture()
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, user, :read_only, owner)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
+
+      refute has_element?(view, "#archive-period-#{task.id}")
+    end
+  end
 end
 
 defmodule KanbanWeb.BoardLive.ApiTokensCrashReportTest do

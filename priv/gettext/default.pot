@@ -18654,3 +18654,64 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Retention and legal hold"
 msgstr ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks are deleted %{count} day after they are archived."
+msgid_plural "Archived tasks are deleted %{count} days after they are archived."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks in this Organization are deleted %{count} day after they are archived."
+msgid_plural "Archived tasks in this Organization are deleted %{count} days after they are archived."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks on this board are kept forever."
+msgstr ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Deleted after %{date}"
+msgstr ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "From %{date}, archived tasks will be deleted %{count} day after they are archived."
+msgid_plural "From %{date}, archived tasks will be deleted %{count} days after they are archived."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept forever"
+msgstr ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while a task in this goal is open"
+msgstr ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while another task depends on it"
+msgstr ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "This Organization keeps archived tasks forever."
+msgstr ""
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "This period starts to apply to a moved board 7 days after the move. Until then, its archived tasks are kept at least as long as before."
+msgstr ""
+
+#: lib/kanban_web/live/workspace_live/settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Move this board here? Boards can't be moved back."
+msgstr ""

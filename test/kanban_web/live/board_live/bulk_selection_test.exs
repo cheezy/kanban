@@ -251,6 +251,24 @@ defmodule KanbanWeb.BoardLive.BulkSelectionTest do
       assert render_hook(view, "bulk_archive", %{}) =~ "Select at least one task"
     end
 
+    test "the archive confirmation carries the board's period sentence (W2872)", %{
+      conn: conn,
+      board: board,
+      todo: todo
+    } do
+      Kanban.RetentionFixtures.put_site_archived_days(21)
+      task = task_fixture(todo)
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
+
+      enter_selection(view)
+      select(view, task)
+
+      assert has_element?(
+               view,
+               ~s(#bulk-archive[data-confirm="Archive 1 selected task? Goals are skipped. Archived tasks are deleted 21 days after they are archived."])
+             )
+    end
+
     test "archive asks for confirmation and archives the selection", %{
       conn: conn,
       board: board,

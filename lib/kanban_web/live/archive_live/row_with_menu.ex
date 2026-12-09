@@ -29,6 +29,7 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
   attr :expanded, :boolean, default: true
   attr :attachments, :list, default: []
   attr :held, :boolean, default: false
+  attr :row_state, :any, default: nil
 
   def row_with_menu(assigns) do
     ~H"""
@@ -39,7 +40,7 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
         toggle_event={@toggle_event}
         toggle_group_key={@toggle_group_key}
         expanded={@expanded}
-        row_state={row_state(@held)}
+        row_state={row_state(@held, @row_state)}
       />
 
       <div
@@ -145,10 +146,11 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
 
   @doc """
   The row state `KanbanWeb.ArchiveRow.archive_row/1` shows: `:on_hold`
-  while a legal hold covers the board, else `nil`. On hold comes first: no
-  other state (such as a deletion date) applies while the row is held.
+  while a legal hold covers the board, else the row's retention state. On
+  hold comes first: no other state (such as a deletion date) applies while
+  the row is held.
   """
-  @spec row_state(boolean()) :: :on_hold | nil
-  def row_state(true), do: :on_hold
-  def row_state(false), do: nil
+  @spec row_state(boolean(), term()) :: term()
+  def row_state(true, _retention_state), do: :on_hold
+  def row_state(false, retention_state), do: retention_state
 end

@@ -445,4 +445,33 @@ defmodule KanbanWeb.ArchiveRowTest do
       refute html =~ "<time"
     end
   end
+
+  describe "archive_row/1 — retention state (W2872)" do
+    defp render_with_state(row_state) do
+      assigns = %{task: task(%{}), row_state: row_state}
+
+      rendered_to_string(~H"""
+      <ArchiveRow.archive_row task={@task} on_action_menu="open" row_state={@row_state} />
+      """)
+    end
+
+    test "shows the row's state under the archived-by line" do
+      html = render_with_state(:kept_goal)
+
+      assert html =~ ~s(data-archive-row-retention="kept_goal")
+      assert html =~ "Kept while a task in this goal is open"
+    end
+
+    test "shows a dated state with its kind" do
+      html = render_with_state({:deleted_after, ~U[2036-12-04 10:00:00Z]})
+
+      assert html =~ ~s(data-archive-row-retention="deleted_after")
+      assert html =~ "Deleted after"
+      assert html =~ "2036"
+    end
+
+    test "renders no state line without a state" do
+      refute render_row() =~ "data-archive-row-retention"
+    end
+  end
 end

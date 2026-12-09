@@ -46,7 +46,12 @@
         type="button"
         data-archive-bulk-old
         phx-click="bulk_archive_old"
-        data-confirm={gettext("Archive all completed tasks older than 30 days?")}
+        data-confirm={
+          KanbanWeb.ArchivePeriod.confirm(
+            gettext("Archive all completed tasks older than 30 days?"),
+            @retention.days
+          )
+        }
         style={[
           "display: inline-flex; align-items: center; gap: 4px;",
           "padding: 4px 10px; font-size: 12px;",
@@ -69,6 +74,8 @@
         {gettext("Back to Board")}
       </.link>
     </div>
+
+    <KanbanWeb.ArchivePeriod.period_header status={@retention} />
 
     <div style="padding: 14px 28px 14px;">
       <KanbanWeb.ArchiveStatsStrip.archive_stats_strip stats={@stats} />
@@ -206,6 +213,7 @@
               can_modify={@can_modify}
               held={@board_held}
               attachments={Map.get(@attachments_by_task, goal_group.goal_row.id, [])}
+              row_state={Map.get(@row_states, goal_group.goal_row.id)}
               toggle_event={if goal_group.child_rows != [], do: "toggle_goal_group"}
               toggle_group_key={if goal_group.child_rows != [], do: goal_group.key}
               expanded={group_expanded?(@collapsed_goal_groups, goal_group.key)}
@@ -293,6 +301,7 @@
                 can_modify={@can_modify}
                 held={@board_held}
                 attachments={Map.get(@attachments_by_task, task.id, [])}
+                row_state={Map.get(@row_states, task.id)}
               />
             <% end %>
           <% end %>

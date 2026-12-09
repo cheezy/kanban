@@ -44,6 +44,26 @@ defmodule Kanban.Archives do
   defdelegate count_held_before(cutoff, board_ids), to: Kanban.Archives.Retention
 
   @doc """
+  How long `board`'s archived tasks are kept now: the period in force, a
+  waiting change and the join grace. See `Kanban.Archives.RetentionStatus.for_board/2`.
+  """
+  @spec retention_status(Kanban.Boards.Board.t()) :: Kanban.Archives.RetentionStatus.t()
+  def retention_status(board), do: Kanban.Archives.RetentionStatus.for_board(board)
+
+  @doc "Each archived row's retention state. See `Kanban.Archives.RetentionStatus.row_states/2`."
+  defdelegate retention_row_states(status, rows),
+    to: Kanban.Archives.RetentionStatus,
+    as: :row_states
+
+  @doc """
+  How many days an Organization keeps archived tasks, or `:infinity`. See
+  `Kanban.Archives.RetentionStatus.for_organization/1`.
+  """
+  defdelegate organization_retention_days(organization_id),
+    to: Kanban.Archives.RetentionStatus,
+    as: :for_organization
+
+  @doc """
   Returns the list of archived tasks, newest first.
 
   `:column` and `:archived_by` are preloaded so callers can render the

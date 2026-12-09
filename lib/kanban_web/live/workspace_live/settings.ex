@@ -53,6 +53,7 @@ defmodule KanbanWeb.WorkspaceLive.Settings do
   alias Ecto.Changeset
   alias Kanban.Accounts
   alias Kanban.Accounts.User
+  alias Kanban.Archives
   alias Kanban.Plans
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Invitations
@@ -98,6 +99,7 @@ defmodule KanbanWeb.WorkspaceLive.Settings do
     |> assign(:page_title, gettext("Workspace settings"))
     |> assign(:workspace, workspace)
     |> assign(:can_manage?, can_manage?)
+    |> assign(:org_retention_days, org_retention_days(can_manage?, workspace))
     |> assign(:section, :members)
     |> assign(:invite_form, invite_form())
     |> assign(:token_form, Tokens.form())
@@ -116,6 +118,12 @@ defmodule KanbanWeb.WorkspaceLive.Settings do
     |> assign(:tokens, Tokens.list(user, workspace))
     |> assign(:exports, Exports.list(user, workspace))
   end
+
+  defp org_retention_days(true, %Workspace{organization_id: organization_id})
+       when is_integer(organization_id),
+       do: Archives.organization_retention_days(organization_id)
+
+  defp org_retention_days(_can_manage?, _workspace), do: nil
 
   defp movable_boards(true, user), do: Workspaces.list_movable_boards(user)
   defp movable_boards(false, _user), do: []

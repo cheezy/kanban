@@ -18693,3 +18693,64 @@ msgstr "9 décembre 2026"
 #, elixir-autogen, elixir-format
 msgid "Retention and legal hold"
 msgstr "Durée de conservation et conservation légale"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks are deleted %{count} day after they are archived."
+msgid_plural "Archived tasks are deleted %{count} days after they are archived."
+msgstr[0] "Les tâches archivées sont supprimées %{count} jour après leur archivage."
+msgstr[1] "Les tâches archivées sont supprimées %{count} jours après leur archivage."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks in this Organization are deleted %{count} day after they are archived."
+msgid_plural "Archived tasks in this Organization are deleted %{count} days after they are archived."
+msgstr[0] "Les tâches archivées de cette organisation sont supprimées %{count} jour après leur archivage."
+msgstr[1] "Les tâches archivées de cette organisation sont supprimées %{count} jours après leur archivage."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks on this board are kept forever."
+msgstr "Les tâches archivées de ce tableau sont conservées indéfiniment."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Deleted after %{date}"
+msgstr "Supprimée après le %{date}"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "From %{date}, archived tasks will be deleted %{count} day after they are archived."
+msgid_plural "From %{date}, archived tasks will be deleted %{count} days after they are archived."
+msgstr[0] "À partir du %{date}, les tâches archivées seront supprimées %{count} jour après leur archivage."
+msgstr[1] "À partir du %{date}, les tâches archivées seront supprimées %{count} jours après leur archivage."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept forever"
+msgstr "Conservée indéfiniment"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while a task in this goal is open"
+msgstr "Conservée tant qu'une tâche de cet objectif est ouverte"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while another task depends on it"
+msgstr "Conservée tant qu'une autre tâche en dépend"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "This Organization keeps archived tasks forever."
+msgstr "Cette organisation conserve les tâches archivées indéfiniment."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "This period starts to apply to a moved board 7 days after the move. Until then, its archived tasks are kept at least as long as before."
+msgstr "Cette durée s'applique à un tableau déplacé 7 jours après le déplacement. D'ici là, ses tâches archivées sont conservées au moins aussi longtemps qu'avant."
+
+#: lib/kanban_web/live/workspace_live/settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Move this board here? Boards can't be moved back."
+msgstr "Déplacer ce tableau ici ? Les tableaux ne peuvent pas être renvoyés."

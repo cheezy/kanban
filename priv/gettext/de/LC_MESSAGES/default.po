@@ -18743,3 +18743,64 @@ msgstr "9. Dezember 2026"
 #, elixir-autogen, elixir-format
 msgid "Retention and legal hold"
 msgstr "Aufbewahrungsfristen und rechtliche Aufbewahrung"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks are deleted %{count} day after they are archived."
+msgid_plural "Archived tasks are deleted %{count} days after they are archived."
+msgstr[0] "Archivierte Aufgaben werden %{count} Tag nach der Archivierung gelöscht."
+msgstr[1] "Archivierte Aufgaben werden %{count} Tage nach der Archivierung gelöscht."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks in this Organization are deleted %{count} day after they are archived."
+msgid_plural "Archived tasks in this Organization are deleted %{count} days after they are archived."
+msgstr[0] "Archivierte Aufgaben in dieser Organisation werden %{count} Tag nach der Archivierung gelöscht."
+msgstr[1] "Archivierte Aufgaben in dieser Organisation werden %{count} Tage nach der Archivierung gelöscht."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Archived tasks on this board are kept forever."
+msgstr "Archivierte Aufgaben auf diesem Board werden unbegrenzt aufbewahrt."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Deleted after %{date}"
+msgstr "Gelöscht nach dem %{date}"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "From %{date}, archived tasks will be deleted %{count} day after they are archived."
+msgid_plural "From %{date}, archived tasks will be deleted %{count} days after they are archived."
+msgstr[0] "Ab dem %{date} werden archivierte Aufgaben %{count} Tag nach der Archivierung gelöscht."
+msgstr[1] "Ab dem %{date} werden archivierte Aufgaben %{count} Tage nach der Archivierung gelöscht."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept forever"
+msgstr "Unbegrenzt aufbewahrt"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while a task in this goal is open"
+msgstr "Aufbewahrt, solange eine Aufgabe in diesem Ziel offen ist"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "Kept while another task depends on it"
+msgstr "Aufbewahrt, solange eine andere Aufgabe davon abhängt"
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "This Organization keeps archived tasks forever."
+msgstr "Diese Organisation bewahrt archivierte Aufgaben unbegrenzt auf."
+
+#: lib/kanban_web/components/archive_period.ex
+#, elixir-autogen, elixir-format
+msgid "This period starts to apply to a moved board 7 days after the move. Until then, its archived tasks are kept at least as long as before."
+msgstr "Dieser Zeitraum gilt für ein verschobenes Board ab 7 Tagen nach dem Verschieben. Bis dahin werden seine archivierten Aufgaben mindestens so lange aufbewahrt wie zuvor."
+
+#: lib/kanban_web/live/workspace_live/settings.html.heex
+#, elixir-autogen, elixir-format
+msgid "Move this board here? Boards can't be moved back."
+msgstr "Dieses Board hierher verschieben? Boards können nicht zurückverschoben werden."

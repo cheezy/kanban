@@ -156,6 +156,7 @@ defmodule KanbanWeb.BoardLive.Params do
     |> assign(:page_title, BoardState.page_title(socket.assigns.live_action))
     |> assign(:board, board)
     |> BoardState.assign_access(user_access)
+    |> BoardState.assign_archive_retention(board)
     |> assign(:field_visibility, board.field_visibility || %{})
     |> assign(:task, task)
     |> assign(:has_columns, not Enum.empty?(columns))

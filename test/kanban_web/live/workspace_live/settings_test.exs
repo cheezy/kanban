@@ -306,6 +306,95 @@ defmodule KanbanWeb.WorkspaceLive.SettingsTest do
       refute Repo.get!(Board, board.id).workspace_id == ctx.workspace.id
       assert has_element?(view, "#move-board-form")
     end
+
+    test "the move card states the Organization's period and when it starts to apply to the moved board",
+         ctx do
+      Kanban.RetentionFixtures.archived_retention_fixture(ctx.organization, :days, 90)
+      _board = board_fixture(ctx.org_admin, %{name: "Personal roadmap"})
+
+      {view, _html} = admin_view(ctx, ~p"/workspace/settings?section=boards")
+
+      line = view |> element("#move-board-retention") |> render()
+
+      assert line =~
+               "Archived tasks in this Organization are deleted 90 days after they are archived."
+
+      assert line =~ "This period starts to apply to a moved board 7 days after the move."
+    end
+
+    test "the move card says an Organization that keeps archived tasks forever keeps them", ctx do
+      Kanban.RetentionFixtures.archived_retention_fixture(ctx.organization, :forever, nil)
+      _board = board_fixture(ctx.org_admin, %{name: "Personal roadmap"})
+
+      {view, _html} = admin_view(ctx, ~p"/workspace/settings?section=boards")
+
+      assert view |> element("#move-board-retention") |> render() =~
+               "This Organization keeps archived tasks forever."
+    end
+
+    test "the move asks for confirmation and the confirmation states the Organization's period",
+         ctx do
+      Kanban.RetentionFixtures.archived_retention_fixture(ctx.organization, :days, 90)
+      _board = board_fixture(ctx.org_admin, %{name: "Personal roadmap"})
+
+      {view, _html} = admin_view(ctx, ~p"/workspace/settings?section=boards")
+
+      assert has_element?(
+               view,
+               ~s(#move-board-button[data-confirm^="Move this board here?"][data-confirm*="Boards can't be moved back."])
+             )
+
+      assert has_element?(
+               view,
+               ~s(#move-board-button[data-confirm$="Archived tasks are deleted 90 days after they are archived."])
+             )
+    end
+
+    test "the move confirmation has no period when the Organization keeps archived tasks forever",
+         ctx do
+      Kanban.RetentionFixtures.archived_retention_fixture(ctx.organization, :forever, nil)
+      _board = board_fixture(ctx.org_admin, %{name: "Personal roadmap"})
+
+      {view, _html} = admin_view(ctx, ~p"/workspace/settings?section=boards")
+
+      assert has_element?(
+               view,
+               ~s(#move-board-button[data-confirm="Move this board here? Boards can't be moved back."])
+             )
+    end
+
+    test "the move card has no period line when there is no board to move", ctx do
+      {view, _html} = admin_view(ctx, ~p"/workspace/settings?section=boards")
+
+      assert has_element?(view, "#no-movable-boards")
+      refute has_element?(view, "#move-board-retention")
+    end
+
+    test "the move's quota refusal is still shown", ctx do
+      previous = Application.get_env(:kanban, Kanban.Attachments.Limits)
+
+      on_exit(fn ->
+        if previous,
+          do: Application.put_env(:kanban, Kanban.Attachments.Limits, previous),
+          else: Application.delete_env(:kanban, Kanban.Attachments.Limits)
+      end)
+
+      Application.put_env(:kanban, Kanban.Attachments.Limits, organization_quota_bytes: 2048)
+      Kanban.RetentionFixtures.archived_retention_fixture(ctx.organization, :days, 30)
+      board = board_fixture(ctx.org_admin, %{name: "Heavy roadmap"})
+      attachment_fixture(board |> column_fixture() |> task_fixture(), %{byte_size: 3072})
+
+      {view, _html} = admin_view(ctx, ~p"/workspace/settings?section=boards")
+
+      html =
+        view
+        |> form("#move-board-form", %{"move" => %{"board_id" => Integer.to_string(board.id)}})
+        |> render_submit()
+
+      assert html =~ "this Organization has 2 KB of attachment storage left, so it is 1 KB short."
+      assert view |> element("#move-board-retention") |> render() =~ "deleted 30 days after"
+      refute Repo.get!(Board, board.id).workspace_id == ctx.workspace.id
+    end
   end
 
   describe "invitations (W2219)" do

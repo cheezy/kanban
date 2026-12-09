@@ -12,6 +12,7 @@ defmodule KanbanWeb.BoardLive.BoardState do
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [put_flash: 3, stream: 3, stream: 4]
 
+  alias Kanban.Archives
   alias Kanban.Boards
   alias Kanban.Columns
   alias Kanban.Tasks
@@ -31,6 +32,7 @@ defmodule KanbanWeb.BoardLive.BoardState do
     |> assign(:board, board_with_metrics)
     |> assign_access(user_access)
     |> BulkSelection.assign_lock(board)
+    |> assign_archive_retention(board)
     |> assign(:field_visibility, board.field_visibility || %{})
     |> assign(:has_columns, not Enum.empty?(columns))
     |> assign_hold_state()
@@ -46,6 +48,25 @@ defmodule KanbanWeb.BoardLive.BoardState do
   """
   def assign_hold_state(socket) do
     assign(socket, :hold, Kanban.LegalHolds.board_hold_state(socket.assigns.board.id))
+  end
+
+  @doc """
+  Assigns `:archive_retention_days`, how many days `board` keeps archived
+  tasks (`:infinity` when they are kept forever), which the card's Archive
+  action and the bulk bar's Archive confirmation state (W2872). Read the first
+  time this socket loads the board and kept on later patches, like the bulk
+  lock, so a filter change does not re-read the policy.
+  """
+  def assign_archive_retention(
+        %{assigns: %{archive_retention_board_id: board_id}} = socket,
+        %{id: board_id}
+      ),
+      do: socket
+
+  def assign_archive_retention(socket, board) do
+    socket
+    |> assign(:archive_retention_days, Archives.retention_status(board).days)
+    |> assign(:archive_retention_board_id, board.id)
   end
 
   @doc """

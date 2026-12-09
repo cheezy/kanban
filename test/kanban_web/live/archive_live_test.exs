@@ -2117,4 +2117,218 @@ defmodule KanbanWeb.ArchiveLiveTest do
       assert has_element?(view, "[data-archive-menu-delete]")
     end
   end
+
+  describe "retention (W2872)" do
+    setup [:register_and_log_in_user, :create_board_with_column]
+
+    setup do
+      Kanban.RetentionFixtures.put_site_archived_days(nil)
+      :ok
+    end
+
+    defp into_organization(board, choice, days, opts \\ []) do
+      organization = Kanban.OrganizationsFixtures.organization_fixture()
+      Kanban.RetentionFixtures.archived_retention_fixture(organization, choice, days, opts)
+      workspace = Kanban.WorkspacesFixtures.org_workspace_fixture(organization)
+
+      Kanban.Boards.Board
+      |> where([b], b.id == ^board.id)
+      |> Kanban.Repo.update_all(set: [workspace_id: workspace.id])
+
+      organization
+    end
+
+    test "the header says how long archived tasks are kept", %{conn: conn, board: board} do
+      into_organization(board, :days, 30)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert view |> element("[data-archive-retention-period]") |> render() =~
+               "Archived tasks are deleted 30 days after they are archived."
+
+      refute has_element?(view, "[data-archive-retention-pending]")
+    end
+
+    test "a board kept forever says so in the header", %{conn: conn, board: board} do
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert view |> element("[data-archive-retention-period]") |> render() =~
+               "Archived tasks on this board are kept forever."
+    end
+
+    test "a pending change adds the From date line", %{conn: conn, board: board} do
+      effective_at = :second |> DateTime.utc_now() |> DateTime.add(5 * 86_400, :second)
+      into_organization(board, :days, 365, pending: {:days, 90}, effective_at: effective_at)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert view |> element("[data-archive-retention-period]") |> render() =~
+               "deleted 365 days after"
+
+      assert view |> element("[data-archive-retention-pending]") |> render() =~
+               "From #{KanbanWeb.LocalTime.format(effective_at, :date)}, archived tasks will be deleted 90 days after they are archived."
+    end
+
+    test "each row shows its state", %{conn: conn, board: board, column: column} do
+      into_organization(board, :days, 30)
+      plain = archive_on(column, "Plain", days_ago(3))
+
+      {:ok, goal} =
+        column
+        |> task_fixture(%{title: "Goal", type: :goal})
+        |> Tasks.update_task(%{archived_at: days_ago(3)})
+
+      _open_child = task_fixture(column, %{title: "Open child", parent_id: goal.id})
+      needed = archive_on(column, "Needed", days_ago(3))
+
+      {:ok, _} =
+        column
+        |> task_fixture(%{title: "Dependent"})
+        |> Tasks.update_task(%{dependencies: [needed.identifier]})
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      deleted_after =
+        plain.archived_at
+        |> DateTime.add(30 * 86_400, :second)
+        |> KanbanWeb.LocalTime.format(:short_date)
+
+      assert view
+             |> element(
+               ~s(#{archive_row_selector(plain)} [data-archive-row-retention="deleted_after"])
+             )
+             |> render() =~
+               "Deleted after #{deleted_after}"
+
+      assert view
+             |> element(
+               ~s([data-archive-row-id="#{goal.id}"] [data-archive-row-retention="kept_goal"])
+             )
+             |> render() =~
+               "Kept while a task in this goal is open"
+
+      assert view
+             |> element(
+               ~s(#{archive_row_selector(needed)} [data-archive-row-retention="kept_dependency"])
+             )
+             |> render() =~
+               "Kept while another task depends on it"
+    end
+
+    test "a read-only member sees the period and row states but no archive actions",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      column = column_fixture(board, %{name: "Test Column"})
+      Kanban.Boards.add_user_to_board(board, user, :read_only, owner)
+      into_organization(board, :days, 30)
+      task = archive_on(column, "Read only row", days_ago(3))
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert view |> element("[data-archive-retention-period]") |> render() =~
+               "deleted 30 days after"
+
+      assert has_element?(
+               view,
+               ~s(#{archive_row_selector(task)} [data-archive-row-retention="deleted_after"])
+             )
+
+      refute has_element?(view, "[data-archive-bulk-old]")
+      render_click(view, "open_archive_menu", %{"id" => task.id})
+      refute has_element?(view, "[data-archive-menu-restore]")
+      refute has_element?(view, "[data-archive-menu-delete]")
+    end
+
+    test "rows on a board kept forever say Kept forever", %{
+      conn: conn,
+      board: board,
+      column: column
+    } do
+      task = archive_on(column, "Kept", days_ago(400))
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert view
+             |> element(
+               ~s(#{archive_row_selector(task)} [data-archive-row-retention="kept_forever"])
+             )
+             |> render() =~
+               "Kept forever"
+    end
+
+    test "Deleted after dates are in the reader's locale with the year", %{
+      conn: conn,
+      board: board,
+      column: column
+    } do
+      Kanban.RetentionFixtures.put_site_archived_days(3650)
+      task = archive_on(column, "Long kept", days_ago(1))
+      deleted_at = DateTime.add(task.archived_at, 3650 * 86_400, :second)
+
+      {:ok, view, _html} =
+        conn
+        |> Plug.Test.init_test_session(%{"locale" => "fr"})
+        |> live(~p"/boards/#{board}/archive")
+
+      expected =
+        Gettext.with_locale(KanbanWeb.Gettext, "fr", fn ->
+          KanbanWeb.LocalTime.format(deleted_at, :short_date)
+        end)
+
+      html =
+        view
+        |> element(~s(#{archive_row_selector(task)} [data-archive-row-retention]))
+        |> render()
+
+      assert html =~ expected
+      assert html =~ Integer.to_string(deleted_at.year)
+      refute html =~ "Deleted after"
+    end
+
+    test "Archive old (30d+) confirmation carries the period sentence on a board with a period",
+         %{conn: conn, board: board} do
+      into_organization(board, :days, 45)
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert has_element?(
+               view,
+               ~s([data-archive-bulk-old][data-confirm="Archive all completed tasks older than 30 days? Archived tasks are deleted 45 days after they are archived."])
+             )
+    end
+
+    test "no period sentence on a board kept forever", %{conn: conn, board: board} do
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert has_element?(
+               view,
+               ~s([data-archive-bulk-old][data-confirm="Archive all completed tasks older than 30 days?"])
+             )
+    end
+
+    test "a row archived after the page loaded shows its state after the archive broadcast",
+         %{conn: conn, board: board, column: column} do
+      into_organization(board, :days, 30)
+      task = task_fixture(column, %{title: "Archived later"})
+
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      refute has_element?(view, archive_row_selector(task))
+
+      {:ok, archived} = Tasks.archive_task(task)
+      _ = render(view)
+
+      expected =
+        archived.archived_at
+        |> DateTime.add(30 * 86_400, :second)
+        |> KanbanWeb.LocalTime.format(:short_date)
+
+      assert view
+             |> element(
+               ~s(#{archive_row_selector(task)} [data-archive-row-retention="deleted_after"])
+             )
+             |> render() =~
+               "Deleted after #{expected}"
+    end
+  end
 end

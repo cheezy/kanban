@@ -32,6 +32,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
   alias KanbanWeb.ArchiveLive.Filters
   alias KanbanWeb.ArchiveLive.Flashes
   alias KanbanWeb.ArchiveLive.Reload
+  alias KanbanWeb.ArchiveLive.Retention
   alias KanbanWeb.IdParams
 
   @impl true
@@ -274,6 +275,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
     |> assign(:collapsed_goal_groups, MapSet.new())
     |> assign(:reload_timer, nil)
     |> assign_attachments()
+    |> Retention.assign_retention()
   end
 
   # The reset state for every filter dimension — reason, assignee (and its
@@ -302,6 +304,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
         |> recompute_rows()
         |> assign(:stats, load_stats(socket.assigns.board.id))
         |> assign_attachments()
+        |> Retention.assign_retention()
         |> close_menu()
     end
   end

@@ -116,12 +116,17 @@ defmodule KanbanWeb.BulkActionBar do
       empty.
     * `locked` — renders the locked Bulk actions prompt in place of the
       controls. Default `false`.
+    * `retention_days` — how many days the board keeps archived tasks
+      (`Kanban.Archives.RetentionStatus`), or `:infinity`/`nil` when nothing
+      is deleted. With a number, the Archive confirmation adds the period
+      sentence. Default `nil`.
   """
   attr :count, :integer, required: true
   attr :columns, :list, default: []
   attr :members, :list, default: []
   attr :labels, :list, default: []
   attr :locked, :boolean, default: false
+  attr :retention_days, :any, default: nil
 
   def bulk_action_bar(%{locked: true} = assigns) do
     ~H"""
@@ -245,11 +250,14 @@ defmodule KanbanWeb.BulkActionBar do
         phx-click="bulk_archive"
         disabled={@none?}
         data-confirm={
-          dngettext(
-            "tasks",
-            "Archive %{count} selected task? Goals are skipped.",
-            "Archive %{count} selected tasks? Goals are skipped.",
-            @count
+          KanbanWeb.ArchivePeriod.confirm(
+            dngettext(
+              "tasks",
+              "Archive %{count} selected task? Goals are skipped.",
+              "Archive %{count} selected tasks? Goals are skipped.",
+              @count
+            ),
+            @retention_days
           )
         }
         class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
