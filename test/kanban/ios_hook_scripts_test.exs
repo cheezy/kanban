@@ -42,6 +42,22 @@ defmodule Kanban.IosHookScriptsTest do
       assert output =~ "STUB_SUITE_RAN"
     end
 
+    test "counts the stride-android skills as part of the mobile apps", %{repo: repo} do
+      write!(repo, "mobile/android/app/src/main/kotlin/Board.kt")
+      write!(repo, ".claude/skills/stride-android/SKILL.md")
+      write!(repo, ".claude/skills/stride-android-data/references/from-ios.md")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      assert output =~ "test/mix/tasks/android "
+      refute output =~ "STUB_SUITE_RAN"
+
+      write!(repo, ".claude/skills/stride-androidx/SKILL.md")
+
+      assert {output, 0} = run_script(repo, "ios_elixir_checks.sh")
+      assert output =~ ".claude/skills/stride-androidx/SKILL.md is outside mobile/"
+      assert output =~ "STUB_SUITE_RAN"
+    end
+
     test "counts the stride-ios topic skills as part of the iOS app", %{repo: repo} do
       write!(repo, "mobile/ios/View.swift")
 

@@ -1,0 +1,78 @@
+---
+name: stride-android-data
+description: Use with stride-android when a Stride Android change touches core:network, core:auth, core:data or core:push - the generated OpenAPI client, the version header, token refresh and the 426 screen, sign-in with AppAuth and the App Links callback, tokens in DataStore under a Keystore key, the approval key and BiometricPrompt, the Room cache, live updates and FCM - and what the iOS app learned about each.
+---
+
+# Stride Android: data, sign-in and the API
+
+Part of the `stride-android` skill, split out by topic. Load `stride-android`
+first: it says how a task goes here and names the other topic skills. Read the
+checklist every time; `references/from-ios.md` has the iOS app's lessons in
+full, each with the iOS type that holds it, so read the iOS code before
+building its Android twin. `android-skills:android-data-layer`,
+`android-skills:datastore` and `android-skills:kotlin-coroutines` have the
+general patterns. The design's sections 7, 9 and 11 are the contract.
+
+## Before you write
+
+**The API client (W2826, W2828)**
+- Generate the client in `core:network` with openapi-generator (OkHttp and kotlinx.serialization) from `mobile/shared/openapi.json`, in the build, never committed; pin the generator plugin in the catalog. `mix mobile.api` checks and copies the contract; when the client lacks something, change the contract, not the generated code.
+- Keep the generated types inside `core:network` and the repositories; map them to domain models at the repository, so a contract change does not reach a view model.
+- Build one `OkHttpClient` and one API client for the process (a Hilt `@Singleton`); two would refresh the same token twice, and the server revokes the device for a reused refresh token (design §7.1).
+- Send `X-Stride-App: android/<versionName> (<versionCode>)` on every request through an interceptor (design §7.2).
+- Refresh on 401 once through an OkHttp `Authenticator`, serialised by a lock so concurrent 401s share one refresh, and retry the request with the new token; a refused refresh signs the device out, which only the auth store announces.
+- On 426, set one app-wide "update required" state with the server's `store_url` when it is a Play Store page and the app's own page otherwise; no view model handles 426.
+- Follow no redirect (`followRedirects(false)`), send only to the Stride host, and repeat only reads.
+- Never log a request, a response, a header or an error that holds one: no `HttpLoggingInterceptor` in any build (`stride-android`'s logging lesson)
+- Test against `mobile/shared/fixtures/` through OkHttp's `MockWebServer` or a fake call factory, through the same generated decoding; test each status the screen handles with a body that matches the schema.
+- Read a 403 whose body is not `plan_required` as forbidden from the status, since the body may not decode (iOS W2969).
+
+**Sign-in (W2829, W2966)**
+- Sign in through AppAuth with a Custom Tab and PKCE `S256`, a new verifier and `state` for each press, and check the callback's `state`; never a WebView.
+- Wait on the claimed HTTPS callback `https://www.stridelikeaboss.com/oauth/callback` through a verified App Link (`android:autoVerify="true"` on that path only), with the private scheme `com.stridelikeaboss.app:/oauth/callback` only where the HTTPS one cannot work; one attempt keeps one redirect, since the server binds the code to it (iOS `OAuthRedirect`). The server's `assetlinks.json` lists the app only once `STRIDE_ANDROID_PACKAGE` and `STRIDE_ANDROID_CERT_FINGERPRINTS` are set.
+- Exchange the code once: the server burns a code it refuses.
+- Send the device details and the approval public key (uncompressed P-256 point, unpadded base64url, 87 characters) with the exchange; make the key before the browser opens.
+- Call `GET /api/me` after every sign-in and at launch; show the locked panel when the plan does not include the app.
+
+**Tokens (W2827)**
+- Keep the token pair in DataStore, encrypted with AES-GCM under a key in the Android Keystore (no user authentication on this key); never in SharedPreferences and never in a backup (`allowBackup` stays false).
+- Give the pair a `toString()` that prints `TokenPair(redacted)`.
+- Tell a Keystore failure from "signed out": a missing pair is signed out, a key the Keystore lost (a restore, a cleared lock screen) is a sign-in to repeat, not a crash.
+- Only the app writes the pair; the widget and the messaging service read at most.
+- Test the store against an in-memory DataStore and a fake cipher behind an interface; a real Keystore runs only in an instrumented test.
+
+**The approval key**
+- Make the key in the Keystore: EC P-256, `setUserAuthenticationRequired(true)` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`, invalidated by biometric enrolment; sign through `BiometricPrompt.CryptoObject` (design §13).
+- Sign only the server's one-time challenge, built from `Kanban.Reviews.ApprovalSignature`'s five lines with no trailing line feed, DER signature in unpadded base64url (iOS W2798).
+- A closed prompt is a cancel, never an error; a key that is gone or invalidated is a new sign-in, at most one per approval (iOS W2798, W2799).
+- Put the Keystore and BiometricPrompt behind interfaces the app owns, with fakes for tests, and test the error mappings as pure functions.
+- Resend an approval only after a transport failure, once, with the same `Idempotency-Key` and body (iOS W2799).
+- Approve only while the review's `approvable_here` is true; never compare a size with a limit in the app.
+
+**The cache**
+- Cache API responses in Room, in app-private storage, each with its fetch time for the offline banner; wipe it on sign-out, on `device_revoked` and when the person changes (design §9.3, §11).
+- Read a session epoch before a request and store the answer only if it has not changed, so an answer that set out before a sign-out is dropped (iOS `Cache.epoch`).
+- Give a screen that fetches and listens a request counter and a session counter, so a late or failed answer never overwrites a newer one (iOS W2793, W2797).
+- Expect an added required field to make an old cached copy fail to decode; make it optional in the contract when an old copy must still show (iOS W3033).
+- Never cache a token. Set `FLAG_SECURE` on review screens (design §9.3).
+
+**Live updates and push**
+- Open one socket per process carrying `me:inbox` and `me:agents`, with a fresh single-use socket token for each connect; never let a library reconnect by itself, and read a revoke from the next token request failing (iOS W2792).
+- Replace what a screen shows with each channel's full state; never merge.
+- Send the FCM token only to `PUT /api/me/devices/current`, only when its digest changed; keep only the digest, and forget it on sign-out (iOS W2811, W2814).
+- Create one notification channel per event type at first launch; ask `POST_NOTIFICATIONS` (Android 13 and later) only from the Turn on notifications prompt (design §6.2).
+- Show in a notification and the widget only what design §9.4 allows; never agent free text, review notes, hook output, code or comments. A push opens the app; never an approve or reply action.
+- Open a route from a push or link only after checking it still applies, and compare the session after that check's suspension point (iOS W2813).
+
+**Sign-out**
+- Run the device sign-out's steps in order (unregister push, `DELETE /api/me/devices/current`, drop the FCM token, wipe the cache, clear the tokens), the local steps even when the server or the network fails (iOS W2814).
+
+## References
+
+- [references/from-ios.md](references/from-ios.md): the iOS types and docs each line above comes from, and the traps behind them; read before building the Android twin of an iOS piece.
+
+## Keep this skill current
+
+- Add a lesson as one checklist line above, with its task id (and `lesson:<id>` when `mix android.lessons` enforces it), and its story in the reference file, in the same task.
+- Correct or delete a line that turned out wrong; mark an iOS lesson as confirmed on Android with the Android task id when a task builds it.
+- After editing this skill, load it again with the Skill tool: the project skill gate (`docs/claude-skill-gate.md`) counts only loads made after a skill's SKILL.md last changed.

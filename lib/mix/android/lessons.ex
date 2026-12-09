@@ -1,0 +1,251 @@
+defmodule Mix.Android.Lessons do
+  @moduledoc """
+  Checks the Android app's Kotlin and Gradle files against the lessons the
+  `stride-android` skills record, so a rule that a review, a CI run or the
+  iOS app once paid for is caught in seconds instead, before Gradle starts.
+  `Mix.Lessons` is the engine; this module holds the Android lessons and the
+  folders they apply to.
+
+  By default only the lines a branch adds are checked: the `.kt` and
+  `.gradle.kts` lines that differ from `main` under `mobile/android`, and every
+  line of an untracked one. A line that must break a lesson says why in a
+  `// lesson-ok: <reason>` comment, on the line itself or on the line above.
+  Build output (`build/`, `.gradle/`, `.kotlin/`) is never checked, and comment
+  lines are not checked.
+  """
+
+  @behaviour Mix.Lessons
+
+  import Mix.Lessons, only: [rule: 5]
+
+  @android "mobile/android/"
+
+  # Main code that draws: the app module, the feature modules and the widget.
+  @ui_modules ~r{^(app|widget|feature/[^/]+)/src/main/}
+  @design_system ~r{^core/designsystem/src/main/}
+  @core ~r{^core/[^/]+/src/main/}
+  @tests ~r{/src/(test|androidTest)/}
+  @test_fixtures ~r{/src/testFixtures/}
+  @build_logic ~r{^build-logic/}
+
+  @main [:ui, :design_system, :core]
+
+  @impl Mix.Lessons
+  def name, do: "Android"
+
+  @impl Mix.Lessons
+  def dir, do: "mobile/android"
+
+  @impl Mix.Lessons
+  def source_globs, do: ["**/*.kt", "**/*.gradle.kts"]
+
+  @impl Mix.Lessons
+  def ignored, do: ["/build/", "/.gradle/", "/.kotlin/"]
+
+  @doc """
+  The lessons. A rule's `scopes` name the code it applies to: `:ui` is the main
+  code of `app`, the feature modules and `widget`; `:design_system` is
+  `core:designsystem`'s; `:core` is the other core modules'; `:test` is the
+  JVM and emulator tests; `:test_fixtures` is the shared test fixtures;
+  `:build_logic` is the convention plugins' Kotlin; and `:gradle` is every
+  `.gradle.kts` file.
+  """
+  @impl Mix.Lessons
+  def rules, do: text_rules() ++ design_rules() ++ kotlin_rules() ++ build_rules() ++ test_rules()
+
+  defp text_rules do
+    [
+      rule(
+        "literal-text",
+        ~r/(?<![\w.])Text\(\s*(text\s*=\s*)?"|contentDescription\s*=\s*"|\.(setContentTitle|setContentText|setTicker)\(\s*"|showSnackbar\(\s*(message\s*=\s*)?"|Toast\.makeText\([^,]*,\s*"/,
+        [:ui, :design_system],
+        "Visible text comes from the generated strings.xml through `stringResource(R.string.…)`; " <>
+          "show a server value as it comes",
+        "stride-android-design, Before you write; from mobile/android/CLAUDE.md, all seven locales"
+      ),
+      rule(
+        "joined-text",
+        ~r/joinToString\(\s*(separator\s*=\s*)?"(, ?| |; ?)"/,
+        [:ui, :design_system],
+        "Build a sentence from one string resource with placeholders: " <>
+          "Japanese and Chinese join without spaces, and word order differs",
+        "stride-android-design, Before you write (iOS W2797)"
+      )
+    ]
+  end
+
+  defp design_rules do
+    [
+      rule(
+        "hard-coded-colour",
+        ~r/\bColor\(\s*(0x|\d|red\s*=)|\bColor\.(Red|Blue|Green|Black|White|Gray|LightGray|DarkGray|Yellow|Cyan|Magenta)\b|\bColor\.parseColor\(/,
+        [:ui],
+        "Use the theme's colours (`MaterialTheme.colorScheme` and the generated Stride colours), " <>
+          "which hold a light and a dark value",
+        "stride-android-design, Before you write"
+      ),
+      rule(
+        "dynamic-colour",
+        ~r/\bdynamic(Light|Dark)ColorScheme\b/,
+        [:ui, :design_system],
+        "No dynamic colour: the app keeps the Stride palette on every device",
+        "stride-android-design, Before you write (design §13)"
+      ),
+      rule(
+        "font-size-literal",
+        ~r/fontSize\s*=\s*[\d.]+\.sp\b/,
+        [:ui],
+        "Use the theme's text styles, such as `MaterialTheme.typography.bodyMedium`",
+        "stride-android-design, Before you write"
+      ),
+      rule(
+        "max-lines-one",
+        ~r/maxLines\s*=\s*1\b/,
+        [:ui, :design_system],
+        "Text must grow to 200% font scale without clipping: let it wrap, " <>
+          "and stack a row's parts at large scales",
+        "stride-android-design, Before you write"
+      )
+    ]
+  end
+
+  defp kotlin_rules do
+    [
+      rule(
+        "collect-as-state",
+        ~r/\.collectAsState\(/,
+        [:ui, :design_system],
+        "Use `collectAsStateWithLifecycle()`, which stops collecting while the screen is stopped",
+        "stride-android, Before you write; from android-skills:compose"
+      ),
+      rule(
+        "live-data",
+        ~r/\b(Mutable)?LiveData\b|\.observeAsState\(/,
+        @main,
+        "Use `StateFlow` and `Flow`, not `LiveData`",
+        "stride-android, Before you write; from android-skills:kotlin-flows"
+      ),
+      rule(
+        "global-scope",
+        ~r/\bGlobalScope\b/,
+        @main,
+        "Launch in `viewModelScope` or an injected scope, which a test and a sign-out can cancel",
+        "stride-android, Before you write; from android-skills:kotlin-coroutines"
+      ),
+      rule(
+        "run-blocking",
+        ~r/\brunBlocking\b/,
+        @main,
+        "Never block a thread on a coroutine in app code: suspend, or launch in a scope",
+        "stride-android, Before you write; from android-skills:kotlin-coroutines"
+      ),
+      rule(
+        "hard-coded-dispatcher",
+        ~r/\bDispatchers\.(IO|Default|Unconfined)\b/,
+        @main,
+        "Inject a `CoroutineDispatcher` through a Hilt qualifier so a test can swap it; " <>
+          "only the module that provides it names `Dispatchers`",
+        "stride-android, Before you write; from android-skills:kotlin-coroutines"
+      ),
+      rule(
+        "logging",
+        ~r/(?<![\w.])(println|print)\(|\bLog\.(v|d|i|w|e|wtf)\(|\.printStackTrace\(|\bHttpLoggingInterceptor\b|\bTimber\./,
+        @main,
+        "The app does not log: a device token, refresh token, approval key or signature " <>
+          "could reach Logcat",
+        "stride-android, Before you write"
+      )
+    ]
+  end
+
+  defp build_rules do
+    [
+      rule(
+        "kotlin-android-plugin",
+        ~r/org\.jetbrains\.kotlin\.android|kotlin\(\s*"android"\s*\)|"kotlin-android"|plugins\.kotlin\.android\b/,
+        [:gradle, :build_logic],
+        "AGP 9 builds Kotlin itself; applying the Kotlin Android plugin as well fails the build",
+        "stride-android, Before you write (W2825)"
+      ),
+      rule(
+        "kapt",
+        ~r/\bkapt\b/,
+        [:gradle, :build_logic],
+        "Run Hilt and every annotation processor on KSP (`stride.android.hilt`); AGP 9 has no kapt",
+        "stride-android, Before you write (W2825)"
+      ),
+      rule(
+        "plugin-version",
+        ~r/\b(id|alias)\([^)]*\)\s+version\b|\b\w*([Ii]mplementation|[Aa]pi|ksp|[Oo]nly)\(\s*"[\w.-]+:[\w.-]+:[^"]+"/,
+        [:gradle],
+        "Apply the convention plugins by id and take every version from " <>
+          "`gradle/libs.versions.toml`, never from a build file",
+        "stride-android, Before you write (W2825)"
+      )
+    ]
+  end
+
+  defp test_rules do
+    [
+      rule(
+        "sleep-in-test",
+        ~r/\bThread\.sleep\(|\bSystemClock\.sleep\(|\bTimeUnit\.\w+\.sleep\(/,
+        [:test, :test_fixtures],
+        "Wait for the state itself (`runTest` and the test dispatcher, `waitUntil`, an idling " <>
+          "resource), never a sleep",
+        "stride-android-testing, Before you write (iOS W2799)"
+      ),
+      rule(
+        "roborazzi-options",
+        ~r/\bRoborazziOptions\(|\bchangeThreshold\s*=/,
+        [:test],
+        "Pass `StrideRoborazzi.options` to `captureRoboImage`: the one tolerance lives in build-logic",
+        "stride-android-testing, Before you write (W2825)"
+      )
+    ]
+  end
+
+  @doc """
+  The lines of one Kotlin or Gradle file that break a lesson. `lines` is
+  `:all` or the line numbers to check, counted from 1.
+  """
+  @spec check_file(String.t(), String.t(), :all | [pos_integer()]) :: [Mix.Lessons.finding()]
+  def check_file(path, source, lines), do: Mix.Lessons.check_file(__MODULE__, path, source, lines)
+
+  @doc "The scopes a path is in; none for a file outside `mobile/android` or not Kotlin."
+  @impl Mix.Lessons
+  def path_scopes(@android <> path = full) do
+    cond do
+      String.contains?(full, ignored()) -> []
+      String.ends_with?(path, ".gradle.kts") -> [:gradle]
+      String.ends_with?(path, ".kt") -> kotlin_scopes(path)
+      true -> []
+    end
+  end
+
+  def path_scopes(_path), do: []
+
+  defp kotlin_scopes(path) do
+    [
+      build_logic: @build_logic,
+      test: @tests,
+      test_fixtures: @test_fixtures,
+      ui: @ui_modules,
+      design_system: @design_system,
+      core: @core
+    ]
+    |> Enum.find_value([], fn {scope, pattern} -> if path =~ pattern, do: [scope] end)
+  end
+
+  @doc "The added line numbers of each file in a `git diff -U0` output, by path."
+  defdelegate added_lines(diff), to: Mix.Lessons
+
+  @doc """
+  Checks the Kotlin and Gradle lines a branch adds, or with `all: true` every
+  such file under `mobile/android`, and raises `Mix.Error` naming each broken
+  lesson. Without git it says so and checks nothing. `Mix.Lessons.check!/2`
+  has the options.
+  """
+  @spec check!(keyword()) :: :ok
+  def check!(opts), do: Mix.Lessons.check!(__MODULE__, opts)
+end

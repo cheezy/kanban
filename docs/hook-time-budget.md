@@ -363,10 +363,15 @@ commit, exactly as in iOS mode, and the dependency and security checks,
 | `before_review`, `after_review` | None |
 | `after_goal` | Ignores a modified `.stride.md`. The `mix do` legs, the dirty-tree check, the suite check and the push are the same. It runs no Gradle checks; CI runs them after the push |
 
-[`test/android_checks.sh`](../test/android_checks.sh) runs two steps and stops
+[`test/android_checks.sh`](../test/android_checks.sh) runs three steps and stops
 at the first failure, so a failing check leaves the task uncommitted:
 
-1. The Gradle checks of the build job in
+1. `MIX_ENV=test mix android.lessons`, which checks the Kotlin and Gradle lines
+   the branch adds against the lessons in the `stride-android` skills
+   (`lib/mix/android/lessons.ex`). It takes seconds and runs before Gradle, so a
+   known mistake fails the hook before the slow step starts. It runs whether or
+   not the Gradle project exists.
+2. The Gradle checks of the build job in
    [android.yml](../.github/workflows/android.yml), through the committed
    wrapper in `mobile/android`:
    `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug`.
@@ -382,9 +387,9 @@ at the first failure, so a failing check leaves the task uncommitted:
    login profile that usually exports `ANDROID_HOME`, so when it is unset the
    step uses the SDK's default folder (`~/Library/Android/sdk` on macOS,
    `~/Android/Sdk` on Linux) and fails with a message when neither exists.
-2. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
-   `mobile/` (`mobile/android/` included) and `.github/workflows/android.yml`
-   runs only the ExUnit tests that read those files; anything else runs the
+3. The Phoenix checks, through `test/ios_elixir_checks.sh`. A change to
+   `mobile/` (`mobile/android/` included), `.github/workflows/android.yml` and
+   the stride-android skills runs only the ExUnit tests that read those files; anything else runs the
    whole partitioned suite, `format --check-formatted`, `credo --strict` and
    `sobelow --config`.
 

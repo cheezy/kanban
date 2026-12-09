@@ -1,0 +1,139 @@
+---
+name: stride-android
+description: Use when writing, testing, reviewing or completing any change under mobile/android/ in the Stride repository (Kotlin, Compose, the Gradle build, build-logic, the version catalog, resources, the JVM, screenshot and emulator tests). Holds how a task goes here, which the android-skills plugin cannot know - the Gradle build and its pins, the hook mode, the emulators, generated files, the review and the lessons earlier tasks paid for - and names its three topic skills (stride-android-testing, stride-android-design, stride-android-data). Load it alongside android-skills:android-dev and the android-skills the change needs, before the first change.
+---
+
+# Stride Android
+
+This skill holds how an Android task goes in this repository and on this Mac,
+which the general `android-skills:` skills cannot know. Load it with
+`android-skills:android-dev` and the specific skills the change needs (the
+Skill map below names them by path), before the first change. The rules files
+come first: [mobile/CLAUDE.md](../../../mobile/CLAUDE.md) and
+[mobile/android/CLAUDE.md](../../../mobile/android/CLAUDE.md) say what the app
+must do, and section 13 of
+[the design](../../../docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md) has the
+platform choices. Where a plugin skill and the project disagree, the project
+wins: its pins, its module layout and its conventions.
+
+## The topic skills
+
+The rest is split by topic. Load the ones the change needs, alongside this one:
+
+- `stride-android-testing`: JVM tests on Robolectric, Roborazzi screenshots, the emulators, break-its, CI's jobs. Every task.
+- `stride-android-design`: strings in all seven locales, the generated colour scheme and type, the fonts, accessibility, the design artifact. Any visible text or screen.
+- `stride-android-data`: the generated client, tokens and the Keystore, sign-in, the cache, live updates, push, and what the iOS app learned about each. Any change in `core:network`, `core:auth`, `core:data` or `core:push`.
+
+## Before you write
+
+**Plan**
+- Name the design screen the task builds and read its section of the design; list every element and state it shows and give each a field in the screen's `UiState` before coding, as the iOS app's `ReviewContent` does (W2796).
+- Dispatch the planner on a medium task, as the decision matrix says. W2825 was estimated medium and came out large (150 minutes): say so to the user as soon as a task outgrows its size, not at the end.
+- Plan a fixture state and a test for each edge case the task names, on the screen as well as in the view model (a screenshot or a Compose UI test); a view-model test alone failed an iOS review (W2802).
+- Put no side project inside a task. A defect the task finds in earlier work is fixed in the task, with its own tests: W2825 fixed W3049's `test/android_checks.sh`, which missed `ANDROID_HOME` in the hook's shell.
+- Add a dependency only when the task uses it. W2825 researched lifecycle, `androidx.hilt`, core-ktx and Espresso and left them for the tasks that need them.
+
+**Gradle and the build**
+- Run Gradle from `mobile/android` through `./gradlew`, with `JAVA_HOME` on JDK 17 and `ANDROID_HOME` set; never a `gradle` on the PATH, and never write `local.properties` (W2825).
+- AGP 9 builds Kotlin itself: never apply `org.jetbrains.kotlin.android` or `kotlin("android")`, and never use kapt; Hilt and every annotation processor run on KSP `lesson:kotlin-android-plugin` `lesson:kapt`
+- A module build file applies the convention plugins by id (`stride.android.library`, `stride.android.compose`, `stride.android.hilt`, `stride.android.roborazzi`) and names no version; a version goes in `gradle/libs.versions.toml` `lesson:plugin-version`
+- Pin every new version exactly, at the latest stable release, with the date in the catalog's comment; `android_project_test.exs` fails on a range, `+` or `latest`, and android.yml fails unless `agp = "X.Y.Z"` is a whole line (W2825).
+- Put a shared build setting in `build-logic` (`StrideAndroid.kt` and the convention plugins), never in one module's build file.
+- Keep `compileSdk 37` with `compileSdkMinor 2`: Compose 1.13.1's AAR metadata needs 37.1 or later, and `checkDebugAarMetadata` failed until the minor was set. The target stays 37 (W2825).
+- Keep `kotlin-metadata-jvm` at the Kotlin version on the KSP classpath until Dagger reads Kotlin 2.5 metadata: Dagger 2.61 bundles a reader for 2.4 at most (W2825).
+- Add a module to `settings.gradle.kts`, the module list in `test/kanban/mobile/android_project_test.exs` and the design together; a feature or the widget depends only on `:core:` modules, and the build fails otherwise.
+- Make a declaration `internal` unless another module uses it: every module here is a Gradle module, and Kotlin's default is public (`android-skills:modularization`).
+- Match a path in build logic with `invariantSeparatorsPath`, never with `/` in `File.path`: the ktlint exclude missed `build\` on Windows until the review caught it (W2825).
+- Write a resource name in lower case; aapt rejects a `.txt` in `res/font`, so the font licence lives in `src/main/assets/licenses/` (W2825).
+
+**Kotlin and Compose**
+- A composable renders the screen's `UiState` and sends events back; it takes the state and the callbacks (or a `@Stable` actions interface), never the view model, so it renders in a screenshot test without Hilt (`android-skills:android-dev`).
+- Collect state with `collectAsStateWithLifecycle()`, never `collectAsState()` `lesson:collect-as-state`
+- Keep durable state in `UiState` and send one-shot effects (navigate, snackbar) through a `Channel(Channel.BUFFERED).receiveAsFlow()`, collected with `repeatOnLifecycle` (`android-skills:android-dev`).
+- No `LiveData` in new code; `StateFlow` and `Flow` `lesson:live-data`
+- Never `GlobalScope`; launch in `viewModelScope` or an injected scope `lesson:global-scope`
+- Never `runBlocking` in app code; it blocks the main thread `lesson:run-blocking`
+- Inject a `CoroutineDispatcher` (a Hilt qualifier) instead of naming `Dispatchers.IO` or `Dispatchers.Default` in a class, so a test can swap it `lesson:hard-coded-dispatcher`
+- Rethrow `CancellationException` from a broad `catch`; `runCatching` around a suspend call swallows cancellation (`android-skills:kotlin-coroutines`).
+- Map platform and network errors to a domain error at the repository; none reaches a view model (`android-skills:android-data-layer`).
+- The app does not log: a device token, refresh token, approval key or signature could reach Logcat; no `Log.*`, `println`, `printStackTrace` or `HttpLoggingInterceptor` in app code `lesson:logging`
+- Show every visible string through `stringResource` from the generated `strings.xml`, never a Kotlin literal; a server value is shown as it comes (`stride-android-design` holds the lesson)
+
+**Commands**
+- Run `MIX_ENV=test mix android.lessons` from the repository root after each round of Kotlin or Gradle edits; it checks the lines the branch adds against the `lesson:` ids here, and a `// lesson-ok: <reason>` counts only on the flagged line or the line directly above. `test/android_checks.sh` runs it first.
+- Run the checks the hook runs from `mobile/android`: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain`. `./gradlew ktlintFormat` fixes most ktlint findings; read what it changed.
+- Run one module's or one class's tests with `./gradlew :app:testDebugUnitTest --tests 'com.stridelikeaboss.app.SmokeTest'`.
+- Record changed screenshots with `./gradlew recordRoborazziDebug` on this Mac and commit the images with the change (`stride-android-testing`).
+- Before completing, run `./gradlew connectedDebugAndroidTest` on the `Pixel_7_API_37` and `Pixel_Tablet_API_37` emulators, one at a time; no hook runs them (`stride-android-testing`).
+- Run anything over two minutes in the background and never under a `timeout`: a killed Gradle run has to be run again from the start.
+- After changing `mobile/shared/`, run `MIX_ENV=test mix mobile.strings`, `mobile.tokens` and `mobile.api`, then `test/kanban/mobile/` and `test/mix/tasks/mobile/`.
+- When an Android CI run fails, dispatch the `stride-android-ci-triage` agent with the run id; do not read the logs in the main context.
+- Script a file edit with `python3 -I`, never `ruby -e` (W2813).
+
+**Hooks**
+- Switch hooks with `./android_dev.sh` and back with `./stride_dev.sh`; never commit or "fix" the modified `.stride.md`.
+- `after_doing` runs `test/android_checks.sh`: `mix android.lessons`, then the Gradle checks, then the Phoenix tests that read `mobile/`. A Gradle step that passes in your shell can fail in the hook's: the hook runs a non-login shell, which did not export `ANDROID_HOME` until the script learned to fall back to `~/Library/Android/sdk` (W2825). When you change the script, run it as the hook does: `env -i HOME="$HOME" PATH=/usr/bin:/bin:/usr/sbin:/sbin bash test/android_checks.sh`.
+- Expect the Gradle step to take about 40 seconds cold and a second warm; the whole hook took 243 seconds when the change left `mobile/` and the full Phoenix suite ran (W2825, `docs/hook-time-budget.md`).
+- Keep the task inside `mobile/`, `android.yml`, the Android skills and the mobile string files, so the Phoenix half stays on its fast path.
+- Push before completing only with the user's word: W2825 pushed its branch early, with permission, so android.yml could run on it.
+- Keep scratch copies and notes in the session scratchpad: `after_doing` commits with `git add -A`.
+- Write Elixir that passes credo the first time (pipes, ABC size under 20), and run `MIX_ENV=test mix credo --strict` on every new or changed test file before the first review (W2971).
+- Run `python3 -I .claude/skills/stride-ios/scripts/check_complete.py <payload.json>` on every completion payload and send only after it prints `payload ok` (W2970).
+- After every completion, check `git log -1` and `git status`; if the commit is missing, run `bash test/android_checks.sh`, commit with the hook's command, then finish `after_goal` (W2797).
+- Give a new `docs/*.md` its `docs/README.md` entry in the same change (W2971).
+
+**Generated files**
+- Never edit `mobile/shared/` copies, the generated `strings.xml` files, the generated colour scheme and type, or the generated API client by hand; run their generator (`mix mobile.strings`, `mix mobile.tokens`, `mix mobile.api`). Until a generator writes an Android file, the task that needs it adds the generator, as an Elixir module in `lib/kanban/mobile/` with a staleness test, as the iOS ones are.
+- `app_name` is the one hand-written string, a non-translatable `Stride` (W2825).
+- Keep the Geist fonts byte for byte the iOS files; `test/kanban/mobile/font_parity_test.exs` fails when they drift.
+
+**Review**
+- Dispatch the `stride-android-reviewer` agent after the last Kotlin or Gradle change and before `stride:task-reviewer`, fix every finding (the low ones too), and dispatch it again after the fixes; the skill gate refuses the task-reviewer dispatch on a Kotlin or Gradle branch until it has run after the last such change.
+- Dispatch the last reviewer round with the Agent tool, never by resuming an earlier run through SendMessage: the gate counts only a dispatch that starts after the last change (W2970).
+- Record a break-it for every test the task adds or changes, the instrumented ones and the ExUnit guard tests included, before the first review; W2825's review marked two tests without one (`stride-android-testing`).
+- Check every task id a comment credits with `git log -S`: W2825 credited android.yml's AGP check to W2780, a docs task, when W2775 added it.
+- When a value changes, change every file that states it: README still said API 35 after W2825 moved the emulator to 37 (`references/review-rules.md`).
+
+## Skill map
+
+The skill gate needs these skills loaded before an edit of each path; a file
+needs every row it matches. The map is `.claude/skill-map.json`, and
+`test/kanban/claude_skill_gate_test.exs` keeps this table in step with its
+Android and Phoenix rows.
+
+| Paths | Skills |
+|---|---|
+| `mobile/android/**` | `stride-android`, `stride-android-testing`, `android-skills:android-dev` |
+| `mobile/android/**/*.kt` when the text matches `@Composable\|androidx\.compose` | `android-skills:compose` |
+| `mobile/android/**/*.kt` when the text matches `suspend \|kotlinx\.coroutines\|viewModelScope\|CoroutineScope\|Dispatcher` | `android-skills:kotlin-coroutines` |
+| `mobile/android/**/*.kt` when the text matches `Flow<\|StateFlow\|SharedFlow\|Channel<\|\.collect\b\|flowOf\|stateIn` | `android-skills:kotlin-flows` |
+| `mobile/android/**/src/test/**`, `mobile/android/**/src/androidTest/**`, `mobile/android/**/src/testFixtures/**` | `android-skills:android-testing` |
+| `mobile/android/**/*.gradle.kts`, `mobile/android/gradle/**`, `mobile/android/build-logic/**`, `mobile/android/gradle.properties` | `android-skills:android-gradle-logic`, `android-skills:modularization` |
+| `mobile/android/feature/**`, `mobile/android/core/designsystem/**`, `mobile/android/widget/**`, `mobile/android/app/src/main/res/**`, `mobile/android/**/res/values*/strings.xml` | `stride-android-design` |
+| `mobile/android/feature/**/*.kt`, `mobile/android/core/designsystem/**/*.kt`, `mobile/android/widget/**/*.kt` | `android-skills:android-ux` |
+| `mobile/android/core/{network,auth,data,push}/**` | `stride-android-data`, `android-skills:android-data-layer` |
+| `mobile/android/**/*.kt` when the text matches `DataStore\|dataStore` | `android-skills:datastore` |
+| `lib/**/*.ex`, `test/**/*.ex`, `test/**/*.exs`, `config/**/*.exs`, `priv/**/*.exs`, `**/*.heex`, `mix.exs` | `stride-development-guidelines`, `elixir-phoenix-guide:elixir-essentials` |
+| `test/**/*.ex`, `test/**/*.exs` | `elixir-phoenix-guide:testing-essentials` |
+| `lib/kanban_web/**`, `**/*.heex` | `phoenix-framework`, `elixir-phoenix-guide:phoenix-liveview-essentials` |
+| `priv/repo/migrations/**` | `elixir-phoenix-guide:ecto-migrations-safety` |
+| `assets/**` | `stride-development-guidelines` |
+
+Exempt: `**/*.md`, `docs/**`, `.stride/**`, `.claude/**`, `mobile/android/**/build/**`, `mobile/android/.gradle/**`, `mobile/android/.kotlin/**`.
+
+## References
+
+- [references/working-a-task.md](references/working-a-task.md): how W2825 and W3049 went, what each cost and what the review found; read when planning a task.
+- [references/build.md](references/build.md): the Gradle build, the convention plugins, the pins and the decisions behind them; read before changing a build file or adding a dependency.
+- [references/commands.md](references/commands.md): Gradle tasks, the emulators, the hook script and the mix tasks in full; read before a test run.
+- [references/review-rules.md](references/review-rules.md): what Stride's task reviewer counted against an Android task, and the iOS rules that apply here too; read before the review.
+- [references/skill-review.md](references/skill-review.md): every finding the `stride-android-reviewer` has made, kept for the next review; the agent reads it, and read it while writing Kotlin.
+
+## Keep this skill current
+
+- When an Android task teaches something the android-skills and CLAUDE.md files lack, add it in the same task as one line here (with the task id, and `lesson:<id>` when `mix android.lessons` enforces it) and its story in the matching reference file, or in the topic skill it belongs to. Rules the app must follow go in `mobile/android/CLAUDE.md`.
+- When the lesson is a line of Kotlin or Gradle a pattern can catch, add a rule to `lib/mix/android/lessons.ex`, with a breaking and a keeping line in `test/mix/tasks/android/lessons_test.exs`.
+- When the reviewer agent finds something, add it to `references/skill-review.md` in the same task.
+- Correct or delete a line that turned out wrong.
+- The project skill gate (`docs/claude-skill-gate.md`) warns on an edit made before the skills in the Skill map are loaded, and refuses the task review until they are; load the skills it names and never turn it off, since only the user does.
+- Edit a mapped file with the Edit or Write tool. A `python3` or heredoc script that writes counts every path it mentions as a target (W2971).

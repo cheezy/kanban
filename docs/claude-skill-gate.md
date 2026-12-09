@@ -2,8 +2,9 @@
 
 This document is for anyone who works on this repository with Claude Code, or
 who changes the gate. The project's skills (`stride-ios` and its four topic
-skills, `stride-development-guidelines`, `phoenix-framework`) and the plugin
-skills (the Swift skills, `elixir-phoenix-guide`) hold rules that earlier
+skills, `stride-android` and its three topic skills,
+`stride-development-guidelines`, `phoenix-framework`) and the plugin skills
+(the Swift skills, `android-skills`, `elixir-phoenix-guide`) hold rules that earlier
 tasks learned the hard way. Writing "load the skill first" in a rules file did
 not make an agent load it: W2796's skill review found more than twenty issues
 that loading the skills while writing would have prevented, and later tasks
@@ -23,9 +24,11 @@ The parts:
   [.claude/hooks/skill_gate.py](../.claude/hooks/skill_gate.py) with
   `python3 -I`.
 - [.claude/settings.json](../.claude/settings.json) registers the hooks.
-- Two project agents carry the work that kept being skipped:
-  [stride-ios-reviewer](../.claude/agents/stride-ios-reviewer.md) and
-  [stride-ios-ci-triage](../.claude/agents/stride-ios-ci-triage.md).
+- Four project agents carry the work that kept being skipped, two for each app:
+  [stride-ios-reviewer](../.claude/agents/stride-ios-reviewer.md),
+  [stride-ios-ci-triage](../.claude/agents/stride-ios-ci-triage.md),
+  [stride-android-reviewer](../.claude/agents/stride-android-reviewer.md) and
+  [stride-android-ci-triage](../.claude/agents/stride-android-ci-triage.md).
 - [test/kanban/claude_skill_gate_test.exs](../test/kanban/claude_skill_gate_test.exs)
   tests the gate.
 
@@ -48,7 +51,7 @@ Each rule in `.claude/skill-map.json` has `paths` (globs) and `skills`, and
 may have `when_text`, a regular expression. A file needs every skill of every
 rule whose paths match it. For a rule with `when_text`, the file's current text
 or the new text must also match: `swiftdata-pro` is needed only for Swift that
-uses SwiftData.
+uses SwiftData, and `android-skills:compose` only for Kotlin that uses Compose.
 
 In the globs:
 
@@ -57,19 +60,28 @@ In the globs:
 - `{a,b}` matches either word.
 
 Paths matching an `exempt` glob need nothing: Markdown, `docs/`, `.stride/`,
-`.claude/` and `mobile/ios/build/`.
+`.claude/`, `mobile/ios/build/`, and the Android build output (every `build/`
+folder under `mobile/android/`, `mobile/android/.gradle/` and
+`mobile/android/.kotlin/`).
 
 The rules map:
 
 - `mobile/ios/` to `stride-ios`, its topic skills and the Swift skills, the
   same split `~/.claude/rules/skill-routing.md` describes.
+- `mobile/android/` to `stride-android`, its topic skills and the
+  `android-skills` plugin's skills: `android-dev` everywhere, then Compose,
+  coroutines, flows and DataStore by the file's text, the testing skill for the
+  test source sets, the Gradle and modularization skills for the build, the UX
+  skill for screens, and the data-layer skill for the core data modules.
 - Elixir code to `stride-development-guidelines` and the `elixir-phoenix-guide`
   skills.
 
-The `## Skill map` section of
-[the stride-ios skill](../.claude/skills/stride-ios/SKILL.md) shows the map as
-a table. The gate test fails until that table matches the map, so change both
-together.
+The `## Skill map` sections of
+[the stride-ios skill](../.claude/skills/stride-ios/SKILL.md) and
+[the stride-android skill](../.claude/skills/stride-android/SKILL.md) show the
+map as tables. Each holds its own app's rows and the shared Phoenix rows, never
+the other app's, and its exempt line leaves out the other app's build folders.
+The gate test fails until both tables match the map, so change them together.
 
 ## When a load counts
 
@@ -170,10 +182,18 @@ A dispatch of `stride:task-reviewer` is refused until both of these hold:
   reviews every changed Swift file against them, runs `mix ios.lessons`, and
   returns one bounded JSON block of findings. It replaces the hand skill review
   the stride-ios skill used to ask for.
+- **On a branch that changes Kotlin or Gradle Kotlin script files under
+  `mobile/android/` (`.kt`, `.kts`), a `stride-android-reviewer` dispatch
+  started after the newest of them changed.** The agent loads the
+  stride-android skills and the `android-skills` the change needs, reviews
+  every changed Kotlin and Gradle file against them, runs
+  `mix android.lessons`, and returns one bounded JSON block of findings. A run
+  of one app's reviewer never counts for the other app.
 
-`stride-ios-ci-triage` is not gated. Dispatch it with a run id when an iOS CI
-run fails. It reads the logs into the scratchpad and returns a classification,
-so megabytes of log never enter the main context.
+`stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
+one with a run id when its app's CI run fails. It reads the logs into the
+scratchpad and returns a classification, so megabytes of log never enter the
+main context.
 
 ## Reading a refusal
 
@@ -236,12 +256,13 @@ W2971 started running in the same session after its next compaction.
 
 ## Changing the gate
 
-- Add or change a rule in `.claude/skill-map.json`, then regenerate the table
-  in the stride-ios skill's `## Skill map` section.
+- Add or change a rule in `.claude/skill-map.json`, then regenerate the tables
+  in the `## Skill map` sections of the stride-ios and stride-android skills.
 - Run `MIX_ENV=test mix test test/kanban/claude_skill_gate_test.exs`. It runs
   the script against throwaway project roots, homes and transcripts, and is
   skipped when `python3` is missing. It is in the fast-path list of
-  `test/ios_elixir_checks.sh`, because it reads `mobile/ios/` paths.
+  `test/ios_elixir_checks.sh`, because it reads `mobile/ios/` and
+  `mobile/android/` paths.
 - The test covers the map and its globs, every hook event, the load rules
   (compaction, claim, edited skill, failed load, unknown result shape), the
   Bash write and read commands, the subagent and review gates, the wrapper's

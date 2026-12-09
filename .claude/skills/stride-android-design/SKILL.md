@@ -1,0 +1,69 @@
+---
+name: stride-android-design
+description: Use with stride-android when a Stride Android change adds visible text or builds or changes a screen - strings in all seven locales generated from the mobile gettext domain into strings.xml, the Compose colour scheme and type generated from the tokens, the Geist fonts, accessibility (TalkBack, 200% font scale, 48 dp targets), adaptive layouts, and the Stride Mobile 1.0 design artifact.
+---
+
+# Stride Android: strings and design
+
+Part of the `stride-android` skill, split out by topic. Load `stride-android`
+first: it says how a task goes here and names the other topic skills. The
+checklist is read every time; `references/design.md` holds the plan for the
+generators and what the iOS app learned that applies here.
+`android-skills:compose` and `android-skills:android-ux` have the general
+patterns.
+
+## Before you write
+
+**Text**
+- Take every visible string from `strings.xml` through `stringResource(R.string.…)` (or `pluralStringResource` for a count); never a Kotlin string literal in `Text`, a `contentDescription`, a snackbar or a notification `lesson:literal-text`
+- Show a server value (a task title, a board name) as it comes, never through a resource and never as Markdown or HTML.
+- Build a sentence with arguments from one resource with placeholders, never by joining strings: Japanese and Chinese put no space between sentences, and word order differs (iOS W2797) `lesson:joined-text`
+- Map an API status to its string in the view model or a mapper, not in the composable.
+- Format a list with `ListFormatter` (API 33 and later, with a fallback for 28 to 32), a count with `pluralStringResource`, numbers and dates with the locale's formatter, never a fixed separator or `"+$n"`.
+- Name "Stride" through `R.string.app_name`, the one hand-written string, non-translatable (W2825).
+
+**Adding a string**
+- App strings live in gettext's `mobile` domain, in all seven locales (de, en, es, fr, ja, pt, zh). Add the msgid to `lib/kanban/mobile/strings/msgids.ex` (or its review helper), run `MIX_ENV=test mix gettext.extract --merge`, translate in all seven `priv/gettext/<locale>/LC_MESSAGES/mobile.po`, delete every new `#, fuzzy` line, and run `MIX_ENV=test mix mobile.strings`.
+- `mix mobile.strings` writes no `strings.xml` yet. The first Android task with a visible string adds the generator (a `Kanban.Mobile` module beside `StringCatalog`, with a staleness test like `string_catalog_test.exs`) that writes `values/strings.xml` and `values-<locale>/strings.xml`, converts `%{name}` to `%1$s` positional arguments and gettext plurals to `<plurals>`, and escapes `'`, `"`, `@`, `?` and `\n` (`references/design.md`). Until then, no other hand-written string.
+- Write `zh` as `values-zh-rCN` or `values-b+zh+Hans`; pick one in the generator and test it.
+- Keep each locale's form of address: German "Sie", French "vous", Spanish "tú", Portuguese "você"; French uses the typographic apostrophe (U+2019) (iOS W2794, W2821).
+
+**Colours and type**
+- Use the theme's colours (`MaterialTheme.colorScheme`, and the Stride colours the token generator adds), never `Color(0x…)`, `Color.Red` or another named colour in a feature `lesson:hard-coded-colour`
+- No dynamic colour: never `dynamicLightColorScheme` or `dynamicDarkColorScheme` (design §13) `lesson:dynamic-colour`
+- Until `mix mobile.tokens` writes the Compose colour scheme and type, `StrideTheme` uses Material's defaults with Geist; the first screen task adds that generator, as `references/design.md` describes, and no colour is written by hand in the meantime.
+- Use the theme's text styles (`MaterialTheme.typography.bodyMedium`), never a `fontSize = 14.sp` literal in a feature `lesson:font-size-literal`
+- Check every screen in light and dark, in a screenshot test of each.
+
+**Fonts**
+- Geist and Geist Mono are the iOS app's files byte for byte (`font_parity_test.exs`), named in lower case in `core/designsystem/src/main/res/font/`, with the OFL licence in `src/main/assets/licenses/` because aapt refuses a `.txt` in `res/font` (W2825).
+
+**Accessibility**
+- Give every icon that acts a `contentDescription` from a string resource; a decorative icon gets `null`.
+- Make every touch target at least 48 dp (`Modifier.minimumInteractiveComponentSize()`, which Material components already apply).
+- Let text grow to 200% font scale without clipping: no fixed heights on text containers, no `maxLines = 1` on text that can grow, stack a row's parts at large scales; test at 200% in a screenshot `lesson:max-lines-one`
+- Merge a row's parts for TalkBack with `Modifier.semantics(mergeDescendants = true)` and give state a `stateDescription`; never read a progress bar twice.
+- Draw a disabled control in a disabled colour from the scheme, never with `Modifier.alpha`.
+- Never focus a text field when its screen or sheet opens; the keyboard comes up uninvited (iOS W2800).
+- Read German at 200% by eye on the phone and the tablet: long compounds break mid-word.
+
+**Layout**
+- Use `NavigationSuiteScaffold` for the top level and `ListDetailPaneScaffold` for Review (design §13); pick a layout from the window size class, the compact one when it is unknown.
+- Give every action a swipe does a button as well.
+- Handle J, K, F, A and R with `onKeyEvent` on tablets and with a hardware keyboard; the keys act only when the action could be tapped.
+- Draw edge to edge (`enableEdgeToEdge()` is on in `MainActivity`) and pad content with the window insets.
+
+**The design artifact**
+- Build every screen from its artboard in the Stride Mobile 1.0 artifact (slug `092b31aa-ce81-4c06-b13b-50b421ad1bbf`), the same one the iOS app uses: read `project/Android<Name>.dc.html` and the shared `project/<Name>.dc.html` it wraps before you write the composable, and check it against `AndroidDark` and `AndroidLargestText`. List the live files before deciding an artboard is missing; `references/design.md` maps each module to its artboards.
+- When a screen is built differently from its artboard, update the artifact in the same task, reading the live version first, and add an "as built (Wnnnn)" note on that artboard that says which platform departs. The artifact is public: send every change with `shared_live` set to `public`.
+- Read a component's spec in the artifact's `stride-mobile.css` before drawing it; reuse a composable in `core:designsystem` before drawing a pill, card or notice again.
+
+## References
+
+- [references/design.md](references/design.md): the string and token generators to build, the iOS lessons that apply to Android screens, and the artifact; read before adding the first string or colour, and before building a screen.
+
+## Keep this skill current
+
+- Add a lesson as one checklist line above, with its task id (and `lesson:<id>` when `mix android.lessons` enforces it), and its story in the reference file, in the same task.
+- Correct or delete a line that turned out wrong.
+- After editing this skill, load it again with the Skill tool: the project skill gate (`docs/claude-skill-gate.md`) counts only loads made after a skill's SKILL.md last changed.

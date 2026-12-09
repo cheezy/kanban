@@ -18,25 +18,41 @@ defmodule Kanban.ClaudeSkillGateTest do
   @python System.find_executable("python3")
   @script Path.expand("../../.claude/hooks/skill_gate.py", __DIR__)
   @map Path.expand("../../.claude/skill-map.json", __DIR__)
-  @ios_skill Path.expand("../../.claude/skills/stride-ios/SKILL.md", __DIR__)
 
   @project_skills ~w(stride-ios stride-ios-testing stride-ios-design stride-ios-data
-                     stride-ios-versions stride-development-guidelines phoenix-framework)
+                     stride-ios-versions stride-android stride-android-testing
+                     stride-android-design stride-android-data stride-development-guidelines
+                     phoenix-framework)
   # {marketplace, plugin, skill, layout}: plugins keep a skill under skills/ or at the top.
   @plugin_skills [
-    {"swiftui-agent-skill", "swiftui-pro", "swiftui-pro", :top},
-    {"swift-testing-agent-skill", "swift-testing-pro", "swift-testing-pro", :skills},
-    {"swift-concurrency-agent-skill", "swift-concurrency-pro", "swift-concurrency-pro", :skills},
-    {"swiftdata-agent-skill", "swiftdata-pro", "swiftdata-pro", :skills},
-    {"elixir-claude-optimization", "elixir-phoenix-guide", "elixir-essentials", :skills},
-    {"elixir-claude-optimization", "elixir-phoenix-guide", "testing-essentials", :skills},
-    {"elixir-claude-optimization", "elixir-phoenix-guide", "phoenix-liveview-essentials",
-     :skills},
-    {"elixir-claude-optimization", "elixir-phoenix-guide", "ecto-migrations-safety", :skills}
-  ]
+                   {"swiftui-agent-skill", "swiftui-pro", "swiftui-pro", :top},
+                   {"swift-testing-agent-skill", "swift-testing-pro", "swift-testing-pro",
+                    :skills},
+                   {"swift-concurrency-agent-skill", "swift-concurrency-pro",
+                    "swift-concurrency-pro", :skills},
+                   {"swiftdata-agent-skill", "swiftdata-pro", "swiftdata-pro", :skills},
+                   {"elixir-claude-optimization", "elixir-phoenix-guide", "elixir-essentials",
+                    :skills},
+                   {"elixir-claude-optimization", "elixir-phoenix-guide", "testing-essentials",
+                    :skills},
+                   {"elixir-claude-optimization", "elixir-phoenix-guide",
+                    "phoenix-liveview-essentials", :skills},
+                   {"elixir-claude-optimization", "elixir-phoenix-guide",
+                    "ecto-migrations-safety", :skills}
+                 ] ++
+                   for(
+                     skill <-
+                       ~w(android-dev compose kotlin-coroutines kotlin-flows android-testing
+                          android-gradle-logic modularization android-ux android-data-layer datastore),
+                     do: {"android-skills", "android-skills", skill, :skills}
+                   )
 
   @review_view "mobile/ios/Stride/Features/Review/ReviewView.swift"
   @review_skills ~w(stride-ios stride-ios-testing swiftui-pro:swiftui-pro stride-ios-design stride-ios-data)
+
+  @review_screen "mobile/android/feature/review/src/main/kotlin/com/stridelikeaboss/feature/review/ReviewScreen.kt"
+  @screen_skills ~w(stride-android stride-android-testing android-skills:android-dev
+                    stride-android-design android-skills:android-ux)
 
   if is_nil(@python), do: @moduletag(skip: "python3 is not installed")
 
@@ -273,6 +289,43 @@ defmodule Kanban.ClaudeSkillGateTest do
       end
     end
 
+    test "maps Android paths to the Android skills", ctx do
+      write_transcript(ctx, [])
+      kotlin = "src/main/kotlin/com/stridelikeaboss"
+
+      for {path, text, needs, not_needed} <- [
+            {@review_screen, "@Composable\nfun ReviewScreen() {}\n",
+             @screen_skills ++ ~w(android-skills:compose),
+             ~w(android-skills:kotlin-flows android-skills:android-testing)},
+            {"mobile/android/core/network/#{kotlin}/core/network/ApiClient.kt",
+             "suspend fun get(): Flow<Task> = flowOf()\n",
+             ~w(stride-android stride-android-data android-skills:android-data-layer
+                android-skills:kotlin-coroutines android-skills:kotlin-flows),
+             ~w(android-skills:compose stride-android-design android-skills:android-ux)},
+            {"mobile/android/core/auth/#{kotlin}/core/auth/TokenStore.kt",
+             "val Context.dataStore by preferencesDataStore(\"tokens\")\n",
+             ~w(stride-android-data android-skills:datastore), []},
+            {"mobile/android/app/src/test/kotlin/com/stridelikeaboss/app/SmokeTest.kt",
+             "class SmokeTest\n", ~w(stride-android-testing android-skills:android-testing),
+             ~w(android-skills:compose stride-android-design)},
+            {"mobile/android/feature/review/build.gradle.kts", "plugins {}\n",
+             ~w(stride-android-design android-skills:android-gradle-logic
+                android-skills:modularization), ~w(android-skills:android-ux)},
+            {"mobile/android/gradle/libs.versions.toml", "[versions]\n",
+             ~w(stride-android android-skills:android-gradle-logic), []},
+            {"mobile/android/app/src/main/res/values-fr/strings.xml", "<resources/>\n",
+             ~w(stride-android-design), ~w(android-skills:android-ux)}
+          ] do
+        reason = warned!(write(ctx, path, text))
+
+        for skill <- needs,
+            do: assert(reason =~ "#{skill} (not loaded)", "#{path} needs #{skill}")
+
+        for skill <- not_needed,
+            do: refute(reason =~ "#{skill} (not loaded)", "#{path} does not need #{skill}")
+      end
+    end
+
     test "leaves exempt paths and paths outside the project alone", ctx do
       write_transcript(ctx, [])
 
@@ -282,6 +335,11 @@ defmodule Kanban.ClaudeSkillGateTest do
             ".claude/skills/stride-ios/SKILL.md",
             ".stride/notes.json",
             "mobile/ios/build/ios.test.log",
+            "mobile/android/README.md",
+            "mobile/android/app/build/generated/source/R.kt",
+            "mobile/android/.gradle/8.0/checksums.kt",
+            "mobile/android/.kotlin/sessions/x.kt",
+            ".claude/skills/stride-android/SKILL.md",
             Path.join(ctx.home, "elsewhere/App.swift")
           ] do
         assert write(ctx, path) == nil, "#{path} should be exempt"
@@ -332,7 +390,10 @@ EOF],
       ~S[cd mobile/ios && sed -i '' 's/a/b/' Stride/App.swift],
       "cp /tmp/a.ex \\\n  lib/kanban/a.ex",
       "bash <<'EOF'\nsed -i '' 's/a/b/' lib/kanban/tasks.ex\nEOF",
-      "cat <<< hi\nsed -i '' 's/a/b/' lib/kanban/tasks.ex"
+      "cat <<< hi\nsed -i '' 's/a/b/' lib/kanban/tasks.ex",
+      ~S[sed -i '' 's/a/b/' mobile/android/app/build.gradle.kts],
+      ~S[cd mobile/android && sed -i '' 's/a/b/' app/src/main/kotlin/A.kt],
+      ~S[python3 -c "open('mobile/android/core/network/src/main/kotlin/Api.kt', 'w').write('x')"]
     ]
 
     @reads [
@@ -345,6 +406,8 @@ EOF],
       ~S[sed -n '1,5p' mobile/ios/Stride/App.swift],
       ~S[python3 -I scratch/check.py mobile/ios/Stride/App.swift],
       ~S[echo x > /tmp/scratchpad/App.swift],
+      ~S[sed -n '1,5p' mobile/android/app/src/main/kotlin/A.kt],
+      ~S[cd mobile/android && ./gradlew testDebugUnitTest > app/build/test.log 2>&1],
       ~S[cd /tmp && sed -i '' 's/a/b/' lib/kanban/tasks.ex],
       "cat <<'EOF'\necho x > lib/kanban/tasks.ex\nEOF",
       ~S[curl -s -X POST "$URL/api/tasks/claim" -d @.stride/claim.json | tee .stride/.last-api-response.json],
@@ -475,6 +538,59 @@ EOF],
 
       assert denied!(review(ctx)) =~
                "no stride-ios-reviewer run started after the last Swift change"
+    end
+  end
+
+  describe "pre-agent, before the task review of an Android branch" do
+    setup ctx do
+      init_repo(ctx.root)
+      kotlin = Path.join(ctx.root, @review_screen)
+      kotlin |> Path.dirname() |> File.mkdir_p!()
+      File.write!(kotlin, "class ReviewScreen\n")
+      File.touch!(kotlin, unix(ctx, -100))
+      %{kotlin: kotlin}
+    end
+
+    test "refuses until the Android reviewer has run, and an iOS reviewer run does not count",
+         ctx do
+      write_transcript(
+        ctx,
+        [claim(ctx, -200) | loads(ctx, @screen_skills, -150)] ++
+          [dispatch(ctx, "stride-ios-reviewer", 0)]
+      )
+
+      reason = denied!(review(ctx))
+      assert reason =~ "no stride-android-reviewer run started after the last Kotlin change"
+      refute reason =~ "stride-ios-reviewer"
+      refute reason =~ "not loaded"
+    end
+
+    test "allows it once the Android reviewer ran after the last Kotlin change", ctx do
+      write_transcript(
+        ctx,
+        [claim(ctx, -200) | loads(ctx, @screen_skills, -150)] ++
+          [dispatch(ctx, "stride-android-reviewer", 0)]
+      )
+
+      assert review(ctx) == nil
+    end
+
+    test "refuses when a Gradle file changed after the reviewer ran", ctx do
+      gradle = Path.join(ctx.root, "mobile/android/feature/review/build.gradle.kts")
+      File.write!(gradle, "plugins {}\n")
+      File.touch!(gradle, unix(ctx, 100))
+
+      skills =
+        @screen_skills ++ ~w(android-skills:android-gradle-logic android-skills:modularization)
+
+      write_transcript(
+        ctx,
+        [claim(ctx, -200) | loads(ctx, skills, -150)] ++
+          [dispatch(ctx, "stride-android-reviewer", 0)]
+      )
+
+      assert denied!(review(ctx)) =~
+               "no stride-android-reviewer run started after the last Kotlin change"
     end
   end
 
@@ -612,42 +728,59 @@ EOF],
     end
   end
 
-  describe "the stride-ios Skill map section" do
-    test "matches .claude/skill-map.json" do
-      map = @map |> File.read!() |> Jason.decode!()
-      code = fn items -> Enum.map_join(items, ", ", &"`#{&1}`") end
+  # Each platform's core skill lists its own rows and the shared ones, never the other platform's.
+  for {skill, own, other} <- [
+        {"stride-ios", "mobile/ios/", "mobile/android/"},
+        {"stride-android", "mobile/android/", "mobile/ios/"}
+      ] do
+    describe "the #{skill} Skill map section" do
+      test "matches .claude/skill-map.json" do
+        map = @map |> File.read!() |> Jason.decode!()
+        code = fn items -> Enum.map_join(items, ", ", &"`#{&1}`") end
+        other_platform? = &String.starts_with?(&1, unquote(other))
 
-      rows =
-        Enum.map(map["rules"], fn rule ->
-          paths = code.(rule["paths"])
+        rows =
+          map["rules"]
+          |> Enum.reject(fn rule -> Enum.all?(rule["paths"], other_platform?) end)
+          |> Enum.map(fn rule ->
+            paths = code.(rule["paths"])
 
-          paths =
-            if rule["when_text"],
-              do:
-                paths <>
-                  " when the text matches `#{String.replace(rule["when_text"], "|", "\\|")}`",
-              else: paths
+            paths =
+              if rule["when_text"],
+                do:
+                  paths <>
+                    " when the text matches `#{String.replace(rule["when_text"], "|", "\\|")}`",
+                else: paths
 
-          "| #{paths} | #{code.(rule["skills"])} |"
-        end)
+            "| #{paths} | #{code.(rule["skills"])} |"
+          end)
 
-      [_, after_heading] =
-        @ios_skill |> File.read!() |> String.split("\n## Skill map\n", parts: 2)
+        assert Enum.any?(rows, &String.starts_with?(&1, "| `" <> unquote(own)))
 
-      [section | _] = String.split(after_heading, "\n## ", parts: 2)
+        [_, after_heading] =
+          unquote(skill)
+          |> skill_file()
+          |> File.read!()
+          |> String.split("\n## Skill map\n", parts: 2)
 
-      table =
-        section
-        |> String.split("\n")
-        |> Enum.filter(&String.starts_with?(&1, "|"))
-        |> Enum.drop(2)
+        [section | _] = String.split(after_heading, "\n## ", parts: 2)
 
-      assert table == rows,
-             "regenerate the Skill map table in .claude/skills/stride-ios/SKILL.md from the map"
+        table =
+          section
+          |> String.split("\n")
+          |> Enum.filter(&String.starts_with?(&1, "|"))
+          |> Enum.drop(2)
 
-      assert section =~ "Exempt: #{code.(map["exempt"])}."
+        assert table == rows,
+               "regenerate the Skill map table in .claude/skills/#{unquote(skill)}/SKILL.md from the map"
+
+        exempt = Enum.reject(map["exempt"], other_platform?)
+        assert section =~ "Exempt: #{code.(exempt)}."
+      end
     end
   end
+
+  defp skill_file(name), do: Path.expand("../../.claude/skills/#{name}/SKILL.md", __DIR__)
 
   # ------------------------------------------------------------ running the gate
 

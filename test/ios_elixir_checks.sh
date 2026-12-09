@@ -5,9 +5,9 @@
 #
 # A task that changed only mobile/, the app workflows (ios.yml, ios-rerun.yml,
 # ios-release.yml and android.yml) and the
-# stride-ios skills (the core and its stride-ios-* topic skills) runs the
+# stride-ios and stride-android skills (each core and its topic skills) runs the
 # ExUnit tests that read those files. Nothing in the Phoenix app reads the
-# skills, which every iOS task adds its lessons to. A task that also changed
+# skills, which every app task adds its lessons to. A task that also changed
 # the app's strings (the msgid lists, msgids.ex and one *_msgids.ex per
 # screen, the mobile gettext files and the strings test) runs
 # the same tests, plus the format check and credo on the Elixir files among
@@ -44,6 +44,7 @@ guards=(
   test/kanban_web/controllers/api/open_api_contract_test.exs
   test/mix/ios
   test/mix/ios_test.exs
+  test/mix/tasks/android
   test/mix/tasks/ios
   test/mix/tasks/mobile
 )
@@ -59,7 +60,7 @@ ios_only() {
 
   while IFS= read -r path; do
     case "$path" in
-      '' | mobile/* | .github/workflows/ios.yml | .github/workflows/ios-rerun.yml | .github/workflows/ios-release.yml | .github/workflows/android.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/*) ;;
+      '' | mobile/* | .github/workflows/ios.yml | .github/workflows/ios-rerun.yml | .github/workflows/ios-release.yml | .github/workflows/android.yml | .claude/skills/stride-ios/* | .claude/skills/stride-ios-*/* | .claude/skills/stride-android/* | .claude/skills/stride-android-*/*) ;;
       priv/gettext/mobile.pot | priv/gettext/*/LC_MESSAGES/mobile.po) ;;
       lib/kanban/mobile/strings/msgids.ex | lib/kanban/mobile/strings/*_msgids.ex | test/kanban/mobile/strings_test.exs)
         if [ -f "$path" ]; then string_sources+=("$path"); fi

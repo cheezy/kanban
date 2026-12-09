@@ -16,12 +16,13 @@ defmodule Mix.Ios.Lessons do
       .lineLimit(1) // lesson-ok: a label chip's name is one short word
 
   Comment lines are not checked, and neither are the generated `L10n.swift`
-  and `DesignTokens.swift`.
+  and `DesignTokens.swift`. `Mix.Lessons` is the engine; this module holds the
+  iOS lessons and the folders they apply to.
   """
 
-  alias Mix.Ios
+  @behaviour Mix.Lessons
 
-  @ios "mobile/ios"
+  import Mix.Lessons, only: [rule: 5]
 
   @scopes %{
     app: "mobile/ios/Stride/",
@@ -32,24 +33,24 @@ defmodule Mix.Ios.Lessons do
 
   @generated ["/L10n.swift", "/DesignTokens.swift"]
 
-  @typedoc "A lesson: what it forbids, where, what to do instead, and its source."
-  @type rule :: %{
-          id: String.t(),
-          pattern: Regex.t(),
-          scopes: [atom()],
-          message: String.t(),
-          lesson: String.t()
-        }
+  @impl Mix.Lessons
+  def name, do: "iOS"
 
-  @typedoc "A line that breaks a lesson."
-  @type finding :: %{path: String.t(), line: pos_integer(), text: String.t(), rule: rule()}
+  @impl Mix.Lessons
+  def dir, do: "mobile/ios"
+
+  @impl Mix.Lessons
+  def source_globs, do: ["**/*.swift"]
+
+  @impl Mix.Lessons
+  def ignored, do: ["/build/", "/.build/"]
 
   @doc """
   The lessons. A rule's `scopes` name the folders it applies to: `:app` is
   `Stride/`, `:kit` is StrideKit's sources, `:unit_test` is `StrideTests/` and
   StrideKit's tests, and `:ui_test` is `StrideUITests/`.
   """
-  @spec rules() :: [rule()]
+  @impl Mix.Lessons
   def rules,
     do: text_rules() ++ design_rules() ++ swift_rules() ++ test_rules() ++ version_rules()
 
@@ -285,54 +286,15 @@ defmodule Mix.Ios.Lessons do
     ]
   end
 
-  defp rule(id, pattern, scopes, message, lesson) do
-    %{id: id, pattern: pattern, scopes: scopes, message: message, lesson: lesson}
-  end
-
   @doc """
   The lines of one Swift file that break a lesson. `lines` is `:all` or the line
   numbers to check, counted from 1.
   """
-  @spec check_file(String.t(), String.t(), :all | [pos_integer()]) :: [finding()]
-  def check_file(path, source, lines) do
-    case path_scopes(path) do
-      [] -> []
-      scopes -> source |> numbered(lines) |> Enum.flat_map(&check_line(path, &1, scopes))
-    end
-  end
-
-  defp numbered(source, lines) do
-    all = source |> String.split("\n") |> Enum.with_index(1)
-    numbered = Enum.zip([nil | Enum.map(all, &elem(&1, 0))], all)
-    wanted(numbered, lines)
-  end
-
-  defp wanted(numbered, :all), do: numbered
-  defp wanted(numbered, lines), do: Enum.filter(numbered, fn {_, {_, n}} -> n in lines end)
-
-  defp check_line(path, {previous, {text, n}}, scopes) do
-    if comment?(text) or allowed?(text) or allowed_above?(previous) do
-      []
-    else
-      for rule <- rules(), applies?(rule, scopes), Regex.match?(rule.pattern, text) do
-        %{path: path, line: n, text: String.trim(text), rule: rule}
-      end
-    end
-  end
-
-  defp applies?(rule, scopes), do: Enum.any?(rule.scopes, &(&1 in scopes))
-
-  defp comment?(text) do
-    trimmed = String.trim_leading(text)
-    String.starts_with?(trimmed, ["//", "/*", "*"])
-  end
-
-  defp allowed?(text), do: text =~ ~r{//\s*lesson-ok:\s*\S}
-  defp allowed_above?(nil), do: false
-  defp allowed_above?(text), do: text =~ ~r{^\s*//\s*lesson-ok:\s*\S}
+  @spec check_file(String.t(), String.t(), :all | [pos_integer()]) :: [Mix.Lessons.finding()]
+  def check_file(path, source, lines), do: Mix.Lessons.check_file(__MODULE__, path, source, lines)
 
   @doc "The scopes a path is in; none for a generated or non-Swift file."
-  @spec path_scopes(String.t()) :: [atom()]
+  @impl Mix.Lessons
   def path_scopes(path) do
     if String.ends_with?(path, ".swift") and not String.ends_with?(path, @generated) do
       for {scope, prefixes} <- @scopes, String.starts_with?(path, List.wrap(prefixes)), do: scope
@@ -341,126 +303,14 @@ defmodule Mix.Ios.Lessons do
     end
   end
 
-  @doc """
-  The added line numbers of each file in a `git diff -U0` output, by path.
-  A deleted file has none.
-  """
-  @spec added_lines(String.t()) :: %{String.t() => [pos_integer()]}
-  def added_lines(diff) do
-    diff
-    |> String.split("\n")
-    |> Enum.reduce({nil, nil, %{}}, &diff_line/2)
-    |> elem(2)
-    |> Map.new(fn {path, lines} -> {path, Enum.reverse(lines)} end)
-  end
-
-  defp diff_line("+++ /dev/null", {_, _, acc}), do: {nil, nil, acc}
-  defp diff_line("+++ b/" <> path, {_, _, acc}), do: {path, nil, acc}
-  defp diff_line("diff --git " <> _, {_, _, acc}), do: {nil, nil, acc}
-
-  defp diff_line("@@ " <> hunk, {path, _, acc}) do
-    [_, start] = Regex.run(~r/^-\S+ \+(\d+)/, hunk)
-    {path, String.to_integer(start), acc}
-  end
-
-  defp diff_line("+" <> _, {path, n, acc}) when is_binary(path) and is_integer(n) do
-    {path, n + 1, Map.update(acc, path, [n], &[n | &1])}
-  end
-
-  defp diff_line(_line, state), do: state
+  @doc "The added line numbers of each file in a `git diff -U0` output, by path."
+  defdelegate added_lines(diff), to: Mix.Lessons
 
   @doc """
   Checks the Swift a branch adds, or with `all: true` every Swift file under
   `mobile/ios`, and raises `Mix.Error` naming each broken lesson. Without git
-  it says so and checks nothing.
-
-  Options, with the ones `Mix.Ios` describes:
-
-    * `:base` - the branch to compare with, default `main`
-    * `:all` - check every line of every Swift file
+  it says so and checks nothing. `Mix.Lessons.check!/2` has the options.
   """
   @spec check!(keyword()) :: :ok
-  def check!(opts) do
-    case files(opts) do
-      {:ok, files} ->
-        files |> Enum.flat_map(&check_path(&1, opts)) |> report(opts)
-
-      {:skip, reason} ->
-        Mix.shell().info([:yellow, "The iOS lessons were not checked: #{reason}"])
-    end
-
-    :ok
-  end
-
-  defp files(opts) do
-    if opts[:all] do
-      {:ok, opts |> swift_files() |> Map.new(&{&1, :all})}
-    else
-      changed_files(opts)
-    end
-  end
-
-  defp swift_files(opts) do
-    root = Ios.root(opts)
-
-    root
-    |> Path.join(@ios <> "/**/*.swift")
-    |> Path.wildcard()
-    |> Enum.map(&Path.relative_to(&1, root))
-    |> Enum.reject(&String.contains?(&1, ["/build/", "/.build/"]))
-  end
-
-  defp changed_files(opts) do
-    base = opts[:base] || "main"
-    diff_args = ["diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", base, "--", @ios]
-
-    with {:ok, diff} <- git(diff_args, opts),
-         {:ok, untracked} <- git(["ls-files", "--others", "--exclude-standard", "--", @ios], opts) do
-      new = untracked |> String.split("\n", trim: true) |> Map.new(&{&1, :all})
-      {:ok, diff |> added_lines() |> Map.merge(new)}
-    end
-  end
-
-  defp git(args, opts) do
-    find = Keyword.get(opts, :find_executable, &Ios.find_executable/1)
-
-    if find.("git") do
-      git_output(Ios.capture("git", args, Keyword.put(opts, :stderr, :discard)), args)
-    else
-      {:skip, "git is not installed"}
-    end
-  end
-
-  defp git_output({output, 0}, _args), do: {:ok, output}
-
-  defp git_output({_output, status}, [command | _]),
-    do: {:skip, "git #{command} exited #{status}"}
-
-  # The paths are git's own, or the Swift files under mobile/ios.
-  # sobelow_skip ["Traversal.FileModule"]
-  defp check_path({path, lines}, opts) do
-    case opts |> Ios.root() |> Path.join(path) |> File.read() do
-      {:ok, source} -> check_file(path, source, lines)
-      {:error, _} -> []
-    end
-  end
-
-  defp report([], _opts), do: Mix.shell().info([:green, "The iOS lessons hold"])
-
-  defp report(findings, opts) do
-    shell = Mix.shell()
-
-    Enum.each(findings, fn finding ->
-      shell.info([:red, "#{finding.path}:#{finding.line}: [#{finding.rule.id}] #{finding.text}"])
-      shell.info("  #{finding.rule.message}. Lesson: #{finding.rule.lesson}")
-    end)
-
-    Mix.raise(
-      "#{length(findings)} line(s) break an iOS lesson#{scope_note(opts)}. Fix each one, " <>
-        "or say why it must stay with a `// lesson-ok: <reason>` comment"
-    )
-  end
-
-  defp scope_note(opts),
-    do: if(opts[:all], do: "", else: " added against #{opts[:base] || "main"}")
+  def check!(opts), do: Mix.Lessons.check!(__MODULE__, opts)
 end

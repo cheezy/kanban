@@ -1,0 +1,105 @@
+# Stride Android: testing in full
+
+The stories and commands behind the `stride-android-testing` checklist.
+
+## The tests that exist (W2825)
+
+| Test | Kind | What it checks |
+|---|---|---|
+| `app/src/test/.../SmokeTest.kt` | Robolectric | the core modules link into the app and Geist loads; the Hilt application starts with no files, databases or shared preferences and shows `app_name` |
+| `app/src/test/.../PlaceholderScreenshotTest.kt` | Roborazzi | the placeholder screen in light and dark on the phone qualifier |
+| `app/src/androidTest/.../LaunchTest.kt` | instrumented | the installed app launches and shows `app_name` |
+| `test/kanban/mobile/android_project_test.exs` | ExUnit | modules, core-only dependencies, exact pins, the wrapper checksum, SDK levels, the tolerance, CI's emulator and retry, permissions, network security |
+| `test/kanban/mobile/font_parity_test.exs` | ExUnit | the Geist files match the iOS app's byte for byte |
+| `test/kanban/android_hook_scripts_test.exs` | ExUnit | `android_dev.sh`, `.android_dev.md` and `test/android_checks.sh` |
+
+The ExUnit tests read the Gradle files as text. When a task changes a pin, a
+module or a CI step, run them: `MIX_ENV=test mix test
+test/kanban/mobile/android_project_test.exs`.
+
+## A screenshot test
+
+```kotlin
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h914dp-xxhdpi")
+class ReviewScreenScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun loadedDark() {
+        compose.setContent { StrideTheme(darkTheme = true) { ReviewScreen(state = ReviewFixtures.loaded, actions = NoActions) } }
+        compose.onRoot().captureRoboImage(roborazziOptions = StrideRoborazzi.options)
+    }
+}
+```
+
+For 200% font scale add `+` qualifiers or wrap the content in
+`CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f))`;
+for the tablet use a tablet qualifier such as `w1280dp-h800dp-xhdpi`. A
+screen's fixtures (`ReviewFixtures`) live in the feature's test sources, or in
+`testFixtures` when two modules share them.
+
+## The tolerance
+
+One value, `StrideAndroid.ROBORAZZI_CHANGE_THRESHOLD` (0), set in
+build-logic, checked there to be at most 0.01, handed to every test JVM as the
+system property `stride.roborazzi.changeThreshold`, and read by
+`StrideRoborazzi.options` in `core:designsystem`'s test fixtures, which fails
+if the property is missing or out of range. A test that builds its own options
+would bypass all of that; `mix android.lessons` refuses it.
+
+W2825 found images recorded on this Mac matched CI's Linux runner exactly. If
+that stops holding (a Compose or Robolectric upgrade can change anti-aliasing),
+look at the diff images CI keeps, find what moved, and only then raise the one
+value.
+
+## Emulator commands
+
+```bash
+"$ANDROID_HOME/emulator/emulator" -avd Pixel_Tablet_API_37 -no-snapshot-save -no-boot-anim
+```
+
+```bash
+"$ANDROID_HOME/platform-tools/adb" devices
+```
+
+```bash
+ANDROID_SERIAL=emulator-5556 ./gradlew connectedDebugAndroidTest
+```
+
+Instrumented test reports land in `app/build/reports/androidTests/connected/`.
+A run on two emulators reports each device. `adb logcat -d` after a failure
+shows the crash; save it to the scratchpad rather than reading it all here.
+
+## A break-it record
+
+```text
+Break 3 of 5: LaunchTest.theAppLaunchesAndShowsThePlaceholder
+  File: mobile/android/app/src/main/kotlin/com/stridelikeaboss/app/MainActivity.kt
+  Change: PlaceholderScreen() -> Box {}   (checked: occurs once)
+  Command: ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
+  Failed: com.stridelikeaboss.app.LaunchTest > theAppLaunchesAndShowsThePlaceholder
+          AssertionError: Failed: assertExists. Reason: Expected exactly '1' node but could not find any node
+  Restored: git diff --exit-code mobile/android/app/src/main/kotlin/com/stridelikeaboss/app/MainActivity.kt
+```
+
+Write the list before the first review, one break per test, baseline run
+first and the restored run last. A break that also fails a sibling test says
+so and names it.
+
+## CI
+
+`android.yml`:
+
+- `project`: is there a Gradle project yet;
+- `build`: checks that the catalog's `agp` line is whole, then `assembleDebug`,
+  `ktlintCheck`, `testDebugUnitTest`, `verifyRoborazziDebug`; keeps the test
+  results and screenshot diffs for a week when it fails;
+- `instrumented`: `connectedDebugAndroidTest` on API 37.0 `google_apis`
+  x86_64 with the `pixel_7` profile and KVM, and the one retry step.
+
+Run 48161097853 failed before any test ran: the runner's menu key press came
+before the input service ("cmd: Can't find service: input"), and the runner
+tried once. Commit 5156e433f added the identical second step.

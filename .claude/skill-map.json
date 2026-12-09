@@ -1,11 +1,14 @@
 {
-  "about": "Which skills an edit needs, by path. .claude/hooks/skill_gate.py reads this; docs/claude-skill-gate.md explains it. A file needs every skill of every rule whose paths match it (and whose when_text, if any, matches the file's text or the new text). Keep the Skill map section of .claude/skills/stride-ios/SKILL.md in step: test/kanban/claude_skill_gate_test.exs checks it.",
+  "about": "Which skills an edit needs, by path. .claude/hooks/skill_gate.py reads this; docs/claude-skill-gate.md explains it. A file needs every skill of every rule whose paths match it (and whose when_text, if any, matches the file's text or the new text). Keep the Skill map sections of .claude/skills/stride-ios/SKILL.md (iOS and shared rows) and .claude/skills/stride-android/SKILL.md (Android and shared rows) in step: test/kanban/claude_skill_gate_test.exs checks it.",
   "exempt": [
     "**/*.md",
     "docs/**",
     ".stride/**",
     ".claude/**",
-    "mobile/ios/build/**"
+    "mobile/ios/build/**",
+    "mobile/android/**/build/**",
+    "mobile/android/.gradle/**",
+    "mobile/android/.kotlin/**"
   ],
   "rules": [
     {
@@ -40,6 +43,50 @@
     {
       "paths": ["mobile/ios/StrideKit/Sources/StrideKit/{Approval,Cache,Live,Push}/**", "mobile/ios/Stride/Features/Review/**", "mobile/ios/Stride/Widget/**"],
       "skills": ["stride-ios-data"]
+    },
+    {
+      "paths": ["mobile/android/**"],
+      "skills": ["stride-android", "stride-android-testing", "android-skills:android-dev"]
+    },
+    {
+      "paths": ["mobile/android/**/*.kt"],
+      "when_text": "@Composable|androidx\\.compose",
+      "skills": ["android-skills:compose"]
+    },
+    {
+      "paths": ["mobile/android/**/*.kt"],
+      "when_text": "suspend |kotlinx\\.coroutines|viewModelScope|CoroutineScope|Dispatcher",
+      "skills": ["android-skills:kotlin-coroutines"]
+    },
+    {
+      "paths": ["mobile/android/**/*.kt"],
+      "when_text": "Flow<|StateFlow|SharedFlow|Channel<|\\.collect\\b|flowOf|stateIn",
+      "skills": ["android-skills:kotlin-flows"]
+    },
+    {
+      "paths": ["mobile/android/**/src/test/**", "mobile/android/**/src/androidTest/**", "mobile/android/**/src/testFixtures/**"],
+      "skills": ["android-skills:android-testing"]
+    },
+    {
+      "paths": ["mobile/android/**/*.gradle.kts", "mobile/android/gradle/**", "mobile/android/build-logic/**", "mobile/android/gradle.properties"],
+      "skills": ["android-skills:android-gradle-logic", "android-skills:modularization"]
+    },
+    {
+      "paths": ["mobile/android/feature/**", "mobile/android/core/designsystem/**", "mobile/android/widget/**", "mobile/android/app/src/main/res/**", "mobile/android/**/res/values*/strings.xml"],
+      "skills": ["stride-android-design"]
+    },
+    {
+      "paths": ["mobile/android/feature/**/*.kt", "mobile/android/core/designsystem/**/*.kt", "mobile/android/widget/**/*.kt"],
+      "skills": ["android-skills:android-ux"]
+    },
+    {
+      "paths": ["mobile/android/core/{network,auth,data,push}/**"],
+      "skills": ["stride-android-data", "android-skills:android-data-layer"]
+    },
+    {
+      "paths": ["mobile/android/**/*.kt"],
+      "when_text": "DataStore|dataStore",
+      "skills": ["android-skills:datastore"]
     },
     {
       "paths": ["lib/**/*.ex", "test/**/*.ex", "test/**/*.exs", "config/**/*.exs", "priv/**/*.exs", "**/*.heex", "mix.exs"],

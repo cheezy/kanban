@@ -139,7 +139,8 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 
 The skill gate needs these skills loaded before an edit of each path; a file
 needs every row it matches. The map is `.claude/skill-map.json`, and
-`test/kanban/claude_skill_gate_test.exs` keeps this table in step with it.
+`test/kanban/claude_skill_gate_test.exs` keeps this table in step with its
+iOS and Phoenix rows.
 
 | Paths | Skills |
 |---|---|

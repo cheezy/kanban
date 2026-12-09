@@ -1,0 +1,64 @@
+---
+name: stride-android-testing
+description: Use with stride-android when running, writing or debugging the Stride Android app's tests - JVM tests on Robolectric, Roborazzi screenshot tests and their one tolerance, Compose UI tests, the two emulators, the instrumented tests, the break-it checks, and android.yml's jobs and emulator retry.
+---
+
+# Stride Android: testing
+
+Part of the `stride-android` skill, split out by topic. Load `stride-android`
+first: it says how a task goes here and names the other topic skills. Read the
+checklist every time; `references/testing.md` holds the stories and the
+commands in full. `android-skills:android-testing` has the general patterns.
+
+## Before you write
+
+**Which kind of test**
+- Test a view model, repository or mapper with a JVM unit test (JUnit 4, `kotlinx-coroutines-test`, Turbine for flows) and fakes, not mocks of our own classes (`android-skills:android-testing`). The catalog has JUnit, Robolectric and Roborazzi only; the first task that tests a view model adds `kotlinx-coroutines-test` and Turbine, pinned, through a convention plugin (design §19.3).
+- Test a screen's look with a Roborazzi screenshot under Robolectric: light and dark, each at 100% and 200% font scale, on the phone and the tablet qualifiers, for every state the task names (design §19.3).
+- Test a screen's behaviour (taps, keys, what shows after an event) with a Compose UI test on Robolectric where it can run there; keep instrumented tests (`src/androidTest`) for what needs a real device: the launch, the Keystore, BiometricPrompt, App Links, notifications.
+- Fake BiometricPrompt and the Keystore behind an interface the app owns, as iOS fakes the Secure Enclave (`stride-android-data`).
+- Run the Accessibility Test Framework checks in Compose UI tests of every new screen (design §13); fix a failure in the app, never by suppressing the check.
+
+**JVM tests**
+- Robolectric runs SDK 34: SDK 35 and later need JDK 21, and the build pins JDK 17 (`app/src/test/resources/robolectric.properties`). A module with Robolectric tests gets its own `robolectric.properties` with `sdk=34` (W2825).
+- Annotate a Robolectric test `@RunWith(AndroidJUnit4::class)`; a screenshot test adds `@GraphicsMode(GraphicsMode.Mode.NATIVE)` and a `@Config(qualifiers = …)` for its device (`w411dp-h914dp-xxhdpi` is the phone in `PlaceholderScreenshotTest`).
+- Use the `v2` Compose test rules (`androidx.compose.ui.test.junit4.v2.createComposeRule`, `createEmptyComposeRule`), as the existing tests do.
+- Test coroutines with `runTest` and a `StandardTestDispatcher` injected through the dispatcher qualifier; never `Thread.sleep` or a real `delay` to wait for state `lesson:sleep-in-test`
+- Test a `StateFlow` with Turbine (`test { awaitItem() }`) and assert every emission, the loading one too.
+- Keep `SmokeTest`'s "nothing stored" check true: a library that writes files, a database or preferences at startup fails it on purpose; decide, do not loosen it.
+
+**Screenshots**
+- Pass `roborazziOptions = StrideRoborazzi.options` to every `captureRoboImage`; never build `RoborazziOptions(…)` or set a `changeThreshold` in a test. The tolerance is `StrideAndroid.ROBORAZZI_CHANGE_THRESHOLD` (0) in build-logic, at most 1% `lesson:roborazzi-options`
+- Record with `./gradlew recordRoborazziDebug` on this Mac and commit the images, which land in the module's `src/test/screenshots/`; images recorded here matched CI's Linux runner at a tolerance of 0 (W2825). If a later change does not, find the cause before raising the tolerance, and raise it only in `StrideAndroid.kt`, never past 0.01.
+- Name images by class and method (`roborazzi.record.namingStrategy=testClassAndMethod`); a renamed test leaves its old image behind, so delete it.
+- Look at every recorded image before committing it, in both themes: a screenshot test passes on whatever it first recorded.
+- Draw screenshot content with fixed data: no clock, no random, no network, no locale default. Pass a fixed `Clock` or time in the `UiState`.
+
+**Emulators**
+- Use `Pixel_7_API_37` (phone) and `Pixel_Tablet_API_37` (tablet); the API 35 images are from before W2825. The SDK names the image `android-37.0`; a bare `37` names no package (W2825).
+- Start an emulator in the background, wait for `sys.boot_completed`, and leave it running between runs; run one device at a time when reading a failure (`stride-android/references/commands.md`).
+- Before completing a task that changes app code, run `./gradlew connectedDebugAndroidTest` on both emulators; no hook runs them, and CI runs only the phone.
+- Put the emulator back as you found it: English, light theme, font scale 1.0, animations on.
+
+**Break-its**
+- Record a break-it for every test the task adds or changes, instrumented and ExUnit tests included, before the first review: W2825's review marked `LaunchTest.kt` and `repository_layout_test.exs` without one.
+- Break the product code, never the test or a test helper; a break that fails the build proves nothing, so break a value, a branch or a string the test reads.
+- Break in a scratch copy, or in the tree with a byte-for-byte restore checked by `git diff --exit-code` on the file; never leave a break behind for `after_doing`'s `git add -A`.
+- Record for each break: the file and exact change, the command, the failing test's name and the key failure line, and the restore. Write every failing test's name out in full.
+- Break a screenshot test by changing a colour, padding or string the screen draws and run `verifyRoborazziDebug`; it must fail with a diff image under `build/outputs/roborazzi/`.
+- Break an instrumented test on an emulator (W2825 broke `MainActivity` to fail `LaunchTest`).
+
+**CI**
+- android.yml runs ktlint, the unit and screenshot tests, and `connectedDebugAndroidTest` on an API 37.0 `google_apis` x86_64 `pixel_7` emulator.
+- The emulator step runs twice at most: the runner presses the menu key before Android's input service starts ("Can't find service: input") and does not retry, so a second identical step runs when the first failed. Keep the two steps the same; `android_project_test.exs` checks it. Drop the second once the runner waits for the input service (upstream pull request #495).
+- When a run fails, dispatch `stride-android-ci-triage` with the run id rather than reading its logs here.
+
+## References
+
+- [references/testing.md](references/testing.md): the test kinds with examples, the emulator commands, the break-it script shape, and what CI runs; read before writing a new kind of test or a break-it.
+
+## Keep this skill current
+
+- Add a lesson as one checklist line above, with its task id (and `lesson:<id>` when `mix android.lessons` enforces it), and its story in the reference file, in the same task.
+- Correct or delete a line that turned out wrong.
+- After editing this skill, load it again with the Skill tool: the project skill gate (`docs/claude-skill-gate.md`) counts only loads made after a skill's SKILL.md last changed.

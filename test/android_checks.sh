@@ -2,7 +2,11 @@
 # Runs the checks an Android task needs. The Android hook set (.android_dev.md)
 # runs it before each task commit.
 #
-# First the Gradle checks of android.yml's build job, through the committed
+# First mix android.lessons, which checks the Kotlin and Gradle lines the branch
+# adds against the stride-android skills' lessons in seconds, so a known mistake
+# fails here before Gradle starts.
+#
+# Then the Gradle checks of android.yml's build job, through the committed
 # wrapper in mobile/android: ktlint, the JVM unit tests and the Roborazzi
 # screenshot check. assembleDebug is left out, since the unit tests compile the
 # app. The emulator tests (connectedDebugAndroidTest) cannot fit in a hook; the
@@ -21,6 +25,10 @@
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
+
+echo "== checking the added Kotlin and Gradle lines against the stride-android lessons"
+MIX_ENV=test mix android.lessons ||
+  { echo "== a line breaks an Android lesson, so the Gradle and Phoenix checks do not run"; exit 1; }
 
 if [ -f mobile/android/settings.gradle.kts ]; then
   [ -x mobile/android/gradlew ] ||

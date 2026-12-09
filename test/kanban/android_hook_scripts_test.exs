@@ -31,10 +31,28 @@ defmodule Kanban.AndroidHookScriptsTest do
       refute output =~ "PATH_GRADLE_RAN"
     end
 
+    test "checks the Android lessons first, and stops before Gradle when a line breaks one",
+         %{repo: repo} do
+      assert {output, 0} = run_checks(repo)
+      assert [_, _, _] = Regex.run(~r/(mix\[test\] android\.lessons\n).*(gradlew\[)/s, output)
+
+      assert {output, 1} = run_checks(repo, [{"STUB_MIX_FAILS", "android.lessons"}])
+      assert output =~ "a line breaks an Android lesson"
+      refute output =~ "gradlew["
+      refute output =~ "STUB_SUITE_RAN"
+    end
+
+    test "checks the Android lessons even before the Gradle project exists", %{repo: repo} do
+      repo |> Path.join("mobile/android/settings.gradle.kts") |> File.rm!()
+
+      assert {output, 0} = run_checks(repo)
+      assert output =~ "mix[test] android.lessons\n"
+    end
+
     test "stops before the Phoenix checks when a Gradle check fails", %{repo: repo} do
       assert {output, 1} = run_checks(repo, [{"STUB_GRADLE_EXIT", "1"}])
       assert output =~ "a Gradle check failed"
-      refute output =~ "mix["
+      refute output =~ "mix[test] test"
       refute output =~ "STUB_SUITE_RAN"
     end
 
@@ -75,7 +93,7 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert {output, 1} = run_checks(repo)
       assert output =~ "the committed Gradle wrapper, is missing"
       refute output =~ "PATH_GRADLE_RAN"
-      refute output =~ "mix["
+      refute output =~ "mix[test] test"
     end
 
     test "refuses to run a wrapper that does not check the Gradle it downloads", %{repo: repo} do
@@ -86,7 +104,7 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert {output, 1} = run_checks(repo)
       assert output =~ "set distributionSha256Sum"
       refute output =~ "gradlew["
-      refute output =~ "mix["
+      refute output =~ "mix[test] test"
     end
 
     test "passes ANDROID_HOME to Gradle when it is set", %{repo: repo} do
@@ -114,7 +132,7 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert {output, 1} = run_checks(repo, [{"ANDROID_HOME", nil}, {"HOME", home}])
       assert output =~ "set ANDROID_HOME to the Android SDK folder"
       refute output =~ "gradlew["
-      refute output =~ "mix["
+      refute output =~ "mix[test] test"
     end
 
     test "never runs the emulator tests" do

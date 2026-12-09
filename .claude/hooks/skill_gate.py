@@ -23,7 +23,11 @@ from datetime import datetime
 
 MAP = ".claude/skill-map.json"
 DOC = "docs/claude-skill-gate.md"
-REVIEWER = "stride-ios-reviewer"
+# (folder, file endings, language, the agent that reviews those files before the task review)
+REVIEWERS = (
+    ("mobile/ios/", (".swift",), "Swift", "stride-ios-reviewer"),
+    ("mobile/android/", (".kt", ".kts"), "Kotlin", "stride-android-reviewer"),
+)
 TASK_REVIEWER = "stride:task-reviewer"
 EVENT_NAMES = {
     "pre-write": "PreToolUse",
@@ -530,7 +534,7 @@ WRITERS = {"cp", "mv", "rsync", "install", "ln", "touch", "rm", "truncate"}
 SCRIPTS = {"python", "python3", "ruby", "node", "perl", "swift", "osascript"}
 WRITE_MARKS = re.compile(r"""open\([^)]*['"][wa]b?\+?['"]|write_text|write_bytes|\.write\(|File\.write|writeFile|\.replace\(""")
 REDIRECT = re.compile(r"(?:^|[^\d&>])(?:>>?|&>>?)\s*([^\s;&|<>'\"]+)")
-PATHISH = re.compile(r"[\w./@+-]*/[\w./@+-]+|[\w.@+-]+\.(?:ex|exs|heex|swift|xcstrings|js|css|json|yml)\b")
+PATHISH = re.compile(r"[\w./@+-]*/[\w./@+-]+|[\w.@+-]+\.(?:ex|exs|heex|swift|xcstrings|js|css|json|yml|kt|kts|xml|toml)\b")
 
 
 SEPARATOR_CHARS = set(";&|\n")
@@ -639,7 +643,7 @@ def pre_bash(root, data):
         written, maybe = bash_targets(command, cwd)
         if any(protected(rel_path(root, p, cwd)) for p in written + maybe):
             return deny(PROTECTED_REASON + " (Bash write)")
-    if not re.search(r"mobile/ios|lib/|test/|config/|priv/|assets/|\.exs?\b|\.heex\b|\.swift\b|\.xcstrings\b|mix\.exs", command):
+    if not re.search(r"mobile/ios|mobile/android|lib/|test/|config/|priv/|assets/|\.exs?\b|\.heex\b|\.swift\b|\.xcstrings\b|\.kts?\b|mix\.exs", command):
         return None
     cwd = data.get("cwd") or root
     written, maybe = bash_targets(command, cwd)
@@ -718,18 +722,29 @@ def pre_agent(root, data):
     missing = missing_skills(root, needed, loads)
     if missing:
         problems.append("these skills were not loaded since the task claim: " + ", ".join(f"{n} ({why})" for n, why in missing))
-    swift = [f for f in files if f.endswith(".swift") and os.path.isfile(os.path.join(root, f))]
-    if swift:
-        newest = max(os.path.getmtime(os.path.join(root, f)) for f in swift)
-        runs = [t for t in (last_agent_run(p, REVIEWER) for p in transcripts) if t]
-        if not runs or max(runs) < newest:
-            problems.append(
-                f"the branch changes Swift files and no {REVIEWER} run started after the last Swift change "
-                f"(dispatch the {REVIEWER} agent, fix what it finds, then dispatch the task reviewer)"
-            )
+    for folder, endings, language, reviewer in REVIEWERS:
+        problem = reviewer_missing(root, files, transcripts, folder, endings, language, reviewer)
+        if problem:
+            problems.append(problem)
     if not problems:
         return None
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
+
+
+def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer):
+    """Why the review must wait for this platform's reviewer agent, or None: the branch
+    changes its files and no run of the agent started after the newest change."""
+    changed = [f for f in files if f.startswith(folder) and f.endswith(endings) and os.path.isfile(os.path.join(root, f))]
+    if not changed:
+        return None
+    newest = max(os.path.getmtime(os.path.join(root, f)) for f in changed)
+    runs = [t for t in (last_agent_run(p, reviewer) for p in transcripts) if t]
+    if runs and max(runs) >= newest:
+        return None
+    return (
+        f"the branch changes {language} files and no {reviewer} run started after the last {language} change "
+        f"(dispatch the {reviewer} agent, fix what it finds, then dispatch the task reviewer)"
+    )
 
 
 # ---------------------------------------------------------------- context

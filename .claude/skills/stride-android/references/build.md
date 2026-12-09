@@ -1,0 +1,98 @@
+# Stride Android: the build
+
+What the Gradle build is, where each setting lives, and why. Read before
+changing a build file or adding a dependency.
+
+## Layout
+
+```text
+mobile/android/
+├── settings.gradle.kts       13 modules, FAIL_ON_PROJECT_REPOS, includeBuild("build-logic")
+├── build.gradle.kts          root: ktlint over every module and build-logic
+├── gradle.properties         configuration cache, build cache, nonTransitiveRClass,
+│                             testFixtures Kotlin support, Roborazzi naming
+├── gradle/libs.versions.toml every version, exact
+├── gradle/wrapper/           Gradle 9.9.3, pinned by distributionSha256Sum
+├── build-logic/convention/   the convention plugins and StrideAndroid.kt
+├── app/                      com.stridelikeaboss.app, Hilt application, MainActivity
+├── core/{network,auth,data,designsystem,push}/
+├── feature/{now,review,boards,agents,capture,settings}/
+└── widget/
+```
+
+## The convention plugins
+
+| Id | What it does |
+|---|---|
+| `stride.android.application` | the app: SDK levels, JDK, lint |
+| `stride.android.library` | every other module: SDK levels, JDK, lint, and the core-only dependency guard for features and the widget |
+| `stride.android.compose` | the Compose compiler plugin and the Compose BOM |
+| `stride.android.hilt` | Hilt on KSP, with `kotlin-metadata-jvm` on the KSP classpath |
+| `stride.android.roborazzi` | Roborazzi and Robolectric for JVM screenshot tests; hands the one tolerance to the test JVM as `stride.roborazzi.changeThreshold` |
+| `stride.ktlint` | ktlint 1.8.0, excluding generated sources under `build/` |
+
+A module's `build.gradle.kts` applies these by id, with no version, and adds
+only its own dependencies from `libs`. A setting two modules share belongs in
+a convention plugin or `StrideAndroid.kt`, not in the modules.
+
+## StrideAndroid.kt
+
+`build-logic/convention/src/main/kotlin/com/stridelikeaboss/buildlogic/StrideAndroid.kt`
+holds:
+
+- `MIN_SDK = 28`, `COMPILE_SDK = 37`, `COMPILE_SDK_MINOR = 2`, `TARGET_SDK = 37`;
+- `JDK = JavaVersion.VERSION_17`, the version CI pins;
+- `ROBORAZZI_CHANGE_THRESHOLD = 0f`, at most `ROBORAZZI_MAX_CHANGE_THRESHOLD = 0.01f`;
+- lint: `abortOnError`, `checkDependencies`, and the "newer version available"
+  checks disabled, since every version is pinned on purpose;
+- `enforceCoreOnlyDependencies()`: a feature or the widget that depends on a
+  project outside `:core:` fails the build.
+
+`test/kanban/mobile/android_project_test.exs` reads these values, so a change
+here shows up there.
+
+## Decisions
+
+- **AGP 9 builds Kotlin.** Never apply `org.jetbrains.kotlin.android`; the
+  Compose compiler plugin is the only Kotlin plugin a module adds. No kapt:
+  Hilt and every processor run on KSP.
+- **compileSdk 37.2, target 37.** Compose 1.13's AAR metadata needs 37.1 or
+  later.
+- **JDK 17.** CI pins 17. Robolectric needs 21 for SDK 35 and later, so the JVM
+  tests run SDK 34. Moving to JDK 21 is one decision across `StrideAndroid.kt`,
+  android.yml's `JAVA_VERSION`, `robolectric.properties` and the docs, never a
+  per-module change.
+- **Dagger and Kotlin metadata.** Dagger 2.61 reads Kotlin metadata up to 2.4;
+  `kotlin-metadata-jvm` at the Kotlin version sits on the KSP classpath until
+  Dagger catches up. Drop it then, and say so in the catalog comment.
+- **No dynamic colour.** The app uses Stride's colours from the tokens.
+- **Fonts.** Geist and Geist Mono variable fonts in
+  `core/designsystem/src/main/res/font/`, byte for byte the iOS files, lower
+  case names; the OFL licence in `src/main/assets/licenses/`.
+- **Permissions.** INTERNET and ACCESS_NETWORK_STATE only, until a task needs
+  another (push adds POST_NOTIFICATIONS on Android 13 and later, asked from the
+  design's section 6.2). `android_project_test.exs` pins the list.
+- **No backup.** `android:allowBackup="false"`, so the tokens the app stores
+  never reach a backup. Keep it off.
+- **Network security.** Release allows HTTPS only; debug allows cleartext to
+  `localhost`, `10.0.2.2` (the emulator's host) and `127.0.0.1` only.
+
+## Adding a dependency
+
+1. Find the latest stable release (not alpha, beta or rc) and check it works
+   with the pinned AGP, Kotlin and Compose BOM.
+2. Add it to `libs.versions.toml` with an exact version; a Compose library
+   from the BOM takes no version.
+3. Add it in the module (or the convention plugin, when several modules need
+   it), never with a version in the module.
+4. Run the build and the hook's Gradle step; run lint once
+   (`./gradlew lintDebug`).
+5. A library that writes files, opens a database or keeps preferences at
+   startup breaks `SmokeTest`'s "nothing stored" check on purpose: decide
+   whether it should.
+
+## Upgrading a pin
+
+Upgrade one family at a time (AGP, Kotlin and KSP together; the Compose BOM;
+Hilt) and run the whole Gradle step, the emulator tests and a Roborazzi verify
+after each: a Compose upgrade can move pixels.

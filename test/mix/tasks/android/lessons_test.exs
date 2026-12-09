@@ -1,0 +1,362 @@
+defmodule Mix.Tasks.Android.LessonsTest do
+  # async: false — swaps the process-wide Mix shell.
+  use ExUnit.Case, async: false
+
+  import Kanban.IosTools
+
+  alias Mix.Android.Lessons
+
+  @moduletag :tmp_dir
+
+  @kotlin "src/main/kotlin/com/stridelikeaboss"
+  @ui "mobile/android/feature/review/#{@kotlin}/feature/review/ReviewScreen.kt"
+  @app "mobile/android/app/#{@kotlin}/app/MainActivity.kt"
+  @widget "mobile/android/widget/#{@kotlin}/widget/DecisionsWidget.kt"
+  @design "mobile/android/core/designsystem/#{@kotlin}/core/designsystem/StrideTheme.kt"
+  @core "mobile/android/core/network/#{@kotlin}/core/network/ApiClient.kt"
+  @test "mobile/android/app/src/test/kotlin/com/stridelikeaboss/app/SmokeTest.kt"
+  @device_test "mobile/android/app/src/androidTest/kotlin/com/stridelikeaboss/app/LaunchTest.kt"
+  @fixtures "mobile/android/core/designsystem/src/testFixtures/kotlin/StrideRoborazzi.kt"
+  @logic "mobile/android/build-logic/convention/src/main/kotlin/HiltConventionPlugin.kt"
+  @gradle "mobile/android/feature/review/build.gradle.kts"
+  @settings "mobile/android/settings.gradle.kts"
+  @skills ~w(stride-android stride-android-testing stride-android-design stride-android-data)
+
+  setup do
+    previous_shell = Mix.shell()
+    Mix.shell(Mix.Shell.Process)
+    on_exit(fn -> Mix.shell(previous_shell) end)
+    :ok
+  end
+
+  # Each lesson with a line that breaks it, where it applies.
+  @broken [
+    {"literal-text", @ui, ~S|Text("Approve")|},
+    {"literal-text", @ui,
+     ~S|Text(text = "Approve", style = MaterialTheme.typography.bodyMedium)|},
+    {"literal-text", @app, ~S|Icon(Icons.Default.Close, contentDescription = "Close")|},
+    {"literal-text", @design, ~S|snackbarHostState.showSnackbar("Saved")|},
+    {"literal-text", @widget, ~S|.setContentTitle("W2701 needs you")|},
+    {"literal-text", @ui, ~S|Toast.makeText(context, "Moved", Toast.LENGTH_SHORT).show()|},
+    {"joined-text", @ui, ~S|val reading = parts.joinToString(", ")|},
+    {"joined-text", @design, ~S|parts.joinToString(separator = " ")|},
+    {"hard-coded-colour", @ui, ~S|color = Color(0xFFE5484D),|},
+    {"hard-coded-colour", @ui, ~S|.background(Color.White)|},
+    {"hard-coded-colour", @widget, ~S|val ink = Color(red = 1f, green = 0f, blue = 0f)|},
+    {"hard-coded-colour", @app, ~S|window.statusBarColor = Color.parseColor("#000000")|},
+    {"dynamic-colour", @design, ~S|dynamicDarkColorScheme(context)|},
+    {"dynamic-colour", @ui, ~S|val scheme = dynamicLightColorScheme(LocalContext.current)|},
+    {"font-size-literal", @ui, ~S|Text(title, fontSize = 14.sp)|},
+    {"font-size-literal", @widget, ~S|fontSize = 12.5.sp,|},
+    {"max-lines-one", @ui, ~S|Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)|},
+    {"max-lines-one", @design, ~S|maxLines = 1,|},
+    {"collect-as-state", @ui, ~S|val state by viewModel.state.collectAsState()|},
+    {"live-data", @core, ~S|private val _state = MutableLiveData<UiState>()|},
+    {"live-data", @ui, ~S|val state by viewModel.items.observeAsState()|},
+    {"global-scope", @core, ~S|GlobalScope.launch { refresh() }|},
+    {"run-blocking", @core, ~S|val token = runBlocking { store.read() }|},
+    {"hard-coded-dispatcher", @core, ~S|withContext(Dispatchers.IO) { dataStore.edit(save) }|},
+    {"hard-coded-dispatcher", @ui, ~S|viewModelScope.launch(Dispatchers.Default) { sort() }|},
+    {"logging", @core, ~S|Log.d("ApiClient", "refresh $refreshToken")|},
+    {"logging", @app, ~S|println(token)|},
+    {"logging", @core, ~S|error.printStackTrace()|},
+    {"logging", @core, ~S|.addInterceptor(HttpLoggingInterceptor())|},
+    {"logging", @design, ~S|Timber.e(error)|},
+    {"kotlin-android-plugin", @gradle, ~S|id("org.jetbrains.kotlin.android")|},
+    {"kotlin-android-plugin", @gradle, ~S|kotlin("android")|},
+    {"kotlin-android-plugin", @gradle, ~S|alias(libs.plugins.kotlin.android)|},
+    {"kotlin-android-plugin", @logic, ~S|pluginManager.apply("org.jetbrains.kotlin.android")|},
+    {"kapt", @gradle, ~S|kapt(libs.hilt.compiler)|},
+    {"kapt", @gradle, ~S|id("kotlin-kapt")|},
+    {"kapt", @logic, ~S|pluginManager.apply("org.jetbrains.kotlin.kapt")|},
+    {"plugin-version", @gradle, ~S|id("com.google.devtools.ksp") version "2.3.15"|},
+    {"plugin-version", @settings, ~S|alias(libs.plugins.hilt) version "2.61" apply false|},
+    {"plugin-version", @gradle, ~S|implementation("com.squareup.okhttp3:okhttp:5.1.0")|},
+    {"plugin-version", @gradle, ~S|testImplementation("app.cash.turbine:turbine:1.2.1")|},
+    {"plugin-version", @gradle, ~S|compileOnly("com.google.dagger:hilt-core:2.61")|},
+    {"sleep-in-test", @test, ~S|Thread.sleep(500)|},
+    {"sleep-in-test", @device_test, ~S|SystemClock.sleep(1_000)|},
+    {"sleep-in-test", @fixtures, ~S|TimeUnit.SECONDS.sleep(1)|},
+    {"roborazzi-options", @test,
+     ~S|captureRoboImage(options = RoborazziOptions(compareOptions = CompareOptions()))|},
+    {"roborazzi-options", @test, ~S|CompareOptions(changeThreshold = 0.05f)|}
+  ]
+
+  for {{id, path, line}, index} <- Enum.with_index(@broken) do
+    test "#{index}: #{id} catches #{line}" do
+      assert ids(unquote(path), unquote(line)) == [unquote(id)]
+    end
+  end
+
+  # Lines that are close to a lesson but keep it.
+  @kept [
+    {@ui, ~S|Text(stringResource(R.string.review_approve))|},
+    {@ui, ~S|Text(text = task.title, style = MaterialTheme.typography.titleMedium)|},
+    {@ui, ~S|Icon(Icons.Default.Close, contentDescription = null)|},
+    {@ui, ~S|contentDescription = stringResource(R.string.close)|},
+    {@ui, ~S|BasicTextField(value = text, onValueChange = onChange)|},
+    {@core, ~S|val query = params.joinToString("&")|},
+    {@ui, ~S|val path = segments.joinToString("/")|},
+    {@ui, ~S|color = MaterialTheme.colorScheme.primary,|},
+    {@ui, ~S|.background(Color.Transparent)|},
+    {@ui, ~S|val scheme = lightColorScheme()|},
+    {@ui, ~S|style = MaterialTheme.typography.bodyMedium,|},
+    {@ui, ~S|Text(title, maxLines = 3)|},
+    {@ui, ~S|val state by viewModel.state.collectAsStateWithLifecycle()|},
+    {@core, ~S|private val _state = MutableStateFlow(UiState())|},
+    {@core, ~S|viewModelScope.launch(ioDispatcher) { refresh() }|},
+    {@core,
+     ~S|class Repository @Inject constructor(@IoDispatcher private val io: CoroutineDispatcher)|},
+    {@core, ~S|val blueprint = blueprintOf(value)|},
+    {@core, ~S|logger.print(value)|},
+    {@ui, ~S|val catalog = Logcat()|},
+    {@gradle, ~S|id("stride.android.library")|},
+    {@gradle, ~S|alias(libs.plugins.ksp)|},
+    {@gradle, ~S|ksp(libs.hilt.compiler)|},
+    {@gradle, ~S|implementation(project(":core:network"))|},
+    {@gradle, ~S|implementation(libs.okhttp)|},
+    {@gradle, ~S|testImplementation(platform(libs.compose.bom))|},
+    {@gradle, ~S|versionName = "0.1.0"|},
+    {@test, ~S|runTest { advanceUntilIdle() }|},
+    {@test, ~S|composeRule.waitUntil(timeoutMillis = 5_000) { done }|},
+    {@test, ~S|captureRoboImage(roborazziOptions = StrideRoborazzi.options)|},
+    {@test, ~S|val token = runBlocking { store.read() }|},
+    {@fixtures,
+     ~S|RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = threshold()))|},
+    {@ui, ~S|/// Never `Text("Approve")`: the string comes from strings.xml.|}
+  ]
+
+  for {{path, line}, index} <- Enum.with_index(@kept) do
+    test "#{index}: keeps #{line}" do
+      assert ids(unquote(path), unquote(line)) == []
+    end
+  end
+
+  describe "scopes" do
+    test "a lesson applies only to its own code" do
+      assert ids(@test, ~S|println(result)|) == []
+      assert ids(@design, ~S|val red = Color(0xFFE5484D)|) == []
+      assert ids(@core, ~S|Text("Approve")|) == []
+      assert ids(@ui, ~S|Thread.sleep(500)|) == []
+      assert ids(@logic, ~S|println("configuring")|) == []
+      assert ids(@gradle, ~S|GlobalScope.launch { }|) == []
+    end
+
+    test "build output, other files and other folders are not checked" do
+      assert Lessons.path_scopes("mobile/android/app/build/generated/R.kt") == []
+      assert Lessons.path_scopes("mobile/android/build/tmp/Thing.kt") == []
+      assert Lessons.path_scopes("mobile/android/.gradle/kotlin/X.kt") == []
+      assert Lessons.path_scopes("mobile/android/.kotlin/sessions/X.kt") == []
+      assert Lessons.path_scopes("mobile/android/gradle/libs.versions.toml") == []
+      assert Lessons.path_scopes("mobile/android/app/src/main/AndroidManifest.xml") == []
+      assert Lessons.path_scopes("mobile/android/app/src/main/res/values/strings.xml") == []
+      assert Lessons.path_scopes("mobile/ios/Stride/App.swift") == []
+      assert Lessons.path_scopes("lib/kanban/mobile/strings.ex") == []
+    end
+
+    test "each kind of code has its own scope" do
+      assert Lessons.path_scopes(@ui) == [:ui]
+      assert Lessons.path_scopes(@app) == [:ui]
+      assert Lessons.path_scopes(@widget) == [:ui]
+      assert Lessons.path_scopes(@design) == [:design_system]
+      assert Lessons.path_scopes(@core) == [:core]
+      assert Lessons.path_scopes(@test) == [:test]
+      assert Lessons.path_scopes(@device_test) == [:test]
+      assert Lessons.path_scopes(@fixtures) == [:test_fixtures]
+      assert Lessons.path_scopes(@logic) == [:build_logic]
+      assert Lessons.path_scopes(@gradle) == [:gradle]
+      assert Lessons.path_scopes(@settings) == [:gradle]
+      logic_build = "mobile/android/build-logic/convention/build.gradle.kts"
+      assert Lessons.path_scopes(logic_build) == [:gradle]
+    end
+  end
+
+  describe "check_file/3" do
+    test "a lesson-ok comment with a reason keeps the line, on it or above it" do
+      source = """
+      maxLines = 1, // lesson-ok: a one-word chip
+      // lesson-ok: the module that provides the dispatcher
+      maxLines = 1,
+      maxLines = 1, // lesson-ok:
+      // lesson-ok:
+      maxLines = 1,
+      """
+
+      assert lines(@ui, source, :all) == [4, 6]
+    end
+
+    test "a comment is not checked" do
+      source = """
+      /** Never `Text("Approve")`. */
+      // println(token)
+       * maxLines = 1
+      """
+
+      assert lines(@ui, source, :all) == []
+    end
+
+    test "only the lines asked for are checked" do
+      source = """
+      maxLines = 1,
+      Text(stringResource(R.string.title))
+      maxLines = 1,
+      """
+
+      assert lines(@ui, source, [2, 3]) == [3]
+    end
+
+    test "a finding names its file, line, text and lesson" do
+      assert [finding] = Lessons.check_file(@core, "  val a = 1\n    println(a)\n", :all)
+      assert %{path: @core, line: 2, text: "println(a)"} = finding
+      assert finding.rule.id == "logging"
+      assert finding.rule.lesson =~ "stride-android"
+    end
+
+    test "every lesson has an id, a message and a source" do
+      rules = Lessons.rules()
+
+      assert length(rules) == length(Enum.uniq_by(rules, & &1.id))
+
+      for rule <- rules do
+        assert rule.message != "" and rule.lesson != ""
+        assert rule.scopes != [] and Enum.all?(rule.scopes, &(&1 in scopes()))
+      end
+    end
+
+    test "every lesson is tagged in one stride-android checklist, and every tag names a lesson" do
+      tags =
+        for skill <- @skills,
+            [_, id] <- Regex.scan(~r/`lesson:([a-z0-9-]+)`/, File.read!(skill_file(skill))),
+            do: {id, skill}
+
+      ids = Enum.map(Lessons.rules(), & &1.id)
+
+      assert tags |> Enum.map(&elem(&1, 0)) |> Enum.sort() == Enum.sort(ids),
+             "tag each lesson once as `lesson:<id>` in a stride-android SKILL.md checklist"
+
+      for rule <- Lessons.rules() do
+        {_, skill} = List.keyfind(tags, rule.id, 0)
+
+        assert String.starts_with?(rule.lesson, skill <> ","),
+               "#{rule.id}'s source names #{skill}"
+      end
+    end
+  end
+
+  describe "mix android.lessons" do
+    test "fails naming each added line that breaks a lesson", %{tmp_dir: dir} do
+      write!(
+        dir,
+        @ui,
+        "class A {\n    val old = 1\n    val text = parts.joinToString(\", \")\n}\n"
+      )
+
+      write!(dir, @core, "println(token)\n")
+      opts = git!(dir, diff(@ui, 3), @core)
+
+      error = assert_raise Mix.Error, fn -> Lessons.check!(opts) end
+      assert error.message =~ "2 line(s) break an Android lesson added against main"
+      assert error.message =~ "lesson-ok"
+
+      assert_received {:mix_shell, :info, ["#{@ui}:3: [joined-text] " <> _]}
+      assert_received {:mix_shell, :info, ["#{@core}:1: [logging] println(token)"]}
+      assert_received {:mix_shell, :info, ["  The app does not log" <> _]}
+
+      assert called?(
+               dir,
+               ~r/^git diff -U0 --no-color --no-ext-diff --no-renames main -- mobile\/android$/
+             )
+
+      assert called?(dir, ~r/^git ls-files --others --exclude-standard -- mobile\/android$/)
+    end
+
+    test "leaves lines the branch did not add", %{tmp_dir: dir} do
+      write!(dir, @core, "println(old)\nval a = 1\n")
+      opts = git!(dir, diff(@core, 2), "")
+
+      assert Lessons.check!(opts) == :ok
+      assert_received {:mix_shell, :info, ["The Android lessons hold"]}
+    end
+
+    test "compares with --base", %{tmp_dir: dir} do
+      opts = git!(dir, "", "")
+
+      assert Lessons.check!([{:base, "origin/main"} | opts]) == :ok
+      assert called?(dir, ~r/^git diff .* origin\/main -- mobile\/android$/)
+    end
+
+    test "checks every Kotlin and Gradle file with --all, but not build output", %{tmp_dir: dir} do
+      write!(dir, @core, "println(old)\n")
+      write!(dir, @gradle, "kapt(libs.hilt.compiler)\n")
+      write!(dir, "mobile/android/core/network/build/generated/X.kt", "println(built)\n")
+      opts = git!(dir, "", "")
+
+      error = assert_raise Mix.Error, fn -> Lessons.check!([{:all, true} | opts]) end
+      assert error.message =~ "2 line(s) break an Android lesson."
+      assert_received {:mix_shell, :info, ["#{@core}:1: [logging] println(old)"]}
+      assert_received {:mix_shell, :info, ["#{@gradle}:1: [kapt] kapt(libs.hilt.compiler)"]}
+      refute called?(dir, ~r/^git/)
+    end
+
+    test "says it checked nothing without git", %{tmp_dir: dir} do
+      assert dir |> stub_tools!() |> Lessons.check!() == :ok
+
+      assert_received {:mix_shell, :info,
+                       ["The Android lessons were not checked: git is not installed"]}
+    end
+
+    test "says it checked nothing when git fails", %{tmp_dir: dir} do
+      opts = stub_tools!(dir, %{"git" => "exit 128"})
+
+      assert Lessons.check!(opts) == :ok
+
+      assert_received {:mix_shell, :info,
+                       ["The Android lessons were not checked: git diff exited 128"]}
+    end
+
+    test "runs as a mix task", %{tmp_dir: dir} do
+      File.cd!(dir, fn ->
+        Mix.Tasks.Android.Lessons.run(["--all"])
+      end)
+
+      assert_received {:mix_shell, :info, ["The Android lessons hold"]}
+    end
+  end
+
+  defp ids(path, line), do: path |> Lessons.check_file(line, :all) |> Enum.map(& &1.rule.id)
+
+  defp lines(path, source, wanted),
+    do: path |> Lessons.check_file(source, wanted) |> Enum.map(& &1.line)
+
+  defp scopes, do: [:ui, :design_system, :core, :test, :test_fixtures, :build_logic, :gradle]
+
+  # The checked-in skill, never a worktree's copy under .claude/worktrees/.
+  defp skill_file(skill), do: Path.expand("../../../../.claude/skills/#{skill}/SKILL.md", __DIR__)
+
+  defp write!(dir, path, source) do
+    path = Path.join(dir, path)
+    path |> Path.dirname() |> File.mkdir_p!()
+    File.write!(path, source)
+  end
+
+  # A diff that adds one line of `path`.
+  defp diff(path, line) do
+    """
+    diff --git a/#{path} b/#{path}
+    --- a/#{path}
+    +++ b/#{path}
+    @@ -#{line - 1},0 +#{line} @@
+    +added
+    """
+  end
+
+  defp git!(dir, diff, untracked) do
+    dir |> Path.join("diff") |> File.write!(diff)
+    dir |> Path.join("untracked") |> File.write!(untracked)
+
+    stub_tools!(dir, %{
+      "git" =>
+        ~s(case "$1" in diff\) cat "#{dir}/diff";; ls-files\) cat "#{dir}/untracked";; esac)
+    })
+  end
+end
