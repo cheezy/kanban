@@ -24,11 +24,12 @@ The parts:
   [.claude/hooks/skill_gate.py](../.claude/hooks/skill_gate.py) with
   `python3 -I`.
 - [.claude/settings.json](../.claude/settings.json) registers the hooks.
-- Four project agents carry the work that kept being skipped, two for each app:
+- Five project agents carry the work that kept being skipped:
   [stride-ios-reviewer](../.claude/agents/stride-ios-reviewer.md),
   [stride-ios-ci-triage](../.claude/agents/stride-ios-ci-triage.md),
-  [stride-android-reviewer](../.claude/agents/stride-android-reviewer.md) and
-  [stride-android-ci-triage](../.claude/agents/stride-android-ci-triage.md).
+  [stride-android-reviewer](../.claude/agents/stride-android-reviewer.md),
+  [stride-android-ci-triage](../.claude/agents/stride-android-ci-triage.md) and
+  [stride-android-retro](../.claude/agents/stride-android-retro.md).
 - [test/kanban/claude_skill_gate_test.exs](../test/kanban/claude_skill_gate_test.exs)
   tests the gate.
 
@@ -37,7 +38,7 @@ The parts:
 | Hook | Tools | What happens |
 |---|---|---|
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | Refused when the file needs a skill that is not loaded. |
-| `PreToolUse` | `Bash` | Refused when the command writes such a file (see Bash writes). |
+| `PreToolUse` | `Bash` | Refused when the command writes such a file (see Bash writes). A task claim is checked against the last Android task (see The improvement gate). |
 | `PreToolUse` | `Agent`, `Task` | A `stride:task-reviewer` dispatch is checked against the whole branch (see The review gate); other agents pass. |
 | `PostToolUse` | `Write`, `Edit`, `MultiEdit` | After an edit under `.claude/skills/<name>/`, a note asks to load that skill again. |
 | `SessionStart` | all | Names the skills the branch's changed files need. After a compaction, it adds that earlier loads no longer count. |
@@ -194,6 +195,39 @@ A dispatch of `stride:task-reviewer` is refused until both of these hold:
 one with a run id when its app's CI run fails. It reads the logs into the
 scratchpad and returns a classification, so megabytes of log never enter the
 main context.
+
+## The improvement gate
+
+The user's loop for Android work: after each task, find what went well, what
+went wrong and how to do better, change the skills, agents and hooks so the
+next task does better, and use the changed ones on it. It is a
+self-improvement loop, not a log, so the gate checks for the changes
+themselves.
+
+A Bash command that runs a task claim (`curl` to `/api/tasks/claim`, not a
+heredoc or a search that only names it) is refused when both of these hold:
+
+- **The last task was an Android task.** The newest commit whose subject
+  starts `Completed task <id>:`, the commit `after_doing` makes, touched
+  `mobile/android/`, `android.yml`, the stride-android skills or agents,
+  `lib/mix/android/` or `test/android_checks.sh`; or `.stride.md` holds the
+  Android hook set (it runs `test/android_checks.sh`).
+- **No commit since it changed what the next task runs on:** the
+  stride-android skills or agents, `.claude/hooks/`, `.claude/skill-map.json`,
+  `lib/mix/lessons.ex`, `lib/mix/android/lessons.ex`, `test/android_checks.sh`
+  or `mobile/android/CLAUDE.md`. Only committed changes count, since
+  `before_doing` refuses a dirty tree anyway.
+
+The refusal comes before the claim reaches the server, so no task is claimed
+and `before_doing` does not run. To pass it, dispatch the
+[stride-android-retro](../.claude/agents/stride-android-retro.md) agent with
+the task id and the session transcript. It reads the transcript from the
+task's claim to its completion and returns what failed, what was redone and
+what cost time, each with the file to change. Make those changes as
+instructions at the point they apply, or as a mechanism where one can catch
+the mistake. Load the changed skills again, commit, and claim.
+The `## After each task: improve` section of the stride-android skill holds
+the steps.
 
 ## Reading a refusal
 

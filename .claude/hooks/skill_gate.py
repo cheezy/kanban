@@ -639,6 +639,10 @@ def bash_targets(command, cwd):
 def pre_bash(root, data):
     command = (data.get("tool_input") or {}).get("command") or ""
     cwd = data.get("cwd") or root
+    if "/api/tasks/claim" in command and runs_claim_curl(strip_heredocs(command)):
+        problem = improvement_missing(root)
+        if problem:
+            return deny(problem)
     if re.search(r"ios\.test\.|build", command):
         written, maybe = bash_targets(command, cwd)
         if any(protected(rel_path(root, p, cwd)) for p in written + maybe):
@@ -745,6 +749,65 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
         f"the branch changes {language} files and no {reviewer} run started after the last {language} change "
         f"(dispatch the {reviewer} agent, fix what it finds, then dispatch the task reviewer)"
     )
+
+
+# ---------------------------------------------------------------- the improvement gate
+
+
+ANDROID_PATHS = (
+    "mobile/android/",
+    ".github/workflows/android.yml",
+    ".claude/skills/stride-android",
+    ".claude/agents/stride-android-",
+    "lib/mix/android/",
+    "test/android_checks.sh",
+)
+IMPROVEMENT_PATHS = (
+    ".claude/skills/stride-android",
+    ".claude/agents/stride-android-",
+    ".claude/hooks/",
+    ".claude/skill-map.json",
+    "lib/mix/lessons.ex",
+    "lib/mix/android/lessons.ex",
+    "test/android_checks.sh",
+    "mobile/android/CLAUDE.md",
+)
+COMPLETED = re.compile(r"^Completed task ([A-Z]+\d+):")
+
+
+def improvement_missing(root):
+    """Why a task claim must wait for the improvements from the last Android task, or None.
+
+    The last commit the hook made for a task ("Completed task <id>: ...") is an Android
+    task's when it touched ANDROID_PATHS or the Android hook set is on. A commit after it
+    must change one of IMPROVEMENT_PATHS: the skills, agents, hooks and lessons rules the
+    next task runs on. Committed, since before_doing refuses a dirty tree.
+    """
+    log = git(root, "log", "-200", "--format=%H %s") or ""
+    task = next(((sha, m.group(1)) for sha, _, subject in (l.partition(" ") for l in log.splitlines()) if (m := COMPLETED.match(subject))), None)
+    if task is None:
+        return None
+    sha, identifier = task
+    if not android_task(root, sha):
+        return None
+    since = (git(root, "log", "--name-only", "--format=", f"{sha}..HEAD") or "").split()
+    if any(f.startswith(IMPROVEMENT_PATHS) for f in since):
+        return None
+    return (
+        f"Skill gate, before the next claim: {identifier} was an Android task and no commit since it changed "
+        "the Android skills, agents, hooks or lessons rules. Before claiming: dispatch the stride-android-retro "
+        f"agent with {identifier} to find what went wrong and what cost time; change the skill, agent, hook or "
+        "lessons rule that would have prevented each (an instruction at the point it is needed, a mechanism "
+        "where one can catch it; correct or delete what misled you); load the changed skills again; and "
+        f"commit the changes. Write what to do, not what happened: no log. {DOC} explains the gate."
+    )
+
+
+def android_task(root, sha):
+    files = (git(root, "show", "--name-only", "--format=", sha) or "").split()
+    if any(f.startswith(ANDROID_PATHS) for f in files):
+        return True
+    return "android_checks.sh" in read_text(os.path.join(root, ".stride.md"))
 
 
 # ---------------------------------------------------------------- context

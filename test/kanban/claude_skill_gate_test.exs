@@ -594,6 +594,69 @@ EOF],
     end
   end
 
+  describe "pre-bash, the next claim after an Android task" do
+    setup ctx do
+      init_repo(ctx.root)
+      git!(ctx.root, ["checkout", "--quiet", "main"])
+      write_transcript(ctx, [])
+      :ok
+    end
+
+    test "refuses until a commit after the task changes the Android skills, agents or hooks",
+         ctx do
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      reason = denied!(claim_call(ctx))
+      assert reason =~ "W5 was an Android task"
+      assert reason =~ "stride-android-retro"
+      assert reason =~ "no log"
+
+      ctx.root
+      |> Path.join(".claude/skills/stride-android/SKILL.md")
+      |> File.write!("- a line\n")
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task"
+
+      git!(ctx.root, ["add", "-f", ".claude/skills/stride-android/SKILL.md"])
+      git!(ctx.root, ["commit", "--quiet", "-m", "Improve the Android skills after W5"])
+      assert claim_call(ctx) == nil
+    end
+
+    test "counts a lessons rule or a hook as an improvement, and more Kotlin not", ctx do
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen2\n"}, "Fix the screen")
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task"
+
+      commit!(ctx.root, %{"lib/mix/android/lessons.ex" => "# rule\n"}, "Add a lessons rule")
+      assert claim_call(ctx) == nil
+
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen3\n"}, "Completed task W6: Next")
+      commit!(ctx.root, %{".claude/hooks/skill_gate.py" => "# check\n"}, "Add a check")
+      assert claim_call(ctx) == nil
+    end
+
+    test "leaves a Phoenix task alone unless the Android hook set is on", ctx do
+      assert claim_call(ctx) == nil
+
+      commit!(ctx.root, %{"lib/kanban/a.ex" => "defmodule A, do: nil\n"}, "Completed task W7: A")
+      assert claim_call(ctx) == nil
+
+      ctx.root
+      |> Path.join(".stride.md")
+      |> File.write!("## after_doing\nbash test/android_checks.sh\n")
+
+      assert denied!(claim_call(ctx)) =~ "W7 was an Android task"
+    end
+
+    test "checks only a command that runs the claim, not one that writes it", ctx do
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      writes = "cat > t.sh <<'EOF'\ncurl -s -X POST \"$URL/api/tasks/claim\"\nEOF"
+      assert run(ctx, "pre-bash", "Bash", %{"command" => writes}) == nil
+      assert run(ctx, "pre-bash", "Bash", %{"command" => "git log --grep=api/tasks/claim"}) == nil
+    end
+  end
+
   describe "post-edit and session-start" do
     test "post-edit asks for a reload after a skill edit, and says nothing otherwise", ctx do
       input = fn path -> %{"file_path" => Path.join(ctx.root, path)} end
@@ -788,6 +851,9 @@ EOF],
     full = if Path.type(path) == :absolute, do: path, else: Path.join(ctx.root, path)
     run(ctx, "pre-write", "Write", %{"file_path" => full, "content" => content})
   end
+
+  defp claim_call(ctx),
+    do: run(ctx, "pre-bash", "Bash", %{"command" => ~S(curl -s -X POST "$URL/api/tasks/claim")})
 
   defp review(ctx),
     do:
@@ -987,6 +1053,18 @@ EOF],
     path |> Path.dirname() |> File.mkdir_p!()
     File.write!(path, "---\nname: fake\n---\n")
     File.touch!(path, ~U[2026-01-01 00:00:00Z] |> DateTime.to_unix())
+  end
+
+  # Writes the files and commits them, forcing past the test repo's ignored .claude/.
+  defp commit!(root, files, message) do
+    for {path, content} <- files do
+      full = Path.join(root, path)
+      full |> Path.dirname() |> File.mkdir_p!()
+      File.write!(full, content)
+      git!(root, ["add", "-f", path])
+    end
+
+    git!(root, ["commit", "--quiet", "-m", message])
   end
 
   defp init_repo(root) do

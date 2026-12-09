@@ -129,9 +129,23 @@ Exempt: `**/*.md`, `docs/**`, `.stride/**`, `.claude/**`, `mobile/android/**/bui
 - [references/review-rules.md](references/review-rules.md): what Stride's task reviewer counted against an Android task, and the iOS rules that apply here too; read before the review.
 - [references/skill-review.md](references/skill-review.md): every finding the `stride-android-reviewer` has made, kept for the next review; the agent reads it, and read it while writing Kotlin.
 
+## After each task: improve
+
+The user's loop for every Android task: use the skills, agents and hooks;
+after completing the task, find what went well, what went wrong and how to do
+better; change the skills, agents and hooks so the next task does better; and
+use the changed ones on it. It is a self-improvement loop, not a log.
+
+- After the completion call and before the next claim, dispatch the `stride-android-retro` agent with the task id and this session's transcript path; it returns what failed, what was redone and what cost time, each with the file to change.
+- Make each change where it will act on the next task: an instruction line at the point the step happens, in the skill that owns the step; a `lib/mix/android/lessons.ex` rule with its tests when a pattern can catch it; a hook or agent step with its tests when a step was skipped that a skill already asked for.
+- Write what to do, never what happened: no log, no history, no file of reflections. A task id at the end of a line says where it came from.
+- Correct or delete a line that misled the work; a skill that grows without pruning gets skimmed.
+- Load each changed skill again, then commit the changes (`Improve the Android skills after W1234: …`) before claiming: `before_doing` refuses a dirty tree, and the skill gate refuses the claim until a commit after the task's `Completed task` commit changes the Android skills, agents, hooks or lessons rules (`docs/claude-skill-gate.md`).
+- Run `MIX_ENV=test mix test test/kanban/claude_skill_gate_test.exs test/mix/tasks/android` after changing the gate, the map or a lessons rule.
+
 ## Keep this skill current
 
-- When an Android task teaches something the android-skills and CLAUDE.md files lack, add it in the same task as one line here (with the task id, and `lesson:<id>` when `mix android.lessons` enforces it) and its story in the matching reference file, or in the topic skill it belongs to. Rules the app must follow go in `mobile/android/CLAUDE.md`.
+- When an Android task teaches something the android-skills and CLAUDE.md files lack, add it in the same task as one line here (with the task id, and `lesson:<id>` when `mix android.lessons` enforces it), or in the topic skill it belongs to; put the detail a line cannot hold in the matching reference file, as what to do. Rules the app must follow go in `mobile/android/CLAUDE.md`.
 - When the lesson is a line of Kotlin or Gradle a pattern can catch, add a rule to `lib/mix/android/lessons.ex`, with a breaking and a keeping line in `test/mix/tasks/android/lessons_test.exs`.
 - When the reviewer agent finds something, add it to `references/skill-review.md` in the same task.
 - Correct or delete a line that turned out wrong.
