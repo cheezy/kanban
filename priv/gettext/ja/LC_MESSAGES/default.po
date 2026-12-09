@@ -18008,5 +18008,28 @@ msgstr[0] "この短い期間は %{date} から適用されます。その時点
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "Your shorter period replaced the waiting change. It applies from %{date}."
-
 msgstr "短い期間で待機中の変更を置き換えました。%{date} から適用されます。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold placed"
+msgstr "リーガルホールドを設定"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold release cancelled"
+msgstr "リーガルホールドの解除申請を取り消し"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold release requested"
+msgstr "リーガルホールドの解除を申請"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold released"
+msgstr "リーガルホールドを解除"

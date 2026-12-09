@@ -118,12 +118,12 @@ defmodule Kanban.LegalHolds.TablesTest do
 
       # A due request that was cancelled
       cancel!(future, user)
-      cancelled_due = backdated_request!(hold, user, DateTime.add(now, -8, :day))
+      cancelled_due = backdated_release_request_fixture(hold, user, DateTime.add(now, -8, :day))
       cancel!(cancelled_due, user)
       assert refused(release, [hold.id, now]) =~ "open release request is past its effective_at"
 
       # A due request whose effective_at is exactly now
-      due = backdated_request!(hold, user, DateTime.add(now, -7, :day))
+      due = backdated_release_request_fixture(hold, user, DateTime.add(now, -7, :day))
       assert due.effective_at == now
 
       # A time before the request's effective_at, or later than now: refused
@@ -302,7 +302,7 @@ defmodule Kanban.LegalHolds.TablesTest do
       assert row_json("legal_hold_release_requests", first.id) == cancelled
 
       # A released hold
-      released = released_hold_fixture(organization, user)
+      released = released_legal_hold_fixture(organization, user)
 
       assert refused(insert_request_sql(), [released.id, user.id, now, "Late."]) =~
                "a released hold can't be asked for release"
@@ -375,7 +375,7 @@ defmodule Kanban.LegalHolds.TablesTest do
 
       # Due exactly now
       hold = legal_hold_fixture(organization, user)
-      due = backdated_request!(hold, user, DateTime.add(now, -7, :day))
+      due = backdated_release_request_fixture(hold, user, DateTime.add(now, -7, :day))
       assert due.effective_at == now
 
       # Due, but its hold is not released yet: refused, so a hold can never
@@ -413,7 +413,7 @@ defmodule Kanban.LegalHolds.TablesTest do
     } do
       now = db_now()
       hold = legal_hold_fixture(organization, user)
-      due = backdated_request!(hold, user, DateTime.add(now, -7, :day))
+      due = backdated_release_request_fixture(hold, user, DateTime.add(now, -7, :day))
 
       assert {:ok, %{num_rows: 1}} =
                attempt("UPDATE legal_holds SET released_at = $2 WHERE id = $1", [hold.id, now])
@@ -675,38 +675,6 @@ defmodule Kanban.LegalHolds.TablesTest do
     """
   end
 
-  defp released_hold_fixture(organization, user) do
-    now = db_now()
-    hold = legal_hold_fixture(organization, user)
-    backdated_request!(hold, user, DateTime.add(now, -7, :day))
-
-    {:ok, _} = attempt("UPDATE legal_holds SET released_at = $2 WHERE id = $1", [hold.id, now])
-    hold
-  end
-
-  # A request made in the past, as if days had passed since. The insert guard
-  # pins requested_at to the database's clock, so the row trigger is switched
-  # off for this one insert, inside a savepoint that switches it back on
-  # (ENABLE ALWAYS) before the test goes on.
-  defp backdated_request!(hold, user, requested_at) do
-    {:ok, request} =
-      Repo.transact(fn ->
-        Repo.query!(
-          "ALTER TABLE legal_hold_release_requests DISABLE TRIGGER legal_hold_release_requests_guard_rows"
-        )
-
-        request = release_request_fixture(hold, user, requested_at)
-
-        Repo.query!(
-          "ALTER TABLE legal_hold_release_requests ENABLE ALWAYS TRIGGER legal_hold_release_requests_guard_rows"
-        )
-
-        {:ok, request}
-      end)
-
-    request
-  end
-
   # tgname => tgenabled ("A" is ENABLE ALWAYS) for the four guard triggers.
   defp trigger_modes do
     %{rows: rows} =
@@ -728,14 +696,6 @@ defmodule Kanban.LegalHolds.TablesTest do
         "UPDATE legal_hold_release_requests SET cancelled_at = $2, cancelled_by_id = $3 WHERE id = $1",
         [request.id, db_now(), user.id]
       )
-  end
-
-  # The database's own clock, to the second, as the guards read it.
-  defp db_now do
-    %{rows: [[now]]} =
-      Repo.query!("SELECT date_trunc('second', statement_timestamp() AT TIME ZONE 'UTC')")
-
-    now |> DateTime.from_naive!("Etc/UTC") |> DateTime.truncate(:second)
   end
 
   defp row_json(table, id) when table in @tables do

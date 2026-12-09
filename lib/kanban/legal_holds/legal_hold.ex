@@ -12,7 +12,10 @@ defmodule Kanban.LegalHolds.LegalHold do
   The `reason` may carry privileged legal detail, so it is encrypted at rest
   (`Kanban.Encryption.EncryptedBinary`) and redacted from inspection. Its
   2,000-character limit is checked here, before encryption, because the
-  database only sees ciphertext.
+  database only sees ciphertext. The matter name is stored in plain text but
+  redacted from inspection too, and `Kanban.Repo.QueryLogger` logs every text
+  param of a `legal_holds` query as `"**redacted**"`, so neither reaches a
+  log line.
 
   `released_at` is never cast: the nightly release sets it once a release
   request is due (`Kanban.LegalHolds.ReleaseRequest`).
@@ -27,6 +30,7 @@ defmodule Kanban.LegalHolds.LegalHold do
   alias Kanban.Organizations.Organization
 
   @type t :: %__MODULE__{}
+  @type scope_type :: :organization | :workspace | :board
 
   @scope_types [:organization, :workspace, :board]
   @max_matter_name 120
@@ -34,7 +38,7 @@ defmodule Kanban.LegalHolds.LegalHold do
 
   schema "legal_holds" do
     belongs_to :organization, Organization
-    field :matter_name, :string
+    field :matter_name, :string, redact: true
     field :reason, Kanban.Encryption.EncryptedBinary, redact: true
     field :scope_type, Ecto.Enum, values: @scope_types
     field :scope_id, :integer

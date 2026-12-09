@@ -18063,5 +18063,28 @@ msgstr[1] "Cette période plus courte s'applique à partir du %{date}. Elle supp
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "Your shorter period replaced the waiting change. It applies from %{date}."
-
 msgstr "Votre période plus courte a remplacé la modification en attente. Elle s'applique à partir du %{date}."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold placed"
+msgstr "Conservation légale mise en place"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold release cancelled"
+msgstr "Levée de la conservation légale annulée"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold release requested"
+msgstr "Levée de la conservation légale demandée"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold released"
+msgstr "Conservation légale levée"

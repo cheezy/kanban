@@ -1251,6 +1251,33 @@ and `KanbanWeb.API.Me.GoalController` once a read answers 200.
 - **It is not persisted.** A signed-in device can cause it at will, so it is
   charted live only.
 
+### Legal hold events
+
+W2875 added the legal hold events, declared in
+`Kanban.Telemetry.Catalog.LegalHoldEvents`
+(`lib/kanban/telemetry/catalog/legal_hold_events.ex`), and the four audit
+actions of a hold's lifecycle, declared in
+`Kanban.Telemetry.Catalog.Families`
+([the design](plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md), §12.1 and §12.2).
+
+| Event | Measurements | Metadata | Emitted by |
+|---|---|---|---|
+| `[:kanban, :legal_hold, :placed]` | `count` | `scope_type` | `Kanban.LegalHolds.place_hold/2`, once the hold's transaction commits |
+| `[:kanban, :legal_hold, :released]` | `count`, `duration_days` | `scope_type` | The nightly retention job, when it releases a hold whose release request is due (H7; no call site yet) |
+
+- **What they carry.** `scope_type` is `:organization`, `:workspace` or
+  `:board`. Neither event carries the Organization id, the matter name or the
+  reason. `scope_type` is not a tag, so each event has one plain counter.
+- **They are persisted.** Only an org-admin can place a hold, at most 100
+  active ones per Organization, and a release waits 7 days, so both are rare.
+- **The audit actions.** `legal_hold_placed`, `legal_hold_release_requested`
+  and `legal_hold_release_cancelled` are recorded by `Kanban.LegalHolds` in
+  the same transaction as the change; `legal_hold_released` by the nightly
+  job (H7). They name a hold by its `hold_id`, `scope_type` and `scope_id`
+  only: the matter name, the reason and a release request's note are never
+  in an audit row, its telemetry copy or a log line. `effective_at` is ISO
+  8601, UTC. None of their keys is kept out of telemetry.
+
 ## Emitting an event
 
 ```elixir
@@ -1449,7 +1476,10 @@ Stored today:
   history;
 - since W2773, `decision.acted_on.wait_seconds`, how long a decision waited
   before a person first acted on it, at most once per decision (see
-  [Decision events](#decision-events)).
+  [Decision events](#decision-events));
+- since W2875, `legal_hold.placed.count` and `legal_hold.released.count`, one
+  row per hold placed and per hold released (see
+  [Legal hold events](#legal-hold-events)).
 
 The API request and error counts are the exception to the rule for new
 events. `KanbanWeb.Plugs.ApiTelemetry` runs before the API token is checked,
@@ -1707,6 +1737,10 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :audit, :archived_task_retention_change_scheduled]` | event, legacy | `count` | `user_id`, `organization_id`, `from_period`, `to_period`, `effective_at`, `estimated_count` | An org-admin chose a shorter archived task retention period, which waits 7 days, or replaced a waiting one and restarted the wait. effective_at (ISO 8601, UTC) is when the next nightly run may apply it; estimated_count is about how many archived tasks it would delete then. |
 | `[:kanban, :audit, :archived_task_retention_change_cancelled]` | event, legacy | `count` | `user_id`, `organization_id`, `to_period` | An org-admin cancelled the waiting archived task retention change, or replaced it with a period no shorter than the one in force. to_period is the cancelled change's period. |
 | `[:kanban, :audit, :archived_task_retention_change_applied]` | event, legacy | `count` | `organization_id`, `from_period`, `to_period` | The nightly retention job applied an Organization's waiting archived task retention change once its 7 days were up. No actor: Stride applied it; a period is "site", "forever" or the number of days. |
+| `[:kanban, :audit, :legal_hold_placed]` | event, legacy | `count` | `user_id`, `organization_id`, `hold_id`, `scope_type`, `scope_id`, `pauses_audit_retention` | An org-admin placed a legal hold on their Organization, one of its workspaces or one of its boards. user_id is the org-admin; scope_type is "organization", "workspace" or "board" and scope_id that row's id. The matter name and reason are never recorded. |
+| `[:kanban, :audit, :legal_hold_release_requested]` | event, legacy | `count` | `user_id`, `organization_id`, `hold_id`, `release_request_id`, `scope_type`, `scope_id`, `effective_at` | An org-admin asked to release a legal hold, which waits 7 days. effective_at (ISO 8601, UTC) is when the next nightly run may release it. The note is never recorded. |
+| `[:kanban, :audit, :legal_hold_release_cancelled]` | event, legacy | `count` | `user_id`, `organization_id`, `hold_id`, `release_request_id` | An org-admin cancelled a legal hold's waiting release request; the hold stays in place. |
+| `[:kanban, :audit, :legal_hold_released]` | event, legacy | `count` | `organization_id`, `hold_id`, `release_request_id`, `scope_type`, `scope_id` | The nightly retention job released a legal hold once its release request's 7 days were up. No actor: Stride applied it. |
 | `[:kanban, :audit, :retention_purge]` | event, legacy | `count` | `organization_counts`, `site_count`, `archived_task_count`, `archived_task_counts`, `saml_count`, `release_signup_count`, `failed_steps`, `audit_stream_skipped` | The daily retention job ran. organization_counts maps each Organization id with a retention period to the audit events removed; site_count (audit events with no Organization) is nil when that purge is not configured; archived_task_count is the archived tasks removed across every Organization's boards and the boards outside one, nil when no board had a retention period or the Organizations' periods could not be read; archived_task_counts lists one organization_id and archived_count for each Organization whose archived tasks were removed; saml_count is the expired SAML requests and assertion IDs removed; release_signup_count is the unconfirmed release-list signups removed; failed_steps names any step that failed; audit_stream_skipped lists the Organization ids whose audit purge was skipped for the day because a streaming destination's lease could not be taken. |
 | `[:kanban, :audit, :user_deleted]` | event, legacy | `count` | `user_id`, `member_user_id` | A site admin deleted an account. user_id is the site admin, member_user_id the deleted account. |
 | `[:kanban, :audit, :user_delete_refused]` | event, legacy | `count` | `user_id`, `member_user_id`, `reason` | An account deletion was refused. user_id is the acting user, member_user_id the target account, reason why: unauthorized, cannot_delete_self, user_has_boards, last_admin, last_org_admin, owns_shared_board, personal_workspace_has_boards or not_found. |
@@ -1836,6 +1870,13 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :goal, :reprioritized]` | event | `count`, `moved_count`, `skipped_count` | `goal_id`, `board_id`, `actor_user_id`, `priority` | A goal and its unstarted children were given a new priority. moved_count counts the children changed and skipped_count the claimed children left alone. |
 | `[:kanban, :goal, :reassignment_undone]` | event | `count`, `moved_count`, `skipped_count` | `goal_id`, `board_id`, `actor_user_id` | A goal reassignment was undone. moved_count counts the children restored and skipped_count those that could no longer be restored. |
 | `[:kanban, :goal, :reprioritization_undone]` | event | `count`, `moved_count`, `skipped_count` | `goal_id`, `board_id`, `actor_user_id` | A goal reprioritization was undone. moved_count counts the children restored and skipped_count those that could no longer be restored. |
+
+### Domain `legal_hold`
+
+| Event | Kind | Measurements | Metadata | Description |
+|---|---|---|---|---|
+| `[:kanban, :legal_hold, :placed]` | event | `count` | `scope_type` | An org-admin placed a legal hold. scope_type is :organization, :workspace or :board. The Organization, matter name and reason are never sent. |
+| `[:kanban, :legal_hold, :released]` | event | `count`, `duration_days` | `scope_type` | The nightly retention job released a legal hold once its release request's 7 days were up. duration_days is how long the hold was in place. The Organization, matter name and reason are never sent. |
 
 ### Domain `mcp`
 

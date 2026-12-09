@@ -18011,5 +18011,28 @@ msgstr[0] "此更短期限将于 %{date} 生效，届时将删除约 %{count} �
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "Your shorter period replaced the waiting change. It applies from %{date}."
-
 msgstr "您的更短期限已替换等待中的更改，将于 %{date} 生效。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold placed"
+msgstr "已设置法律保全"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold release cancelled"
+msgstr "已取消法律保全解除申请"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold release requested"
+msgstr "已申请解除法律保全"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold released"
+msgstr "已解除法律保全"

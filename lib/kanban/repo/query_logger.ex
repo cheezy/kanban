@@ -33,6 +33,12 @@ defmodule Kanban.Repo.QueryLogger do
   `"user:<id>"`, so in a query on `fun_with_flags_toggles` every param of
   that shape is logged as `"**redacted**"` too (W2907).
 
+  A legal hold's matter name and a release request's note are stored in
+  plain text but may carry privileged legal detail, so in a query on
+  `legal_holds` or `legal_hold_release_requests` every text param is logged
+  as `"**redacted**"` (W2875). Ids, timestamps, booleans and enum atoms are
+  not text and are logged as they are.
+
   If decryption raises (for example, no key is configured), no cast param is
   logged at all: the dumped params are logged instead, with every value that
   has the ciphertext shape replaced, so neither a plaintext nor a ciphertext's
@@ -61,6 +67,7 @@ defmodule Kanban.Repo.QueryLogger do
   @handler_id {__MODULE__, :redacted_query_log}
   @event [:kanban, :repo, :query]
   @mark "**redacted**"
+  @legal_hold_sources ["legal_holds", "legal_hold_release_requests"]
   @default_stacktrace_mfa {Ecto.Adapters.SQL, :first_non_ecto_stacktrace, [1]}
 
   @doc """
@@ -256,16 +263,19 @@ defmodule Kanban.Repo.QueryLogger do
       metadata
       |> Map.get(:cast_params)
       |> redact_params(params)
-      |> redact_flag_targets(Map.get(metadata, :source))
+      |> redact_by_source(Map.get(metadata, :source))
     rescue
       _exception -> replace(params, &ciphertext?/1)
     end
   end
 
-  defp redact_flag_targets(params, "fun_with_flags_toggles"),
+  defp redact_by_source(params, "fun_with_flags_toggles"),
     do: replace(params, &flag_user_target?/1)
 
-  defp redact_flag_targets(params, _source), do: params
+  defp redact_by_source(params, source) when source in @legal_hold_sources,
+    do: replace(params, &is_binary/1)
+
+  defp redact_by_source(params, _source), do: params
 
   defp flag_user_target?("user:" <> _id), do: true
   defp flag_user_target?(_value), do: false

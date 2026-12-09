@@ -62,6 +62,26 @@ defmodule KanbanWeb.AuditLogActionsTest do
       end
     end
 
+    test "the four legal hold actions have translated labels" do
+      labels = %{
+        "legal_hold_placed" => "Legal hold placed",
+        "legal_hold_release_requested" => "Legal hold release requested",
+        "legal_hold_release_cancelled" => "Legal hold release cancelled",
+        "legal_hold_released" => "Legal hold released"
+      }
+
+      for {action, label} <- labels do
+        assert action in catalog_audit_actions()
+        assert AuditLogActions.action_label(action) == label
+
+        for locale <- ~w(de es fr ja pt zh) do
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            refute AuditLogActions.action_label(action) in [action, label]
+          end)
+        end
+      end
+    end
+
     test "passes an unknown action through unchanged" do
       assert AuditLogActions.action_label("retired_action") == "retired_action"
     end

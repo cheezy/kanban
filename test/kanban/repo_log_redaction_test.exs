@@ -6,6 +6,7 @@ defmodule Kanban.RepoLogRedactionTest do
   import Ecto.Query
   import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TelemetryHelpers
 
@@ -277,6 +278,29 @@ defmodule Kanban.RepoLogRedactionTest do
 
       # Only that table: the same text in any other query is logged as is.
       assert QueryLogger.redact_params([target], [target]) == [target]
+    end
+
+    test "redacts a legal hold's matter name and reason and a release request's note" do
+      organization = organization_fixture()
+      user = user_fixture()
+      matter = probe("matter")
+      note = probe("note")
+
+      log =
+        debug_log(fn ->
+          hold = legal_hold_fixture(organization, user, %{matter_name: matter})
+          release_request_fixture(hold, user, DateTime.utc_now(), %{note: note})
+        end)
+
+      assert log =~ ~s(source="legal_holds")
+      assert log =~ ~s(source="legal_hold_release_requests")
+      assert log =~ @mark
+      refute log =~ matter
+      refute log =~ "Preserve every record"
+      refute log =~ note
+
+      # Only those tables: the same text in any other query is logged as is.
+      assert QueryLogger.redact_params([matter], [matter]) == [matter]
     end
   end
 

@@ -13,6 +13,10 @@ defmodule Kanban.LegalHolds.ReleaseRequest do
   The note, requester, `requested_at` and `effective_at` never change. The
   database enforces that with the guard triggers in the `create_legal_holds`
   migration, and this schema has a create changeset only.
+
+  The note may carry legal detail, so it is redacted from inspection, and
+  `Kanban.Repo.QueryLogger` logs every text param of a
+  `legal_hold_release_requests` query as `"**redacted**"`.
   """
 
   use Ecto.Schema
@@ -32,7 +36,7 @@ defmodule Kanban.LegalHolds.ReleaseRequest do
     belongs_to :legal_hold, LegalHold
     belongs_to :requested_by, User
     field :requested_at, :utc_datetime
-    field :note, :string
+    field :note, :string, redact: true
     field :effective_at, :utc_datetime
     field :cancelled_at, :utc_datetime
     belongs_to :cancelled_by, User

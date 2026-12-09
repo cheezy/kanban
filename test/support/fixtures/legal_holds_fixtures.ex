@@ -41,4 +41,71 @@ defmodule Kanban.LegalHoldsFixtures do
     |> ReleaseRequest.create_changeset(Enum.into(attrs, %{note: "The matter has closed."}), now)
     |> Repo.insert!()
   end
+
+  @doc """
+  A hold on `organization` that the nightly job has released (see
+  `release_legal_hold_fixture/2`).
+  """
+  def released_legal_hold_fixture(organization, user, attrs \\ %{}) do
+    organization
+    |> legal_hold_fixture(user, attrs)
+    |> release_legal_hold_fixture(user)
+  end
+
+  @doc """
+  Releases `hold` as the nightly job does: a release request backdated 7
+  days, so it is due, then, in one transaction, the hold's released_at and
+  the request's applied_at, in the order the guards require. Returns the
+  released hold.
+  """
+  def release_legal_hold_fixture(hold, user) do
+    now = db_now()
+    request = backdated_release_request_fixture(hold, user, DateTime.add(now, -7, :day))
+
+    {:ok, _result} =
+      Repo.transact(fn ->
+        Repo.query!("UPDATE legal_holds SET released_at = $2 WHERE id = $1", [hold.id, now])
+
+        Repo.query(
+          "UPDATE legal_hold_release_requests SET applied_at = $2 WHERE id = $1",
+          [request.id, now]
+        )
+      end)
+
+    Repo.get!(LegalHold, hold.id)
+  end
+
+  @doc """
+  A request made in the past, as if days had passed since. The insert guard
+  pins requested_at to the database's clock, so the row trigger is switched
+  off for this one insert, inside a savepoint that switches it back on
+  (ENABLE ALWAYS) before the test goes on. The ALTER holds its table lock
+  until the sandbox rolls back, so a test using it must not be async.
+  """
+  def backdated_release_request_fixture(hold, user, requested_at) do
+    {:ok, request} =
+      Repo.transact(fn ->
+        Repo.query!(
+          "ALTER TABLE legal_hold_release_requests DISABLE TRIGGER legal_hold_release_requests_guard_rows"
+        )
+
+        request = release_request_fixture(hold, user, requested_at)
+
+        Repo.query!(
+          "ALTER TABLE legal_hold_release_requests ENABLE ALWAYS TRIGGER legal_hold_release_requests_guard_rows"
+        )
+
+        {:ok, request}
+      end)
+
+    request
+  end
+
+  @doc "The database's own clock, to the second, as the guards read it."
+  def db_now do
+    %{rows: [[now]]} =
+      Repo.query!("SELECT date_trunc('second', statement_timestamp() AT TIME ZONE 'UTC')")
+
+    now |> DateTime.from_naive!("Etc/UTC") |> DateTime.truncate(:second)
+  end
 end

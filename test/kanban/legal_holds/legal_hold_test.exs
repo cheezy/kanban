@@ -88,7 +88,7 @@ defmodule Kanban.LegalHolds.LegalHoldTest do
       refute String.contains?(stored, "payroll")
 
       assert Repo.get!(LegalHold, hold.id).reason == reason
-      assert LegalHold.__schema__(:redact_fields) == [:reason]
+      assert :redact_fields |> LegalHold.__schema__() |> Enum.sort() == [:matter_name, :reason]
 
       refute inspect(hold) =~ "payroll"
 
