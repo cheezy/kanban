@@ -4,6 +4,8 @@
 
 **Status:** proposal. Nothing in this document is built yet. Every statement about today's code was checked against the source on 2026-10-28; references are given as `path:line` so they can be re-checked.
 
+**Revised 2026-12-09**, after the iOS app showed the wrong agent states for two sessions working at once ([§3.4](#34-observed-on-2026-12-09)). The revision adds subagent roll-up, counting by claim, a claim id for reporting, the Review and silence rules ([§13.3](#133-roster-rules)) and the mobile apps ([§13.4](#134-the-mobile-apps)). The references in §3.2 to §3.4 were rechecked that day. The claim code has since moved to `lib/kanban/tasks/agent_workflow/claiming.ex`, and other references from October may have moved too.
+
 The live agent view turns the `/agents` page from a record of what agents **have done** into a window on what they **are doing**: which task each agent holds, which step of the Stride workflow it is in, how long it has been there, and the output of the hook it is running, as that output is produced.
 
 It cannot be built on today's data alone. The server does not record which agent claimed a task, never hears about workflow steps until a task is completed, and throws away almost all hook output ([§3](#3-what-the-server-knows-today)). The first half of this design is therefore a **small, mechanical reporting channel** from the Stride plugins to the server; the second half is the screen.
@@ -47,6 +49,8 @@ It cannot be built on today's data alone. The server does not record which agent
 - Show each hook's output **while it runs**, command by command, with exit codes and durations, and keep it for a limited time afterwards.
 - Replace the current "stuck" rule (no timestamp for 60 minutes) with a rule based on real signals, so long-running healthy work is no longer flagged.
 - Record which agent claimed each task, so the roster and feed stop guessing.
+- Count and show agents correctly when several sessions share an agent name, and when a session hands its task to a subagent ([§13.3](#133-roster-rules)).
+- Give the iOS and Android apps the same states as the web page, from the same functions ([§13.4](#134-the-mobile-apps)).
 - Give board owners the existing levers (release a task, reassign or reprioritize a goal) from where they watch, and host the Stop switch's controls when that item ships.
 - Collect all of this **without relying on the agent remembering to report**: the plugins report from code they already run.
 
@@ -64,7 +68,10 @@ It cannot be built on today's data alone. The server does not record which agent
 
 | Term | Meaning |
 |---|---|
-| Agent | As today: a `{name, owner_key}` pair, where the name is the agent name the token sends and `owner_key` is the owning user's id or `"none"` (`lib/kanban/agents/agent.ex:9-13`). |
+| Agent | As today: a `{name, owner_key}` pair, where the name is the agent name the token sends and `owner_key` is the owning user's id or `"none"` (`lib/kanban/agents/agent.ex:9-13`). A subagent's name counts as its base name ([§13.3](#133-roster-rules)). |
+| Subagent name | An agent name with a parenthesised part, such as `Claude Opus 5.5 (stride:task-runner)` (`Kanban.Agents.subagent?/1`, `lib/kanban/agents.ex:106-108`). Its base name is the text before the parenthesis. |
+| Claim holder | The session that holds one claimed task. The server knows it by the claim, not by the session: two sessions with the same agent name and owner are one agent and two claim holders. |
+| Claim id | The id of the `task_claims` row a claim writes, returned by the claim and sent with every report ([§11.1](#111-common-rules)). |
 | Step | One stage of the Stride workflow: `claim`, `before_doing`, `explorer`, `planner`, `implementation`, `reviewer`, `after_doing`, `complete`, `before_review`, `review_gate`, `after_review`. The middle six match the canonical `workflow_steps` names (`lib/kanban/tasks/workflow_steps.ex:86`). |
 | Activity event | A short record that a step started, finished, failed or was skipped. |
 | Hook run | One execution of one hook (`before_doing`, `after_doing`, `before_review`, `after_review`, `after_goal`) for one task, with its commands, output, exit code and duration. A retried hook is a new run. |
@@ -77,7 +84,7 @@ It cannot be built on today's data alone. The server does not record which agent
 
 ### 3.1 The `/agents` page
 
-`/agents` (`lib/kanban_web/live/agents_live.ex`, route at `lib/kanban_web/router.ex:384`) shows, top to bottom (`agents_live.ex:332-409`):
+`/agents` (`lib/kanban_web/live/agents_live.ex`, route at `lib/kanban_web/router.ex:700`) shows, top to bottom (`agents_live.ex:332-409`):
 
 - A header with today's counts, cycle time and a fleet-health row (Working, Waiting, Idle, plus Stuck as an "of which" count), with board and time-range selectors.
 - The delivery-health band and the target risk explainer, with Reassign and Reprioritize interventions.
@@ -92,11 +99,16 @@ Nothing about agents is stored: the context derives everything from task rows (`
 
 | Gap | Evidence | Consequence |
 |---|---|---|
-| **The claiming agent is not recorded.** A claim sets status, `claimed_at`, `claim_expires_at`, `assigned_to_id`, column and position only. | `lib/kanban/tasks/agent_workflow.ex:425-472`; the name goes only to `api_token.last_agent_name` (`controllers/api/task_actions.ex:435-437`) | The roster credits work in progress to `completed_by_agent \|\| created_by_agent` (`agents/events.ex:76`), which is wrong for a task a human or another agent created. |
+| **The claiming agent is not recorded.** A claim sets status, `claimed_at`, `claim_expires_at`, `assigned_to_id`, column and position only. | `lib/kanban/tasks/agent_workflow/claiming.ex:120-131`; the name goes only to the hook info and to `api_token.last_agent_name` (`controllers/api/task_actions.ex:464-466`) | The roster gives a task to whoever created or completed it (`agents/roster.ex:87-95`, `agents.ex:391-397`), and the feed to `completed_by_agent \|\| created_by_agent` (`agents/events.ex:76`). A task in Doing has no completer, so it counts for its **creator**. When one agent created every task on a board, that agent is the only one ever shown working. |
+| **Agent names are free text.** The model types `agent_name` on each claim and completion, and nothing checks it. | On 2026-12-09 one board's completions carried `Claude Opus 5.5`, `Claude Opus 5.5 (stride:task-runner)`, `Claude Code (stride:task-runner)` and `Claude Opus 5.5 (stride task runner)` | Each spelling is its own roster row, and a name cannot identify the claim holder. |
+| **Subagents are hidden by name, in one place only.** `displayed_roster/1` drops every name with a parenthesised part (W3046). | `lib/kanban/agents.ex:97-108`; used by `/agents` (`agents_live/data_loader.ex:97`) and the app's Agents tab (`agents/app_agents.ex:78`), not by `Metrics.fleet_health/1` (`agents/metrics.ex:104`), which the app's Now count reads (`decisions.ex:359`) | The two screens can disagree. Once a task in Doing counts for its claimer, every task a task runner claims would vanish from the roster. |
+| **One agent per name and owner.** Sessions are not told apart. | `agents/roster.ex:81-95` | Two sessions running as `Claude Opus 5.5` for one person are one row and count as one working agent. |
+| **A task in Review counts toward stuck.** | `agents/roster.ex:215-221` | An agent is flagged stuck when a person takes over an hour to review its work. |
+| **Signals would belong to a task.** Nothing is heard from a session that holds none. | — | Between tasks (`after_review`, `after_goal`, a retro) a working session is shown idle and counts toward the idle agents of `Kanban.Agents.Idle`. This design does not change that ([§24](#24-decisions-needed)). |
 | **No step reporting.** `workflow_steps` arrives only in the completion payload. Agents cannot write it through `PATCH /api/tasks/:id`. | `agent_workflow.ex:650-661`, `controllers/api/task_param_filter.ex:90-153` | The server cannot say what an agent is doing between claim and complete. |
 | **Hook output is dropped.** `before_doing_result`, `after_doing_result`, `before_review_result` and `after_review_result` are validated (keys present, exit code 0) and discarded. | `lib/kanban/hooks/validator.ex:40-74`; not in the cast list at `agent_workflow.ex:650-661` | The only copy of the output is `.stride/.hook-result-<hook>.json` on the agent's machine. |
 | **`after_goal` output is stored but never shown.** | `task.ex:376-387`, `tasks/goals.ex:250-290`; no LiveView renders it | Owners cannot see why a goal's final hook failed without the API. |
-| **No liveness signal.** No heartbeat, progress or claim-renew endpoint. | Claim expiry fixed at 60 minutes (`agent_workflow.ex:429`) | "Stuck" means "Doing or Review task whose newest timestamp is over 60 minutes old" (`agents/roster.ex:38, 192-208`), so any task longer than an hour is flagged regardless of health. |
+| **No liveness signal.** No heartbeat, progress or claim-renew endpoint. | Claim expiry fixed at 60 minutes (`agent_workflow/claiming.ex:94`) | "Stuck" means "Doing or Review task whose newest timestamp is over 60 minutes old" (`agents/roster.ex:53, 211-227`), so any task longer than an hour is flagged regardless of health. "Last active" reads the same timestamps (`agents.ex:407-415`), so it does not move while an agent works. The expiry itself is shown and not enforced: both claim queries require the Ready column (`tasks/agent_queries.ex:131-135, 208-211`), so an expired claim on a task in Doing is never handed to another agent. |
 | **No streaming transport for agents.** MCP is POST-only; the event-stream route exists only to answer 405. | `lib/kanban_web/mcp/server.ex`, `controllers/mcp_controller.ex:42-50` | Reporting must be plain HTTP posts. |
 | **No pause or stop mechanism.** | `lib/kanban/boards/board.ex:8-13` | See [§18](#18-relationship-to-the-stop-switch). |
 
@@ -107,8 +119,24 @@ The Claude Code plugin's hook script (`stride/hooks/stride-hook.sh`) runs every 
 - Knows which hook it is running, each command, its output, exit code and duration, and writes them to `.stride/.hook-result-<hook>.json`.
 - Calls the server on its own (`PUT /api/tasks/:id/changed_files`, `GET /api/tasks/:id/after_goal_status`), with the agent's token and a curl User-Agent.
 - Sees every claim and complete call the agent makes.
+- Reads the runtime's `session_id` from its hook input (`stride-hook.sh:722`), today only for the loop state.
+- Runs inside subagents too: a task runner's claim runs `before_doing` through the same handler.
 
 That makes hook reporting a change to code that already holds the data, rather than a new instruction the agent must follow.
+
+It is registered for `Bash` calls only (`stride/hooks/hooks.json`), so a stretch of reading and editing with no shell command fires nothing. The heartbeat needs a wider registration ([§12](#12-plugin-changes)).
+
+### 3.4 Observed on 2026-12-09
+
+Two Claude Code sessions worked one board at once, each handing its tasks to `stride:task-runner` subagents. Every task on the board had been created by `Claude Opus 5.5`. The iOS app, which shows what the server sends, reported:
+
+| Seen in the app | Cause |
+|---|---|
+| Now: one agent working | Both tasks in Doing counted for their creator, which is one roster row. |
+| Agents: one agent working, the other "last active 24 minutes ago" | A runner's name reaches a task only at completion, so its row showed its last completion while its current task counted for the creator. |
+| Agents: Stuck, while the agent worked | The task had been claimed over 60 minutes before. Tasks on that board ran well over an hour that day. |
+
+The first two are fixed by Phase 0 with no plugin release. The third needs the heartbeat ([§23](#23-phased-delivery)).
 
 ---
 
@@ -137,7 +165,7 @@ The live view **extends `/agents`**; it does not replace it.
 
 | Route | What | Router placement |
 |---|---|---|
-| `/agents` | Today's page with live roster cards ([§6](#6-live-roster-cards)) and a Roster / Wall toggle. | Existing route in `live_session :require_authenticated_user` (`router.ex:384`). |
+| `/agents` | Today's page with live roster cards ([§6](#6-live-roster-cards)) and a Roster / Wall toggle. | Existing route in `live_session :require_authenticated_user` (`router.ex:700`). |
 | `/agents?view=wall` | The wall view ([§8](#8-the-wall-view)). | Same route; `handle_params/3` switches the layout. |
 | `/agents/live/:agent_key` | The live agent panel as a shareable full page. `agent_key` encodes `{name, owner_key}` (URL-safe, not a database id). | New route in the same `live_session :require_authenticated_user` block, because it shows board data and must require a signed-in user and the Organization two-factor rule exactly like `/agents`. |
 | `/agents/live/:agent_key/tasks/:task_id` | Replay of one past task's steps and hook output. | Same block. |
@@ -159,9 +187,11 @@ Each card for an agent holding a task gains four things:
 
 The card's existing current-task pill now uses `claimed_by_agent` ([§14.1](#141-claimed_by_agent-on-tasks)), so it is correct for every task.
 
+An agent that holds more than one task, as two sessions with one name do, gets one live card per task held, each with its own step chip, strip and signal light; the name, owner and stats repeat. A task claimed by a subagent shows on its parent's card with "via stride:task-runner" ([§13.3](#133-roster-rules)).
+
 Ordering: Failed first, then Silent, then Active and Quiet by time in current step (longest first), then Waiting, then Idle, then the dormant group as today.
 
-The header's fleet-health row adds **Silent** and **Failed hook** counts, and "Stuck" is retired for live-capable agents ([§10.2](#102-replacing-stuck)).
+The header's fleet-health row adds **Silent** and **Failed hook** counts, and "Stuck" is retired for live-capable agents ([§10.2](#102-replacing-stuck)). **Working** counts claims, not names, so two sessions with one name count as two.
 
 ---
 
@@ -201,7 +231,7 @@ Agent name, owner, plugin name and version (from the activity events' `client` f
 
 ### 7.2 Current task card
 
-Identifier and title (link), goal and target (with the target's status badge), claim time and age, time until the claim expires, complexity, number of key files, and the action buttons. When the agent holds no task, the card reads "Not working on a task" with the agent's last completed task and when.
+Identifier and title (link), goal and target (with the target's status badge), claim time and age, time until the claim expires, complexity, number of key files, and the action buttons. When the agent holds no task, the card reads "Not working on a task" with the agent's last completed task and when. When it holds more than one, the panel shows one such card per task, each with its own step tracker, console and log below it.
 
 ### 7.3 Step tracker
 
@@ -242,7 +272,7 @@ A timestamped list of every activity event and hook-run start or finish for the 
 
 `/agents?view=wall` is a grid for leaving open on a second screen:
 
-- One tile per agent that holds a task on the selected boards: agent, task identifier and title, step chip, step strip, last output line, signal light.
+- One tile per claimed task on the selected boards, so an agent holding two tasks has two tiles: agent, task identifier and title, step chip, step strip, last output line, signal light.
 - Sort order: Failed, Silent, then Active and Quiet by time in step.
 - No header cards, no feed, no detail panel; selecting a tile opens the live agent panel in the same tab.
 - Tiles reflow to one column on phones.
@@ -274,19 +304,25 @@ Every action goes through the existing task lifecycle or the Stop switch's instr
 | State | Rule | Shown as |
 |---|---|---|
 | Active | A signal in the last 2 minutes | ● green |
-| Quiet | Last signal 2–10 minutes ago | ◐ amber |
-| Silent | Last signal over 10 minutes ago while the agent holds a task | ○ grey, sorted to the top |
+| Quiet | Last signal 2–20 minutes ago | ◐ amber |
+| Silent | Last signal over 20 minutes ago while the agent holds a task in Doing | ○ grey, sorted to the top |
 | Failed | The latest hook run for the current task failed and no newer run has started | ✕ red |
 
 Thresholds are configuration, not constants in templates.
 
 A long `implementation` step sends no hook output, so the plugins send a **heartbeat** activity event every 60 seconds while a task is claimed ([§12](#12-plugin-changes)). That is what keeps a healthy agent Active during long work.
 
+A heartbeat can only be sent when a hook handler fires, at the start and the end of a tool call. One long command outside a Stride hook, such as a simulator or emulator test run, sends nothing until it ends. The Silent threshold must therefore be longer than the longest such command, which is why it is 20 minutes and not 10 ([§24](#24-decisions-needed)). Hook runs are not affected: their output appends are signals.
+
 ### 10.2 Replacing "stuck"
 
 For live-capable agents, **Silent replaces Stuck**: an agent with steady signals is never flagged, however long the task takes. For legacy agents, the existing 60-minute rule stays, with a "No live reporting" label on the card.
 
-The target risk explainer (`target_risk_explainer.ex`) and `DeliveryRollup` read the same per-agent flag, so they switch automatically.
+**A task in Review is never Silent or Stuck**, for live-capable and legacy agents alike. It waits on a person, and its age already shows as "Waiting for review · 2h".
+
+**Last active** becomes the newest of the task timestamps it reads today and `last_signal_at`, so it moves while an agent works.
+
+The target risk explainer (`target_risk_explainer.ex`), `DeliveryRollup`, the app's targets (`Kanban.Targets.AppTargets.reasons/1`) and the app's Agents tab (the `stuck` key of `GET /api/me/agents`) read the same per-agent flag, so they switch automatically.
 
 ---
 
@@ -296,7 +332,8 @@ Two new API endpoints. Both use the existing Bearer token pipeline (`router.ex:1
 
 ### 11.1 Common rules
 
-- **Only the claim holder may report.** The task must be in Doing or Review, claimed through a token of the same user, and — once `claimed_by_agent` exists — the reporting agent name must match it. Anything else is `409 not_claim_holder`.
+- **Only the claim holder may report.** The task must be in Doing or Review and claimed through a token of the same user, and the report must carry the task's current **claim id**: the id of the `task_claims` row the claim wrote (`Kanban.Tasks.TaskClaim`), which the claim response returns as `claim_id`. The server checks it against the task's latest `task_claims` row while the task is still claimed. Anything else is `409 not_claim_holder`.
+- **The agent name is not part of the check.** Names are free text, and a subagent's differs from its parent's ([§3.2](#32-gaps)). The claim id is not a secret; the token and board checks still decide who may write.
 - **Released and expired claims are refused** with `409 claim_released` or `409 claim_expired`, which the plugins use as a stop signal.
 - **Write-only for agents.** Agents never read other agents' activity through the API.
 - **No `read_only` tokens or boards.**
@@ -308,6 +345,7 @@ Two new API endpoints. Both use the existing Bearer token pipeline (`router.ex:1
 
 ```json
 {
+  "claim_id": 48213,
   "agent_name": "Claude Opus 5.5",
   "events": [
     {"step": "explorer", "state": "started", "at": "2026-10-28T10:43:01Z"},
@@ -320,6 +358,8 @@ Two new API endpoints. Both use the existing Bearer token pipeline (`router.ex:1
 
 | Field | Rule |
 |---|---|
+| `claim_id` | Required; the task's current claim ([§11.1](#111-common-rules)) |
+| `agent_name` | Optional; kept on the event's row for display and never used to decide the claim holder |
 | `events` | 1–20 per request |
 | `step` | One of the steps in [§2](#2-terms-used-in-this-document), or `heartbeat` |
 | `state` | `started`, `finished`, `failed`, `skipped` (`heartbeat` takes none) |
@@ -332,6 +372,8 @@ Response `202` with `{"accepted": n}`. The body is where Stop switch instruction
 Heartbeats update the task's last-signal time and are **not stored as rows** beyond the latest one, so a long task does not produce thousands of rows.
 
 **Claim extension** is a decision ([§24](#24-decisions-needed)). If adopted: any accepted activity event moves `claim_expires_at` to now + 60 minutes, so a task is never handed to a second agent while its holder is clearly working, and the 60-minute expiry becomes "60 minutes of silence".
+
+Nothing enforces the expiry of a claim on a task in Doing today ([§3.2](#32-gaps)), so `409 claim_expired` is new behaviour. Without the extension it would tell every agent to stop 60 minutes into a task. Adopt the two together, or leave `claim_expired` out.
 
 ### 11.3 Hook runs
 
@@ -395,10 +437,12 @@ The reporting is done by **plugin code**, not by instructions the agent might sk
 |---|---|
 | Claim, complete | The hook script already intercepts these calls; it posts `claim` and `complete` activity events after a successful response. |
 | Hook runs | The hook script already runs every hook command. It starts a run, streams each command's output in batched appends, and finishes the run with the exit code. On failure it still finishes the run before returning the failure to the agent. |
-| Explorer, planner, reviewer | In Claude Code, a `PreToolUse` / `PostToolUse` handler on the `Agent` tool recognises `stride:task-explorer`, the planner and `stride:task-reviewer` dispatches and posts `started` / `finished`. Ports without subagents post these from their workflow skill at the matching step, as the workflow already requires recording them in `workflow_steps`. |
+| Explorer, planner, reviewer | In Claude Code, a `PreToolUse` / `PostToolUse` handler on the `Agent` tool recognises `stride:task-explorer`, the planner and `stride:task-reviewer` dispatches and posts `started` / `finished`. Ports without subagents post these from their workflow skill at the matching step, as the workflow already requires recording them in `workflow_steps`. Under the dispatcher, the task runner makes these dispatches from inside a subagent, so the handler must be shown to fire there, as the `Bash` handler already does. |
 | Implementation | Inferred: starts when Plan or Explore finishes, ends when Review or `after_doing` starts. No report needed. |
 | Skipped steps | Posted with the same reason and reason code the agent already records for `workflow_steps`. |
-| Heartbeat | While a task is claimed, any hook handler that fires posts a heartbeat if the last one is over 60 seconds old. This piggybacks on the agent's own tool calls, so no background process is needed. |
+| Heartbeat | While a task is claimed, any hook handler that fires posts a heartbeat if the last one is over 60 seconds old. The handlers are registered for `Bash` only today ([§3.3](#33-what-the-plugins-already-have)), so the plugin adds a `PreToolUse` and `PostToolUse` registration for every tool that runs a heartbeat-only path: it compares the age of a timestamp file and exits, and never reads the tool input, which can hold the token. This piggybacks on the agent's own tool calls, a subagent's included, so no background process is needed. |
+| Claim id | The hook script reads `claim_id` from the claim response it already captures, keeps it with the task's cached environment, and sends it with every report. The agent never types it. |
+| Agent name | The dispatcher passes its own agent name to the task runner, which claims and completes as `<name> (stride:task-runner)`, so a runner's name always rolls up to its dispatcher's ([§13.3](#133-roster-rules)). Today a runner picks its own name ([§3.2](#32-gaps)). |
 
 **Rules for all ports:**
 
@@ -446,6 +490,39 @@ plugin ──POST activity / hook_runs──▶ AgentActivityController
                                      AgentsLive / AgentsLive.Live (stream inserts)
 ```
 
+### 13.3 Roster rules
+
+`Kanban.Agents.Roster` changes as follows. Every rule but the last two needs only the claim, so it ships in Phase 0 and holds for agents on older plugins too.
+
+| Rule | Change |
+|---|---|
+| Whose task | A task in Doing or Review belongs to `claimed_by_agent`. A task claimed before the column existed has none and keeps today's rule (its creator or completer). Completed work keeps `completed_by_agent`. |
+| Subagents | A subagent name rolls up to its base name: `Claude Opus 5.5 (stride:task-runner)` is counted and shown as `Claude Opus 5.5`, with "via stride:task-runner" beside the task. The roll-up happens once, in `Roster`, so every reader gets it, and `displayed_roster/1` drops dormant agents only. This replaces W3046's hiding ([§24](#24-decisions-needed)). |
+| Current tasks | An agent holds a list of current tasks, one per claim, each with its own step and signal state. `current_task` stays as the first of them. |
+| Working count | "Working" counts claims: unarchived tasks in Doing that an agent claimed, whatever its name. Two sessions with one name count as two. |
+| One function | The web header, the app's Now count (the `Kanban.Decisions` summary) and the app's Agents tab read the same roster through the same function, so they cannot disagree. |
+| Review | A task in Review sets neither Stuck nor Silent ([§10.2](#102-replacing-stuck)). |
+| Last active | The newest of the task timestamps and `last_signal_at`. |
+| Stuck and Silent | As [§10.2](#102-replacing-stuck) says, per current task; the agent's flag is set when any of its current tasks sets it. |
+
+A runner that names itself after the tool rather than the model, such as `Claude Code (stride:task-runner)`, still lands on another row until the plugin passes the dispatcher's name down ([§12](#12-plugin-changes)).
+
+### 13.4 The mobile apps
+
+The iOS and Android apps show the roster through `GET /api/me/agents` and the `me:agents` channel, and the working count through the decisions summary's `agents_working` ([the mobile design](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)). They render what the server sends, so the Phase 0 rules reach them with no app release. The rest is an additive change to the contract, since no key may be removed or renamed (`KanbanWeb.API.Me.AgentJSON`):
+
+| Change | Detail |
+|---|---|
+| `agents` stays one entry per agent | The shipped iOS app keys a row by owner and name (`AgentRow.id`), so two entries with one name would collide. |
+| New `current_tasks` | Each with `identifier`, `title`, `via` (the subagent part of the claimer's name, or null), and with the live view `step`, `step_started_at`, `signal` and `last_signal_at`. `current_task` stays. |
+| `stuck` stays | True when any current task is Silent (live-capable) or past the 60-minute rule (legacy). A new `signal` on the agent is its worst task's. |
+| `agents_working` | Counts claims ([§13.3](#133-roster-rules)). |
+| Channel | `me:agents` pushes when a claim, a completion or a step changes, and when a heartbeat moves a task out of Quiet or Silent; never on every heartbeat. The apps move Active to Quiet and Silent with time, from `last_signal_at` and the thresholds the payload carries. |
+| Hook output | Not sent to the apps, as the View attempt sheet sends none today (decision 9 of the mobile design). |
+| Strings and screens | Signal states and step names go in the `mobile` gettext domain in all seven locales. Both apps change in the same task as the contract (`priv/openapi/stride-api.json`, `mix mobile.api`). |
+
+`via` and `current_tasks` are part of the attribution fix and are not plan features. The signal and step fields follow the live view's plan rule ([§17](#17-permissions-and-plans)).
+
 ---
 
 ## 14. Database changes
@@ -454,8 +531,10 @@ plugin ──POST activity / hook_runs──▶ AgentActivityController
 
 | Column | Type | Rule |
 |---|---|---|
-| `tasks.claimed_by_agent` | `string`, null | Set on claim from the same attribution the completion uses (`ai_agent:<model>` for agent tokens, otherwise `agent_name`); cleared on unclaim and claim release; kept on completion |
-| `tasks.last_signal_at` | `utc_datetime_usec`, null | Updated by every accepted signal; drives liveness without scanning events |
+| `tasks.claimed_by_agent` | `string`, null | Set on claim from the same attribution the completion uses (`ai_agent:<model>` for agent tokens, otherwise `agent_name`); cleared on unclaim and claim release; kept on completion. Stored as sent; the roster rolls a subagent name up when it reads it ([§13.3](#133-roster-rules)) |
+| `tasks.last_signal_at` | `utc_datetime_usec`, null | Updated by every accepted signal; drives liveness without scanning events. Written with an `update_all` that leaves `updated_at` alone and sends no board broadcast, so a heartbeat a minute neither marks the task as edited nor re-renders open boards |
+
+No column is needed for the claim id: it is the id of the `task_claims` row the claim already writes, and a report is checked against the task's latest row ([§11.1](#111-common-rules)).
 
 Index on `(column_id, last_signal_at)` is not needed; liveness is read for the handful of tasks in Doing and Review on the selected boards.
 
@@ -585,7 +664,7 @@ If the Stop switch is built before or with this item, these controls appear from
 Agents that send no activity events still appear:
 
 - Their card shows the existing status and the existing 60-minute stuck rule, labelled "No live reporting — update the Stride plugin".
-- `claimed_by_agent` still works, because it is set by the claim endpoint.
+- `claimed_by_agent` still works, because it is set by the claim endpoint. So do the roster rules that need only the claim: subagent roll-up, counting by claim and the Review rule ([§13.3](#133-roster-rules)).
 - Final hook output from the `*_result` fields is stored as a `result_payload` hook run, so the console shows output once a claim or completion arrives, just not live.
 - The panel shows the step tracker from `workflow_steps` after completion, the same data the task view's workflow-steps section shows today (`workflow_steps_section.ex`).
 
@@ -636,6 +715,7 @@ No agent names, task titles, commands or output in metadata.
 ### 22.2 API tests
 
 - Claim holder can report; another token on the same board gets `409 not_claim_holder`; after unclaim `409 claim_released`; after expiry `409 claim_expired`.
+- The claim returns `claim_id`; a report with a missing claim id, or the id of an earlier claim of the same task, gets `409 not_claim_holder`; a report whose `agent_name` differs from the claimer's is accepted with the right claim id.
 - Read-only token and read-only board refused; plan refusal returns `403 plan_required` when enforced.
 - Size, count and rate limits with `Retry-After`.
 - Result payloads on claim and complete create `result_payload` runs when no live run exists, and do not duplicate a live run.
@@ -665,41 +745,61 @@ Hermetic tests in each port: a stub server receives activity and hook-run posts 
 - Explore an agent losing network mid-hook, to find runs stuck in "running" and how Silent and Abandoned appear.
 - Explore releasing a task while its agent is in `after_doing`, to find how quickly and clearly the agent stops.
 
+### 22.6 Roster and contract tests
+
+- A task in Doing counts for its claimer, not its creator; a task with no `claimed_by_agent` keeps today's rule.
+- Two tasks claimed under one name and owner count as two working and give one agent two current tasks.
+- A subagent's claim and completions roll up to the base name, and no row is dropped for having a parenthesised name.
+- The app's Now count, the app's Agents tab and the web header agree for the same scope.
+- A task two hours in Review sets neither Stuck nor Silent.
+- A three-hour task with heartbeats is never Stuck or Silent; without them a live-capable agent turns Silent at the threshold and a legacy one Stuck at 60 minutes.
+- Last active follows the last signal.
+- A heartbeat leaves the task's `updated_at` alone and sends no board broadcast.
+- `GET /api/me/agents` keeps every existing key (`open_api_contract_test.exs`) and never returns two entries with one owner and name.
+
 ---
 
 ## 23. Phased delivery
 
 ### Phase 0 — Attribution (small, ships first)
 
-1. Add `claimed_by_agent` and `last_signal_at`; set them on claim, clear on unclaim and claim release.
+1. Add `claimed_by_agent` and `last_signal_at`; set them on claim, clear on unclaim and claim release; return the claim's `task_claims` id as `claim_id`.
 2. Use `claimed_by_agent` in the roster, feed and detail panel.
+3. Roll subagent names up to their base name and stop hiding them ([§13.3](#133-roster-rules)).
+4. Count Working by claim, through one function for the web header, the app's Now count and the app's Agents tab; add `current_tasks` and `via` to `GET /api/me/agents` ([§13.4](#134-the-mobile-apps)).
+5. Stop counting a task in Review toward Stuck.
+
+Phase 0 needs no plugin release and fixes the first two rows of [§3.4](#34-observed-on-2026-12-09).
 
 ### Phase 1 — Server
 
-3. `agent_activity_events` and `hook_runs` tables and schemas.
-4. `Kanban.AgentActivity` context, `Redactor`, `Liveness`, `Steps`.
-5. Activity endpoint with claim-holder rules, limits and docs.
-6. Hook-run endpoints with streaming append, truncation, redaction and docs.
-7. Store `*_result` payloads and show `after_goal` output as hook runs.
-8. Retention worker and telemetry.
-9. The `:live_agent_view` plan feature (if decided).
+6. `agent_activity_events` and `hook_runs` tables and schemas.
+7. `Kanban.AgentActivity` context, `Redactor`, `Liveness`, `Steps`.
+8. Activity endpoint with claim-holder rules, limits and docs.
+9. Hook-run endpoints with streaming append, truncation, redaction and docs.
+10. Store `*_result` payloads and show `after_goal` output as hook runs.
+11. Retention worker and telemetry.
+12. The `:live_agent_view` plan feature (if decided).
 
 ### Phase 2 — Screens
 
-10. Live roster cards, header counts, Silent replacing Stuck for live-capable agents.
-11. Live agent panel: header, task card, step tracker, activity log.
-12. Hook console with per-task output topic and permission checks.
-13. Wall view.
-14. Actions: Release task, Comment, Follow notifications.
-15. Docs, Resources how-to, CHANGELOG.
+13. Live roster cards, header counts, Silent replacing Stuck for live-capable agents.
+14. Live agent panel: header, task card, step tracker, activity log.
+15. Hook console with per-task output topic and permission checks.
+16. Wall view.
+17. Actions: Release task, Comment, Follow notifications.
+18. Mobile: the signal and step fields in the contract and on `me:agents`, both apps' Agents screens, and their strings ([§13.4](#134-the-mobile-apps)).
+19. Docs, Resources how-to, CHANGELOG.
 
 ### Phase 3 — Plugins
 
-16. Shared contract `stride/docs/porting-live-reporting.md`.
-17. stride: hook-run streaming and step events (`.sh` and `.ps1`), heartbeat, 409 handling, tests.
-18. Then the same for stride-gemini, stride-copilot, stride-codex, stride-opencode and stride-pi, two tasks each (reporting, then workflow and 409 handling).
+20. Shared contract `stride/docs/porting-live-reporting.md`.
+21. stride: hook-run streaming and step events (`.sh` and `.ps1`), the heartbeat with its all-tool registration, the claim id, the dispatcher's name passed to the task runner, 409 handling, tests.
+22. Then the same for stride-gemini, stride-copilot, stride-codex, stride-opencode and stride-pi, two tasks each (reporting, then workflow and 409 handling).
 
 Phase 2 can be built against stored test data while Phase 3 is in progress; the view is useful as soon as the first port reports.
+
+**The heartbeat can ship ahead of the rest.** The activity endpoint accepting only `heartbeat`, `last_signal_at`, the Silent and last-active rules of [§10.2](#102-replacing-stuck), the claim extension and the stride plugin's heartbeat are the smallest slice that stops a healthy long task being flagged, the third row of [§3.4](#34-observed-on-2026-12-09). It needs none of the tables, screens or output streaming.
 
 ---
 
@@ -710,9 +810,13 @@ Phase 2 can be built against stored test data while Phase 3 is in progress; the 
 | 1 | Plan: Organization only, or free? | Organization only, matching the rest of *Agent controls and approvals*; `claimed_by_agent` stays free. |
 | 2 | Who sees hook output? | Board owner and members with modify access; read-only members see steps only. |
 | 3 | Retention | Hook runs 14 days, activity events 30 days; excluded from exports. |
-| 4 | Should activity extend the 60-minute claim? | Yes: expiry becomes "60 minutes without a signal". |
+| 4 | Should activity extend the 60-minute claim? | Yes: expiry becomes "60 minutes without a signal". Required if `409 claim_expired` is adopted, since nothing enforces expiry in Doing today ([§11.2](#112-activity-events)). |
 | 5 | Build the Stop switch's `directive` channel now? | Ship the field as always-`null` now so plugins handle it; build the switch as its own item. |
-| 6 | Signal thresholds | Active under 2 minutes, Quiet 2–10, Silent over 10; configurable. |
+| 6 | Signal thresholds | Active under 2 minutes, Quiet 2–20, Silent over 20; configurable. Silent must outlast the longest single command an agent runs outside a hook ([§10.1](#101-signal-states)). |
+| 7 | Subagents: hidden (W3046) or rolled up? | Rolled up to the base name, with "via …" beside the task. Hiding would drop every task a task runner claims. |
+| 8 | Does a task in Review count toward Stuck? | No. The wait is the reviewer's. |
+| 9 | One card per name, or per claim? | One agent per name and owner, one live card per claimed task, Working counted by claim. No session key until a view of one session across its tasks is wanted; the hook already reads `session_id` and could send it then. |
+| 10 | Show a session between tasks as working? | Not in this design. It needs a signal that belongs to a session and not to a task; revisit with the Stop switch, which also addresses sessions. |
 | 7 | Stored output size per run | Last 256 KB. |
 | 8 | Per-project opt-out for reporting | Yes, `STRIDE_LIVE_REPORTING=0`. |
 | 9 | Live panel as a full page or inline only | Both: inline from the roster, full page at `/agents/live/:agent_key` for sharing. |
