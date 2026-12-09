@@ -18133,3 +18133,9 @@ msgstr "Liberación de retención legal solicitada"
 msgctxt "audit action"
 msgid "Legal hold released"
 msgstr "Retención legal liberada"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold deletion refused"
+msgstr "Eliminación rechazada por retención legal"

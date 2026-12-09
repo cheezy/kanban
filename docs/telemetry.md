@@ -447,7 +447,7 @@ rolled-back change emits nothing. Every event measures `count: 1`;
 | `[:kanban, :task, :updated]` | `task_id`, `board_id`, `fields`, `source`, `actor_user_id` | `Kanban.Tasks.update_task/3` (`source: :ui`) and `api_update_task/2` (`:api`) |
 | `[:kanban, :task, :moved]` | `task_id`, `board_id`, `from_column_id`, `to_column_id` | `Kanban.Tasks.move_task/3`, to another column |
 | `[:kanban, :task, :reordered]` | `task_id`, `column_id`, `board_id` | `Kanban.Tasks.move_task/3` within one column, and `reorder_tasks/2` (no `task_id`) |
-| `[:kanban, :task, :deleted]` | `task_id`, `board_id` | `Kanban.Tasks.delete_task/1` |
+| `[:kanban, :task, :deleted]` | `task_id`, `board_id` | `Kanban.Tasks.delete_task/2` (`Kanban.Tasks.Deletion`) |
 | `[:kanban, :task, :claimed]` | `task_id`, `board_id`, `user_id` | `Kanban.Tasks.AgentWorkflow.Claiming.claim_next_task/5` |
 | `[:kanban, :task, :unclaimed]` | `task_id`, `board_id`, `user_id`, `has_reason` | `Kanban.Tasks.AgentWorkflow.Claiming.unclaim_task/3` |
 | `[:kanban, :task, :claim_expired]` | `task_id`, `board_id`, `user_id` | `Kanban.Notifications.ClaimExpiryWorker` |
@@ -1264,10 +1264,14 @@ actions of a hold's lifecycle, declared in
 |---|---|---|---|
 | `[:kanban, :legal_hold, :placed]` | `count` | `scope_type` | `Kanban.LegalHolds.place_hold/2`, once the hold's transaction commits |
 | `[:kanban, :legal_hold, :released]` | `count`, `duration_days` | `scope_type` | The nightly retention job, when it releases a hold whose release request is due (H7; no call site yet) |
+| `[:kanban, :legal_hold, :deletion_refused]` | `count` | `entity_type` | `Kanban.LegalHolds.Enforcement`, when a delete on a held board is refused (W2877) |
 
 - **What they carry.** `scope_type` is `:organization`, `:workspace` or
   `:board`. Neither event carries the Organization id, the matter name or the
-  reason. `scope_type` is not a tag, so each event has one plain counter.
+  reason. `scope_type` is not a tag, so `placed` and `released` each have one
+  plain counter. `deletion_refused` carries `entity_type`, one of `:task`,
+  `:comment`, `:attachment`, `:label`, `:column` or `:board`, and is tagged by
+  it, so its counter splits by the kind of row someone tried to delete.
 - **They are persisted.** Only an org-admin can place a hold, at most 100
   active ones per Organization, and a release waits 7 days, so both are rare.
 - **The audit actions.** `legal_hold_placed`, `legal_hold_release_requested`
@@ -1277,6 +1281,15 @@ actions of a hold's lifecycle, declared in
   only: the matter name, the reason and a release request's note are never
   in an audit row, its telemetry copy or a log line. `effective_at` is ISO
   8601, UTC. None of their keys is kept out of telemetry.
+- **A refused delete leaves a trace.** Since W2877 every delete the
+  application offers on a held board returns `{:error, :legal_hold}` through
+  `Kanban.LegalHolds.Enforcement`, which also maps the database guard's
+  `KLH01` to the same answer, and records `legal_hold_deletion_refused` with
+  the actor's `user_id`, the `organization_id`, the `entity_type` and
+  `entity_id` of the row, its `board_id` and the covering `hold_ids`; never
+  the matter name or reason. It is written after the rollback: directly with
+  no outer transaction, otherwise from a `Kanban.TaskSupervisor` task on its
+  own connection, so it survives the caller's rollback too.
 
 ## Emitting an event
 
@@ -1478,7 +1491,8 @@ Stored today:
   before a person first acted on it, at most once per decision (see
   [Decision events](#decision-events));
 - since W2875, `legal_hold.placed.count` and `legal_hold.released.count`, one
-  row per hold placed and per hold released (see
+  row per hold placed and per hold released, and since W2877
+  `legal_hold.deletion_refused.count`, one row per refused delete (see
   [Legal hold events](#legal-hold-events)).
 
 The API request and error counts are the exception to the rule for new
@@ -1532,7 +1546,7 @@ delivery that returns an error still ends in `:stop`; `:exception` is a raise.
 A tag becomes a LiveDashboard label, so it must be a metadata key with a small,
 fixed set of values that says nothing about a person: `endpoint`, `method`,
 `status`, `kind`, `format`, `outcome`, `surface`, `reason`, `feature`, `via`,
-`source` or `redirect_kind`. Never tag by `user_id`, `board_id`, `task_id`
+`source`, `redirect_kind` or `entity_type`. Never tag by `user_id`, `board_id`, `task_id`
 or any other id. `test/kanban/telemetry_test.exs` fails if an entry tags any
 other key.
 
@@ -1741,6 +1755,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :audit, :legal_hold_release_requested]` | event, legacy | `count` | `user_id`, `organization_id`, `hold_id`, `release_request_id`, `scope_type`, `scope_id`, `effective_at` | An org-admin asked to release a legal hold, which waits 7 days. effective_at (ISO 8601, UTC) is when the next nightly run may release it. The note is never recorded. |
 | `[:kanban, :audit, :legal_hold_release_cancelled]` | event, legacy | `count` | `user_id`, `organization_id`, `hold_id`, `release_request_id` | An org-admin cancelled a legal hold's waiting release request; the hold stays in place. |
 | `[:kanban, :audit, :legal_hold_released]` | event, legacy | `count` | `organization_id`, `hold_id`, `release_request_id`, `scope_type`, `scope_id` | The nightly retention job released a legal hold once its release request's 7 days were up. No actor: Stride applied it. |
+| `[:kanban, :audit, :legal_hold_deletion_refused]` | event, legacy | `count` | `user_id`, `organization_id`, `entity_type`, `entity_id`, `board_id`, `hold_ids` | A delete on a board under an active legal hold was refused. user_id is who tried; entity_type is "task", "comment", "attachment", "label", "column" or "board" and entity_id that row's id; hold_ids are the active holds covering board_id. Recorded after the rollback, so an attempt always leaves a trace. The matter name and reason are never recorded. |
 | `[:kanban, :audit, :retention_purge]` | event, legacy | `count` | `organization_counts`, `site_count`, `archived_task_count`, `archived_task_counts`, `saml_count`, `release_signup_count`, `failed_steps`, `audit_stream_skipped` | The daily retention job ran. organization_counts maps each Organization id with a retention period to the audit events removed; site_count (audit events with no Organization) is nil when that purge is not configured; archived_task_count is the archived tasks removed across every Organization's boards and the boards outside one, nil when no board had a retention period or the Organizations' periods could not be read; archived_task_counts lists one organization_id and archived_count for each Organization whose archived tasks were removed; saml_count is the expired SAML requests and assertion IDs removed; release_signup_count is the unconfirmed release-list signups removed; failed_steps names any step that failed; audit_stream_skipped lists the Organization ids whose audit purge was skipped for the day because a streaming destination's lease could not be taken. |
 | `[:kanban, :audit, :user_deleted]` | event, legacy | `count` | `user_id`, `member_user_id` | A site admin deleted an account. user_id is the site admin, member_user_id the deleted account. |
 | `[:kanban, :audit, :user_delete_refused]` | event, legacy | `count` | `user_id`, `member_user_id`, `reason` | An account deletion was refused. user_id is the acting user, member_user_id the target account, reason why: unauthorized, cannot_delete_self, user_has_boards, last_admin, last_org_admin, owns_shared_board, personal_workspace_has_boards or not_found. |
@@ -1877,6 +1892,7 @@ the sections above explain which code emits each family and when.
 |---|---|---|---|---|
 | `[:kanban, :legal_hold, :placed]` | event | `count` | `scope_type` | An org-admin placed a legal hold. scope_type is :organization, :workspace or :board. The Organization, matter name and reason are never sent. |
 | `[:kanban, :legal_hold, :released]` | event | `count`, `duration_days` | `scope_type` | The nightly retention job released a legal hold once its release request's 7 days were up. duration_days is how long the hold was in place. The Organization, matter name and reason are never sent. |
+| `[:kanban, :legal_hold, :deletion_refused]` | event | `count` | `entity_type` | A delete on a board under an active legal hold was refused, by the application's check or the database guard (KLH01). entity_type is :task, :comment, :attachment, :label, :column or :board. No id, Organization, matter name or reason is sent. |
 
 ### Domain `mcp`
 

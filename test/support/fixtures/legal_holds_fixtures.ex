@@ -7,6 +7,7 @@ defmodule Kanban.LegalHoldsFixtures do
   a sandboxed test transaction, which rolls them back: never commit one.
   """
 
+  alias Kanban.AuditLog
   alias Kanban.LegalHolds.LegalHold
   alias Kanban.LegalHolds.ReleaseRequest
   alias Kanban.Repo
@@ -107,5 +108,22 @@ defmodule Kanban.LegalHoldsFixtures do
       Repo.query!("SELECT date_trunc('second', statement_timestamp() AT TIME ZONE 'UTC')")
 
     now |> DateTime.from_naive!("Etc/UTC") |> DateTime.truncate(:second)
+  end
+
+  @doc """
+  Moves `board` into a new Organization's workspace and places a board-scope
+  hold on it, placed by `user`. Returns `%{board, organization, hold}`. Inside
+  a sandboxed test only, like every hold fixture.
+  """
+  def held_board_fixture(board, user) do
+    organization = Kanban.OrganizationsFixtures.organization_fixture()
+    board = Kanban.BoardsFixtures.move_board_to_organization(board, organization)
+    hold = legal_hold_fixture(organization, user, scope_type: :board, scope_id: board.id)
+    %{board: board, organization: organization, hold: hold}
+  end
+
+  @doc "The recorded `legal_hold_deletion_refused` events, oldest first."
+  def deletion_refusals do
+    AuditLog.list_events([action: "legal_hold_deletion_refused"], order: :asc)
   end
 end

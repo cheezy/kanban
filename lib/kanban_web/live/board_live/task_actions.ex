@@ -326,7 +326,7 @@ defmodule KanbanWeb.BoardLive.TaskActions do
   end
 
   def perform_task_delete(socket, task) do
-    case Tasks.delete_task(task) do
+    case Tasks.delete_task(task, socket.assigns.current_scope.user) do
       {:ok, _deleted_task} ->
         columns = Columns.list_columns(socket.assigns.board)
 

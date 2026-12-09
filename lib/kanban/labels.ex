@@ -35,6 +35,7 @@ defmodule Kanban.Labels do
   alias Kanban.Boards.Board
   alias Kanban.Labels.Label
   alias Kanban.Labels.TaskLabel
+  alias Kanban.LegalHolds.Enforcement
   alias Kanban.Repo
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
@@ -249,6 +250,10 @@ defmodule Kanban.Labels do
   the tasks themselves are never touched. A label already deleted elsewhere
   yields `{:error, changeset}` with an error on `:id`, rather than raising.
 
+  On a board under an active legal hold, a label that any task carries
+  (archived tasks included) is refused with `{:error, :legal_hold}` and the
+  refusal recorded; a label no task carries still deletes.
+
   ## Examples
 
       iex> delete_label(scope, label)
@@ -257,9 +262,30 @@ defmodule Kanban.Labels do
   """
   def delete_label(scope, %Label{board_id: board_id} = label) do
     with :ok <- authorize_write(scope, board_id) do
-      label
-      |> Repo.delete(stale_error_field: :id)
-      |> broadcast_labels_changed(board_id)
+      ctx = %{
+        user_id: user_id(scope),
+        entity_type: :label,
+        entity_id: label.id,
+        board_id: board_id
+      }
+
+      delete = fn -> Repo.delete(label, stale_error_field: :id) end
+
+      # The guard trigger refuses a carried label even when the check here
+      # said it was unused, so both paths run through Enforcement.
+      if label_carried?(label.id),
+        do: ctx |> Enforcement.guard(delete) |> broadcast_labels_changed(board_id),
+        else: ctx |> Enforcement.run(delete) |> broadcast_labels_changed(board_id)
+    end
+  end
+
+  defp label_carried?(label_id),
+    do: TaskLabel |> where([tl], tl.label_id == ^label_id) |> Repo.exists?()
+
+  defp user_id(scope) do
+    case scope_user(scope) do
+      %{id: id} -> id
+      nil -> nil
     end
   end
 

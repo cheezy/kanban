@@ -31,6 +31,7 @@ defmodule Kanban.Tasks.Comments do
   alias Kanban.AuditLog
   alias Kanban.Boards
   alias Kanban.Boards.Board
+  alias Kanban.LegalHolds.Enforcement
   alias Kanban.Repo
   alias Kanban.Tasks.CommentNotifier
   alias Kanban.Tasks.CommentPolicy
@@ -91,13 +92,28 @@ defmodule Kanban.Tasks.Comments do
   Deletes a comment. The author (while still a member) or the board owner may
   delete. An owner deleting someone else's comment emits a
   `:comment_deleted_by_owner` audit event, which never carries the body.
+
+  Returns `{:error, :legal_hold}`, recording the refusal, when the board is
+  under an active legal hold (checked after the delete right).
   """
   def delete_comment(scope, %TaskComment{id: id}) do
     with {:ok, current, board_id} <-
            fetch_authorized(id, &CommentPolicy.can_delete?(scope, &1, &2)),
-         {:ok, deleted} <- persist_delete(current) do
+         {:ok, deleted} <- guarded_delete(scope, current, board_id) do
       after_delete(scope, deleted, board_id)
     end
+  end
+
+  defp guarded_delete(scope, current, board_id) do
+    Enforcement.guard(
+      %{
+        user_id: user_id(scope),
+        entity_type: :comment,
+        entity_id: current.id,
+        board_id: board_id
+      },
+      fn -> persist_delete(current) end
+    )
   end
 
   @doc """
@@ -356,6 +372,13 @@ defmodule Kanban.Tasks.Comments do
 
   defp scope_user(%{user: user}), do: user
   defp scope_user(_scope), do: nil
+
+  defp user_id(scope) do
+    case scope_user(scope) do
+      %{id: id} -> id
+      nil -> nil
+    end
+  end
 
   defp authorize(true), do: :ok
   defp authorize(false), do: {:error, :unauthorized}

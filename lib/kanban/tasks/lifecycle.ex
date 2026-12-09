@@ -1,7 +1,8 @@
 defmodule Kanban.Tasks.Lifecycle do
   @moduledoc """
-  Task lifecycle operations: update and delete, including the goal-to-children
-  assignment cascade. Archiving lives in `Kanban.Tasks.Archiving`.
+  Task lifecycle operations: update, including the goal-to-children
+  assignment cascade. Archiving lives in `Kanban.Tasks.Archiving`, and
+  deleting in `Kanban.Tasks.Deletion`.
   """
 
   import Ecto.Query, warn: false
@@ -18,7 +19,6 @@ defmodule Kanban.Tasks.Lifecycle do
   alias Kanban.Tasks.Dependencies
   alias Kanban.Tasks.Goals
   alias Kanban.Tasks.History
-  alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
   alias Kanban.Tasks.TaskTelemetry
@@ -438,53 +438,4 @@ defmodule Kanban.Tasks.Lifecycle do
   end
 
   def count_cascade_affected_children(_task, _new_assigned_to_id), do: 0
-
-  @doc """
-  Deletes a task and reorders the remaining tasks.
-
-  Returns {:error, :has_dependents} if other tasks depend on this task.
-  """
-  def delete_task(%Task{} = task) do
-    dependent_tasks = Dependencies.get_dependent_tasks(task)
-
-    if dependent_tasks != [] do
-      {:error, :has_dependents}
-    else
-      parent_id = task.parent_id
-      result = Repo.delete(task)
-
-      case result do
-        {:ok, deleted_task} ->
-          Positioning.reorder_after_deletion(deleted_task)
-          Broadcaster.broadcast_task_change(deleted_task, :task_deleted)
-          TaskTelemetry.deleted(deleted_task)
-
-          if parent_id do
-            delete_goal_if_no_children(parent_id)
-          end
-
-          {:ok, deleted_task}
-
-        error ->
-          error
-      end
-    end
-  end
-
-  defp delete_goal_if_no_children(goal_id) do
-    remaining_children_count =
-      Task
-      |> where([t], t.parent_id == ^goal_id)
-      |> Repo.aggregate(:count)
-
-    if remaining_children_count == 0 do
-      goal = Repo.get(Task, goal_id)
-
-      if goal do
-        Repo.delete(goal)
-        Positioning.reorder_after_deletion(goal)
-        Broadcaster.broadcast_task_change(goal, :task_deleted)
-      end
-    end
-  end
 end

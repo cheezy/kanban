@@ -10,8 +10,8 @@ defmodule Kanban.TelemetrySourceScan do
       their event name;
     * `emit_telemetry(conn, action, metadata)` calls, which emit
       `[:kanban, :api, action]`;
-    * `AuditLog.event(action, metadata)` calls, which emit
-      `[:kanban, :audit, action]`;
+    * `AuditLog.event(action, metadata)` and `AuditLog.record_event/2` calls,
+      which emit `[:kanban, :audit, action]`;
     * direct `:telemetry.execute` and `:telemetry.span` calls.
 
   A name is a literal list of atoms, or a module attribute holding one in the
@@ -88,11 +88,12 @@ defmodule Kanban.TelemetrySourceScan do
   end
 
   defp visit(
-         {{:., _, [{:__aliases__, _, aliases}, :event]}, meta, [action | rest]} = node,
+         {{:., _, [{:__aliases__, _, aliases}, fun]}, meta, [action | rest]} = node,
          acc,
          file,
          _attrs
-       ) do
+       )
+       when fun in [:event, :record_event] do
     if List.last(aliases) == :AuditLog do
       site = site(file, meta, :audit, action_name(:audit, action), keys(List.first(rest, [])))
       {node, add(acc, :sites, site)}

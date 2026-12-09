@@ -139,6 +139,9 @@ defmodule Kanban.Telemetry.Catalog.Families do
     {:legal_hold_released,
      [:organization_id, :hold_id, :release_request_id, :scope_type, :scope_id],
      "The nightly retention job released a legal hold once its release request's 7 days were up. No actor: Stride applied it."},
+    {:legal_hold_deletion_refused,
+     [:user_id, :organization_id, :entity_type, :entity_id, :board_id, :hold_ids],
+     "A delete on a board under an active legal hold was refused. user_id is who tried; entity_type is \"task\", \"comment\", \"attachment\", \"label\", \"column\" or \"board\" and entity_id that row's id; hold_ids are the active holds covering board_id. Recorded after the rollback, so an attempt always leaves a trace. The matter name and reason are never recorded."},
     {:retention_purge,
      [
        :organization_counts,

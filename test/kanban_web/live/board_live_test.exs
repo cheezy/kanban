@@ -2359,7 +2359,8 @@ defmodule KanbanWeb.BoardLiveTest do
       {:ok, show_live, html} = live(conn, ~p"/boards/#{board}")
       assert html =~ "Task to Delete"
 
-      {:ok, _deleted_task} = Kanban.Tasks.delete_task(task)
+      {:ok, _deleted_task} =
+        Kanban.Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
 
       send(show_live.pid, {Kanban.Tasks, :task_deleted, task})
 

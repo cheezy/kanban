@@ -1575,14 +1575,14 @@ defmodule Kanban.TasksTest do
     end
   end
 
-  describe "delete_task/1" do
+  describe "delete_task/2" do
     test "deletes the task" do
       user = user_fixture()
       board = board_fixture(user)
       column = column_fixture(board)
       task = task_fixture(column)
 
-      assert {:ok, %Task{}} = Tasks.delete_task(task)
+      assert {:ok, %Task{}} = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
       assert_raise Ecto.NoResultsError, fn -> Tasks.get_task!(task.id) end
     end
 
@@ -1596,7 +1596,7 @@ defmodule Kanban.TasksTest do
       task3 = task_fixture(column, %{title: "Third"})
 
       # Delete the middle task
-      {:ok, _deleted} = Tasks.delete_task(task2)
+      {:ok, _deleted} = Tasks.delete_task(task2, Kanban.AccountsFixtures.user_fixture())
 
       # Refresh tasks from database
       remaining_tasks = Tasks.list_tasks(column)
@@ -1617,7 +1617,7 @@ defmodule Kanban.TasksTest do
       task2 = task_fixture(column, %{title: "Second"})
       task3 = task_fixture(column, %{title: "Third"})
 
-      {:ok, _deleted} = Tasks.delete_task(task1)
+      {:ok, _deleted} = Tasks.delete_task(task1, Kanban.AccountsFixtures.user_fixture())
 
       remaining_tasks = Tasks.list_tasks(column)
 
@@ -1637,7 +1637,7 @@ defmodule Kanban.TasksTest do
       task1 = task_fixture(column1)
       task2 = task_fixture(column2)
 
-      {:ok, _deleted} = Tasks.delete_task(task1)
+      {:ok, _deleted} = Tasks.delete_task(task1, Kanban.AccountsFixtures.user_fixture())
 
       # Column2's task should be unaffected
       assert Tasks.get_task!(task2.id).position == 0
@@ -4035,7 +4035,7 @@ defmodule Kanban.TasksTest do
       # Clear the create message
       assert_received {Kanban.Tasks, :task_created, _}
 
-      {:ok, deleted_task} = Tasks.delete_task(task)
+      {:ok, deleted_task} = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
 
       assert_received {Kanban.Tasks, :task_deleted, broadcasted_task}
       assert broadcasted_task.id == deleted_task.id
@@ -5565,7 +5565,7 @@ defmodule Kanban.TasksTest do
     end
   end
 
-  describe "delete_task/1 with dependencies" do
+  describe "delete_task/2 with dependencies" do
     setup do
       user = user_fixture()
       board = board_fixture(user)
@@ -5586,7 +5586,7 @@ defmodule Kanban.TasksTest do
           "dependencies" => [task.identifier]
         })
 
-      result = Tasks.delete_task(task)
+      result = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
 
       assert result == {:error, :has_dependents}
       assert Tasks.get_task!(task.id)
@@ -5599,7 +5599,7 @@ defmodule Kanban.TasksTest do
           "identifier" => "W252"
         })
 
-      result = Tasks.delete_task(task)
+      result = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
 
       assert {:ok, _deleted} = result
 
@@ -5623,7 +5623,7 @@ defmodule Kanban.TasksTest do
 
       {:ok, _archived} = Tasks.archive_task(dependent)
 
-      assert {:ok, _deleted} = Tasks.delete_task(task)
+      assert {:ok, _deleted} = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
     end
 
     test "allows deletion of task that depends on other tasks", %{column: column} do
@@ -5640,7 +5640,7 @@ defmodule Kanban.TasksTest do
           "dependencies" => [dep_task.identifier]
         })
 
-      result = Tasks.delete_task(task)
+      result = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
 
       assert {:ok, _deleted} = result
       assert Tasks.get_task!(dep_task.id)
@@ -6022,7 +6022,7 @@ defmodule Kanban.TasksTest do
           "parent_id" => goal.id
         })
 
-      {:ok, _deleted} = Tasks.delete_task(goal)
+      {:ok, _deleted} = Tasks.delete_task(goal, Kanban.AccountsFixtures.user_fixture())
 
       reloaded_child = Tasks.get_task!(child.id)
       assert reloaded_child.parent_id == nil
@@ -7094,13 +7094,13 @@ defmodule Kanban.TasksTest do
       assert Tasks.get_task!(goal_id)
 
       # Delete first child task
-      assert {:ok, _} = Tasks.delete_task(task1)
+      assert {:ok, _} = Tasks.delete_task(task1, Kanban.AccountsFixtures.user_fixture())
 
       # Goal should still exist
       assert Tasks.get_task!(goal_id)
 
       # Delete second child task
-      assert {:ok, _} = Tasks.delete_task(task2)
+      assert {:ok, _} = Tasks.delete_task(task2, Kanban.AccountsFixtures.user_fixture())
 
       # Goal should be automatically deleted
       assert_raise Ecto.NoResultsError, fn ->
@@ -10320,7 +10320,7 @@ defmodule Kanban.TasksTest do
       _third = task_fixture(ctx.column)
       attach_telemetry([[:kanban, :task, :deleted], [:kanban, :task, :updated]])
 
-      {:ok, _} = Tasks.delete_task(first)
+      {:ok, _} = Tasks.delete_task(first, Kanban.AccountsFixtures.user_fixture())
 
       assert_receive {:telemetry_event, [:kanban, :task, :deleted], %{count: 1}, metadata}
       assert metadata == %{task_id: first.id, board_id: ctx.board.id}
@@ -10338,7 +10338,9 @@ defmodule Kanban.TasksTest do
 
       attach_telemetry([:kanban, :task, :deleted])
 
-      assert {:error, :has_dependents} = Tasks.delete_task(first)
+      assert {:error, :has_dependents} =
+               Tasks.delete_task(first, Kanban.AccountsFixtures.user_fixture())
+
       refute_receive {:telemetry_event, [:kanban, :task, :deleted], _, _}
     end
 

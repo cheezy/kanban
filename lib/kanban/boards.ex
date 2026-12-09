@@ -34,6 +34,7 @@ defmodule Kanban.Boards do
   alias Kanban.Boards.Membership
   alias Kanban.Boards.MembershipChanges
   alias Kanban.Boards.OwnershipTransfer
+  alias Kanban.LegalHolds.Enforcement
   alias Kanban.Plans
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces.Policy
@@ -283,6 +284,10 @@ defmodule Kanban.Boards do
   channels rebuild without the board, and an open board page re-reads the
   viewer's access and leaves.
 
+  The owner check comes first, so a non-owner gets `{:error, :unauthorized}`
+  even on a held board. An owner deleting a board under an active legal hold
+  gets `{:error, :legal_hold}` and the refusal is recorded.
+
   ## Examples
 
       iex> delete_board(board, user)
@@ -291,8 +296,8 @@ defmodule Kanban.Boards do
   """
   def delete_board(%Board{} = board, user) do
     if owner?(board, user) do
-      board
-      |> Repo.delete()
+      %{user_id: user.id, entity_type: :board, entity_id: board.id, board_id: board.id}
+      |> Enforcement.guard(fn -> Repo.delete(board) end)
       |> BoardTelemetry.deleted(user)
       |> broadcast_deleted()
     else

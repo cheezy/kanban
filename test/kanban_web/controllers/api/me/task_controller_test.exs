@@ -302,7 +302,7 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
 
     test "Pull the Rug: a task deleted before the comment answers 404", ctx do
       task = task_fixture(ctx.cols["Ready"])
-      {:ok, _} = Tasks.delete_task(task)
+      {:ok, _} = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
 
       assert ctx.phone |> comment(task.id, %{content: "Too late"}) |> json_response(404) ==
                @not_found
@@ -314,7 +314,7 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
 
       conn =
         pull_the_rug(
-          fn -> {:ok, _} = Tasks.delete_task(gone) end,
+          fn -> {:ok, _} = Tasks.delete_task(gone, Kanban.AccountsFixtures.user_fixture()) end,
           fn -> comment(ctx.phone, gone.id, %{content: "Too late"}) end
         )
 

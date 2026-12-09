@@ -1076,7 +1076,10 @@ defmodule KanbanWeb.GoalLive.ShowTest do
     test "deleting the goal redirects to the board with a translated flash", ctx do
       {:ok, view, _html} = live(ctx.conn, goal_path(ctx))
 
-      {:ok, _deleted} = ctx.goal.id |> Tasks.get_task!() |> Tasks.delete_task()
+      {:ok, _deleted} =
+        ctx.goal.id
+        |> Tasks.get_task!()
+        |> Tasks.delete_task(Kanban.AccountsFixtures.user_fixture())
 
       board_path = ~p"/boards/#{ctx.board}"
       assert %{"info" => "This goal was deleted."} = assert_redirect(view, board_path, 1_000)
@@ -1094,7 +1097,10 @@ defmodule KanbanWeb.GoalLive.ShowTest do
     test "deleting the goal's last child, which deletes the goal, redirects to the board", ctx do
       {:ok, view, _html} = live(ctx.conn, goal_path(ctx))
 
-      {:ok, _deleted} = ctx.child.id |> Tasks.get_task!() |> Tasks.delete_task()
+      {:ok, _deleted} =
+        ctx.child.id
+        |> Tasks.get_task!()
+        |> Tasks.delete_task(Kanban.AccountsFixtures.user_fixture())
 
       assert %{"info" => "This goal was deleted."} =
                assert_redirect(view, ~p"/boards/#{ctx.board}", 1_000)
@@ -1115,7 +1121,10 @@ defmodule KanbanWeb.GoalLive.ShowTest do
       refute render(view) =~ "This goal has no children yet."
       trace_refreshes(view)
 
-      {:ok, _deleted} = ctx.child.id |> Tasks.get_task!() |> Tasks.delete_task()
+      {:ok, _deleted} =
+        ctx.child.id
+        |> Tasks.get_task!()
+        |> Tasks.delete_task(Kanban.AccountsFixtures.user_fixture())
 
       html = await_refresh(view)
       assert html =~ "This goal has no children yet."

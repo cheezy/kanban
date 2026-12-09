@@ -371,7 +371,7 @@ defmodule KanbanWeb.BoardLive.BulkSelectionTest do
       enter_selection(view)
       select(view, kept)
       select(view, gone)
-      {:ok, _} = Tasks.delete_task(gone)
+      {:ok, _} = Tasks.delete_task(gone, Kanban.AccountsFixtures.user_fixture())
 
       assert view |> element("#bulk-selected-count") |> render() =~ "1 selected"
       assert view |> element("#bulk-archive") |> render_click() =~ "Archived 1 task"

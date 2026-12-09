@@ -18036,3 +18036,9 @@ msgstr "已申请解除法律保全"
 msgctxt "audit action"
 msgid "Legal hold released"
 msgstr "已解除法律保全"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold deletion refused"
+msgstr "因法律保全拒绝删除"

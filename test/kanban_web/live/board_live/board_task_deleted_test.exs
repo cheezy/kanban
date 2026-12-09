@@ -35,7 +35,9 @@ defmodule KanbanWeb.BoardLive.BoardTaskDeletedTest do
   defp section(host, task), do: "#" <> AttachmentsComponent.dom_id(host, task.id)
 
   defp delete_elsewhere(task) do
-    {:ok, _deleted} = task.id |> Tasks.get_task!() |> Tasks.delete_task()
+    {:ok, _deleted} =
+      task.id |> Tasks.get_task!() |> Tasks.delete_task(Kanban.AccountsFixtures.user_fixture())
+
     :timer.sleep(100)
   end
 

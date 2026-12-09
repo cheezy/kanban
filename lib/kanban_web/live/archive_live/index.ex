@@ -437,7 +437,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
   end
 
   defp perform_delete(socket, task) do
-    case Tasks.delete_task(task) do
+    case Tasks.delete_task(task, socket.assigns.current_scope.user) do
       {:ok, _task} ->
         {:noreply,
          socket

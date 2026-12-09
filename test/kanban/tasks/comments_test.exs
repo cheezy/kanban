@@ -10,6 +10,7 @@ defmodule Kanban.Tasks.CommentsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
   import Kanban.WorkspacesFixtures
@@ -290,6 +291,32 @@ defmodule Kanban.Tasks.CommentsTest do
 
       attach_audit()
       Map.put(members, :comment, comment)
+    end
+
+    test "delete_comment/2 refuses on a held board and works on an unheld one",
+         %{user: owner, reader: reader, board: board, task: task, comment: comment} do
+      {:ok, other} = owner |> scope() |> Comments.create_comment(task, %{"content" => "kept"})
+      assert {:ok, _} = owner |> scope() |> Comments.delete_comment(other)
+
+      %{board: board} = held_board_fixture(board, owner)
+      Enum.each([owner, reader], &join_board_organization(board, &1))
+
+      assert {:error, :legal_hold} = reader |> scope() |> Comments.delete_comment(comment)
+      assert Repo.get(TaskComment, comment.id)
+
+      assert [event] = deletion_refusals()
+      assert event.actor_user_id == reader.id
+      assert event.metadata["entity_type"] == "comment"
+      assert event.metadata["entity_id"] == comment.id
+    end
+
+    test "a member who may not delete gets :unauthorized and no refusal event",
+         %{user: owner, modifier: modifier, board: board, comment: comment} do
+      %{board: board} = held_board_fixture(board, owner)
+      join_board_organization(board, modifier)
+
+      assert {:error, :unauthorized} = modifier |> scope() |> Comments.delete_comment(comment)
+      assert deletion_refusals() == []
     end
 
     test "lets the author delete without an audit event", %{reader: reader, comment: comment} do

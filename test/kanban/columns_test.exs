@@ -4,6 +4,7 @@ defmodule Kanban.ColumnsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
 
@@ -438,6 +439,39 @@ defmodule Kanban.ColumnsTest do
   end
 
   describe "delete_column/2" do
+    test "delete_column/2 refuses a column holding an archived task on a held board and deletes an empty one" do
+      user = user_fixture()
+      board = board_fixture(user)
+      holding = column_fixture(board)
+      empty = column_fixture(board)
+      task = task_fixture(holding)
+      Repo.query!("UPDATE tasks SET archived_at = now() WHERE id = $1", [task.id])
+      %{hold: hold} = held_board_fixture(board, user)
+
+      assert Columns.delete_column(holding, user) == {:error, :legal_hold}
+      assert Repo.get(Column, holding.id)
+      assert {:ok, %Column{}} = Columns.delete_column(empty, user)
+
+      assert [event] = deletion_refusals()
+      assert event.metadata["entity_type"] == "column"
+      assert event.metadata["hold_ids"] == [hold.id]
+    end
+
+    test ":legal_hold comes before :has_dependents" do
+      user = user_fixture()
+      board = board_fixture(user)
+      column = column_fixture(board)
+      other = column_fixture(board)
+      {:ok, target} = Kanban.Tasks.create_task(column, %{"title" => "T", "identifier" => "W9102"})
+
+      {:ok, _} =
+        Kanban.Tasks.create_task(other, %{"title" => "D", "dependencies" => [target.identifier]})
+
+      assert Columns.delete_column(column, user) == {:error, :has_dependents}
+      held_board_fixture(board, user)
+      assert Columns.delete_column(column, user) == {:error, :legal_hold}
+    end
+
     test "deletes the column" do
       user = user_fixture()
       board = board_fixture(user)
@@ -624,7 +658,7 @@ defmodule Kanban.ColumnsTest do
       assert Columns.count_column_dependents(ctx.column) == 0
     end
 
-    test "counts a completed dependent, as delete_task/1 does", ctx do
+    test "counts a completed dependent, as delete_task/2 does", ctx do
       {:ok, _} =
         ctx.other
         |> dependent_on!([ctx.target])
@@ -634,7 +668,9 @@ defmodule Kanban.ColumnsTest do
         })
 
       assert Columns.count_column_dependents(ctx.column) == 1
-      assert Tasks.delete_task(ctx.target) == {:error, :has_dependents}
+
+      assert Tasks.delete_task(ctx.target, Kanban.AccountsFixtures.user_fixture()) ==
+               {:error, :has_dependents}
     end
 
     test "counts a dependent of an archived task in the column", ctx do

@@ -18033,3 +18033,9 @@ msgstr "リーガルホールドの解除を申請"
 msgctxt "audit action"
 msgid "Legal hold released"
 msgstr "リーガルホールドを解除"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold deletion refused"
+msgstr "リーガルホールドにより削除を拒否"

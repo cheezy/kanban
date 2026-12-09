@@ -1,0 +1,94 @@
+defmodule Kanban.Tasks.Deletion do
+  @moduledoc """
+  Deleting one task from a board (`Kanban.Tasks.delete_task/2`).
+
+  The task and, when it was a goal's last child, the goal are deleted in one
+  transaction run by `Kanban.LegalHolds.Enforcement`, so a legal hold that
+  refuses either one keeps both (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md`
+  §6.3, §7.2). Reordering, broadcasts and telemetry run only after the
+  deletes commit.
+  """
+
+  import Ecto.Query, only: [where: 3, select: 3]
+
+  alias Kanban.Accounts.User
+  alias Kanban.Columns.Column
+  alias Kanban.LegalHolds.Enforcement
+  alias Kanban.Repo
+  alias Kanban.Tasks.Broadcaster
+  alias Kanban.Tasks.Dependencies
+  alias Kanban.Tasks.Positioning
+  alias Kanban.Tasks.Task
+  alias Kanban.Tasks.TaskTelemetry
+
+  @doc """
+  Deletes `task` for `user` and reorders the remaining tasks; deletes its goal
+  too when it was the goal's last child and no other task depends on the goal.
+
+  Returns `{:error, :legal_hold}` when the task's board is under an active
+  legal hold (checked before anything else, and recorded naming `user`),
+  and `{:error, :has_dependents}` when other tasks depend on it.
+  """
+  @spec delete_task(Task.t(), User.t()) ::
+          {:ok, Task.t()} | {:error, :legal_hold | :has_dependents | Ecto.Changeset.t()}
+  def delete_task(%Task{} = task, %User{id: user_id}) do
+    ctx = %{user_id: user_id, entity_type: :task, entity_id: task.id, board_id: board_id(task)}
+
+    case Enforcement.guard(ctx, fn -> delete_with_goal(task) end) do
+      {:ok, {deleted, goal}} ->
+        after_delete(deleted, goal)
+        {:ok, deleted}
+
+      error ->
+        error
+    end
+  end
+
+  defp delete_with_goal(task) do
+    if Dependencies.get_dependent_tasks(task) != [] do
+      {:error, :has_dependents}
+    else
+      with {:ok, deleted} <- Repo.delete(task),
+           {:ok, goal} <- delete_goal_if_no_children(task.parent_id) do
+        {:ok, {deleted, goal}}
+      end
+    end
+  end
+
+  defp delete_goal_if_no_children(nil), do: {:ok, nil}
+
+  defp delete_goal_if_no_children(goal_id) do
+    remaining = Task |> where([t], t.parent_id == ^goal_id) |> Repo.aggregate(:count)
+
+    case remaining == 0 && Repo.get(Task, goal_id) do
+      %Task{} = goal -> delete_goal_unless_depended_on(goal)
+      _none -> {:ok, nil}
+    end
+  end
+
+  # A goal other tasks depend on is kept, as deleting it directly would be
+  # refused with :has_dependents; its dependents would otherwise be left
+  # blocked on an identifier that no longer exists.
+  defp delete_goal_unless_depended_on(goal) do
+    case Dependencies.get_dependent_tasks(goal) do
+      [] -> Repo.delete(goal)
+      _dependents -> {:ok, nil}
+    end
+  end
+
+  defp after_delete(deleted, goal) do
+    Positioning.reorder_after_deletion(deleted)
+    Broadcaster.broadcast_task_change(deleted, :task_deleted)
+    TaskTelemetry.deleted(deleted)
+
+    if goal do
+      Positioning.reorder_after_deletion(goal)
+      Broadcaster.broadcast_task_change(goal, :task_deleted)
+    end
+  end
+
+  # Read from the task's current column, as the guard trigger does.
+  defp board_id(%Task{column_id: column_id}) do
+    Column |> where([c], c.id == ^column_id) |> select([c], c.board_id) |> Repo.one()
+  end
+end

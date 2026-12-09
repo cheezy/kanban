@@ -2,7 +2,9 @@ defmodule Kanban.Tasks.LifecycleTest do
   @moduledoc """
   Tests for `Kanban.Tasks.Lifecycle`: `update_changed_files/2` (D36 nil
   rejection), the `update_task/3` task_assigned notifications (W2203), and the
-  refusal of dependencies that name no task on the board.
+  refusal of dependencies that name no task on the board, and
+  `Kanban.Tasks.delete_task/2` (`Kanban.Tasks.Deletion`, W2877) on held and
+  unheld boards.
   The archive tests moved to `Kanban.Tasks.ArchivingTest` in W2350.
   """
   use Kanban.DataCase
@@ -11,6 +13,7 @@ defmodule Kanban.Tasks.LifecycleTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
 
@@ -382,6 +385,97 @@ defmodule Kanban.Tasks.LifecycleTest do
       assert waited >= 300
       assert Repo.get!(Task, old_goal.id).column_id == created_in.id
       assert Repo.get!(Task, new_goal.id).column_id == created_in.id
+    end
+  end
+
+  describe "delete_task/2" do
+    test "delete_task/2 refuses a task on a held board with {:error, :legal_hold} and records the refusal naming the actor",
+         %{user: user, board: board, column: column} do
+      task = task_fixture(column)
+      actor = user_fixture()
+      %{hold: hold} = held_board_fixture(board, user)
+
+      assert Tasks.delete_task(task, actor) == {:error, :legal_hold}
+      assert Repo.get(Task, task.id)
+
+      assert [event] = deletion_refusals()
+      assert event.actor_user_id == actor.id
+      assert event.metadata["entity_type"] == "task"
+      assert event.metadata["entity_id"] == task.id
+      assert event.metadata["hold_ids"] == [hold.id]
+    end
+
+    test "delete_task/2 keeps both a goal and its last child when the child is refused",
+         %{user: user, board: board, column: column} do
+      {:ok, goal} = Tasks.create_task(column, %{"title" => "Goal", "type" => "goal"})
+      {:ok, child} = Tasks.create_task(column, %{"title" => "Child", "parent_id" => goal.id})
+      held_board_fixture(board, user)
+
+      assert Tasks.delete_task(child, user) == {:error, :legal_hold}
+      assert Repo.get(Task, child.id)
+      assert Repo.get(Task, goal.id)
+    end
+
+    test "delete_task/2 keeps the child when the database refuses its goal's delete",
+         %{user: user, column: column} do
+      {:ok, goal} = Tasks.create_task(column, %{"title" => "Goal", "type" => "goal"})
+      {:ok, child} = Tasks.create_task(column, %{"title" => "Child", "parent_id" => goal.id})
+
+      # The goal sits on a second board, which alone is held, so the context
+      # check passes and only the goal's delete is refused by the trigger.
+      other_column = user |> board_fixture() |> column_fixture()
+      {1, _} = Task |> where(id: ^goal.id) |> Repo.update_all(set: [column_id: other_column.id])
+      held_board_fixture(Repo.get!(Kanban.Boards.Board, other_column.board_id), user)
+
+      assert Tasks.delete_task(child, user) == {:error, :legal_hold}
+      assert Repo.get(Task, child.id)
+      assert Repo.get(Task, goal.id)
+    end
+
+    test "delete_task/2 deletes the last child and its goal in one transaction on an unheld board",
+         %{user: user, column: column} do
+      {:ok, goal} = Tasks.create_task(column, %{"title" => "Goal", "type" => "goal"})
+      {:ok, child} = Tasks.create_task(column, %{"title" => "Child", "parent_id" => goal.id})
+
+      assert {:ok, %Task{id: id}} = Tasks.delete_task(child, user)
+      assert id == child.id
+      refute Repo.get(Task, child.id)
+      refute Repo.get(Task, goal.id)
+      assert deletion_refusals() == []
+    end
+
+    test "delete_task/2 keeps a goal that other tasks depend on when its last child is deleted",
+         %{user: user, column: column} do
+      {:ok, goal} = Tasks.create_task(column, %{"title" => "Goal", "type" => "goal"})
+      {:ok, child} = Tasks.create_task(column, %{"title" => "Child", "parent_id" => goal.id})
+
+      {:ok, _dependent} =
+        Tasks.create_task(column, %{"title" => "Dependent", "dependencies" => [goal.identifier]})
+
+      assert {:ok, %Task{}} = Tasks.delete_task(child, user)
+      refute Repo.get(Task, child.id)
+      assert Repo.get(Task, goal.id)
+    end
+
+    test ":legal_hold comes before :has_dependents on a held board",
+         %{user: user, board: board, column: column} do
+      {:ok, target} = Tasks.create_task(column, %{"title" => "Target", "identifier" => "W9101"})
+
+      {:ok, _dependent} =
+        Tasks.create_task(column, %{"title" => "Dependent", "dependencies" => [target.identifier]})
+
+      assert Tasks.delete_task(target, user) == {:error, :has_dependents}
+      held_board_fixture(board, user)
+      assert Tasks.delete_task(target, user) == {:error, :legal_hold}
+    end
+
+    test "an org-admin deleting through a stale page after the hold was placed gets :legal_hold and one event",
+         %{user: user, board: board, column: column} do
+      stale = column |> task_fixture() |> then(&Tasks.get_task!(&1.id))
+      held_board_fixture(board, user)
+
+      assert Tasks.delete_task(stale, user) == {:error, :legal_hold}
+      assert length(deletion_refusals()) == 1
     end
   end
 end

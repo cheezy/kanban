@@ -55,14 +55,19 @@ Mox.defmock(Kanban.Push.FCMMock, for: Kanban.Push.Adapter)
 # :push_settings_race (Kanban.Notifications.PushSettingsRaceTest) commit their
 # rows on real connections, so they are excluded on the same terms too, as
 # are the tests tagged :device_token_race (Kanban.Devices.TokenRaceTest),
-# which refuse any database whose name does not end in _race.
+# which refuse any database whose name does not end in _race. The tests
+# tagged :legal_hold_race (Kanban.LegalHolds.EnforcementOuterTransactionTest)
+# commit legal hold refusal events the append-only trigger never lets them
+# delete, so they are excluded on the same terms and refuse any database
+# whose name does not end in _race.
 ExUnit.start(
   capture_log: true,
   exclude: [
     :audit_stream_race,
     :review_race,
     :push_settings_race,
-    :device_token_race | Kanban.OpenSSL3.exclusions()
+    :device_token_race,
+    :legal_hold_race | Kanban.OpenSSL3.exclusions()
   ]
 )
 

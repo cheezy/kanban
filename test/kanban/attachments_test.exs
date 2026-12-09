@@ -6,6 +6,7 @@ defmodule Kanban.AttachmentsTest do
   import Kanban.AccountsFixtures
   import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
@@ -865,6 +866,37 @@ defmodule Kanban.AttachmentsTest do
   end
 
   describe "delete_attachment/2" do
+    test "delete_attachment/2 refuses a task or comment attachment on a held board and works on an unheld one",
+         ctx do
+      unheld = attachment_fixture(ctx.task, %{uploaded_by: ctx.owner})
+      assert {:ok, _} = ctx.owner |> scope() |> Attachments.delete_attachment(unheld)
+
+      comment = comment_by(ctx.owner, ctx.task)
+      on_task = attachment_fixture(ctx.task, %{uploaded_by: ctx.owner})
+      on_comment = attachment_fixture(ctx.task, %{uploaded_by: ctx.owner, comment: comment})
+
+      hold =
+        legal_hold_fixture(ctx.organization, ctx.owner,
+          scope_type: :board,
+          scope_id: ctx.board.id
+        )
+
+      for attachment <- [on_task, on_comment] do
+        assert {:error, :legal_hold} =
+                 ctx.owner |> scope() |> Attachments.delete_attachment(attachment)
+
+        assert Repo.get(TaskAttachment, attachment.id)
+        refute tombstone(attachment.storage_key)
+      end
+
+      assert Repo.get(Kanban.Tasks.TaskComment, comment.id)
+
+      assert [first, second] = deletion_refusals()
+      assert Enum.map([first, second], & &1.metadata["entity_id"]) == [on_task.id, on_comment.id]
+      assert first.metadata["entity_type"] == "attachment"
+      assert first.metadata["hold_ids"] == [hold.id]
+    end
+
     test "delete_attachment lets the uploader delete and queues the blob for deletion", ctx do
       attach_telemetry([@deleted, @owner_delete])
 

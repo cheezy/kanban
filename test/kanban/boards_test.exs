@@ -4,6 +4,7 @@ defmodule Kanban.BoardsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures, only: [held_board_fixture: 2]
   import Kanban.TasksFixtures
   import Kanban.OrganizationsFixtures, only: [organization_fixture: 0]
   import Kanban.TelemetryHelpers
@@ -434,7 +435,23 @@ defmodule Kanban.BoardsTest do
     end
   end
 
-  describe "delete_board/1" do
+  describe "delete_board/2" do
+    test "delete_board/2 refuses a held board, and a non-owner still gets :unauthorized first" do
+      owner = user_fixture()
+      stranger = user_fixture()
+      %{board: board, hold: hold} = owner |> board_fixture() |> held_board_fixture(owner)
+
+      assert Boards.delete_board(board, stranger) == {:error, :unauthorized}
+      assert Kanban.LegalHoldsFixtures.deletion_refusals() == []
+
+      assert Boards.delete_board(board, owner) == {:error, :legal_hold}
+      assert Repo.get(Board, board.id)
+
+      assert [event] = Kanban.LegalHoldsFixtures.deletion_refusals()
+      assert event.metadata["entity_type"] == "board"
+      assert event.metadata["hold_ids"] == [hold.id]
+    end
+
     test "deletes the board" do
       user = user_fixture()
       board = board_fixture(user)

@@ -416,6 +416,30 @@ defmodule Kanban.AuditLogTest do
     end
   end
 
+  describe "record_event/2" do
+    test "returns :ok and stores the row when the insert succeeds" do
+      assert :ok = AuditLog.record_event(:sudo_mode_entered, user_id: 42)
+      assert [%AuditEvent{action: "sudo_mode_entered"}] = Repo.all(AuditEvent)
+    end
+
+    test "returns :error and logs the failure, never the values, when the insert fails" do
+      Repo.transact(fn ->
+        assert {:error, _} = Repo.query("SELECT 1 / 0")
+
+        log =
+          capture_log([level: :error], fn ->
+            assert :error = AuditLog.record_event(:login_failed, email: "leak-check@example.com")
+          end)
+
+        assert log =~ "security_audit_persist_failed action=login_failed"
+        refute log =~ "leak-check@example.com"
+        {:error, :done}
+      end)
+
+      assert Repo.all(AuditEvent) == []
+    end
+  end
+
   describe "append-only trigger" do
     setup do
       # These tests describe the hardened trigger. A test database the

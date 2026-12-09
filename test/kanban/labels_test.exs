@@ -5,7 +5,9 @@ defmodule Kanban.LabelsTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.LabelsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.TasksFixtures
+  import Kanban.WorkspacesFixtures, only: [join_board_organization: 2]
 
   alias Kanban.Accounts.Scope
   alias Kanban.Boards
@@ -331,6 +333,33 @@ defmodule Kanban.LabelsTest do
   end
 
   describe "delete_label/2" do
+    test "delete_label/2 refuses a label a task carries on a held board and deletes an unused one",
+         ctx do
+      carried = label_fixture(ctx.board)
+      unused = label_fixture(ctx.board)
+      task = task_fixture(ctx.column)
+
+      Repo.query!(
+        "INSERT INTO task_labels (task_id, label_id, inserted_at, updated_at) VALUES ($1, $2, now(), now())",
+        [task.id, carried.id]
+      )
+
+      # An archived task still carries its label.
+      Repo.query!("UPDATE tasks SET archived_at = now() WHERE id = $1", [task.id])
+
+      %{board: board} = held_board_fixture(ctx.board, ctx.owner)
+      join_board_organization(board, ctx.owner)
+
+      assert {:error, :legal_hold} = Labels.delete_label(ctx.owner_scope, carried)
+      assert Repo.get(Label, carried.id)
+      assert {:ok, %Label{}} = Labels.delete_label(ctx.owner_scope, unused)
+      refute Repo.get(Label, unused.id)
+
+      assert [event] = deletion_refusals()
+      assert event.metadata["entity_type"] == "label"
+      assert event.metadata["entity_id"] == carried.id
+    end
+
     test "deletes a label for the owner and a modify member", ctx do
       first = label_fixture(ctx.board)
       second = label_fixture(ctx.board)
@@ -503,7 +532,7 @@ defmodule Kanban.LabelsTest do
     end
 
     test "a task deleted since it was loaded returns :not_found instead of raising", ctx do
-      {:ok, _} = Kanban.Tasks.delete_task(ctx.task)
+      {:ok, _} = Kanban.Tasks.delete_task(ctx.task, Kanban.AccountsFixtures.user_fixture())
 
       assert {:error, :not_found} = Labels.set_task_labels(ctx.owner_scope, ctx.task, [ctx.a.id])
     end

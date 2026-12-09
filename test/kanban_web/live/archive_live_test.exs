@@ -238,7 +238,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
       assert html =~ "Task 2"
 
       # Delete task 1
-      {:ok, _} = Tasks.delete_task(archived_task1)
+      {:ok, _} = Tasks.delete_task(archived_task1, Kanban.AccountsFixtures.user_fixture())
 
       html = render(index_live)
       refute html =~ "Task 1"
@@ -1248,7 +1248,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
       assert html =~ "Sticks around"
       assert html =~ "Will disappear"
 
-      {:ok, _} = Tasks.delete_task(gone)
+      {:ok, _} = Tasks.delete_task(gone, Kanban.AccountsFixtures.user_fixture())
 
       html = render(index_live)
       assert html =~ "Sticks around"
@@ -1653,7 +1653,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
       {:ok, _} = Tasks.unarchive_task(first)
       refute has_element?(view, archive_row_selector(first))
 
-      {:ok, _} = Tasks.delete_task(second)
+      {:ok, _} = Tasks.delete_task(second, Kanban.AccountsFixtures.user_fixture())
       refute has_element?(view, archive_row_selector(second))
       assert render(view) =~ "Archived later"
     end

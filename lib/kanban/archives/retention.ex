@@ -14,12 +14,12 @@ defmodule Kanban.Archives.Retention do
       kept child loses its goal;
     * a task that an unarchived task on the same board still lists in its
       `dependencies`, mirroring the `:has_dependents` refusal of
-      `Kanban.Tasks.Lifecycle.delete_task/1`.
+      `Kanban.Tasks.delete_task/2`.
 
   Rows are removed `batch_size` at a time with one `DELETE` per batch, so a
   large backlog never holds one long lock; the loop stops when a batch removes
   fewer rows than the batch size. It deliberately does not call
-  `Kanban.Tasks.Lifecycle.delete_task/1`, which reorders live tasks,
+  `Kanban.Tasks.delete_task/2`, which reorders live tasks,
   broadcasts, emits per-task telemetry and deletes a goal whose last child
   goes: none of that applies to rows already off the board. The database
   removes each task's history, comments, notifications, claim-expiry reports

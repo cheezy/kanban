@@ -162,7 +162,7 @@ defmodule Kanban.Tasks.MoveToBacklogTest do
     assert Tasks.move_to_backlog(ctx.scope, ctx.board, archived) == {:error, :not_found}
 
     deleted = task_fixture(ctx.cols["Ready"])
-    {:ok, _} = Tasks.delete_task(deleted)
+    {:ok, _} = Tasks.delete_task(deleted, Kanban.AccountsFixtures.user_fixture())
     assert Tasks.move_to_backlog(ctx.scope, ctx.board, deleted) == {:error, :not_found}
 
     other_board = ai_optimized_board_fixture(ctx.user)

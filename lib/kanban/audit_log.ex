@@ -116,6 +116,17 @@ defmodule Kanban.AuditLog do
   """
   @spec event(atom(), keyword()) :: :ok
   def event(action, metadata \\ []) when is_atom(action) and is_list(metadata) do
+    _ = record_event(action, metadata)
+    :ok
+  end
+
+  @doc """
+  Like `event/2`, but says whether the row was stored: `:error` when the
+  insert failed (the failure is logged by its type, as for `event/2`). For a
+  caller that must leave its own trace when the record is lost.
+  """
+  @spec record_event(atom(), keyword()) :: :ok | :error
+  def record_event(action, metadata) when is_atom(action) and is_list(metadata) do
     clean = sanitize(metadata)
 
     # Held back while Kanban.Telemetry.AfterCommit.after_commit/1 runs, so an
@@ -127,8 +138,6 @@ defmodule Kanban.AuditLog do
     end)
 
     persist(action, clean)
-
-    :ok
   end
 
   # strict: false because event/2 must never crash its caller: an action or
@@ -407,6 +416,7 @@ defmodule Kanban.AuditLog do
   # (which prints only a few metadata keys) will show them.
   defp log_persist_failure(action, reason) do
     Logger.error("security_audit_persist_failed action=#{action} reason=#{inspect(reason)}")
+    :error
   end
 
   # A positive integer that fits a bigint column, else nil. Used for the actor

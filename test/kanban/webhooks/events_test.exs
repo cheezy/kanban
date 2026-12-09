@@ -270,7 +270,7 @@ defmodule Kanban.Webhooks.EventsTest do
       task = task_fixture(ctx.cols["Backlog"], %{title: "Gone soon"})
       Repo.delete_all(Oban.Job)
 
-      {:ok, _} = Tasks.delete_task(task)
+      {:ok, _} = Tasks.delete_task(task, Kanban.AccountsFixtures.user_fixture())
 
       assert [job] = all_enqueued(worker: DeliveryWorker)
       assert job.args["event"] == "task.deleted"
@@ -371,7 +371,7 @@ defmodule Kanban.Webhooks.EventsTest do
 
       Repo.delete_all(Oban.Job)
 
-      {:ok, _} = Tasks.delete_task(first)
+      {:ok, _} = Tasks.delete_task(first, Kanban.AccountsFixtures.user_fixture())
 
       assert queued() == [{ctx.all.id, "task.deleted"}]
       assert Repo.get!(Kanban.Tasks.Task, second.id).position == second.position - 1

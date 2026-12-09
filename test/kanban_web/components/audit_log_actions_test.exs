@@ -62,12 +62,13 @@ defmodule KanbanWeb.AuditLogActionsTest do
       end
     end
 
-    test "the four legal hold actions have translated labels" do
+    test "the five legal hold actions have translated labels" do
       labels = %{
         "legal_hold_placed" => "Legal hold placed",
         "legal_hold_release_requested" => "Legal hold release requested",
         "legal_hold_release_cancelled" => "Legal hold release cancelled",
-        "legal_hold_released" => "Legal hold released"
+        "legal_hold_released" => "Legal hold released",
+        "legal_hold_deletion_refused" => "Legal hold deletion refused"
       }
 
       for {action, label} <- labels do

@@ -18049,3 +18049,9 @@ msgstr ""
 msgctxt "audit action"
 msgid "Legal hold released"
 msgstr ""
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Legal hold deletion refused"
+msgstr ""

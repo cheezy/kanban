@@ -51,6 +51,7 @@ defmodule Kanban.Attachments do
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Attachments.Usage
   alias Kanban.AuditLog
+  alias Kanban.LegalHolds.Enforcement
   alias Kanban.Plans
   alias Kanban.Repo
   alias Kanban.Tasks.Task
@@ -245,17 +246,33 @@ defmodule Kanban.Attachments do
 
   Only the row is deleted here: the database trigger queues the blob for the
   cleanup worker.
+
+  Returns `{:error, :legal_hold}`, recording the refusal, when the board is
+  under an active legal hold (checked after the delete right). Nothing is
+  queued then, so the file stays.
   """
   @spec delete_attachment(term(), TaskAttachment.t()) ::
-          {:ok, TaskAttachment.t()} | {:error, error()}
+          {:ok, TaskAttachment.t()} | {:error, error() | :legal_hold}
   def delete_attachment(scope, %TaskAttachment{id: id}) when is_integer(id) do
     with {:ok, current, board_id, viewer} <- authorize_delete(scope, id),
-         {:ok, deleted} <- current |> Repo.delete(stale_error_field: :id) |> map_stale() do
+         {:ok, deleted} <- guarded_delete(viewer, current, board_id) do
       after_delete(viewer, deleted, board_id)
     end
   end
 
   def delete_attachment(_scope, _attachment), do: {:error, :not_found}
+
+  defp guarded_delete(viewer, current, board_id) do
+    Enforcement.guard(
+      %{
+        user_id: viewer.user_id,
+        entity_type: :attachment,
+        entity_id: current.id,
+        board_id: board_id
+      },
+      fn -> current |> Repo.delete(stale_error_field: :id) |> map_stale() end
+    )
+  end
 
   # ── Checks ─────────────────────────────────────────────────────────
 

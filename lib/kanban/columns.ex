@@ -15,6 +15,7 @@ defmodule Kanban.Columns do
   alias Kanban.Boards.Board
   alias Kanban.Columns.Column
   alias Kanban.Columns.ColumnTelemetry
+  alias Kanban.LegalHolds.Enforcement
   alias Kanban.Repo
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.Dependencies
@@ -329,17 +330,20 @@ defmodule Kanban.Columns do
   @doc """
   Deletes a column and reorders the remaining columns.
 
-  Refuses with `{:error, :has_dependents}`, deleting nothing, while an
+  Refuses with `{:error, :legal_hold}` (recorded) when the column holds a
+  task, archived or not, on a board under an active legal hold; that check
+  comes first. Refuses with `{:error, :has_dependents}`, deleting nothing, while an
   unarchived task in another column of the board depends on a task in the
-  column (`count_column_dependents/1`), as `Kanban.Tasks.delete_task/1`
+  column (`count_column_dependents/1`), as `Kanban.Tasks.delete_task/2`
   refuses a single task.
 
-  The check and the delete share one transaction. It first takes the lock of
+  The check and the delete share one transaction, run by
+  `Kanban.LegalHolds.Enforcement`. It first takes the lock of
   every column of the board (`Kanban.Tasks.ColumnLocks`), so no task is
   created on, restored to or moved around the board in between, then the
   column's task rows. An edit that adds a dependency to a task in another
   column takes none of these locks, so one that commits in the instant
-  between the check and the delete is not seen; `delete_task/1` has the same
+  between the check and the delete is not seen; `delete_task/2` has the same
   gap.
 
   `user` is the acting user, recorded as `actor_user_id` on the
@@ -359,10 +363,7 @@ defmodule Kanban.Columns do
 
   """
   def delete_column(%Column{} = column, user) do
-    result = Repo.transact(fn -> delete_unless_depended_on(column) end)
-
-    # Reorder remaining columns after deletion
-    case result do
+    case guarded_delete(column, user) do
       {:ok, deleted_column} ->
         reorder_after_deletion(deleted_column)
 
@@ -457,6 +458,26 @@ defmodule Kanban.Columns do
       _count -> {:error, :has_dependents}
     end
   end
+
+  # The guard trigger refuses a column holding a task even when the check
+  # here found none, so both paths run through Enforcement.
+  defp guarded_delete(%Column{} = column, user) do
+    ctx = %{
+      user_id: user && user.id,
+      entity_type: :column,
+      entity_id: column.id,
+      board_id: column.board_id
+    }
+
+    delete = fn -> delete_unless_depended_on(column) end
+
+    if column_has_tasks?(column),
+      do: Enforcement.guard(ctx, delete),
+      else: Enforcement.run(ctx, delete)
+  end
+
+  defp column_has_tasks?(%Column{id: id}),
+    do: Task |> where([t], t.column_id == ^id) |> Repo.exists?()
 
   defp lock_column_tasks(%Column{id: column_id}) do
     from(t in Task,
