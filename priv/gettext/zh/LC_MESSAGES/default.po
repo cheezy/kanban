@@ -18629,3 +18629,8 @@ msgstr "组织可以在法律事务需要的期间内保留其数据，包括其
 #, elixir-autogen, elixir-format
 msgid "December 9, 2026"
 msgstr "2026年12月9日"
+
+#: lib/kanban_web/controllers/page_html/pricing.html.heex
+#, elixir-autogen, elixir-format
+msgid "Retention and legal hold"
+msgstr "数据保留与法律保全"

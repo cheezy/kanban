@@ -904,7 +904,7 @@ defmodule KanbanWeb.PageControllerTest do
       refute organization =~ "#stride-support"
     end
 
-    test "the Organization plan lists the eleven paid features and a contact call to action",
+    test "the Organization plan lists the twelve paid features and a contact call to action",
          %{conn: conn} do
       document = conn |> get(~p"/pricing") |> html_response(200) |> LazyHTML.from_document()
       organization = LazyHTML.query(document, "#plan-organization")
@@ -921,7 +921,8 @@ defmodule KanbanWeb.PageControllerTest do
             "MCP access",
             "Attachments",
             "Audit log streaming",
-            "Signed audit exports"
+            "Signed audit exports",
+            "Retention and legal hold"
           ] do
         assert text =~ feature
       end
@@ -984,6 +985,32 @@ defmodule KanbanWeb.PageControllerTest do
         assert unquote(exports) in items
         refute "Audit log streaming" in items
         refute "Signed audit exports" in items
+      end
+    end
+
+    # Retention and legal hold is a new msgid, so each locale must render its
+    # own translation as an item of its own, not fall back to English.
+    for {locale, expected} <- %{
+          "de" => "Aufbewahrungsfristen und rechtliche Aufbewahrung",
+          "es" => "Conservación y retención legal",
+          "fr" => "Durée de conservation et conservation légale",
+          "ja" => "保持期間とリーガルホールド",
+          "pt" => "Prazo de retenção e retenção legal",
+          "zh" => "数据保留与法律保全"
+        } do
+      test "the pricing page renders Retention and legal hold translated in every locale: #{locale}",
+           %{conn: conn} do
+        items =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => unquote(locale)})
+          |> get(~p"/pricing")
+          |> html_response(200)
+          |> LazyHTML.from_document()
+          |> LazyHTML.query("#plan-organization li")
+          |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+
+        assert unquote(expected) in items
+        refute "Retention and legal hold" in items
       end
     end
 
@@ -1993,13 +2020,24 @@ defmodule KanbanWeb.PageControllerTest do
       |> Enum.map(&(&1 |> LazyHTML.text() |> String.split() |> Enum.join(" ")))
 
     for lead <- [
-          "Programs: group targets that have to land together.",
-          "Google Ads sign-up conversions, with consent.",
-          "Updates to the demo page.",
-          "At risk is measured on one calendar."
+          "Archived task retention.",
+          "Legal holds.",
+          "Exporting held data.",
+          "A record when a custodian deletes their account."
         ] do
       assert lead in leads
     end
+
+    # A held-data export is signed only on an instance with a signing key, so
+    # the entry must say so rather than promise a signed archive.
+    export =
+      newest
+      |> LazyHTML.query("li")
+      |> Enum.map(&(&1 |> LazyHTML.text() |> String.split() |> Enum.join(" ")))
+      |> Enum.find(&String.starts_with?(&1, "Exporting held data."))
+
+    assert export =~ "When the Stride instance has an audit signing key"
+    assert export =~ "with no signing key the archive is unsigned"
   end
 
   test "the theme bootstrap resolves system preference and never strips data-theme", %{conn: conn} do

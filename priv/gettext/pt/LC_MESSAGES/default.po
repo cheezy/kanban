@@ -18711,3 +18711,8 @@ msgstr "Uma organização pode manter seus dados, incluindo seus eventos de audi
 #, elixir-autogen, elixir-format
 msgid "December 9, 2026"
 msgstr "9 de dezembro de 2026"
+
+#: lib/kanban_web/controllers/page_html/pricing.html.heex
+#, elixir-autogen, elixir-format
+msgid "Retention and legal hold"
+msgstr "Prazo de retenção e retenção legal"

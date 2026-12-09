@@ -18649,3 +18649,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "December 9, 2026"
 msgstr ""
+
+#: lib/kanban_web/controllers/page_html/pricing.html.heex
+#, elixir-autogen, elixir-format
+msgid "Retention and legal hold"
+msgstr ""

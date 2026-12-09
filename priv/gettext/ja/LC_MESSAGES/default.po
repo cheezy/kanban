@@ -18626,3 +18626,8 @@ msgstr "組織は、監査イベントや誰が何を書いたかの記録を含
 #, elixir-autogen, elixir-format
 msgid "December 9, 2026"
 msgstr "2026年12月9日"
+
+#: lib/kanban_web/controllers/page_html/pricing.html.heex
+#, elixir-autogen, elixir-format
+msgid "Retention and legal hold"
+msgstr "保持期間とリーガルホールド"

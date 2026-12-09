@@ -16,15 +16,15 @@ This roadmap describes what we are considering for Stride next. What has already
 
   An Organization's org-admins can send its audit log, as it happens, to Splunk, Datadog or any HTTPS endpoint, so a security tool or SIEM receives the Organization's audit events within about a minute. Deliveries to an HTTPS endpoint are signed, and the org-admins are emailed when a destination is added, changed, paused, deleted, starts failing or recovers. When the Stride instance has a signing key, the audit log can also be exported as a signed zip that an auditor can check without trusting whoever handed it over.
 
+- **Retention and legal hold**
+
+  An Organization's org-admins can set how long its archived tasks are kept, from 30 to 3650 days or forever. A shorter period waits 7 days before it applies, and the org-admins are emailed about it. A legal hold on the whole Organization, one workspace or one board keeps the data on the boards it covers from being deleted, by a person or by retention, and keeps the earlier version of what is edited there, while everything else works as before. Releasing a hold waits 7 days, during which any org-admin can cancel the release, and a hold's data can be exported as a zip, signed when the Stride instance has a signing key. The [guide](docs/retention-and-legal-hold.md) covers both, and what a hold cannot do.
+
 ## 🚧 In progress
 
 - **Native mobile apps**
 
   iPhone, iPad and Android apps for the human side of the loop: hear when work is waiting on you, review with the verdicts first, approve with Face ID or a fingerprint, and keep Ready full. The server side the apps call is in place, and the iPhone and iPad app is built and being tested before its first TestFlight beta; Android comes next. The [user guide](docs/mobile-apps.md) describes the iPhone and iPad app.
-
-- **Retention and legal hold**
-
-  Set how long archived tasks are kept, and hold them when a legal matter requires it.
 
 - **Import from Jira**
 

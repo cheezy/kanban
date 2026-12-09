@@ -3,6 +3,153 @@
           class="m-0 text-[16px] font-semibold font-mono tracking-tight"
           style="color: var(--ink);"
         >
+          [Unreleased]
+        </h2>
+
+        <div class="mb-8">
+          <h3
+            class="m-0 mt-3 mb-2 text-[14px] font-semibold tracking-tight"
+            style="color: var(--ink);"
+          >
+            Added
+          </h3>
+
+          <div class="mb-6">
+            <h4 class="m-0 mt-2 mb-1 text-[13px] font-semibold" style="color: var(--ink);">
+              Retention and legal hold
+            </h4>
+
+            <ul
+              class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
+              style="color: var(--ink-2);"
+            >
+              <li>
+                <strong>Archived task retention.</strong> The new
+                <strong>Archived task retention</strong> card on the
+                Organization security policy page (<code>/org/security</code>)
+                sets how long the Organization's archived tasks are kept:
+                follow the site setting, forever, or a number of days from 30
+                to 3650. It has its own <strong>Save archived task
+                retention</strong> button. The nightly retention job, at 03:47
+                UTC, deletes the archived tasks archived longer ago than the
+                period, with their attachment files, and they can't be
+                recovered. An Organization that has never saved the card
+                follows the site setting,
+                <code>archived_task_retention_days</code>, which keeps
+                everything unless the instance sets it.
+              </li>
+              <li>
+                <strong>A shorter period waits 7 days.</strong> A period that
+                keeps as much as the current one, or more, applies as soon as
+                it is saved. A shorter one asks <strong>Schedule a shorter
+                period?</strong> with an estimate of how many archived tasks
+                it would delete, then waits 7 days, and until then any
+                org-admin can <strong>Cancel change</strong>. Every enabled
+                org-admin is emailed when a shorter period is scheduled,
+                replaced or cancelled and when it takes effect, and the
+                took-effect email estimates how many archived tasks that
+                night's run deletes. They are security emails, so notification
+                settings do not turn them off. A board moved into the
+                Organization in the last 7 days keeps the longer of the site
+                setting and the Organization's period, so moving a board in is
+                not a way around the wait.
+              </li>
+              <li>
+                <strong>Legal holds.</strong> An org-admin places a hold from
+                <strong>Legal holds</strong> on the Organization console
+                (<code>/org/legal-holds</code>), on the whole Organization,
+                one workspace or one board, with a matter name and a reason.
+                The reason is stored encrypted and shown only to org-admins on
+                the hold's page; it is never logged, sent in telemetry, put in
+                an audit event or exported. Every enabled org-admin is emailed
+                when a hold is placed. An Organization can have up to 100
+                active holds, and a hold can't be edited: release it and place
+                a new one. A member sees only that deleting is turned off on
+                the board, and agents get no hold information through the API.
+              </li>
+              <li>
+                <strong>What a hold blocks and keeps.</strong> While a hold is
+                active, on the boards it covers a task, a comment, an
+                attachment, a label a task carries, a column that holds any
+                task and the board itself can't be deleted, and retention
+                deletes no archived task. The database also refuses a cascade,
+                a bulk delete or a <code>TRUNCATE</code> that reaches a held
+                row, and moving a held row to another board, workspace or
+                Organization. Each refusal the application sees records a
+                <code>legal_hold_deletion_refused</code> audit event that does
+                not name the matter. Everything else works as before. When
+                something on a held board is changed, the database keeps the
+                earlier version, such as a task's content, labels and cleared
+                assignee or a comment's content and author, until 30 days
+                after the last hold that kept it is released. A hold on the
+                whole Organization can also pause audit log retention, and
+                does unless that box is cleared. A hold guards against bugs
+                and mistakes, not against whoever controls the application or
+                the database; the audit log of every hold, release and refused
+                deletion is the record that the controls were in place.
+              </li>
+              <li>
+                <strong>Releasing a hold waits 7 days.</strong>
+                <strong>Release</strong> on a hold's page takes a short note
+                on why and estimates how many archived tasks past the
+                retention period will be deleted once the hold is gone. The
+                hold applies in full for 7 days, and until then any org-admin
+                can <strong>Cancel release</strong>. On the date, the nightly
+                job releases the hold and then applies retention to what is no
+                longer held, in the same run. Every enabled org-admin is
+                emailed when a release is requested, when it is cancelled and
+                when it takes effect.
+              </li>
+              <li>
+                <strong>Exporting held data.</strong> <strong>Export held
+                data</strong> on a hold's page builds one zip archive for each
+                workspace the hold covers, with the boards' data, the earlier
+                versions the hold kept and the hold's record and release
+                requests, but never its reason. Only the Organization's
+                org-admins can download it, and it is kept for 7 days. When
+                the Stride instance has an audit signing key, the archive's
+                <code>manifest.json</code> is signed and lists the SHA-256 of
+                the archive's data and attachment files, apart from the
+                signature and a <code>README.txt</code> that explains how to
+                verify it; with no signing key the archive is unsigned, and
+                the hold's page says it can't be verified.
+              </li>
+              <li>
+                <strong>A record when a custodian deletes their
+                account.</strong> A hold never stops an account from being
+                deleted. Each way of deleting an account first writes a
+                <code>legal_hold_custodian_removed</code> audit event, in the
+                same transaction, for every Organization with an active hold
+                that the person belonged to. It keeps their user id, name and
+                email in the audit row only, so the matter can still tell who
+                wrote what on held boards after their name is gone.
+              </li>
+              <li>
+                <strong>For operators.</strong>
+                <code>Kanban.Release.legal_hold_status/0</code>, run with
+                <code>bin/kanban eval</code> after a deploy, reports whether
+                the database guards that refuse a held delete are intact and
+                which Organizations have audit retention paused by a hold. It
+                carries ids only and changes nothing.
+              </li>
+            </ul>
+
+            <p class="m-0 mt-2 text-[13px] leading-relaxed" style="color: var(--ink-2);">
+              Retention and Legal Holds
+              (<code>docs/retention-and-legal-hold.md</code>) covers the
+              retention period, placing, releasing and exporting a hold, and
+              what a hold cannot do. The Resources section has a new guide,
+              <em>Keeping and Holding Your Organization's Data</em>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="mb-10">
+        <h2
+          class="m-0 text-[16px] font-semibold font-mono tracking-tight"
+          style="color: var(--ink);"
+        >
           [3.4.0] - 2026-11-29
         </h2>
 
