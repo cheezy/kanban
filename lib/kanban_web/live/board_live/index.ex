@@ -2,6 +2,7 @@ defmodule KanbanWeb.BoardLive.Index do
   use KanbanWeb, :live_view
 
   alias Kanban.Boards
+  alias Kanban.LegalHolds
   alias Kanban.Programs
   alias Kanban.Targets
   alias Kanban.Workspaces.Current
@@ -174,10 +175,16 @@ defmodule KanbanWeb.BoardLive.Index do
     |> stream(:shared_boards, groups.shared, reset: true)
   end
 
+  # Each board carries `held`, from one query for the whole list, so a card
+  # can disable its Delete while a legal hold covers the board.
   defp load_boards(user) do
-    user
-    |> Boards.list_boards_with_metrics()
-    |> BoardAccent.assign_to_boards()
+    boards =
+      user
+      |> Boards.list_boards_with_metrics()
+      |> BoardAccent.assign_to_boards()
+
+    held = boards |> Enum.map(& &1.id) |> LegalHolds.held_board_ids()
+    Enum.map(boards, &Map.put(&1, :held, MapSet.member?(held, &1.id)))
   end
 
   # Both header aggregates in one place so mount/3, the :refresh_metrics poll
@@ -243,6 +250,13 @@ defmodule KanbanWeb.BoardLive.Index do
         {:noreply,
          socket
          |> put_flash(:error, gettext("Only the board owner can delete this board"))
+         |> push_navigate(to: ~p"/boards")}
+
+      # The card was hidden on click; reloading the page brings it back.
+      {:error, :legal_hold} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, KanbanWeb.HoldNotice.refusal_message())
          |> push_navigate(to: ~p"/boards")}
     end
   end

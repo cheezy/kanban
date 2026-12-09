@@ -13,6 +13,8 @@ defmodule Kanban.Attachments.Usage do
       board and that board's current workspace, so files on a board that left
       its Organization stop counting there and count again once it moves
       back, and a file always counts where its task is.
+    * `held_bytes/1` — the part of a quota scope's bytes on boards under an
+      active legal hold, for the quota refusal messages.
     * `check_limits/3` — both limits for one more file of a given size.
     * `lock_for_upload/2` — key-share locks the uploader, the task's board
       and the comment rows, then locks the task row, then takes a
@@ -31,6 +33,7 @@ defmodule Kanban.Attachments.Usage do
   alias Kanban.Attachments.TaskAttachment
   alias Kanban.Boards.Board
   alias Kanban.Columns.Column
+  alias Kanban.LegalHolds.Coverage
   alias Kanban.Repo
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
@@ -85,6 +88,42 @@ defmodule Kanban.Attachments.Usage do
     with_board()
     |> where([_a, _t, c], c.board_id == ^board_id)
     |> sum_bytes()
+  end
+
+  @doc """
+  The total `byte_size` of the files in a quota scope that sit on boards an
+  active legal hold covers (an Organization, workspace or board hold; a
+  released hold covers nothing), comment attachments included, each file once
+  however many holds cover its board. A board outside an Organization is never
+  held, so its scope holds 0. Held files can't be deleted, so a quota refusal
+  names this amount (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md` §10.4, D17).
+  """
+  @spec held_bytes(quota_scope()) :: non_neg_integer()
+  def held_bytes({:organization, organization_id}) when is_integer(organization_id) do
+    with_board()
+    |> join(:inner, [_a, _t, c], b in Board, as: :held_board, on: b.id == c.board_id)
+    |> join(:inner, [_a, _t, _c, b], w in assoc(b, :workspace), as: :held_workspace)
+    |> where([_a, _t, _c, _b, w], w.organization_id == ^organization_id)
+    |> where(exists(Coverage.covering_hold_subquery()))
+    |> sum_bytes()
+  end
+
+  def held_bytes({:board, _board_id}), do: 0
+
+  @doc """
+  `held_bytes/1` for the quota scope of the task with id `task_id`: what a
+  quota refusal on an upload to that task reports as held. 0 for an unknown
+  task.
+  """
+  @spec held_bytes_for_task(integer()) :: non_neg_integer()
+  def held_bytes_for_task(task_id) when is_integer(task_id) do
+    from(t in Task, join: c in Column, on: c.id == t.column_id, where: t.id == ^task_id)
+    |> select([_t, c], c.board_id)
+    |> Repo.one()
+    |> case do
+      nil -> 0
+      board_id -> board_id |> quota_scope() |> held_bytes()
+    end
   end
 
   # An attachment's board is its task's column's board; a row stores none.

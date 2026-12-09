@@ -346,7 +346,7 @@ msgstr "列"
 msgid "Create a new task"
 msgstr "创建新任务"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #: lib/kanban_web/live/board_live/task_actions.ex
 #, elixir-autogen, elixir-format
@@ -1956,6 +1956,7 @@ msgstr "删除"
 msgid "Failed to archive task"
 msgstr "归档任务失败"
 
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/archive_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to unarchive task"
@@ -2968,7 +2969,7 @@ msgstr "尽管许多大型组织试图通过衡量生产力来改进成果,但�
 msgid "You do not have permission to archive tasks on this board"
 msgstr "您没有权限在此看板归档任务"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to delete tasks on this board"
@@ -2990,7 +2991,7 @@ msgstr "您没有权限在此看板移动任务"
 msgid "You do not have permission to promote goals on this board"
 msgstr "您没有权限在此看板提升目标"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to unarchive tasks on this board"
 msgstr "您没有权限在此看板取消归档任务"
@@ -18042,3 +18043,28 @@ msgstr "已解除法律保全"
 msgctxt "audit action"
 msgid "Legal hold deletion refused"
 msgstr "因法律保全拒绝删除"
+
+#: lib/kanban_web/live/task_live/attachment_uploads.ex
+#, elixir-autogen, elixir-format
+msgid "%{held} of this storage is held: held files can't be deleted until their hold is released. An org-admin can ask Stride for more storage."
+msgstr "此存储空间中有 %{held} 处于保全状态：保全的文件在解除保全前无法删除。组织管理员可以向 Stride 申请更多存储空间。"
+
+#: lib/kanban_web/live/task_live/components/comment_row.ex
+#, elixir-autogen, elixir-format
+msgid "Delete comment"
+msgstr "删除评论"
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Deleting is turned off on this board by your Organization."
+msgstr "你的组织已在此看板上关闭删除功能。"
+
+#: lib/kanban_web/components/archive_row.ex
+#, elixir-autogen, elixir-format
+msgid "On hold"
+msgstr "保全中"
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "This can't be deleted: deleting is turned off on this board by your Organization."
+msgstr "无法删除：你的组织已在此看板上关闭删除功能。"

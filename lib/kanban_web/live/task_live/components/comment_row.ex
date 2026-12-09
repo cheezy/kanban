@@ -15,6 +15,7 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
   alias Kanban.Tasks.TaskComment
   alias KanbanWeb.Avatar
   alias KanbanWeb.AvatarPalette
+  alias KanbanWeb.HoldNotice
   alias KanbanWeb.LocalTime
   alias KanbanWeb.TaskLive.Components.AttachmentItems
   alias KanbanWeb.TaskLive.Components.MentionField
@@ -40,6 +41,9 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
   a remove control, sending `remove_comment_attachment` to `target`, while
   the row is being edited and the entry is editable (the author), or always
   when `moderate` is set (the board's owner, who may delete any file).
+
+  When `held` (a legal hold covers the board) the comment's Delete and its
+  files' Deletes are disabled with a lock; the thread shows the hold sentence.
   """
   attr :entry, :map, required: true
   attr :editing, :boolean, default: false
@@ -48,6 +52,7 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
   attr :dom_prefix, :string, default: "comment-thread"
   attr :attachments, :list, default: []
   attr :moderate, :boolean, default: false
+  attr :held, :boolean, default: false
 
   def comment_row(assigns) do
     comment = assigns.entry.comment
@@ -120,8 +125,14 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
             >
               {gettext("Edit")}
             </.button>
+            <HoldNotice.disabled_delete
+              :if={@entry.can_delete and @held}
+              id={"#{comment_dom_id(@dom_prefix, @comment)}-delete-held"}
+              label={gettext("Delete comment")}
+              compact
+            />
             <.button
-              :if={@entry.can_delete}
+              :if={@entry.can_delete and not @held}
               type="button"
               class="btn btn-ghost btn-xs"
               phx-click="delete_comment"
@@ -174,6 +185,7 @@ defmodule KanbanWeb.TaskLive.Components.CommentRow do
             target={@target}
             can_delete={remove_control(@moderate, @editing, @entry)}
             delete_event="remove_comment_attachment"
+            held={@held}
           />
         </div>
       </div>

@@ -106,7 +106,8 @@ defmodule Kanban.Workspaces.Export.Importer do
   @doc """
   Imports the archive at `path` into a new workspace of the Organization of
   the org-admin with `org_admin_email`. Pass `dry_run: true` to check and
-  count without writing.
+  count without writing. A storage refusal carries the held bytes when any
+  are held (`Importer.Attachments.with_held_bytes/2`).
   """
   @spec import_archive(String.t(), String.t(), keyword()) ::
           {:ok, report()} | {:error, term()}
@@ -127,6 +128,7 @@ defmodule Kanban.Workspaces.Export.Importer do
     end
     |> Attachments.with_stored_keys()
     |> transaction_result()
+    |> Attachments.with_held_bytes(organization_id)
   end
 
   defp transaction_result({:ok, report}), do: {:ok, %{report | dry_run: false}}

@@ -32,6 +32,7 @@ defmodule KanbanWeb.TaskLive.AttachmentsComponent do
   alias Kanban.Attachments
   alias Kanban.Attachments.Limits
   alias Kanban.Attachments.Policy
+  alias Kanban.LegalHolds
   alias Kanban.Plans
   alias Kanban.Tasks.Task
   alias KanbanWeb.SectionHead
@@ -234,10 +235,16 @@ defmodule KanbanWeb.TaskLive.AttachmentsComponent do
 
     socket
     |> assign(:locked?, locked?)
+    |> assign_rights(viewer, locked?)
+    |> assign(:board_held?, LegalHolds.held_board?(board_id))
+    |> assign_attachments(list_attachments(socket, locked?))
+  end
+
+  defp assign_rights(socket, viewer, locked?) do
+    socket
     |> assign(:viewer, viewer)
     |> assign(:can_upload?, not locked? and Policy.allowed?(viewer, :upload))
     |> assign(:members_only?, not locked? and not Policy.allowed?(viewer, :read))
-    |> assign_attachments(list_attachments(socket, locked?))
   end
 
   # The section lists the task's own files, but the per-task limit counts
@@ -339,6 +346,7 @@ defmodule KanbanWeb.TaskLive.AttachmentsComponent do
           target={@myself}
           can_delete={can_delete_fun(@viewer)}
           delete_event="delete"
+          held={@board_held?}
         />
 
         <form

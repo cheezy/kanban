@@ -277,6 +277,9 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
   defp handle_delete_result({:error, :not_found}, socket), do: {:noreply, comment_gone(socket)}
   defp handle_delete_result({:error, :unauthorized}, socket), do: {:noreply, not_allowed(socket)}
 
+  defp handle_delete_result({:error, :legal_hold}, socket),
+    do: {:noreply, removal_refused(socket, :legal_hold)}
+
   defp notify_failed_files(socket, nil), do: socket
   defp notify_failed_files(socket, message), do: notify_flash(socket, :error, message)
 
@@ -378,6 +381,10 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
     ~H"""
     <section id={@id} data-comment-thread phx-hook="CommentAnchor">
       <SectionHead.section_head title={gettext("Comments")} count_label={count_label(@entries)} />
+      <KanbanWeb.HoldNotice.page_notice
+        :if={@board_held? and Enum.any?(@entries, & &1.can_delete)}
+        id={"#{@id}-hold-notice"}
+      />
 
       <p
         :if={@entries == []}
@@ -399,6 +406,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponent do
           dom_prefix={@id}
           attachments={Map.get(@comment_attachments, entry.comment.id, [])}
           moderate={@moderates_files?}
+          held={@board_held?}
         />
       </div>
 

@@ -346,7 +346,7 @@ msgstr ""
 msgid "Create a new task"
 msgstr ""
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #: lib/kanban_web/live/board_live/task_actions.ex
 #, elixir-autogen, elixir-format
@@ -1956,6 +1956,7 @@ msgstr ""
 msgid "Failed to archive task"
 msgstr ""
 
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/archive_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to unarchive task"
@@ -2971,7 +2972,7 @@ msgstr ""
 msgid "You do not have permission to archive tasks on this board"
 msgstr ""
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to delete tasks on this board"
@@ -2993,7 +2994,7 @@ msgstr ""
 msgid "You do not have permission to promote goals on this board"
 msgstr ""
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to unarchive tasks on this board"
 msgstr ""
@@ -18054,4 +18055,29 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
 msgid "Legal hold deletion refused"
+msgstr ""
+
+#: lib/kanban_web/live/task_live/attachment_uploads.ex
+#, elixir-autogen, elixir-format
+msgid "%{held} of this storage is held: held files can't be deleted until their hold is released. An org-admin can ask Stride for more storage."
+msgstr ""
+
+#: lib/kanban_web/live/task_live/components/comment_row.ex
+#, elixir-autogen, elixir-format
+msgid "Delete comment"
+msgstr ""
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Deleting is turned off on this board by your Organization."
+msgstr ""
+
+#: lib/kanban_web/components/archive_row.ex
+#, elixir-autogen, elixir-format
+msgid "On hold"
+msgstr ""
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "This can't be deleted: deleting is turned off on this board by your Organization."
 msgstr ""

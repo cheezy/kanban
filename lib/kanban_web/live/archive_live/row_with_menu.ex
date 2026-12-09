@@ -17,7 +17,9 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
   Renders an archived row plus its action menu overlay. Passing the
   `toggle_*` attrs makes the row's leading cell render a chevron (a goal's
   own row); omitting them renders a plain archived row. `attachments` are
-  the task's files, task-level and comment-level together.
+  the task's files, task-level and comment-level together. `held` (a legal
+  hold covers the board) marks the row On hold and turns Delete forever off,
+  with the lock and the hold sentence in the menu; Restore stays.
   """
   attr :task, :map, required: true
   attr :menu_open_for, :string, default: nil
@@ -26,6 +28,7 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
   attr :toggle_group_key, :string, default: nil
   attr :expanded, :boolean, default: true
   attr :attachments, :list, default: []
+  attr :held, :boolean, default: false
 
   def row_with_menu(assigns) do
     ~H"""
@@ -36,6 +39,7 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
         toggle_event={@toggle_event}
         toggle_group_key={@toggle_group_key}
         expanded={@expanded}
+        row_state={row_state(@held)}
       />
 
       <div
@@ -66,8 +70,31 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
           {gettext("Restore")}
         </button>
 
+        <div
+          :if={@can_modify and @held}
+          data-archive-menu-delete-held
+          style="padding: 8px 12px; border-top: 1px solid var(--line); max-width: 240px;"
+        >
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            style={[
+              "display: inline-flex; align-items: center; gap: 6px; padding: 0;",
+              "border: 0; background: transparent; font: inherit; font-size: 12px;",
+              "color: var(--ink-3); cursor: not-allowed;"
+            ]}
+          >
+            <.icon name="hero-lock-closed" class="h-3.5 w-3.5" />
+            {gettext("Delete forever")}
+          </button>
+          <p data-hold-sentence style="margin: 4px 0 0; font-size: 11px; color: var(--ink-2);">
+            {KanbanWeb.HoldNotice.sentence()}
+          </p>
+        </div>
+
         <button
-          :if={@can_modify}
+          :if={@can_modify and not @held}
           type="button"
           data-archive-menu-delete
           phx-click="delete"
@@ -115,4 +142,13 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenu do
     </div>
     """
   end
+
+  @doc """
+  The row state `KanbanWeb.ArchiveRow.archive_row/1` shows: `:on_hold`
+  while a legal hold covers the board, else `nil`. On hold comes first: no
+  other state (such as a deletion date) applies while the row is held.
+  """
+  @spec row_state(boolean()) :: :on_hold | nil
+  def row_state(true), do: :on_hold
+  def row_state(false), do: nil
 end

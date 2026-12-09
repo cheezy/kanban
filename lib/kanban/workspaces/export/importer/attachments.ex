@@ -116,6 +116,24 @@ defmodule Kanban.Workspaces.Export.Importer.Attachments do
   end
 
   @doc """
+  Adds the Organization's held bytes to a `:quota_exceeded` refusal —
+  `{:error, {:quota_exceeded, held_bytes}}` — when a legal hold covers some
+  of its files (`Kanban.Attachments.Usage.held_bytes/1`), so the message can
+  say how much is held. Any other result, and a refusal with nothing held,
+  is returned unchanged.
+  """
+  @spec with_held_bytes(result, integer()) :: result | {:error, {:quota_exceeded, pos_integer()}}
+        when result: term()
+  def with_held_bytes({:error, :quota_exceeded} = refused, organization_id) do
+    case Usage.held_bytes({:organization, organization_id}) do
+      0 -> refused
+      held -> {:error, {:quota_exceeded, held}}
+    end
+  end
+
+  def with_held_bytes(result, _organization_id), do: result
+
+  @doc """
   Runs `fun` with a fresh reference for `track/2` and returns its result.
   Every key tracked under it is deleted from storage afterwards unless
   `fun` returned `{:ok, _}` — the result of a committed transaction — so a

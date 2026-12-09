@@ -346,7 +346,7 @@ msgstr "Coluna"
 msgid "Create a new task"
 msgstr "Criar uma nova tarefa"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #: lib/kanban_web/live/board_live/task_actions.ex
 #, elixir-autogen, elixir-format
@@ -1956,6 +1956,7 @@ msgstr "Excluir"
 msgid "Failed to archive task"
 msgstr "Falha ao arquivar a tarefa"
 
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/archive_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to unarchive task"
@@ -2971,7 +2972,7 @@ msgstr "Enquanto muitas grandes organizações tentam melhorar resultados medind
 msgid "You do not have permission to archive tasks on this board"
 msgstr "Você não tem permissão para arquivar tarefas neste quadro"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to delete tasks on this board"
@@ -2993,7 +2994,7 @@ msgstr "Você não tem permissão para mover tarefas neste quadro"
 msgid "You do not have permission to promote goals on this board"
 msgstr "Você não tem permissão para promover metas neste quadro"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to unarchive tasks on this board"
 msgstr "Você não tem permissão para desarquivar tarefas neste quadro"
@@ -18117,3 +18118,28 @@ msgstr "Retenção legal liberada"
 msgctxt "audit action"
 msgid "Legal hold deletion refused"
 msgstr "Exclusão recusada por retenção legal"
+
+#: lib/kanban_web/live/task_live/attachment_uploads.ex
+#, elixir-autogen, elixir-format
+msgid "%{held} of this storage is held: held files can't be deleted until their hold is released. An org-admin can ask Stride for more storage."
+msgstr "%{held} deste armazenamento está retido: arquivos retidos não podem ser excluídos até que a retenção seja liberada. Um administrador da organização pode pedir mais armazenamento à Stride."
+
+#: lib/kanban_web/live/task_live/components/comment_row.ex
+#, elixir-autogen, elixir-format
+msgid "Delete comment"
+msgstr "Excluir comentário"
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Deleting is turned off on this board by your Organization."
+msgstr "A exclusão está desativada neste quadro pela sua Organização."
+
+#: lib/kanban_web/components/archive_row.ex
+#, elixir-autogen, elixir-format
+msgid "On hold"
+msgstr "Retido"
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "This can't be deleted: deleting is turned off on this board by your Organization."
+msgstr "Não é possível excluir: a exclusão está desativada neste quadro pela sua Organização."

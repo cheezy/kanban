@@ -16,8 +16,10 @@ defmodule KanbanWeb.BoardLive.ColumnActions do
 
   alias Kanban.Boards
   alias Kanban.Columns
+  alias Kanban.LegalHolds
   alias KanbanWeb.BoardLive.BoardState
   alias KanbanWeb.BoardLive.Show
+  alias KanbanWeb.HoldNotice
 
   @doc """
   Opens the column-deletion confirmation step for the column `raw_id` names.
@@ -25,9 +27,10 @@ defmodule KanbanWeb.BoardLive.ColumnActions do
   Resolves the column on this board, counts its open and archived tasks and
   the tasks in other columns that depend on them at this moment, and assigns
   `:column_deletion` as
-  `%{column_id: id, open: n, archived: m, dependents: d}`, which renders the
+  `%{column_id: id, open: n, archived: m, dependents: d, held: boolean}`, which renders the
   `delete-column-modal`. While `d` is above zero the modal offers no delete.
-  A column that is not on this board gets
+  On a held board a column holding any task gets `held: true`, which shows
+  the hold sentence and offers no delete. A column that is not on this board gets
   "Column not found on this board" and opens nothing. The caller has already
   run the owner and AI-board checks; any further refusal (such as a held
   board) belongs in this function.
@@ -36,7 +39,7 @@ defmodule KanbanWeb.BoardLive.ColumnActions do
     with {:ok, column_id} <- Show.parse_task_id(raw_id),
          %Columns.Column{} = column <-
            Columns.get_column_for_board(column_id, socket.assigns.board.id) do
-      {:noreply, assign(socket, :column_deletion, column_deletion_step(column))}
+      {:noreply, assign(socket, :column_deletion, column_deletion_step(column, socket))}
     else
       _ ->
         {:noreply,
@@ -46,21 +49,35 @@ defmodule KanbanWeb.BoardLive.ColumnActions do
     end
   end
 
-  defp column_deletion_step(column) do
-    column
-    |> Columns.count_column_tasks()
-    |> Map.merge(%{
+  # On a held board a column that holds any task, open or archived, is
+  # refused here with the hold sentence; an empty one still deletes (D16).
+  # The held flag is read now, not from the page's assign, so a hold placed
+  # since the page loaded is honoured.
+  defp column_deletion_step(column, socket) do
+    counts = Columns.count_column_tasks(column)
+
+    Map.merge(counts, %{
       column_id: column.id,
-      dependents: Columns.count_column_dependents(column)
+      dependents: Columns.count_column_dependents(column),
+      held: holds_task?(counts) and LegalHolds.held_board?(socket.assigns.board.id)
     })
   end
 
+  defp holds_task?(%{open: open, archived: archived}), do: open + archived > 0
+
+  @doc "Whether a `:column_deletion` step offers its Delete button."
+  def column_deletion_allowed?(%{held: true}), do: false
+  def column_deletion_allowed?(%{dependents: dependents}), do: dependents == 0
+
   @doc """
   The confirmation sentence the `delete-column-modal` shows for a
-  `:column_deletion` step: why the column can't be deleted while tasks in
+  `:column_deletion` step: the hold sentence when a legal hold refuses it,
+  else why the column can't be deleted while tasks in
   other columns depend on its tasks, else both counts when the column holds
   tasks, and only "Delete this column?" when it holds none.
   """
+  def column_deletion_prompt(%{held: true}), do: HoldNotice.sentence()
+
   def column_deletion_prompt(%{dependents: dependents}) when dependents > 0 do
     ngettext(
       "Cannot delete this column: %{count} task in another column depends on tasks in it. Remove those dependencies first.",
@@ -115,20 +132,26 @@ defmodule KanbanWeb.BoardLive.ColumnActions do
          |> assign(:board_columns, columns)
          |> stream_delete(:columns, column)}
 
-      {:error, :has_dependents} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext(
-             "Cannot delete column: tasks in other columns depend on its tasks. Remove those dependencies first."
-           )
-         )}
-
-      {:error, _changeset} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to delete column"))}
+      {:error, reason} ->
+        refuse_column_deletion(socket, reason)
     end
   end
+
+  defp refuse_column_deletion(socket, :has_dependents) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext(
+         "Cannot delete column: tasks in other columns depend on its tasks. Remove those dependencies first."
+       )
+     )}
+  end
+
+  defp refuse_column_deletion(socket, :legal_hold), do: BoardState.refuse_held_delete(socket)
+
+  defp refuse_column_deletion(socket, _changeset),
+    do: {:noreply, put_flash(socket, :error, gettext("Failed to delete column"))}
 
   def do_toggle_field(socket, field_name) do
     board = socket.assigns.board

@@ -43,4 +43,39 @@ defmodule KanbanWeb.ArchiveLive.RowWithMenuTest do
       assert render_row([file(1, "a.txt")]) =~ "1 Datei"
     end)
   end
+
+  describe "held" do
+    defp render_held(held),
+      do:
+        render_component(&RowWithMenu.row_with_menu/1,
+          task: task(),
+          held: held,
+          can_modify: true,
+          menu_open_for: "7"
+        )
+
+    test "a held row shows On hold, a disabled Delete forever with the sentence, and Restore" do
+      html = render_held(true)
+
+      assert html =~ ~s(data-archive-row-state="on_hold")
+      assert html =~ "On hold"
+      assert html =~ "data-archive-menu-delete-held"
+      assert html =~ "Deleting is turned off on this board by your Organization."
+      refute html =~ ~s(phx-click="delete")
+      assert html =~ "data-archive-menu-restore"
+    end
+
+    test "a row that is not held keeps Delete forever and shows no state" do
+      html = render_held(false)
+
+      refute html =~ "data-archive-row-state"
+      refute html =~ "data-archive-menu-delete-held"
+      assert html =~ ~s(phx-click="delete")
+    end
+
+    test "row_state/1 is :on_hold only while held" do
+      assert RowWithMenu.row_state(true) == :on_hold
+      assert RowWithMenu.row_state(false) == nil
+    end
+  end
 end

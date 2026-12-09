@@ -5,12 +5,15 @@ defmodule KanbanWeb.ArchiveLive.Access do
   Access is read at mount and read again before every unarchive, delete, bulk
   archive and reload, and whenever the board's members change, so a viewer who
   is downgraded or removed while the page is open loses the controls and the
-  actions at once (D486).
+  actions at once (D486). The board's legal-hold state (`:board_held`) is read
+  with it, so a hold placed or released while the page is open turns Delete
+  forever off or back on at the next read.
   """
 
   import Phoenix.Component, only: [assign: 3]
 
   alias Kanban.Boards
+  alias Kanban.LegalHolds
 
   @doc """
   Assigns `:user_access`, `:can_modify` and `:is_owner` from an access level
@@ -25,10 +28,21 @@ defmodule KanbanWeb.ArchiveLive.Access do
   end
 
   @doc """
-  Reads the viewer's access to the socket's board again and assigns it.
+  Reads the viewer's access to the socket's board again and assigns it,
+  with the board's hold state (`assign_hold/1`).
   """
   @spec refresh(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def refresh(%{assigns: %{board: board, current_scope: %{user: user}}} = socket) do
-    assign_access(socket, Boards.get_user_access(board.id, user.id))
+    socket
+    |> assign_access(Boards.get_user_access(board.id, user.id))
+    |> assign_hold()
   end
+
+  @doc """
+  Assigns `:board_held`: whether a legal hold covers the socket's board, which
+  turns every Delete forever off and marks the rows On hold.
+  """
+  @spec assign_hold(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def assign_hold(%{assigns: %{board: board}} = socket),
+    do: assign(socket, :board_held, LegalHolds.held_board?(board.id))
 end

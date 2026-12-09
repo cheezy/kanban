@@ -67,6 +67,7 @@ defmodule Mix.Tasks.Kanban.ImportWorkspace do
   alias Kanban.Repo
   alias Kanban.Workspaces.Export.Importer
   alias Kanban.Workspaces.Export.Importer.Refs
+  alias KanbanWeb.TaskLive.AttachmentUploads
 
   @switches [file: :string, org_admin_email: :string, dry_run: :boolean]
   @usage "mix kanban.import_workspace --file PATH --org-admin-email EMAIL [--dry-run]"
@@ -194,6 +195,11 @@ defmodule Mix.Tasks.Kanban.ImportWorkspace do
 
   defp message(:quota_exceeded),
     do: "the archive's attachments do not fit in the Organization's storage quota."
+
+  defp message({:quota_exceeded, held}),
+    do:
+      message(:quota_exceeded) <>
+        " #{AttachmentUploads.format_size(held)} of that storage is held: held files can't be deleted until their hold is released. An org-admin can ask Stride for more storage."
 
   defp message(:storage_unavailable),
     do: "attachment storage is unavailable, so the archive's attachments could not be stored."

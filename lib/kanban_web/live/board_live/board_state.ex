@@ -10,7 +10,7 @@ defmodule KanbanWeb.BoardLive.BoardState do
   use Gettext, backend: KanbanWeb.Gettext
 
   import Phoenix.Component, only: [assign: 3]
-  import Phoenix.LiveView, only: [stream: 3, stream: 4]
+  import Phoenix.LiveView, only: [put_flash: 3, stream: 3, stream: 4]
 
   alias Kanban.Boards
   alias Kanban.Columns
@@ -33,8 +33,19 @@ defmodule KanbanWeb.BoardLive.BoardState do
     |> BulkSelection.assign_lock(board)
     |> assign(:field_visibility, board.field_visibility || %{})
     |> assign(:has_columns, not Enum.empty?(columns))
+    |> assign_hold_state()
     |> stream(:columns, columns, reset: true)
     |> load_tasks_for_columns(columns)
+  end
+
+  @doc """
+  Assigns `:hold`, the open board's legal-hold state
+  (`Kanban.LegalHolds.board_hold_state/1`), read once for the page: whether
+  its Delete actions are disabled, and which columns and labels count as used.
+  Called on every load of the board's state.
+  """
+  def assign_hold_state(socket) do
+    assign(socket, :hold, Kanban.LegalHolds.board_hold_state(socket.assigns.board.id))
   end
 
   @doc """
@@ -81,6 +92,18 @@ defmodule KanbanWeb.BoardLive.BoardState do
 
     board = %{board | members: Boards.list_board_members(board.id)}
     Map.put(board, :accent, BoardAccent.for_board(board, user))
+  end
+
+  @doc """
+  Answers a delete the server refused because a legal hold covers the board:
+  reloads the board's state, so the hold state is current and the stream
+  rows re-render with their Delete disabled, and flashes the refusal.
+  """
+  def refuse_held_delete(socket) do
+    {:noreply, socket} =
+      assign_board_state(socket, socket.assigns.board, socket.assigns.user_access)
+
+    {:noreply, put_flash(socket, :error, KanbanWeb.HoldNotice.refusal_message())}
   end
 
   def assign_board_state(socket, board, user_access) do

@@ -8,6 +8,7 @@ defmodule KanbanWeb.TaskLive.AttachmentsComponentTest do
   import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
 
@@ -372,6 +373,43 @@ defmodule KanbanWeb.TaskLive.AttachmentsComponentTest do
       refute html =~ "Drop files here or browse"
       refute html =~ "Upload files"
       refute has_element?(view, "#{section(task)}-attachment-#{attachment.id} button")
+    end
+
+    test "on a held board Delete is disabled and refused, and uploading still works",
+         %{conn: conn, user: owner} do
+      {board, task} = board_with_task(owner)
+      attachment = attachment_fixture(task, %{uploaded_by: owner})
+      %{hold: hold} = held_board_fixture(board, owner)
+      view = open_task_view(conn, board, task)
+
+      html = view |> element(section(task)) |> render()
+      assert html =~ "Deleting is turned off on this board by your Organization."
+      refute html =~ hold.matter_name
+
+      assert has_element?(
+               view,
+               section(task) <> "-attachment-#{attachment.id}-delete-held button[disabled]"
+             )
+
+      refute has_element?(view, section(task) <> ~s( button[phx-click="delete"]))
+
+      view
+      |> with_target(section(task))
+      |> render_click("delete", %{"id" => to_string(attachment.id)})
+
+      refusal =
+        :legal_hold
+        |> AttachmentUploads.error_message()
+        |> Phoenix.HTML.html_escape()
+        |> Phoenix.HTML.safe_to_string()
+
+      assert render(view) =~ refusal
+
+      assert task |> listed(owner) |> Enum.map(& &1.id) == [attachment.id]
+
+      upload(view, task, [%{name: "notes.txt", content: "hello", type: "text/plain"}])
+      submit_upload(view, task)
+      assert length(listed(task, owner)) == 2
     end
 
     test "refuses a forged upload or delete event from a read_only member",

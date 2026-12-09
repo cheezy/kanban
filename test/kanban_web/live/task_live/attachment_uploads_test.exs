@@ -5,6 +5,8 @@ defmodule KanbanWeb.TaskLive.AttachmentUploadsTest do
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.AttachmentsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
@@ -23,6 +25,11 @@ defmodule KanbanWeb.TaskLive.AttachmentUploadsTest do
     end)
 
     :ok
+  end
+
+  defp board_of(task) do
+    column = Kanban.Repo.get!(Kanban.Columns.Column, task.column_id)
+    Kanban.Repo.get!(Kanban.Boards.Board, column.board_id)
   end
 
   defp bare_socket, do: %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}}}
@@ -228,6 +235,44 @@ defmodule KanbanWeb.TaskLive.AttachmentUploadsTest do
                "There is not enough attachment storage left for this file."
     end
 
+    test "a quota refusal adds the held line only when legal holds keep some storage" do
+      base = "There is not enough attachment storage left for this file."
+      assert AttachmentUploads.error_message({:quota_exceeded, 0}) == base
+      assert AttachmentUploads.held_line(0) == nil
+
+      message = AttachmentUploads.error_message({:quota_exceeded, 2048})
+      assert message =~ base
+      assert message =~ AttachmentUploads.format_size(2048)
+      assert message =~ "held files can't be deleted until their hold is released"
+      assert message =~ "An org-admin can ask Stride for more storage."
+    end
+
+    test "a delete refused under a legal hold says deleting is turned off, naming no hold" do
+      assert AttachmentUploads.error_message(:legal_hold) ==
+               "This can't be deleted: deleting is turned off on this board by your Organization."
+    end
+
+    test "the hold sentences are translated in every locale" do
+      english = [
+        AttachmentUploads.error_message(:legal_hold),
+        AttachmentUploads.held_line(2048),
+        KanbanWeb.HoldNotice.sentence()
+      ]
+
+      for locale <- ~w(de es fr ja pt zh) do
+        Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+          translated = [
+            AttachmentUploads.error_message(:legal_hold),
+            AttachmentUploads.held_line(2048),
+            KanbanWeb.HoldNotice.sentence()
+          ]
+
+          for {t, e} <- Enum.zip(translated, english),
+              do: refute(t == e, "#{locale} not translated: #{e}")
+        end)
+      end
+    end
+
     test "an unfinished upload has its own sentence" do
       assert AttachmentUploads.error_message(:incomplete) == "This file did not finish uploading."
     end
@@ -283,6 +328,22 @@ defmodule KanbanWeb.TaskLive.AttachmentUploadsTest do
 
       assert {:error, :not_found} =
                AttachmentUploads.store_file(reader_scope, path, entry, %{task: ctx.task})
+    end
+
+    test "add_held_bytes names the held bytes on quota refusals only", ctx do
+      failed = [{"a.txt", :quota_exceeded}, {"b.exe", :type_not_allowed}]
+
+      assert AttachmentUploads.add_held_bytes(failed, ctx.task) ==
+               [{"a.txt", {:quota_exceeded, 0}}, {"b.exe", :type_not_allowed}]
+
+      held_board_fixture(board_of(ctx.task), ctx.owner)
+      attachment_fixture(ctx.task, %{byte_size: 4096})
+
+      assert AttachmentUploads.add_held_bytes(failed, ctx.task) ==
+               [{"a.txt", {:quota_exceeded, 4096}}, {"b.exe", :type_not_allowed}]
+
+      assert AttachmentUploads.add_held_bytes([{"b.exe", :empty}], ctx.task) ==
+               [{"b.exe", :empty}]
     end
 
     test "store_entries returns empty lists when nothing has finished uploading", ctx do

@@ -11,6 +11,10 @@
       <span style="font-size: 12.5px; color: var(--ink-3);">
         {gettext("Board:")} {@board.name}
       </span>
+      <KanbanWeb.HoldNotice.page_notice
+        :if={@board_held and @can_modify}
+        id="archive-hold-notice"
+      />
       <span style="flex: 1;" />
       <button
         :if={collapsible_group_keys(@rows) != []}
@@ -200,6 +204,7 @@
               task={goal_group.goal_row}
               menu_open_for={@menu_open_for}
               can_modify={@can_modify}
+              held={@board_held}
               attachments={Map.get(@attachments_by_task, goal_group.goal_row.id, [])}
               toggle_event={if goal_group.child_rows != [], do: "toggle_goal_group"}
               toggle_group_key={if goal_group.child_rows != [], do: goal_group.key}
@@ -286,6 +291,7 @@
                 task={task}
                 menu_open_for={@menu_open_for}
                 can_modify={@can_modify}
+                held={@board_held}
                 attachments={Map.get(@attachments_by_task, task.id, [])}
               />
             <% end %>

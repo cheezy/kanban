@@ -339,16 +339,22 @@ defmodule KanbanWeb.BoardLive.TaskActions do
          |> stream(:columns, columns)
          |> BoardState.load_tasks_for_columns(columns)}
 
-      {:error, :has_dependents} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext("Cannot delete task: other tasks depend on it. Remove dependencies first.")
-         )}
-
-      {:error, _changeset} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to delete task"))}
+      {:error, reason} ->
+        refuse_task_delete(socket, reason)
     end
   end
+
+  defp refuse_task_delete(socket, :has_dependents) do
+    {:noreply,
+     put_flash(
+       socket,
+       :error,
+       gettext("Cannot delete task: other tasks depend on it. Remove dependencies first.")
+     )}
+  end
+
+  defp refuse_task_delete(socket, :legal_hold), do: BoardState.refuse_held_delete(socket)
+
+  defp refuse_task_delete(socket, _changeset),
+    do: {:noreply, put_flash(socket, :error, gettext("Failed to delete task"))}
 end

@@ -289,7 +289,10 @@ defmodule KanbanWeb.WorkspaceLive.Settings do
   defp respond_to_move({:error, reason}, socket, actor) do
     {:noreply,
      socket
-     |> replace_flash(:error, MoveMessages.refusal(reason))
+     |> replace_flash(
+       :error,
+       MoveMessages.refusal(reason, socket.assigns.workspace.organization_id)
+     )
      |> load_lists(actor)}
   end
 

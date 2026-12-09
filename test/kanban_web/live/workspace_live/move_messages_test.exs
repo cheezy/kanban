@@ -1,5 +1,12 @@
 defmodule KanbanWeb.WorkspaceLive.MoveMessagesTest do
-  use ExUnit.Case, async: true
+  use Kanban.DataCase, async: true
+
+  import Kanban.AccountsFixtures
+  import Kanban.AttachmentsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
+  import Kanban.TasksFixtures
 
   alias Kanban.Accounts.User
   alias KanbanWeb.WorkspaceLive.MoveMessages
@@ -38,6 +45,30 @@ defmodule KanbanWeb.WorkspaceLive.MoveMessagesTest do
     for reason <- [:not_found, :not_owner, :not_in_personal_workspace, :something_else] do
       assert MoveMessages.refusal(reason) ==
                "That board can't be moved here. Choose a board you own in your personal boards."
+    end
+  end
+
+  describe "with the destination Organization" do
+    @sizes %{board_bytes: 3 * 1024 * 1024, available_bytes: 1024 * 1024, shortfall_bytes: 2048}
+
+    test "adds how much of its storage is held, naming no hold, only when some is held" do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      task = board |> column_fixture() |> task_fixture()
+      %{organization: organization, hold: hold} = held_board_fixture(board, owner)
+
+      refute MoveMessages.refusal({:quota_exceeded, @sizes}, organization.id) =~ "held"
+
+      attachment_fixture(task, %{byte_size: 4096})
+      message = MoveMessages.refusal({:quota_exceeded, @sizes}, organization.id)
+
+      assert message =~ "so it is 2 KB short."
+
+      assert message =~
+               "4 KB of this storage is held: held files can't be deleted until their hold is released. An org-admin can ask Stride for more storage."
+
+      refute message =~ hold.matter_name
+      assert MoveMessages.refusal(:not_found, organization.id) =~ "Choose a board you own"
     end
   end
 end

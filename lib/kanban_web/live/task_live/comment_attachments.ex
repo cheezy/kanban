@@ -26,6 +26,7 @@ defmodule KanbanWeb.TaskLive.CommentAttachments do
   alias Kanban.Attachments
   alias Kanban.Attachments.Limits
   alias Kanban.Attachments.Policy
+  alias Kanban.LegalHolds
   alias Kanban.Plans
   alias Kanban.Tasks.Task
   alias KanbanWeb.TaskLive.AttachmentUploads
@@ -73,6 +74,8 @@ defmodule KanbanWeb.TaskLive.CommentAttachments do
       file on it, its own and its comments', as the per-task limit does.
     * `moderates_files?` — the viewer is the board's owner (an org-admin
       counts), who may delete any comment's file without editing it.
+    * `board_held?` — a legal hold covers the board, so comment and file
+      Deletes are disabled with the hold sentence.
   """
   @spec load(term(), Task.t(), integer() | nil) :: map()
   def load(_scope, _task, nil),
@@ -81,7 +84,8 @@ defmodule KanbanWeb.TaskLive.CommentAttachments do
       can_attach?: false,
       attach_locked?: false,
       attach_room: 0,
-      moderates_files?: false
+      moderates_files?: false,
+      board_held?: false
     }
 
   def load(scope, %Task{} = task, board_id) when is_integer(board_id) do
@@ -95,10 +99,15 @@ defmodule KanbanWeb.TaskLive.CommentAttachments do
       comment_attachments: group_by_comment(attachments),
       can_attach?: may_attach? and not locked?,
       attach_locked?: may_attach? and locked?,
-      attach_room: max(Limits.max_files_per_task() - length(attachments), 0),
-      moderates_files?: viewer.access == :owner and not locked?
+      attach_room: attach_room(attachments),
+      moderates_files?: moderates_files?(viewer, locked?),
+      board_held?: LegalHolds.held_board?(board_id)
     }
   end
+
+  defp attach_room(attachments), do: max(Limits.max_files_per_task() - length(attachments), 0)
+
+  defp moderates_files?(viewer, locked?), do: viewer.access == :owner and not locked?
 
   defp list_all(_scope, _task, true), do: []
 

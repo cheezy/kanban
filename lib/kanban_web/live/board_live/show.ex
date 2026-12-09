@@ -48,7 +48,8 @@ defmodule KanbanWeb.BoardLive.Show do
        filters_active: false,
        visible_tasks_by_column: %{},
        show_shortcuts_help: false,
-       column_deletion: nil
+       column_deletion: nil,
+       hold: Kanban.LegalHolds.HeldBoard.not_held()
      )
      |> BulkSelection.init()
      |> Integrations.track_openings()

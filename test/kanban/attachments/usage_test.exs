@@ -6,6 +6,7 @@ defmodule Kanban.Attachments.UsageTest do
   import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
 
@@ -144,6 +145,75 @@ defmodule Kanban.Attachments.UsageTest do
     assert lock.(board_id: -1) == {:error, :not_found}
     assert lock.(comment_id: -1) == {:error, :not_found}
     assert {:ok, _scope} = lock.(uploaded_by_id: nil, board_id: nil, comment_id: nil)
+  end
+
+  describe "held_bytes/1" do
+    setup do
+      user = user_fixture()
+      organization = organization_fixture()
+      held = user |> board_fixture() |> move_board_to_organization(organization)
+      free = user |> board_fixture() |> move_board_to_organization(organization)
+      held_task = board_task(held)
+
+      {:ok, comment} =
+        user
+        |> Kanban.Accounts.Scope.for_user()
+        |> Kanban.Tasks.Comments.create_comment(held_task, %{"content" => "see file"})
+
+      attachment_fixture(held_task, %{byte_size: 100})
+      attachment_fixture(held_task, %{byte_size: 20, comment: comment})
+      attachment_fixture(board_task(free), %{byte_size: 3})
+
+      %{user: user, organization: organization, held: held, free: free}
+    end
+
+    test "held_bytes_for_task/1 reports the held bytes of the task's quota scope, and 0 off an Organization or for an unknown task",
+         ctx do
+      %{organization: organization, held: held, free: free, user: user} = ctx
+      legal_hold_fixture(organization, user, scope_type: :board, scope_id: held.id)
+
+      # Any task in the Organization reports the Organization's held bytes.
+      assert Usage.held_bytes_for_task(board_task(free).id) === 120
+      assert Usage.held_bytes_for_task(board_task(board_fixture(user)).id) === 0
+      assert Usage.held_bytes_for_task(-1) === 0
+      assert Usage.held_bytes({:board, held.id}) === 0
+    end
+
+    test "is 0 for an Organization with no active hold", ctx do
+      assert Usage.held_bytes({:organization, ctx.organization.id}) === 0
+      assert Usage.held_bytes({:organization, organization_fixture().id}) === 0
+    end
+
+    test "counts files on boards under Organization, workspace and board holds, comment attachments included, and not after release",
+         ctx do
+      %{organization: organization, held: held, user: user} = ctx
+
+      for {type, id} <- [
+            organization: organization.id,
+            workspace: held.workspace_id,
+            board: held.id
+          ] do
+        hold = legal_hold_fixture(organization, user, scope_type: type, scope_id: id)
+        expected = if type == :organization, do: 123, else: 120
+        assert Usage.held_bytes({:organization, organization.id}) === expected
+
+        release_legal_hold_fixture(hold, user)
+        assert Usage.held_bytes({:organization, organization.id}) === 0
+      end
+    end
+
+    test "counts each file once under overlapping holds and ignores another Organization's hold",
+         ctx do
+      %{organization: organization, held: held, user: user} = ctx
+      legal_hold_fixture(organization, user, scope_type: :board, scope_id: held.id)
+      legal_hold_fixture(organization, user, scope_type: :workspace, scope_id: held.workspace_id)
+      assert Usage.held_bytes({:organization, organization.id}) === 120
+
+      other = organization_fixture()
+      legal_hold_fixture(other, user, scope_type: :board, scope_id: ctx.free.id)
+      assert Usage.held_bytes({:organization, organization.id}) === 120
+      assert Usage.held_bytes({:organization, other.id}) === 0
+    end
   end
 
   describe "check_board_move/2" do

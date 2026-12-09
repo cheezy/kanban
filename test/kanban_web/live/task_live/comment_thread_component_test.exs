@@ -8,6 +8,7 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponentTest do
   import Kanban.AttachmentsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
 
@@ -970,6 +971,44 @@ defmodule KanbanWeb.TaskLive.CommentThreadComponentTest do
       refute has_element?(owner_view, file_row(task, comment, attachment))
       assert render(owner_view) =~ "Attachment deleted"
       assert Repo.get(TaskComment, comment.id)
+    end
+
+    test "on a held board the comment and file Deletes are disabled, and forced deletes are refused",
+         %{conn: conn, user: owner} do
+      {board, task} = board_with_task(owner)
+
+      {:ok, comment} =
+        owner |> Scope.for_user() |> Tasks.create_comment(task, %{"content" => "See log"})
+
+      attachment = attachment_fixture(task, %{comment: comment, uploaded_by: owner})
+      %{hold: hold} = held_board_fixture(board, owner)
+
+      view = open_task_view(conn, board, task)
+      html = view |> element(thread(task)) |> render()
+
+      assert html =~ "Deleting is turned off on this board by your Organization."
+      refute html =~ hold.matter_name
+      assert has_element?(view, row(task, comment) <> "-delete-held button[disabled]")
+      refute has_element?(view, ~s(button[phx-click="delete_comment"]))
+      assert has_element?(view, file_row(task, comment, attachment) <> "-delete-held")
+      refute has_element?(view, remove_button())
+
+      refusal =
+        "This can&#39;t be deleted: deleting is turned off on this board by your Organization."
+
+      view
+      |> with_target(thread(task))
+      |> render_click("delete_comment", %{"id" => to_string(comment.id)})
+
+      assert render(view) =~ refusal
+      assert Repo.get(TaskComment, comment.id)
+
+      view
+      |> with_target(thread(task))
+      |> render_click("remove_comment_attachment", %{"id" => to_string(attachment.id)})
+
+      assert render(view) =~ refusal
+      assert Repo.get(TaskAttachment, attachment.id)
     end
 
     test "another member cannot remove a file on someone else's comment, even by a forged event",

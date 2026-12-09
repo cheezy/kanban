@@ -487,6 +487,33 @@ defmodule Kanban.LegalHoldsTest do
       assert LegalHolds.covering_hold_ids(ctx.personal_board.id) == []
     end
 
+    test "held_board_ids/1 returns the held ids among many boards in one call, by every scope, and not after release",
+         ctx do
+      ids = [ctx.board.id, ctx.other_board.id, ctx.personal_board.id, "abc", nil]
+      assert LegalHolds.held_board_ids(ids) == MapSet.new()
+      assert LegalHolds.held_board_ids([]) == MapSet.new()
+
+      for {type, id} <- [
+            organization: ctx.organization.id,
+            workspace: ctx.workspace.id,
+            board: ctx.board.id
+          ] do
+        hold = place!(ctx, attrs(type, id))
+        assert LegalHolds.held_board_ids(ids) == MapSet.new([ctx.board.id])
+        assert LegalHolds.held_board_ids(["#{ctx.board.id}"]) == MapSet.new([ctx.board.id])
+
+        release_legal_hold_fixture(hold, ctx.admin)
+        assert LegalHolds.held_board_ids(ids) == MapSet.new()
+      end
+
+      # Another Organization's hold never covers this Organization's board.
+      ctx.other_admin
+      |> user_scope_fixture()
+      |> LegalHolds.place_hold(attrs(:organization, ctx.other_organization.id))
+
+      assert LegalHolds.held_board_ids(ids) == MapSet.new([ctx.other_board.id])
+    end
+
     test "a personal board moved into a held workspace becomes held", ctx do
       hold = place!(ctx, attrs(:workspace, ctx.workspace.id))
       board = board_fixture(ctx.admin)

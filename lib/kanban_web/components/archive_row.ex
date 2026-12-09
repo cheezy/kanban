@@ -42,9 +42,13 @@ defmodule KanbanWeb.ArchiveRow do
       em-dash / are simply omitted).
     * `on_action_menu` — required `phx-click` event name fired by the
       kebab button. Receives `phx-value-id={task.id}`.
+    * `row_state` — what will happen to the row: `:on_hold` while a legal
+      hold covers the board (shown with a lock and no date: it is never
+      deleted while held), or `nil`.
   """
   attr :task, :map, required: true
   attr :on_action_menu, :string, required: true
+  attr :row_state, :atom, default: nil
   attr :toggle_event, :string, default: nil
   attr :toggle_group_key, :string, default: nil
   attr :expanded, :boolean, default: true
@@ -104,7 +108,7 @@ defmodule KanbanWeb.ArchiveRow do
 
       <.assignee_cell user={loaded(@task, :assigned_to)} />
 
-      <.archived_by_cell task={@task} />
+      <.archived_by_cell task={@task} row_state={@row_state} />
 
       <button
         type="button"
@@ -335,6 +339,7 @@ defmodule KanbanWeb.ArchiveRow do
   end
 
   attr :task, :map, required: true
+  attr :row_state, :atom, default: nil
 
   defp archived_by_cell(assigns) do
     user = loaded(assigns.task, :archived_by)
@@ -355,6 +360,18 @@ defmodule KanbanWeb.ArchiveRow do
           title={LocalTime.format_full(@task.archived_at)}
         >{TimeAgo.format_age(@task.archived_at, :coarse)}</time>
         · {gettext("by")} {user_name(@user)}
+      </span>
+      <span
+        :if={@row_state == :on_hold}
+        data-archive-row-state="on_hold"
+        style={[
+          "display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;",
+          "padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px;",
+          "font-size: 10.5px; font-weight: 500; color: var(--ink-2);"
+        ]}
+      >
+        <.icon name="hero-lock-closed" class="h-3 w-3" />
+        {gettext("On hold")}
       </span>
     </div>
     """

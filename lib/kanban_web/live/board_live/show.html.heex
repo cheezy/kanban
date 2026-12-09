@@ -16,6 +16,7 @@
   </:breadcrumbs>
 
   <:actions>
+    <KanbanWeb.HoldNotice.page_notice :if={@hold.held?} />
     <KanbanWeb.BulkActionBar.selection_toggle
       :if={@can_modify}
       active={@selection_mode or (@bulk_locked? and @bulk_prompt_open?)}
@@ -275,7 +276,14 @@
                       class="h-4 w-4 text-base-content opacity-50 hover:text-[var(--ink-2)] transition-colors"
                     />
                   </.link>
+                  <KanbanWeb.HoldNotice.disabled_delete
+                    :if={@hold.held? and MapSet.member?(@hold.used_column_ids, column.id)}
+                    id={"column-#{column.id}-delete-held"}
+                    label={gettext("Delete column")}
+                    compact
+                  />
                   <.link
+                    :if={not (@hold.held? and MapSet.member?(@hold.used_column_ids, column.id))}
                     phx-click={JS.push("delete_column", value: %{id: column.id})}
                     aria-label={gettext("Delete column")}
                     class="inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 p-1.5 bg-base-100/90 hover:bg-[var(--st-blocked-soft)] rounded-md transition-all shadow-sm phx-submit-loading:opacity-50 phx-submit-loading:cursor-wait opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -360,7 +368,14 @@
                       class="h-3.5 w-3.5 text-base-content opacity-80 hidden phx-click-loading:inline-block animate-spin"
                     />
                   </button>
+                  <KanbanWeb.HoldNotice.disabled_delete
+                    :if={@hold.held?}
+                    id={"task-#{task.id}-delete-held"}
+                    label={gettext("Delete task")}
+                    compact
+                  />
                   <button
+                    :if={not @hold.held?}
                     type="button"
                     phx-click="delete_task"
                     phx-value-id={task.id}
@@ -946,7 +961,7 @@
             {gettext("Cancel")}
           </.button>
           <.button
-            :if={@column_deletion.dependents == 0}
+            :if={ColumnActions.column_deletion_allowed?(@column_deletion)}
             type="button"
             variant="primary"
             phx-click="confirm_delete_column"

@@ -6,6 +6,7 @@ defmodule KanbanWeb.ArchiveLiveTest do
   import Kanban.BoardsFixtures
   import Kanban.AccountsFixtures
   import Kanban.ColumnsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.TasksFixtures
 
   alias Kanban.Tasks
@@ -2013,6 +2014,107 @@ defmodule KanbanWeb.ArchiveLiveTest do
 
       assert html =~ "You do not have permission to archive tasks on this board"
       assert Kanban.Tasks.get_task!(old_task.id).archived_at == nil
+    end
+  end
+
+  describe "on a board under a legal hold" do
+    setup [:register_and_log_in_user, :create_board_with_column]
+
+    @sentence "Deleting is turned off on this board by your Organization."
+    @refusal "This can&#39;t be deleted: deleting is turned off on this board by your Organization."
+
+    defp archived(column, title) do
+      {:ok, task} = column |> task_fixture(%{title: title}) |> Tasks.archive_task()
+      task
+    end
+
+    defp open_menu(view, task), do: render_click(view, "open_archive_menu", %{"id" => task.id})
+
+    test "rows show On hold and Delete forever is disabled with the sentence; Restore stays",
+         %{conn: conn, user: user, board: board, column: column} do
+      task = archived(column, "Held work")
+      %{hold: hold} = held_board_fixture(board, user)
+
+      {:ok, view, html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert has_element?(view, "#archive-hold-notice", @sentence)
+      refute html =~ hold.matter_name
+
+      assert has_element?(
+               view,
+               archive_row_selector(task) <> ~s( [data-archive-row-state="on_hold"]),
+               "On hold"
+             )
+
+      open_menu(view, task)
+      assert has_element?(view, "[data-archive-menu-delete-held] button[disabled]")
+      assert has_element?(view, "[data-archive-menu-delete-held]", @sentence)
+      refute has_element?(view, "[data-archive-menu-delete]")
+      assert has_element?(view, "[data-archive-menu-restore]")
+      assert has_element?(view, "[data-archive-bulk-old]")
+    end
+
+    test "Archive old (30d+) still archives an old completed task",
+         %{conn: conn, user: user, board: board, column: column} do
+      old_task =
+        column
+        |> task_fixture(%{title: "Old held work"})
+        |> complete_task!(days_ago(45))
+
+      held_board_fixture(board, user)
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      html = render_click(view, "bulk_archive_old")
+
+      assert html =~ "Archived 1 completed task older than 30 days."
+      refute html =~ @refusal
+      assert Kanban.Tasks.get_task!(old_task.id).archived_at != nil
+    end
+
+    test "a forced delete is refused with the refusal flash and the row is kept",
+         %{conn: conn, user: user, board: board, column: column} do
+      task = archived(column, "Held work")
+      held_board_fixture(board, user)
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert render_click(view, "delete", %{"id" => task.id}) =~ @refusal
+      assert Tasks.get_task!(task.id).archived_at
+      assert has_element?(view, archive_row_selector(task))
+    end
+
+    test "a hold placed after the page loaded refuses the delete and marks the rows On hold",
+         %{conn: conn, user: user, board: board, column: column} do
+      task = archived(column, "Held work")
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+      refute has_element?(view, ~s([data-archive-row-state="on_hold"]))
+
+      held_board_fixture(board, user)
+
+      assert render_click(view, "delete", %{"id" => task.id}) =~ @refusal
+      assert Tasks.get_task!(task.id)
+      assert has_element?(view, archive_row_selector(task) <> ~s( [data-archive-row-state]))
+      assert has_element?(view, "#archive-hold-notice")
+    end
+
+    test "restoring still works on a held board",
+         %{conn: conn, user: user, board: board, column: column} do
+      task = archived(column, "Held work")
+      held_board_fixture(board, user)
+      {:ok, view, _html} = live(conn, ~p"/boards/#{board}/archive")
+
+      assert render_click(view, "unarchive", %{"id" => task.id}) =~ "Task unarchived successfully"
+      assert Tasks.get_task!(task.id).archived_at == nil
+    end
+
+    test "a board with no hold shows no On hold state and keeps Delete forever",
+         %{conn: conn, board: board, column: column} do
+      task = archived(column, "Free work")
+      {:ok, view, html} = live(conn, ~p"/boards/#{board}/archive")
+
+      refute html =~ @sentence
+      refute has_element?(view, ~s([data-archive-row-state]))
+      open_menu(view, task)
+      assert has_element?(view, "[data-archive-menu-delete]")
     end
   end
 end

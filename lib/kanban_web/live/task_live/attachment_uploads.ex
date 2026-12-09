@@ -29,6 +29,7 @@ defmodule KanbanWeb.TaskLive.AttachmentUploads do
   alias Kanban.Attachments.ContentType
   alias Kanban.Attachments.Filename
   alias Kanban.Attachments.Limits
+  alias Kanban.Attachments.Usage
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskComment
   alias KanbanWeb.Sentences
@@ -152,8 +153,29 @@ defmodule KanbanWeb.TaskLive.AttachmentUploads do
 
     %{
       stored: for({_name, {:ok, attachment}} <- results, do: attachment),
-      failed: for({name, {:error, reason}} <- results, do: {name, reason})
+      failed:
+        add_held_bytes(for({name, {:error, reason}} <- results, do: {name, reason}), attrs.task)
     }
+  end
+
+  @doc """
+  Turns each `:quota_exceeded` in `failed` (`{client_name, reason}` pairs)
+  into `{:quota_exceeded, held_bytes}`, the bytes legal holds keep in the
+  task's quota scope, so the refusal names them (§10.4). The held bytes are
+  read once, and only when a file was refused for quota.
+  """
+  @spec add_held_bytes([{String.t(), term()}], Task.t()) :: [{String.t(), term()}]
+  def add_held_bytes(failed, %Task{} = task) do
+    if Enum.any?(failed, &match?({_name, :quota_exceeded}, &1)) do
+      held = Usage.held_bytes_for_task(task.id)
+
+      Enum.map(failed, fn
+        {name, :quota_exceeded} -> {name, {:quota_exceeded, held}}
+        other -> other
+      end)
+    else
+      failed
+    end
   end
 
   @doc """
@@ -324,6 +346,21 @@ defmodule KanbanWeb.TaskLive.AttachmentUploads do
   end
 
   @doc """
+  The sentence a quota refusal adds for the storage legal holds keep, or
+  `nil` when none is held. It names no matter, hold or board (D3): only the
+  amount, and what an org-admin can do.
+  """
+  @spec held_line(non_neg_integer()) :: String.t() | nil
+  def held_line(0), do: nil
+
+  def held_line(held_bytes) when is_integer(held_bytes) and held_bytes > 0 do
+    gettext(
+      "%{held} of this storage is held: held files can't be deleted until their hold is released. An org-admin can ask Stride for more storage.",
+      held: format_size(held_bytes)
+    )
+  end
+
+  @doc """
   A translated message for a LiveView upload error (`:too_large`,
   `:not_accepted`, `:too_many_files`, `:external_client_failure`) or a
   `Kanban.Attachments` refusal.
@@ -358,6 +395,16 @@ defmodule KanbanWeb.TaskLive.AttachmentUploads do
   # a board outside an Organization has a quota too.
   def error_message(:quota_exceeded),
     do: gettext("There is not enough attachment storage left for this file.")
+
+  # With the bytes legal holds keep in the quota scope: a held line follows
+  # only when some are held.
+  def error_message({:quota_exceeded, held_bytes}) do
+    [error_message(:quota_exceeded), held_line(held_bytes)]
+    |> Enum.reject(&is_nil/1)
+    |> join_sentences()
+  end
+
+  def error_message(:legal_hold), do: KanbanWeb.HoldNotice.refusal_message()
 
   def error_message(:incomplete), do: gettext("This file did not finish uploading.")
 

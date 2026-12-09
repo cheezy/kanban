@@ -30,6 +30,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
   alias Kanban.Tasks
   alias KanbanWeb.ArchiveLive.Access
   alias KanbanWeb.ArchiveLive.Filters
+  alias KanbanWeb.ArchiveLive.Flashes
   alias KanbanWeb.ArchiveLive.Reload
   alias KanbanWeb.IdParams
 
@@ -190,7 +191,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
     |> authorize_modify_for_archived(id)
     |> case do
       {:ok, task} -> perform_unarchive(socket, task)
-      {:error, reason} -> {:noreply, flash_for(socket, :unarchive, reason)}
+      {:error, reason} -> {:noreply, Flashes.refusal(socket, :unarchive, reason)}
     end
   end
 
@@ -202,7 +203,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
     |> authorize_modify_for_archived(id)
     |> case do
       {:ok, task} -> perform_delete(socket, task)
-      {:error, reason} -> {:noreply, flash_for(socket, :delete, reason)}
+      {:error, reason} -> {:noreply, Flashes.refusal(socket, :delete, reason)}
     end
   end
 
@@ -264,6 +265,7 @@ defmodule KanbanWeb.ArchiveLive.Index do
     |> assign(:page_title, "Stride · Archive")
     |> assign(:board, board)
     |> Access.assign_access(Boards.get_user_access(board.id, user.id))
+    |> Access.assign_hold()
     |> assign_default_filters()
     |> assign(:all_rows, all_rows)
     |> assign(:rows, all_rows)
@@ -444,33 +446,11 @@ defmodule KanbanWeb.ArchiveLive.Index do
          |> put_flash(:info, gettext("Task deleted successfully"))
          |> reload()}
 
-      {:error, _changeset} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to delete task"))}
+      # A hold placed since the page loaded: the refusal re-reads it, so the
+      # rows show On hold and Delete forever disabled.
+      {:error, reason} ->
+        {:noreply, socket |> Flashes.refusal(:delete, reason) |> Access.refresh()}
     end
-  end
-
-  defp flash_for(socket, :unarchive, :not_authorized) do
-    put_flash(
-      socket,
-      :error,
-      gettext("You do not have permission to unarchive tasks on this board")
-    )
-  end
-
-  defp flash_for(socket, :delete, :not_authorized) do
-    put_flash(
-      socket,
-      :error,
-      gettext("You do not have permission to delete tasks on this board")
-    )
-  end
-
-  defp flash_for(socket, :unarchive, _other) do
-    put_flash(socket, :error, gettext("Failed to unarchive task"))
-  end
-
-  defp flash_for(socket, :delete, _other) do
-    put_flash(socket, :error, gettext("Failed to delete task"))
   end
 
   # --- Lookup helpers ------------------------------------------------------

@@ -19,11 +19,17 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponent do
   the parent LiveView, which applies them with `apply_parent_message/2`. Label
   changes need no message: `Kanban.Labels` broadcasts them on the board's
   topic, which reaches this page and every other open view of the board.
+
+  On a board a legal hold covers, the Delete of a label a task carries is
+  disabled with a lock and the hold sentence; an unused label still deletes.
+  The context refuses a stale delete all the same (`{:error, :legal_hold}`).
   """
   use KanbanWeb, :live_component
 
   alias Kanban.Labels
   alias Kanban.Labels.Label
+  alias Kanban.LegalHolds
+  alias KanbanWeb.HoldNotice
   alias KanbanWeb.LabelChip
 
   @impl true
@@ -33,6 +39,7 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponent do
      |> assign(assigns)
      |> assign_new(:can_modify, fn -> false end)
      |> assign(:labels, Labels.list_viewable_labels(scope, board))
+     |> assign(:hold, LegalHolds.board_hold_state(board.id))
      |> assign_new(:editing_id, fn -> nil end)
      |> assign_new(:edit_form, fn -> nil end)
      |> assign_new(:new_form, fn -> new_form() end)
@@ -107,6 +114,10 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponent do
 
         {:error, %Ecto.Changeset{}} ->
           {:noreply, label_gone(socket)}
+
+        {:error, :legal_hold} ->
+          notify_parent({:flash, :error, HoldNotice.refusal_message()})
+          {:noreply, socket |> cancel_edit() |> reload_labels()}
 
         {:error, :unauthorized} ->
           deny(socket)
@@ -185,8 +196,14 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponent do
 
   defp reload_labels(socket) do
     %{current_scope: scope, board: board} = socket.assigns
-    assign(socket, :labels, Labels.list_viewable_labels(scope, board))
+
+    socket
+    |> assign(:labels, Labels.list_viewable_labels(scope, board))
+    |> assign(:hold, LegalHolds.board_hold_state(board.id))
   end
+
+  defp delete_held?(%{held?: held?, carried_label_ids: carried}, label),
+    do: held? and MapSet.member?(carried, label.id)
 
   # Bumping the revision gives the form a new id, so the client drops the
   # values it kept for the focused inputs and the cleared form shows.
@@ -220,6 +237,9 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponent do
       <p style="margin: 4px 0 12px; font-size: 11.5px; color: var(--ink-3); line-height: 1.5;">
         {gettext("Labels tag and filter tasks. Changes save immediately.")}
       </p>
+      <div :if={@can_modify and MapSet.size(@hold.carried_label_ids) > 0} style="margin: 0 0 12px;">
+        <HoldNotice.page_notice id={"board-labels-#{@board.id}-hold-notice"} />
+      </div>
 
       <p
         :if={@labels == []}
@@ -269,8 +289,14 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponent do
             >
               {gettext("Edit")}
             </button>
+            <HoldNotice.disabled_delete
+              :if={@can_modify and delete_held?(@hold, label)}
+              id={"label-delete-#{label.id}-held"}
+              label={gettext("Delete label %{name}", name: label.name)}
+              compact
+            />
             <button
-              :if={@can_modify}
+              :if={@can_modify and not delete_held?(@hold, label)}
               type="button"
               id={"label-delete-#{label.id}"}
               phx-click="delete"

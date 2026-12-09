@@ -43,6 +43,53 @@ defmodule Kanban.LegalHolds.Coverage do
   end
 
   @doc """
+  The ids among `board_ids` that an active hold covers, as a `MapSet`, in one
+  query, for a page that lists many boards. Invalid ids are dropped.
+  """
+  @spec held_board_ids([term()]) :: MapSet.t(pos_integer())
+  def held_board_ids(board_ids) when is_list(board_ids) do
+    ids = for id <- board_ids, {:ok, cast} <- [Access.cast_id(id)], uniq: true, do: cast
+
+    held_board_ids_query(ids)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  defp held_board_ids_query([]), do: from(b in Board, where: false, select: b.id)
+
+  defp held_board_ids_query(ids) do
+    from(b in Board,
+      as: :held_board,
+      join: w in Workspace,
+      as: :held_workspace,
+      on: w.id == b.workspace_id,
+      where: b.id in ^ids,
+      where: exists(covering_hold_subquery()),
+      select: b.id
+    )
+  end
+
+  @doc """
+  A subquery of the active holds covering one board, for an `exists/1` in a
+  query that binds the board `as: :held_board` and its workspace
+  `as: :held_workspace`. The same rule as `held_board?/1`.
+  """
+  @spec covering_hold_subquery() :: Ecto.Query.t()
+  def covering_hold_subquery do
+    from(h in LegalHold,
+      where:
+        is_nil(h.released_at) and
+          h.organization_id == parent_as(:held_workspace).organization_id,
+      where:
+        (h.scope_type == ^:board and h.scope_id == parent_as(:held_board).id) or
+          (h.scope_type == ^:workspace and h.scope_id == parent_as(:held_workspace).id) or
+          (h.scope_type == ^:organization and
+             h.scope_id == parent_as(:held_workspace).organization_id),
+      select: 1
+    )
+  end
+
+  @doc """
   For each of `holds` (all of one Organization), the boards its scope covers
   now and the tasks on them, open and archived:
   `%{hold_id => %{board_count: n, task_count: n}}`.

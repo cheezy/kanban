@@ -5,6 +5,7 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponentTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.LabelsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.TasksFixtures
   import Phoenix.LiveViewTest
 
@@ -381,6 +382,50 @@ defmodule KanbanWeb.BoardLive.LabelsManagerComponentTest do
       assert render(view) =~ @denied
       assert label_names(b) == ["Bug"]
       assert %Label{name: "Bug", color: :red} = Repo.get!(Label, l.id)
+    end
+  end
+
+  describe "on a board under a legal hold" do
+    setup %{conn: conn} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      carried = label_fixture(board, %{name: "Carried"})
+      unused = label_fixture(board, %{name: "Unused"})
+      task = board |> column_fixture() |> task_fixture()
+      Repo.insert!(%TaskLabel{task_id: task.id, label_id: carried.id})
+      %{hold: hold} = held_board_fixture(board, owner)
+
+      %{conn: conn, owner: owner, board: board, carried: carried, unused: unused, hold: hold}
+    end
+
+    test "disables the Delete of a carried label with the hold sentence, and an unused label still deletes",
+         %{conn: c, owner: o, board: b, carried: carried, unused: unused, hold: hold} do
+      view = open_settings(c, o, b)
+
+      assert has_element?(view, "#label-delete-#{carried.id}-held button[disabled]")
+      assert has_element?(view, "#label-delete-#{carried.id}-held .hero-lock-closed")
+      refute has_element?(view, "#label-delete-#{carried.id}")
+
+      html = view |> element(manager(b)) |> render()
+      assert html =~ "Deleting is turned off on this board by your Organization."
+      refute html =~ hold.matter_name
+
+      view |> element("#label-delete-#{unused.id}") |> render_click()
+      refute Repo.get(Label, unused.id)
+    end
+
+    test "a forced delete of a carried label is refused with the flash and the label kept",
+         %{conn: c, owner: o, board: b, carried: carried} do
+      view = open_settings(c, o, b)
+
+      view
+      |> with_target(manager(b))
+      |> render_click("delete", %{"id" => to_string(carried.id)})
+
+      assert render(view) =~
+               "This can&#39;t be deleted: deleting is turned off on this board by your Organization."
+
+      assert Repo.get(Label, carried.id)
     end
   end
 

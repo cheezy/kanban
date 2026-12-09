@@ -13,7 +13,9 @@ defmodule KanbanWeb.BoardLive.BoardGroups do
 
   @doc """
   Renders one board card. `id` is the stream's DOM id, which the delete control
-  hides optimistically.
+  hides optimistically. A board with `held: true` (a legal hold covers it, set
+  by `KanbanWeb.BoardLive.Index`) shows a disabled Delete with a lock and the
+  hold sentence under the card instead.
   """
   attr :id, :string, required: true
   attr :board, :map, required: true
@@ -22,6 +24,10 @@ defmodule KanbanWeb.BoardLive.BoardGroups do
     ~H"""
     <div id={@id} class="relative group h-full">
       <BoardPulseCard.board_pulse_card board={@board} />
+      <KanbanWeb.HoldNotice.page_notice
+        :if={owner_held?(@board)}
+        id={"#{@id}-hold-notice"}
+      />
 
       <div class="absolute top-2 right-2 flex items-center gap-1">
         <.link
@@ -32,8 +38,14 @@ defmodule KanbanWeb.BoardLive.BoardGroups do
         >
           <.icon name="hero-pencil-square" class="h-4 w-4" />
         </.link>
+        <KanbanWeb.HoldNotice.disabled_delete
+          :if={owner_held?(@board)}
+          id={"#{@id}-delete-held"}
+          label={gettext("Delete board")}
+          compact
+        />
         <.link
-          :if={Map.get(@board, :user_access) == :owner}
+          :if={Map.get(@board, :user_access) == :owner and not Map.get(@board, :held, false)}
           phx-click={JS.push("delete", value: %{id: @board.id}) |> hide("##{@id}")}
           data-confirm={gettext("Are you sure you want to delete this board?")}
           class="inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity p-1 rounded hover:bg-[var(--st-blocked-soft)] text-[var(--st-blocked)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -45,6 +57,9 @@ defmodule KanbanWeb.BoardLive.BoardGroups do
     </div>
     """
   end
+
+  defp owner_held?(board),
+    do: Map.get(board, :user_access) == :owner and Map.get(board, :held, false)
 
   @doc """
   Renders a headed group of board cards from a stream, with `empty` shown when

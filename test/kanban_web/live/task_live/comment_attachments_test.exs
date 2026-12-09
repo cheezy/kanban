@@ -144,8 +144,18 @@ defmodule KanbanWeb.TaskLive.CommentAttachmentsTest do
                can_attach?: false,
                attach_locked?: false,
                attach_room: 0,
-               moderates_files?: false
+               moderates_files?: false,
+               board_held?: false
              }
+    end
+
+    test "board_held? is true only while a legal hold covers the board",
+         %{owner: owner, task: task, board: board} do
+      scope = Scope.for_user(owner)
+      assert %{board_held?: false} = CommentAttachments.load(scope, task, board.id)
+
+      Kanban.LegalHoldsFixtures.held_board_fixture(board, owner)
+      assert %{board_held?: true} = CommentAttachments.load(scope, task, board.id)
     end
 
     # Async: reads the configured limit rather than changing it.

@@ -34,6 +34,7 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
   alias Kanban.Accounts.User
   alias Kanban.Attachments.ContentType
   alias KanbanWeb.AttachmentResponse
+  alias KanbanWeb.HoldNotice
   alias KanbanWeb.LocalTime
   alias KanbanWeb.TaskLive.AttachmentUploads
   alias KanbanWeb.TimeAgo
@@ -43,16 +44,23 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
 
   `can_delete` is a one-argument function answering whether the viewer may
   delete an attachment; when it is `nil` no delete control is rendered. The
-  delete button sends `delete_event` with `phx-value-id` to `target`.
+  delete button sends `delete_event` with `phx-value-id` to `target`. When
+  `held` (a legal hold covers the board), each Delete the viewer could use is
+  disabled with a lock, and the hold sentence shows above the list.
   """
   attr :attachments, :list, required: true
   attr :dom_prefix, :string, required: true
   attr :target, :any, default: nil
   attr :can_delete, :any, default: nil
   attr :delete_event, :string, default: "delete-attachment"
+  attr :held, :boolean, default: false
 
   def attachment_list(assigns) do
     ~H"""
+    <HoldNotice.page_notice
+      :if={@held and Enum.any?(@attachments, &deletable?(@can_delete, &1))}
+      id={"#{@dom_prefix}-hold-notice"}
+    />
     <p
       :if={@attachments == []}
       id={"#{@dom_prefix}-empty"}
@@ -107,8 +115,14 @@ defmodule KanbanWeb.TaskLive.Components.AttachmentItems do
         >
           {gettext("Download")}
         </.link>
+        <HoldNotice.disabled_delete
+          :if={@held and deletable?(@can_delete, attachment)}
+          id={"#{@dom_prefix}-attachment-#{attachment.id}-delete-held"}
+          label={gettext("Delete %{name}", name: attachment.filename)}
+          compact
+        />
         <.button
-          :if={deletable?(@can_delete, attachment)}
+          :if={not @held and deletable?(@can_delete, attachment)}
           type="button"
           class="btn btn-ghost btn-xs"
           phx-click={@delete_event}

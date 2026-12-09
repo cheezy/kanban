@@ -346,7 +346,7 @@ msgstr "Spalte"
 msgid "Create a new task"
 msgstr "Neue Aufgabe erstellen"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #: lib/kanban_web/live/board_live/task_actions.ex
 #, elixir-autogen, elixir-format
@@ -1956,6 +1956,7 @@ msgstr "Löschen"
 msgid "Failed to archive task"
 msgstr "Aufgabe konnte nicht archiviert werden"
 
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/archive_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to unarchive task"
@@ -2971,7 +2972,7 @@ msgstr "Während viele große Organisationen versuchen, Ergebnisse durch das Mes
 msgid "You do not have permission to archive tasks on this board"
 msgstr "Sie sind nicht berechtigt, Aufgaben auf diesem Board zu archivieren"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #: lib/kanban_web/live/board_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to delete tasks on this board"
@@ -2993,7 +2994,7 @@ msgstr "Sie sind nicht berechtigt, Aufgaben auf diesem Board zu verschieben"
 msgid "You do not have permission to promote goals on this board"
 msgstr "Sie sind nicht berechtigt, Ziele auf diesem Board hochzustufen"
 
-#: lib/kanban_web/live/archive_live/index.ex
+#: lib/kanban_web/live/archive_live/flashes.ex
 #, elixir-autogen, elixir-format
 msgid "You do not have permission to unarchive tasks on this board"
 msgstr "Sie sind nicht berechtigt, Aufgaben auf diesem Board zu entarchivieren"
@@ -18144,3 +18145,28 @@ msgstr "Rechtliche Aufbewahrung aufgehoben"
 msgctxt "audit action"
 msgid "Legal hold deletion refused"
 msgstr "Löschung wegen rechtlicher Aufbewahrung verweigert"
+
+#: lib/kanban_web/live/task_live/attachment_uploads.ex
+#, elixir-autogen, elixir-format
+msgid "%{held} of this storage is held: held files can't be deleted until their hold is released. An org-admin can ask Stride for more storage."
+msgstr "%{held} dieses Speichers sind gesperrt: Gesperrte Dateien können erst gelöscht werden, wenn ihre Sperre aufgehoben ist. Ein Org-Admin kann bei Stride mehr Speicher anfragen."
+
+#: lib/kanban_web/live/task_live/components/comment_row.ex
+#, elixir-autogen, elixir-format
+msgid "Delete comment"
+msgstr "Kommentar löschen"
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Deleting is turned off on this board by your Organization."
+msgstr "Löschen ist auf diesem Board von Ihrer Organisation deaktiviert."
+
+#: lib/kanban_web/components/archive_row.ex
+#, elixir-autogen, elixir-format
+msgid "On hold"
+msgstr "Gesperrt"
+
+#: lib/kanban_web/components/hold_notice.ex
+#, elixir-autogen, elixir-format
+msgid "This can't be deleted: deleting is turned off on this board by your Organization."
+msgstr "Dies kann nicht gelöscht werden: Löschen ist auf diesem Board von Ihrer Organisation deaktiviert."

@@ -222,6 +222,12 @@ defmodule Kanban.LegalHolds do
   @doc "See `Kanban.LegalHolds.Coverage.held_board?/1`. Takes no scope."
   defdelegate held_board?(board_id), to: Coverage
 
+  @doc "See `Kanban.LegalHolds.HeldBoard.state/1`. Takes no scope."
+  defdelegate board_hold_state(board_id), to: Kanban.LegalHolds.HeldBoard, as: :state
+
+  @doc "See `Kanban.LegalHolds.Coverage.held_board_ids/1`. Takes no scope."
+  defdelegate held_board_ids(board_ids), to: Coverage
+
   @doc "See `Kanban.LegalHolds.Coverage.covering_hold_ids/1`. Takes no scope."
   defdelegate covering_hold_ids(board_id), to: Coverage
 

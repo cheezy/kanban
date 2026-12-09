@@ -6,6 +6,7 @@ defmodule Kanban.Workspaces.Export.AttachmentsRoundtripTest do
 
   import Kanban.AttachmentHookStorage, only: [use_hook_storage: 0]
   import Kanban.AttachmentsFixtures
+  import Kanban.LegalHoldsFixtures
   import Kanban.WorkspaceExportFixtures
 
   alias Kanban.Attachments.BlobDeletion
@@ -424,6 +425,37 @@ defmodule Kanban.Workspaces.Export.AttachmentsRoundtripTest do
       # Exactly at the quota fits.
       put_env(Limits, organization_quota_bytes: used + needed)
       assert {:ok, _report} = Importer.import_archive(path, ctx.org_admin.email)
+    end
+
+    test "a quota refusal names the held bytes when a hold covers the Organization's files",
+         ctx do
+      path = archive_path(ctx)
+      used = Usage.bytes_used({:organization, ctx.organization.id})
+      put_env(Limits, organization_quota_bytes: used)
+      use_hook_storage()
+      hold = legal_hold_fixture(ctx.organization, ctx.org_admin)
+      held = Usage.held_bytes({:organization, ctx.organization.id})
+      assert held > 0
+
+      assert Importer.import_archive(path, ctx.org_admin.email) ==
+               {:error, {:quota_exceeded, held}}
+
+      error =
+        assert_raise Mix.Error, fn ->
+          ExUnit.CaptureIO.capture_io(fn ->
+            Mix.Tasks.Kanban.ImportWorkspace.run([
+              "--file",
+              path,
+              "--org-admin-email",
+              ctx.org_admin.email
+            ])
+          end)
+        end
+
+      assert error.message =~ "do not fit in the Organization's storage quota."
+      assert error.message =~ "of that storage is held: held files can't be deleted"
+      assert error.message =~ "Nothing was written."
+      refute error.message =~ hold.matter_name
     end
 
     test "the quota lock is not held while blobs are stored", ctx do
