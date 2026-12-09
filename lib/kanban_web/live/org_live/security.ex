@@ -34,6 +34,15 @@ defmodule KanbanWeb.OrgLive.Security do
   The `refuse_code_diffs` checkbox (W2991) is always rendered. Turning it on
   stops Stride storing code diffs for the Organization's boards and clears
   the ones already stored (`Kanban.Organizations.CodeDiffPolicy`).
+
+  The Archived task retention card (W2871) sits below the policy form with a
+  form of its own (D12); its markup, confirmation and event bodies live in
+  `KanbanWeb.OrgLive.ArchivedRetentionCard`. Its events go through
+  `with_org_admin/2` like the others, and its params through
+  `FormParams.scalar/2`. A `validate_archived_task_retention` or
+  `save_archived_task_retention` whose param is missing or not a map runs the
+  org-admin check and changes nothing, and a confirm with no confirmation
+  open does nothing.
   """
   use KanbanWeb, :live_view
 
@@ -49,6 +58,7 @@ defmodule KanbanWeb.OrgLive.Security do
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Organizations.SecurityPolicy
   alias KanbanWeb.LocalTime
+  alias KanbanWeb.OrgLive.ArchivedRetentionCard
   alias KanbanWeb.OrgLive.FormParams
 
   @impl true
@@ -64,7 +74,10 @@ defmodule KanbanWeb.OrgLive.Security do
        :mobile_preview?,
        FeatureFlags.enabled?(socket.assigns.current_scope, :mobile_app_preview)
      )
-     |> assign_policy(policy)}
+     |> assign_policy(policy)
+     |> ArchivedRetentionCard.assign_retention(
+       SecurityPolicies.archived_task_retention_view(organization.id)
+     )}
   end
 
   @impl true
@@ -95,7 +108,40 @@ defmodule KanbanWeb.OrgLive.Security do
     with_org_admin(socket, fn _actor -> {:noreply, socket} end)
   end
 
+  def handle_event(event, params, socket)
+      when event in ["validate_archived_task_retention", "save_archived_task_retention"] and
+             is_map(params) do
+    with_org_admin(socket, fn actor -> retention_event(event, params, socket, actor) end)
+  end
+
+  def handle_event("confirm_archived_task_retention", _params, socket) do
+    with_org_admin(socket, fn actor -> ArchivedRetentionCard.confirm(socket, actor) end)
+  end
+
+  def handle_event("cancel_archived_task_retention", _params, socket) do
+    with_org_admin(socket, fn _actor -> ArchivedRetentionCard.cancel_confirmation(socket) end)
+  end
+
+  def handle_event("cancel_archived_task_retention_change", _params, socket) do
+    with_org_admin(socket, fn actor -> ArchivedRetentionCard.cancel_change(socket, actor) end)
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  # The card's form params; a missing or non-map one cannot come from the page
+  # and changes nothing.
+  defp retention_event(event, params, socket, actor) do
+    case Map.get(params, ArchivedRetentionCard.form_key()) do
+      form when is_map(form) and event == "validate_archived_task_retention" ->
+        ArchivedRetentionCard.validate(socket, form)
+
+      form when is_map(form) ->
+        ArchivedRetentionCard.save(socket, actor, form)
+
+      _missing_or_not_a_map ->
+        {:noreply, socket}
+    end
+  end
 
   # A hide-titles value is refused while its checkbox is not rendered, so only
   # a crafted event could send one, and it cannot change the policy either way.

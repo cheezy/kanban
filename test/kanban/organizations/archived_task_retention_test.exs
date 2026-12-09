@@ -11,11 +11,9 @@ defmodule Kanban.Organizations.ArchivedTaskRetentionTest do
   use Oban.Testing, repo: Kanban.Repo
 
   import Kanban.AccountsFixtures
+  import Kanban.ArchivedTaskRetentionFixtures
   import Kanban.BoardsFixtures
-  import Kanban.ColumnsFixtures
   import Kanban.OrganizationsFixtures
-  import Kanban.TasksFixtures
-  import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.User
   alias Kanban.AuditLog.AuditEvent
@@ -24,7 +22,6 @@ defmodule Kanban.Organizations.ArchivedTaskRetentionTest do
   alias Kanban.Organizations.ArchivedTaskRetention
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Organizations.SecurityPolicy
-  alias Kanban.Tasks.Task
 
   @day 24 * 60 * 60
   @week 7 * @day
@@ -55,18 +52,6 @@ defmodule Kanban.Organizations.ArchivedTaskRetentionTest do
     }
   end
 
-  defp put_site_days(days) do
-    original = Application.get_env(:kanban, Kanban.Retention.PurgeWorker)
-
-    Application.put_env(
-      :kanban,
-      Kanban.Retention.PurgeWorker,
-      Keyword.put(original, :archived_task_retention_days, days)
-    )
-
-    on_exit(fn -> Application.put_env(:kanban, Kanban.Retention.PurgeWorker, original) end)
-  end
-
   defp days(n),
     do: %{"archived_task_retention" => "days", "archived_task_retention_days" => "#{n}"}
 
@@ -85,24 +70,68 @@ defmodule Kanban.Organizations.ArchivedTaskRetentionTest do
 
   defp recipients, do: jobs() |> Enum.map(& &1.args["user_id"]) |> Enum.sort()
 
-  # A board in one of the Organization's workspaces, with a column.
-  defp org_column(organization) do
-    workspace = org_workspace_fixture(organization)
-    board = board_fixture(user_fixture())
-
-    from(b in Board, where: b.id == ^board.id)
-    |> Repo.update_all(set: [workspace_id: workspace.id])
-
-    column_fixture(board)
-  end
-
-  defp archived_task(column, at) do
-    task = task_fixture(column)
-    from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: [archived_at: at])
-    task
-  end
-
   defp ago(now, days), do: DateTime.add(now, -days * @day, :second)
+
+  describe "archived_task_retention_view/1" do
+    test "with no policy row it shows the defaults, the site setting and no requester",
+         %{organization: organization} do
+      put_site_days(90)
+
+      assert %{
+               policy: %SecurityPolicy{id: nil, archived_task_retention: :site},
+               site_days: 90,
+               requester: nil
+             } =
+               SecurityPolicies.archived_task_retention_view(organization.id)
+    end
+
+    test "site days are nil while the site setting is unset", %{organization: organization} do
+      put_site_days(nil)
+      assert %{site_days: nil} = SecurityPolicies.archived_task_retention_view(organization.id)
+    end
+
+    test "a waiting change names who asked", %{organization: organization, admin: admin} do
+      {:ok, _} =
+        User |> Repo.get!(admin.id) |> Ecto.Changeset.change(name: "Ada Admin") |> Repo.update()
+
+      assert {:ok, _} = SecurityPolicies.set_archived_task_retention(admin, days(30))
+
+      assert %{requester: {:user, "Ada Admin"}, policy: %{pending_archived_task_retention: :days}} =
+               SecurityPolicies.archived_task_retention_view(organization.id)
+    end
+
+    test "a requester with no name is shown by email", %{organization: organization, admin: admin} do
+      {:ok, _} = User |> Repo.get!(admin.id) |> Ecto.Changeset.change(name: nil) |> Repo.update()
+      assert {:ok, _} = SecurityPolicies.set_archived_task_retention(admin, days(30))
+
+      assert %{requester: {:user, email}} =
+               SecurityPolicies.archived_task_retention_view(organization.id)
+
+      assert email == admin.email
+    end
+
+    test "a waiting change whose requester was deleted shows a deleted account",
+         %{organization: organization, admin: admin} do
+      assert {:ok, _} = SecurityPolicies.set_archived_task_retention(admin, days(30))
+
+      from(p in SecurityPolicy, where: p.organization_id == ^organization.id)
+      |> Repo.update_all(set: [archived_task_retention_requested_by_id: nil])
+
+      assert %{requester: :deleted} =
+               SecurityPolicies.archived_task_retention_view(organization.id)
+    end
+  end
+
+  describe "change_archived_task_retention/2" do
+    test "checks the choice and days without writing", %{organization: organization} do
+      policy = SecurityPolicies.policy_for_organization(organization.id)
+
+      assert SecurityPolicies.change_archived_task_retention(policy, days(30)).valid?
+      refute SecurityPolicies.change_archived_task_retention(policy, days(29)).valid?
+      refute SecurityPolicies.change_archived_task_retention(policy, choice("weekly")).valid?
+      assert policy(organization) == nil
+    end
+  end
 
   describe "effective_days/4" do
     test "the effective period for a board in its join grace is the longer of the site setting and the Organization's" do

@@ -90,6 +90,7 @@
             )
           }
         />
+        <%!-- H7 adds its audit-pause notice here. --%>
       </.settings_card>
 
       <.settings_card
@@ -136,5 +137,15 @@
         </.button>
       </div>
     </.form>
+
+    <%!-- Its own form, outside #security-policy-form (D12). --%>
+    <div class="mt-5 max-w-3xl">
+      <ArchivedRetentionCard.card retention={@retention} form={@retention_form} />
+    </div>
   </div>
+
+  <%!-- D498: overlays render outside the scrolling <main>. --%>
+  <:modals>
+    <ArchivedRetentionCard.confirm_dialog confirmation={@retention_confirmation} />
+  </:modals>
 </Layouts.app>

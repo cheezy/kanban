@@ -131,6 +131,51 @@ defmodule Kanban.Organizations.SecurityPolicies do
   def preview_archived_task_retention(%User{} = actor, attrs),
     do: ArchivedTaskRetention.preview(actor, attrs)
 
+  @doc """
+  Returns a changeset for the archived task retention form, checked by
+  `SecurityPolicy.archived_task_retention_changeset/2`. It writes nothing.
+  """
+  @spec change_archived_task_retention(SecurityPolicy.t(), map()) :: Ecto.Changeset.t()
+  def change_archived_task_retention(%SecurityPolicy{} = policy, attrs \\ %{}),
+    do: SecurityPolicy.archived_task_retention_changeset(policy, attrs)
+
+  @typedoc "Who asked for the waiting archived task retention change."
+  @type retention_requester :: nil | :deleted | {:user, String.t()}
+
+  @doc """
+  What the Security page's archived task retention card shows for the
+  Organization: its policy (the unsaved defaults when it has no row), the
+  site setting `archived_task_retention_days` (`nil` when unset), and who
+  asked for the waiting change: `nil` when none waits, `{:user, label}` with
+  their name (or email when they have none), or `:deleted` when their
+  account is gone. Callers must be the Organization's org-admins.
+  """
+  @spec archived_task_retention_view(pos_integer()) :: %{
+          policy: SecurityPolicy.t(),
+          site_days: pos_integer() | nil,
+          requester: retention_requester()
+        }
+  def archived_task_retention_view(organization_id) when is_integer(organization_id) do
+    policy = policy_for_organization(organization_id)
+
+    %{
+      policy: policy,
+      site_days: ArchivedTaskRetention.site_archived_task_retention_days(),
+      requester: requester(policy)
+    }
+  end
+
+  defp requester(%SecurityPolicy{pending_archived_task_retention: nil}), do: nil
+  defp requester(%SecurityPolicy{archived_task_retention_requested_by_id: nil}), do: :deleted
+
+  defp requester(%SecurityPolicy{} = policy) do
+    case Repo.preload(policy, :archived_task_retention_requested_by).archived_task_retention_requested_by do
+      %User{name: name} when is_binary(name) and name != "" -> {:user, name}
+      %User{email: email} -> {:user, email}
+      nil -> :deleted
+    end
+  end
+
   defp save_policy(organization_id, actor, attrs) do
     Repo.transact(fn ->
       policy = locked_policy(organization_id)

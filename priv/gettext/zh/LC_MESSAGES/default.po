@@ -147,6 +147,7 @@ msgstr "密码"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
 #: lib/kanban_web/live/column_live/form_component.html.heex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
@@ -201,6 +202,7 @@ msgstr "看板更新成功"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
@@ -11553,6 +11555,7 @@ msgstr "要求每位成员使用双重验证"
 msgid "Required since %{time}."
 msgstr "自 %{time} 起要求。"
 
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Retention in days (%{min} to %{max})"
@@ -14700,6 +14703,7 @@ msgstr[0] "%{count} 个审计事件将永远不会到达此目标。"
 
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "A deleted account"
 msgstr "已删除的账户"
@@ -17757,6 +17761,7 @@ msgid "%{actor} shortened how long this Organization keeps archived tasks."
 msgstr "%{actor} 缩短了此组织保留已归档任务的时间。"
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} day"
 msgid_plural "%{count} days"
@@ -17783,16 +17788,19 @@ msgid "Cancelled change"
 msgstr "已取消的更改"
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "Follow the site setting"
 msgstr "遵循站点设置"
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "Forever"
 msgstr "永久"
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "New period"
 msgstr "新期限"
@@ -17887,3 +17895,121 @@ msgstr[0] "今晚的运行将按现在生效的期限删除约 %{count} 个已�
 msgctxt "audit action"
 msgid "Archived task retention change applied"
 msgstr "已应用已归档任务保留期限更改"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "A daily job deletes your Organization's archived tasks older than this period. Deleted archived tasks can't be recovered, and their files are deleted with them."
+msgstr "每日任务会删除您组织中早于此期限的已归档任务。已删除的归档任务无法恢复，其文件也会一并删除。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "A number of days"
+msgstr "指定天数"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "A shorter period is waiting"
+msgstr "有一个更短的期限正在等待"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Applies from"
+msgstr "生效日期"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Archived task retention"
+msgstr "已归档任务保留"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Archived task retention could not be saved."
+msgstr "无法保存已归档任务保留期限。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Archived task retention saved. It applies now."
+msgstr "已保存已归档任务保留期限，立即生效。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Asked by"
+msgstr "申请人"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel change"
+msgstr "取消更改"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Follow the site setting: currently %{count} day."
+msgid_plural "Follow the site setting: currently %{count} days."
+msgstr[0] "遵循站点设置：当前为 %{count} 天。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Follow the site setting: currently kept forever."
+msgstr "遵循站点设置：当前永久保留。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Keep archived tasks"
+msgstr "已归档任务保留方式"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "No change is waiting now."
+msgstr "当前没有等待中的更改。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing changed. That period is already in force."
+msgstr "没有更改，该期限已在生效中。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Save archived task retention"
+msgstr "保存已归档任务保留期限"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Schedule a shorter period?"
+msgstr "要安排更短的期限吗？"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Schedule change"
+msgstr "安排更改"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The change could not be cancelled. Try again."
+msgstr "无法取消更改，请重试。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The shorter period is scheduled. It applies from %{date}."
+msgstr "已安排更短的期限，将于 %{date} 生效。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change was cancelled."
+msgstr "已取消等待中的更改。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change was replaced. The new period applies now."
+msgstr "已替换等待中的更改，新期限立即生效。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "This shorter period applies from %{date}. It will delete about %{count} archived task then."
+msgid_plural "This shorter period applies from %{date}. It will delete about %{count} archived tasks then."
+msgstr[0] "此更短期限将于 %{date} 生效，届时将删除约 %{count} 个已归档任务。"
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Your shorter period replaced the waiting change. It applies from %{date}."
+
+msgstr "您的更短期限已替换等待中的更改，将于 %{date} 生效。"

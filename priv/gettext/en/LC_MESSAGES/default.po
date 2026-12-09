@@ -147,6 +147,7 @@ msgstr ""
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
 #: lib/kanban_web/live/column_live/form_component.html.heex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/security.html.heex
@@ -201,6 +202,7 @@ msgstr ""
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
@@ -11532,6 +11534,7 @@ msgstr ""
 msgid "Required since %{time}."
 msgstr ""
 
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/security.html.heex
 #, elixir-autogen, elixir-format
 msgid "Retention in days (%{min} to %{max})"
@@ -14693,6 +14696,7 @@ msgstr[1] ""
 
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "A deleted account"
 msgstr ""
@@ -17765,6 +17769,7 @@ msgid "%{actor} shortened how long this Organization keeps archived tasks."
 msgstr ""
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} day"
 msgid_plural "%{count} days"
@@ -17792,16 +17797,19 @@ msgid "Cancelled change"
 msgstr ""
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "Follow the site setting"
 msgstr ""
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "Forever"
 msgstr ""
 
 #: lib/kanban_web/emails/legal_hold_email.ex
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
 #, elixir-autogen, elixir-format
 msgid "New period"
 msgstr ""
@@ -17897,4 +17905,123 @@ msgstr[1] ""
 #, elixir-autogen, elixir-format
 msgctxt "audit action"
 msgid "Archived task retention change applied"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "A daily job deletes your Organization's archived tasks older than this period. Deleted archived tasks can't be recovered, and their files are deleted with them."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "A number of days"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "A shorter period is waiting"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Applies from"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Archived task retention"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Archived task retention could not be saved."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Archived task retention saved. It applies now."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Asked by"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel change"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Follow the site setting: currently %{count} day."
+msgid_plural "Follow the site setting: currently %{count} days."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Follow the site setting: currently kept forever."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Keep archived tasks"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "No change is waiting now."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing changed. That period is already in force."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Save archived task retention"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Schedule a shorter period?"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Schedule change"
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The change could not be cancelled. Try again."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The shorter period is scheduled. It applies from %{date}."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change was cancelled."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "The waiting change was replaced. The new period applies now."
+msgstr ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "This shorter period applies from %{date}. It will delete about %{count} archived task then."
+msgid_plural "This shorter period applies from %{date}. It will delete about %{count} archived tasks then."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/live/org_live/archived_retention_card.ex
+#, elixir-autogen, elixir-format
+msgid "Your shorter period replaced the waiting change. It applies from %{date}."
 msgstr ""
