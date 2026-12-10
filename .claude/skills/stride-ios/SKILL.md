@@ -149,7 +149,7 @@ iOS and Phoenix rows.
 | `mobile/ios/StrideTests/**`, `mobile/ios/StrideUITests/**`, `mobile/ios/StrideKit/Tests/**` | `swift-testing-pro:swift-testing-pro` |
 | `mobile/ios/StrideKit/Sources/**/*.swift` | `swift-concurrency-pro:swift-concurrency-pro` |
 | `mobile/ios/**/*.swift` when the text matches `import SwiftData\|@Model\b\|ModelContext\|ModelContainer\|FetchDescriptor` | `swiftdata-pro:swiftdata-pro` |
-| `mobile/ios/Stride/Features/**`, `mobile/ios/Stride/DesignSystem/**`, `mobile/ios/**/*.xcstrings` | `stride-ios-design` |
+| `mobile/ios/Stride/Features/**`, `mobile/ios/Stride/DesignSystem/**` | `stride-ios-design` |
 | `mobile/ios/StrideUITests/**` | `stride-ios-versions` |
 | `mobile/ios/StrideKit/Sources/StrideKit/{Approval,Cache,Live,Push}/**`, `mobile/ios/Stride/Features/Review/**`, `mobile/ios/Stride/Widget/**` | `stride-ios-data` |
 | `lib/**/*.ex`, `test/**/*.ex`, `test/**/*.exs`, `config/**/*.exs`, `priv/**/*.exs`, `**/*.heex`, `mix.exs` | `stride-development-guidelines`, `elixir-phoenix-guide:elixir-essentials` |
@@ -158,7 +158,7 @@ iOS and Phoenix rows.
 | `priv/repo/migrations/**` | `elixir-phoenix-guide:ecto-migrations-safety` |
 | `assets/**` | `stride-development-guidelines` |
 
-Exempt: `**/*.md`, `docs/**`, `.stride/**`, `.claude/**`, `mobile/ios/build/**`.
+Exempt: `**/*.md`, `docs/**`, `.stride/**`, `.claude/**`, `mobile/ios/build/**`, `mobile/ios/**/*.xcstrings`.
 
 ## References
 

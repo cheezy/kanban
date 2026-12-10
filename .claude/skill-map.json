@@ -6,6 +6,7 @@
     ".stride/**",
     ".claude/**",
     "mobile/ios/build/**",
+    "mobile/ios/**/*.xcstrings",
     "mobile/android/**/build/**",
     "mobile/android/.gradle/**",
     "mobile/android/.kotlin/**"
@@ -33,7 +34,7 @@
       "skills": ["swiftdata-pro:swiftdata-pro"]
     },
     {
-      "paths": ["mobile/ios/Stride/Features/**", "mobile/ios/Stride/DesignSystem/**", "mobile/ios/**/*.xcstrings"],
+      "paths": ["mobile/ios/Stride/Features/**", "mobile/ios/Stride/DesignSystem/**"],
       "skills": ["stride-ios-design"]
     },
     {
