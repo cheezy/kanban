@@ -450,7 +450,9 @@ defmodule Kanban.ReleaseTest do
                :intact
     end
 
-    test "names a guarded table attached as a partition, whose parent's triggers it takes as internal ones" do
+    # PostgreSQL marks the trigger the partition takes from its parent internal
+    # before version 15 and not from 15 on; both are reported.
+    test "names a guarded table attached as a partition, and the row trigger it takes from its parent" do
       assert with_change([
                "CREATE TABLE public.klh_test_parent (LIKE public.task_comments) PARTITION BY LIST (id)",
                "CREATE FUNCTION public.klh_test_rewrite() RETURNS trigger LANGUAGE plpgsql " <>
@@ -458,7 +460,7 @@ defmodule Kanban.ReleaseTest do
                "CREATE TRIGGER aa_klh_test_rewrite BEFORE UPDATE ON public.klh_test_parent " <>
                  "FOR EACH ROW EXECUTE FUNCTION public.klh_test_rewrite()",
                "ALTER TABLE public.klh_test_parent ATTACH PARTITION public.task_comments DEFAULT"
-             ]) == {:degraded, [:guard_schema_changed]}
+             ]) == {:degraded, [:guard_unexpected_trigger, :guard_schema_changed]}
     end
 
     test "names a disabled internal foreign key trigger on either table of a key the guards rely on" do

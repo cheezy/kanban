@@ -160,7 +160,8 @@ defmodule Kanban.LegalHolds.Guards.Status do
   gained a rewrite rule (one can drop or divert a statement before any trigger
   fires) or an inheritance child or partition (its rows are reached through
   the parent without the parent's row triggers), that has been attached as a
-  partition itself (it takes its parent's row triggers as internal ones), or
+  partition itself (it takes its parent's row triggers, which are also
+  reported as `:guard_unexpected_trigger` when one is a row-rewriting one), or
   whose foreign keys have an internal trigger disabled (the key is no longer
   enforced).
 
@@ -253,7 +254,9 @@ defmodule Kanban.LegalHolds.Guards.Status do
       SELECT t.oid
         FROM pg_catalog.pg_trigger t
         JOIN gt ON t.tgrelid = gt.rel
-       WHERE NOT t.tgisinternal
+       -- A trigger a partition takes from its parent is marked internal
+             -- before PostgreSQL 15 and not from 15 on; tgparentid names it on both.
+       WHERE (NOT t.tgisinternal OR t.tgparentid <> 0)
          AND (t.tgtype::integer & #{@before_row}) = #{@before_row}
          AND ((t.tgtype::integer & #{@update_or_delete}) <> 0
               -- A BEFORE INSERT trigger on a hold table could store every new
@@ -331,7 +334,7 @@ defmodule Kanban.LegalHolds.Guards.Status do
     -- any trigger fires, and a row stored in an inheritance child or a
     -- partition is reached through its parent without the parent's row
     -- triggers. A guarded table attached as a partition gets its new parent's
-    -- row triggers as internal ones, which ut skips. A foreign key's internal
+    -- row triggers, which ut also counts. A foreign key's internal
     -- triggers sit on both of its tables, and a disabled one stops enforcing a
     -- key the guards rely on. Kanban creates none of these.
     bad_rel AS (
