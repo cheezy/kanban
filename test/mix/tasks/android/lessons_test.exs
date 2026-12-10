@@ -18,6 +18,7 @@ defmodule Mix.Tasks.Android.LessonsTest do
   @device_test "mobile/android/app/src/androidTest/kotlin/com/stridelikeaboss/app/LaunchTest.kt"
   @fixtures "mobile/android/core/designsystem/src/testFixtures/kotlin/StrideRoborazzi.kt"
   @debug "mobile/android/core/network/src/debug/kotlin/com/stridelikeaboss/core/network/SharedFixtures.kt"
+  @app_debug "mobile/android/app/src/debug/kotlin/com/stridelikeaboss/app/signin/StubSignIn.kt"
   @logic "mobile/android/build-logic/convention/src/main/kotlin/HiltConventionPlugin.kt"
   @gradle "mobile/android/feature/review/build.gradle.kts"
   @settings "mobile/android/settings.gradle.kts"
@@ -87,17 +88,17 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {"roborazzi-options", @test, ~S|CompareOptions(changeThreshold = 0.05f)|},
     {"loop-over-cases", @test, ~S|    listOf("a", "b").forEach { assertEquals(it, parse(it)) }|},
     {"loop-over-cases", @device_test, ~S|        links.forEach { link ->|},
-    {"default-public", @core, ~S|class ApiClient(private val http: OkHttpClient) {|},
-    {"default-public", @ui, ~S|fun ReviewScreen(state: ReviewUiState, onApprove: () -> Unit) {|},
-    {"default-public", @design, ~S|object StrideFonts {|},
-    {"default-public", @core, ~S|const val API_VERSION = "1"|},
+    {"default-public", @app, ~S|class SignInViewModel(private val flow: OAuthFlow) {|},
+    {"default-public", @app, ~S|fun StrideApp(state: AppUiState, onRetry: () -> Unit) {|},
+    {"default-public", @app, ~S|object AppRoutes {|},
+    {"default-public", @app, ~S|const val DEEP_LINK_HOST = "www.stridelikeaboss.com"|},
     {"default-public", @app, ~S|data class Route(val path: String)|},
-    {"default-public", @widget, ~S|@Composable fun DecisionsWidgetContent() {|},
-    {"default-public", @core, ~S|sealed interface CallbackResult {|},
-    {"default-public", @core, ~S|fun interface Clock {|},
-    {"default-public", @core, ~S|val Context.dataStore by preferencesDataStore("auth")|},
-    {"default-public", @core, ~S|typealias Headers = Map<String, String>|},
-    {"default-public", @debug, ~S|object SharedFixtures {|},
+    {"default-public", @app, ~S|@Composable fun UpdateRequiredScreen() {|},
+    {"default-public", @app, ~S|sealed interface SignInUiState {|},
+    {"default-public", @app, ~S|fun interface Clock {|},
+    {"default-public", @app, ~S|val Context.dataStore by preferencesDataStore("auth")|},
+    {"default-public", @app, ~S|typealias Headers = Map<String, String>|},
+    {"default-public", @app_debug, ~S|object StubSignIn {|},
     {"logging", @debug, ~S|Log.d("Fixtures", body)|}
   ]
 
@@ -159,7 +160,13 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {@core, ~S|class ApiClient { // lesson-ok: the app module injects it|},
     {@core, ~S|value = 3|},
     {@core, ~S|funnel(value)|},
-    {@debug, ~S|internal object SharedFixtures {|}
+    {@debug, ~S|internal object SharedFixtures {|},
+    {@core, ~S|class ApiClient(private val http: OkHttpClient) {|},
+    {@ui, ~S|fun ReviewScreen(state: ReviewUiState, onApprove: () -> Unit) {|},
+    {@widget, ~S|@Composable fun DecisionsWidgetContent() {|},
+    {@design, ~S|object StrideFonts {|},
+    {@debug, ~S|object SharedFixtures {|},
+    {@app, ~S|internal class SignInViewModel(private val flow: OAuthFlow) {|}
   ]
 
   for {{path, line}, index} <- Enum.with_index(@kept) do
@@ -207,7 +214,8 @@ defmodule Mix.Tasks.Android.LessonsTest do
 
     test "each kind of code has its own scope" do
       assert Lessons.path_scopes(@ui) == [:ui]
-      assert Lessons.path_scopes(@app) == [:ui]
+      assert Lessons.path_scopes(@app) == [:ui, :app]
+      assert Lessons.path_scopes(@app_debug) == [:ui, :app]
       assert Lessons.path_scopes(@widget) == [:ui]
       assert Lessons.path_scopes(@design) == [:design_system]
       assert Lessons.path_scopes(@core) == [:core]
@@ -223,7 +231,7 @@ defmodule Mix.Tasks.Android.LessonsTest do
 
     test "a variant source set is its module's main code, and a test variant is not" do
       assert Lessons.path_scopes(@debug) == [:core]
-      assert Lessons.path_scopes("mobile/android/app/src/release/kotlin/Flags.kt") == [:ui]
+      assert Lessons.path_scopes("mobile/android/app/src/release/kotlin/Flags.kt") == [:ui, :app]
       assert Lessons.path_scopes("mobile/android/feature/review/src/debug/kotlin/X.kt") == [:ui]
 
       assert Lessons.path_scopes("mobile/android/core/designsystem/src/debug/kotlin/X.kt") ==
@@ -427,7 +435,17 @@ defmodule Mix.Tasks.Android.LessonsTest do
     do: path |> Lessons.check_file(source, wanted) |> Enum.map(& &1.line)
 
   defp scopes do
-    [:ui, :design_system, :core, :test, :test_fixtures, :build_logic, :gradle, :generator_test]
+    [
+      :ui,
+      :app,
+      :design_system,
+      :core,
+      :test,
+      :test_fixtures,
+      :build_logic,
+      :gradle,
+      :generator_test
+    ]
   end
 
   # The checked-in skill, never a worktree's copy under .claude/worktrees/.

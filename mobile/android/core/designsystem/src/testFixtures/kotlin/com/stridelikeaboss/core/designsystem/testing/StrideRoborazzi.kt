@@ -10,11 +10,11 @@ import com.github.takahirom.roborazzi.RoborazziOptions
  * test JVM; no test passes its own.
  */
 @OptIn(ExperimentalRoborazziApi::class)
-object StrideRoborazzi {
+public object StrideRoborazzi {
     private const val PROPERTY = "stride.roborazzi.changeThreshold"
     private const val MAX_THRESHOLD = 0.01f
 
-    val options: RoborazziOptions by lazy {
+    public val options: RoborazziOptions by lazy {
         RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = threshold()))
     }
 

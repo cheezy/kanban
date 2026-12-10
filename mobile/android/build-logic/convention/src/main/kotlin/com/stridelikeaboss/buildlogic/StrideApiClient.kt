@@ -41,7 +41,9 @@ internal fun GenerateTask.configureStrideClient(contract: RegularFile) {
             "dateLibrary" to "java8",
             "enumUnknownDefaultCase" to "true",
             "omitGradleWrapper" to "true",
-            "sourceFolder" to "src/main/kotlin"
+            "sourceFolder" to "src/main/kotlin",
+            // core:network compiles in explicit API mode, which refuses a declaration with no visibility.
+            "explicitApi" to "true"
         )
     )
     openapiNormalizer.set(mapOf("SIMPLIFY_ONEOF_ANYOF" to "true"))

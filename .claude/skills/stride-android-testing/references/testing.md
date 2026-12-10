@@ -151,6 +151,8 @@ The record holds one entry per test, in the task reviewer's shape:
 [
   {
     "test": "mobile/android/app/src/androidTest/kotlin/com/stridelikeaboss/app/LaunchTest.kt:26",
+    "name": "theAppLaunchesSignedOutAndShowsSignIn",
+    "digest": "3f1c9a0b7d2e4f68",
     "break": "mobile/android/app/src/main/kotlin/com/stridelikeaboss/app/MainActivity.kt: signIn.onForeground() -> (removed) (occurs once)",
     "command": "ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest",
     "failing_line": "LaunchTest > theAppLaunchesSignedOutAndShowsSignIn at line 30: androidx.compose.ui.test.ComposeTimeoutException: Condition (exactly 1 nodes match (Text + InputText + EditableText contains 'Sign in' (ignoreCase: false))) still not satisfied after 10000 ms",
@@ -159,6 +161,12 @@ The record holds one entry per test, in the task reviewer's shape:
   }
 ]
 ```
+
+`digest` is the first 16 hex characters of the SHA-256 of the test's own
+lines, indentation stripped (`skill_gate.test_digest`). The gate counts an
+entry whose line is in the test or whose digest matches it, so an edit above
+the test that moves it keeps the entry, and an edit to the test's own lines
+asks for a new break (W2834).
 
 Key it by test, not by break: one break that fails three tests is three
 entries, each with its own `test` and failing line. A test an ExUnit

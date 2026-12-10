@@ -10,8 +10,8 @@ import androidx.compose.ui.text.font.FontWeight
  * (test/kanban/mobile/font_parity_test.exs keeps them identical). Their
  * licence ships in the APK at assets/licenses/Geist-OFL.txt.
  */
-object StrideFonts {
-    val Geist: FontFamily =
+public object StrideFonts {
+    public val Geist: FontFamily =
         FontFamily(
             geist(R.font.geist_variable, FontWeight.Normal),
             geist(R.font.geist_variable, FontWeight.Medium),
@@ -19,7 +19,7 @@ object StrideFonts {
             geist(R.font.geist_variable, FontWeight.Bold)
         )
 
-    val GeistMono: FontFamily =
+    public val GeistMono: FontFamily =
         FontFamily(
             geist(R.font.geist_mono_variable, FontWeight.Normal),
             geist(R.font.geist_mono_variable, FontWeight.Medium)

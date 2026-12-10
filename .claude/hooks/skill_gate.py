@@ -12,6 +12,7 @@ text, only skill names and paths.
 """
 
 import glob
+import hashlib
 import json
 import mmap
 import os
@@ -971,8 +972,8 @@ def break_its_missing(root, files, tool_input):
     record = f".stride/.break-it-{task or '<task>'}.json"
     entries, trouble = read_break_its(root, record) if task else ([], "neither the branch nor the dispatch names the task")
     short = []
-    for rel, line, end, name, needed in tests:
-        proven = sum(1 for e in entries if proven_entry(e) and entry_hits(e, rel, line, end))
+    for rel, line, end, name, needed, digest in tests:
+        proven = sum(1 for e in entries if proven_entry(e) and entry_hits(e, rel, line, end, digest))
         if proven < needed:
             values = f" ({needed} values, {proven} proven)" if needed > 1 else ""
             short.append(f"{rel}:{line} {name}{values}")
@@ -1025,11 +1026,22 @@ def proven_entry(entry):
     return bool(str(entry.get("break") or "").strip()) and entry.get("failed_when_broken") is True and entry.get("passes_when_restored") is True
 
 
-def entry_hits(entry, rel, start, end):
-    """Whether the entry's "test" names a line of this test; a "[row]" suffix names a
-    row of a parameterised test and counts for its line (W2827)."""
+def entry_hits(entry, rel, start, end, digest=None):
+    """Whether the entry's "test" names a line of this test, or names this file with
+    the "digest" of this test's own lines: an edit above a test moves its lines and
+    leaves its proof standing, and a change to the test's own text asks for a new
+    one (W2834). A "[row]" suffix names a row of a parameterised test and counts for
+    its line (W2827)."""
     m = re.fullmatch(r"\s*(?:\./)?(.+?):(\d+)(?:\s*\[[^\]]*\])?\s*", str(entry.get("test") or ""))
-    return bool(m) and m.group(1) == rel and start <= int(m.group(2)) <= end
+    if not m or m.group(1) != rel:
+        return False
+    return start <= int(m.group(2)) <= end or (digest is not None and entry.get("digest") == digest)
+
+
+def test_digest(lines, start, end):
+    """A digest of the test's own lines (from 1), ignoring their indentation."""
+    body = "\n".join(line.strip() for line in lines[start - 1:end])
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
 
 
 def changed_lines(root, rel):
@@ -1048,12 +1060,13 @@ def changed_lines(root, rel):
 
 
 def changed_tests(root, rel):
-    """[(file, first line, last line, name, entries needed)] for the tests the branch adds or changes."""
+    """[(file, first line, last line, name, entries needed, digest)] for the tests the branch adds or changes."""
     text = read_text(os.path.join(root, rel))
     lines = text.split("\n")
     tests = kotlin_tests(lines) if rel.endswith(".kt") else exunit_tests(lines, text)
     touched = changed_lines(root, rel)
-    return [(rel, s, e, n, k) for s, e, n, k in tests if touched is None or any(s <= l <= e for l in touched)]
+    return [(rel, s, e, n, k, test_digest(lines, s, e)) for s, e, n, k in tests
+            if touched is None or any(s <= l <= e for l in touched)]
 
 
 def indent(line):

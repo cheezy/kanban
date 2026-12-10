@@ -46,7 +46,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Keep `compileSdk 37` with `compileSdkMinor 2`: Compose 1.13.1's AAR metadata needs 37.1 or later, and `checkDebugAarMetadata` failed until the minor was set. The target stays 37 (W2825).
 - Keep `kotlin-metadata-jvm` at the Kotlin version on the KSP classpath until Dagger reads Kotlin 2.5 metadata: Dagger 2.61 bundles a reader for 2.4 at most (W2825).
 - Add a module to `settings.gradle.kts`, the module list in `test/kanban/mobile/android_project_test.exs` and the design together; a feature or the widget depends only on `:core:` modules, and the build fails otherwise.
-- Make a declaration `internal` unless another module uses it, and mark one another module uses `public`: every module here is a Gradle module, and Kotlin's default is public (`android-skills:modularization`, W2966) `lesson:default-public`
+- Make a declaration `internal` unless another module uses it, and mark one another module uses `public` (`android-skills:modularization`). Every module but `:app` compiles in explicit API mode (the library convention plugin), so the compiler refuses a declaration or member with no visibility, or a public one with no return type; in `:app`, which no module uses, `mix android.lessons` asks for `internal` (W2966, W2834) `lesson:default-public`
 - Match a path in build logic with `invariantSeparatorsPath`, never with `/` in `File.path`: the ktlint exclude missed `build\` on Windows until the review caught it (W2825).
 - Before wiring a code generator or a new Gradle plugin into `build-logic`, run it once in a throwaway Gradle project under `.stride/` on the real input, and read its output and warnings (W2826).
 - Write a resource name in lower case; aapt rejects a `.txt` in `res/font`, so the font licence lives in `src/main/assets/licenses/` (W2825).
@@ -164,7 +164,7 @@ use the changed ones on it. It is a self-improvement loop, not a log.
 - Write what to do, never what happened: no log, no history, no file of reflections. A task id at the end of a line says where it came from.
 - Correct or delete a line that misled the work; a skill that grows without pruning gets skimmed.
 - Load each changed skill again, then commit the changes (`Improve the Android skills after W1234: …`) before claiming: `before_doing` refuses a dirty tree, and the skill gate refuses the claim until a commit after the task's `Completed task` commit changes the Android skills, agents, hooks or lessons rules (`docs/claude-skill-gate.md`).
-- Run `MIX_ENV=test mix test test/kanban/claude_skill_gate_test.exs test/mix/tasks/android` after changing the gate, the map or a lessons rule.
+- Run `MIX_ENV=test mix test test/kanban/claude_skill_gate_test.exs test/kanban/ios_hook_scripts_test.exs test/mix/tasks/android` and every test file the change adds, after changing the gate, the map, a lessons rule or a script; and add a new test file that reads `mobile/` or `.claude/` to `guards=` in `test/ios_elixir_checks.sh`, or `after_doing` fails on its absence (W2834).
 
 ## Keep this skill current
 

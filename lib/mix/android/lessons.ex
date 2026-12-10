@@ -73,7 +73,8 @@ defmodule Mix.Android.Lessons do
   @doc """
   The lessons. A rule's `scopes` name the code it applies to: `:ui` is the main
   code of `app`, the feature modules and `widget` (`src/main` and the variant
-  source sets such as `src/debug`); `:design_system` is
+  source sets such as `src/debug`), and `:app` the `app` module's alone, the one
+  module the compiler's explicit API mode leaves out; `:design_system` is
   `core:designsystem`'s; `:core` is the other core modules'; `:test` is the
   JVM and emulator tests; `:test_fixtures` is the shared test fixtures;
   `:build_logic` is the convention plugins' Kotlin; `:gradle` is every
@@ -188,11 +189,11 @@ defmodule Mix.Android.Lessons do
       rule(
         "default-public",
         @default_public,
-        @main,
-        "Make a top-level declaration `internal` (or `private`) unless another module uses it, " <>
-          "and mark one that is used elsewhere `public`: every module here is a Gradle module, " <>
-          "and Kotlin's default is public",
-        "stride-android, Before you write; from android-skills:modularization (W2966)"
+        [:app],
+        "Make a top-level declaration in the app module `internal` (or `private`): no module " <>
+          "uses it, and Kotlin's default is public. Every other module compiles in explicit " <>
+          "API mode, which refuses a declaration with no visibility",
+        "stride-android, Before you write; from android-skills:modularization (W2966, W2834)"
       )
     ]
   end
@@ -297,7 +298,11 @@ defmodule Mix.Android.Lessons do
       core: @core
     ]
     |> Enum.find_value([], fn {scope, pattern} -> if path =~ pattern, do: [scope] end)
+    |> app_scope(path)
   end
+
+  defp app_scope([:ui], "app/" <> _), do: [:ui, :app]
+  defp app_scope(scopes, _path), do: scopes
 
   @doc "The added line numbers of each file in a `git diff -U0` output, by path."
   defdelegate added_lines(diff), to: Mix.Lessons

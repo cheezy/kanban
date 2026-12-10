@@ -44,7 +44,9 @@ What it does:
   (W2829's round 1 refused two such entries).
 - Writes one entry per proven test into .stride/.break-it-<task>.json, replacing
   earlier entries for the same test and keeping the rest, in the shape the skill
-  gate reads.
+  gate reads, with the test's name and a digest of its lines: the gate still
+  counts the entry after an edit above the test moves it, and not after the
+  test's own lines change (W2834).
 
 Exit status: 0 when every test is proven, 1 when one is not, 2 when the data file
 is unusable or a restore differs.
@@ -146,7 +148,8 @@ def load(path, root):
         if not str(item.get("reason") or "").strip():
             errors.append(f"not_broken: {test['key']} needs a reason")
         else:
-            not_broken.append({"test": test["key"], "reason": item["reason"].strip()})
+            not_broken.append({"test": test["key"], "reason": item["reason"].strip(), "name": test["name"],
+                               "digest": test["digest"]})
     if errors:
         raise DataError("\n".join(errors))
     return task, breaks, not_broken
@@ -176,12 +179,17 @@ def resolve(root, item):
     path = os.path.join(root, rel)
     if not os.path.isfile(path):
         raise DataError(f"{rel} does not exist")
-    span = test_span(rel, read_text(path).split("\n"), line)
+    lines = read_text(path).split("\n")
+    span = test_span(rel, lines, line)
     if not span:
         raise DataError(f"{key.strip()} is not a line of a test in {rel}")
     start, end, name = span
     allow = item.get("allow") or []
-    return {"key": key.strip(), "file": rel, "line": line, "row": row, "start": start, "end": end, "name": name, "allow": allow}
+    # The digest of the test's own lines keeps the entry proven when an edit above
+    # the test moves it, and asks for a new break when the test itself changes (W2834).
+    digest = skill_gate.test_digest(lines, start, end)
+    return {"key": key.strip(), "file": rel, "line": line, "row": row, "start": start, "end": end, "name": name,
+            "allow": allow, "digest": digest}
 
 
 def test_span(rel, lines, line):
@@ -493,14 +501,15 @@ def main(argv):
             return 2
         for test, line, why in judged:
             if line and baseline[(brk["command"], test["key"])]:
-                entries.append({"test": test["key"], "break": describe(brk["edits"]), "command": ran,
+                entries.append({"test": test["key"], "name": test["name"], "digest": test["digest"],
+                                "break": describe(brk["edits"]), "command": ran,
                                 "failing_line": line, "failed_when_broken": True, "passes_when_restored": True})
                 report("PROVEN", test["key"], line[:160])
                 continue
             unproven += 1
             report("NOT PROVEN", test["key"], f"{brk['id']}: " + (why or "it fails without the break too (baseline)"))
-    entries += [{"test": n["test"], "not_broken_reason": n["reason"], "failed_when_broken": None,
-                 "passes_when_restored": None} for n in not_broken]
+    entries += [{"test": n["test"], "name": n["name"], "digest": n["digest"], "not_broken_reason": n["reason"],
+                 "failed_when_broken": None, "passes_when_restored": None} for n in not_broken]
     record = args.record or os.path.join(root, ".stride", f".break-it-{task}.json")
     write_record(record, entries)
     print(f"{len(entries)} entries written to {record}; {unproven} not proven; logs in {logs}")

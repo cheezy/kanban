@@ -12,7 +12,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * old verifier anyway. It holds nothing on disk, so the app still starts with
  * nothing stored.
  */
-class SignInCallbacks(private val server: ServerConfig) {
+public class SignInCallbacks(private val server: ServerConfig) {
     private class Waiting(val attempt: OAuthAttempt, val onResult: (CallbackResult) -> Unit)
 
     private val waiting = AtomicReference<Waiting?>(null)
@@ -21,7 +21,7 @@ class SignInCallbacks(private val server: ServerConfig) {
      * Waits for [attempt]'s callback. An attempt it replaces gets
      * [CallbackResult.Cancelled], so a caller suspended on it always resumes.
      */
-    fun begin(attempt: OAuthAttempt, onResult: (CallbackResult) -> Unit) {
+    public fun begin(attempt: OAuthAttempt, onResult: (CallbackResult) -> Unit) {
         waiting.getAndSet(Waiting(attempt, onResult))?.onResult?.invoke(CallbackResult.Cancelled)
     }
 
@@ -62,7 +62,7 @@ class SignInCallbacks(private val server: ServerConfig) {
      * a callback on the Stride server opens on the web with `web=1`, as the
      * iOS app's router does; anything else opens the app.
      */
-    fun receive(callback: String): CallbackRoute {
+    public fun receive(callback: String): CallbackRoute {
         val current = waiting.get()
         val taken = current != null && current.attempt.owns(callback) && waiting.compareAndSet(current, null)
         if (!taken) return outsideSignIn(callback)
@@ -75,15 +75,15 @@ class SignInCallbacks(private val server: ServerConfig) {
 }
 
 /** Where the app goes after a callback reached it. */
-sealed interface CallbackRoute {
+public sealed interface CallbackRoute {
     /** The waiting sign-in took the callback; show the app. */
-    data object Answered : CallbackRoute
+    public data object Answered : CallbackRoute
 
     /** No sign-in was waiting: open this marked page in a browser. */
-    data class OpenOnWeb(val url: String) : CallbackRoute
+    public data class OpenOnWeb(val url: String) : CallbackRoute
 
     /** No sign-in was waiting and the link is not a Stride page: show the app. */
-    data object OpenApp : CallbackRoute
+    public data object OpenApp : CallbackRoute
 }
 
 /**

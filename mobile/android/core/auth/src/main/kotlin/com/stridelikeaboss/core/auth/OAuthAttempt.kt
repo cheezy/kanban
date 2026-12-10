@@ -10,7 +10,7 @@ import java.util.Base64
  * The verifier and state live in memory only and never reach the authorize URL
  * (the verifier) or a log. Ports the iOS app's `OAuthAttempt`.
  */
-class OAuthAttempt internal constructor(
+public class OAuthAttempt internal constructor(
     internal val verifier: String,
     internal val state: String,
     internal val redirect: OAuthRedirect,
@@ -24,7 +24,7 @@ class OAuthAttempt internal constructor(
      * The authorize page's URL on the configured server, its query in the
      * order the iOS app sends it, every value percent-encoded.
      */
-    fun authorizeUrl(device: AuthorizeDevice): String {
+    public fun authorizeUrl(device: AuthorizeDevice): String {
         val query =
             listOf(
                 "response_type" to "code",
@@ -58,12 +58,12 @@ class OAuthAttempt internal constructor(
     /** Whether the callback is to this attempt's redirect with its state; see [CallbackCheck.owns]. */
     internal fun owns(callback: String): Boolean = CallbackCheck.owns(callback, redirect, state)
 
-    companion object {
+    public companion object {
         internal const val CLIENT_ID = "stride-android"
         private const val RANDOM_BYTES = 32
 
         /** Starts an attempt with a new verifier and state, and the redirect [OAuthRedirect.forServer] picks. */
-        fun start(server: ServerConfig, random: SecureRandom = SecureRandom()): OAuthAttempt = OAuthAttempt(
+        public fun start(server: ServerConfig, random: SecureRandom = SecureRandom()): OAuthAttempt = OAuthAttempt(
             verifier = randomValue(random),
             state = randomValue(random),
             redirect = OAuthRedirect.forServer(server),
@@ -78,17 +78,17 @@ class OAuthAttempt internal constructor(
 }
 
 /** The device fields the authorize page shows and the server records with the code. */
-data class AuthorizeDevice(val name: String, val deviceClass: DeviceClass)
+public data class AuthorizeDevice(val name: String, val deviceClass: DeviceClass)
 
-enum class DeviceClass(internal val value: String) {
+public enum class DeviceClass(internal val value: String) {
     PHONE("phone"),
     TABLET("tablet")
 }
 
 /** What a callback means for the attempt waiting on it. */
-sealed interface CallbackResult {
+public sealed interface CallbackResult {
     /** The code, which never prints. */
-    class Code(val value: String) : CallbackResult {
+    public class Code(public val value: String) : CallbackResult {
         override fun toString(): String = "Code(redacted)"
 
         override fun equals(other: Any?): Boolean = other is Code && other.value == value
@@ -97,8 +97,8 @@ sealed interface CallbackResult {
     }
 
     /** The person pressed Cancel on the authorize page. */
-    data object Cancelled : CallbackResult
+    public data object Cancelled : CallbackResult
 
     /** Anything else: a wrong place, a wrong state, a server error or no code. */
-    data object Failed : CallbackResult
+    public data object Failed : CallbackResult
 }

@@ -121,6 +121,8 @@ defmodule Kanban.AndroidBreakItTest do
              ~s(test keeps the good value at line 5: AssertionError: Assertion with == failed | code:  assert Thing.value\(\) == "good")
 
     assert entry["break"] == "lib/thing.txt: good -> bad (occurs once)"
+    assert entry["name"] == ~s("keeps the good value")
+    assert entry["digest"] =~ ~r/\A[0-9a-f]{16}\z/
     assert read(ctx.copy, "lib/thing.txt") == "value: good\n"
     assert read(ctx.repo, "lib/thing.txt") == "value: good\n"
   end
@@ -234,6 +236,8 @@ defmodule Kanban.AndroidBreakItTest do
     assert [^other, proven, not_broken] = record(ctx)
     assert proven["break"] == "lib/thing.txt: good -> bad (occurs once)"
     assert not_broken["not_broken_reason"] == "calls a server outside the repository"
+    assert not_broken["digest"] =~ ~r/\A[0-9a-f]{16}\z/
+    refute not_broken["digest"] == proven["digest"]
   end
 
   @tag :tmp_dir

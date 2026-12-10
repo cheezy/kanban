@@ -206,6 +206,13 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     end
   end
 
+  describe "visibility" do
+    test "every library module compiles in explicit API mode, so none is public by default" do
+      plugin = read("build-logic/convention/src/main/kotlin/AndroidLibraryConventionPlugin.kt")
+      assert plugin =~ ~r/configure<KotlinAndroidProjectExtension>\s*\{\s*explicitApi\(\)\s*\}/
+    end
+  end
+
   describe "SDK levels and tolerance" do
     setup do
       %{

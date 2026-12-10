@@ -927,6 +927,55 @@ EOF],
       assert denied!(review(ctx)) =~ "has no proven entry for 1 test(s)"
     end
 
+    test "counts an entry whose digest matches the test after an edit above it moves the test (W2834)",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      lines = String.split(@kotlin_test, "\n")
+
+      break_it_record(ctx, "W1", [
+        "#{@review_test}:5" |> proven() |> Map.put("digest", digest(lines, 4, 7)),
+        "#{@review_test}:10" |> proven() |> Map.put("digest", digest(lines, 9, 12))
+      ])
+
+      moved =
+        String.replace(
+          @kotlin_test,
+          "class ReviewScreenTest {",
+          "import x.Y\n\nclass ReviewScreenTest {"
+        )
+
+      add_test_file(ctx, @review_test, moved)
+
+      assert review(ctx) == nil
+    end
+
+    test "refuses an entry whose digest no longer matches the test's own lines (W2834)", ctx do
+      lines = String.split(@kotlin_test, "\n")
+
+      changed =
+        String.replace(
+          @kotlin_test,
+          "class ReviewScreenTest {",
+          "import x.Y\n\nclass ReviewScreenTest {"
+        )
+        |> String.replace(
+          "runTest {\n        assertTrue(true)",
+          "runTest {\n        assertTrue(false)"
+        )
+
+      add_test_file(ctx, @review_test, changed)
+
+      break_it_record(ctx, "W1", [
+        "#{@review_test}:5" |> proven() |> Map.put("digest", digest(lines, 4, 7)),
+        "#{@review_test}:10" |> proven() |> Map.put("digest", digest(lines, 9, 12))
+      ])
+
+      reason = denied!(review(ctx))
+      assert reason =~ "has no proven entry for 1 test(s)"
+      assert reason =~ "ReviewScreenTest.kt:11 `shows the error`"
+      refute reason =~ "approvesTheTask"
+    end
+
     test "refuses the stride-android-reviewer dispatch until the record is whole (W2828)", ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
       reason = denied!(android_review(ctx))
@@ -1568,6 +1617,12 @@ EOF],
     dir = Path.join(ctx.root, ".stride")
     File.mkdir_p!(dir)
     dir |> Path.join(".break-it-#{task}.json") |> File.write!(Jason.encode!(entries))
+  end
+
+  # The gate's digest of a test's lines, from first to last (from 1), with no indentation.
+  defp digest(lines, first, last) do
+    body = lines |> Enum.slice((first - 1)..(last - 1)//1) |> Enum.map_join("\n", &String.trim/1)
+    :sha256 |> :crypto.hash(body) |> Base.encode16(case: :lower) |> binary_part(0, 16)
   end
 
   defp proven(test) do

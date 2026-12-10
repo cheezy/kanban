@@ -22,7 +22,7 @@ public class ServerConfig private constructor(
     internal val isLocalHttp: Boolean
         get() = scheme == "http" && host in LOCAL_HOSTS
 
-    companion object {
+    public companion object {
         /** The hosts `app/src/debug/res/xml/network_security_config.xml` allows over cleartext. */
         internal val LOCAL_HOSTS: Set<String> = setOf("localhost", "127.0.0.1", "10.0.2.2")
 
@@ -36,7 +36,7 @@ public class ServerConfig private constructor(
          * an explicit port on an HTTPS server. The debug build's Gradle check of
          * `stride.serverUrl` (app/build.gradle.kts) applies the same rules.
          */
-        fun parse(url: String, debugBuild: Boolean): ServerConfig {
+        public fun parse(url: String, debugBuild: Boolean): ServerConfig {
             val uri =
                 try {
                     URI(url)
