@@ -9,7 +9,7 @@ defmodule Kanban.Forecasts do
   `list_target_forecasts/1` or `list_program_forecasts/1`. Nothing here
   schedules a recompute: `Kanban.Forecasts.Worker` does, after a completion
   and from the hourly sweep, reading which subjects to recompute through
-  `subjects_for_task/1` and `list_sweep_ids/1`.
+  `subjects_for_task/1`, `subjects_for_target/1` and `list_sweep_ids/1`.
 
   ## What is forecast
 
@@ -144,39 +144,71 @@ defmodule Kanban.Forecasts do
     do: list_rows(ProgramForecast, :program_id, program_ids)
 
   @doc """
-  The forecast subjects a change to `task` moves: the active target of the
-  task's goal (the task itself when it is a goal, else its parent) and that
-  target's active program, as `{:target, id}` and `{:program, id}`, in one
-  query. A task with no parent goal, a goal with no target or an archived
-  target gives `[]`; a target outside any active program gives only the
-  target. Never the other targets of the task's board: a completion changes
-  only its own target's and program's remaining count.
+  The forecast subjects a change to `task` moves: the target of the task's
+  goal (the task itself when it is a goal, else its parent) and its dependents,
+  as listed by `subjects_for_target/1`. A task with no parent goal or a goal
+  with no target gives `[]`. Never the other targets of the task's board: a
+  completion changes only its own target's remaining count, and through the
+  dependency chain the forecasts of the targets that wait on it.
   """
   @spec subjects_for_task(Task.t()) :: [{:target | :program, pos_integer()}]
   def subjects_for_task(%Task{} = task) do
     case goal_id(task) do
       nil -> []
-      goal_id -> goal_id |> subject_ids_query() |> Repo.one() |> subjects()
+      goal_id -> goal_id |> goal_target_query() |> Repo.one() |> subjects_for_target()
     end
   end
 
   defp goal_id(%Task{type: :goal, id: id}), do: id
   defp goal_id(%Task{parent_id: parent_id}), do: parent_id
 
-  defp subject_ids_query(goal_id) do
-    from(g in Task,
-      join: t in DeliveryTarget,
-      on: t.id == g.target_id and is_nil(t.archived_at),
+  defp goal_target_query(goal_id),
+    do: from(g in Task, where: g.id == ^goal_id, select: g.target_id)
+
+  @doc """
+  The forecast subjects a change to the target `target_id` moves, as
+  `{:target, id}` and `{:program, id}`, targets first, each once and in id
+  order: the target itself, every active target that depends on it directly
+  or through a chain (`Kanban.Targets.dependent_closure/1`, one query), and
+  the active program of each. Never its predecessors: a dependent's forecast
+  waits on theirs, not the other way round. A missing or archived target, or
+  `nil`, gives `[]`; a target outside any active program adds no program.
+  """
+  @spec subjects_for_target(pos_integer() | nil) :: [{:target | :program, pos_integer()}]
+  def subjects_for_target(nil), do: []
+
+  def subjects_for_target(target_id) do
+    rows =
+      [target_id | Targets.dependent_closure([target_id])]
+      |> Enum.uniq()
+      |> active_subjects_query()
+      |> Repo.all()
+
+    rows |> List.keymember?(target_id, 0) |> subjects(rows)
+  end
+
+  defp active_subjects_query(target_ids) do
+    from(t in DeliveryTarget,
       left_join: p in Program,
       on: p.id == t.program_id and is_nil(p.archived_at),
-      where: g.id == ^goal_id,
+      where: t.id in ^target_ids and is_nil(t.archived_at),
       select: {t.id, p.id}
     )
   end
 
-  defp subjects(nil), do: []
-  defp subjects({target_id, nil}), do: [{:target, target_id}]
-  defp subjects({target_id, program_id}), do: [{:target, target_id}, {:program, program_id}]
+  # The seed itself must be active: an archived target's dependents already
+  # skip it, so a change to it moves no forecast.
+  defp subjects(false = _seed_active?, _rows), do: []
+
+  defp subjects(true = _seed_active?, rows) do
+    {target_ids, program_ids} = Enum.unzip(rows)
+    tagged(:target, target_ids) ++ tagged(:program, program_ids)
+  end
+
+  # Sorted, each once, without the nil of a target outside any active program.
+  defp tagged(kind, ids) do
+    for id <- ids |> Enum.reject(&is_nil/1) |> Enum.uniq() |> Enum.sort(), do: {kind, id}
+  end
 
   @doc """
   The ids the hourly forecast sweep recomputes for delivery targets

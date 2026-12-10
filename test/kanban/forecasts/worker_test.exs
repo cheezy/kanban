@@ -17,6 +17,7 @@ defmodule Kanban.Forecasts.WorkerTest do
   alias Kanban.Metrics.DailyThroughput
   alias Kanban.Programs.Program
   alias Kanban.Reviews
+  alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
@@ -86,17 +87,20 @@ defmodule Kanban.Forecasts.WorkerTest do
     target = delivery_target_fixture(user)
     goal = goal_for!(column, target)
     for _ <- 1..open//1, do: task_fixture(column, %{parent_id: goal.id})
+    steady_throughput!(column.board_id)
+    target
+  end
+
+  defp steady_throughput!(board_id) do
     today = Date.utc_today()
 
     for offset <- -92..1//1 do
       Repo.insert!(%DailyThroughput{
-        board_id: column.board_id,
+        board_id: board_id,
         day: Date.add(today, offset),
         completed_count: 1
       })
     end
-
-    target
   end
 
   defp job_args, do: forecast_jobs() |> Enum.map(& &1.args) |> Enum.sort_by(& &1["kind"])
@@ -279,6 +283,134 @@ defmodule Kanban.Forecasts.WorkerTest do
     end
   end
 
+  describe "dependent fan-out" do
+    defp in_new_program!(user, target), do: in_program!(target, program_fixture(user))
+
+    defp sorted_args, do: Enum.sort_by(job_args(), &{&1["kind"], &1["id"]})
+
+    defp target_args(ids), do: Enum.map(ids, &%{"kind" => "target", "id" => &1})
+    defp program_args(ids), do: Enum.map(ids, &%{"kind" => "program", "id" => &1})
+
+    test "subjects_for_task includes transitive dependents and their programs",
+         %{cols: cols, user: user, goal: goal, target: target, program: program} do
+      # target <- direct <- transitive, and a diamond target <- left/right <- shared.
+      direct = in_new_program!(user, delivery_target_fixture(user))
+      transitive = delivery_target_fixture(user)
+      left = in_program!(delivery_target_fixture(user), program)
+      right = delivery_target_fixture(user)
+      shared = in_new_program!(user, delivery_target_fixture(user))
+      predecessor = delivery_target_fixture(user)
+      archived = delivery_target_fixture(user)
+
+      target_dependency_fixture(direct, target)
+      target_dependency_fixture(transitive, direct)
+      target_dependency_fixture(left, target)
+      target_dependency_fixture(right, target)
+      target_dependency_fixture(shared, left)
+      target_dependency_fixture(shared, right)
+      target_dependency_fixture(target, predecessor)
+      target_dependency_fixture(archived, target)
+      archive!(DeliveryTarget, archived.id)
+
+      child = child!(cols["Doing"], user, goal)
+
+      expected_targets =
+        Enum.sort([target.id, direct.id, transitive.id, left.id, right.id, shared.id])
+
+      expected_programs = Enum.sort([program.id, direct.program_id, shared.program_id])
+
+      assert Forecasts.subjects_for_task(child) ==
+               Enum.map(expected_targets, &{:target, &1}) ++
+                 Enum.map(expected_programs, &{:program, &1})
+
+      assert :ok = Worker.enqueue_for_completed_task(child)
+
+      # The diamond's shared descendant and the shared program are enqueued once.
+      assert sorted_args() ==
+               program_args(expected_programs) ++ target_args(expected_targets)
+    end
+
+    test "a target with no dependents enqueues only itself and its program",
+         %{goal: goal, target: target, user: user} = ctx do
+      predecessor = delivery_target_fixture(user)
+      target_dependency_fixture(target, predecessor)
+
+      assert :ok = Worker.enqueue_for_completed_task(goal)
+      assert sorted_args() == subject_args(ctx)
+    end
+
+    test "subjects_for_target/1 gives [] for nil, a missing or an archived target",
+         %{user: user, target: target} do
+      dependent = delivery_target_fixture(user)
+      target_dependency_fixture(dependent, target)
+      archive!(DeliveryTarget, target.id)
+
+      assert Forecasts.subjects_for_target(nil) == []
+      assert Forecasts.subjects_for_target(-1) == []
+      assert Forecasts.subjects_for_target(target.id) == []
+    end
+
+    test "add_dependency enqueues the dependent after commit",
+         %{user: user, target: target, program: program} do
+      dependent = in_new_program!(user, delivery_target_fixture(user))
+      downstream = delivery_target_fixture(user)
+      target_dependency_fixture(downstream, dependent)
+      scope = Scope.for_user(user)
+
+      assert {:error, :rolled_back} =
+               AfterCommit.after_commit(fn ->
+                 Repo.transaction(fn ->
+                   {:ok, _edge} = Targets.add_dependency(scope, dependent, target.id)
+                   assert forecast_jobs() == []
+                   Repo.rollback(:rolled_back)
+                 end)
+               end)
+
+      assert forecast_jobs() == []
+
+      assert {:ok, _edge} = Targets.add_dependency(scope, dependent, target.id)
+
+      # The dependent, what waits on it and its program; never the predecessor.
+      assert sorted_args() ==
+               program_args([dependent.program_id]) ++
+                 target_args(Enum.sort([dependent.id, downstream.id]))
+
+      refute_enqueued(worker: Worker, args: %{"kind" => "target", "id" => target.id})
+      refute_enqueued(worker: Worker, args: %{"kind" => "program", "id" => program.id})
+
+      for job <- forecast_jobs() do
+        assert job.args |> Map.keys() |> Enum.sort() == ["id", "kind"]
+        assert job.state == "scheduled"
+      end
+    end
+
+    test "a refused add_dependency enqueues nothing", %{user: user, target: target} do
+      dependent = delivery_target_fixture(user)
+      scope = Scope.for_user(user)
+      target_dependency_fixture(target, dependent)
+
+      assert {:error, :cycle} = Targets.add_dependency(scope, dependent, target.id)
+      assert {:error, :self_dependency} = Targets.add_dependency(scope, dependent, dependent.id)
+
+      outsider = user_fixture() |> Scope.for_user()
+      assert {:error, :not_found} = Targets.add_dependency(outsider, dependent, target.id)
+
+      assert forecast_jobs() == []
+    end
+
+    test "remove_dependency enqueues the dependent", %{user: user, target: target} do
+      dependent = delivery_target_fixture(user)
+      target_dependency_fixture(dependent, target)
+      scope = Scope.for_user(user)
+
+      assert {:error, :not_found} = Targets.remove_dependency(scope, dependent, dependent.id)
+      assert forecast_jobs() == []
+
+      assert {:ok, _edge} = Targets.remove_dependency(scope, dependent, target.id)
+      assert sorted_args() == target_args([dependent.id])
+    end
+  end
+
   describe "enqueue_all_active/0" do
     defp pending!(args), do: args |> Worker.new() |> Oban.insert!()
 
@@ -409,6 +541,39 @@ defmodule Kanban.Forecasts.WorkerTest do
       assert {:ok, approved} = Reviews.approve_review(scope, task)
       assert Repo.reload!(approved).column_id == cols["Done"].id
       assert job_args() == subject_args(ctx)
+    end
+
+    test "completing a predecessor's last task recomputes the dependent's stored forecast",
+         %{cols: cols, user: user, board: board} do
+      predecessor = delivery_target_fixture(user)
+      predecessor_goal = goal_for!(cols["Doing"], predecessor)
+      last = child!(cols["Doing"], user, predecessor_goal)
+
+      # One completion every ten days, so even one remaining task holds the
+      # dependent's median start past today.
+      for offset <- -90..0//10 do
+        Repo.insert!(%DailyThroughput{
+          board_id: board.id,
+          day: Date.add(Date.utc_today(), offset),
+          completed_count: 1
+        })
+      end
+
+      dependent = steady_target!(user, 1)
+      target_dependency_fixture(dependent, predecessor)
+
+      assert :ok = perform_job(Worker, %{"kind" => "target", "id" => dependent.id})
+      before = Forecasts.list_target_forecasts([dependent.id])[dependent.id]
+      assert before.start_p50_date
+
+      assert {:ok, _completed, _hooks} = Tasks.complete_task(last, user, completion_params())
+      assert_enqueued(worker: Worker, args: %{"kind" => "target", "id" => dependent.id})
+
+      for %{args: args} <- forecast_jobs(), do: assert(:ok = perform_job(Worker, args))
+
+      recomputed = Forecasts.list_target_forecasts([dependent.id])[dependent.id]
+      assert recomputed.start_p50_date == nil
+      assert Date.compare(recomputed.p50_date, before.p50_date) == :lt
     end
 
     test "a request for changes enqueues nothing", %{cols: cols, user: user, goal: goal} do

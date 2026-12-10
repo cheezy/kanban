@@ -8,10 +8,11 @@ defmodule Kanban.Forecasts.Worker do
   `perform/1` matches the two kind strings explicitly and cancels anything
   else, never turning job args into atoms.
 
-  Jobs are enqueued two ways:
+  Jobs are enqueued three ways:
 
     * `enqueue_for_completed_task/1`, after a completion or a move into or out
-      of Done, for the task's own target and that target's program only. Each
+      of Done, for the task's own target, every target that depends on it
+      directly or through a chain, and their programs. Each
       job is scheduled 60 seconds out and is unique on `[:kind, :id]` for
       60 seconds over `:available` and `:scheduled`, so a burst of completions
       on one target collapses into one job per target and one per program.
@@ -20,6 +21,11 @@ defmodule Kanban.Forecasts.Worker do
       dropped. The insert waits for the commit when it is called inside
       `Kanban.Telemetry.AfterCommit.after_commit/1`, and a failed insert is
       logged and never fails the completion.
+    * `enqueue_for_target/1`, after `Kanban.Targets.add_dependency/3` or
+      `Kanban.Targets.remove_dependency/3` saves, for the dependent target,
+      every target that depends on it and their programs, never the
+      predecessor, with the same debounce and uniqueness. A refused write
+      enqueues nothing.
     * `enqueue_all_active/0`, from the hourly
       `Kanban.Notifications.TargetStatusWorker`, for every active target and
       program, as the freshness backstop: board throughput only changes at
@@ -73,7 +79,8 @@ defmodule Kanban.Forecasts.Worker do
   defp result({:error, %Ecto.Changeset{}}), do: {:cancel, :upsert_refused}
 
   @doc """
-  Schedules a recompute of the target and program `task` changes, as listed by
+  Schedules a recompute of the targets and programs `task` changes (its own
+  target, every target that depends on it and their programs), as listed by
   `Kanban.Forecasts.subjects_for_task/1`, #{@debounce_seconds} seconds out.
   Inside `Kanban.Telemetry.AfterCommit.after_commit/1` it waits for the
   commit, and a rolled-back change enqueues nothing. Never raises: a failure
@@ -81,14 +88,28 @@ defmodule Kanban.Forecasts.Worker do
   """
   @spec enqueue_for_completed_task(Task.t()) :: :ok
   def enqueue_for_completed_task(%Task{} = task) do
-    AfterCommit.defer(fn -> safely(task.id, fn -> enqueue_subjects(task) end) end)
+    AfterCommit.defer(fn ->
+      safely("task #{task.id}", fn -> task |> Forecasts.subjects_for_task() |> insert_all() end)
+    end)
   end
 
-  defp enqueue_subjects(task) do
-    task
-    |> Forecasts.subjects_for_task()
-    |> Enum.each(&insert_debounced/1)
+  @doc """
+  Schedules a recompute of the target `target_id`, every target that depends
+  on it and their programs, as listed by `Kanban.Forecasts.subjects_for_target/1`,
+  #{@debounce_seconds} seconds out, after a dependency of that target is added
+  or removed. Waits for the commit like `enqueue_for_completed_task/1`, and
+  never raises: a failure is logged. Returns `:ok`.
+  """
+  @spec enqueue_for_target(pos_integer()) :: :ok
+  def enqueue_for_target(target_id) do
+    AfterCommit.defer(fn ->
+      safely("target #{target_id}", fn ->
+        target_id |> Forecasts.subjects_for_target() |> insert_all()
+      end)
+    end)
   end
+
+  defp insert_all(subjects), do: Enum.each(subjects, &insert_debounced/1)
 
   defp insert_debounced({kind, id}) do
     case @kinds |> Map.fetch!(kind) |> job(id, schedule_in: @debounce_seconds) |> Oban.insert() do
@@ -97,13 +118,11 @@ defmodule Kanban.Forecasts.Worker do
     end
   end
 
-  defp safely(task_id, fun) do
+  defp safely(subject, fun) do
     fun.()
   rescue
     exception ->
-      Logger.warning(
-        "forecast enqueue failed for task #{task_id}: #{inspect(exception.__struct__)}"
-      )
+      Logger.warning("forecast enqueue failed for #{subject}: #{inspect(exception.__struct__)}")
   end
 
   @doc """

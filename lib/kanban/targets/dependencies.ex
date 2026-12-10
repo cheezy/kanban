@@ -22,12 +22,18 @@ defmodule Kanban.Targets.Dependencies do
   depth. They are unscoped by design, for the forecast code: never show their results to a viewer
   without filtering them by visibility first.
 
+  A saved add or remove enqueues a forecast recompute of the dependent, the
+  targets that depend on it and their programs
+  (`Kanban.Forecasts.Worker.enqueue_for_target/1`), after the edge's
+  transaction commits; a refused write enqueues nothing.
+
   The public API is delegated from `Kanban.Targets`; call it from there.
   """
 
   import Ecto.Query, warn: false
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Forecasts.Worker
   alias Kanban.Repo
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
@@ -120,6 +126,7 @@ defmodule Kanban.Targets.Dependencies do
       dependent
       |> insert_locked(predecessor)
       |> TargetTelemetry.dependency_added(dependent, scope.user)
+      |> enqueue_forecasts(dependent)
     end
   end
 
@@ -142,8 +149,19 @@ defmodule Kanban.Targets.Dependencies do
       dependent.id
       |> delete_locked(predecessor_id)
       |> TargetTelemetry.dependency_removed(dependent, scope.user)
+      |> enqueue_forecasts(dependent)
     end
   end
+
+  # Only the dependent and what waits on it move: the predecessor's own
+  # forecast never reads its dependents. The edge's transaction has committed
+  # by now, and a refused write returns its error untouched.
+  defp enqueue_forecasts({:ok, _edge} = result, %DeliveryTarget{id: id}) do
+    Worker.enqueue_for_target(id)
+    result
+  end
+
+  defp enqueue_forecasts(error, _dependent), do: error
 
   @doc """
   The direct predecessors of `target` that the scope can view, ordered by

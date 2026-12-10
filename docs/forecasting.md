@@ -75,7 +75,8 @@ queue:
   window.
 
 Board throughput therefore changes once a day, which is why a completion only
-recomputes its own target and program (see Triggers).
+recomputes its own target, the targets that depend on it and their programs
+(see Triggers).
 
 ## Storage
 
@@ -100,8 +101,12 @@ or `%{"kind" => "program", "id" => 7}`; any other args are cancelled.
 ### After a completion
 
 Each of the four ways a task enters or leaves Done enqueues a recompute of the
-task's own target (the target of its parent goal, or of the goal itself) and
-that target's program:
+task's own target (the target of its parent goal, or of the goal itself),
+every active target that depends on it directly or through a chain, and the
+active program of each (`Kanban.Forecasts.subjects_for_task/1`). A dependent's
+chained forecast starts when its predecessors finish, so it moves whenever
+their work does. Its predecessors are never enqueued: their forecasts do not
+read their dependents. A diamond enqueues the shared descendant once:
 
 1. an agent completion that moves the task straight to Done
    (`Kanban.Tasks.AgentWorkflow.Support.finalize_completion/5`);
@@ -114,9 +119,18 @@ that target's program:
    enqueues nothing.
 
 A task with no parent goal, a goal with no target, or an archived target
-enqueues nothing. Other targets on the same board are never enqueued: their
-remaining counts did not change, and their throughput only changes at the
-nightly rollup.
+enqueues nothing. Other targets on the same board are never enqueued unless
+they depend on the task's target: their remaining counts did not change, and
+their throughput only changes at the nightly rollup.
+
+### After a dependency change
+
+Adding or removing a dependency (`Kanban.Targets.add_dependency/3`,
+`Kanban.Targets.remove_dependency/3`) enqueues a recompute of the dependent
+target, every active target that depends on it, and their programs
+(`Kanban.Forecasts.Worker.enqueue_for_target/1`), once the edge's transaction
+has committed. The predecessor is not enqueued, and a refused write enqueues
+nothing. These jobs share the debounce and uniqueness below.
 
 The job is scheduled 60 seconds out and is unique on its kind and id for 60
 seconds over the `available` and `scheduled` states. A burst of completions
