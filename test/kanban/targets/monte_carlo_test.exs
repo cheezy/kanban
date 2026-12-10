@@ -168,6 +168,280 @@ defmodule Kanban.Targets.MonteCarloTest do
     end
   end
 
+  describe "finish_days/3" do
+    test "finish_days returns one entry per trial and is seed-deterministic" do
+      sample = [0, 1, 2, 3, 8, 0, 4]
+
+      first = MonteCarlo.finish_days(sample, 40, seed: 7)
+      assert length(first) == 1_000
+      assert MonteCarlo.finish_days(sample, 40, seed: 7) == first
+      refute MonteCarlo.finish_days(sample, 40, seed: 8) == first
+
+      assert length(MonteCarlo.finish_days(sample, 40, seed: 7, trials: 1)) == 100
+      assert length(MonteCarlo.finish_days(sample, 40, seed: 7, trials: 1_500)) == 1_500
+    end
+
+    test "constant samples give exact finish days, :beyond past the horizon and zeros for nothing left" do
+      assert MonteCarlo.finish_days([5], 10, seed: @seed) == List.duplicate(1, 1_000)
+
+      assert MonteCarlo.finish_days([1], 10, seed: @seed, horizon_days: 5) ==
+               List.duplicate(:beyond, 1_000)
+
+      assert MonteCarlo.finish_days([5], 0, seed: @seed, trials: 100) == List.duplicate(0, 100)
+
+      huge = Integer.pow(2, 2_000_000)
+
+      assert MonteCarlo.finish_days([1, 0, 3], huge, seed: @seed, trials: 100) ==
+               List.duplicate(:beyond, 100)
+    end
+
+    test "an empty or all-zero sample with work left returns nil" do
+      assert MonteCarlo.finish_days([], 10, seed: @seed) == nil
+      assert MonteCarlo.finish_days([0, 0], 10, seed: @seed) == nil
+      # No history is never a forecast, even with nothing left.
+      assert MonteCarlo.finish_days([], 0, seed: @seed) == nil
+      assert MonteCarlo.finish_days([0, 0], 0, seed: @seed, trials: 100) == List.duplicate(0, 100)
+    end
+
+    test "raises like forecast/4 on a missing seed or negative input" do
+      assert_raise KeyError, fn -> MonteCarlo.finish_days([5], 10, []) end
+      assert_raise FunctionClauseError, fn -> MonteCarlo.finish_days([5], -1, seed: @seed) end
+      assert_raise FunctionClauseError, fn -> MonteCarlo.finish_days([-1], 1, seed: @seed) end
+    end
+
+    test "its percentiles are forecast/4's percentiles" do
+      sample = [0, 0, 1, 2, 7, 0, 3, 12, 0, 1]
+      forecast = MonteCarlo.forecast(sample, 60, @now, seed: @seed)
+
+      sorted =
+        sample
+        |> MonteCarlo.finish_days(60, seed: @seed)
+        |> Enum.map(fn
+          :beyond -> 730
+          day -> day
+        end)
+        |> Enum.sort()
+
+      for {key, p} <- [p50: 50, p85: 85, p95: 95] do
+        assert Map.fetch!(forecast, key) == Date.add(@today, MonteCarlo.nearest_rank(sorted, p))
+      end
+    end
+  end
+
+  describe "finish_days/3 and forecast_from_start_days/5 together" do
+    test "trial i of the dependent starts on trial i's predecessor finish day" do
+      predecessor = MonteCarlo.finish_days([0, 1, 2, 3], 20, seed: 11)
+      dependent_runs = MonteCarlo.finish_days([0, 1, 2, 3, 8, 0, 4], 40, seed: 7)
+
+      # Trial order, not sorted order: the pairing below depends on it.
+      refute predecessor == Enum.sort(predecessor)
+
+      sorted =
+        predecessor
+        |> Enum.zip_with(dependent_runs, fn start, run -> min(start + run, 730) end)
+        |> Enum.sort()
+
+      chained =
+        MonteCarlo.forecast_from_start_days([0, 1, 2, 3, 8, 0, 4], 40, @now, predecessor, seed: 7)
+
+      for {key, p} <- [p50: 50, p85: 85, p95: 95] do
+        assert Map.fetch!(chained, key) == Date.add(@today, MonteCarlo.nearest_rank(sorted, p))
+      end
+    end
+  end
+
+  describe "forecast_from_start_days/5" do
+    test "forecast_from_start_days with zero starts equals forecast/4" do
+      cases = [
+        {[0, 1, 2, 3, 8, 0, 4], 40, [seed: 7]},
+        {[0, 0, 1, 2, 7, 0, 3, 12, 0, 1], 60, [seed: @seed]},
+        {[0, 10, 10, 10], 10, [seed: @seed, horizon_days: 1]},
+        {[1, 0, 3], Integer.pow(2, 2_000), [seed: @seed, trials: 2_000]},
+        {[5], 10, [seed: @seed, trials: 1, horizon_days: 0]},
+        {[5, 3], 0, [seed: @seed]},
+        {[], 10, [seed: @seed]},
+        {[0, 0, 0], 10, [seed: @seed]}
+      ]
+
+      for {sample, remaining, opts} <- cases do
+        trials = opts |> Keyword.get(:trials, 1_000) |> max(100) |> min(2_000)
+        zeros = List.duplicate(0, trials)
+
+        assert MonteCarlo.forecast_from_start_days(sample, remaining, @now, zeros, opts) ==
+                 MonteCarlo.forecast(sample, remaining, @now, opts)
+      end
+    end
+
+    test "a later start shifts every percentile later" do
+      sample = [0, 1, 2, 3, 8, 0, 4]
+      from_today = MonteCarlo.forecast(sample, 40, @now, seed: 7)
+
+      later =
+        MonteCarlo.forecast_from_start_days(sample, 40, @now, List.duplicate(30, 1_000), seed: 7)
+
+      for key <- [:p50, :p85, :p95] do
+        assert Map.fetch!(later, key) == from_today |> Map.fetch!(key) |> Date.add(30)
+      end
+
+      assert later.beyond_horizon == []
+    end
+
+    test "each trial started on day 30 finishes 30 days after the same trial started on day 0" do
+      # Every trial of [5] with 10 left finishes on day 1 from a day-0 start, so
+      # the 50 trials started on day 30 must all land on day 31.
+      starts = List.duplicate(0, 50) ++ List.duplicate(30, 50)
+      tomorrow = Date.add(@today, 1)
+      day_31 = Date.add(@today, 31)
+
+      assert %{p50: ^tomorrow, p85: ^day_31, p95: ^day_31, beyond_horizon: []} =
+               MonteCarlo.forecast_from_start_days([5], 10, @now, starts,
+                 seed: @seed,
+                 trials: 100
+               )
+
+      # With a varied sample, starting only some trials later never moves a
+      # percentile earlier, because each trial's own draws are unchanged.
+      sample = [0, 1, 2, 3, 8, 0, 4]
+      zeros = List.duplicate(0, 100)
+      mixed = List.duplicate(30, 30) ++ List.duplicate(0, 70)
+
+      base = MonteCarlo.forecast_from_start_days(sample, 40, @now, zeros, seed: 7, trials: 100)
+      shifted = MonteCarlo.forecast_from_start_days(sample, 40, @now, mixed, seed: 7, trials: 100)
+
+      for key <- [:p50, :p85, :p95] do
+        comparison = shifted |> Map.fetch!(key) |> Date.compare(Map.fetch!(base, key))
+        assert comparison in [:eq, :gt]
+      end
+    end
+
+    test "a start near the horizon yields beyond_horizon" do
+      assert %{p50: nil, p85: nil, p95: nil, beyond_horizon: [:p50, :p85, :p95]} =
+               MonteCarlo.forecast_from_start_days([5], 10, @now, List.duplicate(729, 1_000),
+                 seed: @seed
+               )
+
+      last_day = Date.add(@today, 729)
+
+      assert %{p50: ^last_day, p95: ^last_day, beyond_horizon: []} =
+               MonteCarlo.forecast_from_start_days([5], 10, @now, List.duplicate(728, 1_000),
+                 seed: @seed
+               )
+
+      assert %{p50: ^last_day, beyond_horizon: []} =
+               MonteCarlo.forecast_from_start_days([5], 5, @now, List.duplicate(729, 1_000),
+                 seed: @seed
+               )
+
+      assert %{beyond_horizon: [:p50, :p85, :p95]} =
+               MonteCarlo.forecast_from_start_days([5], 0, @now, List.duplicate(730, 100),
+                 seed: @seed,
+                 trials: 100
+               )
+    end
+
+    test "a :beyond start makes only that trial beyond the horizon" do
+      assert %{p50: nil, beyond_horizon: [:p50, :p85, :p95]} =
+               MonteCarlo.forecast_from_start_days([5], 10, @now, List.duplicate(:beyond, 100),
+                 seed: @seed,
+                 trials: 100
+               )
+
+      starts = List.duplicate(0, 50) ++ List.duplicate(:beyond, 50)
+      tomorrow = Date.add(@today, 1)
+
+      assert %{p50: ^tomorrow, p85: nil, p95: nil, beyond_horizon: [:p85, :p95]} =
+               MonteCarlo.forecast_from_start_days([5], 10, @now, starts,
+                 seed: @seed,
+                 trials: 100
+               )
+    end
+
+    test "zero remaining finishes on the start day" do
+      day_20 = Date.add(@today, 20)
+
+      assert %{p50: ^day_20, p85: ^day_20, p95: ^day_20, beyond_horizon: []} =
+               MonteCarlo.forecast_from_start_days([5], 0, @now, List.duplicate(20, 1_000),
+                 seed: @seed
+               )
+
+      # An all-zero sample cannot finish work, but with nothing left there is
+      # no work to finish: the dependent only waits.
+      assert %{p50: ^day_20} =
+               MonteCarlo.forecast_from_start_days([0], 0, @now, List.duplicate(20, 1_000),
+                 seed: @seed
+               )
+    end
+
+    test "an empty sample returns nil" do
+      starts = List.duplicate(20, 1_000)
+
+      assert MonteCarlo.forecast_from_start_days([], 10, @now, starts, seed: @seed) == nil
+      assert MonteCarlo.forecast_from_start_days([], 0, @now, starts, seed: @seed) == nil
+      assert MonteCarlo.forecast_from_start_days([0, 0], 10, @now, starts, seed: @seed) == nil
+    end
+
+    test "mismatched start_days length raises ArgumentError" do
+      for count <- [99, 101, 999, 1_001] do
+        assert_raise ArgumentError,
+                     ~r/start_days has #{count} entries but the forecast runs 1000 trials/,
+                     fn ->
+                       MonteCarlo.forecast_from_start_days(
+                         [5],
+                         10,
+                         @now,
+                         List.duplicate(0, count),
+                         seed: @seed
+                       )
+                     end
+      end
+
+      # The length is checked against the clamped trial count, and before any nil case.
+      assert_raise ArgumentError, fn ->
+        MonteCarlo.forecast_from_start_days([5], 10, @now, [0], seed: @seed, trials: 1)
+      end
+
+      assert_raise ArgumentError, fn ->
+        MonteCarlo.forecast_from_start_days([], 0, @now, [0], seed: @seed)
+      end
+    end
+
+    test "a negative or non-integer start raises FunctionClauseError and a missing seed KeyError" do
+      assert_raise FunctionClauseError, fn ->
+        MonteCarlo.forecast_from_start_days([5], 10, @now, [-1 | List.duplicate(0, 99)],
+          seed: @seed,
+          trials: 100
+        )
+      end
+
+      assert_raise FunctionClauseError, fn ->
+        MonteCarlo.forecast_from_start_days([5], 10, @now, [:late | List.duplicate(0, 99)],
+          seed: @seed,
+          trials: 100
+        )
+      end
+
+      assert_raise KeyError, fn ->
+        MonteCarlo.forecast_from_start_days([5], 10, @now, List.duplicate(0, 1_000), [])
+      end
+    end
+
+    test "chaining a predecessor's finish days never forecasts earlier and leaves the process random state alone" do
+      predecessor = MonteCarlo.finish_days([0, 1, 2, 3], 20, seed: 11)
+      sample = [0, 1, 2, 3, 8, 0, 4]
+
+      :rand.seed(:exsss, 1234)
+      before = :rand.export_seed()
+      chained = MonteCarlo.forecast_from_start_days(sample, 40, @now, predecessor, seed: 7)
+      assert :rand.export_seed() == before
+
+      alone = MonteCarlo.forecast(sample, 40, @now, seed: 7)
+
+      for key <- [:p50, :p85, :p95] do
+        assert chained |> Map.fetch!(key) |> Date.compare(Map.fetch!(alone, key)) == :gt
+      end
+    end
+  end
+
   describe "nearest_rank/2" do
     test "takes the nearest rank rounded up, never interpolating earlier" do
       assert MonteCarlo.nearest_rank([0, 1], 50) == 0
