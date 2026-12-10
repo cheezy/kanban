@@ -12,8 +12,8 @@ defmodule Kanban.Tasks.GoalGrouping do
 
   @doc """
   Sorts tasks so standalone tasks (no parent, not a goal) appear first,
-  followed by goals in ascending identifier order with their children
-  listed directly underneath each goal.
+  followed by goals oldest first, each with its children directly
+  underneath in identifier order (see `child_order/1`).
   """
   def sort_by_goal_hierarchy(tasks) do
     by_parent = Enum.group_by(tasks, & &1.parent_id)
@@ -44,7 +44,7 @@ defmodule Kanban.Tasks.GoalGrouping do
     children =
       by_parent
       |> Map.get(goal.id, [])
-      |> Enum.sort_by(&sort_key/1, NaiveDateTime)
+      |> Enum.sort_by(&child_order/1)
 
     [goal | children]
   end
@@ -60,7 +60,7 @@ defmodule Kanban.Tasks.GoalGrouping do
       `goal_row` is the goal's own archived row when it was archived this
       month (so the caller can render that row with the chevron and skip a
       separate header line), otherwise `nil`. `child_rows` holds only the
-      children (oldest first). When a child's goal was archived in a
+      children (in identifier order). When a child's goal was archived in a
       different month — so the goal task is absent from `tasks` —
       `goal_row` is `nil` and `goal` is synthesized from the child's
       preloaded `:parent` association.
@@ -102,7 +102,7 @@ defmodule Kanban.Tasks.GoalGrouping do
       by_parent
       |> Map.get(goal_id, [])
       |> Enum.reject(&(&1.type == :goal))
-      |> Enum.sort_by(&sort_key/1, NaiveDateTime)
+      |> Enum.sort_by(&child_order/1)
 
     case Map.get(present_by_id, goal_id) do
       %Task{} = goal ->
@@ -143,10 +143,23 @@ defmodule Kanban.Tasks.GoalGrouping do
   defp group_sort_key(%{child_rows: [first | _]}), do: sort_key(first)
   defp group_sort_key(_), do: ~N[1970-01-01 00:00:00]
 
-  # Tasks within the goal-hierarchy columns sort by creation time (oldest
-  # first). Using `inserted_at` rather than parsing the identifier sidesteps
-  # the natural-vs-lexicographic-sort headache and stays stable when an
-  # identifier is renumbered or backfilled.
+  # Standalone tasks, goals and the Archive's goal groups sort by creation
+  # time (oldest first); a goal's own children use child_order/1.
   defp sort_key(%{inserted_at: %NaiveDateTime{} = ts}), do: ts
   defp sort_key(_), do: ~N[1970-01-01 00:00:00]
+
+  # A goal's children sort by identifier: prefix, then number compared as a
+  # number, so W2 comes before W10 and defects (D) before work tasks (W),
+  # since each prefix has its own counter. A batch of children is inserted
+  # in one transaction and shares an inserted_at, so creation time alone
+  # left them in no fixed order. An identifier of another shape sorts after
+  # the rest, and creation time breaks any tie.
+  defp child_order(task) do
+    created = task |> sort_key() |> NaiveDateTime.to_gregorian_seconds()
+
+    case Regex.run(~r/\A([A-Z]+)(\d+)\z/, task.identifier || "") do
+      [_, prefix, number] -> {0, prefix, String.to_integer(number), created}
+      nil -> {1, "", 0, created}
+    end
+  end
 end
