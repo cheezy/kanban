@@ -113,8 +113,35 @@ shows the crash; save it to the scratchpad rather than reading it all here.
 
 ## A break-it record
 
-`.stride/.break-it-<task>.json`, one entry per test, in the task reviewer's
-shape:
+`scripts/break_it.py` writes it from one data file; its docstring has the
+format in full. A data file for one break:
+
+```json
+{
+  "task": "W2832",
+  "breaks": [
+    {
+      "id": "pill-passed",
+      "file": "mobile/android/core/designsystem/src/main/kotlin/com/stridelikeaboss/core/designsystem/component/VerdictPill.kt",
+      "old": "R.string.verdict_passed",
+      "new": "R.string.verdict_failed",
+      "command": "./gradlew :core:designsystem:testDebugUnitTest --tests 'com.stridelikeaboss.core.designsystem.SharedComponentAccessibilityTest'",
+      "tests": ["mobile/android/core/designsystem/src/test/kotlin/com/stridelikeaboss/core/designsystem/SharedComponentAccessibilityTest.kt:40"]
+    }
+  ],
+  "not_broken": []
+}
+```
+
+A screenshot test's command is `verifyRoborazziDebug`; an instrumented test's
+is `ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest`; an
+ExUnit test's is `MIX_ENV=test mix test <file>`. The copy defaults to a folder
+per task in the temp folder and keeps its build folders between runs, so pass
+the same `--copy` each time; `--only <id>` reruns some breaks and merges them
+into the record. A test the break survives, or one that fails in a helper, the
+setup or with a raw exception, gets no entry: pick another break.
+
+The record holds one entry per test, in the task reviewer's shape:
 
 ```json
 [
@@ -135,9 +162,9 @@ module-level `for` generates gets one entry per value, all pointing at the
 `test` line. A Parameterized row is the same: key it `file:line[row]`, the
 test's own line (its `@Test` or `fun` line; W2828 keys the `fun` line) with the row's name as JUnit prints it (`AppVersionTest.kt:17[1.0 (1)]`, the `fun` line); the
 skill gate drops the suffix and counts the entry for that line, so each row
-gets its own entry and its own break (W2827, W2828). Restore each break byte for byte and check it with
-`git diff --exit-code <file>` before writing `passes_when_restored`. A test
-that cannot be broken gets `"not_broken_reason"` and nulls for the two
+gets its own entry and its own break (W2827, W2828). A test that cannot be
+broken without a side effect outside the repository goes in `not_broken` with
+its reason, and the script writes `"not_broken_reason"` and nulls for the two
 booleans. Write the record before the first review and give its path to the
 task reviewer, the only reviewer that reads the entries; the skill gate
 refuses each `stride-android-reviewer` dispatch and the task review until
