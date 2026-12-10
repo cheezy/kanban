@@ -104,6 +104,49 @@ defmodule Kanban.Forecasts.ForecastingDocsTest do
       assert section =~ ~r/No\s+range or percentile is shown\./
     end
 
+    # W3166: a dependent's trials start when its predecessors finish, and a
+    # recompute fans out to dependents, never to predecessors.
+    test "describes the start-day chaining of a dependent's trials", %{doc: doc} do
+      section = section!(doc, "The model")
+
+      assert section =~
+               ~r/each trial starts\s+on the day of the recompute, or for a target with predecessors on the day\s+they finish in that trial/
+
+      assert section =~
+               ~r/each trial of its forecast starts on the latest finish day of its direct\s+predecessors in that same trial/
+
+      assert section =~ "`Kanban.Forecasts.Chain`"
+      assert Code.ensure_loaded?(Kanban.Forecasts.Chain)
+      assert function_exported?(Kanban.Forecasts.Chain, :start_days, 3)
+      assert section =~ ~r/later of the pooled estimate and the critical path/
+      assert section =~ "`Kanban.Forecasts.ProgramChain`"
+      assert Code.ensure_loaded?(Kanban.Forecasts.ProgramChain)
+      assert section =~ "[Target Dependencies](target-dependencies.md)"
+    end
+
+    test "describes the recompute fan-out to dependents", %{doc: doc} do
+      section = section!(doc, "Triggers")
+
+      assert section =~ ~r/every active target that depends on it directly or through a chain/
+      assert section =~ "`Kanban.Forecasts.subjects_for_task/1`"
+      assert Code.ensure_loaded?(Kanban.Forecasts)
+      assert function_exported?(Kanban.Forecasts, :subjects_for_task, 1)
+      assert section =~ ~r/Its predecessors are never enqueued/
+      assert section =~ "### After a dependency change"
+      assert section =~ "`Kanban.Forecasts.Worker.enqueue_for_target/1`"
+      assert function_exported?(Worker, :enqueue_for_target, 1)
+      assert section =~ ~r/The predecessor is not enqueued/
+    end
+
+    test "says the dependencies flag hides the feature but not its effect", %{doc: doc} do
+      section = section!(doc, "Feature flag")
+
+      assert section =~ "`:target_dependencies`"
+
+      assert section =~
+               ~r/run with the flag on or off, so turning it off keeps the edges\s+and every estimate they move/
+    end
+
     test "describes the backfill as automatic on deploy and keeps the manual command",
          %{doc: doc} do
       section = section!(doc, "Backfilling throughput")

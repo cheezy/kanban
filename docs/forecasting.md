@@ -47,6 +47,9 @@ own row for the same day. Throughput is never pooled across a chain.
 - A cycle in the stored edges, which dependency writes refuse, is treated as
   finished at the repeated target, with a warning naming its id.
 
+Who can add a dependency, its limits and what each surface shows about it
+are in [Target Dependencies](target-dependencies.md).
+
 The recompute reads the closure's edges in one query
 (`Kanban.Targets.predecessor_edges/1`) plus one progress read and one
 throughput read per incomplete ancestor; a complete ancestor costs only its
@@ -229,6 +232,14 @@ summary's `:estimated_completion_date` and decides a slip with
 `Kanban.Targets.Status.slipped?/2`, the comparison the at-risk badge is
 derived from, so a card's slip highlighting and its badge always agree. No
 range or percentile is shown.
+
+Target dependencies are the one exception to "nothing on this page", and only
+for what they show. The `:target_dependencies` flag hides the dependency
+lists, the Waits on lines and the dependency fields of the API, but not their
+effect: the start-day chaining, the program critical path and the dependent
+fan-out above run with the flag on or off, so turning it off keeps the edges
+and every estimate they move. See
+[Target Dependencies](target-dependencies.md#the-feature-flag).
 
 ## Backfilling throughput
 
