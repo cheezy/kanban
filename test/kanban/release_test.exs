@@ -361,6 +361,148 @@ defmodule Kanban.ReleaseTest do
                {:degraded, [:guard_function_missing]}
     end
 
+    test "names row level security enabled or forced on a guarded table, with or without a policy" do
+      assert with_change("ALTER TABLE tasks ENABLE ROW LEVEL SECURITY") ==
+               {:degraded, [:guard_row_security_enabled]}
+
+      # FORCE alone sets relforcerowsecurity and leaves relrowsecurity false.
+      assert with_change("ALTER TABLE task_comments FORCE ROW LEVEL SECURITY") ==
+               {:degraded, [:guard_row_security_enabled]}
+
+      assert with_change([
+               "ALTER TABLE task_labels ENABLE ROW LEVEL SECURITY",
+               "CREATE POLICY klh_test_hide ON task_labels USING (false)"
+             ]) == {:degraded, [:guard_row_security_enabled]}
+
+      # users has no guard, but the guards on the hold tables read it.
+      assert with_change("ALTER TABLE users ENABLE ROW LEVEL SECURITY") ==
+               {:degraded, [:guard_row_security_enabled]}
+
+      # A table no guard reads is not reported.
+      assert with_change("ALTER TABLE users_tokens ENABLE ROW LEVEL SECURITY") == :intact
+
+      # A policy does nothing until row level security is enabled or forced.
+      assert with_change("CREATE POLICY klh_test_hide ON tasks USING (false)") == :intact
+    end
+
+    test "names another BEFORE ROW UPDATE or DELETE trigger on a guarded table, enabled or not" do
+      function =
+        "CREATE FUNCTION public.klh_test_rewrite() RETURNS trigger LANGUAGE plpgsql " <>
+          "AS $$ BEGIN RETURN coalesce(NEW, OLD); END; $$"
+
+      trigger = fn clause ->
+        "CREATE TRIGGER aa_klh_test_rewrite #{clause} EXECUTE FUNCTION public.klh_test_rewrite()"
+      end
+
+      for clause <- [
+            "BEFORE UPDATE ON tasks FOR EACH ROW",
+            "BEFORE DELETE ON tasks FOR EACH ROW",
+            "BEFORE UPDATE OF title ON tasks FOR EACH ROW WHEN (OLD.title IS NOT NULL)",
+            "BEFORE DELETE ON task_labels FOR EACH ROW",
+            # One returning NULL would drop every revision a hold keeps.
+            "BEFORE INSERT ON legal_hold_revisions FOR EACH ROW"
+          ] do
+        assert with_change([function, trigger.(clause)]) ==
+                 {:degraded, [:guard_unexpected_trigger]},
+               clause
+      end
+
+      assert with_change([
+               function,
+               trigger.("BEFORE UPDATE ON tasks FOR EACH ROW"),
+               "ALTER TABLE tasks DISABLE TRIGGER aa_klh_test_rewrite"
+             ]) == {:degraded, [:guard_unexpected_trigger]}
+
+      # A trigger that can't rewrite or skip the row is not reported: one that
+      # runs after the row, one per statement, and a constraint trigger.
+      for clause <- [
+            "AFTER UPDATE OR DELETE ON tasks FOR EACH ROW",
+            "BEFORE UPDATE OR DELETE ON tasks FOR EACH STATEMENT"
+          ] do
+        assert with_change([function, trigger.(clause)]) == :intact, clause
+      end
+
+      assert with_change([
+               function,
+               "CREATE CONSTRAINT TRIGGER aa_klh_test_constraint AFTER UPDATE OR DELETE ON tasks " <>
+                 "FOR EACH ROW EXECUTE FUNCTION public.klh_test_rewrite()"
+             ]) == :intact
+    end
+
+    test "names a rewrite rule on a guarded table and an inheritance child of one" do
+      assert with_change("CREATE RULE klh_test_divert AS ON UPDATE TO tasks DO INSTEAD NOTHING") ==
+               {:degraded, [:guard_schema_changed]}
+
+      assert with_change(
+               "CREATE RULE klh_test_drop AS ON INSERT TO legal_hold_revisions DO INSTEAD NOTHING"
+             ) == {:degraded, [:guard_schema_changed]}
+
+      assert with_change(
+               "CREATE RULE klh_test_also AS ON DELETE TO task_comments DO ALSO NOTHING"
+             ) ==
+               {:degraded, [:guard_schema_changed]}
+
+      assert with_change("CREATE TABLE public.klh_test_child () INHERITS (public.tasks)") ==
+               {:degraded, [:guard_schema_changed]}
+
+      # A child of a table no guard covers is not reported.
+      assert with_change("CREATE TABLE public.klh_test_child () INHERITS (public.users)") ==
+               :intact
+    end
+
+    test "names a guarded table attached as a partition, whose parent's triggers it takes as internal ones" do
+      assert with_change([
+               "CREATE TABLE public.klh_test_parent (LIKE public.task_comments) PARTITION BY LIST (id)",
+               "CREATE FUNCTION public.klh_test_rewrite() RETURNS trigger LANGUAGE plpgsql " <>
+                 "AS $$ BEGIN RETURN coalesce(NEW, OLD); END; $$",
+               "CREATE TRIGGER aa_klh_test_rewrite BEFORE UPDATE ON public.klh_test_parent " <>
+                 "FOR EACH ROW EXECUTE FUNCTION public.klh_test_rewrite()",
+               "ALTER TABLE public.klh_test_parent ATTACH PARTITION public.task_comments DEFAULT"
+             ]) == {:degraded, [:guard_schema_changed]}
+    end
+
+    test "names a disabled internal foreign key trigger on either table of a key the guards rely on" do
+      # organizations has no guard of its own. This disables every foreign key
+      # trigger on it; the ones for workspaces and legal_holds are the ones the
+      # check counts.
+      assert with_change("ALTER TABLE organizations DISABLE TRIGGER ALL") ==
+               {:degraded, [:guard_schema_changed]}
+
+      # On a guarded table the same statement also disables its guards.
+      for table <- ~w(workspaces boards) do
+        assert {:degraded, reasons} = with_change("ALTER TABLE #{table} DISABLE TRIGGER ALL")
+        assert :guard_schema_changed in reasons, table
+        assert :guard_trigger_disabled in reasons, table
+      end
+
+      # Internal triggers of keys between tables no guard covers are not
+      # reported.
+      assert with_change("ALTER TABLE users_tokens DISABLE TRIGGER ALL") == :intact
+    end
+
+    test "Kanban's own triggers on the guarded tables are not reported" do
+      count = fn where ->
+        %{rows: [[count]]} =
+          Repo.query!("""
+          SELECT count(*) FROM pg_catalog.pg_trigger t
+           WHERE t.tgrelid IN ('public.tasks'::regclass, 'public.workspaces'::regclass,
+                               'public.task_attachments'::regclass)
+             AND #{where}
+          """)
+
+        count
+      end
+
+      # The foreign keys' internal triggers, the earlier BEFORE UPDATE trigger
+      # on workspaces and the AFTER DELETE trigger on task_attachments all sit
+      # on guarded tables.
+      assert count.("t.tgisinternal") > 0
+      assert count.("t.tgname = 'workspaces_personal_immutable'") == 1
+      assert count.("t.tgname = 'task_attachments_queue_blob_deletion_rows'") == 1
+
+      assert Release.legal_hold_status().guards == :intact
+    end
+
     test "is not fooled by look-alike catalog objects earlier on the search path" do
       assert with_change([
                "SET LOCAL search_path = public, pg_catalog",

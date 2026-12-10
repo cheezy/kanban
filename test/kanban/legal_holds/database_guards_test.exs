@@ -448,21 +448,40 @@ defmodule Kanban.LegalHolds.DatabaseGuardsTest do
              end)
   end
 
-  test "Guards.status/1 reports another BEFORE ROW UPDATE trigger on a guarded table, which could rewrite a parent column past the move guard" do
+  test "Guards.status/1 reads row level security from pg_catalog.pg_class, so a look-alike pg_class on the search path can't hide it" do
+    assert {:error, :done} =
+             Repo.transact(fn ->
+               Repo.query!("SET LOCAL search_path = public, pg_catalog")
+               Repo.query!("ALTER TABLE tasks ENABLE ROW LEVEL SECURITY")
+
+               Repo.query!(
+                 "CREATE VIEW public.pg_class AS SELECT oid, false AS relrowsecurity, false AS relforcerowsecurity FROM pg_catalog.pg_class"
+               )
+
+               assert Guards.status(&Repo.query!/1) == {:degraded, [:guard_row_security_enabled]}
+               Repo.rollback(:done)
+             end)
+  end
+
+  test "Guards.status/1 reports another BEFORE ROW UPDATE or DELETE trigger on a guarded table, which could rewrite a parent column past the move guard or run ahead of the delete guard" do
     for {table, timing, expected} <- [
           {"task_comments", "BEFORE UPDATE", {:degraded, [:guard_unexpected_trigger]}},
+          {"task_comments", "BEFORE DELETE", {:degraded, [:guard_unexpected_trigger]}},
+          {"legal_holds", "BEFORE DELETE", {:degraded, [:guard_unexpected_trigger]}},
+          {"task_attachments", "AFTER DELETE", :intact},
           {"tasks", "BEFORE INSERT OR UPDATE", {:degraded, [:guard_unexpected_trigger]}},
           {"tasks", "AFTER UPDATE", :intact},
           {"tasks", "BEFORE INSERT", :intact},
           {"legal_holds", "BEFORE INSERT", {:degraded, [:guard_unexpected_trigger]}},
           {"legal_hold_release_requests", "BEFORE INSERT",
            {:degraded, [:guard_unexpected_trigger]}},
+          {"legal_hold_revisions", "BEFORE INSERT", {:degraded, [:guard_unexpected_trigger]}},
           {"legal_holds", "AFTER INSERT", :intact}
         ] do
       assert {:error, :done} =
                Repo.transact(fn ->
                  Repo.query!(
-                   "CREATE FUNCTION public.klh_test_rewrite() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END; $$"
+                   "CREATE FUNCTION public.klh_test_rewrite() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN coalesce(NEW, OLD); END; $$"
                  )
 
                  Repo.query!(

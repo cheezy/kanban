@@ -85,9 +85,23 @@ defmodule Kanban.LegalHolds.GuardsTest do
       assert sql =~ "'public.legal_holds_guard()'"
       assert sql =~ "'public.legal_hold_release_requests_guard()'"
       assert sql =~ "relrowsecurity OR c.relforcerowsecurity"
+      # Any other BEFORE ROW trigger for UPDATE (16) or DELETE (8), never a
+      # foreign key's internal one.
+      assert sql =~ "NOT t.tgisinternal"
+      assert sql =~ "(t.tgtype::integer & 3) = 3"
+      assert sql =~ "(t.tgtype::integer & 24) <> 0"
+      assert sql =~ "pg_catalog.pg_rewrite r WHERE r.ev_class IN (SELECT rel FROM gt)"
+
+      assert sql =~
+               "WHERE i.inhparent IN (SELECT rel FROM gt) OR i.inhrelid IN (SELECT rel FROM gt)"
+
+      assert sql =~ "t.tgenabled NOT IN ('O', 'A')"
+      assert sql =~ "t.tgrelid IN (SELECT rel FROM gt) OR t.tgconstrrelid IN (SELECT rel FROM gt)"
       assert sql =~ "'public.legal_holds'"
 
-      for object <- ~w(pg_trigger pg_proc pg_attribute pg_class md5 to_regclass to_regprocedure) do
+      for object <-
+            ~w(pg_trigger pg_proc pg_attribute pg_class pg_rewrite pg_inherits md5 to_regclass
+                       to_regprocedure) do
         refute sql =~ ~r/(?<!pg_catalog\.)\b#{object}\b/,
                "#{object} must be qualified with pg_catalog"
       end

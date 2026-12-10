@@ -274,9 +274,24 @@ It returns `%{guards: :intact, paused_organization_ids: [...]}` when every
 trigger and the guard function are as expected. Otherwise `guards` is
 `{:degraded, reasons}`, with reasons such as `:guard_trigger_missing`,
 `:guard_trigger_disabled` or `:guard_function_body_changed`; fix the cause
-before relying on any hold. `paused_organization_ids` lists the Organizations
-whose audit retention a hold pauses. The check carries ids only, logs nothing
-and changes nothing.
+before relying on any hold. Two reasons name something beside the guards.
+`:guard_row_security_enabled` means row level security is enabled or forced on
+a guarded table or on `users`, where a policy could hide a held row, its hold
+or the person who placed it from the guards. Stride never enables it.
+`:guard_unexpected_trigger` means a guarded table has a `BEFORE` row trigger
+for `UPDATE` or `DELETE`, enabled or not, that is neither a guard nor Stride's
+own `workspaces_personal_immutable`, and so could change or skip a row ahead
+of a guard. On `legal_holds`, `legal_hold_release_requests` and
+`legal_hold_revisions` a `BEFORE` `INSERT` row trigger counts too. The same
+reason is reported when the function behind `workspaces_personal_immutable`
+has been replaced, so check for a changed function as well as an added
+trigger, and find out who made the change before removing anything.
+`:guard_schema_changed` also covers a rewrite rule on a guarded table, an
+inheritance child or partition of one, a guarded table attached as a
+partition, and a disabled internal trigger of a foreign key on a guarded
+table, since each lets a statement reach or skip rows without the guards.
+`paused_organization_ids` lists the Organizations whose audit retention a hold
+pauses. The check carries ids only, logs nothing and changes nothing.
 
 ### The database purge functions
 

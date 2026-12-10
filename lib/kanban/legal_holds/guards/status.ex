@@ -45,13 +45,17 @@ defmodule Kanban.LegalHolds.Guards.Status do
   # TRUNCATE 32.
   @before_row 3
   @insert 4
-  @update 16
+  @update_or_delete 24
   @before_truncate_statement 34
   @before_insert_update_delete_row 31
 
   # A BEFORE ROW UPDATE trigger can rewrite NEW, and Postgres decides whether
   # an UPDATE OF guard fires from the statement's SET list alone, so another
   # such trigger on a guarded table could move a held row past the move guard.
+  # A BEFORE ROW DELETE trigger whose name sorts before a delete guard's fires
+  # ahead of it; nothing Kanban creates does, so one is reported too. Either
+  # kind is reported whether or not it is enabled: enabling it is one
+  # statement.
   # Those that existed before the guards are listed with the md5 of their
   # function body; any other one is reported. The function name is the
   # signature of the function the trigger must call.
@@ -134,11 +138,17 @@ defmodule Kanban.LegalHolds.Guards.Status do
   `session_replication_role = replica`), changed (another function, timing,
   condition or `UPDATE OF` column), or a function missing, with another body,
   or without its pinned search path. It also reports any other BEFORE ROW
-  UPDATE trigger on a guarded table (one could rewrite a parent column after
-  an `UPDATE OF` guard has decided not to fire) unless it is a known earlier
-  trigger whose function body is unchanged, and row level security enabled or
-  forced on a guarded table or `legal_holds` (a policy could hide an active
-  hold from the guards).
+  UPDATE or DELETE trigger on a guarded table, enabled or not (one could
+  rewrite a parent column after an `UPDATE OF` guard has decided not to fire,
+  or run before a delete guard) unless it is a known earlier trigger whose
+  function body is unchanged, and row level security enabled or forced on a
+  guarded table, `legal_holds` or `users`, which the hold tables' guards read
+  (a policy could hide an active hold, or the user who placed it, from the
+  guards). On `legal_holds`, `legal_hold_release_requests` and
+  `legal_hold_revisions` a BEFORE ROW INSERT trigger is reported as well (one
+  could store a hold as released, or drop or rewrite a revision). A policy on
+  a table with row level security neither enabled nor forced has no effect
+  and is not reported.
 
   The same checks cover the guards on `legal_holds` and
   `legal_hold_release_requests` that migration 20261209100000 creates: every
@@ -146,11 +156,21 @@ defmodule Kanban.LegalHolds.Guards.Status do
   those guards would let held rows go with no guard refusing. Last, it reports
   a changed schema under the guards: a parent link that is no longer the
   column of its foreign key or whose key has another delete action, or a `legal_holds` column the guards read that
-  has moved, changed type or gained a default.
+  has moved, changed type or gained a default, or a guarded table that has
+  gained a rewrite rule (one can drop or divert a statement before any trigger
+  fires) or an inheritance child or partition (its rows are reached through
+  the parent without the parent's row triggers), that has been attached as a
+  partition itself (it takes its parent's row triggers as internal ones), or
+  whose foreign keys have an internal trigger disabled (the key is no longer
+  enforced).
 
   Every catalog object and function the query names is qualified with
   `pg_catalog`, so a role that puts its own schema first on the search path
-  cannot answer it with look-alike views or functions.
+  cannot answer it with look-alike views or functions. Its operators (`=`,
+  `&`, `<>`, `+`) are not qualified, and a look-alike operator in any schema
+  on the search path could turn a count to zero, so the caller must pin the
+  search path to `pg_catalog, pg_temp` first, as
+  `Kanban.Release.legal_hold_status/0` does.
   """
   @spec check(Guards.runner()) :: :intact | {:degraded, [reason()]}
   def check(runner) do
@@ -235,12 +255,14 @@ defmodule Kanban.LegalHolds.Guards.Status do
         JOIN gt ON t.tgrelid = gt.rel
        WHERE NOT t.tgisinternal
          AND (t.tgtype::integer & #{@before_row}) = #{@before_row}
-         AND ((t.tgtype::integer & #{@update}) <> 0
+         AND ((t.tgtype::integer & #{@update_or_delete}) <> 0
               -- A BEFORE INSERT trigger on a hold table could store every new
-              -- hold as released or covering nothing.
+              -- hold as released or covering nothing, and one on
+              -- legal_hold_revisions could drop or rewrite every revision.
               OR ((t.tgtype::integer & #{@insert}) <> 0
                   AND t.tgrelid IN (pg_catalog.to_regclass('public.legal_holds'),
-                                    pg_catalog.to_regclass('public.legal_hold_release_requests'))))
+                                    pg_catalog.to_regclass('public.legal_hold_release_requests'),
+                                    pg_catalog.to_regclass('public.legal_hold_revisions'))))
          AND NOT EXISTS (SELECT 1 FROM et e
                           WHERE e.name = t.tgname
                             AND pg_catalog.to_regclass(e.tbl) = t.tgrelid)
@@ -254,7 +276,9 @@ defmodule Kanban.LegalHolds.Guards.Status do
     rt AS (
       SELECT c.oid
         FROM pg_catalog.pg_class c
-       WHERE c.oid IN (SELECT rel FROM gt)
+       -- The guards on the hold tables also read users, which has no
+       -- guard of its own.
+       WHERE (c.oid IN (SELECT rel FROM gt) OR c.oid = pg_catalog.to_regclass('public.users'))
          AND (c.relrowsecurity OR c.relforcerowsecurity)
     ),
     """
@@ -303,6 +327,24 @@ defmodule Kanban.LegalHolds.Guards.Status do
                   AND NOT a.atthasdef
                   AND pg_catalog.format_type(a.atttypid, a.atttypmod) = sc.typ)
     ),
+    -- A rewrite rule on a guarded table can drop or divert a statement before
+    -- any trigger fires, and a row stored in an inheritance child or a
+    -- partition is reached through its parent without the parent's row
+    -- triggers. A guarded table attached as a partition gets its new parent's
+    -- row triggers as internal ones, which ut skips. A foreign key's internal
+    -- triggers sit on both of its tables, and a disabled one stops enforcing a
+    -- key the guards rely on. Kanban creates none of these.
+    bad_rel AS (
+      SELECT 1 FROM pg_catalog.pg_rewrite r WHERE r.ev_class IN (SELECT rel FROM gt)
+      UNION ALL
+      SELECT 1 FROM pg_catalog.pg_inherits i
+       WHERE i.inhparent IN (SELECT rel FROM gt) OR i.inhrelid IN (SELECT rel FROM gt)
+      UNION ALL
+      SELECT 1 FROM pg_catalog.pg_trigger t
+       WHERE t.tgisinternal
+         AND t.tgenabled NOT IN ('O', 'A')
+         AND (t.tgrelid IN (SELECT rel FROM gt) OR t.tgconstrrelid IN (SELECT rel FROM gt))
+    ),
     """
   end
 
@@ -328,6 +370,7 @@ defmodule Kanban.LegalHolds.Guards.Status do
            (SELECT pg_catalog.count(*) FROM ut),
            (SELECT pg_catalog.count(*) FROM rt),
            (SELECT pg_catalog.count(*) FROM bad_fk) + (SELECT pg_catalog.count(*) FROM bad_col)
+             + (SELECT pg_catalog.count(*) FROM bad_rel)
     """
   end
 
