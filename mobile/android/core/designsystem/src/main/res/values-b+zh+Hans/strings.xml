@@ -396,6 +396,7 @@
     <string name="shell_new_task">新任务</string>
     <string name="shell_settings">设置</string>
     <string name="sign_in_action">登录</string>
+    <string name="sign_in_biometric_required">请先在此设备上添加指纹或面部。在此版本的 Android 上，Stride 需要用其中一种来确认你的批准。</string>
     <string name="sign_in_create_account">初次使用 Stride？在网页上创建账户</string>
     <string name="sign_in_failed">登录未完成。请重试。</string>
     <string name="sign_in_locked_action">查看方案</string>
@@ -404,7 +405,10 @@
     <string name="sign_in_network_error">无法连接到 Stride。请检查网络连接后重试。</string>
     <string name="sign_in_note">将打开一个安全的浏览器窗口。公司登录和两步验证与网页上的用法相同。</string>
     <string name="sign_in_point_ready">**保持就绪列有任务**，让空闲的代理始终有活可干。</string>
+    <string name="sign_in_point_review_biometric">**审查**代理完成的工作，先看结论，并用指纹或面部批准。</string>
+    <string name="sign_in_point_review_device_credential">**审查**代理完成的工作，先看结论，并用屏幕锁定批准。</string>
     <string name="sign_in_point_unblock">**解除阻塞**：已释放的任务、已过期的认领和失败的目标钩子。</string>
+    <string name="sign_in_screen_lock_required">请先为此设备设置屏幕锁定。Stride 会用它来确认你的批准。</string>
     <string name="sign_in_tagline">工作由你的代理完成。当有代理在等你时，Stride 会告诉你。</string>
     <string name="sign_in_title">Stride</string>
     <string name="sign_in_working">正在登录</string>

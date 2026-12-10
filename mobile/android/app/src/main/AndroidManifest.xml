@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The app talks to the Stride server only. No other permission is asked for. -->
+    <!-- The app talks to the Stride server only, and asks for no other permission
+         here. androidx.biometric, which says what the device unlocks with, merges
+         in USE_BIOMETRIC and USE_FINGERPRINT, two permissions Android grants
+         without asking; ReleaseManifestTest holds the merged list. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -62,6 +66,16 @@
                     android:scheme="https" />
             </intent-filter>
         </activity>
+        <!-- AppAuth only picks the browser for the authorize page (core:auth's
+             AppAuthBrowser). Its two activities are taken out of the merge: the
+             redirect receiver would register a custom URL scheme, and the
+             callback arrives at OAuthCallbackActivity instead. -->
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            tools:node="remove" />
+        <activity
+            android:name="net.openid.appauth.AuthorizationManagementActivity"
+            tools:node="remove" />
     </application>
 
 </manifest>

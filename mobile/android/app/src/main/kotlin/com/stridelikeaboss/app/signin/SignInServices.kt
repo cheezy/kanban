@@ -1,0 +1,46 @@
+package com.stridelikeaboss.app.signin
+
+import com.stridelikeaboss.core.auth.AuthorizeBrowser
+import com.stridelikeaboss.core.auth.DeviceDetails
+import com.stridelikeaboss.core.auth.DeviceSecurity
+import com.stridelikeaboss.core.auth.OAuthFlow
+import com.stridelikeaboss.core.auth.ServerConfig
+import com.stridelikeaboss.core.network.AppAccessSource
+import kotlinx.coroutines.flow.Flow
+
+/** What a sign-in runs on: the app's real parts, or a debug build's stub. */
+internal class SignInServices(
+    val flow: OAuthFlow,
+    val access: AppAccessSource,
+    /** Whether a token pair is stored: the current answer first, then each change. */
+    val signedIn: Flow<Boolean>,
+    val security: DeviceSecurity,
+    val browser: AuthorizeBrowser,
+    val web: StrideWeb,
+    /** Read at each press, so a renamed device signs in under its new name. */
+    val device: () -> DeviceDetails
+)
+
+/** The Stride web pages the Sign in screen opens, on the server this build signs in to. */
+internal class StrideWeb(server: ServerConfig) {
+    val signUp: String = "${server.origin}/users/register"
+    val pricing: String = "${server.origin}/pricing"
+}
+
+/**
+ * A debug build's stub sign-in, which answers without a browser or a server.
+ * A release build binds none, so it ignores the launch extra that asks for one.
+ */
+internal fun interface StubSignInSource {
+    /** The stub named [mode], or null when [mode] names none. */
+    fun services(mode: String?): SignInServices?
+}
+
+/** What the screen's activity does once for the view model. */
+internal sealed interface SignInEffect {
+    /** Open the authorize page, and say whether a browser took it. */
+    data class OpenAuthorizePage(val url: String) : SignInEffect
+
+    /** Open a Stride web page in a browser. */
+    data class OpenWebPage(val url: String) : SignInEffect
+}

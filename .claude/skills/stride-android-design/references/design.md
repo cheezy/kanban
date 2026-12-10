@@ -213,3 +213,11 @@ departs from iOS in one way the note must say: the Android button always fills
 the content's width, where iOS widens it only at the accessibility sizes. The
 `AndroidUpdateRequired` board and its "as built (W2828)" note wait for the
 user.
+
+Sign in (W2829) is built from `AndroidOnboarding`. Four of its states have no
+board: the problem message above the button, the button while signing in, the
+locked panel and the tablet layout. It departs from the board in two ways the
+note must say: the create-account link is underlined in the text colour, as
+the task asked, and the 36 px title is drawn in `headlineLarge`, 34 sp, the
+type scale's largest style. The four boards and the "as built (W2829)" note
+wait for the user.

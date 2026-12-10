@@ -179,7 +179,7 @@ read the operator section of Audit Log Streaming, under Organization admins.
 - [iOS Screen Drawings](ios-screen-drawings.md) — How `ScreenSnapshotTests` draws every screen and state of the iOS app in both themes, at the largest text and on iPad without stored images, and how to add a screen or a state.
 - [iOS Widget](ios-widget.md) — The Home Screen widget's small and medium sizes, what each state shows, why it shows no titles, where it reads the decisions and when it reloads.
 - [iOS Settings](ios-settings.md) — The Settings sheet the iOS app opens from the avatar: the notification settings, quiet hours in their zone, and Sign out of this device, which revokes the device and wipes what it keeps.
-- [Android Sign-in](android-sign-in.md) — The Android app's OAuth redirect, its verified App Link callback, the callback checks and the web=1 fallback.
+- [Android Sign-in](android-sign-in.md) — How the Android app signs a device in: the Sign in screen, the browser tab, the approval key, the OAuth redirect, its verified App Link callback, the callback checks, the token exchange, the web=1 fallback and the stub sign-in.
 - [iOS Sign-in](ios-sign-in.md) — How the iOS app signs a device in with PKCE and the approval key, where each part lives, and how to see the Sign in screen without a server.
 - [Responsive Audit Baseline](responsive-audit.md) — The breakpoints, test widths and layout rules every page follows.
 - [Organizing Tailwind CSS](TAILWIND_ORGANIZATION.md) — Keeping Tailwind classes readable in HEEx templates with function components.

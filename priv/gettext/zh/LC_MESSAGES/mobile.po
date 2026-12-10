@@ -2488,3 +2488,27 @@ msgstr "所选任务或目标已归档或移到其他看板，或所选目标在
 msgctxt "update_required_action_play"
 msgid "Open Google Play"
 msgstr "打开 Google Play"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_point_review_biometric"
+msgid "**Review** what an agent finished, verdicts first, and approve with your fingerprint or face."
+msgstr "**审查**代理完成的工作，先看结论，并用指纹或面部批准。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_point_review_device_credential"
+msgid "**Review** what an agent finished, verdicts first, and approve with your screen lock."
+msgstr "**审查**代理完成的工作，先看结论，并用屏幕锁定批准。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_screen_lock_required"
+msgid "Set a screen lock on this device first. Stride uses it to confirm your approvals."
+msgstr "请先为此设备设置屏幕锁定。Stride 会用它来确认你的批准。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_biometric_required"
+msgid "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
+msgstr "请先在此设备上添加指纹或面部。在此版本的 Android 上，Stride 需要用其中一种来确认你的批准。"

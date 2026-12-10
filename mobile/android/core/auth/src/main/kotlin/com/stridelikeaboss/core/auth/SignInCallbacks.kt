@@ -3,6 +3,8 @@ package com.stridelikeaboss.core.auth
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Hands a callback to the sign-in waiting on it. At most one attempt waits; a
@@ -30,6 +32,26 @@ class SignInCallbacks(private val server: ServerConfig) {
     internal fun cancel(attempt: OAuthAttempt) {
         val current = waiting.get()
         if (current?.attempt === attempt) waiting.compareAndSet(current, null)
+    }
+
+    /**
+     * Waits for [attempt]'s callback and gives its result. [onWaiting] runs
+     * once the attempt waits, so a callback it causes is never missed. A
+     * caller that stops waiting, cancelled or not, calls [cancel].
+     */
+    internal suspend fun await(attempt: OAuthAttempt, onWaiting: () -> Unit): CallbackResult =
+        suspendCancellableCoroutine { continuation ->
+            begin(attempt) { result -> continuation.resume(result) }
+            onWaiting()
+        }
+
+    /**
+     * Ends the waiting attempt with [result], for an end no callback brings:
+     * the browser closed, or never opened. A callback that got there first
+     * wins, and with none waiting nothing happens.
+     */
+    internal fun end(result: CallbackResult) {
+        waiting.getAndSet(null)?.onResult?.invoke(result)
     }
 
     /**

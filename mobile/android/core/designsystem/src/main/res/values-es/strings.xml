@@ -433,6 +433,7 @@
     <string name="shell_new_task">Nueva tarea</string>
     <string name="shell_settings">Configuración</string>
     <string name="sign_in_action">Iniciar sesión</string>
+    <string name="sign_in_biometric_required">Primero añade una huella o tu rostro en este dispositivo. En esta versión de Android, Stride necesita uno de los dos para confirmar tus aprobaciones.</string>
     <string name="sign_in_create_account">¿Nuevo en Stride? Crea una cuenta en la web</string>
     <string name="sign_in_failed">El inicio de sesión no terminó. Inténtalo de nuevo.</string>
     <string name="sign_in_locked_action">Ver los planes</string>
@@ -441,7 +442,10 @@
     <string name="sign_in_network_error">No se pudo conectar con Stride. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="sign_in_note">Abre una ventana segura del navegador. El inicio de sesión de tu empresa y la verificación en dos pasos funcionan como en la web.</string>
     <string name="sign_in_point_ready">**Mantén Listo lleno** para que los agentes inactivos siempre tengan trabajo.</string>
+    <string name="sign_in_point_review_biometric">**Revisa** lo que terminó un agente, con los veredictos primero, y aprueba con tu huella o tu rostro.</string>
+    <string name="sign_in_point_review_device_credential">**Revisa** lo que terminó un agente, con los veredictos primero, y aprueba con tu bloqueo de pantalla.</string>
     <string name="sign_in_point_unblock">**Desbloquea** tareas liberadas, reclamaciones vencidas y hooks de objetivos fallidos.</string>
+    <string name="sign_in_screen_lock_required">Primero configura un bloqueo de pantalla en este dispositivo. Stride lo usa para confirmar tus aprobaciones.</string>
     <string name="sign_in_tagline">Tus agentes hacen el trabajo. Stride te avisa cuando uno de ellos te está esperando.</string>
     <string name="sign_in_title">Stride</string>
     <string name="sign_in_working">Iniciando sesión</string>

@@ -258,7 +258,9 @@ build with `-StrideStubSignIn allow`, which signs in through the fixtures in
 A debug Android build talks to `http://10.0.2.2:4000`, the emulator's name for
 the Mac's local server; build with `-Pstride.serverUrl=<url>` to point it
 elsewhere
-([the server URL](docs/android-sign-in.md#the-server-url)).
+([the server URL](docs/android-sign-in.md#the-server-url)). To sign it in
+without a server, launch it with the `stride.stubSignIn` extra
+([the stub sign-in](docs/android-sign-in.md#the-stub-sign-in)).
 
 ---
 

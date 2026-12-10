@@ -18266,6 +18266,53 @@
         }
       }
     },
+    "sign_in_biometric_required": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richten Sie zuerst einen Fingerabdruck oder die Gesichtserkennung auf diesem Gerät ein. Unter dieser Android-Version braucht Stride eines von beiden, um Ihre Genehmigungen zu bestätigen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero añade una huella o tu rostro en este dispositivo. En esta versión de Android, Stride necesita uno de los dos para confirmar tus aprobaciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez d’abord une empreinte ou votre visage sur cet appareil. Avec cette version d’Android, Stride a besoin de l’un des deux pour confirmer vos approbations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まずこのデバイスに指紋または顔を登録してください。このバージョンの Android では、Stride は承認の確認にそのどちらかを使います。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro, adicione uma impressão digital ou seu rosto neste dispositivo. Nesta versão do Android, o Stride precisa de um dos dois para confirmar suas aprovações."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在此设备上添加指纹或面部。在此版本的 Android 上，Stride 需要用其中一种来确认你的批准。"
+          }
+        }
+      }
+    },
     "sign_in_create_account": {
       "extractionState": "manual",
       "localizations": {
@@ -18689,6 +18736,100 @@
         }
       }
     },
+    "sign_in_point_review_biometric": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Prüfen** Sie, was ein Agent fertiggestellt hat, Bewertungen zuerst, und genehmigen Sie mit Ihrem Fingerabdruck oder Gesicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Review** what an agent finished, verdicts first, and approve with your fingerprint or face."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Revisa** lo que terminó un agente, con los veredictos primero, y aprueba con tu huella o tu rostro."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Relisez** ce qu’un agent a terminé, verdicts en premier, et approuvez avec votre empreinte ou votre visage."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが終えた作業を判定から**レビュー**し、指紋または顔で承認できます。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Revise** o que um agente terminou, com os veredictos primeiro, e aprove com sua impressão digital ou seu rosto."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**审查**代理完成的工作，先看结论，并用指纹或面部批准。"
+          }
+        }
+      }
+    },
+    "sign_in_point_review_device_credential": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Prüfen** Sie, was ein Agent fertiggestellt hat, Bewertungen zuerst, und genehmigen Sie mit Ihrer Displaysperre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Review** what an agent finished, verdicts first, and approve with your screen lock."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Revisa** lo que terminó un agente, con los veredictos primero, y aprueba con tu bloqueo de pantalla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Relisez** ce qu’un agent a terminé, verdicts en premier, et approuvez avec votre verrouillage d’écran."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが終えた作業を判定から**レビュー**し、画面ロックで承認できます。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Revise** o que um agente terminou, com os veredictos primeiro, e aprove com seu bloqueio de tela."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**审查**代理完成的工作，先看结论，并用屏幕锁定批准。"
+          }
+        }
+      }
+    },
     "sign_in_point_review_face_id": {
       "extractionState": "manual",
       "localizations": {
@@ -18873,6 +19014,53 @@
           "stringUnit": {
             "state": "translated",
             "value": "**解除阻塞**：已释放的任务、已过期的认领和失败的目标钩子。"
+          }
+        }
+      }
+    },
+    "sign_in_screen_lock_required": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richten Sie zuerst eine Displaysperre auf diesem Gerät ein. Stride bestätigt damit Ihre Genehmigungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a screen lock on this device first. Stride uses it to confirm your approvals."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero configura un bloqueo de pantalla en este dispositivo. Stride lo usa para confirmar tus aprobaciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Définissez d’abord un verrouillage d’écran sur cet appareil. Stride l’utilise pour confirmer vos approbations."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まずこのデバイスに画面ロックを設定してください。Stride は承認の確認に画面ロックを使います。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro, defina um bloqueio de tela neste dispositivo. O Stride usa esse bloqueio para confirmar suas aprovações."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先为此设备设置屏幕锁定。Stride 会用它来确认你的批准。"
           }
         }
       }

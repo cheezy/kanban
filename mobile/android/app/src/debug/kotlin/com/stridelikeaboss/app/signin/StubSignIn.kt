@@ -1,0 +1,124 @@
+package com.stridelikeaboss.app.signin
+
+import android.app.Activity
+import android.net.Uri
+import com.stridelikeaboss.core.auth.ApprovalKey
+import com.stridelikeaboss.core.auth.ApprovalKeyMaker
+import com.stridelikeaboss.core.auth.ApprovalUnlock
+import com.stridelikeaboss.core.auth.AuthorizeBrowser
+import com.stridelikeaboss.core.auth.DeviceClass
+import com.stridelikeaboss.core.auth.DeviceDetails
+import com.stridelikeaboss.core.auth.DeviceSecurity
+import com.stridelikeaboss.core.auth.OAuthFlow
+import com.stridelikeaboss.core.auth.ServerConfig
+import com.stridelikeaboss.core.auth.SignInCallbacks
+import com.stridelikeaboss.core.auth.SignInStore
+import com.stridelikeaboss.core.auth.TokenPair
+import com.stridelikeaboss.core.network.ApiAppAccess
+import com.stridelikeaboss.core.network.ApiTokenExchange
+import com.stridelikeaboss.core.network.fixtures.FixtureBodies
+import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.yield
+
+/**
+ * How a debug build launched with the `stride.stubSignIn` extra answers a
+ * sign-in, as the iOS app's StubSignIn does: the real flow and view model,
+ * with a browser that answers at once or, in [WAITING], never, the shared
+ * fixtures for a server, and a store in memory. Nothing leaves the device and
+ * nothing is kept.
+ */
+internal enum class StubSignIn(val mode: String) {
+    /** The web allows the device, and the plan includes the app. */
+    ALLOW("allow"),
+
+    /** The person presses Cancel on the authorize page. */
+    CANCEL("cancel"),
+
+    /** The web allows the device, and the plan does not include the app. */
+    LOCKED("locked"),
+
+    /** The token exchange cannot reach the server. */
+    OFFLINE("offline"),
+
+    /** The person is still on the authorize page, so the screen stays on Signing in. */
+    WAITING("waiting");
+
+    fun services(server: ServerConfig): SignInServices {
+        val callbacks = SignInCallbacks(server)
+        val api = FixtureStrideApi(
+            replacing = if (this == LOCKED) mapOf("getMe" to FixtureBodies.lockedMe()) else emptyMap(),
+            unreachable = if (this == OFFLINE) setOf("oauthToken") else emptySet()
+        )
+        val store = MemorySignInStore()
+        return SignInServices(
+            flow = OAuthFlow(server, callbacks, StubApprovalKeyMaker, ApiTokenExchange(api), store),
+            access = ApiAppAccess(api),
+            signedIn = store.signedIn,
+            security = StubDeviceSecurity,
+            browser = StubAuthorizeBrowser(callbacks, answer),
+            web = StrideWeb(server),
+            device = { DeviceDetails.of(name = DEVICE, deviceClass = DeviceClass.PHONE) }
+        )
+    }
+
+    /** What the authorize page sends back, or null while the person is still on it. */
+    private val answer: String?
+        get() = when (this) {
+            CANCEL -> "error=access_denied"
+            WAITING -> null
+            else -> "code=stub-code"
+        }
+
+    companion object {
+        private const val DEVICE = "Stub device"
+
+        fun named(mode: String?): StubSignIn? = entries.firstOrNull { it.mode == mode }
+    }
+}
+
+/** Signed in from the first save until the process ends; the fixture pair itself is kept nowhere. */
+internal class MemorySignInStore : SignInStore {
+    private val isSignedIn = MutableStateFlow(false)
+
+    override val signedIn: Flow<Boolean> = isSignedIn
+
+    override suspend fun save(pair: TokenPair) {
+        isSignedIn.value = true
+    }
+}
+
+/**
+ * A key that is no key: the fixture server checks nothing against it. It
+ * suspends once, as the Keystore's maker does on its own dispatcher, so the
+ * authorize page opens after the press has returned, as it does in the app.
+ */
+internal object StubApprovalKeyMaker : ApprovalKeyMaker {
+    override suspend fun makeKey(): ApprovalKey {
+        yield()
+        return ApprovalKey("stub-approval-public-key")
+    }
+}
+
+internal object StubDeviceSecurity : DeviceSecurity {
+    override fun hasScreenLock(): Boolean = true
+
+    override fun approvalUnlock(): ApprovalUnlock = ApprovalUnlock.BIOMETRIC
+}
+
+/**
+ * Answers the authorize page at once with [answer], as the web does when the
+ * person allows the device or presses Cancel: a callback to the page's own
+ * redirect, with its `state`. With no answer the page stays open and nothing
+ * comes back.
+ */
+internal class StubAuthorizeBrowser(private val callbacks: SignInCallbacks, private val answer: String?) :
+    AuthorizeBrowser {
+    override fun open(activity: Activity, url: String): Boolean {
+        if (answer == null) return true
+        val page = Uri.parse(url)
+        callbacks.receive("${page.getQueryParameter("redirect_uri")}?$answer&state=${page.getQueryParameter("state")}")
+        return true
+    }
+}

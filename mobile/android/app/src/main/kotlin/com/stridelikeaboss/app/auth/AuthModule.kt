@@ -5,6 +5,7 @@ import com.stridelikeaboss.app.BuildConfig
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.auth.SessionTokens
 import com.stridelikeaboss.core.auth.SignInCallbacks
+import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenStore
 import dagger.Module
 import dagger.Provides
@@ -33,4 +34,8 @@ internal object AuthModule {
     /** What the API client reads and rotates: the token store, which a test can stand in for. */
     @Provides
     fun sessionTokens(store: TokenStore): SessionTokens = store
+
+    /** Where a sign-in keeps its pair, and what says the device is signed in: the token store again. */
+    @Provides
+    fun signInStore(store: TokenStore): SignInStore = store
 }

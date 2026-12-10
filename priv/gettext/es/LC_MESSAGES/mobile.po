@@ -2530,3 +2530,27 @@ msgstr "Una tarea o un objetivo seleccionado se archivó o pasó a otro tablero,
 msgctxt "update_required_action_play"
 msgid "Open Google Play"
 msgstr "Abrir Google Play"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_point_review_biometric"
+msgid "**Review** what an agent finished, verdicts first, and approve with your fingerprint or face."
+msgstr "**Revisa** lo que terminó un agente, con los veredictos primero, y aprueba con tu huella o tu rostro."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_point_review_device_credential"
+msgid "**Review** what an agent finished, verdicts first, and approve with your screen lock."
+msgstr "**Revisa** lo que terminó un agente, con los veredictos primero, y aprueba con tu bloqueo de pantalla."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_screen_lock_required"
+msgid "Set a screen lock on this device first. Stride uses it to confirm your approvals."
+msgstr "Primero configura un bloqueo de pantalla en este dispositivo. Stride lo usa para confirmar tus aprobaciones."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "sign_in_biometric_required"
+msgid "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
+msgstr "Primero añade una huella o tu rostro en este dispositivo. En esta versión de Android, Stride necesita uno de los dos para confirmar tus aprobaciones."

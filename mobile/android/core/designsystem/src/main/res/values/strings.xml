@@ -433,6 +433,7 @@
     <string name="shell_new_task">New task</string>
     <string name="shell_settings">Settings</string>
     <string name="sign_in_action">Sign in</string>
+    <string name="sign_in_biometric_required">Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals.</string>
     <string name="sign_in_create_account">New to Stride? Create an account on the web</string>
     <string name="sign_in_failed">Sign-in didn\'t finish. Try again.</string>
     <string name="sign_in_locked_action">See the plans</string>
@@ -441,7 +442,10 @@
     <string name="sign_in_network_error">Couldn\'t reach Stride. Check your connection and try again.</string>
     <string name="sign_in_note">Opens a secure browser window. Your company sign-in and two-step check work as they do on the web.</string>
     <string name="sign_in_point_ready">**Keep Ready full** so idle agents always have work.</string>
+    <string name="sign_in_point_review_biometric">**Review** what an agent finished, verdicts first, and approve with your fingerprint or face.</string>
+    <string name="sign_in_point_review_device_credential">**Review** what an agent finished, verdicts first, and approve with your screen lock.</string>
     <string name="sign_in_point_unblock">**Unblock** released tasks, expired claims and failed goal hooks.</string>
+    <string name="sign_in_screen_lock_required">Set a screen lock on this device first. Stride uses it to confirm your approvals.</string>
     <string name="sign_in_tagline">Your agents do the work. Stride tells you when one of them is waiting on you.</string>
     <string name="sign_in_title">Stride</string>
     <string name="sign_in_working">Signing in</string>

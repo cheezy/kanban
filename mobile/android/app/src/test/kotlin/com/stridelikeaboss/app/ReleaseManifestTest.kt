@@ -59,10 +59,7 @@ class ReleaseManifestTest {
             listOf(mapOf("scheme" to "https", "host" to "www.stridelikeaboss.com", "path" to "/oauth/callback")),
             data.map { attributes -> attributes.filterValues { it != null } }
         )
-        assertEquals(
-            "com.stridelikeaboss.app.auth.OAuthCallbackActivity",
-            android(filter.parentNode as Element, "name")
-        )
+        assertEquals(CALLBACK_ACTIVITY, android(filter.parentNode as Element, "name"))
     }
 
     @Test
@@ -81,6 +78,31 @@ class ReleaseManifestTest {
         assertEquals("@xml/locales_config", android(application, "localeConfig"))
     }
 
+    @Test
+    fun `the release merged manifest has no AppAuth activity`() {
+        val components = children(manifest, "application").single().childElements().mapNotNull { android(it, "name") }
+
+        assertTrue("the app's own activities are merged", components.contains(CALLBACK_ACTIVITY))
+        assertEquals(emptyList<String>(), components.filter { it.startsWith("net.openid.appauth") })
+    }
+
+    @Test
+    fun `the release merged manifest asks for the network and biometric permissions only`() {
+        val asked = children(manifest, "uses-permission").mapNotNull { android(it, "name") }.toSet()
+
+        assertEquals(
+            setOf(
+                "android.permission.INTERNET",
+                "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.USE_BIOMETRIC",
+                "android.permission.USE_FINGERPRINT",
+                // androidx.core's own, which lets the app's receivers hear only the app.
+                "com.stridelikeaboss.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+            ),
+            asked
+        )
+    }
+
     private fun filters(): List<Element> = children(manifest, "application")
         .flatMap { application -> application.childElements() }
         .flatMap { component -> children(component, "intent-filter") }
@@ -97,6 +119,7 @@ class ReleaseManifestTest {
     private companion object {
         const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
         const val VIEW = "android.intent.action.VIEW"
+        const val CALLBACK_ACTIVITY = "com.stridelikeaboss.app.auth.OAuthCallbackActivity"
         const val OAUTH_SCHEME_ATTRIBUTE = """android:scheme="com.stridelikeaboss.app""""
         val DATA_ATTRIBUTES =
             listOf("scheme", "host", "port", "path", "pathPrefix", "pathPattern", "pathAdvancedPattern", "pathSuffix")

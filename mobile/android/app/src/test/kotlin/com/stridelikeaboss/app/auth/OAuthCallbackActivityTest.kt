@@ -3,7 +3,6 @@ package com.stridelikeaboss.app.auth
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -26,20 +25,6 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(AndroidJUnit4::class)
 class OAuthCallbackActivityTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
-
-    private fun installBrowser(packageName: String) {
-        val component = ComponentName(packageName, "$packageName.Browser")
-        val packageManager = shadowOf(app.packageManager)
-        packageManager.addActivityIfNotPresent(component)
-        packageManager.addIntentFilterForActivity(
-            component,
-            IntentFilter(Intent.ACTION_VIEW).apply {
-                addCategory(Intent.CATEGORY_DEFAULT)
-                addCategory(Intent.CATEGORY_BROWSABLE)
-                addDataScheme("https")
-            }
-        )
-    }
 
     private fun deliver(callback: String) = Robolectric
         .buildActivity(OAuthCallbackActivity::class.java, Intent(Intent.ACTION_VIEW, Uri.parse(callback)))
@@ -105,7 +90,7 @@ class OAuthCallbackActivityTest {
 
     @Test
     fun `a page opened on the web goes to a named browser, never back to this app`() {
-        installBrowser("org.example.browser")
+        app.installBrowser("org.example.browser")
         val url = "https://www.stridelikeaboss.com/oauth/callback?code=abc&web=1"
 
         val intent = CallbackNavigation.next(app, CallbackRoute.OpenOnWeb(url))

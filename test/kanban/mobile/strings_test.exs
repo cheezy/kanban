@@ -47,12 +47,16 @@ defmodule Kanban.Mobile.StringsTest do
   # as are the review shortcuts' names in the ⌘ menu and the footer (W2818).
   # The line on what quiet hours hold is the app's own (W2970).
   # The Android app's Update required button names Google Play (W2828).
+  # The Android app's Sign in screen names a fingerprint, a face and the
+  # screen lock (W2829).
   @app_only ~w(
     notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
     sign_in_locked_message sign_in_locked_title sign_in_network_error sign_in_note
     sign_in_passcode_required sign_in_point_ready sign_in_point_review_face_id
     sign_in_point_review_passcode sign_in_point_review_touch_id sign_in_point_unblock
+    sign_in_point_review_biometric sign_in_point_review_device_credential
+    sign_in_screen_lock_required sign_in_biometric_required
     sign_in_tagline sign_in_working info_plist_face_id_usage
     update_required_action update_required_action_play update_required_message
     update_required_title
@@ -240,18 +244,27 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 364
+      assert length(pot_keys(:string)) == 368
       assert length(pot_keys(:plural)) == 42
 
-      for {locale, strings} <- built do
-        assert strings["strings"] |> Map.keys() |> Enum.sort() == pot_keys(:string),
-               "#{locale} lacks a string"
+      lacking_a_string =
+        for {locale, strings} <- built,
+            strings["strings"] |> Map.keys() |> Enum.sort() != pot_keys(:string),
+            do: locale
 
-        assert strings["plurals"] |> Map.keys() |> Enum.sort() == pot_keys(:plural),
-               "#{locale} lacks a plural"
+      lacking_a_plural =
+        for {locale, strings} <- built,
+            strings["plurals"] |> Map.keys() |> Enum.sort() != pot_keys(:plural),
+            do: locale
 
-        assert strings["strings"] |> Map.values() |> Enum.all?(&(String.trim(&1) != "")), locale
-      end
+      with_a_blank_string =
+        for {locale, strings} <- built,
+            strings["strings"] |> Map.values() |> Enum.any?(&(String.trim(&1) == "")),
+            do: locale
+
+      assert lacking_a_string == []
+      assert lacking_a_plural == []
+      assert with_a_blank_string == []
 
       assert Enum.sort(Strings.msgids()) == pot_entries() |> Enum.map(&elem(&1, 2)) |> Enum.sort()
     end

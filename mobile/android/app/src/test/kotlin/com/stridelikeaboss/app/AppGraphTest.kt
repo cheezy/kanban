@@ -15,6 +15,7 @@ import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.auth.SessionTokens
 import com.stridelikeaboss.core.auth.SessionWriter
 import com.stridelikeaboss.core.auth.SignInCallbacks
+import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.AppUpdateState
@@ -35,6 +36,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -159,6 +162,18 @@ class AppGraphTest {
         @Provides
         @Singleton
         fun sessionTokens(): SessionTokens = SignedIn()
+
+        // Signed out to the app's root, so the root asks the server nothing itself
+        // and the test's own request takes the one answer queued.
+        @Provides
+        @Singleton
+        fun signInStore(): SignInStore = NeverSignedIn
+    }
+
+    private object NeverSignedIn : SignInStore {
+        override val signedIn: Flow<Boolean> = flowOf(false)
+
+        override suspend fun save(pair: TokenPair) = Unit
     }
 
     /** One signed-in device whose pair never changes. */

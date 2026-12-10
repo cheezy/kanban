@@ -244,3 +244,37 @@ the task:
   an earlier task wrote the loop (W2966's and W2830's rule).
 - A task that adds a generated file adds it to the Generated files line of
   `stride-android/SKILL.md` and to the reviewer agent's list.
+
+W2829 (the Sign in screen, AppAuth and the approval key), fixed in the task:
+
+- A wrapper around the generated client handles a 2xx answer with no body,
+  which the client reads as null and casts to the answer's type; each call
+  that sorts failures has a test of an empty 200.
+- A break-it entry fails the test on its own assertion: an entry whose break
+  throws in the test's helper, or leaves the assertion the test is named for
+  passing, is redone with another break.
+- A test that a string is base64url matches a pattern over the whole string
+  after its length, never a filter on `isLetterOrDigit`, which keeps letters
+  of every script.
+- A test's name says what the code asks for, not what Android does later
+  ("asks Android to invalidate it on a new biometric enrolment").
+- Code that decides whether a name shows anything counts the variation
+  selectors (U+180B to U+180F, U+FE00 to U+FE0F, U+E0100 to U+E01EF) alone as
+  showing nothing, and keeps one that follows a character it colours.
+- A suspend read goes into a `val` before `state.update { }`, whose lambda
+  can run again.
+- A size the type scale lacks (the artboard's 36 px title) is drawn in the
+  nearest generated style, with a comment and a recorded departure; a line
+  height comes from a generated style too.
+- A card on `surfaceContainerLow` has the design's 1 dp `outlineVariant`
+  border.
+- Every state of a new screen is shot in light and dark, at 100% and 200%, on
+  the phone and the tablet, and the class comment says so.
+- A guard that a debug-only type stays out of other sources takes the
+  mentions main may make out of each source and asserts none is left, so it
+  does not depend on how a provider is worded; each half of the guard is its
+  own test with its own break.
+- A skill line or reference that states what the task changes (the approval
+  key's unlock by API level, the permission lists, the goal's built tasks,
+  the table of tests and its example entry) is changed with it, and a
+  credited task id is checked with `git log -S`.

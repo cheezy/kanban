@@ -433,6 +433,7 @@
     <string name="shell_new_task">Nouvelle tâche</string>
     <string name="shell_settings">Paramètres</string>
     <string name="sign_in_action">Se connecter</string>
+    <string name="sign_in_biometric_required">Ajoutez d’abord une empreinte ou votre visage sur cet appareil. Avec cette version d’Android, Stride a besoin de l’un des deux pour confirmer vos approbations.</string>
     <string name="sign_in_create_account">Nouveau sur Stride ? Créez un compte sur le web</string>
     <string name="sign_in_failed">La connexion n’a pas abouti. Réessayez.</string>
     <string name="sign_in_locked_action">Voir les offres</string>
@@ -441,7 +442,10 @@
     <string name="sign_in_network_error">Impossible de joindre Stride. Vérifiez votre connexion et réessayez.</string>
     <string name="sign_in_note">Ouvre une fenêtre de navigateur sécurisée. La connexion de votre entreprise et la vérification en deux étapes fonctionnent comme sur le web.</string>
     <string name="sign_in_point_ready">**Gardez Prêt rempli** pour que les agents inactifs aient toujours du travail.</string>
+    <string name="sign_in_point_review_biometric">**Relisez** ce qu’un agent a terminé, verdicts en premier, et approuvez avec votre empreinte ou votre visage.</string>
+    <string name="sign_in_point_review_device_credential">**Relisez** ce qu’un agent a terminé, verdicts en premier, et approuvez avec votre verrouillage d’écran.</string>
     <string name="sign_in_point_unblock">**Débloquez** les tâches libérées, les réservations expirées et les hooks d’objectif en échec.</string>
+    <string name="sign_in_screen_lock_required">Définissez d’abord un verrouillage d’écran sur cet appareil. Stride l’utilise pour confirmer vos approbations.</string>
     <string name="sign_in_tagline">Vos agents font le travail. Stride vous prévient quand l’un d’eux vous attend.</string>
     <string name="sign_in_title">Stride</string>
     <string name="sign_in_working">Connexion en cours</string>

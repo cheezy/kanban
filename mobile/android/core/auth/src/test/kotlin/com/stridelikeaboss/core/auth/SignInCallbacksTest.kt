@@ -1,5 +1,6 @@
 package com.stridelikeaboss.core.auth
 
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -115,6 +116,48 @@ class SignInCallbacksTest {
 
         assertEquals(CallbackRoute.Answered, callbacks.receive("$CALLBACK?error=access_denied&state=$STATE"))
         assertEquals(listOf<CallbackResult>(CallbackResult.Cancelled), results)
+    }
+
+    @Test
+    fun `an awaited attempt already waits when its page opens`() = runTest {
+        var route: CallbackRoute? = null
+
+        val result = callbacks.await(attempt()) { route = callbacks.receive("$CALLBACK?code=abc&state=$STATE") }
+
+        assertEquals(CallbackRoute.Answered, route)
+        assertEquals(CallbackResult.Code("abc"), result)
+    }
+
+    @Test
+    fun `an awaited attempt a new one replaces resumes as cancelled`() = runTest {
+        val result = callbacks.await(attempt()) { callbacks.begin(attempt()) { results += it } }
+
+        assertEquals(CallbackResult.Cancelled, result)
+        assertEquals(emptyList<CallbackResult>(), results)
+    }
+
+    @Test
+    fun `an end with no callback gives the waiting attempt its result once`() {
+        callbacks.begin(attempt()) { results += it }
+
+        callbacks.end(CallbackResult.Failed)
+        callbacks.end(CallbackResult.Cancelled)
+
+        assertEquals(listOf<CallbackResult>(CallbackResult.Failed), results)
+        assertEquals(
+            CallbackRoute.OpenOnWeb("$CALLBACK?code=abc&state=$STATE&web=1"),
+            callbacks.receive("$CALLBACK?code=abc&state=$STATE")
+        )
+    }
+
+    @Test
+    fun `an end after the callback changes nothing`() {
+        callbacks.begin(attempt()) { results += it }
+        callbacks.receive("$CALLBACK?code=abc&state=$STATE")
+
+        callbacks.end(CallbackResult.Cancelled)
+
+        assertEquals(listOf<CallbackResult>(CallbackResult.Code("abc")), results)
     }
 
     @Test

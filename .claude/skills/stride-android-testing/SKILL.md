@@ -17,8 +17,10 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Test a screen's look with a Roborazzi screenshot under Robolectric: light and dark, each at 100% and 200% font scale, on the phone and the tablet qualifiers, for every state the task names (design §19.3).
 - Test a screen's behaviour (taps, keys, what shows after an event) with a Compose UI test on Robolectric where it can run there; keep instrumented tests (`src/androidTest`) for what needs a real device: the launch, the Keystore, BiometricPrompt, App Links, notifications.
 - Fake BiometricPrompt and the Keystore behind an interface the app owns, as iOS fakes the Secure Enclave (`stride-android-data`).
+- Give a fake a default that differs from the state's own default: with both the same, a test of a read at launch or on a return to the front passes with the read removed (W2829).
 - Run the Accessibility Test Framework checks in Compose UI tests of every new screen (design §13); fix a failure in the app, never by suppressing the check. Add `libs.androidx.compose.ui.test.junit4.accessibility` (BOM-managed, no ATF pin) and call `compose.enableAccessibilityChecks()` in a `@Before`, importing `androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks`, an extension on `ComposeTestRule` (W2828, `StrideAppTest`).
 - Shoot the 200% screenshot with `RuntimeEnvironment.setFontScale(2f)` before `setContent`, in German through a `de-` prefix on the `@Config` qualifiers (W2828).
+- Shoot a 200% screenshot in a window tall enough to hold the whole screen (a taller `h…dp` in the qualifiers, as `SignInScreenshotTest`'s `de-w411dp-h2000dp-xxhdpi`): what does not fit the device's own height is left out of the image, and the test passes on a cut-off screen (W2829).
 - Assert a suspend call's failure with a `failure<E> { … }` helper that catches the exact type and fails otherwise, as `core:network`'s `SessionFakes.kt` does, rather than `assertThrows`, which cannot run a suspend block (W2828).
 
 **JVM tests**
@@ -58,8 +60,11 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Record a break-it for every test the task adds or changes, instrumented and ExUnit tests included, before the first review, and again for every test a round's fixes add or move before the next round; the skill gate refuses each `stride-android-reviewer` dispatch and the task review until each has a proven entry under its current line (W2825, W2826, W2827, W2828).
 - Then break each branch, constant and exception mapping in the changed `src/main` lines once, apart from the per-test breaks, and add a test for every break no test fails (a promised key size, an SDK check, an error mapping); W2827's reviewer found four such changes passing every test, across three rounds (W2827).
 - Count each test an ExUnit module-level `for` generates as its own test, and break each value it checks (W2966).
+- Give each half of a guard test's rule its own test and its own break: one break of a two-part pattern proves one part (W2829).
 - Break the product code, never the test or a test helper; a break that fails the build proves nothing, so break a value, a branch or a string the test reads.
+- Pick a break that fails the test on its own assertion: one that throws in the test's helper or setup (a `KeyStoreException` while the helper makes the key), or a raw `NullPointerException` where the test asserts a value, proves nothing and the reviewer refuses the entry (W2829).
 - Put `:app:clean` before `:app:testDebugUnitTest` in each `:app` break's command: after the first break of a batch, KSP's snapshot fails every later one ("Number of loaded files in snapshots differs"), a build failure that proves nothing; a break whose run shows no failed test is read for Gradle's "What went wrong" before it counts as passing (W2828).
+- Run a long list of breaks from one data file through one script in a scratch copy (file, exact text that occurs once, replacement, Gradle arguments), with `-Pksp.incremental=false` on each `:app` command in place of the clean, and give each pass its own id prefix when later passes are merged into the record by id (W2829).
 - Break in a scratch copy, or in the tree with a byte-for-byte restore checked by `git diff --exit-code` on the file; never leave a break behind for `after_doing`'s `git add -A`.
 - Record one entry per test in the task reviewer's shape (test `file:line`, the break as file and exact change, the command, the failing line, `failed_when_broken`, `passes_when_restored`), keyed by test, not by break; write it to `.stride/.break-it-<task>.json` and give the same file to both reviewers (W2826). Key `test` as `file:line` of the test's own lines; a `[row]` suffix with the row's name as JUnit prints it (`File.kt:42[1.0 (1)]`) names a Parameterized row, one entry and break per row, and counts for its line. Rekey every entry of a test file you edit above its tests (W2827).
 - Break a screenshot test by changing a colour, padding or string the screen draws and run `verifyRoborazziDebug`; it must fail with a diff image under `build/outputs/roborazzi/`.
@@ -77,6 +82,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 
 ## Keep this skill current
 
+- Before the first review, add a row to `references/testing.md`'s table for each new test file, update the rows and the example entry of tests the task changed, and check each credited task id with `git log -S` (W2829).
 - Add a lesson as one checklist line above, with its task id (and `lesson:<id>` when `mix android.lessons` enforces it), and its story in the reference file, in the same task.
 - Correct or delete a line that turned out wrong.
 - After editing this skill, load it again with the Skill tool: the project skill gate (`docs/claude-skill-gate.md`) counts only loads made after a skill's SKILL.md last changed.

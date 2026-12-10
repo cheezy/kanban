@@ -36,7 +36,7 @@ class SmokeTest {
     }
 
     @Test
-    fun `the app starts with nothing stored and shows the placeholder`() {
+    fun `the app starts with nothing stored and shows its name`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         assertTrue("the Hilt application runs", app is StrideApplication)
         assertTrue("no files stored", app.filesDir.list().isNullOrEmpty())

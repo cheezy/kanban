@@ -433,6 +433,7 @@
     <string name="shell_new_task">Neue Aufgabe</string>
     <string name="shell_settings">Einstellungen</string>
     <string name="sign_in_action">Anmelden</string>
+    <string name="sign_in_biometric_required">Richten Sie zuerst einen Fingerabdruck oder die Gesichtserkennung auf diesem Gerät ein. Unter dieser Android-Version braucht Stride eines von beiden, um Ihre Genehmigungen zu bestätigen.</string>
     <string name="sign_in_create_account">Neu bei Stride? Konto im Web erstellen</string>
     <string name="sign_in_failed">Die Anmeldung wurde nicht abgeschlossen. Versuchen Sie es erneut.</string>
     <string name="sign_in_locked_action">Tarife ansehen</string>
@@ -441,7 +442,10 @@
     <string name="sign_in_network_error">Stride ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
     <string name="sign_in_note">Öffnet ein sicheres Browserfenster. Die Anmeldung Ihres Unternehmens und die Bestätigung in zwei Schritten funktionieren wie im Web.</string>
     <string name="sign_in_point_ready">**Halten Sie Bereit gefüllt**, damit untätige Agenten immer Arbeit haben.</string>
+    <string name="sign_in_point_review_biometric">**Prüfen** Sie, was ein Agent fertiggestellt hat, Bewertungen zuerst, und genehmigen Sie mit Ihrem Fingerabdruck oder Gesicht.</string>
+    <string name="sign_in_point_review_device_credential">**Prüfen** Sie, was ein Agent fertiggestellt hat, Bewertungen zuerst, und genehmigen Sie mit Ihrer Displaysperre.</string>
     <string name="sign_in_point_unblock">**Lösen** Sie freigegebene Aufgaben, abgelaufene Übernahmen und fehlgeschlagene Ziel-Hooks.</string>
+    <string name="sign_in_screen_lock_required">Richten Sie zuerst eine Displaysperre auf diesem Gerät ein. Stride bestätigt damit Ihre Genehmigungen.</string>
     <string name="sign_in_tagline">Ihre Agenten erledigen die Arbeit. Stride sagt Ihnen, wenn einer von ihnen auf Sie wartet.</string>
     <string name="sign_in_title">Stride</string>
     <string name="sign_in_working">Anmeldung läuft</string>

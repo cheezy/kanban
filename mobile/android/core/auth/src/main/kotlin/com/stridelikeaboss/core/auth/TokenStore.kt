@@ -28,14 +28,16 @@ import kotlinx.coroutines.flow.map
  * error that may pass leaves the file alone and fails the call with
  * [TokenStoreException].
  */
-public class TokenStore internal constructor(private val store: DataStore<StoredTokens>) : SessionTokens {
+public class TokenStore internal constructor(private val store: DataStore<StoredTokens>) :
+    SessionTokens,
+    SignInStore {
     /**
      * Whether a pair is stored: the current answer first, then each change.
      * When the store can't be read just now it fails with
      * [TokenStoreException] rather than claim a sign-out; collecting again
      * reads the file again.
      */
-    internal val signedIn: Flow<Boolean> = store.data
+    override val signedIn: Flow<Boolean> = store.data
         .map { it.pair != null }
         .catch { e -> throw if (e is IOException) TokenStoreException(e) else e }
         .distinctUntilChanged()
@@ -44,7 +46,7 @@ public class TokenStore internal constructor(private val store: DataStore<Stored
     override suspend fun read(): TokenPair? = guarded { store.data.first().pair }
 
     /** Stores [pair] after a sign-in, replacing any pair stored before. */
-    internal suspend fun save(pair: TokenPair) {
+    override suspend fun save(pair: TokenPair) {
         guarded { store.updateData { StoredTokens(pair) } }
     }
 

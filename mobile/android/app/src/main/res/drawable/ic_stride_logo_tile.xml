@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Stride logo on its dark tile, drawn from the iOS app's StrideLogoTile.svg:
+     the same tile, stroke and bars in both themes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="#FF131419"
+        android:pathData="M18,0h36a18,18 0,0 1,18 18v36a18,18 0,0 1,-18 18h-36a18,18 0,0 1,-18 -18v-36a18,18 0,0 1,18 -18z" />
+    <group
+        android:scaleX="0.26"
+        android:scaleY="0.26"
+        android:translateX="10"
+        android:translateY="10">
+        <path
+            android:pathData="M120,60Q140,60 140,75Q140,85 125,90L85,100Q70,105 70,120Q70,135 90,135L120,135"
+            android:strokeLineCap="round"
+            android:strokeWidth="20">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="0"
+                    android:endY="135"
+                    android:startX="0"
+                    android:startY="60"
+                    android:type="linear">
+                    <item
+                        android:color="#FFF1F5F9"
+                        android:offset="0" />
+                    <item
+                        android:color="#FFCBD5E1"
+                        android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillAlpha="0.8"
+            android:fillColor="#FF06B6D4"
+            android:pathData="M52,65h26a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-26a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+        <path
+            android:fillAlpha="0.6"
+            android:fillColor="#FF06B6D4"
+            android:pathData="M42,80h36a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-36a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+        <path
+            android:fillAlpha="0.4"
+            android:fillColor="#FF06B6D4"
+            android:pathData="M47,95h21a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-21a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+        <path
+            android:fillAlpha="0.8"
+            android:fillColor="#FF06B6D4"
+            android:pathData="M112,110h26a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-26a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+        <path
+            android:fillAlpha="0.6"
+            android:fillColor="#FF06B6D4"
+            android:pathData="M122,125h31a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-31a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+        <path
+            android:fillAlpha="0.4"
+            android:fillColor="#FF06B6D4"
+            android:pathData="M127,140h21a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2h-21a2,2 0,0 1,-2 -2v-4a2,2 0,0 1,2 -2z" />
+    </group>
+</vector>

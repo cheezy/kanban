@@ -11,6 +11,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stridelikeaboss.app.signin.SignInActions
+import com.stridelikeaboss.app.signin.SignInPhase
+import com.stridelikeaboss.app.signin.SignInUiState
+import com.stridelikeaboss.core.auth.ApprovalUnlock
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import org.junit.Assert.assertEquals
@@ -18,51 +22,112 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// Robolectric's legacy graphics cannot draw the screen's vector icon.
+// Robolectric's legacy graphics cannot draw the screens' vector icons, and its
+// default window is too short to hold Sign in, so the tests run on the phone's.
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h914dp-xxhdpi")
 class StrideAppTest {
     @get:Rule
     val compose = createComposeRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val pressed = mutableListOf<String>()
+    private val opened = mutableListOf<String>()
+    private val actions = object : SignInActions {
+        override fun onSignIn() {
+            pressed += "sign in"
+        }
+
+        override fun onCreateAccount() = Unit
+
+        override fun onSeePlans() = Unit
+    }
 
     @Before
     fun checkAccessibility() {
         compose.enableAccessibilityChecks()
     }
 
-    @Test
-    fun `the app shows until an update is required`() {
-        compose.setContent { StrideTheme { StrideApp(state = AppUiState.Placeholder, onOpenStore = {}) } }
+    private fun show(state: AppUiState, phase: SignInPhase) {
+        compose.setContent {
+            StrideTheme {
+                StrideApp(
+                    state = state,
+                    signIn = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL),
+                    signInActions = actions,
+                    onOpenStore = { opened += it }
+                )
+            }
+        }
+    }
 
-        compose.onNodeWithText(context.getString(R.string.app_name)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(DesignR.string.update_required_title)).assertDoesNotExist()
+    private fun string(id: Int): String = context.getString(id)
+
+    @Test
+    fun `a signed-in device shows the app`() {
+        show(AppUiState.Placeholder, SIGNED_IN)
+
+        compose.onNodeWithText(string(R.string.app_name)).assertIsDisplayed()
+        compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertDoesNotExist()
+        compose.onNodeWithText(string(DesignR.string.update_required_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `nothing but the app's name shows before the token store answers`() {
+        show(AppUiState.Placeholder, SignInPhase.Starting)
+
+        compose.onNodeWithText(string(R.string.app_name)).assertIsDisplayed()
+        compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a signed-out device shows Sign in, whose button starts a sign-in`() {
+        show(AppUiState.Placeholder, SignInPhase.SignedOut())
+
+        compose.onNodeWithText(string(DesignR.string.sign_in_tagline)).assertIsDisplayed()
+        compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertHasClickAction().performClick()
+
+        assertEquals(listOf("sign in"), pressed)
+    }
+
+    @Test
+    fun `a locked person sees the panel in the app's place`() {
+        show(AppUiState.Placeholder, SignInPhase.Locked)
+
+        compose.onNodeWithText(string(DesignR.string.sign_in_locked_title)).assertIsDisplayed()
     }
 
     @Test
     fun `a required update replaces the app and its button opens the store link`() {
-        val opened = mutableListOf<String>()
-        compose.setContent {
-            StrideTheme { StrideApp(state = AppUiState.UpdateRequired(LINK), onOpenStore = { opened += it }) }
-        }
+        show(AppUiState.UpdateRequired(LINK), SIGNED_IN)
 
-        compose.onNodeWithText(context.getString(R.string.app_name)).assertDoesNotExist()
-        compose.onNode(isHeading()).assertTextEquals(context.getString(DesignR.string.update_required_title))
-        compose.onNodeWithText(context.getString(DesignR.string.update_required_message)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.app_name)).assertDoesNotExist()
+        compose.onNode(isHeading()).assertTextEquals(string(DesignR.string.update_required_title))
+        compose.onNodeWithText(string(DesignR.string.update_required_message)).assertIsDisplayed()
         // The App Store button is iOS's, and Android's resources leave its string out.
         compose.onNodeWithText(APP_STORE, substring = true).assertDoesNotExist()
-        compose.onNodeWithText(context.getString(DesignR.string.update_required_action_play))
+        compose.onNodeWithText(string(DesignR.string.update_required_action_play))
             .assertHasClickAction()
             .performClick()
 
         assertEquals(listOf(LINK), opened)
     }
 
+    @Test
+    fun `a required update replaces Sign in too`() {
+        show(AppUiState.UpdateRequired(LINK), SignInPhase.SignedOut())
+
+        compose.onNode(isHeading()).assertTextEquals(string(DesignR.string.update_required_title))
+        compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertDoesNotExist()
+    }
+
     private companion object {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
         const val APP_STORE = "App Store"
+        val SIGNED_IN = SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED)
     }
 }

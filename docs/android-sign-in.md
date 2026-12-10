@@ -1,12 +1,181 @@
 # Android Sign-in
 
 This document is for contributors who work on the native Android app in
-`mobile/android`. It describes the parts of device sign-in the app has so far:
-the redirect it sends, the callback it receives and the checks it makes. The
-server's side of the flow is in [Device sign-in: the OAuth flow](api/oauth.md),
-and the iOS app's twin is [iOS Sign-in](ios-sign-in.md). The Sign in screen,
-the browser tab and the token exchange come with a later task (W2829); they
-build on the pieces below.
+`mobile/android`. It describes how the app signs a device in: the Sign in
+screen, the browser tab, the approval key, the redirect it sends, the callback
+it receives, the checks it makes and the token exchange, and how to see and
+test all of it without a server. The server's side of the flow is in
+[Device sign-in: the OAuth flow](api/oauth.md), and the iOS app's twin is
+[iOS Sign-in](ios-sign-in.md).
+
+## The Sign in screen
+
+The Sign in screen (W2829) is the first screen of a device that is not signed
+in. It is built from the `AndroidOnboarding` artboard of the Stride Mobile 1.0
+design: the logo, the name, the tagline, three points, the Sign in button, a
+note and a link to create an account on the web. The first point names what
+the device approves with, read again each time the app comes to the front: a
+fingerprint or face when a strong biometric is set up, the screen lock
+otherwise; on Android 9 and 10, which approve only with a biometric, it names
+the fingerprint or face whether or not one is set up yet. The words a point's
+string marks with `**` are drawn semibold in
+the text colour, wherever the language puts them.
+
+`SignInScreen` in the app's `signin` package draws a `SignInUiState` and sends
+three events back; `SignInViewModel` decides everything else. `StrideApp`
+shows the screen in the app's place while `SignInUiState.showsScreen` is true:
+
+| Phase | What shows |
+|---|---|
+| `Starting`, until the token store answers | The app's placeholder, so a signed-in device never flashes Sign in |
+| `SignedOut` | Sign in, with a message above the button after an attempt that failed |
+| `SigningIn` | Sign in, with "Signing in" and a spinner on the button |
+| `Locked` | Sign in, with the locked panel in the button's place |
+| `SignedIn` | The app |
+
+The token store alone says whether the device is signed in. A sign-in that
+worked shows when the store holds its pair, and a sign-out anywhere, a
+refused refresh included, shows Sign in again.
+
+The design has no artboard for the message, the signing-in button, the locked
+panel or the tablet, so those follow the iOS app's Sign in screen. On a
+window wider than the column the content is centred in a column 480 dp wide,
+640 dp from a font scale of 1.5.
+
+## Signing in
+
+A press of Sign in runs `OAuthFlow.signIn` in `core:auth`, in the iOS app's
+order:
+
+1. **The approval key.** `KeystoreApprovalKeyMaker` makes it before anything
+   opens (see below). A device with no screen lock stops here: the screen says
+   to set one, and no browser opens. So does a device on Android 9 or 10 with
+   no fingerprint or face set up, which is told to add one.
+2. **The authorize page.** `OAuthAttempt.start` makes the PKCE pair and the
+   `state`, and the flow waits on the callback before the page is asked for.
+   `MainActivity` opens the URL with `AppAuthBrowser`: AppAuth picks the
+   person's browser, the default one first, and the page opens in a Custom Tab
+   where that browser offers one and in the browser itself otherwise, so it
+   has the person's web session, company sign-in and two-step check. It never
+   opens in a WebView. AppAuth does nothing else: its own redirect activities
+   are removed from the manifest, since they would register a custom scheme
+   in the release build. `core:auth`'s own test APK merges AppAuth's manifest
+   too, so `core/auth/src/androidTest/AndroidManifest.xml` removes the same
+   two activities; without it that APK does not build, since no build sets
+   the scheme placeholder they name.
+3. **The callback.** `OAuthCallbackActivity` hands it to `SignInCallbacks`
+   (see [The callback](#the-callback)).
+4. **The exchange.** `ApiTokenExchange` in `core:network` sends the code once
+   to `/oauth/token` through the app's one API client, with the PKCE
+   verifier, the same `redirect_uri` the authorize page got, `platform`,
+   `device_class`, the device details and `approval_public_key`. A redirect
+   the contract does not list is not sent, so no code is spent on it.
+5. **The pair.** `TokenStore.save` keeps it, and the store's `signedIn` flow
+   takes the screen away.
+
+How an attempt can end:
+
+| What happened | What the screen shows |
+|---|---|
+| Cancel on the authorize page (`error=access_denied`), or the browser closed with no callback | Sign in, with no message |
+| No screen lock | "Set a screen lock on this device first…" |
+| Android 9 or 10 with no fingerprint or face set up | "Add a fingerprint or face to this device first…" |
+| The exchange could not reach the server | "Couldn't reach Stride…" |
+| The server refused the code, the callback carried another error, no browser could open the page, or the pair could not be stored | "Sign-in didn't finish. Try again." |
+
+The app learns that the browser closed from its own lifecycle: after the
+browser took the page, the app leaving the front and coming back with no
+callback ends the attempt as a cancel. A callback that arrives while the app
+is behind the browser ends the wait first, so the return that follows cancels
+nothing. A window that never leaves the front, as beside a browser in
+multi-window, gets no such signal: the button stays on "Signing in" until the
+callback comes or the app is next sent to the back and returned. A stop that
+is only a new configuration, as when that window is resized, is not the app
+leaving the front, so the sign-in keeps waiting.
+
+New to Stride opens `/users/register` on the server, and the locked panel's
+See the plans opens `/pricing`, both in a browser named by package through
+`WebFallback`.
+
+## The approval key
+
+`KeystoreApprovalKeyMaker` makes the key the server checks approvals against
+(design §6.6): P-256 in the Android Keystore under the alias `stride.approval`,
+for signing with SHA-256 only, never exportable, invalidated when a biometric
+is enrolled and no screen lock could unlock it. Every use of the key needs the
+person, on every Android release the app runs on, and no key is usable for a
+time after an unlock. From Android 11 a use asks for a strong biometric or the
+screen lock. Android 9 and 10 can ask at every use only for a biometric, so
+what the device has set up decides there:
+
+| Android | The device has | The key |
+|---|---|---|
+| 11 and later | a strong biometric or the screen lock | asks for either at every use |
+| 9 and 10 | a strong biometric | asks for the biometric at every use; a new enrolment invalidates it, and the person signs in again |
+| 9 and 10 | the screen lock alone | is not made: the device cannot sign in until a fingerprint or face is added |
+
+On Android 9 and 10 the Keystore's only rule for the screen lock is a key that
+stays usable for some seconds after any unlock, the lock screen's included,
+which would leave asking before each approval to the app's own code. The app
+makes no such key and turns the device away instead
+(`SystemDeviceSecurity.approvalUnlock` answers `BIOMETRIC_MISSING`, and the
+sign-in ends with `SignInError.BIOMETRIC_NOT_SET`). Each sign-in makes a new
+key under the one alias, so the public key the server holds is always the
+stored key's.
+
+Only the public half leaves the Keystore: the uncompressed point (`0x04`, X,
+Y) as unpadded base64url, 87 characters. `ApprovalKey` prints as
+`ApprovalKey(redacted)`. The Keystore refuses a key that needs the person on a
+device with no screen lock; `SystemDeviceSecurity.hasScreenLock` asks first,
+and a refusal after the lock was removed reads as no screen lock too, as one
+after the biometric was removed on Android 9 or 10 reads as no biometric.
+
+The app asks for `USE_BIOMETRIC` (and `USE_FINGERPRINT` on Android 9), which
+`androidx.biometric` adds to the merged manifest.
+
+## The device details
+
+`ThisDevice.details` reads what the server records about the device, and
+`DeviceDetails.of` makes each field one the server takes, by the iOS app's
+rule. The name is the one the person gave the device
+(`Settings.Global.DEVICE_NAME`), without its control, direction and other
+invisible format characters, keeping the joiners and tags emoji are written
+with; a name with nothing that shows, one of variation selectors alone
+included, is sent as the model, and a model like that as "Android". Every field is cut to 255 code points without splitting a
+character. The device class is tablet from a smallest width of 600 dp.
+
+## The plan
+
+After every sign-in, and at launch on a device already signed in,
+`ApiAppAccess` asks `GET /api/me`. `app_unlocked: false` shows the locked
+panel on the Sign in screen, and the app asks again each time it returns to
+the front, so a person who joins an Organization gets in without signing in
+again. When `/api/me` cannot be reached or read, the app stays signed in and
+asks again on the next return; a person already locked stays locked.
+
+## The stub sign-in
+
+A debug build signs in without a server when it is launched with the
+`stride.stubSignIn` extra, as the iOS app does with `-StrideStubSignIn`:
+
+```bash
+adb shell am start -n com.stridelikeaboss.app/.MainActivity --es stride.stubSignIn allow
+```
+
+| Mode | What it does |
+|---|---|
+| `allow` | The web allows the device, and the plan includes the app |
+| `cancel` | The person presses Cancel on the authorize page |
+| `locked` | The web allows the device, and the plan does not include the app |
+| `offline` | The token exchange cannot reach the server |
+| `waiting` | The person is still on the authorize page, so the screen stays on Signing in |
+
+`StubSignIn` in `app/src/debug` runs the real view model and `OAuthFlow` with
+a browser that answers at once (or, for `waiting`, not at all), the shared
+fixtures for a server and a store in memory, so nothing leaves the device and
+nothing is kept. Its key maker suspends once, as the Keystore's does on its own
+dispatcher, so the page opens after the press has returned. A release build
+has no such source set and ignores the extra.
 
 ## The redirect
 
@@ -103,7 +272,9 @@ leaves this one.
 At most one attempt waits. A new attempt replaces the waiting one, which is
 told `Cancelled` so a caller suspended on it resumes, and `cancel(attempt)`
 stops only that attempt waiting, so a late cancel from an earlier press cannot
-end a newer one. A callback is handed to the waiting attempt once, and only when it is to the
+end a newer one. An end no callback brings, the browser closed or no browser
+to open the page, goes to whichever attempt waits (`end`), and changes nothing
+once a callback was taken. A callback is handed to the waiting attempt once, and only when it is to the
 attempt's redirect with the attempt's `state` (`OAuthAttempt.owns`). The
 callback activity is exported, so any app on the device can send it a made-up
 callback; one the attempt does not own leaves the attempt waiting and is
@@ -124,11 +295,22 @@ server's host opens the app.
 | What | Where |
 |---|---|
 | The challenge, the authorize URL, the redirect choice, the callback checks, the waiting attempt | `core/auth/src/test` (JVM) |
-| The merged release manifest has no custom scheme and one verified filter | `app/src/test/.../ReleaseManifestTest.kt`, which reads the manifest the app convention plugin hands it |
+| The flow's order and every way it ends, the device name, the key's parameters and public key encoding, the screen lock and biometric checks, the browser choice | `core/auth/src/test` (`OAuthFlowTest`, `DeviceNameTest`, `ApprovalKeySpecTest`, `KeystoreApprovalKeyMakerTest`, `ApprovalPublicKeyTest`, `SystemDeviceSecurityTest`, `AppAuthBrowserTest`, `AppAuthBrowserFinderTest`) |
+| The exchange's request and failures, and `/api/me`'s answers, a 200 with no body among them | `core/network/src/test` (`ApiTokenExchangeTest`, `ApiAppAccessTest`, `ApiFailureTest`, `ApiClientTest`) |
+| What the screen shows after each event, and which phase shows which part | `app/src/test/.../signin/SignInViewModelTest.kt`, over the real `OAuthFlow` with fakes, and `SignInUiStateTest.kt` |
+| The device details the app sends | `app/src/test/.../signin/ThisDeviceTest.kt` (Robolectric) |
+| The screen's text, bold spans, buttons and TalkBack checks, and each state's look in both themes, at 200% in German, on the phone and the tablet | `app/src/test/.../signin/SignInScreenTest.kt`, `MarkedTextTest.kt` and `SignInScreenshotTest.kt` (Robolectric) |
+| Which of Sign in, the locked panel and the app the root shows | `app/src/test/.../StrideAppTest.kt` (Robolectric) |
+| The key in a real Keystore | `core/auth/src/androidTest/.../KeystoreApprovalKeyTest.kt` (emulator; it sets a PIN and clears it) |
+| The stub sign-in's allow, cancel, locked and offline modes in the installed app | `app/src/androidTest/.../signin/SignInTest.kt` (emulator) |
+| The merged release manifest has no custom scheme, one verified filter, no AppAuth activity and only the network and biometric permissions | `app/src/test/.../ReleaseManifestTest.kt`, which reads the manifest the app convention plugin hands it |
 | The callback activity and the browser choice | `app/src/test/.../auth/OAuthCallbackActivityTest.kt` (Robolectric) |
+| What the activity does with a web page the screen asks for: a browser named by package, nothing with no browser, and no crash when the browser has gone; and, with the browser open, that a new configuration keeps the sign-in waiting while leaving the front and coming back shows Sign in again | `app/src/test/.../MainActivityTest.kt` (Robolectric, through the stub sign-in) |
 | Which links the installed debug app answers, and that no other Stride page or callback look-alike opens it | `app/src/androidTest/.../auth/OAuthCallbackFilterTest.kt` and `OAuthCallbackOtherPagesTest.kt` (emulator) |
-| The manifests and the contract's values, without Gradle | `test/kanban/mobile/android_project_test.exs` |
+| The manifests, the contract's values, and that only debug sources hold or provide the stub sign-in, without Gradle | `test/kanban/mobile/android_project_test.exs` |
 
 Checking that the App Link verifies needs a build signed with a listed
 certificate on a device: run `adb shell pm get-app-links com.stridelikeaboss.app`
-and look for `www.stridelikeaboss.com: verified`.
+and look for `www.stridelikeaboss.com: verified`. A sign-in through a real
+company sign-in and two-step check needs the same build and a real account, so
+no test here makes one.

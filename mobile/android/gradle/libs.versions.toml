@@ -32,6 +32,12 @@ lifecycle = "2.11.1"
 # Flow tests in every module's JVM tests (design §19.3): the latest stable
 # release on 2026-12-09 (W2828).
 turbine = "1.2.1"
+# Sign-in (core:auth): AppAuth picks the browser, androidx.browser opens the
+# Custom Tab, and androidx.biometric says what the device unlocks with. The
+# latest stable releases on 2026-12-09 (W2829).
+appauth = "0.11.1"
+browser = "1.10.0"
+biometric = "1.4.0"
 
 [libraries]
 # Gradle plugins, used by the convention plugins in build-logic.
@@ -52,6 +58,11 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 # The token store (core:auth)
 androidx-datastore = { module = "androidx.datastore:datastore", version.ref = "datastore" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+
+# Sign-in (core:auth, W2829)
+appauth = { module = "net.openid:appauth", version.ref = "appauth" }
+androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 
 # The update-required screen (app, W2828)
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

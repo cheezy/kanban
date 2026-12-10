@@ -98,10 +98,13 @@ service (upstream pull request #495).
 
 ## The goal ahead
 
-Phase 1c's first goal continues with the Sign in screen with AppAuth (W2829).
-W2826 (the generated client), W2966 (the App Links callback), W2827
-(`TokenStore` in `core:auth`), W2828 (`ApiClient` with the version header,
-refresh on 401, the read retry and the 426 Update required screen) and W2830
-(the Compose colour scheme, type and radii generated from the tokens, and
-`StrideButtonDefaults`) are built.
+Phase 1c's first goal (G545) is built: W2826 (the generated client), W2966
+(the App Links callback), W2827 (`TokenStore` in `core:auth`), W2828
+(`ApiClient` with the version header, refresh on 401, the read retry and the
+426 Update required screen) and W2829 (the Sign in screen with AppAuth, a
+Custom Tab and PKCE, and the approval key). So are W2830 (the Compose colour
+scheme, type and radii generated from the tokens, and `StrideButtonDefaults`)
+and W2831 (`strings.xml` for all seven locales and the per-app language list).
+The board names the task that follows; read the design's section for the
+screen it builds before planning it.
 `stride-android-data` holds what the iOS app learned about each.

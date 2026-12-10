@@ -66,6 +66,22 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     |> Map.new(fn [key, value] -> {key, value} end)
   end
 
+  # A version a library or plugin entry writes itself, in place of a
+  # `version.ref`: `version = "…"`, a rich version in braces, or the last part
+  # of a `"group:name:version"` string. A rich version is never exact.
+  defp inline_versions(catalog) do
+    [_versions, entries] = String.split(catalog, "\n[libraries]\n", parts: 2)
+
+    [
+      ~r/^([A-Za-z0-9_-]+)\s*=\s*\{.*\bversion\s*=\s*(\{[^}]*\}|"[^"]*"|'[^']*')/m,
+      ~r/^([A-Za-z0-9_-]+)\s*=\s*["'][^"':]+:[^"':]+:([^"']*)["']/m
+    ]
+    |> Enum.flat_map(&Regex.scan(&1, entries, capture: :all_but_first))
+    |> Map.new(fn [key, value] -> {key, unquoted(value)} end)
+  end
+
+  defp unquoted(value), do: value |> String.trim("\"") |> String.trim("'")
+
   defp inexact_versions(versions) do
     versions |> Enum.reject(fn {_key, value} -> value =~ @exact_version end) |> Map.new()
   end
@@ -147,7 +163,35 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       assert Map.has_key?(versions, "kotlin")
       assert Map.has_key?(versions, "composeBom")
       assert inexact_versions(versions) == %{}
+      assert catalog |> inline_versions() |> inexact_versions() == %{}
       assert [_line, _agp | _rest] = Regex.run(@agp_line, catalog)
+    end
+
+    test "a version a library or plugin entry writes itself is held to the same rule" do
+      catalog = """
+      [versions]
+      kept = "1.2.3"
+
+      [libraries]
+      by-ref = { group = "g", name = "a", version.ref = "kept" }
+      from-bom = { group = "g", name = "b" }
+      exact = { module = "g:c", version = "4.5.6" }
+      plus = { module = "g:d", version = "1.+" }
+      single = { module = "g:e", version = '2.+' }
+      rich = { module = "g:f", version = { strictly = "[1.0,2.0)" } }
+      short = "g:h:latest.release"
+
+      [plugins]
+      plugin-plus = { id = "p", version = "3.+" }
+      """
+
+      inline = inline_versions(catalog)
+
+      assert inline |> Map.keys() |> Enum.sort() ==
+               ["exact", "plugin-plus", "plus", "rich", "short", "single"]
+
+      assert inline |> inexact_versions() |> Map.keys() |> Enum.sort() ==
+               ["plugin-plus", "plus", "rich", "short", "single"]
     end
 
     test "a range, a plus or latest is not an exact version" do
@@ -289,6 +333,53 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       refute [@root, @android, "app/src/release"] |> Path.join() |> File.exists?()
     end
 
+    # W2829: AppAuth only picks the browser. Its redirect activities would
+    # register the scheme a build names in appAuthRedirectScheme, so the app
+    # removes both and no build file names one.
+    test "AppAuth's activities are removed from the main manifest" do
+      removed =
+        ~r/<activity\s+android:name="(net\.openid\.appauth\.[A-Za-z]+)"\s+tools:node="remove"\s*\/>/
+        |> Regex.scan(read("app/src/main/AndroidManifest.xml"), capture: :all_but_first)
+        |> List.flatten()
+        |> Enum.sort()
+
+      assert removed == [
+               "net.openid.appauth.AuthorizationManagementActivity",
+               "net.openid.appauth.RedirectUriReceiverActivity"
+             ]
+    end
+
+    test "no build file sets AppAuth's redirect scheme" do
+      setters =
+        ["**/*.gradle.kts", "build-logic/**/*.kt"]
+        |> Enum.flat_map(&([@root, @android, &1] |> Path.join() |> Path.wildcard()))
+        |> Enum.reject(&String.contains?(&1, "/build/"))
+        |> Enum.filter(&(File.read!(&1) =~ "appAuthRedirectScheme"))
+
+      assert setters == []
+    end
+
+    # W2829: a release build has no stub sign-in. Main only declares that one
+    # may be bound; the stub and the module that provides it are debug sources.
+    test "the stub sign-in is named in debug sources only" do
+      naming = for path <- kotlin_sources(), read(path) =~ ~r/\bStubSignIn\b/, do: path
+
+      assert Enum.sort(naming) == [
+               "app/src/debug/kotlin/com/stridelikeaboss/app/signin/DebugSignInModule.kt",
+               "app/src/debug/kotlin/com/stridelikeaboss/app/signin/StubSignIn.kt"
+             ]
+    end
+
+    test "outside debug and test sources nothing provides or builds a stub sign-in source" do
+      providing =
+        for path <- kotlin_sources(),
+            not String.match?(path, ~r{/src/(debug|test|androidTest|testFixtures)/}),
+            path |> read() |> without_stub_source_declarations() =~ "StubSignInSource",
+            do: path
+
+      assert providing == []
+    end
+
     for value <- [
           "https://www.stridelikeaboss.com/oauth/callback",
           "com.stridelikeaboss.app:/oauth/callback",
@@ -355,6 +446,18 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     |> Enum.filter(&String.match?(&1, ~r{\Acore/[^/]+/src/main/}))
     |> Enum.group_by(&core_module/1)
     |> Map.new(fn {module, paths} -> {module, Map.new(paths, &with_text/1)} end)
+  end
+
+  # A source with the three mentions main may make of StubSignInSource taken
+  # out: its declaration, the @BindsOptionalOf function, which has no body, and
+  # an Optional of it. Any mention left provides, builds or implements one.
+  defp without_stub_source_declarations(source) do
+    [
+      ~r/fun interface StubSignInSource \{/,
+      ~r/@BindsOptionalOf\s+abstract fun \w+\(\): StubSignInSource$/m,
+      ~r/\bOptional<StubSignInSource>/
+    ]
+    |> Enum.reduce(source, &Regex.replace(&1, &2, ""))
   end
 
   defp core_module(path), do: path |> Path.split() |> Enum.at(1)

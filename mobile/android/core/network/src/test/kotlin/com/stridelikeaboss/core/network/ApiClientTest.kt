@@ -1,5 +1,10 @@
 package com.stridelikeaboss.core.network
 
+import com.stridelikeaboss.core.auth.AuthorizationGrant
+import com.stridelikeaboss.core.auth.DeviceClass
+import com.stridelikeaboss.core.auth.DeviceDetails
+import com.stridelikeaboss.core.auth.SignInError
+import com.stridelikeaboss.core.auth.SignInException
 import com.stridelikeaboss.core.network.fixtures.SharedFixtures
 import com.stridelikeaboss.core.network.generated.infrastructure.ClientError
 import com.stridelikeaboss.core.network.generated.infrastructure.ClientException
@@ -24,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerializationException
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -324,6 +330,29 @@ class ApiClientTest {
     }
 
     @Test
+    fun `a 200 with no body is an answer the app cannot read`() = runTest {
+        server.enqueue(ok(""))
+
+        failure<SerializationException> { api().getMe() }
+    }
+
+    @Test
+    fun `the plan question takes a 200 with no body as unknown`() = runTest {
+        server.enqueue(ok(""))
+
+        assertEquals(AppAccess.UNKNOWN, ApiAppAccess(api()).load())
+    }
+
+    @Test
+    fun `a token exchange answered by a 200 with no body fails the sign-in`() = runTest {
+        server.enqueue(ok(""))
+
+        val failed = failure<SignInException> { ApiTokenExchange(api()).exchange(GRANT) }
+
+        assertEquals(SignInError.FAILED, failed.error)
+    }
+
+    @Test
     fun `the OAuth requests carry no token and are never refreshed`() = runTest {
         server.enqueue(status(401))
 
@@ -389,6 +418,13 @@ class ApiClientTest {
         val CAPTURE = SharedFixtures.body("captureMyTask")
         val CAPTURE_REQUEST = MeCaptureRequest(boardId = 1, type = MeCaptureRequest.Type.work, title = "t")
         const val INVALID_GRANT = """{"error":"invalid_grant","error_description":"The refresh token was used."}"""
+        val GRANT = AuthorizationGrant(
+            code = "the-code",
+            codeVerifier = "the-verifier",
+            redirectUri = "https://www.stridelikeaboss.com/oauth/callback",
+            device = DeviceDetails.of(name = "Pixel 7", deviceClass = DeviceClass.PHONE),
+            approvalPublicKey = "the-public-key"
+        )
 
         fun ok(body: String): MockResponse = MockResponse.Builder()
             .code(200)

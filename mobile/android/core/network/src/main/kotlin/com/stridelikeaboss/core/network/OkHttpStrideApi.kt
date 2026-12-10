@@ -44,6 +44,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.SerializationException
 import okhttp3.Call
 
 /**
@@ -221,12 +222,18 @@ internal class OkHttpStrideApi(baseUrl: String, client: Call.Factory, private va
      * OkHttp turns the interrupt of a cancelled call into an
      * [InterruptedIOException]; the caller gets its cancellation instead, so a
      * cancelled screen never sees it as a failure.
+     *
+     * The generated client reads a 2xx answer with an empty body as null and
+     * then casts it to the answer's type; the caller gets a body that does
+     * not decode instead, as for any other answer the app cannot read.
      */
     private suspend fun <T> call(block: () -> T): T = try {
         runInterruptible(io, block)
     } catch (e: InterruptedIOException) {
         currentCoroutineContext().ensureActive()
         throw e
+    } catch (e: NullPointerException) {
+        throw SerializationException("The answer had no body", e)
     }
 
     private companion object {

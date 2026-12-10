@@ -32,6 +32,7 @@ defmodule Kanban.Mobile.Strings.Msgids do
       status_msgids(),
       update_required_msgids(),
       sign_in_msgids(),
+      android_sign_in_msgids(),
       shared_view_label_msgids(),
       shared_view_reading_msgids(),
       shared_view_count_msgids(),
@@ -193,6 +194,36 @@ defmodule Kanban.Mobile.Strings.Msgids do
         "mobile",
         "info_plist_face_id_usage",
         "Stride uses Face ID to confirm your approvals."
+      )
+    ]
+  end
+
+  # What the Android Sign in screen says where the iOS one names Face ID,
+  # Touch ID or the passcode: its approval prompt takes a fingerprint or a
+  # face, or the screen lock alone where no biometric is set up; Android 9
+  # and 10 can ask on every use only for a biometric, so a device there with
+  # none is told to add one (W2829).
+  defp android_sign_in_msgids do
+    [
+      dpgettext_noop(
+        "mobile",
+        "sign_in_point_review_biometric",
+        "**Review** what an agent finished, verdicts first, and approve with your fingerprint or face."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "sign_in_point_review_device_credential",
+        "**Review** what an agent finished, verdicts first, and approve with your screen lock."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "sign_in_screen_lock_required",
+        "Set a screen lock on this device first. Stride uses it to confirm your approvals."
+      ),
+      dpgettext_noop(
+        "mobile",
+        "sign_in_biometric_required",
+        "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
       )
     ]
   end
