@@ -84,9 +84,33 @@ given its token. What it chose, from the artifact's Android layer in
 
 A plain `Card` is `surfaceContainerHighest`, the sunken colour, so a card of
 the design, which is `surface`, passes
-`CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)`
-until core:designsystem has a card composable; a filled `TextField` is the
-sunken colour too, and the design's field is an `OutlinedTextField`.
+`CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)`;
+the shared `DecisionCard` and `GoalCard` already do. A filled `TextField` is
+the sunken colour too, and the design's field is an `OutlinedTextField`.
+
+The shared components live in core:designsystem's `component` package (W2832):
+`VerdictPill`, `StatusPill`, `PriorityDot`, `AgentAvatar`, `StrideProgressBar`,
+`DecisionCard`, `GoalCard`, `DiffLine` and `OfflineBanner`. Each takes plain
+content (`DecisionCardContent`, `ProgressCounts`, `DiffLineContent`) that a
+feature's view model builds. `VerdictState`, `DiffLineKind`, `HighlightClass`,
+`Priority`, `TargetStatus` and `DecisionKind` map the API's value with
+`fromApi`, and the last three give null for a value the app does not know,
+which shows nothing. `VerdictSection` has no `fromApi` yet: the Review task
+that first reads a verdict's `section` adds it, with a test of every value and
+an unknown one. Their previews, in light, dark and German at
+200%, are in the debug source set's `SharedComponentSamples.kt`.
+Draw a pill, card, avatar or diff line with them, never again in a feature.
+Where a component departs from the artboard, its KDoc says how and why (Geist
+Mono has no 600, so the verdict pill's label is 500; a diff line's number is
+`ink-3`, since `ink-4` is under 4.5:1); keep a departure there, not in a list
+here. A decision card's kind takes the status colour its artboard gives it
+(review `stReview`, released `stReady`, claim expired `stDoing`, hook failed
+`stBlocked`, Ready empty `stBacklog`), its label is `ink3`, and its issue has
+the warning icon. A screen passes its buttons in `actions`, a row that wraps
+when two labels do not fit; give each button `weight(1f)`, a 48 dp minimum
+height and a centred label, as the samples do. A decision the card or bar
+makes (the holds-up pill, the avatar's shape, the bar's pieces) is a property
+of its content class, tested there.
 
 The type slots: `display*` and `headlineLarge` are `large-title`;
 `headlineMedium`, `headlineSmall` and `titleLarge` are `title`; `titleMedium`

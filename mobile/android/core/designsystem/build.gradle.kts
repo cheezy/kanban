@@ -48,4 +48,6 @@ dependencies {
     testFixturesImplementation(platform(libs.androidx.compose.bom))
     testFixturesImplementation(libs.androidx.compose.ui)
     testFixturesImplementation(libs.roborazzi)
+    // The shared components' tests run the Accessibility Test Framework checks.
+    testImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
 }

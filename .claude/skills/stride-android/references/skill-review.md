@@ -278,3 +278,38 @@ W2829 (the Sign in screen, AppAuth and the approval key), fixed in the task:
   key's unlock by API level, the permission lists, the goal's built tasks,
   the table of tests and its example entry) is changed with it, and a
   credited task id is checked with `git log -S`.
+
+W2832 (the shared components in core:designsystem), fixed in the task:
+
+- Every place a component departs from its artboard (a colour pair, a row
+  laid out differently, a wrapping row) says so in the component's KDoc, and
+  the artboard gets its "as built" note with the user's word.
+- A component's order, gaps and paddings are read from its rules in
+  `stride-mobile.css` (`.dcard`, `.issue`, `.actions`, `.blocks`), not from
+  the picture: verdicts before the issue, 4 dp between verdict pills, 6 dp in
+  the identifier and agent rows, the issue's warning icon, 8 dp between
+  buttons and 4 dp above them.
+- Each decision kind takes the status colour its artboard gives it (Released
+  `stReady`, Ready empty `stBacklog`), and the kind label is `ink3`.
+- A decision the composable would make (show the holds-up pill, a circle or
+  a rounded square, the bar's pieces when there are no tasks, which piece is
+  outlined, the done fraction) is a property of the content class, tested
+  there.
+- A formatter, a list reading or a text measurement made in a composable is
+  in a `remember` keyed on what it reads (locale, time zone, density, style).
+- A row of buttons a screen passes in wraps (`FlowRow`) so two German labels
+  stack at 200%, and the screenshot galleries draw it with buttons 48 dp tall
+  and centred labels, as the Android `.btn` is.
+- A test that cannot fail is replaced by one that can: a card's 48 dp touch
+  bounds passed a card squeezed to 24 dp, since Compose gives every node with
+  a click action a 48 dp touch area, so the test measures an empty card's
+  laid-out height, which only `Card(onClick)` keeps at 48 dp.
+- An enum that a task maps from an API value gets `fromApi` in that task, with a test of every
+  value and an unknown one, and the shared galleries have light, dark and
+  200% German previews in the debug source set.
+- An expected value comes from the design (`RoundedCornerShape(5.dp)`, the
+  `.av-sm` radius), never from the product constant it checks.
+- A test class's KDoc names the rules it asserts, never "each rule", and a
+  test's name names every thing it asserts.
+- A KDoc that quotes what TalkBack reads says which parts are left out and
+  which always read ("0 of 9 done").
