@@ -3,7 +3,8 @@
 # runs it before each task commit.
 #
 # First mix android.lessons, which checks the Kotlin and Gradle lines the branch
-# adds against the stride-android skills' lessons in seconds, so a known mistake
+# adds, and the lines it adds to the Elixir tests of the mobile generators,
+# against the stride-android skills' lessons in seconds, so a known mistake
 # fails here before Gradle starts.
 #
 # Then the Gradle checks of android.yml's build job, through the committed
@@ -57,7 +58,7 @@ stale_ksp_clean_tasks() {
   printf '%s' "$tasks"
 }
 
-echo "== checking the added Kotlin and Gradle lines against the stride-android lessons"
+echo "== checking the added Kotlin, Gradle and Elixir test lines against the stride-android lessons"
 MIX_ENV=test mix android.lessons ||
   { echo "== a line breaks an Android lesson, so the Gradle and Phoenix checks do not run"; exit 1; }
 

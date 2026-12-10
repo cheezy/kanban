@@ -1,24 +1,38 @@
 defmodule Mix.Android.Lessons do
   @moduledoc """
-  Checks the Android app's Kotlin and Gradle files against the lessons the
-  `stride-android` skills record, so a rule that a review, a CI run or the
-  iOS app once paid for is caught in seconds instead, before Gradle starts.
-  `Mix.Lessons` is the engine; this module holds the Android lessons and the
-  folders they apply to.
+  Checks the Android app's Kotlin and Gradle files, and the Elixir tests of
+  the mobile generators, against the lessons the `stride-android` skills
+  record, so a rule that a review, a CI run or the iOS app once paid for is
+  caught in seconds instead, before Gradle starts. `Mix.Lessons` is the engine;
+  this module holds the Android lessons and the folders they apply to.
 
   By default only the lines a branch adds are checked: the `.kt` and
-  `.gradle.kts` lines that differ from `main` under `mobile/android`, and every
-  line of an untracked one. A line that must break a lesson says why in a
-  `// lesson-ok: <reason>` comment, on the line itself or on the line above.
-  Build output (`build/`, `.gradle/`, `.kotlin/`) is never checked, and comment
-  lines are not checked.
+  `.gradle.kts` lines that differ from `main` under `mobile/android`, the
+  `_test.exs` lines that differ under `test/kanban/mobile`,
+  `test/mix/tasks/mobile` and `test/mix/tasks/android`, and every line of an
+  untracked one. A line that must break a lesson says why in a
+  `// lesson-ok: <reason>` comment (`# lesson-ok: <reason>` in Elixir), on the
+  line itself or on the line above. Build output (`build/`, `.gradle/`,
+  `.kotlin/`) is never checked, and comment lines are not checked.
   """
 
   @behaviour Mix.Lessons
 
-  import Mix.Lessons, only: [rule: 5]
+  import Mix.Lessons, only: [block_rule: 5, rule: 5]
 
   @android "mobile/android/"
+
+  # The Elixir tests an Android task writes: the mobile generators' tests, the
+  # mix tasks' tests and this check's own.
+  @generator_tests ["test/kanban/mobile/", "test/mix/tasks/mobile/", "test/mix/tasks/android/"]
+
+  # An assertion inside a loop, from the loop's line to the assertion: a `for`
+  # (its generators on one line or several) or an `Enum.each` that opens a
+  # block, then lines up to the first `assert` or `refute` before the block's
+  # own `end`, with no `test` or `describe` between (a module-level `for`
+  # around `test` generates tests); or either loop with its assertion on the
+  # same line.
+  @looped_assert ~r/^([ \t]+)(?:for\b(?:.*,[ \t]*\n)*.*\bdo|.*\bEnum\.each\(.*->)[ \t]*(?:#.*)?\n(?:(?!\1end\b)(?![ \t]*(?:test|describe)\b).*\n)*?[ \t]*(?:assert|refute)\w*\b|^[ \t]+(?:for\b.*\bdo:|.*\bEnum\.each\(.*(?:->|&))[ \t]*(?:assert|refute)\w*\b/m
 
   # A module's main code: src/main and the variant source sets beside it
   # (src/debug, src/release), which ship in that variant's build. The test
@@ -52,14 +66,19 @@ defmodule Mix.Android.Lessons do
   @impl Mix.Lessons
   def ignored, do: ["/build/", "/.gradle/", "/.kotlin/"]
 
+  @impl Mix.Lessons
+  def extra_sources,
+    do: Enum.map(@generator_tests, &{String.trim_trailing(&1, "/"), ["**/*_test.exs"]})
+
   @doc """
   The lessons. A rule's `scopes` name the code it applies to: `:ui` is the main
   code of `app`, the feature modules and `widget` (`src/main` and the variant
   source sets such as `src/debug`); `:design_system` is
   `core:designsystem`'s; `:core` is the other core modules'; `:test` is the
   JVM and emulator tests; `:test_fixtures` is the shared test fixtures;
-  `:build_logic` is the convention plugins' Kotlin; and `:gradle` is every
-  `.gradle.kts` file.
+  `:build_logic` is the convention plugins' Kotlin; `:gradle` is every
+  `.gradle.kts` file; and `:generator_test` is the Elixir tests of the mobile
+  generators, the mix tasks and this check.
   """
   @impl Mix.Lessons
   def rules, do: text_rules() ++ design_rules() ++ kotlin_rules() ++ build_rules() ++ test_rules()
@@ -229,18 +248,29 @@ defmodule Mix.Android.Lessons do
         "Give each case its own test, or run them through a `Parameterized` runner: " <>
           "an assertion looped over cases hides which case failed",
         "stride-android-testing, Before you write (W2966)"
+      ),
+      block_rule(
+        "exunit-loop-over-cases",
+        @looped_assert,
+        [:generator_test],
+        "Collect the failing cases into a list and assert it is empty, or put a module-level " <>
+          "`for` around `test`: an assert inside a loop hides which case failed",
+        "stride-android-testing, Before you write (W2966, W2830)"
       )
     ]
   end
 
   @doc """
-  The lines of one Kotlin or Gradle file that break a lesson. `lines` is
+  The lines of one Kotlin, Gradle or Elixir test file that break a lesson. `lines` is
   `:all` or the line numbers to check, counted from 1.
   """
   @spec check_file(String.t(), String.t(), :all | [pos_integer()]) :: [Mix.Lessons.finding()]
   def check_file(path, source, lines), do: Mix.Lessons.check_file(__MODULE__, path, source, lines)
 
-  @doc "The scopes a path is in; none for a file outside `mobile/android` or not Kotlin."
+  @doc """
+  The scopes a path is in; none for a file that is neither Kotlin or Gradle
+  under `mobile/android` nor a `_test.exs` in the generators' test folders.
+  """
   @impl Mix.Lessons
   def path_scopes(@android <> path = full) do
     cond do
@@ -251,7 +281,11 @@ defmodule Mix.Android.Lessons do
     end
   end
 
-  def path_scopes(_path), do: []
+  def path_scopes(path) do
+    if String.starts_with?(path, @generator_tests) and String.ends_with?(path, "_test.exs"),
+      do: [:generator_test],
+      else: []
+  end
 
   defp kotlin_scopes(path) do
     [
@@ -269,8 +303,8 @@ defmodule Mix.Android.Lessons do
   defdelegate added_lines(diff), to: Mix.Lessons
 
   @doc """
-  Checks the Kotlin and Gradle lines a branch adds, or with `all: true` every
-  such file under `mobile/android`, and raises `Mix.Error` naming each broken
+  Checks the Kotlin, Gradle and Elixir test lines a branch adds, or with
+  `all: true` every such file, and raises `Mix.Error` naming each broken
   lesson. Without git it says so and checks nothing. `Mix.Lessons.check!/2`
   has the options.
   """

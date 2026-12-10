@@ -21,6 +21,10 @@ defmodule Mix.Tasks.Android.LessonsTest do
   @logic "mobile/android/build-logic/convention/src/main/kotlin/HiltConventionPlugin.kt"
   @gradle "mobile/android/feature/review/build.gradle.kts"
   @settings "mobile/android/settings.gradle.kts"
+  @generator_test "test/kanban/mobile/android_strings_test.exs"
+  @task_test "test/mix/tasks/mobile/strings_test.exs"
+  @lessons_test "test/mix/tasks/android/lessons_test.exs"
+  @checked "mobile/android test/kanban/mobile test/mix/tasks/mobile test/mix/tasks/android"
   @skills ~w(stride-android stride-android-testing stride-android-design stride-android-data)
 
   setup do
@@ -176,6 +180,8 @@ defmodule Mix.Tasks.Android.LessonsTest do
       assert ids(@fixtures, ~S|object StrideRoborazzi {|) == []
       assert ids(@logic, ~S|class HiltConventionPlugin : Plugin<Project> {|) == []
       assert ids(@ui, ~S|    items.forEach { draw(it) }|) == []
+      assert ids(@generator_test, ~S|    println(rendered)|) == []
+      assert ids(@generator_test, ~S|    cases.forEach { check(it) }|) == []
     end
 
     test "build output, other files and other folders are not checked" do
@@ -188,6 +194,15 @@ defmodule Mix.Tasks.Android.LessonsTest do
       assert Lessons.path_scopes("mobile/android/app/src/main/res/values/strings.xml") == []
       assert Lessons.path_scopes("mobile/ios/Stride/App.swift") == []
       assert Lessons.path_scopes("lib/kanban/mobile/strings.ex") == []
+    end
+
+    test "the Elixir tests of the generators and of this check have their own scope" do
+      assert Lessons.path_scopes(@generator_test) == [:generator_test]
+      assert Lessons.path_scopes(@task_test) == [:generator_test]
+      assert Lessons.path_scopes(@lessons_test) == [:generator_test]
+      assert Lessons.path_scopes("test/kanban/mobile/support/strings_case.ex") == []
+      assert Lessons.path_scopes("test/kanban/tasks_test.exs") == []
+      assert Lessons.path_scopes("test/mix/tasks/ios/lessons_test.exs") == []
     end
 
     test "each kind of code has its own scope" do
@@ -312,10 +327,42 @@ defmodule Mix.Tasks.Android.LessonsTest do
 
       assert called?(
                dir,
-               ~r/^git diff -U0 --no-color --no-ext-diff --no-renames main -- mobile\/android$/
+               ~r/^git diff -U0 --no-color --no-ext-diff --no-renames main -- #{@checked}$/
              )
 
-      assert called?(dir, ~r/^git ls-files --others --exclude-standard -- mobile\/android$/)
+      assert called?(dir, ~r/^git ls-files --others --exclude-standard -- #{@checked}$/)
+    end
+
+    test "fails naming a loop an Elixir test adds, with Elixir's comment", %{tmp_dir: dir} do
+      write!(
+        dir,
+        @generator_test,
+        "  test \"written\" do\n    for locale <- locales() do\n      assert written?(locale)\n    end\n  end\n"
+      )
+
+      opts = git!(dir, diff(@generator_test, 3), "")
+
+      error = assert_raise Mix.Error, fn -> Lessons.check!(opts) end
+      assert error.message =~ "1 line(s) break an Android lesson added against main"
+      assert error.message =~ "with a `# lesson-ok: <reason>` comment"
+
+      assert_received {:mix_shell, :info,
+                       [
+                         "#{@generator_test}:2: [exunit-loop-over-cases] for locale <- locales() do"
+                       ]}
+
+      assert_received {:mix_shell, :info, ["  Collect the failing cases into a list" <> _]}
+    end
+
+    test "names both comments when Kotlin and Elixir lines break a lesson", %{tmp_dir: dir} do
+      write!(dir, @core, "println(token)\n")
+      write!(dir, @task_test, "    for key <- keys, do: assert(key)\n")
+      opts = git!(dir, "", "#{@core}\n#{@task_test}\n")
+
+      error = assert_raise Mix.Error, fn -> Lessons.check!(opts) end
+
+      assert error.message =~
+               "with a `// lesson-ok: <reason>` or `# lesson-ok: <reason>` comment"
     end
 
     test "leaves lines the branch did not add", %{tmp_dir: dir} do
@@ -330,17 +377,20 @@ defmodule Mix.Tasks.Android.LessonsTest do
       opts = git!(dir, "", "")
 
       assert Lessons.check!([{:base, "origin/main"} | opts]) == :ok
-      assert called?(dir, ~r/^git diff .* origin\/main -- mobile\/android$/)
+      assert called?(dir, ~r/^git diff .* origin\/main -- #{@checked}$/)
     end
 
     test "checks every Kotlin and Gradle file with --all, but not build output", %{tmp_dir: dir} do
       write!(dir, @core, "println(old)\n")
       write!(dir, @gradle, "kapt(libs.hilt.compiler)\n")
       write!(dir, "mobile/android/core/network/build/generated/X.kt", "println(built)\n")
+      write!(dir, @lessons_test, "    for key <- keys, do: assert(key)\n")
+      write!(dir, "test/mix/tasks/android/support.exs", "    for key <- keys, do: assert(key)\n")
       opts = git!(dir, "", "")
 
       error = assert_raise Mix.Error, fn -> Lessons.check!([{:all, true} | opts]) end
-      assert error.message =~ "2 line(s) break an Android lesson."
+      assert error.message =~ "3 line(s) break an Android lesson."
+      assert_received {:mix_shell, :info, ["#{@lessons_test}:1: [exunit-loop-over-cases] " <> _]}
       assert_received {:mix_shell, :info, ["#{@core}:1: [logging] println(old)"]}
       assert_received {:mix_shell, :info, ["#{@gradle}:1: [kapt] kapt(libs.hilt.compiler)"]}
       refute called?(dir, ~r/^git/)
@@ -376,7 +426,9 @@ defmodule Mix.Tasks.Android.LessonsTest do
   defp lines(path, source, wanted),
     do: path |> Lessons.check_file(source, wanted) |> Enum.map(& &1.line)
 
-  defp scopes, do: [:ui, :design_system, :core, :test, :test_fixtures, :build_logic, :gradle]
+  defp scopes do
+    [:ui, :design_system, :core, :test, :test_fixtures, :build_logic, :gradle, :generator_test]
+  end
 
   # The checked-in skill, never a worktree's copy under .claude/worktrees/.
   defp skill_file(skill), do: Path.expand("../../../../.claude/skills/#{skill}/SKILL.md", __DIR__)

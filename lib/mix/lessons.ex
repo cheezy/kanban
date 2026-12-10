@@ -11,27 +11,37 @@ defmodule Mix.Lessons do
   lesson is written) and maps a path to the scopes it is in.
 
   By default only the lines a branch adds are checked: the lines that differ
-  from `main` under the platform's folder, and every line of an untracked file.
-  Code that was there before is left alone.
+  from `main` under the platform's folder and any other folders it names, and
+  every line of an untracked file. Code that was there before is left alone.
 
   A line that must break a rule says why in a comment, on the line itself or on
   the line above it:
 
       .lineLimit(1) // lesson-ok: a label chip's name is one short word
 
-  Comment lines (`//`, `/*` and `*`, which Swift and Kotlin share) are not
-  checked.
+  Comment lines are not checked: `//`, `/*` and `*`, which Swift and Kotlin
+  share, and `#` in an Elixir file, where the comment that keeps a line is
+  `# lesson-ok: <reason>`.
+
+  A rule matches one line (`rule/5`) or a block of lines (`block_rule/5`). A
+  block is found in the whole file with its comment lines blanked, is reported
+  at its first line, and is checked when any of its lines is one the branch
+  adds.
   """
 
   alias Mix.Ios
 
-  @typedoc "A lesson: what it forbids, where, what to do instead, and its source."
+  @typedoc """
+  A lesson: what it forbids, where, what to do instead, and its source. Its
+  `span` says whether the pattern matches one line or a block of lines.
+  """
   @type rule :: %{
           id: String.t(),
           pattern: Regex.t(),
           scopes: [atom()],
           message: String.t(),
-          lesson: String.t()
+          lesson: String.t(),
+          span: :line | :block
         }
 
   @typedoc "A line that breaks a lesson."
@@ -55,15 +65,34 @@ defmodule Mix.Lessons do
   @doc "The scopes a path is in; none for a file the lessons leave alone."
   @callback path_scopes(String.t()) :: [atom()]
 
-  @doc "Builds a rule."
+  @doc """
+  Other folders the lessons reach, each from the repository root with the
+  wildcards under it that `--all` checks, such as
+  `{"test/mix/tasks/android", ["**/*_test.exs"]}`.
+  """
+  @callback extra_sources() :: [{String.t(), [String.t()]}]
+
+  @optional_callbacks extra_sources: 0
+
+  @doc "Builds a rule whose pattern matches one line."
   @spec rule(String.t(), Regex.t(), [atom()], String.t(), String.t()) :: rule()
   def rule(id, pattern, scopes, message, lesson) do
-    %{id: id, pattern: pattern, scopes: scopes, message: message, lesson: lesson}
+    %{id: id, pattern: pattern, scopes: scopes, message: message, lesson: lesson, span: :line}
   end
 
   @doc """
-  The lines of one file that break one of `platform`'s lessons. `lines` is
-  `:all` or the line numbers to check, counted from 1.
+  Builds a rule whose pattern matches a block of lines, such as a loop and the
+  assertion inside it. Give the pattern the `m` modifier and start it at the
+  start of a line.
+  """
+  @spec block_rule(String.t(), Regex.t(), [atom()], String.t(), String.t()) :: rule()
+  def block_rule(id, pattern, scopes, message, lesson) do
+    %{id: id, pattern: pattern, scopes: scopes, message: message, lesson: lesson, span: :block}
+  end
+
+  @doc """
+  The lines of one file that break one of `platform`'s lessons, in line order.
+  `lines` is `:all` or the line numbers to check, counted from 1.
   """
   @spec check_file(module(), String.t(), String.t(), :all | [pos_integer()]) :: [finding()]
   def check_file(platform, path, source, lines) do
@@ -72,40 +101,90 @@ defmodule Mix.Lessons do
         []
 
       scopes ->
-        rules = Enum.filter(platform.rules(), &applies?(&1, scopes))
-        source |> numbered(lines) |> Enum.flat_map(&check_line(path, &1, rules))
+        texts = String.split(source, "\n")
+        file = %{path: path, texts: texts, lines: lines, language: language(path)}
+        platform.rules() |> Enum.filter(&applies?(&1, scopes)) |> check_rules(file)
     end
   end
 
-  defp numbered(source, lines) do
-    all = source |> String.split("\n") |> Enum.with_index(1)
-    numbered = Enum.zip([nil | Enum.map(all, &elem(&1, 0))], all)
-    wanted(numbered, lines)
+  defp check_rules(rules, file) do
+    {line_rules, block_rules} = Enum.split_with(rules, &(&1.span == :line))
+    found = check_lines(file, line_rules) ++ check_blocks(file, block_rules)
+    Enum.sort_by(found, & &1.line)
   end
 
-  defp wanted(numbered, :all), do: numbered
-  defp wanted(numbered, lines), do: Enum.filter(numbered, fn {_, {_, n}} -> n in lines end)
+  defp check_lines(file, rules) do
+    [nil | file.texts]
+    |> Enum.zip(Enum.with_index(file.texts, 1))
+    |> Enum.filter(fn {_previous, {_text, n}} -> wanted?(n..n, file.lines) end)
+    |> Enum.flat_map(&check_line(file, &1, rules))
+  end
 
-  defp check_line(path, {previous, {text, n}}, rules) do
-    if comment?(text) or allowed?(text) or allowed_above?(previous) do
+  defp wanted?(_range, :all), do: true
+  defp wanted?(range, lines), do: Enum.any?(range, &(&1 in lines))
+
+  defp check_line(file, {previous, {text, n}}, rules) do
+    language = file.language
+
+    if comment?(language, text) or allowed?(language, text) or allowed_above?(language, previous) do
       []
     else
       for rule <- rules, Regex.match?(rule.pattern, text) do
-        %{path: path, line: n, text: String.trim(text), rule: rule}
+        %{path: file.path, line: n, text: String.trim(text), rule: rule}
       end
     end
   end
 
-  defp applies?(rule, scopes), do: Enum.any?(rule.scopes, &(&1 in scopes))
+  defp check_blocks(_file, []), do: []
 
-  defp comment?(text) do
-    trimmed = String.trim_leading(text)
-    String.starts_with?(trimmed, ["//", "/*", "*"])
+  defp check_blocks(file, rules) do
+    code = Enum.map_join(file.texts, "\n", &blank_comment(file.language, &1))
+
+    for rule <- rules, first <- checked_blocks(file, rule, code) do
+      text = file.texts |> Enum.at(first - 1) |> String.trim()
+      %{path: file.path, line: first, text: text, rule: rule}
+    end
   end
 
-  defp allowed?(text), do: text =~ ~r{//\s*lesson-ok:\s*\S}
-  defp allowed_above?(nil), do: false
-  defp allowed_above?(text), do: text =~ ~r{^\s*//\s*lesson-ok:\s*\S}
+  # The first line of each block the rule's pattern matches, when one of the
+  # block's lines is to be checked and no comment keeps it.
+  defp checked_blocks(file, rule, code) do
+    for [{start, length}] <- Regex.scan(rule.pattern, code, return: :index, capture: :first),
+        first = line_at(code, start),
+        wanted?(first..line_at(code, start + length), file.lines),
+        not block_allowed?(file, first),
+        do: first
+  end
+
+  defp blank_comment(language, text), do: if(comment?(language, text), do: "", else: text)
+
+  defp line_at(code, offset),
+    do: code |> binary_part(0, offset) |> String.split("\n") |> length()
+
+  defp block_allowed?(file, first) do
+    [above, head] = Enum.slice([nil | file.texts], first - 1, 2)
+    allowed?(file.language, head) or allowed_above?(file.language, above)
+  end
+
+  defp applies?(rule, scopes), do: Enum.any?(rule.scopes, &(&1 in scopes))
+
+  defp language(path),
+    do: if(String.ends_with?(path, [".ex", ".exs"]), do: :elixir, else: :c_style)
+
+  defp comment?(:elixir, text), do: text |> String.trim_leading() |> String.starts_with?("#")
+
+  defp comment?(:c_style, text),
+    do: text |> String.trim_leading() |> String.starts_with?(["//", "/*", "*"])
+
+  defp allowed?(:elixir, text), do: text =~ ~r/#\s*lesson-ok:\s*\S/
+  defp allowed?(:c_style, text), do: text =~ ~r{//\s*lesson-ok:\s*\S}
+
+  defp allowed_above?(_language, nil), do: false
+  defp allowed_above?(:elixir, text), do: text =~ ~r/^\s*#\s*lesson-ok:\s*\S/
+  defp allowed_above?(:c_style, text), do: text =~ ~r{^\s*//\s*lesson-ok:\s*\S}
+
+  defp mark(:elixir), do: "#"
+  defp mark(:c_style), do: "//"
 
   @doc """
   The added line numbers of each file in a `git diff -U0` output, by path.
@@ -166,27 +245,42 @@ defmodule Mix.Lessons do
     end
   end
 
+  # The platform's folder, then the other folders it names, each with its wildcards.
+  defp sources(platform) do
+    extra =
+      if Code.ensure_loaded?(platform) and function_exported?(platform, :extra_sources, 0),
+        do: platform.extra_sources(),
+        else: []
+
+    [{platform.dir(), platform.source_globs()} | extra]
+  end
+
   defp source_files(platform, opts) do
     root = Ios.root(opts)
 
-    platform.source_globs()
-    |> Enum.flat_map(&(root |> Path.join(platform.dir()) |> Path.join(&1) |> Path.wildcard()))
+    platform
+    |> sources()
+    |> Enum.flat_map(&wildcards(root, &1))
     |> Enum.map(&Path.relative_to(&1, root))
     |> Enum.reject(&String.contains?(&1, platform.ignored()))
     |> Enum.uniq()
   end
 
-  defp changed_files(platform, opts) do
-    base = opts[:base] || "main"
-    dir = platform.dir()
-    diff_args = ["diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", base, "--", dir]
+  defp wildcards(root, {dir, globs}),
+    do: Enum.flat_map(globs, &([root, dir, &1] |> Path.join() |> Path.wildcard()))
 
-    with {:ok, diff} <- git(diff_args, opts),
-         {:ok, untracked} <- git(["ls-files", "--others", "--exclude-standard", "--", dir], opts) do
-      new = untracked |> String.split("\n", trim: true) |> Map.new(&{&1, :all})
-      {:ok, diff |> added_lines() |> Map.merge(new)}
+  defp changed_files(platform, opts) do
+    dirs = platform |> sources() |> Enum.map(&elem(&1, 0))
+    diff = ["diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", opts[:base] || "main"]
+    untracked = ["ls-files", "--others", "--exclude-standard"]
+
+    with {:ok, diff} <- git(diff ++ ["--" | dirs], opts),
+         {:ok, untracked} <- git(untracked ++ ["--" | dirs], opts) do
+      {:ok, diff |> added_lines() |> Map.merge(all_lines(untracked))}
     end
   end
+
+  defp all_lines(paths), do: paths |> String.split("\n", trim: true) |> Map.new(&{&1, :all})
 
   defp git(args, opts) do
     find = Keyword.get(opts, :find_executable, &Ios.find_executable/1)
@@ -225,8 +319,17 @@ defmodule Mix.Lessons do
 
     Mix.raise(
       "#{length(findings)} line(s) break an #{platform.name()} lesson#{scope_note(opts)}. " <>
-        "Fix each one, or say why it must stay with a `// lesson-ok: <reason>` comment"
+        "Fix each one, or say why it must stay with a #{marks(findings)} comment"
     )
+  end
+
+  # The comment that keeps a line, in each language the findings are in.
+  defp marks(findings) do
+    findings
+    |> Enum.map(&mark(language(&1.path)))
+    |> Enum.uniq()
+    |> Enum.sort(:desc)
+    |> Enum.map_join(" or ", &"`#{&1} lesson-ok: <reason>`")
   end
 
   defp scope_note(opts),

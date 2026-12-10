@@ -376,7 +376,8 @@ Don't commit `.stride.md` in this mode.
 at the first failure, so a failing check leaves the task uncommitted:
 
 1. `MIX_ENV=test mix android.lessons`, which checks the Kotlin and Gradle lines
-   the branch adds against the lessons in the `stride-android` skills
+   the branch adds, and the lines it adds to the Elixir tests of the mobile
+   generators, against the lessons in the `stride-android` skills
    (`lib/mix/android/lessons.ex`). It takes seconds and runs before Gradle, so a
    known mistake fails the hook before the slow step starts. It runs whether or
    not the Gradle project exists.
