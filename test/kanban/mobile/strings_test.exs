@@ -420,6 +420,26 @@ defmodule Kanban.Mobile.StringsTest do
       end
     end
 
+    for {name, text} <- [
+          {"a zero-width space", "​"},
+          {"a braille blank", "⠀"},
+          {"a Hangul filler", "ㅤ"},
+          {"a Hangul choseong filler", "ᅟ"},
+          {"a Hangul jungseong filler", "ᅠ"},
+          {"a halfwidth Hangul filler", "ﾠ"}
+        ] do
+      @text text
+
+      @tag :tmp_dir
+      test "a msgstr of only #{name} fails as an empty translation", %{tmp_dir: dir} do
+        dir = domain!(dir, entry("hello", "Hello"), entry("hello", "Hello", @text))
+
+        assert_raise ArgumentError, ~r/^mobile\.strings: de hello has an empty translation/, fn ->
+          Strings.parse!(dir, "de")
+        end
+      end
+    end
+
     @tag :tmp_dir
     test "every malformed domain fails naming the locale and the key", %{tmp_dir: dir} do
       hello = entry("hello", "Hello", "Hallo")

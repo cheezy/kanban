@@ -51,6 +51,7 @@ defmodule Mix.Tasks.Mobile.StringsTest do
     accessors = Path.join([dir, "design", "L10n.swift"])
     info_plist = Path.join([dir, "plist", "InfoPlist.xcstrings"])
     android = Path.join([dir, "android", "res"])
+    locale_config = Path.join([dir, "android", "app", "xml", "locales_config.xml"])
 
     opts = [
       source: source,
@@ -58,7 +59,8 @@ defmodule Mix.Tasks.Mobile.StringsTest do
       catalog: catalog,
       accessors: accessors,
       info_plist: info_plist,
-      android: android
+      android: android,
+      android_locale_config: locale_config
     ]
 
     copy_domain!(source)
@@ -79,6 +81,9 @@ defmodule Mix.Tasks.Mobile.StringsTest do
     assert android |> File.ls!() |> Enum.sort() ==
              ~w(values values-b+zh+Hans values-de values-es values-fr values-ja values-pt)
 
+    assert printed =~ "Wrote #{locale_config}"
+    assert File.read!(locale_config) == AndroidStrings.render_locale_config(Strings.locales())
+
     assert printed =~ "Wrote #{catalog}"
     assert File.read!(catalog) == source |> Strings.build!() |> StringCatalog.render()
     assert printed =~ "Wrote #{accessors}"
@@ -86,11 +91,10 @@ defmodule Mix.Tasks.Mobile.StringsTest do
     assert printed =~ "Wrote #{info_plist}"
     assert File.read!(info_plist) == source |> Strings.build!() |> InfoPlistCatalog.render()
 
-    for locale <- Strings.locales() do
-      path = Path.join(output, locale <> ".json")
-      assert printed =~ "Wrote #{path}"
-      assert File.read!(path) == rendered[locale]
-    end
+    json_paths = Map.new(Strings.locales(), &{&1, Path.join(output, &1 <> ".json")})
+
+    assert Enum.reject(json_paths, fn {_locale, path} -> printed =~ "Wrote #{path}" end) == []
+    assert Map.new(json_paths, fn {locale, path} -> {locale, File.read!(path)} end) == rendered
 
     first = [
       File.read!(catalog),
@@ -117,10 +121,10 @@ defmodule Mix.Tasks.Mobile.StringsTest do
 
     rendered = dir |> Path.join(Strings.source_path()) |> Strings.render!()
 
-    for locale <- Strings.locales() do
-      written = dir |> Path.join(Strings.output_path(locale)) |> File.read!()
-      assert written == rendered[locale]
-    end
+    written_json =
+      Map.new(Strings.locales(), &{&1, dir |> Path.join(Strings.output_path(&1)) |> File.read!()})
+
+    assert written_json == rendered
 
     assert dir |> Path.join(StringCatalog.output_path()) |> File.read!() ==
              dir
@@ -150,6 +154,9 @@ defmodule Mix.Tasks.Mobile.StringsTest do
       )
 
     assert written == android
+
+    assert dir |> Path.join(AndroidStrings.locale_config_path()) |> File.read!() ==
+             AndroidStrings.render_locale_config(Strings.locales())
   end
 
   test "a broken domain writes nothing", %{tmp_dir: dir} do
@@ -159,6 +166,7 @@ defmodule Mix.Tasks.Mobile.StringsTest do
     accessors = Path.join(dir, "L10n.swift")
     info_plist = Path.join(dir, "InfoPlist.xcstrings")
     android = Path.join(dir, "res")
+    locale_config = Path.join(dir, "locales_config.xml")
     copy_domain!(source)
     [source, "zh", "LC_MESSAGES", "mobile.po"] |> Path.join() |> File.rm!()
 
@@ -169,11 +177,13 @@ defmodule Mix.Tasks.Mobile.StringsTest do
         catalog: catalog,
         accessors: accessors,
         info_plist: info_plist,
-        android: android
+        android: android,
+        android_locale_config: locale_config
       )
     end
 
     refute File.exists?(android)
+    refute File.exists?(locale_config)
 
     refute File.exists?(output)
     refute File.exists?(catalog)

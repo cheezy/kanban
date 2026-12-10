@@ -34,7 +34,8 @@ defmodule Kanban.Mobile.Strings do
   `parse!/2` raises `ArgumentError`, naming the locale and the key, when a
   file is missing, a key is missing, unknown, duplicated or malformed, a
   message's `msgid` (or its being a plural) differs from `mobile.pot`'s, a
-  message is fuzzy or obsolete, a translation is empty, a plural does not
+  message is fuzzy or obsolete, a translation is empty or holds only
+  characters that show nothing (a zero-width space), a plural does not
   count by `%{count}` or has the wrong number of forms, the `Plural-Forms`
   rule is not one of the three these locales use, a translation loses or
   invents a placeholder, or a translation holds a brace that is not part of a
@@ -63,6 +64,11 @@ defmodule Kanban.Mobile.Strings do
 
   @key_re ~r/^[a-z][a-z0-9_]*$/
   @placeholder_re ~r/%\{([a-z_][a-z0-9_]*)\}/
+
+  # Whitespace, format characters (a zero-width space, a soft hyphen) and the
+  # blank letters, the braille blank and the four Hangul fillers: a
+  # translation of these alone shows nothing.
+  @nothing_visible_re ~r/\A[\s\p{Z}\p{Cf}\x{115F}\x{1160}\x{2800}\x{3164}\x{FFA0}]*\z/u
 
   # The plural index each Plural-Forms rule gives n = 0, 1 and 2, and the CLDR
   # categories those indexes stand for.
@@ -283,7 +289,7 @@ defmodule Kanban.Mobile.Strings do
 
   defp check_text!(text, locale, key) do
     cond do
-      String.trim(text) == "" ->
+      Regex.match?(@nothing_visible_re, text) ->
         invalid!(locale, key, "has an empty translation")
 
       @placeholder_re |> Regex.replace(text, "") |> String.contains?(["{", "}"]) ->

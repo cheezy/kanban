@@ -69,11 +69,13 @@ doc_guards=(
   test/kanban/blog_docs_test.exs
   test/kanban/docs_index_test.exs
   test/kanban/forecasts/forecasting_docs_test.exs
+  test/kanban/legal_holds/export_readme_test.exs
   test/kanban/mcp_docs_test.exs
   test/kanban/programs_docs_test.exs
   test/kanban/readme_plan_claims_test.exs
   test/kanban/release_test.exs
   test/kanban/repo_log_redaction_test.exs
+  test/kanban/retention_and_legal_hold_docs_test.exs
   test/kanban/tasks/path_safety_test.exs
   test/kanban/telemetry/audit_stream_events_test.exs
   test/kanban/telemetry_docs_test.exs

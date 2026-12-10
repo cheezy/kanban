@@ -1114,7 +1114,7 @@ The view models depend on protocols, so previews and tests run against the share
 | Push | FCM; one notification channel per event type, created at first launch; the `POST_NOTIFICATIONS` permission asked on Android 13 and later from §6.2 |
 | Widget | Glance, small and medium; updated from the cache and on push |
 | Keyboard | `onKeyEvent` handlers for J, K, F, A and R on tablets and with a hardware keyboard |
-| Strings | `strings.xml` for each locale, generated from gettext |
+| Strings | `strings.xml` for each locale, generated from gettext without the strings only iOS shows; the per-app language list (`locales_config.xml`), generated with them, for Android 13 and later |
 | Colours and type | a Compose colour scheme and typography generated from the tokens; no dynamic colour |
 | Accessibility | TalkBack content descriptions, font scaling to 200%, 48 dp targets, Accessibility Test Framework checks in UI tests |
 
@@ -1152,7 +1152,7 @@ kanban/
 | Source | Generator | Copies | Check |
 |---|---|---|---|
 | `assets/css/app.css` (the `.stride-screen` tokens) | `mix mobile.tokens` | `mobile/shared/tokens.json`, iOS colour assets, the Compose colour and type file | an ExUnit test regenerates in memory and compares |
-| `priv/gettext/*/LC_MESSAGES/mobile.po` (a new `mobile` domain) | `mix mobile.strings` | the Xcode string catalog, Android `strings.xml` for each locale | a test fails when a string is missing in any locale, or a copy is stale |
+| `priv/gettext/*/LC_MESSAGES/mobile.po` (a new `mobile` domain) | `mix mobile.strings` | the Xcode string catalog, Android `strings.xml` for each locale and the per-app language list | a test fails when a string is missing in any locale, or a copy is stale |
 | `priv/openapi/stride-api.json` | `mix mobile.api` | `mobile/shared/openapi.json`, `mobile/ios/StrideKit/Sources/StrideKit/openapi.json`, derived for the Swift generator, and `mobile/android/core/network/openapi.json`, derived for the Kotlin generator | `test/kanban/mobile/api_contract_test.exs`, `test/kanban/mobile/swift_contract_test.exs` and `test/kanban/mobile/kotlin_contract_test.exs` fail when a copy is stale; the fixture test (§7.11); both app CI jobs run when the contract changes |
 
 `mix mobile.api` checks the contract, copies it (W2779) and derives the documents the Swift generator (W2783) and the Kotlin generator (W2826) read. It does not run the client generators: the Swift OpenAPI Generator and openapi-generator (through core:network's `stride.android.openapi` convention plugin) run in each app's own build, added in Phase 1b and 1c, so no client generator enters the Elixir build.

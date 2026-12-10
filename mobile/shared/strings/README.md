@@ -34,8 +34,14 @@ Never edit these files by hand. To add or change a string:
    `mobile/android/core/designsystem/src/main/res/values*/` through
    `Kanban.Mobile.AndroidStrings`: each `{name}` becomes a positional `%1$s`
    (`%1$d` for a count), plurals become `<plurals>`, and zh is
-   `values-b+zh+Hans`. Commit them too;
-   `test/kanban/mobile/android_strings_test.exs` fails while one is stale.
+   `values-b+zh+Hans`. They leave out the strings only the iOS app shows,
+   which `Kanban.Mobile.AndroidStrings.ios_only/0` lists: the ones that name
+   Face ID, Touch ID, the passcode, iOS or the App Store. It writes the
+   Android app's per-app language list too,
+   `mobile/android/app/src/main/res/xml/locales_config.xml`: the seven
+   locales, which Android 13 and later offer in the app's language setting.
+   Commit them too; `test/kanban/mobile/android_strings_test.exs` fails while
+   one is stale.
 
 `test/kanban/mobile/strings_test.exs` fails while a copy is stale, and when a
 string is missing, empty, fuzzy or loses a placeholder in any locale. The

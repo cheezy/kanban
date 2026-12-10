@@ -8,7 +8,9 @@ defmodule Mix.Tasks.Mobile.Strings do
   its typed accessors, `mobile/ios/Stride/DesignSystem/L10n.swift` (W2788), and
   its Info.plist strings, `mobile/ios/Stride/Resources/InfoPlist.xcstrings`
   (W2798), and the Android app's string resources,
-  `mobile/android/core/designsystem/src/main/res/values*/strings.xml` (W2828).
+  `mobile/android/core/designsystem/src/main/res/values*/strings.xml` (W2828),
+  and its per-app language list,
+  `mobile/android/app/src/main/res/xml/locales_config.xml` (W2831).
   The native apps read these files so their text is translated in the same pass as the
   web's.
 
@@ -16,7 +18,7 @@ defmodule Mix.Tasks.Mobile.Strings do
   `Kanban.Mobile.StringCatalog` describes the catalog,
   `Kanban.Mobile.StringAccessors` the accessors and
   `Kanban.Mobile.InfoPlistCatalog` the Info.plist strings and
-  `Kanban.Mobile.AndroidStrings` the Android resources.
+  `Kanban.Mobile.AndroidStrings` the Android resources and the language list.
 
   ## Usage
 
@@ -53,8 +55,8 @@ defmodule Mix.Tasks.Mobile.Strings do
 
   @doc """
   Renders every locale's strings and writes one file per locale, the iOS
-  string catalog, its accessors, the Info.plist strings and the Android
-  resources, returning `:ok`.
+  string catalog, its accessors, the Info.plist strings, the Android resources
+  and the Android language list, returning `:ok`.
 
   Options, which tests use to stay out of the repository:
 
@@ -68,6 +70,8 @@ defmodule Mix.Tasks.Mobile.Strings do
       `mobile/ios/Stride/Resources/InfoPlist.xcstrings`
     * `:android` - the folder of Android resource directories to write,
       default `mobile/android/core/designsystem/src/main/res`
+    * `:android_locale_config` - the Android language list to write, default
+      `mobile/android/app/src/main/res/xml/locales_config.xml`
   """
   @spec generate(keyword()) :: :ok
   def generate(opts) do
@@ -84,7 +88,18 @@ defmodule Mix.Tasks.Mobile.Strings do
     |> Keyword.get(:info_plist, InfoPlistCatalog.output_path())
     |> write!(rendered.info_plist)
 
-    opts |> Keyword.get(:android, AndroidStrings.output_dir()) |> write_android!(rendered.android)
+    write_android!(opts, rendered)
+  end
+
+  # The Android resources, then the language list of the locales they are in.
+  defp write_android!(opts, rendered) do
+    opts
+    |> Keyword.get(:android, AndroidStrings.output_dir())
+    |> write_android_resources!(rendered.android)
+
+    opts
+    |> Keyword.get(:android_locale_config, AndroidStrings.locale_config_path())
+    |> write!(rendered.android_locale_config)
   end
 
   defp render_all(source) do
@@ -95,11 +110,12 @@ defmodule Mix.Tasks.Mobile.Strings do
       catalog: StringCatalog.render(strings),
       accessors: StringAccessors.render(strings),
       info_plist: InfoPlistCatalog.render(strings),
-      android: AndroidStrings.render(strings)
+      android: AndroidStrings.render(strings),
+      android_locale_config: AndroidStrings.render_locale_config(Strings.locales())
     }
   end
 
-  defp write_android!(output, rendered) do
+  defp write_android_resources!(output, rendered) do
     for {locale, xml} <- Enum.sort(rendered) do
       output
       |> Path.join(AndroidStrings.values_dir(locale))

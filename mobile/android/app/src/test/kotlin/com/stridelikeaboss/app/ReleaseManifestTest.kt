@@ -16,7 +16,8 @@ import org.w3c.dom.Element
  * on its one path, and register no custom URL scheme: a library that adds one
  * (AppAuth's redirect receiver does) fails here until it is removed. It must
  * also keep `allowBackup` false and name both backup rule files, which keep
- * the token store out of a backup and a device transfer.
+ * the token store out of a backup and a device transfer, and name the per-app
+ * language list, whose locales LocaleConfigTest checks.
  */
 class ReleaseManifestTest {
     private val text: String by lazy {
@@ -71,6 +72,13 @@ class ReleaseManifestTest {
         assertEquals("false", android(application, "allowBackup"))
         assertEquals("@xml/data_extraction_rules", android(application, "dataExtractionRules"))
         assertEquals("@xml/backup_rules", android(application, "fullBackupContent"))
+    }
+
+    @Test
+    fun `the release merged manifest names the per-app language list`() {
+        val application = children(manifest, "application").single()
+
+        assertEquals("@xml/locales_config", android(application, "localeConfig"))
     }
 
     private fun filters(): List<Element> = children(manifest, "application")

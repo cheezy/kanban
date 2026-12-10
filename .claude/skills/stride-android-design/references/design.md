@@ -16,12 +16,28 @@ for the other six (`values-b+zh+Hans` for Chinese). It renders from
   `<plurals>`; `&`, `<`, `>`, `\\`, `"`, `'`, newlines and a leading `@` or `?`
   are escaped; a `%` with no placeholder is `formatted="false"`.
 - `render/1` raises, naming the locale and key, on a key missing in a locale,
-  an extra key, an argument English lacks, or whitespace aapt would collapse.
+  an extra key, an argument English lacks, whitespace aapt would collapse, or
+  a carriage return or another control character (W2831).
 - `test/kanban/mobile/android_strings_test.exs` regenerates in memory and fails
   while a committed file is stale.
 - A string that names a store has an Android twin ending `_play`
   (`update_required_action_play`, "Open Google Play"); the plain one names the
   App Store and is iOS's.
+- The strings only iOS shows are left out (W2831): `ios_only/0` lists them, the
+  nine that name Face ID, Touch ID, the passcode, iOS or the App Store. The
+  shared JSON and the iOS catalog keep them. A test in
+  `android_strings_test.exs` fails when an English Android string names one of
+  those, so a new iOS-only string is added to the list rather than shipped.
+- The same run writes `app/src/main/res/xml/locales_config.xml`, the per-app
+  language list (W2831), from `Kanban.Mobile.Strings.locales/0` through
+  `language_tag/1`, the tag the resource folder is named from. Android 13 and
+  later read it through the manifest's `android:localeConfig`; earlier versions
+  ignore the attribute.
+- `LocalizationTest` in core:designsystem reads `mobile/shared/strings/`, a
+  declared input of the test task (`stride.stringsDir`), and holds what
+  Android's resources return in each locale to it: every key, each argument in
+  its English position, each plural form at 0, 1, 5 and a million, apostrophes
+  and bold spans as written (W2831).
 
 ## The token generator (W2830)
 

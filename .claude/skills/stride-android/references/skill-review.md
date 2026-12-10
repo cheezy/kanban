@@ -226,3 +226,21 @@ otherwise:
   says so in its name, and a task's "rerun it whenever" line names every
   source the generated file's header names; left low after round 6, the task
   reviewer rated the first important.
+
+W2831 (the strings in seven locales and the per-app language list), fixed in
+the task:
+
+- When a task gives a generator a second source that decides what a file
+  holds (`@ios_only` in `android_strings.ex`), the header of the file it
+  already wrote names that source too, and a test asserts each name; check
+  every generated header of the branch against W2830's header rule before
+  round 1, not only the new file's (found in round 2).
+- A test helper that checks format specifiers passes a bare percent in a text
+  English gives no arguments (the generator writes that string
+  `formatted="false"`) and fails only a numbered `%N$` there.
+- A test's doc comment names what the files are generated from (the mobile
+  gettext domain), not the sibling output they are compared with.
+- A `for` with an `assert` in a test the branch changes is replaced even when
+  an earlier task wrote the loop (W2966's and W2830's rule).
+- A task that adds a generated file adds it to the Generated files line of
+  `stride-android/SKILL.md` and to the reviewer agent's list.

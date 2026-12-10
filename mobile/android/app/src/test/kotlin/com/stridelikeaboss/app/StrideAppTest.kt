@@ -52,7 +52,8 @@ class StrideAppTest {
         compose.onNodeWithText(context.getString(R.string.app_name)).assertDoesNotExist()
         compose.onNode(isHeading()).assertTextEquals(context.getString(DesignR.string.update_required_title))
         compose.onNodeWithText(context.getString(DesignR.string.update_required_message)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(DesignR.string.update_required_action)).assertDoesNotExist()
+        // The App Store button is iOS's, and Android's resources leave its string out.
+        compose.onNodeWithText(APP_STORE, substring = true).assertDoesNotExist()
         compose.onNodeWithText(context.getString(DesignR.string.update_required_action_play))
             .assertHasClickAction()
             .performClick()
@@ -62,5 +63,6 @@ class StrideAppTest {
 
     private companion object {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
+        const val APP_STORE = "App Store"
     }
 }

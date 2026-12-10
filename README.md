@@ -196,7 +196,8 @@ side the apps call is described in [the person API](docs/api/me.md).
   `MIX_ENV=test mix mobile.tokens` and `MIX_ENV=test mix mobile.strings`
   write the design tokens and strings, the first also the iOS app's colour
   assets and the Android app's Compose theme, the second also the iOS app's
-  string catalog and the Android app's `strings.xml` files.
+  string catalog and the Android app's `strings.xml` files and per-app
+  language list.
 - **The Android workflow** builds, lints and tests the app, and runs its
   instrumented tests on an emulator, now that
   `mobile/android/settings.gradle.kts` exists. A checkout without that file

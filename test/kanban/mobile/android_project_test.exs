@@ -362,10 +362,14 @@ defmodule Kanban.Mobile.AndroidProjectTest do
   defp with_text(path), do: {path, read(path)}
 
   # Every Kotlin source under mobile/android, relative to it, without build output.
+  # Only a module's src folder is walked (app/src, core/auth/src): the build
+  # folders hold thousands of folders, and walking them timed out in a full
+  # suite run (W2831).
   defp kotlin_sources do
     base = Path.join(@root, @android)
 
-    for path <- base |> Path.join("**/*.kt") |> Path.wildcard(),
+    for pattern <- ["*/src/**/*.kt", "*/*/src/**/*.kt"],
+        path <- base |> Path.join(pattern) |> Path.wildcard(),
         relative = Path.relative_to(path, base),
         not String.contains?("/" <> relative, "/build/"),
         do: relative

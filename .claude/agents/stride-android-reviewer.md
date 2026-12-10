@@ -51,7 +51,8 @@ Work in the repository root (the folder holding `.stride.md`). The base is
   break in the lines around an edit.
 - Skip build output (`build/`, `.gradle/`, `.kotlin/`), recorded screenshots
   (`src/test/screenshots/`), font binaries and generated files (the generated
-  `strings.xml`, core:designsystem's `DesignTokens.kt` and the API client);
+  `strings.xml` and `locales_config.xml`, core:designsystem's `DesignTokens.kt`
+  and the API client);
   review a generated file's shape only on a branch that adds or changes its
   generator in `lib/kanban/mobile/`.
 - Read the other files the change adds (a manifest, a resource XML, an ExUnit

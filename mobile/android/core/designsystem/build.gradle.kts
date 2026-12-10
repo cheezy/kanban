@@ -22,9 +22,23 @@ class SharedTokensArgument(
     override fun asArguments(): List<String> = listOf("-Dstride.tokensFile=${file.path}")
 }
 
+// LocalizationTest holds the generated strings.xml files to the shared strings
+// of every locale, so it reads the folder, a relative input as the tokens file
+// is. The strings.xml files are the module's own resources, already an input.
+class SharedStringsArgument(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val dir: File
+) : CommandLineArgumentProvider {
+    override fun asArguments(): List<String> = listOf("-Dstride.stringsDir=${dir.path}")
+}
+
 tasks.withType<Test>().configureEach {
     jvmArgumentProviders.add(
         SharedTokensArgument(layout.projectDirectory.file("../../../shared/tokens/tokens.json").asFile)
+    )
+    jvmArgumentProviders.add(
+        SharedStringsArgument(layout.projectDirectory.dir("../../../shared/strings").asFile)
     )
 }
 
