@@ -16,6 +16,11 @@ defmodule Kanban.Retention.ArchivedTasks do
   §7.2), that Organization's step ends for the night with what it already
   deleted, a warning is logged, and the other Organizations continue; the
   stop is not a failed step, since the hold did what it is for.
+
+  The deletes run in batches, each its own statement, so a step that fails
+  part way has already removed rows. Those rows are still counted: the
+  Organization is named in `failed_steps` and its count covers what the
+  earlier batches removed.
   """
 
   alias Kanban.Archives
@@ -125,29 +130,46 @@ defmodule Kanban.Retention.ArchivedTasks do
     end
   end
 
+  # A failed step keeps what its earlier batches removed, so the count
+  # matches the rows that are gone.
   defp purge_organization_plan({id, groups}, {counts, failures}, batch_size) do
-    case Step.run({:archived_tasks, id}, fn -> purge_organization(id, groups, batch_size) end) do
-      {:ok, removed_and_held} -> {Map.put(counts, id, removed_and_held), failures}
-      :error -> {counts, failures ++ ["archived_tasks:#{id}"]}
+    step = {:archived_tasks, id}
+    {removed, purged} = purge_organization(step, id, groups, batch_size)
+    {held, counted} = held_count(step, groups)
+
+    failures =
+      if :error in [purged, counted], do: failures ++ ["archived_tasks:#{id}"], else: failures
+
+    {Map.put(counts, id, {removed, held}), failures}
+  end
+
+  defp purge_organization(step, id, groups, batch_size) do
+    case Step.run(step, fn -> purge_groups(groups, batch_size) end) do
+      {:ok, removed} ->
+        {removed, :ok}
+
+      {:legal_hold, removed} ->
+        Logger.warning(
+          "retention purge stopped organization_id=#{id}: a legal hold covers a board it was deleting"
+        )
+
+        {removed, :ok}
+
+      {:failed, removed, error} ->
+        Step.log_failure(step, error)
+        {removed, :error}
+
+      :error ->
+        {0, :error}
     end
   end
 
-  defp purge_organization(id, groups, batch_size) do
-    removed =
-      case purge_groups(groups, batch_size) do
-        {:ok, removed} ->
-          removed
-
-        {:legal_hold, removed} ->
-          Logger.warning(
-            "retention purge stopped organization_id=#{id}: a legal hold covers a board it was deleting"
-          )
-
-          removed
-      end
-
-    # Counted after the deletes, so it is what the holds keep tonight.
-    {:ok, {removed, ArchivedTaskCutoffs.held_count(groups)}}
+  # Counted after the deletes, so it is what the holds keep tonight.
+  defp held_count(step, groups) do
+    case Step.run(step, fn -> {:ok, ArchivedTaskCutoffs.held_count(groups)} end) do
+      {:ok, held} -> {held, :ok}
+      :error -> {0, :error}
+    end
   end
 
   # 0 when any Organization board had a period, so total_removed/1 counts it.
@@ -165,21 +187,34 @@ defmodule Kanban.Retention.ArchivedTasks do
              batch_size
            )
          end) do
-      {_ok_or_stopped, removed} -> {removed, []}
+      {:failed, removed, error} ->
+        Step.log_failure(:archived_tasks, error)
+        {removed, ["archived_tasks"]}
+
       # The site setting is a period, so a failure counts 0, not nil.
-      :error -> {0, ["archived_tasks"]}
+      :error ->
+        {0, ["archived_tasks"]}
+
+      {_ok_or_stopped, removed} ->
+        {removed, []}
     end
   end
 
-  # Stops at the first group a hold refuses, keeping what was removed.
+  # Stops at the first group a hold refuses or a batch fails on, keeping what
+  # was removed.
   defp purge_groups(groups, batch_size) do
     Enum.reduce_while(groups, {:ok, 0}, fn {cutoff, board_ids}, {:ok, total} ->
-      case Archives.purge_archived_before(cutoff, batch_size, board_ids) do
-        {count, _batches} -> {:cont, {:ok, total + count}}
-        {:legal_hold, count, _batches} -> {:halt, {:legal_hold, total + count}}
-      end
+      cutoff |> Archives.purge_archived_before(batch_size, board_ids) |> add_group(total)
     end)
   end
+
+  defp add_group({count, _batches}, total), do: {:cont, {:ok, total + count}}
+
+  defp add_group({:legal_hold, count, _batches}, total),
+    do: {:halt, {:legal_hold, total + count}}
+
+  defp add_group({:error, count, _batches, error}, total),
+    do: {:halt, {:failed, total + count, error}}
 
   defp total_removed(counts) do
     case Enum.reject(counts, &is_nil/1) do

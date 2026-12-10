@@ -18,6 +18,7 @@ defmodule Kanban.Retention.PurgeWorkerArchivedTasksTest do
   import Kanban.ColumnsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
+  import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Attachments.BlobDeletion
@@ -31,6 +32,7 @@ defmodule Kanban.Retention.PurgeWorkerArchivedTasksTest do
 
   @day 24 * 60 * 60
   @week 7 * @day
+  @archived_event [:kanban, :retention, :archived_tasks_purged]
 
   setup do
     original = Application.get_env(:kanban, PurgeWorker)
@@ -109,6 +111,20 @@ defmodule Kanban.Retention.PurgeWorkerArchivedTasksTest do
   end
 
   defp exists?(task), do: Repo.get(Task, task.id) != nil
+
+  # Makes the delete of `task` fail, so the batch that reaches it raises.
+  defp fail_delete_of(task) do
+    Repo.query!("""
+    CREATE FUNCTION fail_archived_task_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'archived task delete failed'; END
+    $$
+    """)
+
+    Repo.query!(
+      "CREATE TRIGGER fail_archived_task_delete BEFORE DELETE ON tasks " <>
+        "FOR EACH ROW WHEN (OLD.id = #{task.id}) EXECUTE FUNCTION fail_archived_task_delete()"
+    )
+  end
 
   defp purge_event do
     from(e in AuditEvent, where: e.action == "retention_purge", order_by: e.id)
@@ -316,17 +332,7 @@ defmodule Kanban.Retention.PurgeWorkerArchivedTasksTest do
       %{organization: other} = organization({:days, 30})
       stuck = archived(org_column(failing), 60)
       gone = archived(org_column(other), 60)
-
-      Repo.query!("""
-      CREATE FUNCTION fail_archived_task_delete() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN RAISE EXCEPTION 'archived task delete failed'; END
-      $$
-      """)
-
-      Repo.query!(
-        "CREATE TRIGGER fail_archived_task_delete BEFORE DELETE ON tasks " <>
-          "FOR EACH ROW WHEN (OLD.id = #{stuck.id}) EXECUTE FUNCTION fail_archived_task_delete()"
-      )
+      fail_delete_of(stuck)
 
       log = capture_log(fn -> assert :ok = run() end)
 
@@ -335,6 +341,59 @@ defmodule Kanban.Retention.PurgeWorkerArchivedTasksTest do
       refute exists?(gone)
       assert purge_event().metadata["failed_steps"] == ["archived_tasks:#{failing.id}"]
       assert purge_event().metadata["archived_task_count"] == 1
+    end
+
+    test "reports rows removed before a failing batch" do
+      Application.put_env(:kanban, PurgeWorker, batch_size: 2)
+      %{organization: org} = organization({:days, 30})
+      column = org_column(org)
+      # The first batch of two deletes `first` and `second`; the next fails.
+      [first, second, stuck] = for _ <- 1..3, do: archived(column, 60)
+      fail_delete_of(stuck)
+      attach_telemetry(@archived_event)
+
+      log = capture_log(fn -> assert :ok = run() end)
+
+      assert log =~
+               "retention purge failed step={:archived_tasks, #{org.id}} reason=raise_exception"
+
+      refute log =~ "archived task delete failed"
+      refute exists?(first)
+      refute exists?(second)
+      assert exists?(stuck)
+
+      metadata = purge_event().metadata
+      assert metadata["failed_steps"] == ["archived_tasks:#{org.id}"]
+      assert metadata["archived_task_count"] == 2
+
+      assert metadata["archived_task_counts"] == [
+               %{"organization_id" => org.id, "archived_count" => 2, "held_count" => 0}
+             ]
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 2, held: 0},
+                      _metadata}
+    end
+
+    test "reports 0 when the first batch fails" do
+      Application.put_env(:kanban, PurgeWorker, batch_size: 2)
+      %{organization: org} = organization({:days, 30})
+      column = org_column(org)
+      [stuck, second, third] = for _ <- 1..3, do: archived(column, 60)
+      fail_delete_of(stuck)
+      attach_telemetry(@archived_event)
+
+      log = capture_log(fn -> assert :ok = run() end)
+
+      assert log =~ "retention purge failed step={:archived_tasks, #{org.id}}"
+      assert Enum.all?([stuck, second, third], &exists?/1)
+
+      metadata = purge_event().metadata
+      assert metadata["failed_steps"] == ["archived_tasks:#{org.id}"]
+      assert metadata["archived_task_count"] == 0
+      assert metadata["archived_task_counts"] == []
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 0, held: 0},
+                      _metadata}
     end
 
     test "files are queued for deletion for deleted tasks only" do

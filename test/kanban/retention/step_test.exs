@@ -18,6 +18,26 @@ defmodule Kanban.Retention.StepTest do
       assert log =~ "retention purge failed step={:step, 7} reason=raise_exception"
     end
 
+    test "a custom SQLSTATE, which Postgrex names only in pg_code, is logged from pg_code" do
+      error = %Postgrex.Error{postgres: %{code: nil, pg_code: "KLH01", message: "held matter"}}
+
+      log = capture_log(fn -> assert Step.run({:step, 7}, fn -> raise error end) == :error end)
+
+      assert log =~ "retention purge failed step={:step, 7} reason=KLH01\n"
+      refute log =~ "held matter"
+    end
+
+    test "a database error with no SQLSTATE at all is logged by its exception type" do
+      for postgres <- [nil, %{code: nil, pg_code: nil}] do
+        error = %Postgrex.Error{message: "detail", postgres: postgres}
+
+        log = capture_log(fn -> assert Step.run(:site, fn -> raise error end) == :error end)
+
+        assert log =~ "step=:site reason=Postgrex.Error\n"
+        refute log =~ "detail"
+      end
+    end
+
     test "a lost connection ends the step with :error and logs the exception type" do
       log =
         capture_log(fn ->
@@ -30,6 +50,27 @@ defmodule Kanban.Retention.StepTest do
 
     test "any other exception is not caught" do
       assert_raise ArgumentError, fn -> Step.run(:site, fn -> raise ArgumentError end) end
+    end
+  end
+
+  describe "log_failure/2" do
+    test "logs a returned exception as run/2 logs a rescued one" do
+      standard = %Postgrex.Error{postgres: %{code: :raise_exception, pg_code: "P0001"}}
+      custom = %Postgrex.Error{postgres: %{code: nil, pg_code: "KLH01", message: "held matter"}}
+      lost = %DBConnection.ConnectionError{message: "gone"}
+
+      log =
+        capture_log(fn ->
+          assert Step.log_failure({:step, 1}, standard) == :ok
+          assert Step.log_failure({:step, 2}, custom) == :ok
+          assert Step.log_failure({:step, 3}, lost) == :ok
+        end)
+
+      assert log =~ "retention purge failed step={:step, 1} reason=raise_exception\n"
+      assert log =~ "retention purge failed step={:step, 2} reason=KLH01\n"
+      assert log =~ "retention purge failed step={:step, 3} reason=DBConnection.ConnectionError\n"
+      refute log =~ "held matter"
+      refute log =~ "gone"
     end
   end
 

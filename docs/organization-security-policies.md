@@ -272,6 +272,11 @@ config :kanban, Kanban.Retention.PurgeWorker,
   retention change `archived_task_retention_change:<id>`, one Organization's
   archived tasks `archived_tasks:<id>`, and the deletion of earlier versions
   `legal_hold_revisions`.
+  An archived-task step that fails after some batches still counts the rows
+  those batches removed, in `archived_task_count` and `archived_task_counts`.
+  The log line names the step and the error's SQLSTATE (its condition name,
+  such as `raise_exception`, or the five-character code for a custom one), or
+  the exception type when there is none, never the error message.
   The job is not retried, because the next day's run repeats it.
 - Retention is never held back for an audit stream destination. For an
   Organization with destinations, the purge first takes each destination's

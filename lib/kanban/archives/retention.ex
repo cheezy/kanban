@@ -24,6 +24,11 @@ defmodule Kanban.Archives.Retention do
   `{:legal_hold, tasks_removed, batches_run}`, keeping what earlier batches
   removed, so the caller can end that Organization's step for the night.
 
+  Each batch is its own statement, so a batch that fails leaves the earlier
+  ones deleted. The purge then stops and returns
+  `{:error, tasks_removed, batches_run, exception}`, so the caller can still
+  report the rows that are gone.
+
   Rows are removed `batch_size` at a time with one `DELETE` per batch, so a
   large backlog never holds one long lock; the loop stops when a batch removes
   fewer rows than the batch size. It deliberately does not call
@@ -60,30 +65,66 @@ defmodule Kanban.Archives.Retention do
   statement, returning `{0, 0}`. A task on a held board is never selected.
   When the database refuses a batch because a hold was placed during the run,
   it stops and returns `{:legal_hold, tasks_removed, batches_run}`.
+  When a batch fails on any other `Postgrex.Error` or on a
+  `DBConnection.ConnectionError`, it stops and returns
+  `{:error, tasks_removed, batches_run, exception}`, with what the earlier
+  batches removed. Log the exception by its type or SQLSTATE only, never its
+  message.
   """
   @spec purge_archived_before(DateTime.t(), pos_integer(), [pos_integer()]) ::
           {non_neg_integer(), non_neg_integer()}
           | {:legal_hold, non_neg_integer(), non_neg_integer()}
+          | {:error, non_neg_integer(), non_neg_integer(), Exception.t()}
   def purge_archived_before(%DateTime{}, batch_size, [])
       when is_integer(batch_size) and batch_size > 0,
       do: {0, 0}
 
   def purge_archived_before(%DateTime{} = cutoff, batch_size, board_ids)
       when is_integer(batch_size) and batch_size > 0 and is_list(board_ids) do
-    delete_batches(DateTime.truncate(cutoff, :second), batch_size, board_ids, 0, 0)
+    cutoff = DateTime.truncate(cutoff, :second)
+    run_batches(fn -> delete_batch(cutoff, batch_size, board_ids) end, batch_size)
   end
 
-  defp delete_batches(cutoff, batch_size, board_ids, removed, batches) do
-    case delete_batch(cutoff, batch_size, board_ids) do
+  @doc """
+  Calls `delete`, which removes one batch and returns its row count, until a
+  batch removes fewer than `batch_size` rows, and returns what
+  `purge_archived_before/3` returns. A batch that raises a `Postgrex.Error`
+  or a `DBConnection.ConnectionError` stops the run, which keeps the count of
+  the batches before it; any other exception is raised.
+  """
+  @spec run_batches((-> non_neg_integer()), pos_integer()) ::
+          {non_neg_integer(), non_neg_integer()}
+          | {:legal_hold, non_neg_integer(), non_neg_integer()}
+          | {:error, non_neg_integer(), non_neg_integer(), Exception.t()}
+  def run_batches(delete, batch_size)
+      when is_function(delete, 0) and is_integer(batch_size) and batch_size > 0,
+      do: run_batches(delete, batch_size, 0, 0)
+
+  defp run_batches(delete, batch_size, removed, batches) do
+    case run_batch(delete) do
       {:ok, count} when count < batch_size ->
         {removed + count, batches + 1}
 
       {:ok, count} ->
-        delete_batches(cutoff, batch_size, board_ids, removed + count, batches + 1)
+        run_batches(delete, batch_size, removed + count, batches + 1)
 
-      :legal_hold ->
-        {:legal_hold, removed, batches + 1}
+      stop ->
+        stopped(stop, removed, batches + 1)
     end
+  end
+
+  # A stopped purge keeps what the batches before it removed.
+  defp stopped(:legal_hold, removed, batches), do: {:legal_hold, removed, batches}
+  defp stopped({:error, error}, removed, batches), do: {:error, removed, batches, error}
+
+  defp run_batch(delete) do
+    {:ok, delete.()}
+  rescue
+    error in Postgrex.Error ->
+      if Enforcement.refusal?(error), do: :legal_hold, else: {:error, error}
+
+    error in DBConnection.ConnectionError ->
+      {:error, error}
   end
 
   # A savepoint inside a caller's transaction keeps it usable after a refusal.
@@ -94,10 +135,7 @@ defmodule Kanban.Archives.Retention do
       from(t in Task, where: t.id in subquery(eligible_ids(cutoff, batch_size, board_ids)))
       |> Repo.delete_all(opts)
 
-    {:ok, count}
-  rescue
-    error in Postgrex.Error ->
-      if Enforcement.refusal?(error), do: :legal_hold, else: reraise(error, __STACKTRACE__)
+    count
   end
 
   @doc """

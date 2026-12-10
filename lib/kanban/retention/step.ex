@@ -19,9 +19,19 @@ defmodule Kanban.Retention.Step do
     fun.()
   rescue
     error in [Postgrex.Error, DBConnection.ConnectionError] ->
-      Logger.error("retention purge failed step=#{inspect(step)} reason=#{failure_reason(error)}")
+      log_failure(step, error)
       :error
   end
+
+  @doc """
+  Logs a step that failed with `error`, an exception a function returned
+  instead of raising, as `run/2` logs one it rescues: by the SQLSTATE, or by
+  the exception type when there is none, never by the message.
+  """
+  @spec log_failure(term(), Exception.t()) :: :ok
+  def log_failure(step, error) when is_exception(error),
+    do:
+      Logger.error("retention purge failed step=#{inspect(step)} reason=#{failure_reason(error)}")
 
   @doc """
   Logs a step whose function returned `{:error, reason}`, never with the
@@ -34,6 +44,12 @@ defmodule Kanban.Retention.Step do
   def log_refused(step, {:error, _reason}),
     do: Logger.error("retention purge failed step=#{inspect(step)} reason=refused")
 
-  defp failure_reason(%Postgrex.Error{postgres: %{code: code}}), do: code
+  # Postgrex names a standard SQLSTATE in `code` and leaves it nil for a
+  # custom one such as KLH01, which is only in `pg_code`.
+  defp failure_reason(%Postgrex.Error{postgres: %{code: code}}) when not is_nil(code), do: code
+
+  defp failure_reason(%Postgrex.Error{postgres: %{pg_code: pg_code}}) when is_binary(pg_code),
+    do: pg_code
+
   defp failure_reason(%module{}), do: inspect(module)
 end

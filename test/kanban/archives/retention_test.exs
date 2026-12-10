@@ -7,6 +7,7 @@ defmodule Kanban.Archives.RetentionTest do
   import Kanban.TasksFixtures
 
   alias Kanban.Archives
+  alias Kanban.Archives.Retention
   alias Kanban.Tasks.Task
 
   @day 24 * 60 * 60
@@ -168,6 +169,54 @@ defmodule Kanban.Archives.RetentionTest do
 
       assert Archives.purge_archived_before(cutoff(), 10, []) == {0, 0}
       assert exists?(task)
+    end
+  end
+
+  describe "run_batches/2" do
+    # A delete function that answers each call with the next step: a row
+    # count, or an exception to raise.
+    defp batches(steps) do
+      {:ok, agent} = Agent.start_link(fn -> steps end)
+
+      fn ->
+        case Agent.get_and_update(agent, fn [step | rest] -> {step, rest} end) do
+          count when is_integer(count) -> count
+          exception -> raise exception
+        end
+      end
+    end
+
+    defp run_in_twos(steps), do: steps |> batches() |> Retention.run_batches(2)
+
+    test "runs until a batch comes back short" do
+      assert run_in_twos([2, 2, 1]) == {5, 3}
+      assert run_in_twos([0]) == {0, 1}
+    end
+
+    test "a lost connection stops the run and keeps what earlier batches removed" do
+      lost = %DBConnection.ConnectionError{message: "gone"}
+
+      assert run_in_twos([2, 2, lost]) == {:error, 4, 3, lost}
+    end
+
+    test "a lost connection on the first batch reports nothing removed" do
+      lost = %DBConnection.ConnectionError{message: "gone"}
+
+      assert run_in_twos([lost]) == {:error, 0, 1, lost}
+    end
+
+    test "a database error stops the run and a legal-hold refusal stops it as a hold" do
+      failed = %Postgrex.Error{postgres: %{code: :raise_exception, pg_code: "P0001"}}
+      refused = %Postgrex.Error{postgres: %{code: nil, pg_code: "KLH01"}}
+
+      assert run_in_twos([2, failed]) == {:error, 2, 2, failed}
+      assert run_in_twos([2, refused]) == {:legal_hold, 2, 2}
+    end
+
+    test "any other exception is raised" do
+      assert_raise ArgumentError, fn ->
+        run_in_twos([2, %ArgumentError{message: "bug"}])
+      end
     end
   end
 

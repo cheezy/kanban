@@ -47,7 +47,8 @@ defmodule Kanban.Retention.PurgeWorker do
            setting and the Organization's period is longer. An Organization
            with no policy row follows the site setting. Each Organization is
            its own step, named `archived_tasks:<id>` when it fails, so the
-           others still run;
+           others still run. A step that fails after some batches still
+           counts the rows those batches removed;
          * boards outside every Organization keep `archived_task_retention_days`
            (step `archived_tasks`);
          * a task on a board under an active legal hold is never deleted.

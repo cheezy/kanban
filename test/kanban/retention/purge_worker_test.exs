@@ -23,6 +23,7 @@ defmodule Kanban.Retention.PurgeWorkerTest do
   alias Kanban.Organizations.SecurityPolicies
   alias Kanban.Organizations.SecurityPolicy
   alias Kanban.Retention.PurgeWorker
+  alias Kanban.Retention.Step
   alias Kanban.Tasks.Task
 
   @day 24 * 60 * 60
@@ -645,6 +646,28 @@ defmodule Kanban.Retention.PurgeWorkerTest do
                       _metadata}
     end
 
+    test "a failed outside-Organization step reports the rows its earlier batches removed" do
+      put_config(archived_task_retention_days: 30, batch_size: 2)
+      outside = column()
+      [first, second, stuck] = for _ <- 1..3, do: outside |> task_fixture() |> archive!(60)
+      fail_delete_of(stuck)
+      attach_telemetry(@archived_event)
+
+      log = capture_log(fn -> assert :ok = run() end)
+
+      assert log =~ "retention purge failed step=:archived_tasks reason=raise_exception"
+      refute task_exists?(first)
+      refute task_exists?(second)
+      assert task_exists?(stuck)
+      metadata = hd(purge_events()).metadata
+      assert metadata["failed_steps"] == ["archived_tasks"]
+      assert metadata["archived_task_count"] == 2
+      assert metadata["archived_task_counts"] == []
+
+      assert_receive {:telemetry_event, @archived_event, %{count: 1, tasks: 2, held: 0},
+                      _metadata}
+    end
+
     test "every Organization step failed with no site setting: the total is 0, not nil" do
       failing = org_with_archived_period(30)
       stuck = failing |> org_column() |> task_fixture() |> archive!(60)
@@ -699,6 +722,43 @@ defmodule Kanban.Retention.PurgeWorkerTest do
       "CREATE TRIGGER fail_archived_task_delete BEFORE DELETE ON tasks " <>
         "FOR EACH ROW WHEN (OLD.id = #{task.id}) EXECUTE FUNCTION fail_archived_task_delete()"
     )
+  end
+
+  describe "the failure reason in the log" do
+    test "logs a custom SQLSTATE as the failure reason" do
+      org = org_with_retention(120)
+      kept = audit_at!(200, org.id)
+
+      # Postgrex names no `code` for a custom SQLSTATE; it is only in `pg_code`.
+      Repo.query!("""
+      CREATE FUNCTION refuse_audit_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'refused row detail' USING ERRCODE = 'KLH01'; END
+      $$
+      """)
+
+      Repo.query!(
+        "CREATE TRIGGER refuse_audit_delete BEFORE DELETE ON audit_events " <>
+          "FOR EACH ROW WHEN (OLD.id = #{kept}) EXECUTE FUNCTION refuse_audit_delete()"
+      )
+
+      log = capture_log(fn -> assert :ok = run() end)
+
+      assert log =~ "retention purge failed step={:organization, #{org.id}} reason=KLH01"
+      refute log =~ "refused row detail"
+      assert kept in audit_ids()
+      assert hd(purge_events()).metadata["failed_steps"] == ["organization:#{org.id}"]
+    end
+
+    test "logs the module when no SQLSTATE is present" do
+      for postgres <- [nil, %{code: nil, pg_code: nil}] do
+        error = %Postgrex.Error{message: "row detail", postgres: postgres}
+
+        log = capture_log(fn -> assert Step.run(:site, fn -> raise error end) == :error end)
+
+        assert log =~ "retention purge failed step=:site reason=Postgrex.Error\n"
+        refute log =~ "row detail"
+      end
+    end
   end
 
   describe "unconfirmed release-list signups" do

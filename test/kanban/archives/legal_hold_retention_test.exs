@@ -127,8 +127,9 @@ defmodule Kanban.Archives.LegalHoldRetentionTest do
       assert Repo.aggregate(Task, :count) > 0
     end
 
-    test "any other database error still raises", ctx do
-      task = archived(ctx.column, 60)
+    test "any other database error stops the purge and returns it with what earlier batches removed",
+         ctx do
+      [first, task, never] = for _ <- 1..3, do: archived(ctx.column, 60)
 
       Repo.query!("""
       CREATE FUNCTION w2880_fail() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -141,9 +142,19 @@ defmodule Kanban.Archives.LegalHoldRetentionTest do
           "WHEN (OLD.id = #{task.id}) EXECUTE FUNCTION w2880_fail()"
       )
 
-      assert_raise Postgrex.Error, fn ->
-        Archives.purge_archived_before(cutoff(), 10, [ctx.board.id])
-      end
+      assert {:error, 1, 2, %Postgrex.Error{postgres: %{code: :raise_exception}}} =
+               Archives.purge_archived_before(cutoff(), 1, [ctx.board.id])
+
+      refute exists?(first)
+      assert exists?(task)
+      assert exists?(never)
+
+      # A failure on the first batch removed nothing.
+      assert {:error, 0, 1, %Postgrex.Error{}} =
+               Archives.purge_archived_before(cutoff(), 10, [ctx.board.id])
+
+      # The caller's transaction is still usable after the failure.
+      assert Repo.aggregate(Task, :count) > 0
     end
   end
 
