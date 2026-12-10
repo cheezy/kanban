@@ -49,8 +49,9 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   @spec_file "priv/openapi/stride-api.json"
 
   # Keys a schema lists but does not require. MeTarget's can_open (W2975) is on
-  # every row of both target reads, but a program's member-target rows leave it out.
-  @optional_keys %{"MeTarget" => ["can_open"]}
+  # every row of both target reads, but a program's member-target rows leave it out;
+  # likewise depends_on and hidden_dependency_count (W3165).
+  @optional_keys %{"MeTarget" => ["can_open", "depends_on", "hidden_dependency_count"]}
 
   # W2231: routed only so that they can answer 405 Method Not Allowed.
   @method_not_allowed_only [{"get", "/api/mcp"}, {"delete", "/api/mcp"}]
@@ -1956,6 +1957,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
   describe "schema parity with TargetJSON (W2763)" do
     setup do
       target = %Kanban.Targets.DeliveryTarget{id: 3, name: "Launch", target_date: ~D[2026-12-15]}
+      predecessor = %Kanban.Targets.DeliveryTarget{id: 2, name: "Platform"}
       goal = %Task{id: 4, identifier: "G1", title: "G", type: :goal, status: :in_progress}
 
       row = %{
@@ -1966,7 +1968,11 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         completed: 6,
         total: 20,
         owner: true,
-        can_open: true
+        can_open: true,
+        depends_on: [
+          %{target: predecessor, status: :on_track, estimated_completion_date: ~D[2026-12-18]}
+        ],
+        hidden_dependency_count: 1
       }
 
       goal_entry = %{
@@ -1980,7 +1986,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       risk = %{
         slipped: %{estimate: ~D[2026-12-19], target_date: ~D[2026-12-15]},
-        stalled: [%{goal: goal, agents: [%{name: "Claude", reasons: [:stuck, :dormant]}]}]
+        stalled: [%{goal: goal, agents: [%{name: "Claude", reasons: [:stuck, :dormant]}]}],
+        waiting_on: %{target_id: 2, name: "Platform", estimate: ~D[2026-12-18]}
       }
 
       detail = %{target: row, goals: [goal_entry], risk: risk}
@@ -1998,6 +2005,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       risk = show.data.risk
       [stalled] = risk.stalled
       [agent] = stalled.agents
+      [dependency] = row.depends_on
 
       pairs = [
         {index, "MeTargetListResponse"},
@@ -2008,6 +2016,8 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {show.data.target, "MeTarget"},
         {risk, "MeTargetRisk"},
         {risk.slipped, "MeTargetSlip"},
+        {risk.waiting_on, "MeTargetWaitingOn"},
+        {dependency, "MeTargetDependency"},
         {stalled, "MeTargetStalledGoal"},
         {agent, "MeTargetStalledAgent"}
       ]
@@ -2036,6 +2046,49 @@ defmodule KanbanWeb.API.OpenApiContractTest do
 
       # A program's member-target row has none, and renders without the key.
       refute row |> Map.delete(:can_open) |> TargetJSON.target() |> Map.has_key?(:can_open)
+    end
+
+    test "target JSON includes depends_on and hidden_dependency_count",
+         %{spec: spec, row: row, index: index, show: show} do
+      schema = spec["components"]["schemas"]["MeTarget"]
+
+      assert schema["properties"]["depends_on"]["items"]["$ref"] ==
+               "#/components/schemas/MeTargetDependency"
+
+      assert schema["properties"]["hidden_dependency_count"]["type"] == "integer"
+      refute "depends_on" in schema["required"]
+      refute "hidden_dependency_count" in schema["required"]
+
+      expected = [
+        %{id: 2, name: "Platform", status: :on_track, estimated_completion_date: ~D[2026-12-18]}
+      ]
+
+      assert [%{depends_on: ^expected, hidden_dependency_count: 1}] = index.data.targets
+      assert %{depends_on: ^expected, hidden_dependency_count: 1} = show.data.target
+
+      # A program's member-target row has neither, and renders without them.
+      member = row |> Map.drop([:depends_on, :hidden_dependency_count]) |> TargetJSON.target()
+      refute Map.has_key?(member, :depends_on)
+      refute Map.has_key?(member, :hidden_dependency_count)
+    end
+
+    test "risk always carries waiting_on, null when nothing waits",
+         %{spec: spec, show: show} do
+      schemas = spec["components"]["schemas"]
+
+      assert "waiting_on" in schemas["MeTargetRisk"]["required"]
+
+      assert schemas["MeTargetDependency"]["properties"]["status"]["enum"] ==
+               schemas["MeTarget"]["properties"]["status"]["enum"]
+
+      assert %{target_id: 2, name: "Platform", estimate: ~D[2026-12-18]} =
+               show.data.risk.waiting_on
+
+      hidden = %{target_id: nil, name: nil, estimate: nil}
+      risk = %{slipped: nil, stalled: [], waiting_on: hidden}
+      assert TargetJSON.risk(risk).waiting_on == hidden
+      assert TargetJSON.risk(%{risk | waiting_on: nil}).waiting_on == nil
+      assert risk |> Map.delete(:waiting_on) |> TargetJSON.risk() |> Map.get(:waiting_on) == nil
     end
 
     test "the enums are the values the app can receive", %{spec: spec} do

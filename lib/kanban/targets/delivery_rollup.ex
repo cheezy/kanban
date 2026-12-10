@@ -74,6 +74,7 @@ defmodule Kanban.Targets.DeliveryRollup do
   alias Kanban.Agents.Roster
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.PredecessorEstimates
   alias Kanban.Targets.Progress
   alias Kanban.Targets.Status
   alias Kanban.Tasks.Task
@@ -97,6 +98,10 @@ defmodule Kanban.Targets.DeliveryRollup do
   that specific goal (a subset of `stalled_agents`), so a consumer can tie a
   named agent stall to the named goal it is stalling without re-deriving the
   agent→goal bridge.
+
+  `waiting_on` is the summary's `Kanban.Targets.PredecessorEstimates`
+  waiting-on, passed through like the counts: the incomplete direct
+  predecessor the estimate waits on, by id only, or `nil` (W3165).
   """
   @type target_rollup :: %{
           target: DeliveryTarget.t(),
@@ -108,7 +113,8 @@ defmodule Kanban.Targets.DeliveryRollup do
           agents: [Agent.t()],
           stalled_goals: [Task.t()],
           stalled_agents: [Agent.t()],
-          stalled_details: [stalled_detail()]
+          stalled_details: [stalled_detail()],
+          waiting_on: PredecessorEstimates.waiting_on() | nil
         }
 
   @typedoc """
@@ -273,7 +279,8 @@ defmodule Kanban.Targets.DeliveryRollup do
     %{
       estimated_completion_date: Map.get(summary, :estimated_completion_date),
       completed: Map.get(summary, :completed, 0),
-      total: Map.get(summary, :total, 0)
+      total: Map.get(summary, :total, 0),
+      waiting_on: Map.get(summary, :waiting_on)
     }
   end
 

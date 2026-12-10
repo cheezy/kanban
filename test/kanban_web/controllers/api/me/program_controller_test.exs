@@ -431,7 +431,10 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
       assert_schema(spec, detail["data"], "MeProgramDetail")
       assert_schema(spec, detail["data"]["program"], "MeProgram")
       assert [target_row] = detail["data"]["targets"]
-      assert_schema(spec, target_row, "MeTarget", without: ["can_open"])
+
+      assert_schema(spec, target_row, "MeTarget",
+        without: ["can_open", "depends_on", "hidden_dependency_count"]
+      )
     end
 
     test "docs/api/me_programs.md shows exactly the rendered keys", ctx do

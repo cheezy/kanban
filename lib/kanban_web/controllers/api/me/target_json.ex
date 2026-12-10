@@ -18,6 +18,11 @@ defmodule KanbanWeb.API.Me.TargetJSON do
   (W2975) says whether `GET /api/me/targets/:id` opens the target for the
   person; `owner` says whether they own it, so a viewer is never offered an
   owner's action.
+
+  `depends_on`, `hidden_dependency_count` and the risk's `waiting_on` (W3165)
+  come from `Kanban.Targets.AppTargets`, which leaves out any predecessor the
+  person cannot view: a hidden one is only counted, and `waiting_on` names it
+  with a `null` id and name.
   """
 
   alias KanbanWeb.API.Me.GoalJSON
@@ -51,6 +56,7 @@ defmodule KanbanWeb.API.Me.TargetJSON do
       archived_at: target.archived_at
     }
     |> put_can_open(row)
+    |> put_dependencies(row)
   end
 
   # `can_open` is on every row of both target reads. A program's member-target
@@ -59,11 +65,36 @@ defmodule KanbanWeb.API.Me.TargetJSON do
   defp put_can_open(json, %{can_open: can_open}), do: Map.put(json, :can_open, can_open)
   defp put_can_open(json, _row), do: json
 
+  # Likewise `depends_on` and `hidden_dependency_count`: on every row of both
+  # target reads, left out of a program's member-target rows.
+  defp put_dependencies(json, %{depends_on: depends_on, hidden_dependency_count: hidden}) do
+    Map.merge(json, %{
+      depends_on: Enum.map(depends_on, &dependency/1),
+      hidden_dependency_count: hidden
+    })
+  end
+
+  defp put_dependencies(json, _row), do: json
+
+  defp dependency(%{target: target, status: status, estimated_completion_date: estimate}) do
+    %{id: target.id, name: target.name, status: status, estimated_completion_date: estimate}
+  end
+
   @doc "A target's risk reason, or `nil` when it has none."
   def risk(nil), do: nil
 
-  def risk(%{slipped: slipped, stalled: stalled}),
-    do: %{slipped: slipped(slipped), stalled: Enum.map(stalled, &stalled_goal/1)}
+  def risk(%{slipped: slipped, stalled: stalled} = risk) do
+    %{
+      slipped: slipped(slipped),
+      stalled: Enum.map(stalled, &stalled_goal/1),
+      waiting_on: waiting_on(Map.get(risk, :waiting_on))
+    }
+  end
+
+  defp waiting_on(nil), do: nil
+
+  defp waiting_on(%{target_id: target_id, name: name, estimate: estimate}),
+    do: %{target_id: target_id, name: name, estimate: estimate}
 
   defp slipped(nil), do: nil
 

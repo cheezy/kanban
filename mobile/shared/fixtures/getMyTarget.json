@@ -11,7 +11,16 @@
       "total": 20,
       "archived_at": null,
       "owner": true,
-      "can_open": true
+      "can_open": true,
+      "depends_on": [
+        {
+          "id": 2,
+          "name": "Platform beta",
+          "status": "at_risk",
+          "estimated_completion_date": "2026-12-18"
+        }
+      ],
+      "hidden_dependency_count": 1
     },
     "goals": [
       {
@@ -57,7 +66,12 @@
             }
           ]
         }
-      ]
+      ],
+      "waiting_on": {
+        "target_id": 2,
+        "name": "Platform beta",
+        "estimate": "2026-12-18"
+      }
     }
   }
 }

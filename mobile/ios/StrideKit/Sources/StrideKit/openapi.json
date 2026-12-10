@@ -12018,6 +12018,18 @@
           "can_open": {
             "type": "boolean",
             "description": "GET /api/me/targets/{id} answers 200 to the person for this target: they own it, or they can reach the board of every member goal, archived goals included, as the web's /targets/:id opens it. Always true on GET /api/me/targets/{id}. Present on every row of GET /api/me/targets and GET /api/me/targets/{id}; a program's member-target rows (GET /api/me/programs/{id}) leave it out, so it is not required."
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeTargetDependency"
+            },
+            "description": "The target's direct predecessors the person can view, ordered by target date, name and id. A predecessor the person cannot view is only counted in hidden_dependency_count, never listed. Empty when the target_dependencies feature is off for the person, or when can_open is false. Present on every row of GET /api/me/targets and GET /api/me/targets/{id}; a program's member-target rows (GET /api/me/programs/{id}) leave it out, so it is not required."
+          },
+          "hidden_dependency_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many direct predecessors the person cannot view; they are never named. 0 when the target_dependencies feature is off for the person, or when can_open is false. Present wherever depends_on is, so it is not required."
           }
         }
       },
@@ -12074,6 +12086,10 @@
               "$ref": "#/components/schemas/MeTargetStalledGoal"
             },
             "description": "Each member goal a stalled agent is active on."
+          },
+          "waiting_on": {
+            "$ref": "#/components/schemas/MeTargetWaitingOn",
+            "description": "The incomplete direct predecessor the target's estimate waits on, or null when nothing waits or the target_dependencies feature is off for the person."
           }
         }
       },
@@ -12092,6 +12108,82 @@
           "target_date": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "MeTargetDependency": {
+        "type": "object",
+        "description": "A direct predecessor of a target that the person can view.",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "estimated_completion_date"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "on_track",
+                  "at_risk",
+                  "missed",
+                  "complete"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The predecessor's derived status, as on its own row. An enum, never translated text."
+          },
+          "estimated_completion_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The predecessor's projected completion date, or null when there is no estimate."
+          }
+        }
+      },
+      "MeTargetWaitingOn": {
+        "type": "object",
+        "description": "The predecessor a target's estimate waits on. target_id and name are null when the person cannot view it, so a hidden target is never named.",
+        "required": [
+          "target_id",
+          "name",
+          "estimate"
+        ],
+        "properties": {
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The predecessor's id, or null when the person cannot view it."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The predecessor's name, or null when the person cannot view it."
+          },
+          "estimate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The predecessor's estimated completion date the target waits for, or null when it has none."
           }
         }
       },

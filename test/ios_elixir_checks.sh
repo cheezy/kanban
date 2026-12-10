@@ -89,6 +89,7 @@ doc_guards=(
   test/kanban_web/controllers/api/error_docs_test.exs
   test/kanban_web/controllers/api/me/program_controller_test.exs
   test/kanban_web/controllers/api/me/review_file_test.exs
+  test/kanban_web/controllers/api/me/target_controller_test.exs
   test/kanban_web/controllers/api/task_controller_test.exs
   test/kanban_web/controllers/docs_controller_test.exs
   test/kanban_web/controllers/org_audit_log_export_controller_test.exs

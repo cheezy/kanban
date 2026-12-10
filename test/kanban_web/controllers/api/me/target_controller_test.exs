@@ -183,7 +183,9 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
                "total" => 3,
                "archived_at" => nil,
                "owner" => true,
-               "can_open" => true
+               "can_open" => true,
+               "depends_on" => [],
+               "hidden_dependency_count" => 0
              }
 
       assert first["status"] in @statuses
@@ -550,6 +552,38 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
         assert agent["reasons"] |> Enum.all?(&(&1 in ~w(stuck dormant)))
       end
     end
+
+    test "docs/api/me_targets.md examples show exactly the schema keys" do
+      spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
+
+      assert [%{"data" => %{"targets" => [row | _]}}, %{"data" => detail}] =
+               doc_examples("docs/api/me_targets.md")
+
+      examples = [
+        {row, "MeTarget"},
+        {hd(row["depends_on"]), "MeTargetDependency"},
+        {detail["target"], "MeTarget"},
+        {detail["risk"], "MeTargetRisk"},
+        {detail["risk"]["waiting_on"], "MeTargetWaitingOn"}
+      ]
+
+      mismatched =
+        Enum.reject(examples, fn {example, schema} ->
+          schema_keys =
+            spec |> get_in(["components", "schemas", schema, "properties"]) |> Map.keys()
+
+          MapSet.new(Map.keys(example)) == MapSet.new(schema_keys)
+        end)
+
+      assert mismatched == []
+    end
+  end
+
+  # The doc's multi-line JSON examples, in order.
+  defp doc_examples(path) do
+    ~r/```json\n(.+?)\n```/s
+    |> Regex.scan(File.read!(path), capture: :all_but_first)
+    |> Enum.map(fn [body] -> Jason.decode!(body) end)
   end
 
   defp assert_schema(spec, value, schema) do
@@ -627,6 +661,167 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       assert row["estimated_completion_date"] == Date.to_iso8601(p50)
       assert slipped["estimate"] == row["estimated_completion_date"]
       assert slipped["target_date"] == Date.to_iso8601(target.target_date)
+    end
+  end
+
+  describe "dependencies (W3165)" do
+    setup %{user: user} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      :ok
+    end
+
+    # An at-risk target with a stalled goal, so its detail has a risk, waiting
+    # on `predecessor`, which has work left so the estimate waits on it.
+    defp waiting_target!(ctx, predecessor, predecessor_column) do
+      target = at_risk_target!(ctx)
+      goal = goal_on_target(ctx.cols["Doing"], target)
+      stuck_agent_task!(ctx.cols["Doing"], goal)
+
+      pred_goal = goal_on_target(predecessor_column, predecessor)
+      task_fixture(predecessor_column, %{parent_id: pred_goal.id})
+      target_dependency_fixture(target, predecessor)
+      target
+    end
+
+    defp list_row(token, target) do
+      %{"data" => %{"targets" => rows}} =
+        token |> api_get("/api/me/targets") |> json_response(200)
+
+      Enum.find(rows, &(&1["id"] == target.id))
+    end
+
+    defp detail(token, target) do
+      %{"data" => data} = token |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
+      data
+    end
+
+    test "GET /api/me/targets returns depends_on for the caller", ctx do
+      predecessor =
+        delivery_target_fixture(ctx.user, %{name: "Platform", target_date: Date.add(today(), 10)})
+
+      target = waiting_target!(ctx, predecessor, ctx.cols["Backlog"])
+
+      row = list_row(ctx.phone, target)
+
+      assert %{
+               "depends_on" => [
+                 %{
+                   "id" => id,
+                   "name" => "Platform",
+                   "status" => status,
+                   "estimated_completion_date" => estimate
+                 }
+               ],
+               "hidden_dependency_count" => 0
+             } = row
+
+      assert id == predecessor.id
+      assert status in @statuses
+
+      # A predecessor that is also a row shows the values of its own row.
+      own = list_row(ctx.phone, predecessor)
+      assert status == own["status"]
+      assert estimate == own["estimated_completion_date"]
+      assert %{"depends_on" => [], "hidden_dependency_count" => 0} = own
+
+      assert %{"depends_on" => [%{"id" => ^id}], "hidden_dependency_count" => 0} =
+               detail(ctx.phone, target)["target"]
+    end
+
+    test "a caller without access to the predecessor sees only the hidden count", ctx do
+      other = user_fixture()
+      predecessor = delivery_target_fixture(other, %{name: "Secret predecessor"})
+      target = waiting_target!(ctx, predecessor, unshared_column(other))
+
+      list = ctx.phone |> api_get("/api/me/targets")
+      show = ctx.phone |> api_get("/api/me/targets/#{target.id}")
+
+      for body <- [list.resp_body, show.resp_body] do
+        refute body =~ "Secret predecessor"
+      end
+
+      assert %{"depends_on" => [], "hidden_dependency_count" => 1} = list_row(ctx.phone, target)
+
+      assert %{"target" => %{"depends_on" => [], "hidden_dependency_count" => 1}} =
+               detail(ctx.phone, target)
+    end
+
+    test "losing access to the predecessor's board hides it on the next call", ctx do
+      other = user_fixture()
+      predecessor = delivery_target_fixture(other, %{name: "Shared predecessor"})
+      board = ai_optimized_board_fixture(other)
+      {:ok, _} = Boards.add_user_to_board(board, ctx.user, :read_only, other)
+      target = waiting_target!(ctx, predecessor, columns(board)["Backlog"])
+
+      assert %{"depends_on" => [%{"name" => "Shared predecessor"}]} =
+               list_row(ctx.phone, target)
+
+      {:ok, _} = Boards.remove_user_from_board(board, ctx.user, other)
+
+      assert %{"depends_on" => [], "hidden_dependency_count" => 1} = list_row(ctx.phone, target)
+      refute (ctx.phone |> api_get("/api/me/targets/#{target.id}")).resp_body =~ "Shared"
+    end
+
+    test "GET /api/me/targets/:id returns risk.waiting_on", ctx do
+      predecessor = delivery_target_fixture(ctx.user, %{name: "Platform"})
+      target = waiting_target!(ctx, predecessor, ctx.cols["Backlog"])
+
+      assert %{"risk" => %{"waiting_on" => waiting_on}} = detail(ctx.phone, target)
+      assert %{"target_id" => id, "name" => "Platform", "estimate" => _} = waiting_on
+      assert id == predecessor.id
+    end
+
+    test "waiting_on has null id and name for an invisible predecessor", ctx do
+      other = user_fixture()
+      predecessor = delivery_target_fixture(other, %{name: "Secret predecessor"})
+      target = waiting_target!(ctx, predecessor, unshared_column(other))
+
+      assert %{"risk" => %{"waiting_on" => waiting_on}} = detail(ctx.phone, target)
+      assert %{"target_id" => nil, "name" => nil} = waiting_on
+      assert Map.has_key?(waiting_on, "estimate")
+    end
+
+    test "with the flag off the fields are empty", ctx do
+      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, ctx.user)
+      predecessor = delivery_target_fixture(ctx.user, %{name: "Platform"})
+      target = waiting_target!(ctx, predecessor, ctx.cols["Backlog"])
+
+      assert %{"depends_on" => [], "hidden_dependency_count" => 0} = list_row(ctx.phone, target)
+
+      assert %{
+               "target" => %{"depends_on" => [], "hidden_dependency_count" => 0},
+               "risk" => %{"waiting_on" => nil}
+             } = detail(ctx.phone, target)
+    end
+
+    test "responses validate against the OpenAPI schema", ctx do
+      predecessor = delivery_target_fixture(ctx.user, %{name: "Platform"})
+      target = waiting_target!(ctx, predecessor, ctx.cols["Backlog"])
+      spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
+
+      row = list_row(ctx.phone, target)
+      assert_schema(spec, row, "MeTarget")
+      assert [dependency] = row["depends_on"]
+      assert_schema(spec, dependency, "MeTargetDependency")
+
+      data = detail(ctx.phone, target)
+      assert_schema(spec, data["target"], "MeTarget")
+      assert_schema(spec, data["risk"], "MeTargetRisk")
+      assert_schema(spec, data["risk"]["waiting_on"], "MeTargetWaitingOn")
+    end
+
+    test "the target endpoints stay read-only", ctx do
+      target = delivery_target_fixture(ctx.user)
+
+      # No write route: every other verb is unrouted and answers 404.
+      for method <- [:post, :patch, :put, :delete] do
+        conn =
+          ctx.phone |> authed() |> dispatch(@endpoint, method, "/api/me/targets/#{target.id}")
+
+        assert conn.status == 404
+      end
+
+      assert Repo.get!(DeliveryTarget, target.id).updated_at == target.updated_at
     end
   end
 end

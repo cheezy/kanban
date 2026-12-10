@@ -132,7 +132,8 @@ defmodule Kanban.Targets.AppTargetsTest do
 
       assert detail.risk == %{
                slipped: %{estimate: ~D[2026-07-27], target_date: ~D[2026-07-26]},
-               stalled: []
+               stalled: [],
+               waiting_on: nil
              }
     end
 
@@ -153,7 +154,8 @@ defmodule Kanban.Targets.AppTargetsTest do
 
       assert detail.risk == %{
                slipped: %{estimate: ~D[2026-07-30], target_date: ~D[2026-07-26]},
-               stalled: []
+               stalled: [],
+               waiting_on: nil
              }
 
       assert [%{estimated_completion_date: ~D[2026-07-30]}] = AppTargets.list(scope, now: now)

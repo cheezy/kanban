@@ -68,7 +68,16 @@ person's language.
         "total": 20,
         "archived_at": null,
         "owner": true,
-        "can_open": true
+        "can_open": true,
+        "depends_on": [
+          {
+            "id": 2,
+            "name": "Platform beta",
+            "status": "at_risk",
+            "estimated_completion_date": "2026-12-18"
+          }
+        ],
+        "hidden_dependency_count": 1
       }
     ]
   }
@@ -114,6 +123,23 @@ are left out; they stay on the web.
   the whole list in one query. A program's member-target rows on
   [GET /api/me/programs/:id](me_programs.md) leave it out, so the contract does
   not require it.
+- `depends_on` lists the target's direct predecessors (the targets it waits
+  on) that the person can open, each with its `id`, `name`, `status` and
+  `estimated_completion_date`, ordered by target date, name and id. A
+  predecessor that is also a row of the list carries the same `status` and
+  estimate as its own row. A predecessor the person cannot open (see [Who may
+  open a target](#owner-only)) is never listed or named; it is only counted in
+  `hidden_dependency_count`. Both are read for the whole list at once: more
+  rows add no query, and only a predecessor that is not itself a row of the
+  list adds the queries its own summary needs.
+- `hidden_dependency_count` is how many direct predecessors the person cannot
+  open.
+- `depends_on` is empty and `hidden_dependency_count` is `0` while target
+  dependencies are turned off for the person (the `:target_dependencies`
+  feature flag), and on a row whose `can_open` is `false`. Both fields are
+  additive: a program's member-target rows on
+  [GET /api/me/programs/:id](me_programs.md) leave them out, so the contract
+  does not require them.
 
 ### Check order
 
@@ -137,7 +163,16 @@ are left out; they stay on the web.
       "total": 20,
       "archived_at": null,
       "owner": true,
-      "can_open": true
+      "can_open": true,
+      "depends_on": [
+        {
+          "id": 2,
+          "name": "Platform beta",
+          "status": "at_risk",
+          "estimated_completion_date": "2026-12-18"
+        }
+      ],
+      "hidden_dependency_count": 1
     },
     "goals": [
       {
@@ -161,7 +196,8 @@ are left out; they stay on the web.
           "title": "Ship the Stride app",
           "agents": [{"name": "Claude", "reasons": ["stuck"]}]
         }
-      ]
+      ],
+      "waiting_on": {"target_id": 2, "name": "Platform beta", "estimate": "2026-12-18"}
     }
   }
 }
@@ -211,7 +247,15 @@ no field for it yet, so such a target answers `risk: null`:
   `reasons`: `stuck` (holding an unarchived active task past the stuck
   threshold) and/or `dormant` (no activity past the dormancy threshold), in
   that order. An archived task left in Doing or Review never makes an agent
-  `stuck`, as on [GET /api/me/agents](me_agents.md#agents).
+  `stuck`, as on [GET /api/me/agents](me_agents.md#agents);
+- `waiting_on` is the incomplete direct predecessor the target's estimate
+  waits on, the one with the latest estimate, as `target_id`, `name` and
+  `estimate` (its estimated completion date, or `null` when it has none).
+  `target_id` and `name` are `null` when the person cannot open the
+  predecessor, so a hidden target is never named. `waiting_on` is `null` when
+  nothing waits (every predecessor is complete, or there are none) and while
+  target dependencies are turned off for the person. A waiting predecessor
+  never makes a `risk` by itself.
 
 Otherwise `risk` is `null`: a missed, on-track or complete target has none,
 and neither has an at-risk target with no slipped estimate and no stalled

@@ -59,13 +59,29 @@ defmodule Kanban.Targets.AppTargets do
   calendar-lag fallback (D495): the app contract has no field for one yet, so
   such a target has `risk: nil`. Each stalled goal names its stalled agents with their
   reasons, `:stuck` and/or `:dormant`, in that order.
+
+  ## Dependencies
+
+  Behind the `:target_dependencies` flag (W3165), every row of both reads
+  carries `depends_on`, its direct predecessors the person can view, and
+  `hidden_dependency_count`, how many they cannot
+  (`Kanban.Targets.AppDependencies`, read for the whole list at once; only
+  predecessors that are not rows of the list add queries). A row the person cannot open (`can_open` false) shows none, as the
+  web shows dependencies only on a target page the person can open. A present
+  `risk` carries `waiting_on`, the predecessor the estimate waits on, named
+  only when the person can view it; `risk` itself stays `nil` under the rule
+  above, so nothing waiting never makes a risk. With the flag off for the
+  person, `depends_on` is empty, `hidden_dependency_count` 0 and `waiting_on`
+  `nil`, and no dependency is read.
   """
 
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
   alias Kanban.Agents.Agent
+  alias Kanban.FeatureFlags
   alias Kanban.Plans
   alias Kanban.Targets
+  alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.Status
@@ -74,8 +90,9 @@ defmodule Kanban.Targets.AppTargets do
   alias Kanban.Tasks.Task
   alias Kanban.Timezone
 
-  # `can_open` is set by list/2 and detail/3; a program's member-target rows
-  # (`Kanban.Programs.AppPrograms`) reuse this type without it.
+  # `can_open`, `depends_on` and `hidden_dependency_count` are set by list/2
+  # and detail/3; a program's member-target rows (`Kanban.Programs.AppPrograms`)
+  # reuse this type without them.
   @type row :: %{
           required(:target) => DeliveryTarget.t(),
           required(:status) => Status.status(),
@@ -84,16 +101,20 @@ defmodule Kanban.Targets.AppTargets do
           required(:completed) => non_neg_integer(),
           required(:total) => non_neg_integer(),
           required(:owner) => boolean(),
-          optional(:can_open) => boolean()
+          optional(:can_open) => boolean(),
+          optional(:depends_on) => [AppDependencies.dependency()],
+          optional(:hidden_dependency_count) => non_neg_integer()
         }
 
   @type stalled_agent :: %{name: String.t(), reasons: [:stuck | :dormant]}
 
   @type stalled_goal :: %{goal: Task.t(), agents: [stalled_agent()]}
 
+  # `waiting_on` is added by detail/3; risk/4 leaves it out.
   @type risk :: %{
-          slipped: %{estimate: Date.t(), target_date: Date.t()} | nil,
-          stalled: [stalled_goal()]
+          required(:slipped) => %{estimate: Date.t(), target_date: Date.t()} | nil,
+          required(:stalled) => [stalled_goal()],
+          optional(:waiting_on) => AppDependencies.waiting_on() | nil
         }
 
   @type detail :: %{target: row(), goals: [AppGoals.entry()], risk: risk() | nil}
@@ -106,16 +127,18 @@ defmodule Kanban.Targets.AppTargets do
   def list(scope, opts \\ [])
 
   def list(%Scope{user: %User{} = user} = scope, opts) do
-    scope
-    |> list_rows(user, opts)
+    {zone, now} = clock(opts)
+    entries = DeliveryRollup.build(scope, timezone: zone, now: now).targets
+
+    entries
+    |> list_rows(user)
     |> put_can_open(scope)
+    |> put_dependencies(scope, now, entries)
   end
 
   def list(_scope, _opts), do: []
 
-  defp list_rows(scope, user, opts) do
-    {zone, now} = clock(opts)
-    entries = DeliveryRollup.build(scope, timezone: zone, now: now).targets
+  defp list_rows(entries, user) do
     unlocked = entries |> Enum.flat_map(& &1.goals) |> unlocked()
 
     entries
@@ -135,7 +158,8 @@ defmodule Kanban.Targets.AppTargets do
       {zone, now} = clock(opts)
       progress = Targets.get_target_progress(scope, target, now)
       entry = rollup_entry(scope, zone, now, target)
-      {:ok, build_detail(target, progress, entry, Targets.owner?(target, scope.user))}
+      detail = build_detail(target, progress, entry, Targets.owner?(target, scope.user))
+      {:ok, put_detail_dependencies(detail, scope, now, waiting_source(entry, progress.summary))}
     end
   end
 
@@ -206,6 +230,49 @@ defmodule Kanban.Targets.AppTargets do
     openable = Targets.viewable_target_ids(scope, Enum.map(rows, & &1.target.id))
     Enum.map(rows, &Map.put(&1, :can_open, MapSet.member?(openable, &1.target.id)))
   end
+
+  # Every openable row's dependencies in one batch; a predecessor that is also
+  # a row shows the status and estimate of its own row.
+  defp put_dependencies(rows, scope, now, entries) do
+    deps = row_dependencies(rows, scope, now, entries)
+    Enum.map(rows, &Map.merge(&1, Map.get(deps, &1.target.id, AppDependencies.empty())))
+  end
+
+  defp row_dependencies(rows, scope, now, entries) do
+    if FeatureFlags.enabled?(scope, :target_dependencies) do
+      ids = for %{can_open: true, target: target} <- rows, do: target.id
+      AppDependencies.for_targets(scope, ids, now, Map.new(entries, &known_entry/1))
+    else
+      %{}
+    end
+  end
+
+  defp known_entry(entry) do
+    {entry.target.id, Map.take(entry, [:target, :status, :estimated_completion_date])}
+  end
+
+  defp put_detail_dependencies(detail, scope, now, waiting) do
+    {deps, waiting_on} =
+      if FeatureFlags.enabled?(scope, :target_dependencies) do
+        id = detail.target.target.id
+        deps = scope |> AppDependencies.for_targets([id], now) |> Map.fetch!(id)
+        {deps, AppDependencies.waiting_on(waiting, deps)}
+      else
+        {AppDependencies.empty(), nil}
+      end
+
+    %{
+      detail
+      | target: Map.merge(detail.target, deps),
+        risk: put_waiting_on(detail.risk, waiting_on)
+    }
+  end
+
+  defp put_waiting_on(nil, _waiting_on), do: nil
+  defp put_waiting_on(risk, waiting_on), do: Map.put(risk, :waiting_on, waiting_on)
+
+  defp waiting_source(nil, summary), do: Map.get(summary, :waiting_on)
+  defp waiting_source(entry, _summary), do: entry.waiting_on
 
   defp rollup_entry(scope, zone, now, %DeliveryTarget{} = target),
     do: DeliveryRollup.build_target(scope, target, timezone: zone, now: now)
