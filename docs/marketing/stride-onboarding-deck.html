@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stride with us: the half-day session</title>
+<style>
+@font-face { font-family: 'Geist'; font-weight: 300 700; font-display: swap; src: url('fonts/Geist-Variable.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 400 600; font-display: swap; src: url('fonts/GeistMono-Variable.woff2') format('woff2'); }
+@font-face { font-family: 'Silkscreen'; font-weight: 400; font-display: swap; src: url('fonts/Silkscreen-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Silkscreen'; font-weight: 700; font-display: swap; src: url('fonts/Silkscreen-Bold.woff2') format('woff2'); }
+
+:root {
+  --navy: #0f1a2b;
+  --navy-2: #172438;
+  --cyan: #06b6d4;
+  --cyan-ink: #0e7490;
+  --cyan-soft: #e0f7fb;
+  --yellow: #f6c21c;
+  --lead: #c9d3df;
+  --caption: #9fb0c4;
+  --ink: oklch(18% 0.005 270);
+  --ink-2: oklch(35% 0.005 270);
+  --ink-3: oklch(48% 0.005 270);
+  --line: oklch(86% 0.004 270);
+  --bg: oklch(98.8% 0.003 80);
+  --surface: #ffffff;
+  --green: oklch(48% 0.12 150);
+  --sans: 'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+  --pixel: 'Silkscreen', 'Geist Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #e6e9ee; font-family: var(--sans); color: var(--ink); }
+
+#viewport { position: fixed; inset: 0 0 52px 0; display: grid; place-items: center; overflow: hidden; }
+#deck { width: 1280px; height: 720px; position: relative; transform-origin: center center; }
+
+.slide {
+  position: absolute; inset: 0; background: var(--bg); padding: 64px 72px 56px;
+  display: none; flex-direction: column; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.18); border-radius: 6px;
+}
+.slide.active { display: flex; }
+.slide::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--cyan); }
+
+.eyebrow { font-family: var(--pixel); font-weight: 700; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan-ink); margin-bottom: 14px; }
+h1 { font-size: 64px; line-height: 1.04; font-weight: 700; letter-spacing: -.02em; }
+h2 { font-size: 42px; line-height: 1.1; font-weight: 700; letter-spacing: -.015em; margin-bottom: 18px; }
+h3 { font-size: 21px; font-weight: 650; margin-bottom: 6px; }
+p, li { font-size: 20px; line-height: 1.45; color: var(--ink-2); }
+.lede { font-size: 23px; line-height: 1.45; color: var(--ink-2); max-width: 960px; }
+strong { color: var(--ink); font-weight: 650; }
+.accent { color: var(--cyan); }
+.mono { font-family: var(--mono); }
+
+.cols { display: grid; gap: 40px; flex: 1; min-height: 0; }
+.cols-2 { grid-template-columns: 1fr 1fr; }
+.cols-5-7 { grid-template-columns: 5fr 7fr; align-items: center; }
+.cols-7-5 { grid-template-columns: 7fr 5fr; align-items: center; }
+.cols-3 { grid-template-columns: repeat(3, 1fr); gap: 22px; }
+
+ul.ticks { list-style: none; display: grid; gap: 12px; }
+ul.ticks li { padding-left: 30px; position: relative; font-size: 18px; }
+ul.ticks li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 12px; height: 12px; border-radius: 3px; background: var(--cyan); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+.card p { font-size: 16px; line-height: 1.42; }
+.card h3 { font-size: 19px; }
+.compact .card { padding: 14px 18px; }
+.compact .card .tag { margin-bottom: 6px; }
+.compact .card h3 { margin-bottom: 2px; }
+.card .tag { display: inline-block; font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan-ink); background: var(--cyan-soft); border-radius: 6px; padding: 3px 8px; margin-bottom: 10px; }
+
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(20,20,40,.10); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot.dark-shot { background: #1e1e1e; border-color: #2c2c2c; }
+.stack { display: grid; gap: 18px; align-content: center; }
+.cap { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-top: 8px; }
+
+.dark { background: var(--navy); color: #fff; }
+.dark h1, .dark h2, .dark h3, .dark strong { color: #fff; }
+.dark p, .dark li, .dark .lede { color: var(--lead); }
+.dark .eyebrow { color: var(--yellow); }
+
+.title-slide { justify-content: center; }
+.title-slide h1 { font-size: 76px; max-width: 760px; line-height: 1.02; }
+.title-slide .lede { margin-top: 28px; font-size: 24px; max-width: 640px; }
+.title-slide .meta { margin-top: 44px; font-family: var(--mono); font-size: 15px; color: var(--caption); letter-spacing: .06em; }
+.sticker { position: absolute; right: 70px; top: 120px; width: 400px; transform: rotate(8deg); filter: drop-shadow(0 24px 40px rgba(0,0,0,.45)); }
+
+.chips { display: flex; gap: 14px; margin-top: 30px; list-style: none; }
+.chips li { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.chip { font-family: var(--pixel); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--cyan); border: 2px solid var(--cyan); padding: 8px 14px; }
+.chip.done { background: #fff; color: var(--navy); border-color: #fff; }
+.chips .who { font-family: var(--mono); font-size: 14px; color: var(--caption); }
+
+.section-slide { justify-content: center; }
+.section-slide .num { font-family: var(--pixel); font-size: 18px; color: var(--yellow); margin-bottom: 18px; letter-spacing: .1em; }
+.section-slide h1 { font-size: 64px; max-width: 640px; }
+.section-slide .lede { max-width: 600px; }
+.hero-shot { position: absolute; right: -140px; top: 150px; width: 720px; border-radius: 12px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.45); transform: rotate(-3deg); border: 1px solid rgba(255,255,255,.15); }
+.hero-shot img { display: block; width: 100%; }
+.section-slide .lede { margin-top: 22px; }
+
+.pain { border-left: 4px solid var(--cyan); padding: 4px 0 4px 20px; }
+.pain h3 { font-size: 22px; }
+.pain p { font-size: 18px; }
+
+.pics { display: flex; gap: 12px; margin-top: 6px; flex: 1; min-height: 0; }
+.pics .step { flex: 1; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pics .frame { height: 250px; flex: none; overflow: hidden; border-bottom: 1px solid var(--line); background: #f4f6f8; }
+.pics .frame img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
+.pics .frame.code { background: #1e1e1e; }
+.pics .frame.code img { object-fit: cover; object-position: top left; }
+.pics.tall .frame { height: 330px; }
+.pics .body { padding: 14px 16px 16px; }
+.pics .n { font-family: var(--pixel); font-weight: 700; font-size: 14px; color: var(--cyan-ink); }
+.pics h3 { font-size: 19px; margin: 4px 0 4px; }
+.pics p { font-size: 15px; line-height: 1.4; }
+
+.term { background: var(--navy); border-radius: 12px; padding: 20px 22px; font-family: var(--mono); font-size: 15px; line-height: 1.6; color: #dbe4ee; box-shadow: 0 14px 36px rgba(15,26,43,.28); }
+.term .bar { display: flex; gap: 7px; margin-bottom: 14px; }
+.term .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a4a61; display: block; }
+.term .cmd { color: var(--cyan); font-weight: 600; }
+.term .dim { color: var(--caption); }
+.term .q { color: #fff; }
+.term .opt { display: block; padding-left: 18px; }
+.term .opt.pick { color: var(--yellow); }
+.term .ok { color: #5eead4; }
+
+.sections7 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 14px; margin-top: 4px; }
+.sec { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: flex; gap: 10px; align-items: baseline; }
+.sec b { font-family: var(--pixel); color: var(--cyan-ink); font-size: 13px; }
+.sec span { font-size: 16px; color: var(--ink); font-weight: 600; }
+.sec small { display: block; font-size: 13px; color: var(--ink-3); font-weight: 400; margin-top: 2px; }
+
+.timeline { display: flex; gap: 0; margin-top: 10px; }
+.timeline .ph { flex: 1; position: relative; padding: 26px 16px 0 0; }
+.timeline .ph::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 3px; background: var(--line); }
+.timeline .ph::after { content: ""; position: absolute; left: 0; top: 1px; width: 17px; height: 17px; background: var(--cyan); border-radius: 3px; }
+.timeline .ph .n { font-family: var(--pixel); font-weight: 700; font-size: 13px; color: var(--cyan-ink); }
+.timeline .ph h3 { font-size: 19px; margin: 4px 0; }
+.timeline .ph p { font-size: 15px; line-height: 1.4; }
+
+.leave { background: var(--cyan); border-radius: 14px; padding: 26px 28px; color: var(--navy); }
+.leave .eyebrow { color: var(--navy); }
+.leave li { color: var(--navy); font-weight: 650; font-size: 21px; list-style: none; padding: 6px 0; border-bottom: 1px solid rgba(15,26,43,.18); }
+.leave-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+.leave-grid li { font-size: 18px; }
+.leave li:last-child { border-bottom: 0; }
+
+.runtimes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.runtimes span { font-family: var(--mono); font-size: 13px; background: var(--cyan-soft); color: var(--cyan-ink); border-radius: 6px; padding: 4px 9px; font-weight: 600; }
+
+.check { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.check .item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px 16px; }
+.check .item h3 { font-size: 17px; margin-bottom: 3px; display: flex; gap: 8px; align-items: center; }
+.check .item h3::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--cyan); border-radius: 3px; flex: none; }
+.check .item p { font-size: 14.5px; line-height: 1.4; }
+
+.footer { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--ink-3); letter-spacing: .06em; }
+.dark .footer { color: var(--caption); }
+
+.notes { display: none; }
+
+#notes-panel {
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 30vh; overflow: auto;
+  background: rgba(15,26,43,.97); color: #f2f2f2; font-size: 16px; line-height: 1.5;
+  padding: 16px 28px 20px; display: none; z-index: 10;
+}
+#notes-panel.open { display: block; }
+#notes-panel h4 { font-family: var(--pixel); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--yellow); margin-bottom: 6px; }
+#notes-panel p { color: #e8e8e8; font-size: 16px; margin-bottom: 6px; }
+
+#controls { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 8px; align-items: center; z-index: 11; font-family: var(--mono); font-size: 13px; color: var(--ink-2); }
+#controls button { font: inherit; border: 1px solid #c3c9d2; background: #fff; border-radius: 8px; padding: 6px 11px; cursor: pointer; color: var(--ink); }
+#controls button:hover { background: #f1f4f7; }
+#progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--cyan); z-index: 12; transition: width .2s ease; }
+
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  html, body { background: #fff; }
+  #viewport { position: static; display: block; }
+  #deck { transform: none !important; width: 1280px; height: auto; }
+  .slide { display: flex !important; position: relative; width: 1280px; height: 720px; page-break-after: always; break-after: page; box-shadow: none; border-radius: 0; }
+  #controls, #notes-panel, #progress { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="viewport">
+<div id="deck">
+
+<!-- 1. Title -->
+<section class="slide dark title-slide">
+  <img class="sticker" src="img/hitme-sticker.png" alt="Stride sticker: Level Boss">
+  <div class="eyebrow">Stride with us</div>
+  <h1>Humans decide.<br>Agents build.<br><span class="accent">Everyone ships.</span></h1>
+  <p class="lede">In half a day: your backlog and agents set up, part of your proof of concept delivered, and your team is ready.</p>
+  <ol class="chips" aria-label="How a task moves">
+    <li><span class="chip">Ready</span><span class="who">you</span></li>
+    <li><span class="chip">Doing</span><span class="who">agent</span></li>
+    <li><span class="chip">Review</span><span class="who">you</span></li>
+    <li><span class="chip done">Done</span><span class="who">together</span></li>
+  </ol>
+  <div class="meta">StrideLikeABoss.com/HitMe</div>
+  <div class="notes">
+    <p>This is a hands-on half day. Your team and AI agents build part of your proof of concept together in Stride, and your team leaves knowing how to keep going without us.</p>
+    <p>Ask early: what is the proof of concept, who owns it, and which coding agents does the team already use?</p>
+  </div>
+</section>
+
+<!-- 2. The problem -->
+<section class="slide">
+  <div class="eyebrow">The problem</div>
+  <h2>Your developers have agents. Your team doesn't have a way of working with them yet.</h2>
+  <p class="lede" style="margin-bottom:34px">An agent builds what it's told. When the instructions are vague, it fills the gaps with guesses, and plausible guesses are the expensive kind.</p>
+  <div class="cols cols-2" style="gap:28px 56px; flex:none">
+    <div class="pain"><h3>Guesses pass a quick glance</h3><p>They fail in review, or worse, after review. Most of an agent's accuracy is decided before any code is written.</p></div>
+    <div class="pain"><h3>Everyone does it differently</h3><p>Each developer prompts their own way, with their own checks, or none.</p></div>
+    <div class="pain"><h3>No shared gate</h3><p>Nothing makes an agent run your tests and linter before it calls the work done.</p></div>
+    <div class="pain"><h3>Pilots don't stick</h3><p>A demo goes well, then the team can't repeat it on the next idea.</p></div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Ask which of these the team has felt already. The last one, "pilots don't stick", is what the half day is designed to fix.</p>
+  </div>
+</section>
+
+<!-- 3. The offer -->
+<section class="slide">
+  <div class="eyebrow">The offer</div>
+  <h2>Half a day, hands on, building your proof of concept</h2>
+  <div class="shot"><img src="img/hitme-handout.png" alt="The front and back of the Stride handout: Humans decide, agents build, everyone ships, and the five steps of how people and AI work together"></div>
+  <div class="cols cols-2" style="gap:36px; margin-top:26px; align-items:start">
+    <p style="font-size:21px">We come to your team, set Stride up with you, and build part of <strong>your</strong> proof of concept together, on your code, with your agents.</p>
+    <div class="leave">
+      <div class="eyebrow" style="margin-bottom:6px">You leave with</div>
+      <ul class="leave-grid">
+        <li>A working backlog</li>
+        <li>Agents connected to it</li>
+        <li>Part of your POC</li>
+        <li>A team ready to run it</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The point of the half day isn't the code we write together. It's that the team leaves knowing how to do it again.</p>
+  </div>
+</section>
+
+<!-- 4. How people and AI work together -->
+<section class="slide">
+  <div class="eyebrow">How people and AI work together</div>
+  <h2>Start with desire, leave with knowledge</h2>
+  <div class="pics tall">
+    <div class="step"><div class="frame"><img src="img/workflows-ready.png" alt="Tasks in the Backlog and Ready columns"></div><div class="body"><div class="n">01</div><h3>You ideate with an agent</h3><p>to create the Backlog.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/workflows-claim.png" alt="Tasks in the Doing column, each claimed by an agent"></div><div class="body"><div class="n">02</div><h3>An agent claims it</h3><p>and builds it.</p></div></div>
+    <div class="step"><div class="frame code"><img src="img/doing-hooks.png" alt="A hooks file that runs tests, format and lint checks before a task can finish"></div><div class="body"><div class="n">03</div><h3>Your tests run</h3><p>before it reaches Review.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/workflows-review-report.png" alt="A review report: all three acceptance criteria met, with one minor note"></div><div class="body"><div class="n">04</div><h3>A person approves it</h3><p>into Done.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/workflows-cleared-to-ship.png" style="object-position: 88% 0" alt="Approved tasks in the Done column with their cycle times"></div><div class="body"><div class="n">05</div><h3>Everybody celebrates.</h3><p>And then does it again.</p></div></div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>This is the back of the handout. Walk it left to right: people decide what to build and approve what's built; agents do the building in between; your tests are the gate.</p>
+  </div>
+</section>
+
+<!-- 5. Section: the day -->
+<section class="slide dark section-slide">
+  <div class="hero-shot"><img src="img/workflows-requirements.png" alt="A goal page with its tasks in Ready, Doing and Done"></div>
+  <div class="num">On the day</div>
+  <h1>From an idea to a team that ships on its own.</h1>
+  <p class="lede">We set Stride up together, turn your idea into requirements and tasks, and watch agents build them under your checks.</p>
+  <div class="notes"><p>Next few slides: what happens during the half day, in order.</p></div>
+</section>
+
+<!-- 6. Agenda -->
+<section class="slide">
+  <div class="eyebrow">The half day</div>
+  <h2>Five steps, all on your project</h2>
+  <div class="timeline">
+    <div class="ph"><div class="n">01 · CONNECT</div><h3>Set up together</h3><p>Board, API tokens and the hooks file, so everyone sees how the pieces connect.</p></div>
+    <div class="ph"><div class="n">02 · IDEATE</div><h3>Ideate</h3><p><span class="mono">/ideate</span> interviews your team and writes the requirements.</p></div>
+    <div class="ph"><div class="n">03 · PLAN</div><h3>Stridify</h3><p><span class="mono">/stridify</span> turns them into a goal of one-to-two-hour tasks.</p></div>
+    <div class="ph"><div class="n">04 · BUILD</div><h3>Agents build</h3><p>Agents claim tasks, pass your checks and move to the next.</p></div>
+    <div class="ph"><div class="n">05 · REVIEW</div><h3>Review and hand over</h3><p>You approve the work, and set how much review to keep.</p></div>
+  </div>
+  <div class="shot" style="margin-top:30px; width:860px; align-self:center"><img src="img/product-board.png" alt="A Stride board with tasks in Ready, Doing and Review, claimed by agents"></div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>You don't need to create a board, an API token or any Stride configuration beforehand. We do that together in the first part of the session.</p>
+  </div>
+</section>
+
+<!-- 7. Ideation -->
+<section class="slide">
+  <div class="eyebrow">Step 02 · Ideate</div>
+  <h2>We start with ideation, not code</h2>
+  <div class="cols cols-2" style="gap:36px; align-items:center">
+    <div class="term" style="font-size:16px; padding:26px 26px">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div><span class="dim">&gt;</span> <span class="cmd">/stride-ideation:ideate</span></div>
+      <div class="dim" style="margin-top:8px">Round 2 · Assumptions</div>
+      <div class="q" style="margin:4px 0 6px">What has to be true for shoppers to save their card?</div>
+      <span class="opt">1. They trust the payment provider</span>
+      <span class="opt">2. Checkout is used more than once a month</span>
+      <span class="opt pick">3. I'm not sure — propose candidates</span>
+      <div class="dim" style="margin-top:10px">Premortem: how could this fail?</div>
+      <div style="margin-top:10px"><span class="ok">✓</span> 7 of 7 sections have content</div>
+      <div><span class="ok">✓</span> Reviewer: 2 suggestions, you choose</div>
+      <div><span class="ok">✓</span> Committed <span class="dim">docs/ideation/…-requirements.md</span></div>
+    </div>
+    <div>
+      <p style="font-size:18px; margin-bottom:14px">Short rounds of questions. Nobody gets stuck. No document until seven sections have real content:</p>
+      <div class="sections7">
+        <div class="sec"><b>1</b><span>Goal</span></div>
+        <div class="sec"><b>2</b><span>Problem</span></div>
+        <div class="sec"><b>3</b><span>Outcome</span></div>
+        <div class="sec"><b>4</b><span>Assumptions<small>ranked, riskiest marked</small></span></div>
+        <div class="sec"><b>5</b><span>Constraints</span></div>
+        <div class="sec"><b>6</b><span>Non-goals<small>stops agents wandering</small></span></div>
+        <div class="sec" style="grid-column: span 2"><b>7</b><span>Success Metrics<small>leading and lagging, so you know early</small></span></div>
+      </div>
+      <div class="card" style="margin-top:14px; border-left:4px solid var(--cyan)"><p><strong>Then a reviewer reads the draft</strong> and points out thin sections, contradictions and ambiguous acceptance criteria. You choose what to address.</p></div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The terminal is an illustration of an /ideate session, not a recording.</p>
+    <p>Every question offers "I'm not sure — propose candidates". A reviewer then reads the draft and points out thin sections, contradictions and ambiguous acceptance criteria. The team chooses which to address; nothing is decided for them. The document is committed to their repository.</p>
+    <p>This is why the proof of concept's owner has to be in the room: ideation is a conversation about what to build, and only they can answer it.</p>
+  </div>
+</section>
+
+<!-- 8. Stridify -->
+<section class="slide">
+  <div class="eyebrow">Step 03 · Plan</div>
+  <h2>From requirements to a goal</h2>
+  <div class="cols" style="grid-template-columns:4fr 7fr; gap:36px; align-items:center">
+    <div>
+      <div class="term" style="margin-bottom:22px">
+        <div><span class="dim">&gt;</span> <span class="cmd">/stride-ideation:stridify</span> <span class="dim">docs/ideation/…</span></div>
+        <div class="dim" style="margin-top:6px">Preview: 1 goal, 3 tasks</div>
+        <div class="q">Create these in the Backlog? <span class="ok">yes</span></div>
+        <div><span class="ok">✓</span> G1 · W8 · W9 · W10</div>
+      </div>
+      <ul class="ticks">
+        <li>You see a <strong>preview and approve it</strong> before anything is created.</li>
+        <li>Each task is about <strong>one to two hours</strong> of agent work.</li>
+        <li>Tasks land in the <strong>Backlog</strong>. Nothing starts until a person moves it to Ready.</li>
+      </ul>
+    </div>
+    <div class="shot"><img src="img/workflows-requirements.png" alt="A goal page, Saved payment methods, with its three tasks in Ready, Doing and Done and its progress"></div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The file that created the goal is committed next to the requirements document, with a fingerprint of the exact version it was built from, so "why was this built?" always has an answer.</p>
+  </div>
+</section>
+
+<!-- 9. Task detail -->
+<section class="slide">
+  <div class="eyebrow">What an agent gets</div>
+  <h2>Every task carries what an agent needs</h2>
+  <div class="cols cols-5-7" style="gap:40px">
+    <ul class="ticks">
+      <li><strong>Acceptance criteria</strong> that define done</li>
+      <li>The <strong>key files</strong> it should change</li>
+      <li>A <strong>testing strategy</strong>, and <strong>verification steps</strong> to confirm it works</li>
+      <li><strong>Patterns to follow</strong> from your existing code</li>
+      <li><strong>Pitfalls</strong> to avoid</li>
+      <li>The <strong>security considerations</strong> it has to address</li>
+    </ul>
+    <div class="shot" style="max-height:500px"><img src="img/product-task-schema.png" alt="A task's verification steps, behaviour test matrix, pitfalls and security considerations"></div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes"><p>These are just a few of the fields. The ideation plugin fills them from the requirements and your code, so the agent doesn't spend hours exploring.</p></div>
+</section>
+
+<!-- 10. Checked -->
+<section class="slide">
+  <div class="eyebrow">Step 04 · Build</div>
+  <h2>Built, then checked against the brief</h2>
+  <div class="cols cols-3 compact" style="flex:none; margin-bottom:16px">
+    <div class="card"><span class="tag">Order</span><h3>Nothing built on air</h3><p>Tasks wait for the tasks they depend on.</p></div>
+    <div class="card"><span class="tag">No collisions</span><h3>No stepping on toes</h3><p>Two agents never change the same files at the same time.</p></div>
+    <div class="card"><span class="tag">Your gate</span><h3>Tests and linter pass</h3><p>Before an agent can finish, every time.</p></div>
+  </div>
+  <div class="cols cols-2" style="gap:24px">
+    <div class="stack" style="align-content:start">
+      <div class="shot"><img src="img/workflows-validate.png" alt="A task's workflow steps: explorer, planner, implementation, reviewer and the hooks, each dispatched"></div>
+      <p style="font-size:16px"><strong>Reviewed against the brief.</strong> Acceptance criteria and pitfalls, plus a security review that escalates anything unmitigated.</p>
+    </div>
+    <div class="stack" style="align-content:start">
+      <div class="shot"><img src="img/workflows-explore.png" alt="An explorer result recorded on a task"></div>
+      <p style="font-size:16px"><strong>Explored, not just checked.</strong> The exploratory testing plugin explores a non-production copy of your app and reports what scripted tests miss.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Security review checks each task's work against its security considerations and escalates any it finds unmitigated rather than letting them through.</p>
+    <p>Exploratory testing only runs against a non-production copy the team has told the agent it may test.</p>
+  </div>
+</section>
+
+<!-- 11. Trust -->
+<section class="slide">
+  <div class="eyebrow">Step 05 · Review</div>
+  <h2>You set the level of trust</h2>
+  <div class="cols cols-5-7" style="gap:40px">
+    <div class="stack">
+      <div class="shot"><img src="img/workflows-needs-review.png" alt="The Needs Review and Human Task checkboxes on a task"></div>
+      <p style="font-size:18px">Tick <strong>Needs Review</strong> and the agent stops there until a person approves it. Mark a <strong>Human Task</strong> and no agent will claim it.</p>
+      <p style="font-size:18px">Start with review on most tasks, and relax it as you come to trust the agents.</p>
+    </div>
+    <div class="shot" style="max-height:470px"><img src="img/product-review-queue.png" alt="The review queue with the acceptance, testing, patterns and pitfalls verdicts and Approve and Request changes buttons"></div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes"><p>The Review queue shows the diff and the acceptance checklist. Approve the work or request changes.</p></div>
+</section>
+
+<!-- 12. Shared gates -->
+<section class="slide">
+  <div class="eyebrow">Your gates are shared</div>
+  <h2>One hooks file, the same steps for everyone</h2>
+  <div class="cols cols-7-5" style="gap:40px">
+    <div class="cols" style="grid-template-columns:1.2435fr .8338fr; gap:18px; align-items:start">
+      <div><div class="shot dark-shot"><img src="img/doing-hooks.png" alt="before_doing and after_doing hooks: pull, branch, then test, format, lint and commit"></div><div class="cap">Before and after doing</div></div>
+      <div><div class="shot dark-shot"><img src="img/review-hooks.png" alt="before_review and after_review hooks: rebase, test, then push"></div><div class="cap">Before and after review</div></div>
+    </div>
+    <ul class="ticks">
+      <li><strong>Pull</strong> before starting.</li>
+      <li><strong>Test and lint</strong> before finishing.</li>
+      <li>Whatever you add: open a pull request, or <strong>push when a goal is complete</strong>.</li>
+      <li>It lives in <strong>your repository</strong>, so it's reviewed like code.</li>
+      <li>Stride doesn't prescribe tools, only that each runs with <strong>one command</strong>.</li>
+    </ul>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes"><p>The examples are from an Elixir project. A JavaScript, Python or Java team uses its own commands.</p></div>
+</section>
+
+<!-- 13. Carrying on -->
+<section class="slide">
+  <div class="eyebrow">After we leave</div>
+  <h2>Your team carries on without us</h2>
+  <div class="cols cols-2" style="gap:36px">
+    <ul class="ticks" style="align-content:center; gap:22px">
+      <li><strong>The loop keeps running.</strong> Move tasks to Ready; an agent claims the highest-priority one it can work on, builds it, passes your checks and claims the next.</li>
+      <li><strong>The next idea uses the same path.</strong> <span class="mono">/ideate</span>, then <span class="mono">/stridify</span>. The first time is the session; every time after is yours.</li>
+      <li><strong>New projects set themselves up.</strong> Point an agent at Stride's onboarding endpoint.</li>
+      <li><strong>The safety nets stay on.</strong> Security review and exploratory testing don't depend on anyone remembering.</li>
+    </ul>
+    <div class="stack">
+      <div class="shot" style="max-height:205px"><img src="img/product-metrics.png" alt="The metrics dashboard with cycle time, lead time and throughput"></div>
+      <div class="shot" style="max-height:205px"><img src="img/product-agent-activity.png" alt="The Agents page with each agent's current task and a live activity feed"></div>
+      <div class="cap">Cycle time, lead time, throughput · what each agent is doing now</div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes"><p>The loop stops at any task that's waiting for a person.</p></div>
+</section>
+
+<!-- 14. Before the session -->
+<section class="slide">
+  <div class="eyebrow">Before the session</div>
+  <h2>Have these ready, and the half day goes into building</h2>
+  <div class="check">
+    <div class="item"><h3>Your people</h3><p>The proof of concept's owner and the developers who'll build it, free for the whole half day.</p></div>
+    <div class="item"><h3>Your idea</h3><p>A paragraph or two: the problem, who it's for, what a first version must do.</p></div>
+    <div class="item"><h3>Your code</h3><p>A Git repository, new or existing, the team can push to.</p></div>
+    <div class="item"><h3>Your checks</h3><p>A test runner and a linter that each run with one command.</p></div>
+    <div class="item"><h3>Your agents</h3><p>A coding agent signed in on each machine, approved for this code, with four Stride plugins: Stride, Ideation, Security Review and Exploratory Testing.</p></div>
+    <div class="item"><h3>Accounts and machines</h3><p>Everyone signed up and confirmed at stridelikeaboss.com; laptops that build and run the project (WSL2 on Windows).</p></div>
+  </div>
+  <div class="cols" style="grid-template-columns:4fr 7fr; gap:24px; margin-top:16px; flex:none; align-items:center">
+    <div>
+      <p style="font-size:16px"><strong>All four plugins work in</strong></p>
+      <div class="runtimes"><span>Claude Code</span><span>GitHub Copilot CLI</span><span>Gemini CLI</span><span>Codex CLI</span><span>OpenCode</span></div>
+    </div>
+    <div class="term" style="font-size:13px; padding:14px 18px; line-height:1.55">
+      <div><span class="cmd">/plugin marketplace add</span> cheezy/stride-marketplace</div>
+      <div><span class="cmd">/plugin install</span> stride@stride-marketplace</div>
+      <div><span class="cmd">/plugin install</span> stride-ideation@stride-marketplace</div>
+      <div><span class="cmd">/plugin install</span> stride-security-review@stride-marketplace</div>
+      <div><span class="cmd">/plugin install</span> stride-exploratory-testing@stride-marketplace</div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes">
+    <p>All four plugins are available for the five runtimes shown. Pi has only the Stride plugin so far, so a Pi team should have one of the other five ready.</p>
+    <p>No board, API token or Stride configuration is needed beforehand. The confirmation email has to be clicked before anyone can sign in. The full checklist is in the blog post "Getting Ready for a Half-Day Stride Session".</p>
+  </div>
+</section>
+
+<!-- 15. Why Stride -->
+<section class="slide">
+  <div class="eyebrow">Why Stride</div>
+  <h2>A way of working, not another chat window</h2>
+  <div class="cols cols-3 compact" style="flex:none">
+    <div class="card"><span class="tag">Your backlog</span><h3>Written and prioritized by your team</h3><p>Agents work from tasks your team has written and prioritized, not from a chat window.</p></div>
+    <div class="card"><span class="tag">Your gate</span><h3>Your tests must pass</h3><p>Before an agent can finish a task. Every agent, every developer, the same checks.</p></div>
+    <div class="card"><span class="tag">Your call</span><h3>A person signs off</h3><p>You decide which tasks wait for a person's sign-off before they are Done.</p></div>
+  </div>
+  <div class="cols" style="grid-template-columns:5fr 7fr; gap:22px; margin-top:22px; align-items:start">
+    <div class="stack" style="gap:14px; align-content:start">
+      <div class="card"><span class="tag">Any agent</span><p>Claude Code, Copilot CLI, Gemini CLI, Codex CLI and OpenCode work from the same board.</p></div>
+      <div class="card"><span class="tag">Traceable</span><p>Requirements and the goal file are committed in your repository, so "why was this built?" always has an answer.</p></div>
+    </div>
+    <div class="shot" style="max-height:290px"><img src="img/product-hero.png" alt="A Stride board shared by people and AI agents"></div>
+  </div>
+  <div class="footer"><span>Stride with us · half-day session</span><span class="n"></span></div>
+  <div class="notes"><p>If the team grows past free boards, mention the Organization plan: SSO, SCIM, audit log and workspaces. The Stride for Organizations deck covers it.</p></div>
+</section>
+
+<!-- 16. Close -->
+<section class="slide dark title-slide">
+  <img class="sticker" src="img/hitme-sticker.png" alt="Stride sticker: Level Boss" style="width:340px; top:150px">
+  <div class="eyebrow">Book a half-day session</div>
+  <h1>Bring the idea. <span class="accent">Leave with a team that ships it.</span></h1>
+  <p class="lede">Tell us about your team and your proof of concept, and we'll reply with next steps.</p>
+  <p class="lede" style="margin-top:18px"><strong>enterprise@letstango.ca</strong> &nbsp;·&nbsp; StrideLikeABoss.com/HitMe</p>
+  <div class="meta">Questions?</div>
+  <div class="notes"><p>Agree a next step before the call ends: a date, who will be in the room, and the one-paragraph write-up of the proof of concept.</p></div>
+</section>
+
+</div>
+</div>
+
+<div id="notes-panel"><h4>Speaker notes</h4><div id="notes-body"></div></div>
+<div id="controls">
+  <button type="button" id="prev" aria-label="Previous slide">←</button>
+  <span id="counter"></span>
+  <button type="button" id="next" aria-label="Next slide">→</button>
+  <button type="button" id="toggle-notes" aria-label="Toggle speaker notes">Notes (N)</button>
+  <button type="button" id="fullscreen" aria-label="Full screen">Full screen (F)</button>
+</div>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var deck = document.getElementById('deck');
+  var counter = document.getElementById('counter');
+  var progress = document.getElementById('progress');
+  var notesPanel = document.getElementById('notes-panel');
+  var notesBody = document.getElementById('notes-body');
+  var current = 0;
+
+  slides.forEach(function (s, i) {
+    var n = s.querySelector('.footer .n');
+    if (n) n.textContent = (i + 1) + ' / ' + slides.length;
+  });
+
+  function fit() {
+    var scale = Math.min(window.innerWidth / 1280, (window.innerHeight - 52) / 720) * 0.97;
+    deck.style.transform = 'scale(' + scale + ')';
+  }
+
+  function show(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, j) { s.classList.toggle('active', j === current); });
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    progress.style.width = ((current + 1) / slides.length * 100) + '%';
+    var notes = slides[current].querySelector('.notes');
+    notesBody.innerHTML = notes ? notes.innerHTML : '<p>No notes for this slide.</p>';
+    if (location.hash !== '#' + (current + 1)) history.replaceState(null, '', '#' + (current + 1));
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); show(current + 1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); show(current - 1); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'n' || k === 'N') notesPanel.classList.toggle('open');
+    else if (k === 'f' || k === 'F') toggleFullscreen();
+  });
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  }
+
+  document.getElementById('prev').addEventListener('click', function () { show(current - 1); });
+  document.getElementById('next').addEventListener('click', function () { show(current + 1); });
+  document.getElementById('toggle-notes').addEventListener('click', function () { notesPanel.classList.toggle('open'); });
+  document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
+  window.addEventListener('resize', fit);
+
+  var start = parseInt(location.hash.slice(1), 10);
+  fit();
+  show(isNaN(start) ? 0 : start - 1);
+})();
+</script>
+</body>
+</html>

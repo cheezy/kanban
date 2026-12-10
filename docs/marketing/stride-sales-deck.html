@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stride for Organizations</title>
+<style>
+@font-face { font-family: 'Geist'; font-weight: 300 700; font-display: swap; src: url('fonts/Geist-Variable.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 400 600; font-display: swap; src: url('fonts/GeistMono-Variable.woff2') format('woff2'); }
+
+:root {
+  --orange: oklch(66% 0.17 47);
+  --orange-soft: oklch(96% 0.04 60);
+  --orange-ink: oklch(45% 0.18 40);
+  --ink: oklch(18% 0.005 270);
+  --ink-2: oklch(35% 0.005 270);
+  --ink-3: oklch(48% 0.005 270);
+  --line: oklch(86% 0.004 270);
+  --bg: oklch(98.8% 0.003 80);
+  --surface: #ffffff;
+  --navy: oklch(24% 0.04 265);
+  --green: oklch(48% 0.12 150);
+  --sans: 'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, Menlo, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #e9e7e2; font-family: var(--sans); color: var(--ink); }
+
+#viewport { position: fixed; inset: 0 0 52px 0; display: grid; place-items: center; overflow: hidden; }
+#deck { width: 1280px; height: 720px; position: relative; transform-origin: center center; }
+
+.slide {
+  position: absolute; inset: 0; background: var(--bg); padding: 64px 72px 56px;
+  display: none; flex-direction: column; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.18); border-radius: 6px;
+}
+.slide.active { display: flex; }
+.slide::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 6px; background: var(--orange); }
+
+.eyebrow { font-family: var(--mono); font-size: 14px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--orange-ink); margin-bottom: 14px; }
+h1 { font-size: 64px; line-height: 1.04; font-weight: 700; letter-spacing: -.02em; }
+h2 { font-size: 42px; line-height: 1.1; font-weight: 700; letter-spacing: -.015em; margin-bottom: 18px; }
+h3 { font-size: 21px; font-weight: 650; margin-bottom: 6px; }
+p, li { font-size: 20px; line-height: 1.45; color: var(--ink-2); }
+.lede { font-size: 24px; line-height: 1.45; color: var(--ink-2); max-width: 900px; }
+strong { color: var(--ink); font-weight: 650; }
+.mono { font-family: var(--mono); }
+
+.cols { display: grid; gap: 40px; flex: 1; min-height: 0; }
+.cols-2 { grid-template-columns: 1fr 1fr; }
+.cols-5-7 { grid-template-columns: 5fr 7fr; align-items: center; }
+.cols-3 { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 20px; }
+
+ul.ticks { list-style: none; display: grid; gap: 14px; }
+ul.ticks li { padding-left: 30px; position: relative; font-size: 19px; }
+ul.ticks li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: var(--orange); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+.card p { font-size: 17px; }
+.card .tag { display: inline-block; font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--orange-ink); background: var(--orange-soft); border-radius: 6px; padding: 3px 8px; margin-bottom: 10px; }
+.card.soon { border-style: dashed; }
+.card.soon .tag { color: var(--ink-3); background: #f0efec; }
+
+.shot { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(20,20,40,.10); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot.crop { max-height: 470px; }
+.stack { display: grid; gap: 18px; align-content: center; }
+
+.dark { background: var(--navy); color: #fff; }
+.dark h1, .dark h2, .dark strong { color: #fff; }
+.dark p, .dark li, .dark .lede { color: oklch(86% 0.01 265); }
+.dark .eyebrow { color: oklch(80% 0.13 55); }
+
+.title-slide { justify-content: center; }
+.title-slide .logo { width: 76px; height: 76px; margin-bottom: 36px; background: #fff; padding: 10px; border-radius: 18px; }
+.title-slide h1 { font-size: 78px; max-width: 980px; }
+.title-slide .lede { margin-top: 26px; font-size: 27px; }
+.title-slide .meta { margin-top: 56px; font-family: var(--mono); font-size: 15px; color: oklch(78% 0.01 265); letter-spacing: .06em; }
+
+.section-slide { justify-content: center; }
+.section-slide .num { font-family: var(--mono); font-size: 18px; color: oklch(80% 0.13 55); margin-bottom: 18px; letter-spacing: .1em; }
+.section-slide h1 { font-size: 72px; max-width: 900px; }
+.section-slide .lede { margin-top: 22px; }
+
+.pain { border-left: 4px solid var(--orange); padding: 4px 0 4px 20px; }
+.pain h3 { font-size: 22px; }
+.pain p { font-size: 18px; }
+
+.flow { display: flex; gap: 10px; align-items: stretch; margin-top: 8px; }
+.flow .step { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 18px; position: relative; }
+.flow .step .n { font-family: var(--mono); font-size: 13px; color: var(--orange-ink); font-weight: 600; }
+.flow .step h3 { font-size: 19px; margin: 6px 0 4px; }
+.flow .step p { font-size: 15px; line-height: 1.4; }
+
+table.compare { width: 100%; border-collapse: collapse; font-size: 17px; background: var(--surface); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+table.compare th, table.compare td { padding: 9px 18px; text-align: left; border-bottom: 1px solid var(--line); }
+table.compare th { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); background: #f7f6f3; }
+table.compare th.org { color: var(--orange-ink); }
+table.compare td { color: var(--ink-2); }
+table.compare td.y { color: var(--green); font-weight: 650; }
+table.compare td.n { color: var(--ink-3); }
+table.compare tr:last-child td { border-bottom: 0; }
+
+.price { display: flex; align-items: baseline; gap: 12px; }
+.price .big { font-size: 96px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+.price .unit { font-size: 22px; color: var(--ink-3); }
+.calc { font-family: var(--mono); font-size: 17px; color: var(--ink-2); line-height: 1.8; }
+.calc b { color: var(--ink); }
+
+.footer { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--ink-3); letter-spacing: .06em; }
+.dark .footer { color: oklch(70% 0.01 265); }
+
+.notes { display: none; }
+
+.hero-shot { position: absolute; right: -150px; top: 120px; width: 700px; border-radius: 12px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.45); transform: rotate(-3deg); border: 1px solid rgba(255,255,255,.15); }
+.hero-shot img { display: block; width: 100%; }
+.title-slide.with-shot h1 { font-size: 64px; max-width: 640px; }
+.title-slide.with-shot .lede { max-width: 600px; font-size: 23px; }
+
+.pics { display: flex; gap: 12px; margin-top: 6px; flex: 1; min-height: 0; }
+.pics .step { flex: 1; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pics .frame { height: 300px; flex: none; overflow: hidden; border-bottom: 1px solid var(--line); background: #f7f6f3; }
+.pics .frame img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
+.pics.short .frame { height: 268px; }
+.pics .body { padding: 14px 16px 16px; }
+.pics .n { font-family: var(--mono); font-size: 13px; color: var(--orange-ink); font-weight: 600; }
+.pics h3 { font-size: 19px; margin: 4px 0 4px; }
+.pics p { font-size: 15px; line-height: 1.4; }
+
+.stat-row { display: flex; gap: 14px; margin-top: 18px; }
+.stat { flex: 1; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+.stat b { display: block; font-size: 26px; color: var(--ink); }
+.stat span { font-size: 14px; color: var(--ink-3); }
+
+#notes-panel {
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 30vh; overflow: auto;
+  background: rgba(20,22,34,.96); color: #f2f2f2; font-size: 16px; line-height: 1.5;
+  padding: 16px 28px 20px; display: none; z-index: 10;
+}
+#notes-panel.open { display: block; }
+#notes-panel h4 { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: oklch(80% 0.13 55); margin-bottom: 6px; }
+#notes-panel p { color: #e8e8e8; font-size: 16px; margin-bottom: 6px; }
+
+#controls { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 8px; align-items: center; z-index: 11; font-family: var(--mono); font-size: 13px; color: var(--ink-2); }
+#controls button { font: inherit; border: 1px solid #c9c6bf; background: #fff; border-radius: 8px; padding: 6px 11px; cursor: pointer; color: var(--ink); }
+#controls button:hover { background: #f4f2ee; }
+#progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--orange); z-index: 12; transition: width .2s ease; }
+
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  html, body { background: #fff; }
+  #viewport { position: static; display: block; }
+  #deck { transform: none !important; width: 1280px; height: auto; }
+  .slide { display: flex !important; position: relative; width: 1280px; height: 720px; page-break-after: always; break-after: page; box-shadow: none; border-radius: 0; }
+  #controls, #notes-panel, #progress { display: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="viewport">
+<div id="deck">
+
+<!-- 1. Title -->
+<section class="slide dark title-slide with-shot">
+  <div class="hero-shot"><img src="img/product-hero.png" alt="A Stride board shared by people and AI agents"></div>
+  <img class="logo" src="img/stride-logo.svg" alt="Stride logo">
+  <div class="eyebrow">Stride for Organizations</div>
+  <h1>The board your people and your agents share.</h1>
+  <p class="lede">Plan the work, let AI agents build it, review it with the evidence in front of you, and run it all under your company's identity, audit and data rules.</p>
+  <div class="meta">stridelikeaboss.com</div>
+  <div class="notes">
+    <p>Open with the one-line idea: Stride is where a team's people and its AI coding agents work from the same board.</p>
+    <p>Ask early: how many people are on the team, which agents do they use today (Claude Code, Codex, Gemini, Copilot...), and who has to sign off on security and compliance?</p>
+  </div>
+</section>
+
+<!-- 2. The problem -->
+<section class="slide">
+  <div class="eyebrow">The shift</div>
+  <h2>Agents write the code now. Nobody built the place they work.</h2>
+  <p class="lede" style="margin-bottom:34px">Teams already run Claude, Codex, Gemini and their own agents. The tools around them were made for people typing every change by hand.</p>
+  <div class="cols cols-2" style="gap:28px 56px; flex:none">
+    <div class="pain"><h3>Agents guess what you meant</h3><p>A one-line ticket sends an agent off to explore for hours, and it still misses the edge cases you had in mind.</p></div>
+    <div class="pain"><h3>Review without evidence</h3><p>A reviewer gets a pull request, not the criteria, the tests that ran or the risks the author was told to avoid.</p></div>
+    <div class="pain"><h3>You can't see what agents are doing</h3><p>Which agent has which task? Which one is stuck? Which one skips the review step?</p></div>
+    <div class="pain"><h3>Security and legal ask questions you can't answer</h3><p>Who has access, who changed what, how long data is kept, and whether it can be held for a matter.</p></div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Let the prospect pick which of the four pains hurts most, and spend the demo time there.</p>
+    <p>For engineering leads it's usually the first three. For a CISO or legal, it's the fourth.</p>
+  </div>
+</section>
+
+<!-- 3. What Stride is -->
+<section class="slide">
+  <div class="eyebrow">What Stride is</div>
+  <h2>A kanban board built for people and AI agents together</h2>
+  <div class="cols cols-4" style="margin-top:10px; flex:none; gap:14px">
+    <div class="card" style="padding:16px 18px"><span class="tag">Plan</span><p>Structured tasks with the why, acceptance criteria, key files, tests, security notes and pitfalls.</p></div>
+    <div class="card" style="padding:16px 18px"><span class="tag">Build</span><p>Any agent: Claude, Codex, Gemini, OpenCode, Copilot or your own, through the API or MCP.</p></div>
+    <div class="card" style="padding:16px 18px"><span class="tag">Review</span><p>Approve with the verdicts, the checks and the diff in one place.</p></div>
+    <div class="card" style="padding:16px 18px"><span class="tag">Govern</span><p>Workspaces, SSO, SCIM, two-factor, an audit log, retention and legal holds.</p></div>
+  </div>
+  <div class="shot" style="margin-top:20px"><img src="img/product-boards.png" alt="The Boards page with each board's throughput, column counts and a target's progress"></div>
+  <p style="margin-top:16px; font-size:18px">Open source under the MIT license. <strong>AI agents never count as users</strong>, and there is no per-agent fee.</p>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The four words are the story for the rest of the deck: plan, build, review, govern. The next four slides show the first three; the Organization section covers govern.</p>
+  </div>
+</section>
+
+<!-- 3b. How work flows -->
+<section class="slide">
+  <div class="eyebrow">How work flows</div>
+  <h2>From idea to shipped, with people at every gate</h2>
+  <div class="pics">
+    <div class="step"><div class="frame"><img src="img/workflows-requirements.png" alt="A goal broken into tasks with its progress"></div><div class="body"><div class="n">01 · PLAN</div><h3>Break it down</h3><p>A goal splits into ordered tasks an agent can finish.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/workflows-claim.png" alt="Tasks in the Doing column, each claimed by someone"></div><div class="body"><div class="n">02 · CLAIM</div><h3>An agent claims it</h3><p>Agents pull from Ready. Nobody else can take the same task.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/workflows-implement.png" alt="The files a task changed, shown as a diff"></div><div class="body"><div class="n">03 · BUILD</div><h3>It does the work</h3><p>Your tests and checks run as hooks before it can finish.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/workflows-review-report.png" alt="A review report with each acceptance criterion and its verdict"></div><div class="body"><div class="n">04 · REVIEW</div><h3>A person approves</h3><p>Verdicts first, then the criteria and the diff.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/workflows-cleared-to-ship.png" alt="Approved tasks in the Done column with their cycle times"></div><div class="body"><div class="n">05 · SHIP</div><h3>Done, measured</h3><p>Every task records its cycle time for your metrics.</p></div></div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The key message: agents do the work, people keep the decisions. Which tasks are Ready, and what gets approved, stays with the team.</p>
+    <p>Teams choose which tasks need a human review; the rest can flow straight to Done.</p>
+  </div>
+</section>
+
+<!-- 4. The board -->
+<section class="slide">
+  <div class="cols cols-5-7">
+    <div>
+      <div class="eyebrow">Plan</div>
+      <h2>Plan at the level you think at</h2>
+      <ul class="ticks">
+        <li><strong>Tasks</strong> are one unit of work an agent can finish.</li>
+        <li><strong>Goals</strong> group tasks into a deliverable and track their own progress.</li>
+        <li><strong>Targets</strong> set a date across boards, with an estimate of whether you'll make it.</li>
+        <li><strong>Programs</strong> pool several targets toward one date.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="shot"><img src="img/product-goal.png" alt="A goal with its tasks grouped by column and a 33% progress bar"></div>
+      <div class="shot"><img src="img/product-target.png" alt="A target page showing Checkout launch at 33% complete and on track"></div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The Ready column is the agents' queue: people decide what is ready, agents pull from it. Done cards show cycle time.</p>
+    <p>Targets estimate a finish date from the board's real throughput, so "on track" isn't someone's opinion.</p>
+  </div>
+</section>
+
+<!-- 5. Structured tasks -->
+<section class="slide">
+  <div class="cols cols-5-7">
+    <div>
+      <div class="eyebrow">Plan</div>
+      <h2>Everything an agent needs, in one task</h2>
+      <p style="margin-bottom:18px">A Stride task is a structured schema, not free text. The agent reads it before it writes a line of code.</p>
+      <ul class="ticks">
+        <li>Why, what and where</li>
+        <li>Acceptance criteria: the definition of done</li>
+        <li>Key files and patterns to follow</li>
+        <li>Testing strategy, security considerations and pitfalls</li>
+      </ul>
+      <p style="margin-top:18px">Agents spend their time building, not guessing.</p>
+    </div>
+    <div class="shot crop"><img src="img/product-task-detail.png" alt="A Stride task with why, what, where, acceptance criteria and key files"></div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Agents can write these tasks too: the Stride plugins enrich a one-line request into a full task, and break a large goal into ordered tasks.</p>
+  </div>
+</section>
+
+<!-- 6. Review with evidence -->
+<section class="slide">
+  <div class="cols cols-5-7">
+    <div>
+      <div class="eyebrow">Review</div>
+      <h2>Approve with the evidence in front of you</h2>
+      <ul class="ticks">
+        <li>Each acceptance criterion, with the test that proves it</li>
+        <li>The review checks: testing strategy, patterns, pitfalls</li>
+        <li>The changed files, file by file</li>
+        <li>Approve, or request changes and the agent reworks the task from your notes</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="shot" style="max-height:330px"><img src="img/product-review-queue.png" alt="The review queue with the acceptance, testing, patterns and pitfalls verdicts and Approve and Request changes buttons"></div>
+      <div class="shot" style="max-height:220px; display:flex; flex-direction:column; justify-content:flex-end"><img src="img/product-review-diff.png" alt="A task review with passed checks and the changed files as a diff"></div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The person approving doesn't need to open the repository to make a good decision.</p>
+    <p>If the company doesn't want code to leave its systems, an org-admin can refuse all code diffs for the Organization (slide on data rules).</p>
+  </div>
+</section>
+
+<!-- 7. Watch the agents -->
+<section class="slide">
+  <div class="eyebrow">Build</div>
+  <h2>See what every agent is doing</h2>
+  <div class="cols cols-2" style="gap:28px; margin-top:6px">
+    <div class="stack" style="align-content:start">
+      <div class="shot"><img src="img/product-agent-activity.png" alt="The Agents page with each agent's current task and a live activity feed"></div>
+      <p style="font-size:17px">Which agent holds which task, which are idle or stuck, and a live feed of claims, reviews and completions.</p>
+    </div>
+    <div class="stack" style="align-content:start">
+      <div class="shot"><img src="img/product-compliance.png" alt="Compliance metrics showing how often each workflow step was run"></div>
+      <p style="font-size:17px">Compliance metrics show how often each step of your workflow really ran, per board and per agent, so you can see where agents skip the review.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Flow metrics (cycle time, throughput, lead time) are on every board, and workspace metrics roll them up across boards.</p>
+  </div>
+</section>
+
+<!-- 7b. Metrics -->
+<section class="slide">
+  <div class="cols cols-5-7">
+    <div>
+      <div class="eyebrow">Measure</div>
+      <h2>Flow metrics for every board, and across them</h2>
+      <ul class="ticks">
+        <li><strong>Cycle time and lead time</strong>, day by day</li>
+        <li><strong>Throughput</strong>: tasks finished per day</li>
+        <li><strong>Review wait time</strong>: how long agents wait for a person</li>
+        <li><strong>Per agent</strong>: what each agent and person completed, and their success rate</li>
+        <li>Export the numbers whenever you need them</li>
+      </ul>
+    </div>
+    <div class="shot"><img src="img/product-metrics.png" alt="The metrics dashboard with cycle time, lead time, throughput and per-agent results"></div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Review wait time is often the surprise: once agents are fast, the bottleneck is people reviewing. Stride shows it.</p>
+  </div>
+</section>
+
+<!-- 8. Section divider -->
+<section class="slide dark section-slide">
+  <div class="num">PART TWO</div>
+  <h1>Run Stride for your whole organization</h1>
+  <p class="lede">The Organization plan adds the controls that security, IT and legal ask for, and the features that let a larger team work together.</p>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Transition: everything so far works on a free board. From here on, it's what an Organization license buys.</p>
+  </div>
+</section>
+
+<!-- 9. Workspaces & console -->
+<section class="slide">
+  <div class="cols cols-5-7">
+    <div>
+      <div class="eyebrow">Organize</div>
+      <h2>A workspace for each team, one console for admins</h2>
+      <ul class="ticks">
+        <li><strong>Workspaces</strong> hold each team's boards, members and API tokens.</li>
+        <li><strong>Org-admins</strong> create workspaces, invite and remove people, and see every board in the Organization.</li>
+        <li><strong>Members and guests</strong>: guests take part without creating boards.</li>
+        <li><strong>No member limit</strong> on any board in the Organization.</li>
+        <li>Remove someone once and they lose access, board memberships and tokens everywhere.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="shot"><img src="img/product-org-console.png" alt="The Organization console with Security, Single sign-on, SCIM provisioning and Audit log"></div>
+      <div class="shot"><img src="img/product-workspaces.png" alt="A workspace's members with Member and Guest roles"></div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Existing boards move into a workspace without losing anything, and unlock the moment they do.</p>
+  </div>
+</section>
+
+<!-- 10. Identity -->
+<section class="slide">
+  <div class="cols cols-5-7">
+    <div>
+      <div class="eyebrow">Identity</div>
+      <h2>Your identity provider decides who gets in</h2>
+      <ul class="ticks">
+        <li><strong>Single sign-on</strong> with OpenID Connect or SAML 2.0, on email domains you verify with DNS.</li>
+        <li><strong>SCIM 2.0 provisioning</strong> from Okta, Microsoft Entra ID or any SCIM client: people are created, grouped into workspaces and deprovisioned for you.</li>
+        <li><strong>Required two-factor</strong> for every member, with a grace period you choose.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="shot"><img src="img/product-sso.png" alt="Adding an email domain to verify for single sign-on"></div>
+      <div class="shot"><img src="img/product-scim.png" alt="Creating a SCIM token for Okta provisioning"></div>
+      <div class="shot"><img src="img/product-security-policy.png" alt="The security policy setting that requires two-factor authentication for every member"></div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>The person who leaves the company loses Stride access when IT deprovisions them, with no separate offboarding step.</p>
+  </div>
+</section>
+
+<!-- 11. Audit -->
+<section class="slide">
+  <div class="eyebrow">Audit</div>
+  <h2>Every security event, recorded and sent where you watch</h2>
+  <div class="cols cols-3" style="flex:none; margin:8px 0 26px">
+    <div class="card"><span class="tag">Audit log</span><h3>Organization audit log</h3><p>Members, roles, workspaces, policy changes, SSO and SCIM events and refused API requests, with who did it and when.</p></div>
+    <div class="card"><span class="tag">Streaming</span><h3>To your security tools</h3><p>Stream the log to Splunk, Datadog or any HTTPS endpoint as it happens, signed so the receiver can check it.</p></div>
+    <div class="card"><span class="tag">Exports</span><h3>Signed exports</h3><p>Exports signed with your instance's key, so an auditor can verify the file wasn't changed.</p></div>
+  </div>
+  <div class="shot"><img src="img/product-audit-log.png" alt="Organization audit log events with their time, action, actor and details"></div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Streaming means the evidence lives outside Stride, where nobody in the Organization can delete it.</p>
+  </div>
+</section>
+
+<!-- 12. Data rules -->
+<section class="slide">
+  <div class="cols cols-5-7">
+    <div>
+      <div class="eyebrow">Your data, your rules</div>
+      <h2>Keep what you must. Delete on schedule.</h2>
+      <ul class="ticks">
+        <li><strong>Archived task retention</strong>: forever, the site setting, or 30 days to 10 years. A shorter period waits 7 days, and every org-admin is emailed and can cancel it.</li>
+        <li><strong>Legal holds</strong> on the whole Organization, a workspace or a board stop held data being deleted until the matter is released.</li>
+        <li><strong>Refuse code diffs</strong> so no code leaves the company.</li>
+        <li><strong>Workspace export</strong> of all your data, any time.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="shot" style="max-height:290px"><img src="img/retention-shorter-waiting.png" alt="A shorter retention period waiting 7 days, with a Cancel change button"></div>
+      <div class="shot" style="max-height:230px"><img src="img/legal-hold-detail.png" alt="A legal hold's page with its details and Export held data"></div>
+    </div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Be precise about holds: they guard against mistakes and every path through the application, and the database refuses held deletes too. They don't guard against whoever runs the database; the audit log is the evidence. Never say a hold is impossible to get around.</p>
+    <p>Held data can be exported as a signed archive for counsel.</p>
+  </div>
+</section>
+
+<!-- 13. Team features -->
+<section class="slide">
+  <div class="eyebrow">Work together</div>
+  <h2>Features a larger team needs every day</h2>
+  <div class="cols" style="grid-template-columns: 3fr 2fr; gap:28px; margin-top:0; flex:none">
+    <div class="stack" style="align-content:start; gap:12px">
+      <div class="shot" style="max-height:240px"><img src="img/product-notifications.png" alt="Notifications for review requests, unclaimed tasks and mentions"></div>
+      <p style="font-size:16px"><strong>Notifications</strong>: reviews waiting, tasks an agent released, mentions. Each person picks what they hear about.</p>
+    </div>
+    <div class="stack" style="align-content:start; gap:12px">
+      <div class="shot" style="max-height:240px"><img src="img/product-integrations.png" alt="A webhook endpoint with its recent deliveries and their status"></div>
+      <p style="font-size:16px"><strong>Slack, Discord and webhooks</strong>: board events to your channels or service, signed, with a delivery log.</p>
+    </div>
+  </div>
+  <div class="cols cols-4" style="gap:14px; margin-top:18px; flex:none">
+    <div class="card" style="padding:12px 16px"><span class="tag">MCP</span><p style="font-size:15px">Agents work through Stride's MCP server as well as the REST API.</p></div>
+    <div class="card" style="padding:12px 16px"><span class="tag">Bulk actions</span><p style="font-size:15px">Select several tasks and act on them at once.</p></div>
+    <div class="card" style="padding:12px 16px"><span class="tag">Attachments</span><p style="font-size:15px">Designs, logs and specs on the task, where the agent reads them.</p></div>
+    <div class="card soon" style="padding:12px 16px"><span class="tag">Coming</span><p style="font-size:15px">An iPhone and iPad app is in testing. Android follows.</p></div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Task telemetry fields are also part of the plan: tasks can name the telemetry event and the metrics to track.</p>
+    <p>Mobile is not released yet. Don't promise a date.</p>
+  </div>
+</section>
+
+<!-- 14. Free vs Organization -->
+<section class="slide">
+  <div class="eyebrow">Plans</div>
+  <h2>Start free. Grow into an Organization.</h2>
+  <table class="compare">
+    <thead><tr><th></th><th>Free</th><th class="org">Organization</th></tr></thead>
+    <tbody>
+      <tr><td>Boards, tasks, goals, metrics, REST API, any agent</td><td class="y">Unlimited</td><td class="y">Unlimited</td></tr>
+      <tr><td>People per board (agents never count)</td><td>Up to 3</td><td class="y">No limit</td></tr>
+      <tr><td>Workspaces and the Organization console</td><td class="n">—</td><td class="y">Included</td></tr>
+      <tr><td>Single sign-on, SCIM, required two-factor</td><td class="n">—</td><td class="y">Included</td></tr>
+      <tr><td>Audit log, streaming and signed exports</td><td class="n">—</td><td class="y">Included</td></tr>
+      <tr><td>Retention and legal holds</td><td class="n">—</td><td class="y">Included</td></tr>
+      <tr><td>Notifications, integrations, MCP, bulk actions, attachments</td><td class="n">—</td><td class="y">Included</td></tr>
+      <tr><td>Support</td><td>Community</td><td class="y">Private Slack channel, 24-hour response</td></tr>
+    </tbody>
+  </table>
+  <div style="display:flex; gap:28px; align-items:center; margin-top:22px">
+    <div class="shot" style="width:440px; flex:none"><img src="img/product-free-boards.png" alt="A free board at its limit: Free boards hold 3 people, with a link to get Stride for your organization"></div>
+    <p style="font-size:18px">When a free board reaches its limit, Stride says so and points to the Organization plan. <strong>Move the board into a workspace and it unlocks at once</strong>, with nothing lost.</p>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>A free board that moves into an Organization workspace unlocks at once, so a team can trial on free boards and bring them along.</p>
+  </div>
+</section>
+
+<!-- 15. Pricing -->
+<section class="slide">
+  <div class="eyebrow">Pricing</div>
+  <div class="cols cols-2" style="align-items:center">
+    <div>
+      <div class="price"><span class="big">$10</span><span class="unit">USD per user / month</span></div>
+      <p style="margin:10px 0 26px; font-size:20px">or $12 CAD. For up to 250 users; more than 250 is priced with you.</p>
+      <ul class="ticks">
+        <li><strong>Pay for people, not agents.</strong> Agents never count, and there is no per-agent fee.</li>
+        <li><strong>Your own Slack support channel</strong> that only your Organization sees, with a reply to support questions within 24 hours.</li>
+        <li>2 seats in that channel for every 100 users, or part of 100.</li>
+      </ul>
+    </div>
+    <div class="card" style="padding:30px 34px">
+      <h3 style="margin-bottom:14px">Example: a 40-person engineering team</h3>
+      <div class="calc">
+        40 people × $10 USD = <b>$400 USD / month</b><br>
+        Agents those people run = <b>$0</b><br>
+        Seats in your support channel = <b>2</b>
+      </div>
+      <p style="margin-top:18px; font-size:17px">Ten agents or a hundred, the bill stays the same. Add as many agents as the work needs.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Change the example to the prospect's own head count before the meeting.</p>
+    <p>The plan is set up directly under a written agreement; there is no self-serve billing. Non-profits and open-source projects can ask about a discount.</p>
+  </div>
+</section>
+
+<!-- 16. Why Stride -->
+<section class="slide">
+  <div class="eyebrow">Why Stride</div>
+  <h2>Why teams choose Stride</h2>
+  <div class="cols cols-3" style="flex:none; margin-top:10px">
+    <div class="card"><h3>Built for agents from day one</h3><p>Not a human tracker with an AI button. The task schema, the workflow and the review were designed around agents doing the work.</p></div>
+    <div class="card"><h3>Any agent, no lock-in</h3><p>Use the agents your team already likes, and change them whenever a better one comes along.</p></div>
+    <div class="card"><h3>Open source</h3><p>MIT licensed. Read the code, and self-host it if you ever want to. Export a workspace and move it either way.</p></div>
+    <div class="card"><h3>Quality you can see</h3><p>Acceptance criteria, testing strategy and review checks on every task, with metrics that show whether the workflow is followed.</p></div>
+    <div class="card"><h3>Controls security will sign off</h3><p>SSO, SCIM, two-factor, an audit log you can stream, retention and legal holds.</p></div>
+    <div class="card"><h3>Priced for how agents work</h3><p>One price per person. Scale the agents without scaling the bill.</p></div>
+  </div>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>On "why pay if it's open source?": self-hosting is free and unlocks everything, but your team runs, secures and upgrades it. The Organization plan is Stride run for you, with a private support channel.</p>
+  </div>
+</section>
+
+<!-- 17. Getting started -->
+<section class="slide">
+  <div class="eyebrow">Getting started</div>
+  <h2>From first call to your whole team in a few steps</h2>
+  <div class="pics short" style="margin-top:20px">
+    <div class="step"><div class="frame"><img src="img/product-org-console.png" alt="The Organization console"></div><div class="body"><div class="n">01 · TALK</div><h3>Talk to us</h3><p>Tell us about your team. We set up your Organization under a written agreement.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/product-sso.png" alt="Single sign-on settings"></div><div class="body"><div class="n">02 · IDENTITY</div><h3>Connect identity</h3><p>Verify your domains, connect SSO, and turn on SCIM and two-factor.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/product-workspaces.png" alt="Workspaces in an Organization"></div><div class="body"><div class="n">03 · WORKSPACES</div><h3>Create workspaces</h3><p>One per team. Move existing boards in; they unlock at once.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/product-agent-activity.png" alt="Agent activity feed"></div><div class="body"><div class="n">04 · AGENTS</div><h3>Connect agents</h3><p>Install the Stride plugin for your agents and give them workspace tokens.</p></div></div>
+    <div class="step"><div class="frame"><img src="img/product-security-policy.png" alt="Security policy page"></div><div class="body"><div class="n">05 · RULES</div><h3>Set your rules</h3><p>Retention, audit streaming and code diff policy, in the security console.</p></div></div>
+  </div>
+  <p style="margin-top:18px">Want to see it first? Every team can start on free boards today, and bring them along.</p>
+  <div class="footer"><span>Stride for Organizations</span><span class="n"></span></div>
+  <div class="notes">
+    <p>Offer to run step 2 with their IT team on a call; it's the step that most often waits on someone else.</p>
+  </div>
+</section>
+
+<!-- 18. Close -->
+<section class="slide dark title-slide">
+  <img class="logo" src="img/stride-logo.svg" alt="Stride logo">
+  <div class="eyebrow">Let's talk</div>
+  <h1>Give your agents a place to work, and your company the controls it needs.</h1>
+  <p class="lede"><strong>enterprise@letstango.ca</strong> &nbsp;·&nbsp; stridelikeaboss.com/pricing</p>
+  <div class="meta">Questions?</div>
+  <div class="notes">
+    <p>Agree a next step before the call ends: a pilot workspace, an SSO setup call, or a security review of the docs.</p>
+  </div>
+</section>
+
+</div>
+</div>
+
+<div id="notes-panel"><h4>Speaker notes</h4><div id="notes-body"></div></div>
+<div id="controls">
+  <button type="button" id="prev" aria-label="Previous slide">←</button>
+  <span id="counter"></span>
+  <button type="button" id="next" aria-label="Next slide">→</button>
+  <button type="button" id="toggle-notes" aria-label="Toggle speaker notes">Notes (N)</button>
+  <button type="button" id="fullscreen" aria-label="Full screen">Full screen (F)</button>
+</div>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var deck = document.getElementById('deck');
+  var counter = document.getElementById('counter');
+  var progress = document.getElementById('progress');
+  var notesPanel = document.getElementById('notes-panel');
+  var notesBody = document.getElementById('notes-body');
+  var current = 0;
+
+  slides.forEach(function (s, i) {
+    var n = s.querySelector('.footer .n');
+    if (n) n.textContent = (i + 1) + ' / ' + slides.length;
+  });
+
+  function fit() {
+    var scale = Math.min(window.innerWidth / 1280, (window.innerHeight - 52) / 720) * 0.97;
+    deck.style.transform = 'scale(' + scale + ')';
+  }
+
+  function show(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, j) { s.classList.toggle('active', j === current); });
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    progress.style.width = ((current + 1) / slides.length * 100) + '%';
+    var notes = slides[current].querySelector('.notes');
+    notesBody.innerHTML = notes ? notes.innerHTML : '<p>No notes for this slide.</p>';
+    if (location.hash !== '#' + (current + 1)) history.replaceState(null, '', '#' + (current + 1));
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); show(current + 1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); show(current - 1); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(slides.length - 1);
+    else if (k === 'n' || k === 'N') notesPanel.classList.toggle('open');
+    else if (k === 'f' || k === 'F') toggleFullscreen();
+  });
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  }
+
+  document.getElementById('prev').addEventListener('click', function () { show(current - 1); });
+  document.getElementById('next').addEventListener('click', function () { show(current + 1); });
+  document.getElementById('toggle-notes').addEventListener('click', function () { notesPanel.classList.toggle('open'); });
+  document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
+  window.addEventListener('resize', fit);
+
+  var start = parseInt(location.hash.slice(1), 10);
+  fit();
+  show(isNaN(start) ? 0 : start - 1);
+})();
+</script>
+</body>
+</html>
