@@ -18689,3 +18689,13 @@ msgstr "この期間は、移動したボードには移動の7日後から適�
 #, elixir-autogen, elixir-format
 msgid "Move this board here? Boards can't be moved back."
 msgstr "このボードをここに移動しますか？ボードは元に戻せません。"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
+msgstr "ターゲットが他のターゲットに依存できるようにし、その依存関係がターゲット、プログラム、ボードストリップ、エージェント、API の各画面で見積もりをどう変えるかを表示します。ターゲットの依存関係のゴール全体がリリースされるまでオフのままです。"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Target dependencies"
+msgstr "ターゲットの依存関係"

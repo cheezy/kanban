@@ -13,7 +13,7 @@ rolled out and then removed.
 calls the fun_with_flags library. Every screen, context or job that hides
 unreleased work asks it, through `Kanban.FeatureFlags.enabled?/2`.
 
-The `@flags` list in that module is the whole registry. Today it holds four
+The `@flags` list in that module is the whole registry. Today it holds five
 flags:
 
 | Flag | What it shows |
@@ -22,6 +22,7 @@ flags:
 | `:google_ads_conversion` | The Google Ads tag and its sign-up conversion (`KanbanWeb.GoogleAds`), only when `GOOGLE_ADS_TAG_ID` and `GOOGLE_ADS_SIGNUP_CONVERSION_LABEL` are both set. It turns on the consent prompt, the tag and the CSP widening on the five landing pages (`KanbanWeb.Plugs.PutGoogleAds`), the conversion and the Google Ads wording on `/privacy`; turning it off for everyone is the rollback. See [Google Ads Conversion Tracking](google-ads.md) |
 | `:meta_pixel_conversion` | The Meta Pixel and its sign-up conversion, Meta's standard `CompleteRegistration` event (`KanbanWeb.MetaPixel`), only when `META_PIXEL_ID` (10 to 20 digits) is set. It may load only on `/`, `/pricing`, the `/resources` index and the sign-up pages `/users/register` and `/users/confirmation-pending`, and it turns on the CSP widening on those five pages (`KanbanWeb.Plugs.PutGoogleAds`), and the shared ad measurement consent prompt covers the Meta Pixel on those pages (and, hidden until a live navigation reaches one of them, on the other pages of their live_sessions; see [The Meta Pixel tag](analytics.md#the-meta-pixel-tag)), in wording that names no vendor. It renders the pixel tag on those five pages, which loads `fbevents.js` only after the visitor accepts, and the `CompleteRegistration` conversion on `/users/confirmation-pending` right after a registration. It also turns on the Meta wording on `/privacy`, with its own last-updated date. It switches on and rolls back on its own, apart from `:google_ads_conversion`. Before turning it on, check that Automatic Advanced Matching is off in Meta Events Manager, or Meta would hash the register form's email; see [The Meta Pixel tag](analytics.md#the-meta-pixel-tag) and [Meta Pixel Conversion Tracking](meta-pixel.md) |
 | `:comparison_pages` | The comparison pages at `/compare` and `/compare/<competitor>` (`KanbanWeb.Comparisons.enabled?/1`). While it is off they answer 404; a user gate shows them to that user only; on for everyone, they are served to every visitor and listed in the sitemap. See [Comparison Pages](compare-pages.md#the-feature-flag) |
+| `:target_dependencies` | Dependencies between targets and how they change a target's estimates on the target, program, board-strip, `/agents` and API surfaces. Every surface the target dependencies goal adds checks `Kanban.FeatureFlags.enabled?(scope, :target_dependencies)`; it stays off until that whole goal ships |
 
 To add a flag:
 

@@ -18754,3 +18754,13 @@ msgstr "Cette durée s'applique à un tableau déplacé 7 jours après le dépla
 #, elixir-autogen, elixir-format
 msgid "Move this board here? Boards can't be moved back."
 msgstr "Déplacer ce tableau ici ? Les tableaux ne peuvent pas être renvoyés."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
+msgstr "Permet à un objectif de dépendre d’autres objectifs et montre comment ces dépendances modifient ses estimations dans les vues objectif, programme, bandeau du tableau, agents et API. Reste désactivé jusqu’à la livraison complète de l’objectif des dépendances entre objectifs."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Target dependencies"
+msgstr "Dépendances entre objectifs"

@@ -18804,3 +18804,13 @@ msgstr "Dieser Zeitraum gilt für ein verschobenes Board ab 7 Tagen nach dem Ver
 #, elixir-autogen, elixir-format
 msgid "Move this board here? Boards can't be moved back."
 msgstr "Dieses Board hierher verschieben? Boards können nicht zurückverschoben werden."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
+msgstr "Erlaubt einem Ziel, von anderen Zielen abzuhängen, und zeigt, wie diese Abhängigkeiten seine Schätzungen auf den Ziel-, Programm-, Board-Leisten-, Agenten- und API-Oberflächen verändern. Bleibt aus, bis das gesamte Ziel für Zielabhängigkeiten ausgeliefert ist."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Target dependencies"
+msgstr "Zielabhängigkeiten"

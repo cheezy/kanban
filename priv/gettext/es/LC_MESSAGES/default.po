@@ -18799,3 +18799,13 @@ msgstr "Este periodo empieza a aplicarse a un tablero movido 7 días después de
 #, elixir-autogen, elixir-format
 msgid "Move this board here? Boards can't be moved back."
 msgstr "¿Mover este tablero aquí? Los tableros no se pueden devolver."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
+msgstr "Permite que un objetivo dependa de otros objetivos y muestra cómo esas dependencias cambian sus estimaciones en las vistas de objetivo, programa, franja del tablero, agentes y API. Permanece desactivado hasta que se publique todo el objetivo de dependencias entre objetivos."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Target dependencies"
+msgstr "Dependencias entre objetivos"

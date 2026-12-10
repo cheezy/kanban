@@ -25,6 +25,8 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Meta Pixel conversion tracking",
     "Comparison pages",
     "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404.",
+    "Target dependencies",
+    "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships.",
     "Loads the Meta Pixel, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs META_PIXEL_ID to be set.",
     "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes.",
     "Off",
@@ -250,6 +252,29 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
       assert has_element?(de_view, "#flag-comparison_pages h2", translated)
     end
 
+    test "the admin feature flag page renders the :target_dependencies label and description",
+         %{conn: conn} do
+      label = "Target dependencies"
+      {:ok, view, _html} = live(conn, @path)
+
+      assert has_element?(view, "#flag-target_dependencies h2", label)
+      assert has_element?(view, "#flag-target_dependencies p", "Lets a target depend on other")
+      assert has_element?(view, "#flag-target_dependencies-state", "Off")
+
+      for locale <- ~w(de es fr ja pt zh) do
+        locale_conn = Plug.Test.init_test_session(conn, %{"locale" => locale})
+        {:ok, locale_view, _html} = live(locale_conn, @path)
+
+        translated =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            Gettext.gettext(KanbanWeb.Gettext, label)
+          end)
+
+        refute translated == label, "#{locale} lacks a translated label"
+        assert has_element?(locale_view, "#flag-target_dependencies h2", translated)
+      end
+    end
+
     test "a flag with no gates shows the translated empty state", %{conn: conn} do
       {:ok, view, _html} = live(conn, @path)
 
@@ -455,7 +480,8 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
         mobile_app_preview: "Mobile app preview",
         google_ads_conversion: "Google Ads conversion tracking",
         meta_pixel_conversion: "Meta Pixel conversion tracking",
-        comparison_pages: "Comparison pages"
+        comparison_pages: "Comparison pages",
+        target_dependencies: "Target dependencies"
       }
 
       for flag <- FeatureFlags.flags() do

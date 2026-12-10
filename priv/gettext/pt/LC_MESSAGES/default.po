@@ -18777,3 +18777,13 @@ msgstr "Este período começa a valer para um quadro movido 7 dias depois da mud
 #, elixir-autogen, elixir-format
 msgid "Move this board here? Boards can't be moved back."
 msgstr "Mover este quadro para cá? Os quadros não podem ser movidos de volta."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
+msgstr "Permite que uma meta dependa de outras metas e mostra como essas dependências alteram suas estimativas nas telas de meta, programa, faixa do quadro, agentes e API. Fica desligada até que toda a meta de dependências entre metas seja lançada."
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Target dependencies"
+msgstr "Dependências entre metas"

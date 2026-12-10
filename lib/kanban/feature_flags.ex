@@ -32,6 +32,10 @@ defmodule Kanban.FeatureFlags do
   `:comparison_pages` serves the `/compare` comparison pages
   (`KanbanWeb.Comparisons.enabled?/1`) and lists them in the sitemap.
 
+  `:target_dependencies` hides dependencies between targets, which change
+  the estimates on the target, program, board strip, `/agents` and API
+  surfaces, until the whole target dependencies goal ships.
+
   ## Gates
 
     * A **user gate** turns a flag on for one user. `enable_for_user/2` writes
@@ -88,7 +92,13 @@ defmodule Kanban.FeatureFlags do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
 
-  @flags [:mobile_app_preview, :google_ads_conversion, :meta_pixel_conversion, :comparison_pages]
+  @flags [
+    :mobile_app_preview,
+    :google_ads_conversion,
+    :meta_pixel_conversion,
+    :comparison_pages,
+    :target_dependencies
+  ]
   @topic "feature_flags"
 
   # users.email accepts at most 160 characters (validate_length counts
@@ -105,6 +115,7 @@ defmodule Kanban.FeatureFlags do
           | :google_ads_conversion
           | :meta_pixel_conversion
           | :comparison_pages
+          | :target_dependencies
   @type state :: :off | :everyone | {:users, [pos_integer()]}
   @type overview :: %{
           flag: flag(),

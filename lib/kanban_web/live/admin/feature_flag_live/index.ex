@@ -239,6 +239,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
   defp flag_label(:google_ads_conversion), do: gettext("Google Ads conversion tracking")
   defp flag_label(:meta_pixel_conversion), do: gettext("Meta Pixel conversion tracking")
   defp flag_label(:comparison_pages), do: gettext("Comparison pages")
+  defp flag_label(:target_dependencies), do: gettext("Target dependencies")
 
   defp flag_description(:mobile_app_preview),
     do:
@@ -262,6 +263,12 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
     do:
       gettext(
         "Serves the pages at /compare that set Stride against GitHub Projects, Linear and Jira, and lists them in the sitemap once on for everyone. While off they answer 404."
+      )
+
+  defp flag_description(:target_dependencies),
+    do:
+      gettext(
+        "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
       )
 
   defp state_label(%{everyone?: true}), do: gettext("On for everyone")

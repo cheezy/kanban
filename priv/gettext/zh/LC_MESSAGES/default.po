@@ -18692,3 +18692,13 @@ msgstr "此期限在看板移入 7 天后开始适用于该看板。在此之前
 #, elixir-autogen, elixir-format
 msgid "Move this board here? Boards can't be moved back."
 msgstr "将此看板移到这里？看板无法移回。"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
+msgstr "允许一个目标依赖其他目标，并显示这些依赖如何改变其在目标、项目集、看板条、代理和 API 界面上的估算。在整个目标依赖的大目标发布之前保持关闭。"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Target dependencies"
+msgstr "目标依赖"
