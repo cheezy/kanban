@@ -138,6 +138,50 @@ defmodule Kanban.Targets.Queries do
   end
 
   @doc """
+  Every goal-type member task of each target in `target_ids`, **unscoped**,
+  each with its `:column` preloaded, keyed by target id and ordered as
+  `list_member_goals/2` orders them. A target with no goals is absent.
+
+  One query for the whole list, and none for `[]`. For the predecessor
+  estimates in `Kanban.Targets.PredecessorEstimates` only: they move a
+  dependent's date but are never shown, so they read every goal, as the
+  stored forecast does, whatever the viewer can see.
+  """
+  @spec list_member_goals_by_target([integer()]) :: %{integer() => [Task.t()]}
+  def list_member_goals_by_target([]), do: %{}
+
+  def list_member_goals_by_target(target_ids) when is_list(target_ids) do
+    Task
+    |> join(:inner, [t], c in assoc(t, :column))
+    |> where([t], t.type == :goal and t.target_id in ^target_ids)
+    |> preload([_t, c], column: c)
+    |> Repo.all()
+    |> Enum.group_by(& &1.target_id)
+    |> Map.new(fn {target_id, goals} -> {target_id, sort_by_identifier(goals)} end)
+  end
+
+  @doc """
+  The child tasks of every goal in `goal_ids`, archived included (D124), keyed by
+  goal id and in position order — the same children
+  `Kanban.Tasks.get_children_including_archived_by_parent/1` returns, where a
+  child counts only on its goal's own board, but in ONE query whatever the
+  number of boards, and none for `[]`.
+  """
+  @spec list_goal_children_including_archived([integer()]) :: %{integer() => [Task.t()]}
+  def list_goal_children_including_archived([]), do: %{}
+
+  def list_goal_children_including_archived(goal_ids) when is_list(goal_ids) do
+    Task
+    |> join(:inner, [t], c in assoc(t, :column))
+    |> join(:inner, [t], p in Task, on: p.id == t.parent_id)
+    |> join(:inner, [_t, _c, p], pc in assoc(p, :column))
+    |> where([t, c, _p, pc], t.parent_id in ^goal_ids and c.board_id == pc.board_id)
+    |> order_by([t], asc: t.position)
+    |> Repo.all()
+    |> Enum.group_by(& &1.parent_id)
+  end
+
+  @doc """
   Goal-type tasks visible to `scope` that are not yet assigned to ANY target —
   the candidates an owner can attach.
 

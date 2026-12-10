@@ -51,6 +51,17 @@ defmodule Kanban.Targets.Estimation do
   is a *config* read, not a clock read, and the module stays deterministic for a
   given `now`.
 
+  ## Starting after a predecessor
+
+  `estimated_completion_date/4` takes an optional `start` date: the latest
+  estimate of the target's incomplete direct predecessors (W3161). A `start`
+  after `now`'s own date moves the anchor forward by whole days, keeping the
+  time of day, so the projection counts from that day; a `nil` start, or one
+  on or before `now`'s own date, leaves the anchor at `now`, exactly as
+  `estimated_completion_date/3`. The dependent starts on the day its
+  predecessor finishes, the same day `Kanban.Forecasts.Chain` starts its
+  trials.
+
   ## When there is no estimate
 
   `nil` means "render nothing", and it must propagate untouched:
@@ -73,16 +84,20 @@ defmodule Kanban.Targets.Estimation do
   @doc """
   The projected completion date for `remaining` tasks paced by the 50th
   percentile (median) of `lead_times_seconds`, counted forward from the instant
-  `now` and reported as the calendar day the projection lands on in `now`'s own
-  zone.
+  `now` — or from the same time of day on `start`, when `start` is after
+  `now`'s own date — and reported as the calendar day the projection lands on
+  in `now`'s own zone.
 
   Returns `nil` when `remaining` is `0` or the sample is empty — see the
   moduledoc for why `nil` must never be coerced to a date.
   """
-  @spec estimated_completion_date([number()], non_neg_integer(), DateTime.t()) :: Date.t() | nil
-  def estimated_completion_date(_lead_times_seconds, 0, %DateTime{}), do: nil
+  @spec estimated_completion_date([number()], non_neg_integer(), DateTime.t(), Date.t() | nil) ::
+          Date.t() | nil
+  def estimated_completion_date(lead_times_seconds, remaining, now, start \\ nil)
 
-  def estimated_completion_date(lead_times_seconds, remaining, %DateTime{} = now)
+  def estimated_completion_date(_lead_times_seconds, 0, %DateTime{}, _start), do: nil
+
+  def estimated_completion_date(lead_times_seconds, remaining, %DateTime{} = now, start)
       when is_list(lead_times_seconds) and is_integer(remaining) and remaining > 0 do
     case Calculations.percentile(lead_times_seconds, 50) do
       nil ->
@@ -90,8 +105,20 @@ defmodule Kanban.Targets.Estimation do
 
       p50_seconds ->
         now
+        |> anchor(start)
         |> DateTime.add(ceil(remaining * p50_seconds), :second)
         |> DateTime.to_date()
+    end
+  end
+
+  # `now` itself, unless `start` is a later day: then the same time of day on
+  # `start`, so a start on `now`'s own date changes nothing.
+  defp anchor(now, nil), do: now
+
+  defp anchor(now, %Date{} = start) do
+    case Date.diff(start, DateTime.to_date(now)) do
+      days when days > 0 -> DateTime.add(now, days * 86_400, :second)
+      _today_or_earlier -> now
     end
   end
 end

@@ -174,6 +174,55 @@ defmodule Kanban.Targets.QueriesTest do
     end
   end
 
+  describe "list_member_goals_by_target/1" do
+    test "returns every target's goals unscoped, keyed by target, column preloaded", ctx do
+      stranger = user_fixture()
+      mine = target_with_goals(user_fixture(), [ctx.board, ctx.other_board])
+      theirs = target_with_goals(stranger, [board_fixture(stranger)])
+      empty = delivery_target_fixture(stranger)
+
+      result = Queries.list_member_goals_by_target([mine.id, theirs.id, empty.id])
+
+      assert result |> Map.keys() |> Enum.sort() == Enum.sort([mine.id, theirs.id])
+      assert length(result[mine.id]) == 2
+      assert [%{column: %Kanban.Columns.Column{board_id: board_id}}] = result[theirs.id]
+      refute board_id in [ctx.board.id, ctx.other_board.id]
+    end
+
+    test "issues no query for an empty list" do
+      assert Queries.list_member_goals_by_target([]) == %{}
+    end
+  end
+
+  describe "list_goal_children_including_archived/1" do
+    test "returns archived children on the goal's own board only, in position order", ctx do
+      goal = task_fixture(ctx.column, %{type: :goal})
+      first = task_fixture(ctx.column, %{parent_id: goal.id})
+      second = task_fixture(ctx.column, %{parent_id: goal.id})
+
+      second
+      |> Ecto.Changeset.change(archived_at: ~U[2026-07-01 12:00:00Z])
+      |> Repo.update!()
+
+      ctx.other_column
+      |> task_fixture()
+      |> Ecto.Changeset.change(parent_id: goal.id)
+      |> Repo.update!()
+
+      other_goal = task_fixture(ctx.other_column, %{type: :goal})
+      other_child = task_fixture(ctx.other_column, %{parent_id: other_goal.id})
+
+      result = Queries.list_goal_children_including_archived([goal.id, other_goal.id])
+
+      assert Enum.map(result[goal.id], & &1.id) == [first.id, second.id]
+      assert Enum.map(result[other_goal.id], & &1.id) == [other_child.id]
+    end
+
+    test "issues no query for an empty list" do
+      assert Queries.list_goal_children_including_archived([]) == %{}
+    end
+  end
+
   # A target `owner` owns with one member goal on each of `boards`.
   defp target_with_goals(owner, boards) do
     target = delivery_target_fixture(owner)

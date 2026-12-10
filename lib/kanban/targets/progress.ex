@@ -117,7 +117,8 @@ defmodule Kanban.Targets.Progress do
   `test/kanban/targets_test.exs`'s "ignores history on boards not backing the
   target's member goals" exists to catch. The union in step 3 is built only
   from ids read off scope-filtered member goals, so batching never widens the
-  viewer's board scope.
+  viewer's board scope for what is shown; a predecessor's boards, read
+  unscoped (W3161), pace only that predecessor's own date.
 
   The sample is a **trailing 90-day window**, not the whole history (W2977):
   `batched_lead_times/2` derives `since` as midnight UTC on the first day of
@@ -148,6 +149,20 @@ defmodule Kanban.Targets.Progress do
   stored date replaces the estimate before `Status.derive/4` runs, so the badge
   and the displayed date stay one value.
 
+  ## Predecessors (W3161)
+
+  A target with no stored date that depends on other targets does not start
+  its lead-time estimate now: it starts on the latest estimate of its
+  incomplete direct predecessors, each resolved the same way through the
+  chain, as the stored forecast does. `Kanban.Targets.PredecessorEstimates`
+  loads the edges and the predecessors and walks them; their stored dates and
+  lead-time sample ride in the same single queries as the batch's own, so a
+  batch with dependencies costs a fixed number of extra queries, never one per
+  target. Each summary carries `:waiting_on`, the incomplete direct
+  predecessor with the latest estimate (`%{target_id, estimate}`), or `nil`.
+  Predecessors are read unscoped, like the stored forecast, and `:waiting_on`
+  carries only an id. Programs are not chained and carry no `:waiting_on`.
+
   ## Paths that do not estimate
 
   Two paths derive no estimate, deliberately, because neither renders a badge:
@@ -167,6 +182,7 @@ defmodule Kanban.Targets.Progress do
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.Estimation
   alias Kanban.Targets.ForecastEstimates
+  alias Kanban.Targets.PredecessorEstimates
   alias Kanban.Targets.Queries
   alias Kanban.Targets.Status
   alias Kanban.Tasks
@@ -190,7 +206,8 @@ defmodule Kanban.Targets.Progress do
           completed: non_neg_integer(),
           total: non_neg_integer(),
           percentage: 0..100,
-          estimated_completion_date: Date.t() | nil
+          estimated_completion_date: Date.t() | nil,
+          waiting_on: PredecessorEstimates.waiting_on() | nil
         }
 
   @typedoc """
@@ -204,7 +221,8 @@ defmodule Kanban.Targets.Progress do
           completed: non_neg_integer(),
           total: non_neg_integer(),
           percentage: 0..100,
-          estimated_completion_date: Date.t() | nil
+          estimated_completion_date: Date.t() | nil,
+          waiting_on: PredecessorEstimates.waiting_on() | nil
         }
 
   @typedoc """
@@ -221,6 +239,7 @@ defmodule Kanban.Targets.Progress do
           total: non_neg_integer(),
           percentage: 0..100,
           estimated_completion_date: Date.t() | nil,
+          waiting_on: PredecessorEstimates.waiting_on() | nil,
           goals: [Task.t()]
         }
 
@@ -373,14 +392,19 @@ defmodule Kanban.Targets.Progress do
           {[Status.goal_progress()], [Task.t()]}
   def member_goal_progress(scope, %DeliveryTarget{} = target) do
     goals = Queries.list_member_goals(scope, target)
-    children_by_goal = member_goal_children(goals)
 
-    progress =
-      Enum.map(goals, fn goal ->
-        progress_shape(goal, Map.get(children_by_goal, goal.id, []))
-      end)
+    {progress_of(goals, member_goal_children(goals)), goals}
+  end
 
-    {progress, goals}
+  @doc """
+  The `Status.derive/4` progress shape of each of `goals`, from their
+  already-fetched children keyed by goal id (archived included). The math
+  `member_goal_progress/2` applies, for a caller that fetched the children
+  itself.
+  """
+  @spec progress_of([Task.t()], %{integer() => [Task.t()]}) :: [Status.goal_progress()]
+  def progress_of(goals, children_by_goal) do
+    Enum.map(goals, &progress_shape(&1, Map.get(children_by_goal, &1.id, [])))
   end
 
   # Fetches every member goal's child tasks (archived included, per D124) in one
@@ -405,7 +429,7 @@ defmodule Kanban.Targets.Progress do
   # target date reads :at_risk (D182) — and becomes the summary's
   # `:estimated_completion_date`, so the badge and the displayed date can never
   # disagree about which estimate they saw.
-  defp summarize_progress(target, progress, now, estimate) do
+  defp summarize_progress(target, progress, now, estimate, waiting_on) do
     {completed, total} = aggregate_children(progress)
 
     %{
@@ -414,7 +438,8 @@ defmodule Kanban.Targets.Progress do
       completed: completed,
       total: total,
       percentage: percentage(completed, total),
-      estimated_completion_date: estimate
+      estimated_completion_date: estimate,
+      waiting_on: waiting_on
     }
   end
 
@@ -427,12 +452,41 @@ defmodule Kanban.Targets.Progress do
   # Stored p50 dates are read first (one query) and only
   # the targets without one go into the lead-time sample, so a batch whose
   # targets all have a stored date runs no lead-time query at all.
+  #
+  # The predecessors (W3161) are paced alongside the batch and share its one
+  # stored read and its one lead-time query; their board ids are unscoped but
+  # only ever pace a date, never show anything.
   defp summarize_batch(triples, now) do
     paced = Enum.map(triples, &pace/1)
-    estimates = ForecastEstimates.for_targets(paced, now)
-    sample = paced |> ForecastEstimates.unresolved(estimates) |> batched_lead_times(now)
+    {edges, predecessors} = PredecessorEstimates.load(paced)
+    everything = paced ++ predecessors
+    estimates = ForecastEstimates.for_targets(everything, now)
+    sample = everything |> ForecastEstimates.unresolved(estimates) |> batched_lead_times(now)
 
-    summarize_paced_batch(paced, sample, now, estimates)
+    anchors = predecessor_anchors({paced, edges, predecessors}, estimates, sample, now)
+
+    summarize_paced_batch(paced, sample, now, estimates, anchors)
+  end
+
+  @doc """
+  The `Kanban.Targets.PredecessorEstimates` anchor of each estimable target in
+  `paced`, given what `PredecessorEstimates.load/1` returned for it, keyed by
+  id for `summarize_paced_batch/5`. Each predecessor is estimated exactly as a
+  target in the batch is: its stored date from `estimates` first, else its
+  lead time from `sample`, starting after its own predecessors. Both must
+  already cover the predecessors. Pure.
+  """
+  @spec predecessor_anchors(
+          {[paced()], [PredecessorEstimates.edge()], [paced()]},
+          ForecastEstimates.estimates(),
+          %{pos_integer() => [number()]},
+          DateTime.t()
+        ) :: %{pos_integer() => PredecessorEstimates.anchor()}
+  def predecessor_anchors({paced, edges, predecessors}, estimates, sample, now) do
+    PredecessorEstimates.anchors(paced, edges, predecessors, fn
+      {target, _progress, goals, remaining}, start ->
+        estimate(remaining, Map.get(estimates, target.id), goals, sample, now, start)
+    end)
   end
 
   @doc """
@@ -443,19 +497,25 @@ defmodule Kanban.Targets.Progress do
   `estimates` holds stored forecast dates keyed by subject id
   (`Kanban.Targets.ForecastEstimates`); a subject found there takes that date
   as its estimate instead of the lead-time projection. It defaults to none.
+
+  `anchors` holds each target's `Kanban.Targets.PredecessorEstimates` anchor
+  keyed by id: a lead-time estimate starts at its `:start`, and its
+  `:waiting_on` lands in the summary. It defaults to none, so a subject with
+  no anchor estimates from now with a `nil` `:waiting_on`.
   """
   @spec summarize_paced_batch(
           [paced()],
           %{pos_integer() => [number()]},
           DateTime.t(),
-          ForecastEstimates.estimates()
+          ForecastEstimates.estimates(),
+          %{pos_integer() => PredecessorEstimates.anchor()}
         ) :: [{subject_summary(), [Task.t()]}]
-  def summarize_paced_batch(paced, sample, now, estimates \\ %{}) do
+  def summarize_paced_batch(paced, sample, now, estimates \\ %{}, anchors \\ %{}) do
     # Status and Estimation both read this one `now`: Status takes today and
     # the creation day in now's zone, Estimation the time of day, so they are
     # structurally unable to disagree. A future caller that reintroduces a
     # separately-supplied `today` reintroduces D123 with it.
-    Enum.map(paced, &summarize_paced(&1, sample, now, estimates))
+    Enum.map(paced, &summarize_paced(&1, sample, now, estimates, anchors))
   end
 
   @doc """
@@ -471,16 +531,21 @@ defmodule Kanban.Targets.Progress do
   # One summary from a paced triple plus the batch's shared by-board sample.
   # The single anchor `now` both paces the estimate and is what Status
   # derives against.
-  defp summarize_paced({target, progress, goals, remaining}, sample, now, estimates) do
-    estimate = estimate(remaining, Map.get(estimates, target.id), goals, sample, now)
+  defp summarize_paced({target, progress, goals, remaining}, sample, now, estimates, anchors) do
+    %{start: start, waiting_on: waiting_on} =
+      Map.get(anchors, target.id, PredecessorEstimates.no_anchor())
 
-    {summarize_progress(target, progress, now, estimate), goals}
+    estimate = estimate(remaining, Map.get(estimates, target.id), goals, sample, now, start)
+
+    {summarize_progress(target, progress, now, estimate, waiting_on), goals}
   end
 
   @doc """
   One lead-time query for the union of the boards backing the goals of every
   paced tuple that still has work to pace; none when nothing is estimable.
-  The ids come only from scope-filtered goals, so it never widens the scope.
+  The ids come from the caller's scope-filtered goals and, in a batch with
+  dependencies, from predecessors read unscoped to pace a date only (W3161):
+  their boards pace their own estimate and are never displayed.
 
   The sample covers only work completed from midnight UTC on the first day of
   the forecast sample window (`Kanban.Forecasts.Compute.window/1`) onward;
@@ -514,15 +579,16 @@ defmodule Kanban.Targets.Progress do
   # (Map.values/1) would let one target's history pace another.
   #
   # A current stored forecast date wins whenever there is work left; with no
-  # stored date the lead-time projection is the fallback, unchanged.
-  defp estimate(nil, _stored, _goals, _sample, _now), do: nil
-  defp estimate(_remaining, %Date{} = stored, _goals, _sample, _now), do: stored
+  # stored date the lead-time projection is the fallback, counted from
+  # `start` — the latest incomplete predecessor's estimate, or nil for now.
+  defp estimate(nil, _stored, _goals, _sample, _now, _start), do: nil
+  defp estimate(_remaining, %Date{} = stored, _goals, _sample, _now, _start), do: stored
 
-  defp estimate(remaining, nil, goals, sample, now) do
+  defp estimate(remaining, nil, goals, sample, now, start) do
     goals
     |> board_ids()
     |> Enum.flat_map(&Map.get(sample, &1, []))
-    |> Estimation.estimated_completion_date(remaining, now)
+    |> Estimation.estimated_completion_date(remaining, now, start)
   end
 
   # The remaining child-task count to pace, or nil when there is nothing to

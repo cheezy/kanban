@@ -252,7 +252,11 @@ defmodule Kanban.Programs.ProgressTest do
       assert target_summary.target.id == target.id
       assert row == target_summary
 
-      assert Map.delete(summary, :program) == Map.delete(target_summary, :target)
+      # A program is not chained after predecessors, so only the target's
+      # summary carries :waiting_on (W3161).
+      assert Map.delete(summary, :program) == Map.drop(target_summary, [:target, :waiting_on])
+      assert target_summary.waiting_on == nil
+      refute Map.has_key?(summary, :waiting_on)
       assert summary.estimated_completion_date == ~D[2026-07-11]
     end
 

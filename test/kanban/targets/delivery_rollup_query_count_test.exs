@@ -124,6 +124,47 @@ defmodule Kanban.Targets.DeliveryRollupQueryCountTest do
     assert count_matching(build, "EXTRACT(EPOCH") == 0
   end
 
+  test "delivery rollup query count is unchanged with dependencies",
+       %{scope: scope, doing: doing} do
+    # W3161. Predecessors are loaded for the whole batch at once: one edge
+    # query, then one goal and one child query for every predecessor, whatever
+    # the depth of the chain or the number of boards it spans. They share the
+    # one stored read and the one lead-time sample with the visible targets.
+    [t1, t2, _t3] =
+      for name <- ["T1", "T2", "T3"] do
+        target = delivery_target_fixture(scope.user, %{name: name})
+        goal = goal_on_target(doing, target)
+        agent_task(doing, %{created_by_agent: name, parent_id: goal.id})
+        target
+      end
+
+    build = fn -> DeliveryRollup.build(scope) end
+    no_dependencies = count_queries(build)
+
+    # One invisible predecessor, on a stranger's board.
+    [p1, p2, p3, p4] = for _ <- 1..4, do: hidden_predecessor()
+    target_dependency_fixture(t1, p1)
+    one_edge = count_queries(build)
+
+    # A deeper chain and a second dependent, spread over four more boards.
+    target_dependency_fixture(p1, p2)
+    target_dependency_fixture(p2, p3)
+    target_dependency_fixture(t2, p4)
+    many_edges = count_queries(build)
+
+    assert one_edge == no_dependencies + 2,
+           "a batch with predecessors costs exactly two more queries " <>
+             "(#{no_dependencies} -> #{one_edge})"
+
+    assert many_edges == one_edge,
+           "predecessor queries must not grow with depth, dependents or boards " <>
+             "(#{one_edge} -> #{many_edges})"
+
+    assert count_matching(build, "WITH RECURSIVE") == 1
+    assert count_matching(build, ~s("target_forecasts")) == 1
+    assert count_matching(build, "EXTRACT(EPOCH") == 1
+  end
+
   test "no estimable target issues no lead-time query at all", %{scope: scope} do
     # The gate runs before the batched fetch, so a set with nothing to pace —
     # here, no targets at all — never touches the sample query.
@@ -166,6 +207,17 @@ defmodule Kanban.Targets.DeliveryRollupQueryCountTest do
     goal = task_fixture(column, %{type: :goal})
     {:ok, goal} = Tasks.update_task(goal, %{target_id: target.id})
     goal
+  end
+
+  # A target the scoped user cannot see, with one open child on a board of
+  # its own owner's.
+  defp hidden_predecessor do
+    stranger = user_fixture()
+    column = stranger |> board_fixture() |> column_fixture(%{name: "Doing"})
+    target = delivery_target_fixture(stranger)
+    goal = goal_on_target(column, target)
+    task_fixture(column, %{parent_id: goal.id})
+    target
   end
 
   defp agent_task(column, attrs) do

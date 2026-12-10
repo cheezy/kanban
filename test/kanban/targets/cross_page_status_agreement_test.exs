@@ -314,6 +314,97 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
   # exact context calls the boards page, target-detail page, and agents band
   # make (see lib/kanban_web/live/{board_live/index,target_live/show,agents_live}.ex).
 
+  # W3161: a dependent with no stored row whose own lead time reads on time,
+  # but whose predecessor's estimate pushes it past its target date. Both are
+  # paced by the same 1-day lead on the same board: the predecessor estimates
+  # Jul 27 from Jul 26, so the dependent starts Jul 27 and estimates Jul 28,
+  # one day after its Jul 27 target date. Its lag gap (0.9 of the work done,
+  # 30 of 31 days elapsed) stays under 0.15, so the slip is the only cause.
+  describe "cross page status agreement holds for a dependent target" do
+    setup ctx do
+      dependent = target_with_lead(ctx.user, ctx.doing, "Dependent", ~D[2026-07-27], 86_400)
+      predecessor = target_with_lead(ctx.user, ctx.doing, "Predecessor", ~D[2026-08-30], 86_400)
+
+      Map.merge(ctx, %{dependent: dependent, predecessor: predecessor})
+    end
+
+    test "without the dependency the dependent is on time on every path", ctx do
+      for status_fun <- [
+            &status_via_boards/3,
+            &status_via_target_detail/3,
+            &status_via_agents/3,
+            &status_via_agents_target/3
+          ] do
+        assert status_fun.(ctx.scope, ctx.dependent, @slip_now) == :on_track
+      end
+
+      assert status_via_app(ctx.scope, ctx.dependent, @slip_now) == "on_track"
+
+      assert estimate_via_boards(ctx.scope, ctx.dependent, @slip_now) == ~D[2026-07-27]
+    end
+
+    test "cross page status agreement holds for a dependent target", ctx do
+      target_dependency_fixture(ctx.dependent, ctx.predecessor)
+
+      for estimate_fun <- [
+            &estimate_via_boards/3,
+            &estimate_via_target_detail/3,
+            &estimate_via_agents_source/3,
+            &estimate_via_program_row/3
+          ] do
+        assert estimate_fun.(ctx.scope, ctx.dependent, @slip_now) == ~D[2026-07-28]
+      end
+
+      for status_fun <- [
+            &status_via_boards/3,
+            &status_via_target_detail/3,
+            &status_via_agents/3,
+            &status_via_agents_target/3,
+            &status_via_program_row/3
+          ] do
+        assert status_fun.(ctx.scope, ctx.dependent, @slip_now) == :at_risk
+      end
+
+      assert status_via_app(ctx.scope, ctx.dependent, @slip_now) == "at_risk"
+    end
+
+    test "a fresh stored forecast still wins over the chained fallback on every path", ctx do
+      target_dependency_fixture(ctx.dependent, ctx.predecessor)
+      target_forecast_fixture(ctx.dependent, ~D[2026-07-27])
+
+      for estimate_fun <- [
+            &estimate_via_boards/3,
+            &estimate_via_target_detail/3,
+            &estimate_via_agents_source/3
+          ] do
+        assert estimate_fun.(ctx.scope, ctx.dependent, @slip_now) == ~D[2026-07-27]
+      end
+
+      assert status_via_app(ctx.scope, ctx.dependent, @slip_now) == "on_track"
+      assert status_via_agents(ctx.scope, ctx.dependent, @slip_now) == :on_track
+    end
+  end
+
+  # The target's row on its program's page, through Kanban.Programs.
+  defp program_row(scope, target, now) do
+    program =
+      Kanban.Accounts.User
+      |> Repo.get!(target.owner_id)
+      |> Kanban.ProgramsFixtures.program_fixture()
+
+    target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+
+    scope
+    |> Kanban.Programs.get_program_progress(program, now)
+    |> Map.fetch!(:targets)
+    |> Enum.find(&(&1.target.id == target.id))
+  end
+
+  defp status_via_program_row(scope, target, now), do: program_row(scope, target, now).status
+
+  defp estimate_via_program_row(scope, target, now),
+    do: program_row(scope, target, now).estimated_completion_date
+
   defp status_via_boards(scope, target, now) do
     [summary] =
       scope

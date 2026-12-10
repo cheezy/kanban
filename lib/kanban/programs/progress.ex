@@ -48,6 +48,7 @@ defmodule Kanban.Programs.Progress do
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Targets.ForecastEstimates
+  alias Kanban.Targets.PredecessorEstimates
   alias Kanban.Targets.Status
 
   @typedoc """
@@ -93,23 +94,40 @@ defmodule Kanban.Programs.Progress do
         ) :: [program_progress()]
   def summarize_programs(scope, programs, now) do
     {program_paced, member_paced} = pace_programs(scope, programs)
-    members = List.flatten(member_paced)
-
     program_estimates = ForecastEstimates.for_programs(program_paced, now)
-    target_estimates = ForecastEstimates.for_targets(members, now)
 
-    sample =
-      fallback_lead_times(
-        {program_paced, program_estimates},
-        {members, target_estimates},
-        now
-      )
+    {sample, target_estimates, anchors} =
+      member_inputs(List.flatten(member_paced), {program_paced, program_estimates}, now)
 
     program_paced
     |> summaries(sample, now, program_estimates)
     |> Enum.zip_with(member_paced, fn summary, members ->
-      %{summary: rekey(summary), targets: summaries(members, sample, now, target_estimates)}
+      %{
+        summary: rekey(summary),
+        targets: summaries(members, sample, now, target_estimates, anchors)
+      }
     end)
+  end
+
+  # The members' stored dates, the one lead-time sample, and the members'
+  # predecessor anchors. The member rows start after their predecessors
+  # exactly as list_targets_with_status/2's do (W3161): the predecessors share
+  # the stored read and the lead-time query with the members and programs.
+  defp member_inputs(members, programs, now) do
+    {edges, predecessors} = PredecessorEstimates.load(members)
+    chained = members ++ predecessors
+    target_estimates = ForecastEstimates.for_targets(chained, now)
+    sample = fallback_lead_times(programs, {chained, target_estimates}, now)
+
+    anchors =
+      Targets.Progress.predecessor_anchors(
+        {members, edges, predecessors},
+        target_estimates,
+        sample,
+        now
+      )
+
+    {sample, target_estimates, anchors}
   end
 
   # One lead-time query over the programs and member targets with no stored
@@ -185,13 +203,15 @@ defmodule Kanban.Programs.Progress do
   defp pace_all(members), do: Enum.map(members, &Targets.Progress.pace/1)
 
   # Summaries only: the goals each summary is returned with are not needed.
-  defp summaries(paced, sample, now, estimates) do
+  defp summaries(paced, sample, now, estimates, anchors \\ %{}) do
     paced
-    |> Targets.Progress.summarize_paced_batch(sample, now, estimates)
+    |> Targets.Progress.summarize_paced_batch(sample, now, estimates, anchors)
     |> Enum.map(fn {summary, _goals} -> summary end)
   end
 
+  # Programs are not chained after predecessors (W3161), so their summaries
+  # carry no :waiting_on.
   defp rekey(%{target: program} = summary) do
-    summary |> Map.delete(:target) |> Map.put(:program, program)
+    summary |> Map.drop([:target, :waiting_on]) |> Map.put(:program, program)
   end
 end

@@ -37,8 +37,10 @@ defmodule Kanban.Targets.ForecastEstimates do
   ## Queries and scope
 
   `for_targets/2` and `for_programs/2` each issue at most one query for a whole
-  batch, and none when nothing in the batch is estimable. The ids come only
-  from subjects the caller's scope already let it see, and the stored rows are
+  batch, and none when nothing in the batch is estimable. The ids come from
+  subjects the caller's scope already let it see, plus, in a batch with
+  dependencies, predecessors read unscoped whose dates only pace a dependent's
+  estimate and are never shown (W3161). The stored rows are
   whole-subject dates with no task, goal or board detail, so every viewer who
   can see a target or program and has remaining work in view gets the same
   forecast date without any further access rule. A viewer whose visible goals

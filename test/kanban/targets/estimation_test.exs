@@ -137,4 +137,57 @@ defmodule Kanban.Targets.EstimationTest do
                Date.add(@today, 2)
     end
   end
+
+  describe "estimated_completion_date/4" do
+    test "estimated_completion_date with a start date after now starts there" do
+      # Two days of work starting five days out, at the same 08:00, lands on
+      # start + 2.
+      start = Date.add(@today, 5)
+
+      assert Estimation.estimated_completion_date([@day * 1.0], 2, @now, start) ==
+               Date.add(start, 2)
+    end
+
+    test "the start keeps now's time of day, so a same-day projection stays on start" do
+      # A 12-hour median from 08:00 on the start day finishes at 20:00 that day.
+      start = Date.add(@today, 3)
+
+      assert Estimation.estimated_completion_date([@day / 2], 1, @now, start) == start
+    end
+
+    test "a start date of today gives exactly the estimate with no start" do
+      leads = [@day / 2, @day * 2.0]
+
+      assert Estimation.estimated_completion_date(leads, 3, @now, @today) ==
+               Estimation.estimated_completion_date(leads, 3, @now)
+    end
+
+    test "a start date in the past gives exactly the estimate with no start" do
+      leads = [@day * 1.0]
+
+      assert Estimation.estimated_completion_date(leads, 2, @now, Date.add(@today, -10)) ==
+               Estimation.estimated_completion_date(leads, 2, @now)
+    end
+
+    test "a nil start gives exactly the estimate with no start" do
+      assert Estimation.estimated_completion_date([@day * 1.0], 2, @now, nil) ==
+               Date.add(@today, 2)
+    end
+
+    test "a start date still returns nil for an empty sample or nothing remaining" do
+      start = Date.add(@today, 5)
+
+      assert Estimation.estimated_completion_date([], 2, @now, start) == nil
+      assert Estimation.estimated_completion_date([@day * 1.0], 0, @now, start) == nil
+    end
+
+    test "the start is read against now's own zone, not UTC" do
+      # 23:30 in Los Angeles is already the next day in UTC. A start of the
+      # local tomorrow is one day out, so one 1-hour task lands on that day.
+      local = DateTime.new!(~D[2026-07-17], ~T[23:30:00], "America/Los_Angeles")
+
+      assert Estimation.estimated_completion_date([600.0], 1, local, ~D[2026-07-18]) ==
+               ~D[2026-07-18]
+    end
+  end
 end
