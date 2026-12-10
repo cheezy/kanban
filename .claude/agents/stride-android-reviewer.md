@@ -53,8 +53,12 @@ Work in the repository root (the folder holding `.stride.md`). The base is
   (`src/test/screenshots/`), font binaries and generated files (the generated
   `strings.xml` and `locales_config.xml`, core:designsystem's `DesignTokens.kt`
   and the API client);
-  review a generated file's shape only on a branch that adds or changes its
-  generator in `lib/kanban/mobile/`.
+  on a branch that adds or changes a generator in `lib/kanban/mobile/`, check
+  in round 1 every file that generator writes, the files it already wrote
+  before the branch too, against each generated-file rule in `skill-review.md`
+  (the header names every source that decides what the file holds, and a test
+  asserts each name); never check a rule on the file the branch adds and stop
+  there (W2831).
 - Read the other files the change adds (a manifest, a resource XML, an ExUnit
   guard test, android.yml) for what they break of the skills.
 - From the first round, review the branch's changes to `README.md`, `docs/`
