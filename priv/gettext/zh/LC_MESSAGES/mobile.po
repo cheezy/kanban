@@ -2512,3 +2512,15 @@ msgstr "请先为此设备设置屏幕锁定。Stride 会用它来确认你的�
 msgctxt "sign_in_biometric_required"
 msgid "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
 msgstr "请先在此设备上添加指纹或面部。在此版本的 Android 上，Stride 需要用其中一种来确认你的批准。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back"
+msgid "Back"
+msgstr "返回"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_now"
+msgid "Back to Now"
+msgstr "返回现在"

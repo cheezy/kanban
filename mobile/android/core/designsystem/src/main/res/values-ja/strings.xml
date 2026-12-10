@@ -392,6 +392,8 @@
     <string name="settings_time_zone_search_prompt">検索</string>
     <string name="settings_updates">更新情報</string>
     <string name="settings_zone_unknown">Stride はそのタイムゾーンを認識できないため、保存されませんでした。</string>
+    <string name="shell_back">戻る</string>
+    <string name="shell_back_to_now">いまに戻る</string>
     <string name="shell_close">閉じる</string>
     <string name="shell_new_task">新しいタスク</string>
     <string name="shell_settings">設定</string>

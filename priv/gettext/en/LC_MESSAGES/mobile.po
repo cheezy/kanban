@@ -2554,3 +2554,15 @@ msgstr "Set a screen lock on this device first. Stride uses it to confirm your a
 msgctxt "sign_in_biometric_required"
 msgid "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
 msgstr "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back"
+msgid "Back"
+msgstr "Back"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_now"
+msgid "Back to Now"
+msgstr "Back to Now"

@@ -15,7 +15,9 @@ import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
 import com.stridelikeaboss.core.network.ApiAppAccess
+import com.stridelikeaboss.core.network.ApiShellSummary
 import com.stridelikeaboss.core.network.ApiTokenExchange
+import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.fixtures.FixtureBodies
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +64,9 @@ internal enum class StubSignIn(val mode: String) {
             device = { DeviceDetails.of(name = DEVICE, deviceClass = DeviceClass.PHONE) }
         )
     }
+
+    /** The shell's summary, from the same fixtures as [services]. */
+    fun summary(): ShellSummarySource = ApiShellSummary(FixtureStrideApi())
 
     /** What the authorize page sends back, or null while the person is still on it. */
     private val answer: String?

@@ -346,3 +346,24 @@ W2834 (the Room cache and connectivity), fixed in the task:
   `sqlite_master` for a table the older schema did not have.
 - A KDoc on a module, a test class or a test name says every rule it holds,
   every binding a test replaces included.
+
+W2833 (the app shell), fixed in the task:
+
+- A sheet takes its colours, paddings, grabber and buttons from the board it
+  belongs to (AndroidCapture for New task), never from another screen's sheet;
+  read that board's `.sheet`, `.grabber`, `.row` and `.btn` rules, with their
+  `[data-platform="android"]` overrides, before drawing it.
+- A board's `.btn.btn-text` on Android is 48 dp tall, 20 dp at the sides and
+  semibold: Material's `TextButton` (40 dp, 12 dp, medium) needs
+  `heightIn(min = 48.dp)`, `contentPadding` and the weight, and a test on its
+  laid-out size.
+- A placeholder screen still draws what its board shows of it: the title alone
+  on its row and the dismiss button where and as the board labels it.
+- A KDoc that states a value (a padding, a colour, a size) matches the code;
+  a value the tokens cannot draw (no `--scrim`) is named as a departure in the
+  KDoc, with the board's value beside it.
+- A debug module's KDoc names every binding it provides.
+- Each branch in the changed `src/main` lines is broken on its own, not only
+  through the tests written for it: a return to the front after a stop, a
+  second start with no stop, and `isChangingConfigurations` each got a test
+  only once broken alone.

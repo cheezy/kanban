@@ -2554,3 +2554,15 @@ msgstr "Richten Sie zuerst eine Displaysperre auf diesem Gerät ein. Stride best
 msgctxt "sign_in_biometric_required"
 msgid "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
 msgstr "Richten Sie zuerst einen Fingerabdruck oder die Gesichtserkennung auf diesem Gerät ein. Unter dieser Android-Version braucht Stride eines von beiden, um Ihre Genehmigungen zu bestätigen."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back"
+msgid "Back"
+msgstr "Zurück"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_now"
+msgid "Back to Now"
+msgstr "Zurück zu Jetzt"

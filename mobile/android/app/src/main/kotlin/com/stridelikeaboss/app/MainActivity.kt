@@ -21,27 +21,32 @@ import kotlinx.coroutines.launch
 
 /**
  * The app's single activity. It shows the Sign in screen until the device is
- * signed in and its plan includes the app, then the placeholder until the
- * first screens arrive, and the Update required screen once the server
- * refuses this version. It opens the browser for the sign-in view model and
- * tells it when the app comes to the front and leaves it.
+ * signed in and its plan includes the app, then the shell, and the Update
+ * required screen once the server refuses this version, as the shell's view
+ * model decides. It opens the browser for the sign-in view model and tells it
+ * and the shell when the app comes to the front and leaves it.
  */
 @AndroidEntryPoint
 internal class MainActivity : ComponentActivity() {
     private val app: AppViewModel by viewModels()
     private val signIn: SignInViewModel by viewModels()
+    private val shell: ShellViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        shell.follow(app.uiState, signIn.uiState)
         setContent {
-            val state by app.uiState.collectAsStateWithLifecycle()
+            val screen by shell.screen.collectAsStateWithLifecycle()
             val signInState by signIn.uiState.collectAsStateWithLifecycle()
+            val shellState by shell.uiState.collectAsStateWithLifecycle()
             StrideTheme {
                 StrideApp(
-                    state = state,
+                    screen = screen,
                     signIn = signInState,
                     signInActions = signIn,
+                    shell = shellState,
+                    shellActions = shell.actions,
                     onOpenStore = { link -> openStore(link) }
                 )
             }
@@ -54,12 +59,16 @@ internal class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         signIn.onForeground()
+        shell.onForeground()
     }
 
     override fun onStop() {
         // A stop for a new configuration, as when its window is resized beside
         // the browser, is not the app leaving the front.
-        if (!isChangingConfigurations) signIn.onBackground()
+        if (!isChangingConfigurations) {
+            signIn.onBackground()
+            shell.onBackground()
+        }
         super.onStop()
     }
 

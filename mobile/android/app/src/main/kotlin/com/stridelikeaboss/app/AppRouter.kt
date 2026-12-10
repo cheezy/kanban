@@ -1,0 +1,129 @@
+package com.stridelikeaboss.app
+
+import androidx.compose.runtime.Stable
+import com.stridelikeaboss.core.network.ShellSummarySource
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** What the shell's controls do. */
+@Stable
+internal interface ShellActions {
+    fun select(destination: Destination)
+
+    /** Follows a back gesture; false when the shell has nothing to go back to. */
+    fun back(): Boolean
+
+    fun openSettings()
+
+    fun openNewTask()
+
+    fun closeSheet()
+}
+
+/**
+ * Holds the shell's back stacks, sheets and badge, as the iOS app's AppRouter
+ * does. It keeps them only while the shell is the screen: any other screen
+ * (a sign-out, Update required) clears them, and a summary that set out
+ * before the clear is dropped when it lands, so nothing of the last person
+ * stays behind. Called on the main thread.
+ */
+internal class AppRouter(private val summary: ShellSummarySource) : ShellActions {
+    private val state = MutableStateFlow(ShellState())
+    val uiState: StateFlow<ShellState> = state.asStateFlow()
+
+    private var session = 0
+    private var request = 0
+    private var showing: RootScreen? = null
+
+    /** Whether the shell is the screen. */
+    val showsShell: Boolean get() = showing == RootScreen.Shell
+
+    /**
+     * Keeps the shell only while [screen] is the shell. Returns true when the
+     * shell has just started showing, when its summary is to be loaded.
+     */
+    fun follow(screen: RootScreen): Boolean {
+        val wasShell = showsShell
+        showing = screen
+        if (screen == RootScreen.Shell) return !wasShell
+        session += 1
+        state.value = ShellState()
+        return false
+    }
+
+    /**
+     * Loads the person's name and the decisions waiting on them; a failed half
+     * keeps what showed. An answer that lands after a later request set out,
+     * or after a clear, is dropped, so an older answer never replaces a newer one.
+     */
+    suspend fun refresh() {
+        val asked = session
+        request += 1
+        val mine = request
+        val loaded = summary.load()
+        if (asked != session || mine != request) return
+        state.update { shell ->
+            shell.copy(waiting = loaded.waiting ?: shell.waiting, person = loaded.name ?: shell.person)
+        }
+    }
+
+    /** Selecting the destination already selected takes it back to its first screen; the others keep their stacks. */
+    override fun select(destination: Destination) {
+        state.update { shell ->
+            if (destination == shell.selected) {
+                shell.copy(stacks = shell.stacks + (destination to ShellState.ROOTS.getValue(destination)))
+            } else {
+                shell.copy(selected = destination)
+            }
+        }
+    }
+
+    /** Pushes [route] onto [destination]'s stack without leaving the selected destination. */
+    fun push(route: ShellRoute, destination: Destination) {
+        state.update { shell ->
+            shell.copy(stacks = shell.stacks + (destination to shell.stacks.getValue(destination) + route))
+        }
+    }
+
+    /** Opens [boardId] on the Boards destination, on its Backlog column. */
+    fun openBacklog(boardId: Long) {
+        val board = ShellRoute.Board(boardId, BoardColumn.BACKLOG)
+        state.update { shell ->
+            shell.copy(
+                selected = Destination.BOARDS,
+                stacks = shell.stacks + (Destination.BOARDS to ShellState.ROOTS.getValue(Destination.BOARDS) + board)
+            )
+        }
+    }
+
+    /**
+     * Closes Settings, else pops the selected stack, else goes from another
+     * destination's first screen to Now. On Now's first screen there is
+     * nothing to go back to, and the system leaves the app.
+     */
+    override fun back(): Boolean {
+        val shell = state.value
+        val next = when {
+            shell.settingsOpen -> shell.copy(settingsOpen = false)
+            !shell.atRoot -> shell.copy(stacks = shell.stacks + (shell.selected to shell.stack.dropLast(1)))
+            shell.backGoesToNow -> shell.copy(selected = Destination.NOW)
+            else -> return false
+        }
+        state.value = next
+        return true
+    }
+
+    override fun openSettings() {
+        state.update { shell -> shell.copy(settingsOpen = true) }
+    }
+
+    override fun openNewTask() {
+        state.update { shell -> shell.copy(sheet = ShellSheet.NEW_TASK) }
+    }
+
+    override fun closeSheet() {
+        state.update { shell -> shell.copy(sheet = null) }
+    }
+}

@@ -1,5 +1,9 @@
 package com.stridelikeaboss.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.stridelikeaboss.app.signin.SignInActions
@@ -8,24 +12,29 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.app.update.UpdateRequiredScreen
 
 /**
- * The app's root: the Update required screen in place of everything once the
- * server refuses this version; otherwise the Sign in screen for a device that
- * is not signed in or a person whose plan lacks the app, and the app itself
- * for everyone else and while the token store has not answered.
+ * The app's root, as [RootScreen] decides it: Update required, the Sign in
+ * screen, the background alone while the sign-in has not answered, or the
+ * shell. Only the shell shows what the server said about the person, so a
+ * device that is signed out shows none of it.
  */
 @Composable
 internal fun StrideApp(
-    state: AppUiState,
+    screen: RootScreen,
     signIn: SignInUiState,
     signInActions: SignInActions,
+    shell: ShellState,
+    shellActions: ShellActions,
     onOpenStore: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    when (state) {
-        AppUiState.Placeholder ->
-            if (signIn.showsScreen) SignInScreen(signIn, signInActions, modifier) else PlaceholderScreen(modifier)
+    when (screen) {
+        is RootScreen.UpdateRequired ->
+            UpdateRequiredScreen(onOpenStore = { onOpenStore(screen.storeLink) }, modifier = modifier)
 
-        is AppUiState.UpdateRequired ->
-            UpdateRequiredScreen(onOpenStore = { onOpenStore(state.storeLink) }, modifier = modifier)
+        RootScreen.SignIn -> SignInScreen(signIn, signInActions, modifier)
+
+        RootScreen.Blank -> Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+
+        RootScreen.Shell -> AppShell(shell, shellActions, modifier)
     }
 }

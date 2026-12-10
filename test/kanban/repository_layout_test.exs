@@ -91,7 +91,7 @@ defmodule Kanban.RepositoryLayoutTest do
     "mobile/android/gradle/wrapper/gradle-wrapper.jar",
     "mobile/android/gradle/wrapper/gradle-wrapper.properties",
     "mobile/android/build-logic/convention/build.gradle.kts",
-    "mobile/android/app/src/test/screenshots/PlaceholderScreenshotTest.light.png",
+    "mobile/android/app/src/test/screenshots/AppShellScreenshotTest.nowLight.png",
     "mobile/android/core/designsystem/src/main/res/font/geist_variable.ttf",
     "mobile/android/core/designsystem/src/main/assets/licenses/Geist-OFL.txt"
   ]

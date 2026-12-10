@@ -1,0 +1,103 @@
+# Android App Shell
+
+This document is for contributors who work on the native Android app in
+`mobile/android`. It describes what the app shows once it starts: the root's
+order of screens, and the shell a signed-in person moves around in, with its
+four destinations, their back stacks, Settings and the New task sheet. The
+design is sections 6 and 13 of the
+[Phase 1 design](plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md), the artboards
+are AndroidMain and AndroidSettings in the Stride Mobile 1.0 design artifact,
+and the sign-in before it is in [Android Sign-in](android-sign-in.md).
+
+## The root
+
+`RootScreen.of` decides what the activity shows from two things: the app-wide
+update state and the sign-in's phase. The first that applies wins:
+
+| Root | When |
+|---|---|
+| Update required | the server refused this version (a 426) |
+| Sign in | signed out, signing in, or the plan does not include the app |
+| Blank | the token store has not answered yet, or a new sign-in is checking the plan |
+| Shell | signed in, with the plan checked or unknown (offline) |
+
+Blank is the background alone, so nothing of the last person shows while the
+app decides. Only the shell shows what the server said about the person.
+
+## The shell
+
+`AppShell` draws the top app bar, the selected destination's screen and
+Material's `NavigationSuiteScaffold`: a navigation bar of Now, Review, Boards
+and Agents with its pill indicator on a phone, and Material's own choice, a
+rail, on a wider window. On Now's first screen the top bar shows the person's
+avatar, which opens Settings, and the New task button floats above the bar.
+Another destination, or a screen pushed on Now, shows neither. A pushed screen
+shows a back arrow labelled Back.
+
+Each destination's screen is a blank placeholder until the task that builds it
+replaces it.
+
+### State
+
+`ShellViewModel` holds an `AppRouter`, which keeps the `ShellState`: the
+selected destination, a back stack for each destination, whether Settings is
+open, the open sheet, the person's name and the count of decisions waiting.
+Because the view model holds them, the back stacks and an open sheet outlive a
+new configuration: a rotation, a fold or a window resized beside another app.
+Navigation 3's `NavDisplay` draws each stack, and the composables send every
+change back to the router through `ShellActions`.
+
+- Selecting another destination keeps its stack; selecting the one already
+  selected takes it back to its first screen.
+- A route can be pushed on a destination that is not selected, which keeps the
+  selection. `openBacklog(boardId)` selects Boards and opens that board on its
+  Backlog column.
+- Back closes Settings first, then pops a pushed screen, then goes from
+  another destination's first screen to Now. On Now's first screen it leaves
+  the app to Android.
+
+### The summary
+
+When the shell starts showing, the router loads `ShellSummary` from core:network:
+the person's name from `GET /api/me` and the decisions waiting on them from
+`GET /api/me/decisions`'s `summary.waiting`, which Now's badge shows. A zero
+count hides the badge, and TalkBack reads the count in words on Now. It loads
+again each time the app comes back to the front with the shell showing, after
+it was stopped; a new configuration is not a return, so it loads nothing. A
+failed load keeps what was shown.
+
+### Leaving the shell
+
+Any other root (signed out, Update required, a new sign-in) resets the shell
+to Now with every stack at its first screen and clears the name and the count.
+Each reset starts a new session, and a summary that set out in an earlier
+session is dropped when it arrives, so a late answer never shows the last
+person's data after sign-out.
+
+## Settings and the New task sheet
+
+Settings is a screen pushed over the whole shell, with no navigation bar, on
+the sunken surface, and a back arrow labelled Back to Now. The New task sheet
+is held at the shell's level, over every destination, and closes with its
+Cancel button or a swipe down. Both are placeholders until their tasks fill
+them.
+
+## Tests
+
+- `AppRouterTest`: the root's order, selecting and resetting stacks, the
+  badge, back, sign-out and the late answer, and open backlog.
+- `AppShellTest`: what each state shows, what TalkBack reads, the 48 dp
+  targets and which action each control sends.
+- `AppShellScreenshotTest`: Now, a pushed board, Settings and the sheet in
+  both themes, Now at 200% in German, and the tablet's rail.
+- `ShellViewModelTest`: the summary loads once when the shell starts showing,
+  again on a return to the front, not on a second start with no stop, and not
+  while another root shows.
+- `ShellRefreshTest`: through the real activity, a new configuration loads the
+  summary no second time and a return to the front loads it again.
+- `ApiShellSummaryTest` (core:network): the name and the waiting count read
+  from the fixtures, and either half left null when the server cannot give it.
+- `ShellActivityTest`: the shell after a stub sign-in, and a new configuration
+  keeping the selection and the open sheet.
+- `ShellTest` (on an emulator): each destination opens with its TalkBack
+  labels under the Accessibility Test Framework's checks.

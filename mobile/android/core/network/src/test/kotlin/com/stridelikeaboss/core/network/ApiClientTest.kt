@@ -344,6 +344,14 @@ class ApiClientTest {
     }
 
     @Test
+    fun `the shell takes decisions answered by a 200 with no body as no count`() = runTest {
+        server.enqueue(ok(ME))
+        server.enqueue(ok(""))
+
+        assertEquals(ShellSummary(name = "Alex Example", waiting = null), ApiShellSummary(api()).load())
+    }
+
+    @Test
     fun `a token exchange answered by a 200 with no body fails the sign-in`() = runTest {
         server.enqueue(ok(""))
 

@@ -42,6 +42,9 @@ biometric = "1.4.0"
 # 2026-12-10 (W2834). Room 3 is a separate artifact line (androidx.room3)
 # without SupportSQLite, which the cache's scrub (its checkpoints and VACUUM) uses.
 room = "2.8.5"
+# The app shell's back stacks (app): the latest stable release of
+# androidx.navigation3 on 2026-12-10 (W2833).
+navigation3 = "1.2.2"
 
 [libraries]
 # Gradle plugins, used by the convention plugins in build-logic.
@@ -75,6 +78,10 @@ androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref =
 
 # The update-required screen (app, W2828)
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+
+# The app shell (app, W2833): the navigation suite is BOM-managed.
+androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
+androidx-compose-material3-adaptive-navigation-suite = { module = "androidx.compose.material3:material3-adaptive-navigation-suite" }
 
 # App
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }

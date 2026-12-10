@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.component.AgentAvatar
 import com.stridelikeaboss.core.designsystem.component.AgentAvatarContent
 import com.stridelikeaboss.core.designsystem.component.AvatarSize
+import com.stridelikeaboss.core.designsystem.component.CountBadge
 import com.stridelikeaboss.core.designsystem.component.DecisionCard
 import com.stridelikeaboss.core.designsystem.component.DecisionCardContent
 import com.stridelikeaboss.core.designsystem.component.DecisionKind
@@ -60,6 +61,9 @@ internal object SharedComponentSamples {
 
     val fetchedAt: Instant = Instant.parse("2026-11-18T09:41:00Z")
     val utc: TimeZone = TimeZone.getTimeZone("UTC")
+
+    /** One digit, two, a thousands separator, and zero, which shows nothing. */
+    val badgeCounts = listOf(4, 12, 1_234, 0)
 
     val verdicts =
         listOf(
@@ -200,6 +204,9 @@ internal fun PillsGallery() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             for (priority in Priority.entries) PriorityDot(priority)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (count in SharedComponentSamples.badgeCounts) CountBadge(count)
         }
         for (size in AvatarSize.entries) {
             FlowRow(

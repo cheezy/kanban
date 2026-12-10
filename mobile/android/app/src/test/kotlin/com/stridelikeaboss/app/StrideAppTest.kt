@@ -1,12 +1,15 @@
 package com.stridelikeaboss.app
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -24,6 +27,19 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+/** A shell whose controls do nothing, for tests that only read the root. */
+internal object NoShellActions : ShellActions {
+    override fun select(destination: Destination) = Unit
+
+    override fun back(): Boolean = false
+
+    override fun openSettings() = Unit
+
+    override fun openNewTask() = Unit
+
+    override fun closeSheet() = Unit
+}
 
 // Robolectric's legacy graphics cannot draw the screens' vector icons, and its
 // default window is too short to hold Sign in, so the tests run on the phone's.
@@ -52,13 +68,15 @@ class StrideAppTest {
         compose.enableAccessibilityChecks()
     }
 
-    private fun show(state: AppUiState, phase: SignInPhase) {
+    private fun show(state: AppUiState, phase: SignInPhase, shell: ShellState = ShellState()) {
         compose.setContent {
             StrideTheme {
                 StrideApp(
-                    state = state,
+                    screen = RootScreen.of(state, phase),
                     signIn = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL),
                     signInActions = actions,
+                    shell = shell,
+                    shellActions = NoShellActions,
                     onOpenStore = { opened += it }
                 )
             }
@@ -68,25 +86,42 @@ class StrideAppTest {
     private fun string(id: Int): String = context.getString(id)
 
     @Test
-    fun `a signed-in device shows the app`() {
-        show(AppUiState.Placeholder, SIGNED_IN)
+    fun `a signed-in device shows the shell`() {
+        show(AppUiState.UpToDate, SIGNED_IN)
 
-        compose.onNodeWithText(string(R.string.app_name)).assertIsDisplayed()
+        compose.onNodeWithText(string(DesignR.string.tab_agents)).assertIsDisplayed()
         compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertDoesNotExist()
         compose.onNodeWithText(string(DesignR.string.update_required_title)).assertDoesNotExist()
     }
 
     @Test
-    fun `nothing but the app's name shows before the token store answers`() {
-        show(AppUiState.Placeholder, SignInPhase.Starting)
+    fun `nothing shows before the token store answers`() {
+        show(AppUiState.UpToDate, SignInPhase.Starting)
 
-        compose.onNodeWithText(string(R.string.app_name)).assertIsDisplayed()
-        compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertDoesNotExist()
+        compose.onAllNodes(hasText("", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `nothing shows while the server checks the plan`() {
+        show(AppUiState.UpToDate, SignInPhase.SignedIn(SignInPhase.Access.CHECKING))
+
+        compose.onAllNodes(hasText("", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a signed-out device shows nothing the server said about the last person`() {
+        show(AppUiState.UpToDate, SignInPhase.SignedOut(), ShellState(waiting = 4, person = PERSON))
+
+        compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertIsDisplayed()
+        compose.onNodeWithText(PERSON, substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription(PERSON, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("4").assertDoesNotExist()
+        compose.onNodeWithText(string(DesignR.string.tab_now)).assertDoesNotExist()
     }
 
     @Test
     fun `a signed-out device shows Sign in, whose button starts a sign-in`() {
-        show(AppUiState.Placeholder, SignInPhase.SignedOut())
+        show(AppUiState.UpToDate, SignInPhase.SignedOut())
 
         compose.onNodeWithText(string(DesignR.string.sign_in_tagline)).assertIsDisplayed()
         compose.onNodeWithText(string(DesignR.string.sign_in_action)).assertHasClickAction().performClick()
@@ -96,7 +131,7 @@ class StrideAppTest {
 
     @Test
     fun `a locked person sees the panel in the app's place`() {
-        show(AppUiState.Placeholder, SignInPhase.Locked)
+        show(AppUiState.UpToDate, SignInPhase.Locked)
 
         compose.onNodeWithText(string(DesignR.string.sign_in_locked_title)).assertIsDisplayed()
     }
@@ -105,7 +140,7 @@ class StrideAppTest {
     fun `a required update replaces the app and its button opens the store link`() {
         show(AppUiState.UpdateRequired(LINK), SIGNED_IN)
 
-        compose.onNodeWithText(string(R.string.app_name)).assertDoesNotExist()
+        compose.onNodeWithText(string(DesignR.string.tab_now)).assertDoesNotExist()
         compose.onNode(isHeading()).assertTextEquals(string(DesignR.string.update_required_title))
         compose.onNodeWithText(string(DesignR.string.update_required_message)).assertIsDisplayed()
         // The App Store button is iOS's, and Android's resources leave its string out.
@@ -128,6 +163,7 @@ class StrideAppTest {
     private companion object {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
         const val APP_STORE = "App Store"
+        const val PERSON = "Alex Example"
         val SIGNED_IN = SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED)
     }
 }

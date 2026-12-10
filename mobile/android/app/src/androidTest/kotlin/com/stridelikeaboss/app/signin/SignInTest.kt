@@ -12,7 +12,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.app.MainActivity
-import com.stridelikeaboss.app.R
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import org.junit.After
 import org.junit.Rule
@@ -54,8 +53,8 @@ internal class SignInTest {
     fun allowSignsInAndShowsTheApp() {
         signIn("allow")
 
-        compose.waitUntilDoesNotExist(hasText(string(DesignR.string.sign_in_tagline)), WAIT_MILLIS)
-        compose.onNodeWithText(string(R.string.app_name)).assertIsDisplayed()
+        compose.waitUntilExactlyOneExists(hasText(string(DesignR.string.tab_agents)), WAIT_MILLIS)
+        compose.onNodeWithText(string(DesignR.string.sign_in_tagline)).assertDoesNotExist()
         compose.onNodeWithText(string(DesignR.string.sign_in_locked_title)).assertDoesNotExist()
     }
 

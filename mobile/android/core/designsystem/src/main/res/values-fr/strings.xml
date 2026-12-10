@@ -429,6 +429,8 @@
     <string name="settings_time_zone_search_prompt">Rechercher</string>
     <string name="settings_updates">Mises à jour</string>
     <string name="settings_zone_unknown">Stride ne connaît pas ce fuseau horaire, donc il n’a pas été enregistré.</string>
+    <string name="shell_back">Retour</string>
+    <string name="shell_back_to_now">Retour à Maintenant</string>
     <string name="shell_close">Fermer</string>
     <string name="shell_new_task">Nouvelle tâche</string>
     <string name="shell_settings">Paramètres</string>

@@ -51,10 +51,12 @@ patterns.
 - Merge a row's parts for TalkBack with `Modifier.semantics(mergeDescendants = true)` and give state a `stateDescription`; never read a progress bar twice.
 - Draw a disabled control in a disabled colour from the scheme, never with `Modifier.alpha`.
 - Never focus a text field when its screen or sheet opens; the keyboard comes up uninvited (iOS W2800).
-- Read German at 200% by eye on the phone and the tablet: long compounds break mid-word.
+- Read German at 200% by eye on the phone and the tablet: long compounds break mid-word. Give a short label that can outgrow its slot (a navigation item's) `hyphens = Hyphens.Auto` and `lineBreak = LineBreak.Paragraph`, so it breaks with a hyphen (W2833).
+- Material 3's `IconButton` lays itself out at 40 dp and keeps 48 dp only as its touch area; where the artboard draws a 48 dp icon button, or a test measures its bounds, give it `Modifier.size(48.dp)` (W2833).
 
 **Layout**
-- Use `NavigationSuiteScaffold` for the top level and `ListDetailPaneScaffold` for Review (design §13); pick a layout from the window size class, the compact one when it is unknown.
+- Use `NavigationSuiteScaffold` for the top level and `ListDetailPaneScaffold` for Review (design §13); pick a layout from the window size class, the compact one when it is unknown. The shell (`AppShell`, W2833) holds the bar, the top bar and the New task sheet; build a destination's screens inside it.
+- Navigation3's `NavDisplay` keeps an entry's content from the frame the entry first showed, so a lambda that captured the state draws it stale: read the state through `rememberUpdatedState` inside the entry, as `AppShell` does (W2833).
 - Give every action a swipe does a button as well.
 - Handle J, K, F, A and R with `onKeyEvent` on tablets and with a hardware keyboard; the keys act only when the action could be tapped.
 - Draw edge to edge (`enableEdgeToEdge()` is on in `MainActivity`) and pad content with the window insets.

@@ -413,6 +413,8 @@
     "settings_time_zone_search_prompt": "検索",
     "settings_updates": "更新情報",
     "settings_zone_unknown": "Stride はそのタイムゾーンを認識できないため、保存されませんでした。",
+    "shell_back": "戻る",
+    "shell_back_to_now": "いまに戻る",
     "shell_close": "閉じる",
     "shell_new_task": "新しいタスク",
     "shell_settings": "設定",

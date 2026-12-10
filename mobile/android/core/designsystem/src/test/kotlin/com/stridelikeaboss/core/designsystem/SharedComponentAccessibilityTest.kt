@@ -37,9 +37,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.component.AgentFamily
 import com.stridelikeaboss.core.designsystem.component.AvatarSize
+import com.stridelikeaboss.core.designsystem.component.COUNT_BADGE_TAG
+import com.stridelikeaboss.core.designsystem.component.CountBadge
 import com.stridelikeaboss.core.designsystem.component.DecisionCard
 import com.stridelikeaboss.core.designsystem.component.DiffLine
 import com.stridelikeaboss.core.designsystem.component.DiffLineKind
@@ -313,6 +317,34 @@ class SharedComponentAccessibilityTest {
     }
 
     @Test
+    fun `a count badge shows for a count and not for zero, and TalkBack reads none of it`() {
+        show {
+            Column {
+                CountBadge(0)
+                CountBadge(4)
+            }
+        }
+        compose.onAllNodesWithTag(COUNT_BADGE_TAG, useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodes(hasText("4")).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a count badge of one digit is an 18 dp circle`() {
+        show { CountBadge(4) }
+        val badge = compose.onNodeWithTag(COUNT_BADGE_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(18.dp, badge.width)
+        assertEquals(18.dp, badge.height)
+    }
+
+    @Test
+    fun `a count badge of more digits widens and stays 18 dp tall`() {
+        show { CountBadge(1_234) }
+        val badge = compose.onNodeWithTag(COUNT_BADGE_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("wider than 18 dp: ${badge.width}", badge.width > 18.dp)
+        assertEquals(18.dp, badge.height)
+    }
+
+    @Test
     fun `the static components take no taps but the buttons a card is given`() {
         show { BothGalleries() }
         val tappable = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { node ->
@@ -532,6 +564,7 @@ private fun contrastFailures(colors: StrideColors): List<String> {
             } +
             listOf(
                 "offline banner" to (colors.ink to colors.stDoingSoft),
+                "count badge" to (StrideColors.Light.ink to colors.strideOrange),
                 "decision issue" to (colors.stBlocked to colors.surface),
                 "decision kind, identifier and age, goal identifier, fraction rest and counts" to
                     (colors.ink3 to colors.surface)

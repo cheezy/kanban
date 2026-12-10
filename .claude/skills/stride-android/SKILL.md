@@ -54,6 +54,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 **Kotlin and Compose**
 - A composable renders the screen's `UiState` and sends events back; it takes the state and the callbacks (or a `@Stable` actions interface), never the view model, so it renders in a screenshot test without Hilt (`android-skills:android-dev`).
 - Collect state with `collectAsStateWithLifecycle()`, never `collectAsState()` `lesson:collect-as-state`
+- Refresh on a return to the front from the activity's `onStart`, marking the view model away in `onStop` only when `!isChangingConfigurations`, so a rotation or a window resize loads nothing again; give the start after a stop, a second start with no stop and the configuration change a test each (`ShellViewModel`, `ShellRefreshTest`, W2833).
 - Keep durable state in `UiState` and send one-shot effects (navigate, snackbar) through a `Channel(Channel.BUFFERED).receiveAsFlow()`, collected with `repeatOnLifecycle` (`android-skills:android-dev`).
 - No `LiveData` in new code; `StateFlow` and `Flow` `lesson:live-data`
 - Never `GlobalScope`; launch in `viewModelScope` or an injected scope `lesson:global-scope`

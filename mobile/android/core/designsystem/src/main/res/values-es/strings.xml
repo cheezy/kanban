@@ -429,6 +429,8 @@
     <string name="settings_time_zone_search_prompt">Buscar</string>
     <string name="settings_updates">Novedades</string>
     <string name="settings_zone_unknown">Stride no conoce esa zona horaria, así que no se guardó.</string>
+    <string name="shell_back">Volver</string>
+    <string name="shell_back_to_now">Volver a Ahora</string>
     <string name="shell_close">Cerrar</string>
     <string name="shell_new_task">Nueva tarea</string>
     <string name="shell_settings">Configuración</string>

@@ -455,6 +455,8 @@
     "settings_time_zone_search_prompt": "Buscar",
     "settings_updates": "Novedades",
     "settings_zone_unknown": "Stride no conoce esa zona horaria, así que no se guardó.",
+    "shell_back": "Volver",
+    "shell_back_to_now": "Volver a Ahora",
     "shell_close": "Cerrar",
     "shell_new_task": "Nueva tarea",
     "shell_settings": "Configuración",

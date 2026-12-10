@@ -455,6 +455,8 @@
     "settings_time_zone_search_prompt": "Rechercher",
     "settings_updates": "Mises à jour",
     "settings_zone_unknown": "Stride ne connaît pas ce fuseau horaire, donc il n’a pas été enregistré.",
+    "shell_back": "Retour",
+    "shell_back_to_now": "Retour à Maintenant",
     "shell_close": "Fermer",
     "shell_new_task": "Nouvelle tâche",
     "shell_settings": "Paramètres",

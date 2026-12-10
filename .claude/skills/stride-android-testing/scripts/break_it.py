@@ -329,9 +329,25 @@ def judge_kotlin(test, output, results):
         return None, f"{label} passed with the break in place"
     base = os.path.basename(test["file"])
     lines = [int(n) for f, n in KOTLIN_FRAME.findall(failure["text"]) if f == base]
-    kind = failure["type"].rsplit(".", 1)[-1] or "an error"
-    message = " ".join((failure["message"] or failure["text"].strip().split("\n")[0]).split())
+    thrown, said = thrown_by(failure["text"])
+    kind = (failure["type"] or thrown).rsplit(".", 1)[-1] or "an error"
+    message = " ".join((failure["message"] or said).split())
     return verdict(test, label, kind, message, lines)
+
+
+THROWN = re.compile(r"\A((?:[A-Za-z_$][\w$]*\.)*[A-Za-z_$][\w$]*)(?::\s*(.*))?\Z")
+
+
+def thrown_by(text):
+    """(the exception class, its message) from a stack trace's first line.
+
+    The emulator tests' XML gives a failure no type attribute, only the trace,
+    so an AssertionError there would otherwise read as "an error" and be refused."""
+    first = text.strip().split("\n")[0].strip()
+    m = THROWN.match(first)
+    if m and ("." in m.group(1) or re.search(r"(Error|Exception|Throwable)\Z", m.group(1))):
+        return m.group(1), m.group(2) or ""
+    return "", first
 
 
 def exunit_blocks(output):

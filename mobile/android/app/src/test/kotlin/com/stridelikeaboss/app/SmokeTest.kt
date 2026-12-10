@@ -2,6 +2,7 @@ package com.stridelikeaboss.app
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
@@ -44,7 +45,13 @@ class SmokeTest {
         assertTrue("no shared preferences", !File(app.dataDir, "shared_prefs").exists())
 
         ActivityScenario.launch(MainActivity::class.java).use {
+            // The root is blank until the token store answers, then Sign in shows the name.
+            compose.waitUntilExactlyOneExists(hasText(app.getString(R.string.app_name)), WAIT_MILLIS)
             compose.onNodeWithText(app.getString(R.string.app_name)).assertIsDisplayed()
         }
+    }
+
+    private companion object {
+        const val WAIT_MILLIS = 5_000L
     }
 }

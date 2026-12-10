@@ -28,8 +28,8 @@ class AppViewModelTest {
     }
 
     @Test
-    fun `an accepted version shows the app`() {
-        assertEquals(AppUiState.Placeholder, AppUiState.of(null))
+    fun `an accepted version leaves the root to the sign-in`() {
+        assertEquals(AppUiState.UpToDate, AppUiState.of(null))
     }
 
     @Test
@@ -43,7 +43,7 @@ class AppViewModelTest {
         val viewModel = AppViewModel(required)
 
         viewModel.uiState.test {
-            assertEquals(AppUiState.Placeholder, awaitItem())
+            assertEquals(AppUiState.UpToDate, awaitItem())
             required.value = UpdateRequired(LINK)
             assertEquals(AppUiState.UpdateRequired(LINK), awaitItem())
             expectNoEvents()

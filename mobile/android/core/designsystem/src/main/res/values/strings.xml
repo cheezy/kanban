@@ -429,6 +429,8 @@
     <string name="settings_time_zone_search_prompt">Search</string>
     <string name="settings_updates">Updates</string>
     <string name="settings_zone_unknown">Stride doesn\'t know that time zone, so it wasn\'t saved.</string>
+    <string name="shell_back">Back</string>
+    <string name="shell_back_to_now">Back to Now</string>
     <string name="shell_close">Close</string>
     <string name="shell_new_task">New task</string>
     <string name="shell_settings">Settings</string>

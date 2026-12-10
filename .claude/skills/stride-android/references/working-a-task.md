@@ -40,7 +40,8 @@ Estimated medium, came out large: 150 minutes. What it built:
 - a Hilt placeholder app in Geist with only the INTERNET and
   ACCESS_NETWORK_STATE permissions and an HTTPS-only network security config
   (cleartext to a local server in debug only);
-- `SmokeTest`, `PlaceholderScreenshotTest` (light and dark, images committed)
+- `SmokeTest`, `PlaceholderScreenshotTest` (light and dark, images committed;
+  W2833 replaced the placeholder with the shell and `AppShellScreenshotTest`)
   and the instrumented `LaunchTest`;
 - `test/kanban/mobile/android_project_test.exs` and `font_parity_test.exs`.
 

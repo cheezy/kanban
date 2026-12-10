@@ -2512,3 +2512,15 @@ msgstr "まずこのデバイスに画面ロックを設定してください。
 msgctxt "sign_in_biometric_required"
 msgid "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
 msgstr "まずこのデバイスに指紋または顔を登録してください。このバージョンの Android では、Stride は承認の確認にそのどちらかを使います。"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back"
+msgid "Back"
+msgstr "戻る"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_now"
+msgid "Back to Now"
+msgstr "いまに戻る"

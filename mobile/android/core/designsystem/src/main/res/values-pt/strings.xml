@@ -429,6 +429,8 @@
     <string name="settings_time_zone_search_prompt">Pesquisar</string>
     <string name="settings_updates">Atualizações</string>
     <string name="settings_zone_unknown">O Stride não conhece esse fuso horário, então ele não foi salvo.</string>
+    <string name="shell_back">Voltar</string>
+    <string name="shell_back_to_now">Voltar para Agora</string>
     <string name="shell_close">Fechar</string>
     <string name="shell_new_task">Nova tarefa</string>
     <string name="shell_settings">Configurações</string>

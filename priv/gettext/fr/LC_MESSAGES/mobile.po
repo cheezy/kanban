@@ -2554,3 +2554,15 @@ msgstr "Définissez d’abord un verrouillage d’écran sur cet appareil. Strid
 msgctxt "sign_in_biometric_required"
 msgid "Add a fingerprint or face to this device first. On this version of Android, Stride needs one to confirm your approvals."
 msgstr "Ajoutez d’abord une empreinte ou votre visage sur cet appareil. Avec cette version d’Android, Stride a besoin de l’un des deux pour confirmer vos approbations."
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back"
+msgid "Back"
+msgstr "Retour"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_now"
+msgid "Back to Now"
+msgstr "Retour à Maintenant"

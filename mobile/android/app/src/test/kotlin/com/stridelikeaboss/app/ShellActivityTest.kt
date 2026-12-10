@@ -1,0 +1,100 @@
+package com.stridelikeaboss.app
+
+import android.app.Application
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stridelikeaboss.app.signin.SignInViewModel
+import com.stridelikeaboss.core.designsystem.R as DesignR
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The shell in the running app, signed in through the debug build's stub,
+ * whose server is the shared fixtures: it opens on Now with the fixtures'
+ * count, and a new configuration (a rotation, a fold, a resized window) keeps
+ * the selected destination and an open sheet, which the shell's view model
+ * holds.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h914dp-xxhdpi")
+class ShellActivityTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val now = app.getString(DesignR.string.tab_now)
+    private val review = app.getString(DesignR.string.tab_review)
+    private val newTask = app.getString(DesignR.string.shell_new_task)
+    private val waiting = app.resources.getQuantityString(DesignR.plurals.goal_waiting_on_you, COUNT, COUNT)
+
+    @Test
+    fun `signing in opens the shell on Now with the decisions waiting on its badge`() {
+        signIn().use {
+            compose.onNode(hasText(now) and hasClickAction())
+                .assertIsSelected()
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waiting))
+        }
+    }
+
+    @Test
+    fun `a new configuration keeps the selected destination`() {
+        signIn().use { scenario ->
+            compose.onNode(hasText(review) and hasClickAction()).performClick()
+
+            scenario.recreate()
+
+            compose.waitUntilExactlyOneExists(hasText(review) and hasClickAction(), WAIT_MILLIS)
+            compose.onNode(hasText(review) and hasClickAction()).assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `a new configuration keeps the New task sheet open`() {
+        signIn().use { scenario ->
+            compose.onNode(hasText(newTask) and hasClickAction()).performClick()
+            compose.waitUntilExactlyOneExists(isHeading() and hasText(newTask), WAIT_MILLIS)
+
+            scenario.recreate()
+
+            compose.waitUntilExactlyOneExists(isHeading() and hasText(newTask), WAIT_MILLIS)
+        }
+    }
+
+    /** Launches the app signed out, presses Sign in and waits for the shell's summary. */
+    private fun signIn(): ActivityScenario<MainActivity> {
+        val launch = Intent(app, MainActivity::class.java).putExtra(SignInViewModel.STUB_EXTRA, "allow")
+        val scenario = ActivityScenario.launch<MainActivity>(launch)
+        val signIn = app.getString(DesignR.string.sign_in_action)
+        compose.waitUntilExactlyOneExists(hasText(signIn), WAIT_MILLIS)
+        compose.onNodeWithText(signIn).performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(
+            hasText(now) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waiting),
+            WAIT_MILLIS
+        )
+        return scenario
+    }
+
+    private companion object {
+        const val WAIT_MILLIS = 5_000L
+
+        /** The decisions waiting in the stub's fixtures. */
+        const val COUNT = 4
+    }
+}

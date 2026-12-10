@@ -193,6 +193,64 @@ defmodule Kanban.AndroidBreakItTest do
     assert read(ctx.copy, "mobile/android/args.txt") =~ "-Pksp.incremental=false"
   end
 
+  # The emulator tests' XML carries only the trace: no type or message attribute.
+  @emulator_gradlew ~S"""
+  #!/bin/bash
+  out=app/build/outputs/androidTest-results/connected/debug
+  mkdir -p "$out"
+  if grep -q '"red"' app/src/main/kotlin/com/x/Foo.kt; then
+    case='<testcase name="showsTheColour" classname="com.x.FooTest"/>'
+  else
+    case="<testcase name=\"showsTheColour\" classname=\"com.x.FooTest\"><failure>$THROWN: expected red
+  	at com.x.FooTest.showsTheColour(FooTest.kt:6)</failure></testcase>"
+  fi
+  printf '<testsuite name="com.x.FooTest">%s</testsuite>\n' "$case" > "$out/TEST-Pixel.xml"
+  """
+
+  defp emulator_break(ctx, thrown, test) do
+    put(ctx.repo, "mobile/android/gradlew", String.replace(@emulator_gradlew, "$THROWN", thrown))
+
+    run_breaks(ctx, %{
+      breaks: [
+        %{
+          id: "colour",
+          file: "mobile/android/app/src/main/kotlin/com/x/Foo.kt",
+          old: "\"red\"",
+          new: "\"blue\"",
+          command: "./gradlew :app:connectedDebugAndroidTest",
+          tests: [test]
+        }
+      ]
+    })
+  end
+
+  @tag :tmp_dir
+  test "reads an emulator failure's exception from its trace when the XML gives no type", ctx do
+    {out, status} = emulator_break(ctx, "java.lang.AssertionError", @kotlin_key)
+
+    assert status == 0, out
+    assert [%{"failing_line" => line}] = record(ctx)
+    assert line =~ "FooTest > showsTheColour at line 6: AssertionError: expected red"
+  end
+
+  @tag :tmp_dir
+  test "names an emulator failure's exception from its trace when it refuses it", ctx do
+    {out, status} = emulator_break(ctx, "java.lang.IllegalStateException", @kotlin_key)
+
+    assert status == 1
+    assert out =~ "REFUSED: it throws IllegalStateException, not an assertion"
+  end
+
+  @tag :tmp_dir
+  test "takes an emulator failure's exception the test allows", ctx do
+    test = %{test: @kotlin_key, allow: ["IllegalStateException"]}
+    {out, status} = emulator_break(ctx, "java.lang.IllegalStateException", test)
+
+    assert status == 0, out
+    assert [%{"failing_line" => line}] = record(ctx)
+    assert line =~ "at line 6: IllegalStateException: expected red"
+  end
+
   @tag :tmp_dir
   test "refuses a bad data file before running anything", ctx do
     put(ctx.repo, "lib/thing.txt", "good good\n")

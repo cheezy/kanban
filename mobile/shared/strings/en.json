@@ -455,6 +455,8 @@
     "settings_time_zone_search_prompt": "Search",
     "settings_updates": "Updates",
     "settings_zone_unknown": "Stride doesn't know that time zone, so it wasn't saved.",
+    "shell_back": "Back",
+    "shell_back_to_now": "Back to Now",
     "shell_close": "Close",
     "shell_new_task": "New task",
     "shell_settings": "Settings",

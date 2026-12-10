@@ -49,7 +49,9 @@ defmodule Kanban.Mobile.StringsTest do
   # The Android app's Update required button names Google Play (W2828).
   # The Android app's Sign in screen names a fingerprint, a face and the
   # screen lock (W2829).
+  # The Android shell's back arrow and its label, Back to Now (W2833).
   @app_only ~w(
+    shell_back shell_back_to_now
     notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
     sign_in_locked_message sign_in_locked_title sign_in_network_error sign_in_note
@@ -244,7 +246,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 368
+      assert length(pot_keys(:string)) == 370
       assert length(pot_keys(:plural)) == 42
 
       lacking_a_string =

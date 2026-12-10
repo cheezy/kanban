@@ -377,14 +377,19 @@ defmodule Kanban.Mobile.AndroidProjectTest do
              ]
     end
 
-    test "outside debug and test sources nothing provides or builds a stub sign-in source" do
-      providing =
-        for path <- kotlin_sources(),
-            not String.match?(path, ~r{/src/(debug|test|androidTest|testFixtures)/}),
-            path |> read() |> without_stub_source_declarations() =~ "StubSignInSource",
-            do: path
+    # W2833 adds the shell's stub, which the same debug module binds.
+    for source <- ["StubSignInSource", "StubShellSource"] do
+      @source source
 
-      assert providing == []
+      test "outside debug and test sources nothing provides or builds a #{source}" do
+        providing =
+          for path <- kotlin_sources(),
+              not String.match?(path, ~r{/src/(debug|test|androidTest|testFixtures)/}),
+              path |> read() |> without_stub_source_declarations(@source) =~ @source,
+              do: path
+
+        assert providing == []
+      end
     end
 
     for value <- [
@@ -455,14 +460,14 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     |> Map.new(fn {module, paths} -> {module, Map.new(paths, &with_text/1)} end)
   end
 
-  # A source with the three mentions main may make of StubSignInSource taken
-  # out: its declaration, the @BindsOptionalOf function, which has no body, and
-  # an Optional of it. Any mention left provides, builds or implements one.
-  defp without_stub_source_declarations(source) do
+  # A source with the three mentions main may make of a stub source taken out:
+  # its declaration, the @BindsOptionalOf function, which has no body, and an
+  # Optional of it. Any mention left provides, builds or implements one.
+  defp without_stub_source_declarations(source, name) do
     [
-      ~r/fun interface StubSignInSource \{/,
-      ~r/@BindsOptionalOf\s+abstract fun \w+\(\): StubSignInSource$/m,
-      ~r/\bOptional<StubSignInSource>/
+      ~r/fun interface #{name} \{/,
+      ~r/@BindsOptionalOf\s+abstract fun \w+\(\): #{name}$/m,
+      ~r/\bOptional<#{name}>/
     ]
     |> Enum.reduce(source, &Regex.replace(&1, &2, ""))
   end
