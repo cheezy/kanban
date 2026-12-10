@@ -102,6 +102,30 @@ defmodule Kanban.Telemetry.Catalog.TargetEvents do
       persist: false
     },
     %{
+      name: [:kanban, :target, :dependency_added],
+      kind: :event,
+      domain: :target,
+      measurements: [:count],
+      metadata: [:target_id, :predecessor_id, :actor_user_id],
+      description:
+        "A target's owner made it depend on another target. target_id is the dependent, predecessor_id the target it waits for; a refused add emits nothing.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false
+    },
+    %{
+      name: [:kanban, :target, :dependency_removed],
+      kind: :event,
+      domain: :target,
+      measurements: [:count],
+      metadata: [:target_id, :predecessor_id, :actor_user_id],
+      description:
+        "A target's owner removed one of its dependencies. target_id is the dependent, predecessor_id the target it no longer waits for; removing a missing edge emits nothing.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: false
+    },
+    %{
       name: [:kanban, :program, :created],
       kind: :event,
       domain: :program,

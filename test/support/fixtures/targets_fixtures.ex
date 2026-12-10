@@ -6,6 +6,7 @@ defmodule Kanban.TargetsFixtures do
 
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.TargetDependency
 
   @doc """
   Generate a delivery target owned by the given user.
@@ -26,5 +27,14 @@ defmodule Kanban.TargetsFixtures do
       |> Repo.insert()
 
     target
+  end
+
+  @doc """
+  Makes `dependent` depend on `predecessor`, inserted straight into the table
+  with no permission, archive, cap or cycle checks, so a test can build a
+  graph cheaply. Use `Kanban.Targets.add_dependency/3` to test those checks.
+  """
+  def target_dependency_fixture(dependent, predecessor) do
+    Repo.insert!(%TargetDependency{dependent_id: dependent.id, predecessor_id: predecessor.id})
   end
 end

@@ -13,12 +13,15 @@ defmodule Kanban.Targets.TargetTelemetry do
   Creating, editing, archiving and unarchiving are owner-only, so the
   target's `owner_id` is the actor. A delivery target has no board of its
   own; only the goal assignment events carry a `board_id`, the goal's.
+  The dependency events carry the dependent as `target_id` and the other
+  end as `predecessor_id`; a refused add or a missing edge emits nothing.
   Metadata carries ids, field names and status atoms only. A target's name
   and description are never sent.
   """
 
   alias Kanban.Accounts.User
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.TargetDependency
   alias Kanban.Tasks.Task
 
   @edited_fields [:name, :target_date, :description]
@@ -177,6 +180,60 @@ defmodule Kanban.Targets.TargetTelemetry do
   end
 
   def status_changed(result, _previous), do: result
+
+  @doc """
+  Emits `[:kanban, :target, :dependency_added]` when `result` is a saved
+  dependency edge of `dependent`. `actor` is the user who added it, the
+  dependent's owner. Returns `result`.
+  """
+  @spec dependency_added(result, DeliveryTarget.t(), User.t() | nil) :: result
+        when result: term()
+  def dependency_added(
+        {:ok, %TargetDependency{dependent_id: id} = edge} = result,
+        %DeliveryTarget{id: id},
+        %{id: actor_id}
+      ) do
+    Kanban.Telemetry.emit(
+      [:kanban, :target, :dependency_added],
+      %{count: 1},
+      dependency_metadata(edge, actor_id)
+    )
+
+    result
+  end
+
+  def dependency_added(result, _dependent, _actor), do: result
+
+  @doc """
+  Emits `[:kanban, :target, :dependency_removed]` when `result` is a deleted
+  dependency edge of `dependent`. `actor` is the user who removed it, the
+  dependent's owner. Returns `result`.
+  """
+  @spec dependency_removed(result, DeliveryTarget.t(), User.t() | nil) :: result
+        when result: term()
+  def dependency_removed(
+        {:ok, %TargetDependency{dependent_id: id} = edge} = result,
+        %DeliveryTarget{id: id},
+        %{id: actor_id}
+      ) do
+    Kanban.Telemetry.emit(
+      [:kanban, :target, :dependency_removed],
+      %{count: 1},
+      dependency_metadata(edge, actor_id)
+    )
+
+    result
+  end
+
+  def dependency_removed(result, _dependent, _actor), do: result
+
+  defp dependency_metadata(%TargetDependency{} = edge, actor_id) do
+    %{
+      target_id: edge.dependent_id,
+      predecessor_id: edge.predecessor_id,
+      actor_user_id: actor_id
+    }
+  end
 
   defp status_atom(status) when is_binary(status), do: Map.get(@statuses, status)
   defp status_atom(_status), do: nil

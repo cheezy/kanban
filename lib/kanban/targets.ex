@@ -48,6 +48,7 @@ defmodule Kanban.Targets do
   alias Kanban.Boards
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.Dependencies
   alias Kanban.Targets.Progress
   alias Kanban.Targets.Queries
   alias Kanban.Targets.StatusWatermark
@@ -563,6 +564,24 @@ defmodule Kanban.Targets do
   `Kanban.Targets.StatusWatermark.record_observed_status/3`.
   """
   defdelegate record_observed_status(target, status, observed_at), to: StatusWatermark
+
+  @doc "Makes a target depend on another. See `Kanban.Targets.Dependencies.add_dependency/3`."
+  defdelegate add_dependency(scope, dependent, predecessor_id), to: Dependencies
+
+  @doc "Removes a target's dependency. See `Kanban.Targets.Dependencies.remove_dependency/3`."
+  defdelegate remove_dependency(scope, dependent, predecessor_id), to: Dependencies
+
+  @doc "A target's visible predecessors. See `Kanban.Targets.Dependencies.list_predecessors/2`."
+  defdelegate list_predecessors(scope, target), to: Dependencies
+
+  @doc "A target's visible dependents. See `Kanban.Targets.Dependencies.list_dependents/2`."
+  defdelegate list_dependents(scope, target), to: Dependencies
+
+  @doc "Unscoped ancestor ids. See `Kanban.Targets.Dependencies.predecessor_closure/1`."
+  defdelegate predecessor_closure(target_ids), to: Dependencies
+
+  @doc "Unscoped descendant ids. See `Kanban.Targets.Dependencies.dependent_closure/1`."
+  defdelegate dependent_closure(target_ids), to: Dependencies
 
   @doc """
   Loads one target's full progress payload — the aggregate summary the boards

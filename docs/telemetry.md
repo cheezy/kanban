@@ -615,6 +615,8 @@ added, and may be 0.
 | `[:kanban, :target, :goal_assigned]` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | `Kanban.Targets.assign_goal/3` |
 | `[:kanban, :target, :goal_unassigned]` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | `Kanban.Targets.unassign_goal/2` |
 | `[:kanban, :target, :status_changed]` | `target_id`, `from_status`, `to_status` | `Kanban.Targets.record_observed_status/3` |
+| `[:kanban, :target, :dependency_added]` | `target_id`, `predecessor_id`, `actor_user_id` | `Kanban.Targets.add_dependency/3` |
+| `[:kanban, :target, :dependency_removed]` | `target_id`, `predecessor_id`, `actor_user_id` | `Kanban.Targets.remove_dependency/3` |
 | `[:kanban, :program, :created]` | `program_id`, `actor_user_id` | `Kanban.Programs.create_program/2` |
 | `[:kanban, :program, :updated]` | `program_id`, `actor_user_id`, `fields` | `Kanban.Programs.update_program/3` |
 | `[:kanban, :program, :target_assigned]` | `program_id`, `target_id`, `actor_user_id` | `Kanban.Programs.assign_target/3` |
@@ -658,6 +660,12 @@ added, and may be 0.
   `goal_assigned` and `goal_unassigned` carry a `board_id`, the goal's.
   Creating, editing and archiving are owner-only, so `actor_user_id` is the
   owner.
+- **Dependency events name both ends by id.** `dependency_added` and
+  `dependency_removed` carry the dependent as `target_id` and the target it
+  waits for as `predecessor_id`. Only the dependent's owner may change its
+  dependencies, so `actor_user_id` is that owner. A refused add (a cycle, a
+  duplicate, an archived target or the 20-predecessor cap) and removing a
+  missing edge emit nothing.
 - **Programs have no board either.** A program is visible through its member
   targets, so no program event carries a `board_id`. Creating, editing and
   changing membership are owner-only, so `actor_user_id` is the program's
@@ -2046,6 +2054,8 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :target, :goal_assigned]` | event | `count` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | A goal was attached to a target. board_id is the goal's board; assigning the target a goal already has emits nothing. |
 | `[:kanban, :target, :goal_unassigned]` | event | `count` | `target_id`, `goal_id`, `board_id`, `actor_user_id` | A goal was detached from its target. target_id is the target it left; a goal with no target emits nothing. |
 | `[:kanban, :target, :status_changed]` | event | `count` | `target_id`, `from_status`, `to_status` | The status sweep recorded a new delivery status for a target. from_status is nil on the first observation; both are :on_track, :at_risk, :missed or :complete. |
+| `[:kanban, :target, :dependency_added]` | event | `count` | `target_id`, `predecessor_id`, `actor_user_id` | A target's owner made it depend on another target. target_id is the dependent, predecessor_id the target it waits for; a refused add emits nothing. |
+| `[:kanban, :target, :dependency_removed]` | event | `count` | `target_id`, `predecessor_id`, `actor_user_id` | A target's owner removed one of its dependencies. target_id is the dependent, predecessor_id the target it no longer waits for; removing a missing edge emits nothing. |
 | `[:kanban, :target, :forecast_computed]` | event | `count`, `duration_ms`, `trials` | `target_id`, `program_id`, `outcome` | Kanban.Forecasts stored a target's or program's Monte Carlo forecast. A target's forecast carries its target_id and its program_id (nil when in no program); a program's carries program_id and a nil target_id. outcome is :forecast, :beyond_horizon, :nothing_remaining or :no_throughput; trials is 0 when nothing was simulated. Deleting the row of a missing or archived subject emits nothing. |
 
 ### Domain `task`
