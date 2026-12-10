@@ -1,8 +1,10 @@
 package com.stridelikeaboss.core.designsystem
 
 import android.os.Build
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,12 +28,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.component.AgentFamily
@@ -39,7 +43,8 @@ import com.stridelikeaboss.core.designsystem.component.AvatarSize
 import com.stridelikeaboss.core.designsystem.component.DecisionCard
 import com.stridelikeaboss.core.designsystem.component.DiffLine
 import com.stridelikeaboss.core.designsystem.component.DiffLineKind
-import com.stridelikeaboss.core.designsystem.component.GoalCard
+import com.stridelikeaboss.core.designsystem.component.GOAL_COUNT_TAG
+import com.stridelikeaboss.core.designsystem.component.GoalSection
 import com.stridelikeaboss.core.designsystem.component.HighlightClass
 import com.stridelikeaboss.core.designsystem.component.OfflineBanner
 import com.stridelikeaboss.core.designsystem.component.StatusTone
@@ -47,6 +52,7 @@ import com.stridelikeaboss.core.designsystem.component.StrideCard
 import com.stridelikeaboss.core.designsystem.component.StrideProgressBar
 import com.stridelikeaboss.core.designsystem.component.VerdictState
 import java.time.Duration
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -55,6 +61,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
@@ -69,6 +76,15 @@ import org.robolectric.util.ReflectionHelpers
  * of any node with a click action are 48 dp, a squeezed card's too, so only the
  * laid-out size tells `Card(onClick)`, which Material keeps 48 dp tall, from a
  * card made tappable with `clickable`.
+ *
+ * It also measures the layout the artboards draw: a card's and a goal
+ * section's content inside their 1 dp border and padding; a decision card's
+ * buttons in one row 8 dp apart and 4 dp under the issue; a goal's identifier,
+ * title and Hook failed pill 8 dp apart and centred on one row, the pill under
+ * the row at the largest text in German, and the row as wide as its parts when
+ * its width has no bound; a later goal 16 dp, a 1 dp line and 14 dp after the
+ * one before; and a goal's counts, ink-3 footnotes 5 dp after their 7 dp dots
+ * and 12 dp apart.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -165,18 +181,125 @@ class SharedComponentAccessibilityTest {
     }
 
     @Test
-    fun `a tapped card opens what it stands for`() {
+    fun `a tapped card opens what it stands for and a tapped goal opens that goal`() {
         var opened = ""
         show {
             Column {
                 DecisionCard(SharedComponentSamples.readyEmpty, onClick = { opened = "decision" })
-                GoalCard(SharedComponentSamples.failedGoal, onClick = { opened = "goal" })
+                GoalSection(SharedComponentSamples.goals, onOpen = { opened = it.identifier })
             }
         }
         compose.onNode(hasClickAction() and hasText("Ready is empty", substring = true)).performClick()
         assertEquals("decision", opened)
         compose.onNode(hasClickAction() and hasText("Paying organizations", substring = true)).performClick()
-        assertEquals("goal", opened)
+        assertEquals("G542", opened)
+        compose.onNode(hasClickAction() and hasText("Native mobile apps", substring = true)).performClick()
+        assertEquals("G541", opened)
+    }
+
+    @Test
+    fun `a goal puts its identifier, title and Hook failed 8 dp apart on one row, centred on the title`() {
+        show { GoalSection(listOf(SharedComponentSamples.failedGoal)) }
+        val identifier = boundsOf("G542")
+        val title = boundsOf(SharedComponentSamples.failedGoal.title)
+        val hookFailed = boundsOf("Hook failed")
+        assertEquals(8.dp, title.left - identifier.right)
+        assertEquals(8.dp + PILL_PADDING, hookFailed.left - title.right)
+        val middle = (title.top + title.bottom).value / 2
+        assertTrue(
+            "$identifier is centred on $title",
+            abs((identifier.top + identifier.bottom).value / 2 - middle) < 1f
+        )
+        assertTrue(
+            "$hookFailed is centred on $title",
+            abs((hookFailed.top + hookFailed.bottom).value / 2 - middle) < 1f
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h1600dp-xhdpi")
+    fun `at the largest text in German a goal puts Hook failed unwrapped under the title at the row's start`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show { GoalSection(listOf(SharedComponentSamples.failedGoal)) }
+        val identifier = boundsOf("G542")
+        val title = boundsOf(SharedComponentSamples.failedGoal.title)
+        val hookFailed = boundsOf("Hook fehlgeschlagen")
+        assertTrue("$hookFailed is under $title", hookFailed.top > title.bottom)
+        assertEquals(PILL_PADDING, hookFailed.left - identifier.left)
+        assertEquals(8.dp, title.left - identifier.right)
+        assertEquals("Hook failed stays on one line", 1, textLayout("Hook fehlgeschlagen").lineCount)
+    }
+
+    @Test
+    fun `a goal reads its waiting count, not its fraction or in-progress count, which the bar's state says`() {
+        show { GoalSection(listOf(SharedComponentSamples.waitingGoal)) }
+        compose.onAllNodes(hasText("4/9", substring = true), useUnmergedTree = true).assertCountEquals(0)
+        compose.onNode(hasText("2 waiting on you")).assertExists()
+        compose.onAllNodes(hasText("in progress", substring = true)).assertCountEquals(0)
+        compose.onNode(hasState("4 of 9 done, 2 in review, 1 in progress")).assertExists()
+    }
+
+    @Test
+    fun `a goal that opens nothing reads as one item`() {
+        show { GoalSection(SharedComponentSamples.goals) }
+        compose.onNode(hasText("G541") and hasText("Native mobile apps") and hasText("2 waiting on you")).assertExists()
+    }
+
+    @Test
+    fun `a later goal's row is 16 dp, a 1 dp line and 14 dp after the goal before it`() {
+        show { GoalSection(SharedComponentSamples.goals) }
+        val before = boundsOf("2 waiting on you")
+        val after = boundsOf(SharedComponentSamples.failedGoal.title)
+        assertEquals(16.dp + 1.dp + 14.dp, after.top - before.bottom)
+    }
+
+    @Test
+    fun `a goal's counts are ink-3 footnotes, each 5 dp after its 7 dp dot and 12 dp after the count before`() {
+        show { GoalSection(listOf(SharedComponentSamples.waitingGoal)) }
+        val (waiting, doing) =
+            compose.onAllNodesWithTag(GOAL_COUNT_TAG, useUnmergedTree = true).fetchSemanticsNodes().map { node ->
+                with(compose.density) { node.boundsInRoot.left.toDp() to node.boundsInRoot.right.toDp() }
+            }
+        assertEquals(7.dp + 5.dp, boundsOf("2 waiting on you").left - waiting.first)
+        assertEquals(12.dp, doing.first - waiting.second)
+        val style = textLayout("2 waiting on you").layoutInput.style
+        assertEquals(StrideColors.Light.ink3, style.color)
+        assertEquals(StrideTextStyles.footnote.fontSize, style.fontSize)
+    }
+
+    @Test
+    fun `a goal's row with no bound on its width is as wide as its parts on one line`() {
+        val title =
+            runCatching {
+                show {
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        GoalSection(listOf(SharedComponentSamples.failedGoal))
+                    }
+                }
+                textLayout(SharedComponentSamples.failedGoal.title)
+            }.getOrElse { throw AssertionError("the unbounded row did not lay out", it) }
+        assertEquals(1, title.lineCount)
+        assertEquals(8.dp, boundsOf(SharedComponentSamples.failedGoal.title).left - boundsOf("G542").right)
+    }
+
+    @Test
+    fun `a decision card's content is 15 dp in from its side and 13 dp up from its foot, border and padding`() {
+        show {
+            Box(Modifier.testTag(CARD)) { DecisionCard(SharedComponentSamples.readyEmpty) }
+        }
+        val card = compose.onNodeWithTag(CARD).getUnclippedBoundsInRoot()
+        assertEquals(1.dp + 14.dp, boundsOf("G557").left - card.left)
+        assertEquals(1.dp + 12.dp, card.bottom - boundsOf("Ready is empty").bottom)
+    }
+
+    @Test
+    fun `a goal section's content is 15 dp in from its edges, its 1 dp border and its padding`() {
+        show {
+            Box(Modifier.testTag(CARD)) { GoalSection(listOf(SharedComponentSamples.waitingGoal)) }
+        }
+        val section = compose.onNodeWithTag(CARD).getUnclippedBoundsInRoot()
+        assertEquals(1.dp + 14.dp, boundsOf("G541").left - section.left)
+        assertEquals(1.dp + 14.dp, boundsOf("Native mobile apps").top - section.top)
     }
 
     @Test
@@ -344,6 +467,9 @@ class SharedComponentAccessibilityTest {
         }
     }
 
+    private fun boundsOf(text: String): DpRect =
+        compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
     private fun hasState(reading: String): SemanticsMatcher =
         SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, reading)
 
@@ -407,7 +533,8 @@ private fun contrastFailures(colors: StrideColors): List<String> {
             listOf(
                 "offline banner" to (colors.ink to colors.stDoingSoft),
                 "decision issue" to (colors.stBlocked to colors.surface),
-                "decision kind, identifier and age" to (colors.ink3 to colors.surface)
+                "decision kind, identifier and age, goal identifier, fraction rest and counts" to
+                    (colors.ink3 to colors.surface)
             )
     return pairs.filter { (_, pair) -> contrast(pair.first, pair.second) < TEXT_FLOOR }
         .map { (name, pair) -> "$name is ${contrast(pair.first, pair.second)}:1" }
@@ -421,8 +548,12 @@ private fun contrast(first: Color, second: Color): Double {
 
 /** The space a card's column leaves between its rows. */
 private val CARD_GAP = 8.dp
+
+/** A pill's text sits this far inside its start edge. */
+private val PILL_PADDING = 7.dp
 private const val FIRST_BUTTON = "First"
 private const val SECOND_BUTTON = "Second"
 private const val EMPTY_CARD = "empty card"
+private const val CARD = "card"
 private const val TEXT_FLOOR = 4.5
 private const val LUMINANCE_OFFSET = 0.05

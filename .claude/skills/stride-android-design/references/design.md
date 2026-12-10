@@ -85,13 +85,16 @@ given its token. What it chose, from the artifact's Android layer in
 A plain `Card` is `surfaceContainerHighest`, the sunken colour, so a card of
 the design, which is `surface`, passes
 `CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)`;
-the shared `DecisionCard` and `GoalCard` already do. A filled `TextField` is
-the sunken colour too, and the design's field is an `OutlinedTextField`.
+the shared `DecisionCard` and `GoalSection` already do, through `StrideCard`.
+Material draws a card's border over its content, while the design's boxes are
+`border-box`, so `StrideCard`'s padding adds the 1 dp border to the design's
+(W2832). A filled `TextField` is the sunken colour too, and the design's field
+is an `OutlinedTextField`.
 
 The shared components live in core:designsystem's `component` package (W2832):
 `VerdictPill`, `StatusPill`, `PriorityDot`, `AgentAvatar`, `StrideProgressBar`,
-`DecisionCard`, `GoalCard`, `DiffLine` and `OfflineBanner`. Each takes plain
-content (`DecisionCardContent`, `ProgressCounts`, `DiffLineContent`) that a
+`DecisionCard`, `GoalSection`, `DiffLine` and `OfflineBanner`. Each takes plain
+content (`DecisionCardContent`, `GoalContent`, `ProgressCounts`, `DiffLineContent`) that a
 feature's view model builds. `VerdictState`, `DiffLineKind`, `HighlightClass`,
 `Priority`, `TargetStatus` and `DecisionKind` map the API's value with
 `fromApi`, and the last three give null for a value the app does not know,

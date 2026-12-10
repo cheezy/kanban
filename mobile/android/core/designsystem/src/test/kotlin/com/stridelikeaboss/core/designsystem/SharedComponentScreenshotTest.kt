@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
  * 200% images are in German, whose labels run longest. The pills gallery
  * holds the verdict and status pills, the priority dots, the avatars in their
  * three sizes, the progress bars (with zero and blocked tasks) and the
- * offline banner; the cards gallery holds the decision and goal cards and the
+ * offline banner; the cards gallery holds the decision cards, a goal section and the
  * diff lines, one of them longer than the screen and two with Markdown and a
  * link in their text. The task's "each shared composable in light and dark
  * at 100% and 200% font scale" is the eight `pills` and `cards` images, and

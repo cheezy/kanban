@@ -3,6 +3,7 @@ package com.stridelikeaboss.core.designsystem
 import android.icu.text.MeasureFormat
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.component.AgentAvatarContent
@@ -12,15 +13,17 @@ import com.stridelikeaboss.core.designsystem.component.DecisionKind
 import com.stridelikeaboss.core.designsystem.component.DiffLineContent
 import com.stridelikeaboss.core.designsystem.component.DiffLineKind
 import com.stridelikeaboss.core.designsystem.component.ElapsedTime
-import com.stridelikeaboss.core.designsystem.component.GoalCardContent
-import com.stridelikeaboss.core.designsystem.component.GoalCardPill
+import com.stridelikeaboss.core.designsystem.component.GoalContent
+import com.stridelikeaboss.core.designsystem.component.GoalCount
 import com.stridelikeaboss.core.designsystem.component.HighlightClass
 import com.stridelikeaboss.core.designsystem.component.HighlightedSpan
 import com.stridelikeaboss.core.designsystem.component.Priority
 import com.stridelikeaboss.core.designsystem.component.ProgressCounts
 import com.stridelikeaboss.core.designsystem.component.ProgressSegment
+import com.stridelikeaboss.core.designsystem.component.StatusTone
 import com.stridelikeaboss.core.designsystem.component.TargetStatus
 import com.stridelikeaboss.core.designsystem.component.VerdictState
+import com.stridelikeaboss.core.designsystem.component.progressFraction
 import java.time.Duration
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -264,14 +267,34 @@ class SharedComponentContentTest {
     }
 
     @Test
-    fun `a goal card's pills come in their order`() {
+    fun `a goal's counts come in order with their tones and which TalkBack reads, without zeros or a failed hook`() {
         val goal =
-            GoalCardContent("G1", "Goal", ProgressCounts(total = 4, doing = 2), waitingOnYou = 3, hookFailed = true)
+            GoalContent("G1", "Goal", ProgressCounts(total = 4, doing = 2), waitingOnYou = 3, hookFailed = true)
+        assertEquals(listOf(GoalCount.WaitingOnYou(3), GoalCount.InProgress(2)), goal.counts)
+        assertEquals(listOf(StatusTone.Review, StatusTone.Doing), goal.counts.map(GoalCount::tone))
+        assertEquals(listOf(true, false), goal.counts.map(GoalCount::read))
         assertEquals(
-            listOf(GoalCardPill.WaitingOnYou(3), GoalCardPill.InProgress(2), GoalCardPill.HookFailed),
-            goal.pills
+            emptyList<GoalCount>(),
+            GoalContent("G1", "Goal", ProgressCounts(total = 4), hookFailed = true).counts
         )
-        assertEquals(emptyList<GoalCardPill>(), GoalCardContent("G1", "Goal", ProgressCounts(total = 4)).pills)
+    }
+
+    @Test
+    fun `a goal's fraction keeps its done count in the text's ink and draws the rest in ink-3`() {
+        val fraction = progressFraction("12/30", StrideColors.Light.ink3)
+        assertEquals("12/30", fraction.text)
+        val rest = fraction.spanStyles.single()
+        assertEquals("/30", fraction.text.substring(rest.start, rest.end))
+        assertEquals(StrideColors.Light.ink3, rest.item.color)
+        assertEquals(FontWeight.Normal, rest.item.fontWeight)
+    }
+
+    @Test
+    fun `a fraction that does not start with its done count is all in ink-3`() {
+        val fraction = progressFraction("/30", StrideColors.Dark.ink3)
+        val rest = fraction.spanStyles.single()
+        assertEquals(0 to 3, rest.start to rest.end)
+        assertEquals(StrideColors.Dark.ink3, rest.item.color)
     }
 
     @Test

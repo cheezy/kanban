@@ -30,8 +30,8 @@ import com.stridelikeaboss.core.designsystem.component.DecisionKind
 import com.stridelikeaboss.core.designsystem.component.DiffLine
 import com.stridelikeaboss.core.designsystem.component.DiffLineContent
 import com.stridelikeaboss.core.designsystem.component.DiffLineKind
-import com.stridelikeaboss.core.designsystem.component.GoalCard
-import com.stridelikeaboss.core.designsystem.component.GoalCardContent
+import com.stridelikeaboss.core.designsystem.component.GoalContent
+import com.stridelikeaboss.core.designsystem.component.GoalSection
 import com.stridelikeaboss.core.designsystem.component.HighlightClass
 import com.stridelikeaboss.core.designsystem.component.HighlightedSpan
 import com.stridelikeaboss.core.designsystem.component.OfflineBanner
@@ -113,7 +113,7 @@ internal object SharedComponentSamples {
         )
 
     val waitingGoal =
-        GoalCardContent(
+        GoalContent(
             identifier = "G541",
             title = "Native mobile apps",
             progress = ProgressCounts(total = 9, done = 4, review = 2, doing = 1),
@@ -121,12 +121,14 @@ internal object SharedComponentSamples {
         )
 
     val failedGoal =
-        GoalCardContent(
+        GoalContent(
             identifier = "G542",
-            title = "Paying organizations",
+            title = "Paying organizations with seats, invoices and a billing portal",
             progress = ProgressCounts(total = 5, done = 1, doing = 1, blocked = 1),
             hookFailed = true
         )
+
+    val goals = listOf(waitingGoal, failedGoal)
 
     val hunk = DiffLineContent(DiffLineKind.Hunk, spans = listOf(HighlightedSpan("@@ -40,3 +40,4 @@")))
     val context =
@@ -212,14 +214,13 @@ internal fun PillsGallery() {
     }
 }
 
-/** The decision and goal cards and a run of diff lines, in one column for one image. */
+/** The decision cards, a goal section and a run of diff lines, in one column for one image. */
 @Composable
 internal fun CardsGallery() {
     GalleryColumn {
         DecisionCard(SharedComponentSamples.review, actions = { SampleActions() })
         DecisionCard(SharedComponentSamples.readyEmpty)
-        GoalCard(SharedComponentSamples.waitingGoal)
-        GoalCard(SharedComponentSamples.failedGoal)
+        GoalSection(SharedComponentSamples.goals)
         Column(Modifier.fillMaxWidth()) {
             with(SharedComponentSamples) {
                 for (line in listOf(hunk, context, removed, added, comment, modules)) DiffLine(line)
@@ -234,8 +235,7 @@ internal fun LongGermanGallery() {
     GalleryColumn {
         DecisionCard(SharedComponentSamples.released, actions = { SampleActions() })
         StatusPill(TargetStatus.Complete)
-        GoalCard(SharedComponentSamples.waitingGoal)
-        GoalCard(SharedComponentSamples.failedGoal)
+        GoalSection(SharedComponentSamples.goals)
         OfflineBanner(SharedComponentSamples.fetchedAt, timeZone = SharedComponentSamples.utc)
     }
 }

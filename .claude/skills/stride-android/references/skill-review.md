@@ -316,6 +316,17 @@ W2832 (the shared components in core:designsystem), fixed in the task:
   test's name names every thing it asserts.
 - A KDoc that quotes what TalkBack reads says which parts are left out and
   which always read ("0 of 9 done").
+- A count a progress bar's state already reads (the goal's in-progress
+  count, its fraction) is shown but cleared from TalkBack, and its test
+  asserts on the merged tree: the unmerged tree keeps the text under a
+  parent's `clearAndSetSemantics`, so a test there passed while TalkBack read
+  it twice. A cleared node a test must find takes its tag inside the block,
+  `clearAndSetSemantics { testTag = … }`.
+- A card's padding adds its 1 dp border: the design's boxes are
+  `border-box` (`.app *`), and Material draws a card's border over the
+  content, so `.dcard`'s 14 is 15 dp from the card's edge, measured in a test.
+- The goals of the Agents board draw as one `.section`, with a 16 + 1 + 14 dp
+  rule between goals and dotted ink-3 counts, not as one card per goal.
 
 W2834 (the Room cache and connectivity), fixed in the task:
 

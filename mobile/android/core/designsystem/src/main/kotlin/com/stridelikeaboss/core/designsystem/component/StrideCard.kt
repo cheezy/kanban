@@ -12,26 +12,31 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
  * The design's `.dcard` on Android: the card colour with a 1 dp line border,
- * radius 16 (`shapes.large`) and no shadow. Given [onClick], the whole card is
- * one button, which Material keeps at least 48 dp.
+ * radius 16 (`shapes.large`) and no shadow, its parts [spacing] apart inside
+ * [contentPadding]. The `.section` the Agents board groups goals in is the same
+ * surface with [SECTION_PADDING]. Given [onClick], the whole card is one
+ * button, which Material keeps at least 48 dp.
  */
 @Composable
 internal fun StrideCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = CARD_PADDING,
+    spacing: Dp = 8.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = MaterialTheme.shapes.large
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val border = BorderStroke(BORDER, MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable ColumnScope.() -> Unit = {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(CARD_PADDING),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(spacing),
             content = content
         )
     }
@@ -49,4 +54,16 @@ internal fun StrideCard(
     }
 }
 
-private val CARD_PADDING = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 12.dp)
+/**
+ * The card's border. The design's boxes are `border-box`, so their padding
+ * starts inside the border; Material draws the border over the content, so
+ * each padding here adds the border's width.
+ */
+private val BORDER = 1.dp
+
+/** `.dcard`'s padding, 14 14 12, inside its border. */
+private val CARD_PADDING =
+    PaddingValues(start = BORDER + 14.dp, top = BORDER + 14.dp, end = BORDER + 14.dp, bottom = BORDER + 12.dp)
+
+/** `.section`'s padding, 14 on every side, inside its border. */
+internal val SECTION_PADDING = PaddingValues(BORDER + 14.dp)
