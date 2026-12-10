@@ -1143,6 +1143,9 @@ ANDROID_PATHS = (
     "lib/mix/android/",
     "test/android_checks.sh",
 )
+# Copies the Phoenix side writes into the Android tree: a commit that touches only
+# these is API contract work, not an Android task, and owes no retro.
+ANDROID_COPIES = ("mobile/android/core/network/openapi.json",)
 IMPROVEMENT_PATHS = (
     ".claude/skills/stride-android",
     ".claude/agents/stride-android-",
@@ -1232,7 +1235,7 @@ def claim_call_ids(path):
 
 def android_task(root, sha):
     files = (git(root, "show", "--name-only", "--format=", sha) or "").split()
-    if any(f.startswith(ANDROID_PATHS) for f in files):
+    if any(f.startswith(ANDROID_PATHS) and f not in ANDROID_COPIES for f in files):
         return True
     return "android_checks.sh" in read_text(os.path.join(root, ".stride.md"))
 

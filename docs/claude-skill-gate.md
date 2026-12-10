@@ -253,7 +253,9 @@ heredoc or a search that only names it) is refused when all three of these hold:
   starts `Completed task <id>:`, the commit `after_doing` makes, touched
   `mobile/android/`, `android.yml`, the stride-android skills or agents,
   `lib/mix/android/` or `test/android_checks.sh`; or `.stride.md` holds the
-  Android hook set (it runs `test/android_checks.sh`).
+  Android hook set (it runs `test/android_checks.sh`). The Android copy of the
+  API contract, `mobile/android/core/network/openapi.json`, does not count: a
+  Phoenix task that changes the API rewrites it, and that is not Android work.
 - **No commit since it changed what the next task runs on:** the
   stride-android skills or agents, `.claude/hooks/`, `.claude/skill-map.json`,
   `lib/mix/lessons.ex`, `lib/mix/android/lessons.ex`, `test/android_checks.sh`

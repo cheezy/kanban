@@ -1016,6 +1016,32 @@ EOF],
       assert denied!(claim_call(ctx)) =~ "W7 was an Android task"
     end
 
+    test "leaves a task that touched only the Android copy of the API contract alone", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0) ++ claimed(ctx, "W6", 10))
+
+      commit!(
+        ctx.root,
+        %{
+          "mobile/android/core/network/openapi.json" => "{}\n",
+          "mobile/shared/openapi.json" => "{}\n"
+        },
+        "Completed task W5: Contract"
+      )
+
+      assert claim_call(ctx) == nil
+
+      commit!(
+        ctx.root,
+        %{
+          "mobile/android/core/network/openapi.json" => "{\"a\":1}\n",
+          @review_screen => "class ReviewScreen\n"
+        },
+        "Completed task W6: Contract and screen"
+      )
+
+      assert denied!(claim_call(ctx)) =~ "W6 was an Android task"
+    end
+
     test "leaves a session that did not claim the Android task free to claim", ctx do
       commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
       assert claim_call(ctx) == nil
