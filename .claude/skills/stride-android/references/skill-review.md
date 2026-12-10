@@ -359,11 +359,37 @@ W2833 (the app shell), fixed in the task:
   laid-out size.
 - A placeholder screen still draws what its board shows of it: the title alone
   on its row and the dismiss button where and as the board labels it.
-- A KDoc that states a value (a padding, a colour, a size) matches the code;
-  a value the tokens cannot draw (no `--scrim`) is named as a departure in the
-  KDoc, with the board's value beside it.
+- A KDoc that states a value (a padding, a colour, a size) matches the code.
+  A value the tokens or type slots lack is added in the task, never named as a
+  departure: the follow-up below added `--scrim` and the 12 sp label.
 - A debug module's KDoc names every binding it provides.
 - Each branch in the changed `src/main` lines is broken on its own, not only
   through the tests written for it: a return to the front after a stop, a
   second start with no stop, and `isChangingConfigurations` each got a test
   only once broken alone.
+
+W2833's follow-up (the shell drawn as its boards do), fixed in the change:
+
+- Robolectric's insets are 0, so a test of padding "plus the system inset"
+  dispatches one (`ViewCompat.dispatchApplyWindowInsets` with
+  `WindowInsetsCompat`) and asserts the sum; without it, dropping the inset
+  passes every test.
+- A guard whose branch changes nothing a test can see (`if (!onBar)` around
+  items a `NavigationSuiteType.None` suite never draws) is removed.
+- A Material component that stands in for a board's element takes every value
+  the board's rule sets, not its defaults: the rail is `.rail`'s 88 dp on
+  surface-2 with 24 dp padding, a 12 dp gap and an icon-only 56 dp New task
+  heading it, drawn by hand when the component cannot take them.
+- A destination's label takes `.m3-dest`'s colours, ink when selected and
+  ink-3 otherwise; `NavigationBarItemDefaults` gives secondary, ink-2 here.
+- A screen beside a rail that pads the start inset consumes it
+  (`consumeWindowInsets(NavigationRailDefaults.windowInsets.only(Start))`), as
+  `NavigationSuiteScaffold` does, so the inset is padded once.
+- A hand-drawn group of tabs gets `selectableGroup()`, as Material's rail does.
+- A title's line height and letter spacing come from the board (`.app`'s 1.45
+  and -0.01 em) through the slot's generated values, never a `copy` in a
+  screen or a moduledoc sentence naming the difference.
+- A generated file's header names every source of what it holds: a type slot's
+  size, weight, line height and letter spacing come from `android_roles.ex`.
+- A test name and a `@doc` claim only what the test asserts, and a fix that
+  widens what a test checks renames it.

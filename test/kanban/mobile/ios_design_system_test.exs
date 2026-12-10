@@ -263,7 +263,7 @@ defmodule Kanban.Mobile.IosDesignSystemTest do
         assert dir |> Path.join(path) |> File.read!() == content
       end
 
-      assert log =~ "with 62 colour sets"
+      assert log =~ "with 63 colour sets"
       assert log =~ "Removed #{stale}"
     end
 

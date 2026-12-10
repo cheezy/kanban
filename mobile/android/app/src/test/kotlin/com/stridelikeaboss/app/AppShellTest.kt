@@ -1,10 +1,21 @@
 package com.stridelikeaboss.app
 
 import android.content.Context
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.R as MaterialR
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -13,24 +24,34 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.width
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.COUNT_BADGE_TAG
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -262,6 +283,212 @@ class AppShellTest {
     }
 
     @Test
+    fun `the New task sheet's drag handle is at least 48 dp each way`() {
+        show(ShellState(sheet = ShellSheet.NEW_TASK))
+
+        val handle = compose.onNodeWithContentDescription(dragHandle()).getUnclippedBoundsInRoot()
+        assertTrue("$handle", handle.width >= 48.dp && handle.height >= 48.dp)
+    }
+
+    @Test
+    fun `the New task sheet's grabber has the design's 18 dp above it and 18 dp below it to the title`() {
+        show(ShellState(sheet = ShellSheet.NEW_TASK))
+
+        val handle = compose.onNodeWithContentDescription(dragHandle()).getUnclippedBoundsInRoot()
+        val grabber =
+            compose.onNodeWithContentDescription(dragHandle(), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title =
+            compose.onNode(isHeading() and hasText(string(DesignR.string.shell_new_task))).getUnclippedBoundsInRoot()
+        assertEquals(
+            listOf(18f, 18f),
+            listOf(grabber.top - handle.top, title.top - grabber.bottom).map { it.value.roundToInt().toFloat() }
+        )
+    }
+
+    @Test
+    fun `the New task sheet's title is the design's 22 sp line at a line height of 1_45`() {
+        show(ShellState(sheet = ShellSheet.NEW_TASK))
+
+        val title =
+            compose.onNode(isHeading() and hasText(string(DesignR.string.shell_new_task))).getUnclippedBoundsInRoot()
+        assertEquals(32, title.height.value.roundToInt())
+    }
+
+    @Test
+    fun `the bar keeps the design's 24 dp below its destinations above the system's navigation bar`() {
+        compose.setContent {
+            StrideTheme {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    ShellNavigationBar(
+                        ShellState(),
+                        actions,
+                        Destination.entries.associateWith { null },
+                        systemInsets = WindowInsets(bottom = SYSTEM_BAR)
+                    )
+                }
+            }
+        }
+
+        val bottom = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        val now = destination(Destination.NOW).getUnclippedBoundsInRoot()
+        assertEquals((SYSTEM_BAR + 24.dp).value.roundToInt(), (bottom - now.bottom).value.roundToInt())
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the rail is 88 dp, a 56 dp New task 24 dp down and 32 dp above 80 dp destinations 12 dp apart and 4 dp in`() {
+        show(ShellState(selected = Destination.REVIEW))
+
+        val newTask = compose.onNodeWithContentDescription(string(DesignR.string.shell_new_task))
+            .getUnclippedBoundsInRoot()
+        val (now, review) = listOf(Destination.NOW, Destination.REVIEW).map {
+            destination(it).getUnclippedBoundsInRoot()
+        }
+        assertEquals(
+            listOf(24, 56, 56, 32, 12, 80, 4, 4),
+            listOf(
+                newTask.top,
+                newTask.width,
+                newTask.height,
+                now.top - newTask.bottom,
+                review.top - now.bottom,
+                now.width,
+                now.left,
+                RAIL_WIDTH - now.right
+            ).map { it.value.roundToInt() }
+        )
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the rail is surface-2`() {
+        var surface2 = Color.Unspecified
+        compose.setContent {
+            StrideTheme {
+                surface2 = MaterialTheme.colorScheme.surfaceContainer
+                AppShell(ShellState(), actions)
+            }
+        }
+
+        val image = compose.onRoot().captureToImage().toPixelMap()
+        val density = compose.activity.resources.displayMetrics.density
+        val below = destination(Destination.AGENTS).getUnclippedBoundsInRoot().bottom + 24.dp
+        assertEquals(surface2, image[(2.dp.value * density).roundToInt(), (below.value * density).roundToInt()])
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `the rail's New task, read as New task, opens its sheet from another destination`() {
+        show(ShellState(selected = Destination.BOARDS))
+
+        compose.onNodeWithContentDescription(string(DesignR.string.shell_new_task)).performClick()
+
+        assertEquals(listOf("open new task"), actions.calls)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `beside the rail there is no other New task button`() {
+        show(ShellState())
+
+        compose.onAllNodes(hasText(string(DesignR.string.shell_new_task))).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription(string(DesignR.string.shell_new_task)).assertCountEquals(1)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `each rail destination is selectable, Review selected, and at least 48 dp each way`() {
+        show(ShellState(selected = Destination.REVIEW))
+
+        destination(Destination.REVIEW).assertIsSelected()
+        destination(Destination.NOW).assertIsNotSelected()
+        val small = Destination.entries.map { destination(it).getUnclippedBoundsInRoot() }
+            .filter { it.width < 48.dp || it.height < 48.dp }
+        assertEquals(emptyList<Any>(), small)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `TalkBack reads the rail's destinations as one group of tabs`() {
+        show(ShellState())
+
+        compose.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
+                hasAnyDescendant(hasText(string(DesignR.string.tab_agents)))
+        ).assertCountEquals(1)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `beside the rail the screen does not pad the system's start inset the rail already pads`() {
+        show(ShellState())
+        compose.runOnUiThread {
+            val view = compose.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            val px = (START_INSET.value * compose.activity.resources.displayMetrics.density).roundToInt()
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(px, 0, 0, 0))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
+        }
+
+        val now = destination(Destination.NOW).getUnclippedBoundsInRoot()
+        val title = compose.onNode(isHeading() and hasText(string(DesignR.string.tab_now))).getUnclippedBoundsInRoot()
+        assertEquals(
+            listOf(START_INSET + 4.dp, START_INSET + RAIL_WIDTH + 16.dp).map { it.value.roundToInt() },
+            listOf(now.left, title.left).map { it.value.roundToInt() }
+        )
+    }
+
+    @Test
+    fun `on the bar a selected destination's name is ink and another's ink-3`() {
+        var colors = emptyList<Color>()
+        compose.setContent {
+            StrideTheme {
+                colors = listOf(MaterialTheme.colorScheme.onSurface, StrideTheme.colors.ink3)
+                AppShell(ShellState(), actions)
+            }
+        }
+
+        assertEquals(colors, listOf(Destination.NOW, Destination.BOARDS).map(::labelColor))
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `on the rail a selected destination's name is ink and another's ink-3`() {
+        var colors = emptyList<Color>()
+        compose.setContent {
+            StrideTheme {
+                colors = listOf(MaterialTheme.colorScheme.onSurface, StrideTheme.colors.ink3)
+                AppShell(ShellState(), actions)
+            }
+        }
+
+        assertEquals(colors, listOf(Destination.NOW, Destination.BOARDS).map(::labelColor))
+    }
+
+    @Test
+    fun `a destination's name is the design's 12 sp`() {
+        show(ShellState())
+
+        val label = compose.onNode(hasText(string(DesignR.string.tab_review)), useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        label.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(12.sp, layouts.single().layoutInput.style.fontSize)
+    }
+
+    @Test
+    fun `the bar is the design's 104 dp, its destinations 80 dp with 24 dp below them`() {
+        show(ShellState())
+
+        val bottom = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        val now = destination(Destination.NOW).getUnclippedBoundsInRoot()
+        assertEquals(
+            listOf(104f, 24f),
+            listOf(bottom - now.top, bottom - now.bottom).map { it.value.roundToInt().toFloat() }
+        )
+    }
+
+    @Test
     fun `the back arrow is at least 48 dp each way`() {
         show(onBoard())
 
@@ -279,6 +506,17 @@ class AppShellTest {
             )
     )
 
+    /** Material's TalkBack label for a sheet's drag handle. */
+    private fun dragHandle(): String = string(MaterialR.string.m3c_bottom_sheet_drag_handle_description)
+
+    /** The colour a destination's name is drawn in, not the top bar's title of the same name. */
+    private fun labelColor(destination: Destination): Color {
+        val label = compose.onNode(hasText(string(destination.label)) and !isHeading(), useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        label.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single().layoutInput.style.color
+    }
+
     private fun hasSelectable(): SemanticsMatcher = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
 
     private fun hasStateDescription(reading: String): SemanticsMatcher =
@@ -287,6 +525,10 @@ class AppShellTest {
     private companion object {
         const val PERSON = "Alex Example"
         const val BOARD_ID = 7L
+        const val TABLET = "w1280dp-h800dp-xhdpi"
+        val SYSTEM_BAR = 48.dp
+        val START_INSET = 40.dp
+        val RAIL_WIDTH = 88.dp
     }
 }
 

@@ -16,14 +16,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 
-/** The design's title: 22 sp medium at -0.01 em, 4 dp further in after a back arrow. */
+/** The design's title, titleLarge, 4 dp further in after a back arrow. */
 @Composable
 internal fun BarTitle(text: String, afterBack: Boolean) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleLarge.copy(letterSpacing = TITLE_TRACKING),
+        style = MaterialTheme.typography.titleLarge,
         modifier = Modifier
             .padding(start = if (afterBack) TITLE_AFTER_BACK else 0.dp)
             .semantics { heading() }
@@ -52,6 +51,3 @@ internal fun barColors(container: Color): TopAppBarColors = TopAppBarDefaults.to
 
 internal val MIN_TARGET = 48.dp
 private val TITLE_AFTER_BACK = 4.dp
-
-/** The design's titles, the top bar's and a sheet's, are drawn at -0.01 em. */
-internal val TITLE_TRACKING = (-0.01).em

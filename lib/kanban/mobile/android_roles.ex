@@ -25,6 +25,9 @@ defmodule Kanban.Mobile.AndroidRoles do
     * `outline` is `--line-input`, which reaches 3:1 on every surface as a
       form-control border must, and `outlineVariant` is `--line`, a divider.
     * `inverseSurface` is ink with surface text and action, the design's toast.
+    * `scrim` is `--scrim`, the shade behind a sheet, which carries its own
+      alpha (36% in light, 60% in dark). Material draws its scrim role at 32%,
+      so a sheet passes it as its `scrimColor`.
     * The `…Fixed` roles are their containers: Stride has no colour that stays
       the same in both themes.
 
@@ -35,12 +38,13 @@ defmodule Kanban.Mobile.AndroidRoles do
   Three slots are their text style at the weight the design draws that
   component in, as the iOS app's button style draws `body` at medium:
   `labelLarge`, a button's text (`.btn`, 15 px at 500), `labelMedium`, a
-  navigation bar's label (`.m3-dest`, at 500) and `titleLarge`, the top bar's
-  title (`.m3-topbar .ttl`, 22 px at 500). The size, family, line height and
-  letter spacing stay the token's: the navigation label is `footnote`, 13 sp,
-  the smallest sans style, where the design draws 12 px, and the top bar's
-  title keeps `title`'s letter spacing, -0.02 em, where the design draws
-  -0.01 em.
+  navigation bar's label (`.m3-dest`, 12 px at 500) and `titleLarge`, the top
+  bar's and a sheet's title (`.m3-topbar .ttl`, 22 px at 500). A slot whose
+  component the design draws at another size, line height or letter spacing
+  than its text style takes the design's value too: the navigation label is
+  `footnote` at 12 sp, where `footnote` is 13, and the title is `title` at
+  the 1.45 line height it inherits from `.app` and -0.01 em, where `title` is
+  1.2 and -0.02 em. Every other value stays the token's.
 
   ## What the theme does not give
 
@@ -82,7 +86,7 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"onErrorContainer", "st-blocked"},
     {"outline", "line-input"},
     {"outlineVariant", "line"},
-    {"scrim", %{"light" => "ink", "dark" => "surface-sunken"}},
+    {"scrim", "scrim"},
     {"surfaceBright", %{"light" => "surface", "dark" => "surface-2"}},
     {"surfaceDim", "surface-sunken"},
     {"surfaceContainer", "surface-2"},
@@ -124,6 +128,12 @@ defmodule Kanban.Mobile.AndroidRoles do
 
   @slot_weights %{"titleLarge" => 500, "labelLarge" => 500, "labelMedium" => 500}
 
+  @slot_sizes %{"labelMedium" => 12}
+
+  @slot_line_heights %{"titleLarge" => 1.45}
+
+  @slot_letter_spacings %{"titleLarge" => -0.01}
+
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."
   @spec color_roles() :: [{String.t(), tokens()}]
   def color_roles, do: @color_roles
@@ -138,6 +148,28 @@ defmodule Kanban.Mobile.AndroidRoles do
   """
   @spec slot_weights() :: %{String.t() => 400 | 500 | 600 | 700}
   def slot_weights, do: @slot_weights
+
+  @doc """
+  The size in sp of each type slot the design draws at another size than its
+  text style; every other slot keeps its style's own.
+  """
+  @spec slot_sizes() :: %{String.t() => pos_integer()}
+  def slot_sizes, do: @slot_sizes
+
+  @doc """
+  The line height, as a share of the size, of each type slot the design draws
+  at another line height than its text style; every other slot keeps its
+  style's own.
+  """
+  @spec slot_line_heights() :: %{String.t() => float()}
+  def slot_line_heights, do: @slot_line_heights
+
+  @doc """
+  The letter spacing in em of each type slot the design draws at another
+  letter spacing than its text style; every other slot keeps its style's own.
+  """
+  @spec slot_letter_spacings() :: %{String.t() => float()}
+  def slot_letter_spacings, do: @slot_letter_spacings
 
   @doc """
   The token a role is in a theme, `"light"` or `"dark"`: the role's one token,

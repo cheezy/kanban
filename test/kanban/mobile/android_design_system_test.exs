@@ -98,6 +98,14 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
       assert header =~ "lib/kanban/mobile/android_roles.ex"
     end
 
+    test "sends a type slot's size, weight, line height or letter spacing to android_roles.ex" do
+      header = part(kotlin(), "// Never edit this file by hand", "package ")
+
+      assert header =~
+               "lib/kanban/mobile/android_roles.ex for a Material role or a type slot's\n" <>
+                 "// size, weight, line height or letter spacing"
+    end
+
     test "lets only core:designsystem make a StrideColors or read a theme's" do
       kotlin = kotlin()
 
@@ -148,8 +156,8 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
                "with(StrideColors.Dark) {\n        ColorScheme(\n            primary = strideOrangeInk,\n"
 
       assert light =~ "            outline = lineInput,\n"
-      assert light =~ "            scrim = ink,\n"
-      assert dark =~ "            scrim = surfaceSunken,\n"
+      assert light =~ "            scrim = scrim,\n"
+      assert dark =~ "            scrim = scrim,\n"
 
       missing =
         for {theme, scheme} <- [light: light, dark: dark],
@@ -218,7 +226,7 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
 
       written? = fn slot ->
         type =~
-          ~r/^            #{slot} = [a-z][A-Za-z]*(\.copy\(fontWeight = FontWeight\.[A-Za-z]+\))?,?$/m
+          ~r/^            #{slot} = [a-z][A-Za-z]*(\.copy\(\w+ = \S+(, \w+ = \S+)*\))?,?$/m
       end
 
       missing =
@@ -227,16 +235,43 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
       assert missing == []
     end
 
-    test "draws a button's text, a navigation label and the top bar's title at the design's weight" do
+    test "draws a button's text, a navigation label and a title at the design's medium weight" do
       type = part(kotlin(), "internal val StrideTypography", "\n    }\n")
 
-      assert type =~ "            titleLarge = title.copy(fontWeight = FontWeight.Medium),\n"
+      assert type =~ "            titleLarge = title.copy(fontWeight = FontWeight.Medium, "
       assert type =~ "            labelLarge = body.copy(fontWeight = FontWeight.Medium),\n"
-      assert type =~ "            labelMedium = footnote.copy(fontWeight = FontWeight.Medium),\n"
+
+      assert type =~
+               ~r/^            labelMedium = footnote\.copy\([^)]*fontWeight = FontWeight\.Medium\),$/m
+
       assert type =~ "            titleMedium = headline,\n"
 
       assert type |> String.split(".copy(") |> length() ==
                map_size(AndroidRoles.slot_weights()) + 1
+    end
+
+    test "draws a navigation label at the design's 12 sp, where footnote is 13" do
+      type = part(kotlin(), "internal val StrideTypography", "\n    }\n")
+
+      assert type =~
+               "            labelMedium = footnote.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),\n"
+
+      assert type |> String.split("fontSize = ") |> length() ==
+               map_size(AndroidRoles.slot_sizes()) + 1
+    end
+
+    test "draws a title at the line height of 1.45 and the -0.01 em the design gives it" do
+      type = part(kotlin(), "internal val StrideTypography", "\n    }\n")
+
+      assert type =~
+               "            titleLarge = title.copy(fontWeight = FontWeight.Medium, " <>
+                 "lineHeight = 1.45.em, letterSpacing = (-0.01).em),\n"
+
+      assert type |> String.split("lineHeight = ") |> length() ==
+               map_size(AndroidRoles.slot_line_heights()) + 1
+
+      assert type |> String.split("letterSpacing = ") |> length() ==
+               map_size(AndroidRoles.slot_letter_spacings()) + 1
     end
 
     test "writes the radii in dp, smallest first" do

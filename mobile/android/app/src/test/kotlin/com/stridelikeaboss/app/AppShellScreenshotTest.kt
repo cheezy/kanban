@@ -16,11 +16,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The shell as the AndroidMain and AndroidSettings artboards draw it: Now's
- * first screen with its badge, avatar and New task, a pushed route, Settings
- * and the New task sheet, in both themes; Now at 200% font scale in German,
- * whose labels run longest; and the tablet, where Material swaps the bar for
- * a rail.
+ * The shell as the AndroidMain, AndroidSettings and AndroidCapture artboards
+ * draw it: Now's first screen with its badge, avatar and New task, a pushed
+ * route, Settings and the New task sheet, in both themes; Now at 200% font
+ * scale in German, whose labels run longest; and the tablet, where the shell
+ * draws AndroidTabletReview's rail in place of the bar.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

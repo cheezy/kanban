@@ -287,6 +287,15 @@ defmodule Kanban.Mobile.TokensTest do
       end
     end
 
+    test "the scrim is the design's rgba(20,18,15,.36) in light and rgba(0,0,0,.6) in dark" do
+      tokens = Tokens.build!(app_css())
+
+      scrims =
+        Enum.map(~w(light dark), &get_in(tokens, ["themes", &1, "color", "scrim", "hex"]))
+
+      assert scrims == ["#14120f5c", "#00000099"]
+    end
+
     test "the paths are relative to the project root" do
       assert Tokens.source_path() == "assets/css/app.css"
       assert Tokens.output_path() == "mobile/shared/tokens/tokens.json"

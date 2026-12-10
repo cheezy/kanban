@@ -1,12 +1,15 @@
 package com.stridelikeaboss.app
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -14,11 +17,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTheme
@@ -28,31 +34,42 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
  * AndroidCapture board draws its `.sheet`: `--surface`, which is the sheet's
  * default container, `surfaceContainerLow`; its content padded 16 dp at each
  * side and 24 dp below, 14 dp apart; a 32 by 4 dp `.grabber` in
- * `--line-strong`; the title alone on its row; and Cancel, the board's label
- * before a save, in an end-aligned row of its own at the bottom, drawn as
- * the board's Android `.btn-text`: 48 dp tall, 20 dp at the sides, semibold.
+ * `--line-strong` with 18 dp above it and 18 dp below it to the title; the
+ * title alone on its row; Cancel, the board's label before a save, in an
+ * end-aligned row of its own at the bottom, drawn as the board's Android
+ * `.btn-text`: 48 dp tall, 20 dp at the sides, semibold; and behind the sheet
+ * the board's `--scrim`, which carries its own alpha.
  *
- * Two departures, where the tokens or TalkBack cannot draw the board:
- * - The grabber keeps Material's 22 dp above and below, not the board's
- *   18 dp, so the handle TalkBack can press keeps its 48 dp touch target.
- * - The scrim is Material's scrim role at its default 32%, because the
- *   tokens carry no `--scrim` (the board's ink at 36% in light, black at
- *   60% in dark); the task that adds that token to the generator draws it.
+ * Material's drag handle is the grabber with 22 dp above and below, which
+ * TalkBack can press; here it is 48 dp wide too, so the target laid out is
+ * 48 dp each way. It keeps that size: the grabber is drawn 4 dp higher in it,
+ * and the content moves up 8 dp under the handle's last 8 dp.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NewTaskSheet(onClose: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onClose,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = StrideTheme.colors.lineStrong) }
+        scrimColor = MaterialTheme.colorScheme.scrim,
+        dragHandle = {
+            Box(Modifier.widthIn(min = MIN_TARGET), contentAlignment = Alignment.Center) {
+                BottomSheetDefaults.DragHandle(
+                    modifier = Modifier.offset(y = GRABBER_ABOVE - HANDLE_PADDING),
+                    color = StrideTheme.colors.lineStrong
+                )
+            }
+        }
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            modifier = Modifier
+                .underHandle((HANDLE_PADDING - GRABBER_ABOVE) + (HANDLE_PADDING - GRABBER_BELOW))
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
                 text = stringResource(DesignR.string.shell_new_task),
-                style = MaterialTheme.typography.titleLarge.copy(letterSpacing = TITLE_TRACKING),
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -70,3 +87,19 @@ internal fun NewTaskSheet(onClose: () -> Unit) {
         }
     }
 }
+
+/** Lays the content out [overlap] higher, under the handle above it, and that much shorter. */
+private fun Modifier.underHandle(overlap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val up = overlap.roundToPx()
+    layout(placeable.width, placeable.height - up) { placeable.place(0, -up) }
+}
+
+/** Material's drag handle: 22 dp above and below its grabber. */
+private val HANDLE_PADDING = 22.dp
+
+/** The board's `.sheet` padding (8 dp) and `.grabber` top margin (10 dp). */
+private val GRABBER_ABOVE = 18.dp
+
+/** The board's `.grabber` bottom margin (4 dp) and the sheet's gap (14 dp). */
+private val GRABBER_BELOW = 18.dp

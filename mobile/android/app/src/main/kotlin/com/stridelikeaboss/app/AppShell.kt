@@ -1,37 +1,65 @@
 package com.stridelikeaboss.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,18 +78,14 @@ import com.stridelikeaboss.core.designsystem.component.AvatarSize
 import com.stridelikeaboss.core.designsystem.component.CountBadge
 
 /**
- * The app once signed in, as the AndroidMain and AndroidSettings artboards
- * draw it: a top app bar, the selected destination's screen and the
- * navigation bar (a rail on a wide window, Material's own choice), with the
- * avatar and the New task button on Now's first screen. Settings is pushed
- * over all of it, and the New task sheet is held here, over every
- * destination. Each destination's screen is a blank placeholder until its
- * task builds it.
- *
- * Two departures from the artboard, where the tokens cannot draw it: a
- * destination's label is Material's labelMedium, 13 sp, since the type scale
- * has no 12 sp style, and the bar's bottom padding is the device's navigation
- * bar inset rather than a fixed 24 dp.
+ * The app once signed in, as the AndroidMain, AndroidSettings,
+ * AndroidTabletReview and AndroidCapture artboards draw it: a top app bar,
+ * the selected destination's screen and the navigation bar, or on a wide
+ * window the rail, with the avatar on Now's first screen. The New task button
+ * floats above the bar on Now's first screen and heads the rail on every
+ * destination. Settings is pushed over all of it, and the New task sheet is
+ * held here, over every destination. Each destination's screen is a blank
+ * placeholder until its task builds it.
  */
 @Composable
 internal fun AppShell(state: ShellState, actions: ShellActions, modifier: Modifier = Modifier) {
@@ -85,38 +109,33 @@ private enum class ShellScreen {
     SETTINGS
 }
 
+/**
+ * Material's scaffold layout picks the bar or the rail by the window's size,
+ * and both are drawn here, as the boards draw them: the bar inside the
+ * screen's scaffold, under its New task button, and the rail, with its own
+ * New task button, beside it. The rail pads the system's start inset, so the
+ * screen beside it consumes that inset rather than pad it again, as
+ * Material's NavigationSuiteScaffold does.
+ */
 @Composable
 private fun ShellMain(state: ShellState, actions: ShellActions) {
-    val itemColors = destinationColors()
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            for (destination in Destination.entries) {
-                val selected = destination == state.selected
-                val count = state.badge(destination)
-                val reading = readings.getValue(destination)
-                item(
-                    selected = selected,
-                    onClick = { actions.select(destination) },
-                    icon = { DestinationIcon(destination, count) },
-                    label = {
-                        Text(
-                            text = stringResource(destination.label),
-                            fontWeight = if (selected) FontWeight.SemiBold else null,
-                            // At 200% a German label is wider than its item: it breaks with a hyphen, not mid-word.
-                            style = LocalTextStyle.current.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
-                        )
-                    },
-                    modifier = if (reading == null) Modifier else Modifier.semantics { stateDescription = reading },
-                    colors = itemColors
-                )
-            }
-        }
+    val suiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
+    val onBar = suiteType == NavigationSuiteType.NavigationBar
+    NavigationSuiteScaffoldLayout(
+        navigationSuite = { if (!onBar) ShellNavigationRail(state, actions, readings) },
+        navigationSuiteType = if (onBar) NavigationSuiteType.None else suiteType
     ) {
         Scaffold(
+            modifier = if (onBar) {
+                Modifier
+            } else {
+                Modifier.consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start))
+            },
             topBar = { ShellTopBar(state, actions) },
+            bottomBar = { if (onBar) ShellNavigationBar(state, actions, readings) },
             floatingActionButton = {
-                if (state.showsNowActions) NewTaskButton(onClick = actions::openNewTask)
+                if (onBar && state.showsNowActions) NewTaskButton(onClick = actions::openNewTask)
             }
         ) { padding ->
             key(state.selected) {
@@ -132,15 +151,151 @@ private fun ShellMain(state: ShellState, actions: ShellActions) {
     BackHandler(enabled = state.backGoesToNow) { actions.back() }
 }
 
-/** The design's unselected label is ink-3, which Material has no role for. */
+/**
+ * The design's `.m3-navbar`: Material's 80 dp bar with the board's 24 dp
+ * below its destinations, above the system's navigation bar inset,
+ * [systemInsets].
+ */
 @Composable
-private fun destinationColors(): NavigationSuiteItemColors {
-    val ink3 = StrideTheme.colors.ink3
-    return NavigationSuiteDefaults.itemColors(
-        navigationBarItemColors = NavigationBarItemDefaults.colors(unselectedTextColor = ink3),
-        navigationRailItemColors = NavigationRailItemDefaults.colors(unselectedTextColor = ink3)
+internal fun ShellNavigationBar(
+    state: ShellState,
+    actions: ShellActions,
+    readings: Map<Destination, String?>,
+    systemInsets: WindowInsets = NavigationBarDefaults.windowInsets
+) {
+    val itemColors = destinationColors()
+    NavigationBar(windowInsets = systemInsets.add(WindowInsets(bottom = BAR_BOTTOM))) {
+        for (destination in Destination.entries) {
+            val selected = destination == state.selected
+            NavigationBarItem(
+                selected = selected,
+                onClick = { actions.select(destination) },
+                icon = { DestinationIcon(destination, state.badge(destination)) },
+                label = { DestinationLabel(destination, selected) },
+                modifier = readingModifier(readings.getValue(destination)),
+                colors = itemColors
+            )
+        }
+    }
+}
+
+/**
+ * The design's `.rail`: 88 dp of surface-2, 24 dp above and below inside the
+ * system's insets, 12 dp between its parts, and its New task button 20 dp
+ * further above the destinations, which TalkBack reads as one group of tabs.
+ */
+@Composable
+private fun ShellNavigationRail(state: ShellState, actions: ShellActions, readings: Map<Destination, String?>) {
+    val itemColors = destinationColors()
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .windowInsetsPadding(NavigationRailDefaults.windowInsets)
+            .width(RAIL_WIDTH)
+            .padding(vertical = RAIL_PADDING)
+            .selectableGroup(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(RAIL_SPACING)
+    ) {
+        RailNewTaskButton(onClick = actions::openNewTask, modifier = Modifier.padding(bottom = RAIL_BUTTON_BELOW))
+        for (destination in Destination.entries) {
+            RailDestination(
+                destination = destination,
+                selected = destination == state.selected,
+                count = state.badge(destination),
+                colors = itemColors,
+                onClick = { actions.select(destination) },
+                modifier = readingModifier(readings.getValue(destination))
+            )
+        }
+    }
+}
+
+/**
+ * The design's `.rail .m3-dest`: 80 dp wide, its 64 by 32 dp indicator 4 dp
+ * above its name, in the navigation bar's colours.
+ */
+@Composable
+private fun RailDestination(
+    destination: Destination,
+    selected: Boolean,
+    count: Int?,
+    colors: NavigationBarItemColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactions = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .width(RAIL_ITEM_WIDTH)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab,
+                interactionSource = interactions,
+                indication = null
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(RAIL_ITEM_SPACING)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(INDICATOR_WIDTH, INDICATOR_HEIGHT)
+                .clip(CircleShape)
+                .background(if (selected) colors.selectedIndicatorColor else Color.Transparent)
+                .indication(interactions, ripple()),
+            contentAlignment = Alignment.Center
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides if (selected) colors.selectedIconColor else colors.unselectedIconColor
+            ) { DestinationIcon(destination, count) }
+        }
+        CompositionLocalProvider(
+            LocalContentColor provides if (selected) colors.selectedTextColor else colors.unselectedTextColor,
+            LocalTextStyle provides MaterialTheme.typography.labelMedium
+        ) { DestinationLabel(destination, selected) }
+    }
+}
+
+/** The rail's New task button: the design's 56 dp `.m3-fab`, its icon alone and no shadow. */
+@Composable
+private fun RailNewTaskButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_new_task),
+            contentDescription = stringResource(DesignR.string.shell_new_task)
+        )
+    }
+}
+
+/** The destination's name in labelMedium, the board's 12 sp, semibold when selected. */
+@Composable
+private fun DestinationLabel(destination: Destination, selected: Boolean) {
+    Text(
+        text = stringResource(destination.label),
+        fontWeight = if (selected) FontWeight.SemiBold else null,
+        // At 200% a German label is wider than its item: it breaks with a hyphen, not mid-word.
+        style = LocalTextStyle.current.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
     )
 }
+
+private fun readingModifier(reading: String?): Modifier =
+    if (reading == null) Modifier else Modifier.semantics { stateDescription = reading }
+
+/**
+ * The design's `.m3-dest` label: ink when selected, where Material's default
+ * is secondary, and ink-3 otherwise, which Material has no role for.
+ */
+@Composable
+private fun destinationColors(): NavigationBarItemColors = NavigationBarItemDefaults.colors(
+    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    unselectedTextColor = StrideTheme.colors.ink3
+)
 
 /** The badge's count in words, for TalkBack, which reads the destination's name as its text. */
 @Composable
@@ -210,5 +365,14 @@ private fun NewTaskButton(onClick: () -> Unit) {
     }
 }
 
+private val BAR_BOTTOM = 24.dp
+private val RAIL_WIDTH = 88.dp
+private val RAIL_PADDING = 24.dp
+private val RAIL_SPACING = 12.dp
+private val RAIL_BUTTON_BELOW = 20.dp
+private val RAIL_ITEM_WIDTH = 80.dp
+private val RAIL_ITEM_SPACING = 4.dp
+private val INDICATOR_WIDTH = 64.dp
+private val INDICATOR_HEIGHT = 32.dp
 private val BADGE_X = 14.dp
 private val BADGE_Y = (-6).dp

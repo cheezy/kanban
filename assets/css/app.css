@@ -1036,6 +1036,11 @@
   --banner-border: oklch(85% 0.12 50 / 0.55);
   --loading-bar-gradient: linear-gradient(to right, var(--stride-orange) 0%, var(--stride-violet) 50%, var(--stride-orange) 100%);
 
+  /* Scrim — the shade behind a mobile sheet (the Stride Mobile design's
+     --scrim, rgba(20,18,15,.36)). Written in oklch so the mobile token
+     generator reads it; the apps draw it as it is, alpha included. */
+  --scrim: oklch(18.34% 0.0068 78.14 / 0.36);
+
   /* Priority dots — D45 spread the lightness so the four levels are
      differentiable by brightness as well as hue (high/medium/low were all
      clustered at 68% L). Hue identity preserved. */
@@ -1199,6 +1204,9 @@
   --banner-gradient: linear-gradient(135deg, oklch(26% 0.06 60 / 0.9) 0%, oklch(24% 0.06 30 / 0.7) 60%, oklch(24% 0.05 290 / 0.55) 100%);
   --banner-border: oklch(40% 0.12 50 / 0.55);
   --loading-bar-gradient: linear-gradient(to right, var(--stride-orange) 0%, var(--stride-violet) 50%, var(--stride-orange) 100%);
+
+  /* Scrim — the design's dark --scrim, rgba(0,0,0,.6). */
+  --scrim: oklch(0% 0 0 / 0.6);
 
   /* Shadows — heavier in dark mode for visible separation */
   --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5);

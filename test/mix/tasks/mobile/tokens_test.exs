@@ -30,6 +30,7 @@ defmodule Mix.Tasks.Mobile.TokensTest do
     --stride-orange-soft: oklch(96% 0.04 60);
     --stride-violet-ink: oklch(40% 0.18 280);
     --stride-violet-soft: oklch(96% 0.04 280);
+    --scrim: oklch(18% 0 0 / 0.36);
     --r-sm: 4px;
     --font-sans: 'Geist', ui-sans-serif, sans-serif;
     --font-mono: 'Geist Mono', ui-monospace, monospace;

@@ -96,12 +96,15 @@ class DesignTokenTest {
     }
 
     @Test
-    fun `every Material type slot is a text style`() {
+    fun `every Material type slot but the navigation label and the title is a text style`() {
         val unweighted = StrideTextStyles.byToken.values.map { it.copy(fontWeight = null) }
 
         assertEquals(
             emptySet<String>(),
-            StrideTypography.slots().mapValues { it.value.copy(fontWeight = null) }.notIn(unweighted)
+            StrideTypography.slots()
+                .filterKeys { it !in NAVIGATION_LABEL_SLOTS + TITLE_SLOTS }
+                .mapValues { it.value.copy(fontWeight = null) }
+                .notIn(unweighted)
         )
     }
 
@@ -111,19 +114,28 @@ class DesignTokenTest {
     }
 
     @Test
-    fun `a navigation bar's label is footnote at the design's medium weight`() {
-        assertEquals(StrideTextStyles.footnote.copy(fontWeight = FontWeight.Medium), StrideTypography.labelMedium)
+    fun `a navigation bar's label is footnote at the design's 12 sp and medium weight`() {
+        assertEquals(
+            StrideTextStyles.footnote.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            StrideTypography.labelMedium
+        )
     }
 
     @Test
-    fun `the top bar's title is title at the design's medium weight`() {
-        assertEquals(StrideTextStyles.title.copy(fontWeight = FontWeight.Medium), StrideTypography.titleLarge)
+    fun `a title is title at the design's medium weight 1_45 line height and -0_01 em`() {
+        assertEquals(
+            StrideTextStyles.title.copy(
+                fontWeight = FontWeight.Medium,
+                lineHeight = 1.45.em,
+                letterSpacing = (-0.01).em
+            ),
+            StrideTypography.titleLarge
+        )
     }
 
     @Test
     fun `every other Material type slot keeps its text style's weight`() {
-        val weighted = setOf("TitleLarge", "TitleLargeEmphasized", "LabelLarge", "LabelLargeEmphasized") +
-            setOf("LabelMedium", "LabelMediumEmphasized")
+        val weighted = setOf("LabelLarge", "LabelLargeEmphasized") + TITLE_SLOTS + NAVIGATION_LABEL_SLOTS
 
         assertEquals(
             emptySet<String>(),
@@ -469,6 +481,12 @@ private fun ColorScheme.roles(): Map<String, Color> = ColorScheme::class.java.me
         it.name.startsWith("get") && it.parameterCount == 0 && it.returnType == Long::class.javaPrimitiveType
     }
     .associate { it.name.removePrefix("get").substringBefore('-') to Color((it.invoke(this) as Long).toULong()) }
+
+/** The navigation label's slots, drawn at the design's 12 sp, where footnote is 13. */
+private val NAVIGATION_LABEL_SLOTS = setOf("LabelMedium", "LabelMediumEmphasized")
+
+/** The title's slots, drawn at the line height and letter spacing the design gives a title. */
+private val TITLE_SLOTS = setOf("TitleLarge", "TitleLargeEmphasized")
 
 /** Every slot of the type scale by name, Material's emphasized ones included. */
 private fun Typography.slots(): Map<String, TextStyle> = Typography::class.java.methods

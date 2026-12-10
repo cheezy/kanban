@@ -332,6 +332,16 @@ single `var()` reference flips with the theme.
 | `var(--banner-border)` | Same banner's outer border | `oklch(85% …)` light, `oklch(40% …)` dark — keep the orange left-accent (`var(--stride-orange)`) separate |
 | `var(--loading-bar-gradient)` | Top page-loading progress bar | Brand orange→violet→orange; brand accents are identical across themes |
 
+### The scrim token
+
+`var(--scrim)` is the translucent shade the mobile design draws behind a sheet
+or dialog: `oklch(18.34% 0.0068 78.14 / 0.36)` in light (the design's
+`rgba(20,18,15,.36)`) and `oklch(0% 0 0 / 0.6)` in dark (`rgba(0,0,0,.6)`).
+It is written in oklch so `mix mobile.tokens` carries it, with its alpha, to
+the iOS colour catalog and the Android `scrim` role. It shades what is behind
+a surface and never holds text, so `mix dark_mode.contrast` has no pair for
+it.
+
 ## Scope rules
 
 - **`.stride-screen`** wraps every authenticated LiveView via

@@ -81,6 +81,7 @@ given its token. What it chose, from the artifact's Android layer in
 | `error`, `errorContainer` | `st-blocked`, `st-blocked-soft` | |
 | `tertiary`, `tertiaryContainer` | `stride-violet-ink`, `stride-violet-soft` | |
 | `inverseSurface`, `inverseOnSurface` | `ink`, `surface` | a snackbar |
+| `scrim` | `scrim` | the shade behind a sheet or dialog, the design's `--scrim` (rgba(20,18,15,.36) light, rgba(0,0,0,.6) dark); a `ModalBottomSheet` passes `scrimColor = MaterialTheme.colorScheme.scrim`, since its default is Material's own black at 32% |
 
 A plain `Card` is `surfaceContainerHighest`, the sunken colour, so a card of
 the design, which is `surface`, passes
@@ -126,12 +127,18 @@ them from `StrideTextStyles`.
 Three slots are their style at the weight the design draws the component in,
 which `AndroidRoles.slot_weights/0` holds: `labelLarge` (`.btn`, 15 px at
 500), `labelMedium` (a navigation bar's label, `.m3-dest`, at 500) and
-`titleLarge` (the top bar's title, `.m3-topbar .ttl`, 22 px at 500) are
-medium, as the iOS button style draws `body` at medium. Only the weight
-differs: the navigation label stays `footnote`, 13 sp, where the design
-draws 12 px, because the type scale has no smaller proportional style, and
-the top bar's title keeps `title`'s letter spacing, -0.02 em, where the
-design draws -0.01 em.
+`titleLarge` (the top bar's and a sheet's title, `.m3-topbar .ttl`, 22 px at 500) are
+medium, as the iOS button style draws `body` at medium. A slot the design
+draws at another size than any text style takes its size from
+`AndroidRoles.slot_sizes/0`, and the generator writes it in the slot's
+`.copy(...)`: the navigation label is `footnote` at 12 sp, the size
+`.m3-dest` draws, since the type scale's smallest proportional style is 13
+(W2833 drew 13 sp and called it a departure; the size was one entry away).
+The title (`titleLarge`, the top bar's and a sheet's) takes the line height
+and letter spacing the design gives it, which differ from `title`'s 1.2 and
+-0.02 em: it inherits `.app`'s 1.45 at -0.01 em, from
+`AndroidRoles.slot_line_heights/0` and `slot_letter_spacings/0`, so a screen
+reads `MaterialTheme.typography.titleLarge` as it is, with no `copy`.
 
 Every text style keeps its whole line height on a first and a last line
 (`LineHeightStyle` with `Trim.None`, centred), as CSS and Material's own

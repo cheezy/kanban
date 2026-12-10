@@ -357,11 +357,12 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     end
 
     test "no build file sets AppAuth's redirect scheme" do
+      build_logic = Enum.filter(kotlin_sources(), &String.starts_with?(&1, "build-logic/"))
+
       setters =
-        ["**/*.gradle.kts", "build-logic/**/*.kt"]
-        |> Enum.flat_map(&([@root, @android, &1] |> Path.join() |> Path.wildcard()))
-        |> Enum.reject(&String.contains?(&1, "/build/"))
-        |> Enum.filter(&(File.read!(&1) =~ "appAuthRedirectScheme"))
+        for path <- gradle_scripts() ++ build_logic,
+            read(path) =~ "appAuthRedirectScheme",
+            do: path
 
       assert setters == []
     end
@@ -488,5 +489,16 @@ defmodule Kanban.Mobile.AndroidProjectTest do
         relative = Path.relative_to(path, base),
         not String.contains?("/" <> relative, "/build/"),
         do: relative
+  end
+
+  # Every Gradle script sits at most two folders down (core/auth,
+  # build-logic/convention). A `**` pattern walked the build folders too and
+  # timed out in full suite runs, as kotlin_sources/0's did.
+  defp gradle_scripts do
+    base = Path.join(@root, @android)
+
+    for pattern <- ["*.gradle.kts", "*/*.gradle.kts", "*/*/*.gradle.kts"],
+        path <- base |> Path.join(pattern) |> Path.wildcard(),
+        do: Path.relative_to(path, base)
   end
 end

@@ -98,7 +98,7 @@ defmodule Kanban.Mobile.AndroidRolesTest do
     assert out_of_order == []
   end
 
-  test "slot_weights/0 gives a button's text, a navigation label and the top bar's title the design's medium" do
+  test "slot_weights/0 gives a button's text, a navigation label and a title the design's medium" do
     assert AndroidRoles.slot_weights() ==
              %{"titleLarge" => 500, "labelLarge" => 500, "labelMedium" => 500}
   end
@@ -131,6 +131,60 @@ defmodule Kanban.Mobile.AndroidRolesTest do
           do: slot
 
     assert undrawn == []
+  end
+
+  test "a sheet's scrim is --scrim, the shade the design draws behind it" do
+    assert {"scrim", "scrim"} in AndroidRoles.color_roles()
+  end
+
+  test "slot_sizes/0 gives a navigation label the design's 12 sp" do
+    assert AndroidRoles.slot_sizes() == %{"labelMedium" => 12}
+  end
+
+  test "a slot size is another size than its text style's, on a slot of the type scale" do
+    styles =
+      TypeScale.build(%{"letter_spacing_em" => -0.005, "line_height" => 1.45})
+
+    slots = Map.new(AndroidRoles.type_slots())
+
+    needless =
+      for {slot, size} <- AndroidRoles.slot_sizes(),
+          not is_map_key(slots, slot) or styles[slots[slot]]["size_pt"] == size,
+          do: slot
+
+    assert needless == []
+  end
+
+  test "slot_line_heights/0 gives a title the 1.45 line height it inherits from the design's .app" do
+    assert AndroidRoles.slot_line_heights() == %{"titleLarge" => 1.45}
+  end
+
+  test "a slot line height is another line height than its text style's, on a slot of the type scale" do
+    styles = TypeScale.build(%{"letter_spacing_em" => -0.005, "line_height" => 1.45})
+    slots = Map.new(AndroidRoles.type_slots())
+
+    needless =
+      for {slot, height} <- AndroidRoles.slot_line_heights(),
+          not is_map_key(slots, slot) or styles[slots[slot]]["line_height"] == height,
+          do: slot
+
+    assert needless == []
+  end
+
+  test "slot_letter_spacings/0 gives a title the design's -0.01 em" do
+    assert AndroidRoles.slot_letter_spacings() == %{"titleLarge" => -0.01}
+  end
+
+  test "a slot letter spacing is another letter spacing than its text style's, on a slot of the type scale" do
+    styles = TypeScale.build(%{"letter_spacing_em" => -0.005, "line_height" => 1.45})
+    slots = Map.new(AndroidRoles.type_slots())
+
+    needless =
+      for {slot, spacing} <- AndroidRoles.slot_letter_spacings(),
+          not is_map_key(slots, slot) or styles[slots[slot]]["letter_spacing_em"] == spacing,
+          do: slot
+
+    assert needless == []
   end
 
   test "token/2 gives a role's one token in both themes" do

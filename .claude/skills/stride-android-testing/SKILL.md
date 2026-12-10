@@ -43,6 +43,7 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Test `android.app.LocaleConfig` on an emulator: under Robolectric on SDK 34 its status is `STATUS_NOT_SPECIFIED` whatever the manifest says. Parse `R.xml.locales_config` in the JVM test, and sort the device's list, which Android keeps in no promised order (W2831).
 - Give every generated `TextStyle` `LineHeightStyle(Alignment.Center, Trim.None)`, and test that one line is no shorter than its line height; a style whose line height is under its font's own (the titles here) draws one line taller (W2830).
 - Prove "no Material default is left" by reflection over the class's getters (`ColorScheme`'s `Long` ones, `Typography`'s `TextStyle` ones), so a role a later Material adds fails the test (W2830).
+- In an Elixir test that reads `mobile/android/`, glob only the folders that hold the files (`*/src/**/*.kt`, `*/*/*.gradle.kts`), never `**` from the project's root: it walks every module's `build/` folder, hundreds of megabytes after the emulator tests, and timed out at 60 seconds under the full suite while passing alone (W2831, again in W2833's follow-up).
 - When a generator in `lib/kanban/mobile/` gains an output that needs more tokens, give the small stylesheets in `test/mix/tasks/mobile/tokens_test.exs` those tokens: the mix task's tests run every renderer (W2830).
 
 **Screenshots**
