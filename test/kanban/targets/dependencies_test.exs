@@ -287,6 +287,155 @@ defmodule Kanban.Targets.DependenciesTest do
     end
   end
 
+  describe "list_available_predecessors/2" do
+    test "lists viewable active targets, minus itself, archived ones and existing predecessors",
+         %{scope: scope} = ctx do
+      [a, existing, free, archived] = [target(ctx), target(ctx), target(ctx), target(ctx)]
+      archive!(archived)
+      target_dependency_fixture(a, existing)
+      {shared, _board} = shared_target(ctx)
+
+      ids = scope |> Targets.list_available_predecessors(a) |> Enum.map(& &1.id) |> Enum.sort()
+
+      assert ids == Enum.sort([free.id, shared.id])
+    end
+
+    test "keeps a target that would close a cycle, which the add refuses",
+         %{scope: scope} = ctx do
+      [a, b] = [target(ctx), target(ctx)]
+      target_dependency_fixture(b, a)
+
+      assert [%DeliveryTarget{id: id}] = Targets.list_available_predecessors(scope, a)
+      assert id == b.id
+      assert {:error, :cycle} = Targets.add_dependency(scope, a, b.id)
+    end
+
+    test "returns nothing to a scope that does not own the target",
+         %{other_scope: other_scope} = ctx do
+      a = target(ctx)
+      _other = delivery_target_fixture(ctx.other_user)
+
+      assert Targets.list_available_predecessors(other_scope, a) == []
+      assert Targets.list_available_predecessors(nil, a) == []
+    end
+  end
+
+  describe "dependency_overview/3" do
+    @now ~U[2026-12-10 12:00:00Z]
+
+    # A target owned by `user` with one goal holding one open task on `column`,
+    # so its summary has remaining work and a stored forecast sets its estimate.
+    defp target_with_work(%{user: user, scope: scope}, column, attrs) do
+      goal = task_fixture(column, %{type: :goal})
+      task_fixture(column, %{parent_id: goal.id})
+      target = delivery_target_fixture(user, attrs)
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+      target
+    end
+
+    setup %{user: user} do
+      %{column: user |> board_fixture() |> column_fixture()}
+    end
+
+    test "is empty for a target with no edges", %{scope: scope} = ctx do
+      a = target(ctx)
+
+      assert Targets.dependency_overview(scope, a, @now) == %{
+               predecessors: [],
+               dependents: [],
+               hidden_predecessors: 0,
+               hidden_dependents: 0,
+               late_predecessors: []
+             }
+    end
+
+    test "summarizes the visible neighbours on each side with status and estimate",
+         %{scope: scope, column: column} = ctx do
+      a = target_with_work(ctx, column, %{target_date: ~D[2027-01-31]})
+      b = target_with_work(ctx, column, %{target_date: ~D[2027-06-30]})
+      c = target(ctx)
+      target_dependency_fixture(a, b)
+      target_dependency_fixture(c, a)
+      Kanban.ForecastsFixtures.target_forecast_fixture(b, ~D[2027-03-01])
+
+      overview = Targets.dependency_overview(scope, a, @now)
+
+      assert [%{target: %{id: b_id}, status: status, estimated_completion_date: estimate}] =
+               overview.predecessors
+
+      assert {b_id, estimate} == {b.id, ~D[2027-03-01]}
+      assert status in [:on_track, :at_risk, :missed, :complete]
+      assert [%{target: %{id: c_id}}] = overview.dependents
+      assert c_id == c.id
+    end
+
+    test "lists a predecessor estimated after the target date as late",
+         %{scope: scope, column: column} = ctx do
+      a = target_with_work(ctx, column, %{target_date: ~D[2027-01-31]})
+      late = target_with_work(ctx, column, %{target_date: ~D[2027-06-30]})
+      on_time = target_with_work(ctx, column, %{target_date: ~D[2027-06-30]})
+      target_dependency_fixture(a, late)
+      target_dependency_fixture(a, on_time)
+      Kanban.ForecastsFixtures.target_forecast_fixture(late, ~D[2027-03-01])
+      Kanban.ForecastsFixtures.target_forecast_fixture(on_time, ~D[2027-01-31])
+
+      assert [%{target: %{id: late_id}}] =
+               Targets.dependency_overview(scope, a, @now).late_predecessors
+
+      assert late_id == late.id
+    end
+
+    test "never lists an archived predecessor as late", %{scope: scope, column: column} = ctx do
+      a = target_with_work(ctx, column, %{target_date: ~D[2027-01-31]})
+      late = target_with_work(ctx, column, %{target_date: ~D[2027-06-30]})
+      target_dependency_fixture(a, late)
+      Kanban.ForecastsFixtures.target_forecast_fixture(late, ~D[2027-03-01])
+      archive!(late)
+
+      overview = Targets.dependency_overview(scope, a, @now)
+
+      assert [_archived] = overview.predecessors
+      assert overview.late_predecessors == []
+    end
+
+    test "counts the neighbours the scope cannot view without naming them",
+         %{scope: scope, other_user: other_user} = ctx do
+      a = target(ctx)
+
+      [hidden_predecessor, hidden_dependent] = [
+        delivery_target_fixture(other_user),
+        delivery_target_fixture(other_user)
+      ]
+
+      visible = target(ctx)
+      target_dependency_fixture(a, hidden_predecessor)
+      target_dependency_fixture(a, visible)
+      target_dependency_fixture(hidden_dependent, a)
+
+      overview = Targets.dependency_overview(scope, a, @now)
+
+      assert Enum.map(overview.predecessors, & &1.target.id) == [visible.id]
+      assert overview.dependents == []
+      assert {overview.hidden_predecessors, overview.hidden_dependents} == {1, 1}
+    end
+
+    test "is empty for a scope that cannot view the target",
+         %{other_scope: other_scope} = ctx do
+      [a, b] = [target(ctx), target(ctx)]
+      target_dependency_fixture(a, b)
+
+      overview = Targets.dependency_overview(other_scope, a, @now)
+
+      assert {overview.predecessors, overview.hidden_predecessors} == {[], 0}
+    end
+  end
+
+  describe "max_predecessors/0" do
+    test "is the 20-predecessor cap" do
+      assert Targets.max_predecessors() == 20
+    end
+  end
+
   describe "predecessor_closure/1 and dependent_closure/1" do
     test "predecessor_closure returns every ancestor of a diamond once in one query", ctx do
       [a, b, c, d] = for _ <- 1..4, do: target(ctx)

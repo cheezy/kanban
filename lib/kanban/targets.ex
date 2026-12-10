@@ -577,6 +577,15 @@ defmodule Kanban.Targets do
   @doc "A target's visible dependents. See `Kanban.Targets.Dependencies.list_dependents/2`."
   defdelegate list_dependents(scope, target), to: Dependencies
 
+  @doc "Targets the owner could add as predecessors. See `Kanban.Targets.Dependencies.list_available_predecessors/2`."
+  defdelegate list_available_predecessors(scope, target), to: Dependencies
+
+  @doc "A target's visible neighbours with status, hidden counts and late predecessors. See `Kanban.Targets.Dependencies.dependency_overview/3`."
+  defdelegate dependency_overview(scope, target, now), to: Dependencies
+
+  @doc "The most direct predecessors a target may have. See `Kanban.Targets.Dependencies.max_predecessors/0`."
+  defdelegate max_predecessors(), to: Dependencies
+
   @doc "Unscoped ancestor ids. See `Kanban.Targets.Dependencies.predecessor_closure/1`."
   defdelegate predecessor_closure(target_ids), to: Dependencies
 

@@ -57,6 +57,7 @@ defmodule Kanban.Targets.Queries do
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.TargetDependency
   alias Kanban.Tasks.Task
   alias Kanban.Workspaces.Policy
 
@@ -261,6 +262,33 @@ defmodule Kanban.Targets.Queries do
     |> select([target: dt], dt.id)
     |> Repo.all()
     |> MapSet.new()
+  end
+
+  @doc """
+  The active delivery targets `user_id` may view that `target_id` could add
+  as a predecessor: `viewable_target/2`'s rule, minus `target_id` itself,
+  archived targets and the targets `target_id` already depends on. Ordered by
+  target date, name and id.
+
+  Targets that would close a cycle are kept: the add refuses them with a
+  reason the form can show, which is clearer than a target that silently
+  never appears.
+  """
+  @spec available_predecessors(integer(), integer()) :: [DeliveryTarget.t()]
+  def available_predecessors(user_id, target_id)
+      when is_integer(user_id) and is_integer(target_id) do
+    existing =
+      from(d in TargetDependency,
+        where: d.dependent_id == ^target_id and d.predecessor_id == parent_as(:target).id,
+        select: 1
+      )
+
+    user_id
+    |> viewable_targets_query()
+    |> where([target: dt], dt.id != ^target_id and is_nil(dt.archived_at))
+    |> where([target: dt], not exists(subquery(existing)))
+    |> order_by([target: dt], asc: dt.target_date, asc: dt.name, asc: dt.id)
+    |> Repo.all()
   end
 
   # The one definition of the viewer rule behind viewable_target/2 and

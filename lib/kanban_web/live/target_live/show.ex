@@ -26,6 +26,14 @@ defmodule KanbanWeb.TargetLive.Show do
   `archive_target/2` and the edit page's `get_owned_target/2` refuse a
   non-owner on their own.
 
+  Behind the `:target_dependencies` flag, a Depends on list and a Blocks list
+  follow the hero, from `Kanban.Targets.dependency_overview/3`: each
+  neighbour the viewer can see, with its status and estimate, and a count of
+  those the viewer cannot see, whose names are never rendered. A warning shows
+  when the target is due before a predecessor is estimated to finish. Both
+  lists are read-only for everyone; the owner edits them on the Edit Target
+  page. A second tab is not refreshed until it reloads.
+
   All Ecto access lives in the `Kanban.Targets` context; this LiveView only
   derives the aggregate flow (a pure sum across the per-goal flows) for the
   hero's segmented bar.
@@ -51,8 +59,10 @@ defmodule KanbanWeb.TargetLive.Show do
   """
   use KanbanWeb, :live_view
 
+  alias Kanban.FeatureFlags
   alias Kanban.Programs
   alias Kanban.Targets
+  alias KanbanWeb.TargetDependencyRow
   alias KanbanWeb.TargetGoalRow
   alias KanbanWeb.TargetProgressHeader
   alias KanbanWeb.TimeAgo
@@ -136,9 +146,11 @@ defmodule KanbanWeb.TargetLive.Show do
   # (D212). The calendar day the status derives against comes from this same
   # value downstream, so the two cannot disagree.
   defp assign_target_progress(socket, scope, target, timezone) do
-    progress = Targets.get_target_progress(scope, target, Kanban.Timezone.local_now(timezone))
+    now = Kanban.Timezone.local_now(timezone)
+    progress = Targets.get_target_progress(scope, target, now)
 
     socket
+    |> assign_dependencies(scope, target, now)
     |> assign(:target, target)
     |> assign(:owner?, Targets.owner?(target, scope.user))
     |> assign(:archived?, not is_nil(target.archived_at))
@@ -146,6 +158,20 @@ defmodule KanbanWeb.TargetLive.Show do
     |> assign(:goals, progress.goals)
     |> assign(:aggregate_flow, aggregate_flow(progress.goals))
     |> assign(:page_title, target.name)
+  end
+
+  # Behind :target_dependencies, checked with the current scope. The overview
+  # carries only the neighbours the viewer can see, and a count of the rest.
+  defp assign_dependencies(socket, scope, target, now) do
+    case FeatureFlags.enabled?(scope, :target_dependencies) do
+      true ->
+        socket
+        |> assign(:dependencies?, true)
+        |> assign(:dependency_overview, Targets.dependency_overview(scope, target, now))
+
+      false ->
+        assign(socket, dependencies?: false, dependency_overview: nil)
+    end
   end
 
   # Sums the per-goal flow maps into one aggregate %{done, review, doing,

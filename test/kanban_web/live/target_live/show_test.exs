@@ -649,6 +649,89 @@ defmodule KanbanWeb.TargetLive.ShowTest do
     end
   end
 
+  describe "dependencies" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      board = board_fixture(user)
+      %{column: column_fixture(board)}
+    end
+
+    # A target owned by `user` with one open goal, so the page can open for a
+    # viewer of `column`'s board.
+    defp target_with_goal(user, column, attrs) do
+      goal = goal_fixture(column, %{title: "Goal #{System.unique_integer([:positive])}"})
+      task_fixture(column, %{parent_id: goal.id})
+      target = delivery_target_fixture(user, attrs)
+      scope = Scope.for_user(user)
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+      target
+    end
+
+    test "the target page lists predecessors and dependents with a hidden count",
+         %{conn: conn, user: user, column: column} do
+      target = target_with_goal(user, column, %{name: "Launch"})
+      predecessor = target_with_goal(user, column, %{name: "Platform"})
+      dependent = target_with_goal(user, column, %{name: "Rollout"})
+      hidden = delivery_target_fixture(user_fixture(), %{name: "Secret Project"})
+      target_dependency_fixture(target, predecessor)
+      target_dependency_fixture(target, hidden)
+      target_dependency_fixture(dependent, target)
+
+      {:ok, view, html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-predecessors] [data-target-id='#{predecessor.id}']")
+      assert has_element?(view, "[data-predecessors] [data-target-status]")
+      assert has_element?(view, "[data-dependents] [data-target-id='#{dependent.id}']")
+      assert has_element?(view, "[data-hidden-predecessors]", "1 target you cannot see")
+      refute has_element?(view, "[data-hidden-dependents]")
+      refute html =~ "Secret Project"
+      refute has_element?(view, "[data-target-id='#{hidden.id}']")
+    end
+
+    test "a date before a predecessor's estimate shows a warning",
+         %{conn: conn, user: user, column: column} do
+      target = target_with_goal(user, column, %{target_date: ~D[2027-01-31]})
+      late = target_with_goal(user, column, %{name: "Platform", target_date: ~D[2027-06-30]})
+      Kanban.ForecastsFixtures.target_forecast_fixture(late, ~D[2027-03-01])
+      target_dependency_fixture(target, late)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-dependency-warning] [data-late-predecessor='#{late.id}']")
+    end
+
+    test "a non-owner sees the lists but no controls",
+         %{conn: conn, user: viewer} do
+      owner = user_fixture()
+      board = board_fixture(owner)
+      assert {:ok, _} = Kanban.Boards.add_user_to_board(board, viewer, :read_only, owner)
+      column = column_fixture(board)
+      target = target_with_goal(owner, column, %{name: "Launch"})
+      predecessor = target_with_goal(owner, column, %{name: "Platform"})
+      target_dependency_fixture(target, predecessor)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-predecessors] [data-target-id='#{predecessor.id}']")
+      refute has_element?(view, "[data-target-dependencies] button")
+    end
+
+    test "with the flag off nothing new renders",
+         %{conn: conn, user: user, column: column} do
+      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
+      target = target_with_goal(user, column, %{})
+      predecessor = target_with_goal(user, column, %{name: "Platform"})
+      target_dependency_fixture(target, predecessor)
+
+      {:ok, view, html} = live(conn, ~p"/targets/#{target}")
+
+      refute has_element?(view, "[data-target-dependencies]")
+      refute html =~ "Depends on"
+    end
+  end
+
   describe "mount/3 — anonymous" do
     test "redirects to the login page", %{conn: conn} do
       user = user_fixture()

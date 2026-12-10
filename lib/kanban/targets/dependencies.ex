@@ -37,6 +37,9 @@ defmodule Kanban.Targets.Dependencies do
   alias Kanban.Repo
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
+  alias Kanban.Targets.Progress
+  alias Kanban.Targets.Queries
+  alias Kanban.Targets.Status
   alias Kanban.Targets.TargetDependency
   alias Kanban.Targets.TargetTelemetry
 
@@ -86,6 +89,14 @@ defmodule Kanban.Targets.Dependencies do
           | :already_depends
           | :too_many_dependencies
           | :cycle
+
+  @type overview :: %{
+          predecessors: [Progress.target_summary()],
+          dependents: [Progress.target_summary()],
+          hidden_predecessors: non_neg_integer(),
+          hidden_dependents: non_neg_integer(),
+          late_predecessors: [Progress.target_summary()]
+        }
 
   @doc """
   The most direct predecessors one target may have.
@@ -181,6 +192,86 @@ defmodule Kanban.Targets.Dependencies do
   def list_dependents(scope, %DeliveryTarget{id: id}) do
     list_neighbours(scope, id, :dependent)
   end
+
+  @doc """
+  The targets the owner of `target` could add as its predecessors: active
+  targets the scope can view, minus `target` itself and the targets it
+  already depends on, ordered by target date, name and id. Empty when the
+  scope does not own `target`.
+
+  A target that would close a cycle is listed; `add_dependency/3` refuses it.
+  """
+  @spec list_available_predecessors(Scope.t() | nil, DeliveryTarget.t()) ::
+          [DeliveryTarget.t()]
+  def list_available_predecessors(scope, %DeliveryTarget{id: id}) do
+    case Targets.get_owned_target(scope, id) do
+      {:ok, target} -> Queries.available_predecessors(target.owner_id, target.id)
+      {:error, :not_found} -> []
+    end
+  end
+
+  @doc """
+  What `target` waits on and what waits on it, as the scope may see them:
+
+    * `:predecessors` and `:dependents` - a `t:Kanban.Targets.Progress.target_summary/0`
+      for each direct neighbour the scope can view, ordered by target date,
+      name and id, carrying its status and estimated completion date
+    * `:hidden_predecessors` and `:hidden_dependents` - how many direct
+      neighbours the scope cannot view; their names never leave the context
+    * `:late_predecessors` - the visible, active predecessors whose estimated
+      completion date is after `target`'s own target date
+
+  Every list is empty and every count zero when the scope cannot view
+  `target`. Statuses and estimates are anchored on `now`, as
+  `Kanban.Targets.list_targets_with_status/2` anchors them.
+  """
+  @spec dependency_overview(Scope.t() | nil, DeliveryTarget.t(), DateTime.t()) :: overview()
+  def dependency_overview(scope, %DeliveryTarget{id: id} = target, %DateTime{} = now) do
+    case Targets.get_viewable_target(scope, id) do
+      {:ok, _target} -> build_overview(scope, target, now)
+      {:error, :not_found} -> empty_overview()
+    end
+  end
+
+  defp build_overview(scope, target, now) do
+    {predecessors, hidden_predecessors} = split_neighbours(scope, target.id, :predecessor)
+    {dependents, hidden_dependents} = split_neighbours(scope, target.id, :dependent)
+
+    {predecessor_summaries, dependent_summaries} =
+      summarize_neighbours(scope, predecessors, dependents, now)
+
+    %{
+      predecessors: predecessor_summaries,
+      dependents: dependent_summaries,
+      hidden_predecessors: hidden_predecessors,
+      hidden_dependents: hidden_dependents,
+      late_predecessors: Enum.filter(predecessor_summaries, &late?(&1, target))
+    }
+  end
+
+  # One batch, so every neighbour's estimate comes from one lead-time sample.
+  defp summarize_neighbours(scope, predecessors, dependents, now) do
+    scope
+    |> Progress.summarize_targets(predecessors ++ dependents, now)
+    |> Enum.map(fn {summary, _goals} -> summary end)
+    |> Enum.split(length(predecessors))
+  end
+
+  defp empty_overview do
+    %{
+      predecessors: [],
+      dependents: [],
+      hidden_predecessors: 0,
+      hidden_dependents: 0,
+      late_predecessors: []
+    }
+  end
+
+  defp late?(%{target: %DeliveryTarget{archived_at: nil}} = summary, target) do
+    Status.slipped?(summary.estimated_completion_date, target.target_date)
+  end
+
+  defp late?(_summary, _target), do: false
 
   @doc """
   The ids of every target that any of `target_ids` depends on, directly or
@@ -330,13 +421,21 @@ defmodule Kanban.Targets.Dependencies do
   defp list_neighbours(scope, id, side) do
     case Targets.get_viewable_target(scope, id) do
       {:ok, _target} ->
-        targets = neighbours(id, side)
-        visible = Targets.viewable_target_ids(scope, Enum.map(targets, & &1.id))
-        Enum.filter(targets, &MapSet.member?(visible, &1.id))
+        {visible, _hidden} = split_neighbours(scope, id, side)
+        visible
 
       {:error, :not_found} ->
         []
     end
+  end
+
+  # The neighbours the scope can view, and how many it cannot. Only the
+  # count of the hidden ones ever leaves this function.
+  defp split_neighbours(scope, id, side) do
+    targets = neighbours(id, side)
+    visible_ids = Targets.viewable_target_ids(scope, Enum.map(targets, & &1.id))
+    visible = Enum.filter(targets, &MapSet.member?(visible_ids, &1.id))
+    {visible, length(targets) - length(visible)}
   end
 
   defp neighbours(id, :predecessor) do

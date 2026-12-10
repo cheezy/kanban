@@ -655,6 +655,7 @@ msgstr "読み取り専用"
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/sso.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/form/embed_sections.ex
 #: lib/kanban_web/live/task_live/form/guidance_sections.ex
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
@@ -7706,6 +7707,7 @@ msgstr "アーカイブ済みターゲットに戻る"
 #: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/target_dependency_row.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
@@ -7721,6 +7723,7 @@ msgstr "完了予定"
 #: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/target_dependency_row.ex
 #: lib/kanban_web/components/targets_strip.ex
 #: lib/kanban_web/live/program_live/archived.html.heex
 #, elixir-autogen, elixir-format
@@ -8239,6 +8242,7 @@ msgstr "現在のペースでは完了は %{estimate} となり、目標日 %{ta
 #: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/target_dependency_row.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
@@ -9573,6 +9577,7 @@ msgstr[0] "%{count} 件選択中"
 
 #: lib/kanban_web/components/bulk_action_bar.ex
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "Add"
 msgstr "追加"
@@ -17320,6 +17325,7 @@ msgid "Member Targets"
 msgstr "所属ターゲット"
 
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "No targets are available to add."
 msgstr "追加できるターゲットはありません。"
@@ -18699,3 +18705,93 @@ msgstr "ターゲットが他のターゲットに依存できるようにし、
 #, elixir-autogen, elixir-format
 msgid "Target dependencies"
 msgstr "ターゲットの依存関係"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} target you cannot see also depends on this one."
+msgid_plural "%{count} targets you cannot see also depend on this one."
+msgstr[0] "表示できないターゲット %{count} 件もこのターゲットに依存しています。"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "A target can depend on at most %{max} targets"
+msgstr "1 つのターゲットが依存できるターゲットは最大 %{max} 件です"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "A target cannot depend on itself"
+msgstr "ターゲットは自分自身に依存できません"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Adding this dependency would create a cycle"
+msgstr "この依存関係を追加すると循環が発生します"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "An archived target cannot be a dependency"
+msgstr "アーカイブ済みのターゲットは依存先にできません"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Available targets"
+msgstr "追加できるターゲット"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Blocks"
+msgstr "ブロック対象"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not add dependency"
+msgstr "依存関係を追加できませんでした"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not remove dependency"
+msgstr "依存関係を削除できませんでした"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Depends on"
+msgstr "依存先"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "It also depends on %{count} target you cannot see."
+msgid_plural "It also depends on %{count} targets you cannot see."
+msgstr[0] "表示できないターゲット %{count} 件にも依存しています。"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "No target depends on this one."
+msgstr "このターゲットに依存しているターゲットはありません。"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets that must finish before this one can."
+msgstr "このターゲットより先に完了する必要があるターゲット。"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets you can make this one depend on."
+msgstr "このターゲットの依存先にできるターゲット。"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "This target already depends on that one"
+msgstr "このターゲットはすでにそのターゲットに依存しています"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "This target does not depend on any other target."
+msgstr "このターゲットは他のターゲットに依存していません。"
+
+#: lib/kanban_web/components/target_dependency_row.ex
+#, elixir-autogen, elixir-format
+msgid "This target is due %{date}, before %{name} is estimated to finish (%{estimate})"
+msgstr "このターゲットの期日は %{date} ですが、%{name} の完了見込み（%{estimate}）より前です"

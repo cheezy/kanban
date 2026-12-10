@@ -348,6 +348,194 @@ defmodule KanbanWeb.TargetLive.FormTest do
     end
   end
 
+  describe "dependencies" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      %{target: delivery_target_fixture(user, %{name: "Launch", target_date: ~D[2027-01-31]})}
+    end
+
+    defp edges do
+      Kanban.Targets.TargetDependency
+      |> Repo.all()
+      |> Enum.map(&{&1.dependent_id, &1.predecessor_id})
+      |> Enum.sort()
+    end
+
+    defp archive!(target) do
+      target
+      |> DeliveryTarget.archive_changeset(%{archived_at: DateTime.utc_now()})
+      |> Repo.update!()
+    end
+
+    defp available_row(id),
+      do: "[data-available-targets] [data-dependency-row][data-target-id='#{id}']"
+
+    defp predecessor_row(id),
+      do: "[data-predecessors] [data-dependency-row][data-target-id='#{id}']"
+
+    test "the owner adds a predecessor from the form",
+         %{conn: conn, user: user, target: target} do
+      other = delivery_target_fixture(user, %{name: "Platform"})
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+
+      assert has_element?(view, available_row(other.id))
+      refute has_element?(view, predecessor_row(other.id))
+
+      view |> element(available_row(other.id) <> " button", "Add") |> render_click()
+
+      assert has_element?(view, predecessor_row(other.id))
+      refute has_element?(view, available_row(other.id))
+      assert edges() == [{target.id, other.id}]
+    end
+
+    test "the owner removes a predecessor from the form",
+         %{conn: conn, user: user, target: target} do
+      other = delivery_target_fixture(user)
+      target_dependency_fixture(target, other)
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+
+      view |> element(predecessor_row(other.id) <> " button", "Remove") |> render_click()
+
+      refute has_element?(view, predecessor_row(other.id))
+      assert has_element?(view, available_row(other.id))
+      assert edges() == []
+    end
+
+    test "the available list excludes self, archived and existing predecessors",
+         %{conn: conn, user: user, target: target} do
+      existing = delivery_target_fixture(user)
+      archived = delivery_target_fixture(user)
+      free = delivery_target_fixture(user)
+      target_dependency_fixture(target, existing)
+      archive!(archived)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+
+      assert has_element?(view, available_row(free.id))
+      refute has_element?(view, available_row(target.id))
+      refute has_element?(view, available_row(archived.id))
+      refute has_element?(view, available_row(existing.id))
+    end
+
+    test "a cycle shows a flash and writes nothing",
+         %{conn: conn, user: user, target: target} do
+      other = delivery_target_fixture(user)
+      target_dependency_fixture(other, target)
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+
+      html = view |> element(available_row(other.id) <> " button", "Add") |> render_click()
+
+      assert html =~ "Adding this dependency would create a cycle"
+      assert edges() == [{other.id, target.id}]
+    end
+
+    test "a 21st predecessor shows a flash and writes nothing",
+         %{conn: conn, user: user, target: target} do
+      for _ <- 1..20, do: target_dependency_fixture(target, delivery_target_fixture(user))
+      extra = delivery_target_fixture(user)
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+
+      html = view |> element(available_row(extra.id) <> " button", "Add") |> render_click()
+
+      assert html =~ "A target can depend on at most 20 targets"
+      assert length(edges()) == 20
+    end
+
+    test "a predecessor archived after the form loads shows a flash and leaves the list",
+         %{conn: conn, user: user, target: target} do
+      other = delivery_target_fixture(user)
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+      archive!(other)
+
+      html = view |> element(available_row(other.id) <> " button", "Add") |> render_click()
+
+      assert html =~ "An archived target cannot be a dependency"
+      refute has_element?(view, available_row(other.id))
+      assert edges() == []
+    end
+
+    test "a date before a predecessor's estimate shows a warning",
+         %{conn: conn, user: user, target: target} do
+      column = user |> board_fixture() |> column_fixture()
+      goal = goal_fixture(column, %{title: "Platform goal"})
+      task_fixture(column, %{parent_id: goal.id})
+      late = delivery_target_fixture(user, %{name: "Platform", target_date: ~D[2027-06-30]})
+      scope = Scope.for_user(user)
+      assert {:ok, _} = Targets.assign_goal(scope, goal, late)
+      Kanban.ForecastsFixtures.target_forecast_fixture(late, ~D[2027-03-01])
+      target_dependency_fixture(target, late)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+
+      assert has_element?(view, "[data-dependency-warning] [data-late-predecessor='#{late.id}']")
+      assert render(view) =~ "is estimated to finish"
+    end
+
+    test "a forged add_dependency for a target the owner cannot view is refused",
+         %{conn: conn, target: target} do
+      stranger_target = delivery_target_fixture(user_fixture())
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}/edit")
+
+      assert render_hook(view, "add_dependency", %{"target_id" => stranger_target.id}) =~
+               "Could not add dependency"
+
+      assert render_hook(view, "add_dependency", %{"target_id" => "abc"}) =~
+               "Could not add dependency"
+
+      assert render_hook(view, "remove_dependency", %{"target_id" => "abc"}) =~
+               "Could not remove dependency"
+
+      assert edges() == []
+    end
+
+    test "a non-owner gets no controls and a forged add_dependency is refused",
+         %{conn: conn, user: user} do
+      owner = user_fixture()
+      owners_target = delivery_target_fixture(owner)
+      mine = delivery_target_fixture(user)
+
+      assert {:error, {:live_redirect, %{to: "/boards"}}} =
+               live(conn, ~p"/targets/#{owners_target}/edit")
+
+      scope = Scope.for_user(user)
+      assert {:error, :not_found} = Targets.add_dependency(scope, owners_target, mine.id)
+
+      assert edges() == []
+    end
+
+    test "with the flag off nothing new renders and the events are refused",
+         %{conn: conn, user: user, target: target} do
+      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
+      other = delivery_target_fixture(user)
+      target_dependency_fixture(target, other)
+
+      {:ok, view, html} = live(conn, ~p"/targets/#{target}/edit")
+
+      refute has_element?(view, "[data-target-dependencies]")
+      refute html =~ "Depends on"
+
+      assert render_hook(view, "add_dependency", %{"target_id" => other.id}) =~
+               "Could not add dependency"
+
+      assert render_hook(view, "remove_dependency", %{"target_id" => other.id}) =~
+               "Could not remove dependency"
+
+      assert edges() == [{target.id, other.id}]
+    end
+
+    test "the new target page shows no dependency section and refuses the events",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/targets/new")
+
+      refute has_element?(view, "[data-target-dependencies]")
+
+      assert render_hook(view, "add_dependency", %{"target_id" => "1"}) =~
+               "Could not add dependency"
+    end
+  end
+
   defp complete_task(task) do
     {:ok, done} =
       task

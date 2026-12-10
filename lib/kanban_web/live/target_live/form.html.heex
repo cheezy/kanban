@@ -121,6 +121,90 @@
             </div>
           <% end %>
         </div>
+
+        <div
+          :if={@dependencies? and @dependency_overview}
+          data-target-dependencies
+          class="mt-12 border-t pt-8"
+        >
+          <h2 class="text-lg font-semibold text-base-content mb-2">
+            {gettext("Depends on")}
+          </h2>
+          <p class="text-sm mb-4" style="color: var(--ink-2);">
+            {gettext("Targets that must finish before this one can.")}
+          </p>
+
+          <TargetDependencyRow.dependency_warning
+            target={@target}
+            late={@dependency_overview.late_predecessors}
+          />
+
+          <p
+            :if={@dependency_overview.predecessors == []}
+            class="text-sm mb-4"
+            style="color: var(--ink-2);"
+          >
+            {gettext("This target does not depend on any other target.")}
+          </p>
+
+          <div
+            :if={@dependency_overview.predecessors != []}
+            data-predecessors
+            class="mb-4"
+            style={[
+              "background: var(--surface); border: 1px solid var(--line);",
+              "border-radius: 8px; overflow: hidden;"
+            ]}
+          >
+            <TargetDependencyRow.target_dependency_row
+              :for={summary <- @dependency_overview.predecessors}
+              target={summary.target}
+              summary={summary}
+              event="remove_dependency"
+              label={gettext("Remove")}
+            />
+          </div>
+
+          <p
+            :if={@dependency_overview.hidden_predecessors > 0}
+            data-hidden-predecessors
+            class="text-sm mb-6"
+            style="color: var(--ink-2);"
+          >
+            {ngettext(
+              "It also depends on %{count} target you cannot see.",
+              "It also depends on %{count} targets you cannot see.",
+              @dependency_overview.hidden_predecessors
+            )}
+          </p>
+
+          <h2 class="text-lg font-semibold text-base-content mb-2 mt-6">
+            {gettext("Available targets")}
+          </h2>
+          <p class="text-sm mb-4" style="color: var(--ink-2);">
+            {gettext("Targets you can make this one depend on.")}
+          </p>
+
+          <p :if={@available_targets == []} class="text-sm" style="color: var(--ink-2);">
+            {gettext("No targets are available to add.")}
+          </p>
+
+          <div
+            :if={@available_targets != []}
+            data-available-targets
+            style={[
+              "background: var(--surface); border: 1px solid var(--line);",
+              "border-radius: 8px; overflow: hidden;"
+            ]}
+          >
+            <TargetDependencyRow.target_dependency_row
+              :for={available <- @available_targets}
+              target={available}
+              event="add_dependency"
+              label={gettext("Add")}
+            />
+          </div>
+        </div>
       <% end %>
     </div>
   </div>

@@ -655,6 +655,7 @@ msgstr "Solo Lectura"
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/org_live/sso.html.heex
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/target_live/form.html.heex
 #: lib/kanban_web/live/task_live/form/embed_sections.ex
 #: lib/kanban_web/live/task_live/form/guidance_sections.ex
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
@@ -7763,6 +7764,7 @@ msgstr "Volver a metas archivadas"
 #: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/target_dependency_row.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
@@ -7778,6 +7780,7 @@ msgstr "Finalización estimada"
 #: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/target_dependency_row.ex
 #: lib/kanban_web/components/targets_strip.ex
 #: lib/kanban_web/live/program_live/archived.html.heex
 #, elixir-autogen, elixir-format
@@ -8297,6 +8300,7 @@ msgstr "Al ritmo actual, la finalización sería el %{estimate}, posterior a la 
 #: lib/kanban_web/components/program_progress_header.ex
 #: lib/kanban_web/components/program_target_row.ex
 #: lib/kanban_web/components/programs_strip.ex
+#: lib/kanban_web/components/target_dependency_row.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/targets_strip.ex
 #, elixir-autogen, elixir-format
@@ -9637,6 +9641,7 @@ msgstr[1] "%{count} seleccionadas"
 
 #: lib/kanban_web/components/bulk_action_bar.ex
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "Add"
 msgstr "Añadir"
@@ -17415,6 +17420,7 @@ msgid "Member Targets"
 msgstr "Objetivos del programa"
 
 #: lib/kanban_web/live/program_live/form.html.heex
+#: lib/kanban_web/live/target_live/form.html.heex
 #, elixir-autogen, elixir-format
 msgid "No targets are available to add."
 msgstr "No hay objetivos disponibles para añadir."
@@ -18809,3 +18815,95 @@ msgstr "Permite que un objetivo dependa de otros objetivos y muestra cómo esas 
 #, elixir-autogen, elixir-format
 msgid "Target dependencies"
 msgstr "Dependencias entre objetivos"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} target you cannot see also depends on this one."
+msgid_plural "%{count} targets you cannot see also depend on this one."
+msgstr[0] "%{count} objetivo que no puedes ver también depende de este."
+msgstr[1] "%{count} objetivos que no puedes ver también dependen de este."
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "A target can depend on at most %{max} targets"
+msgstr "Un objetivo puede depender como máximo de %{max} objetivos"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "A target cannot depend on itself"
+msgstr "Un objetivo no puede depender de sí mismo"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Adding this dependency would create a cycle"
+msgstr "Añadir esta dependencia crearía un ciclo"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "An archived target cannot be a dependency"
+msgstr "Un objetivo archivado no puede ser una dependencia"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Available targets"
+msgstr "Objetivos disponibles"
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Blocks"
+msgstr "Bloquea"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not add dependency"
+msgstr "No se pudo añadir la dependencia"
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "Could not remove dependency"
+msgstr "No se pudo quitar la dependencia"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Depends on"
+msgstr "Depende de"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "It also depends on %{count} target you cannot see."
+msgid_plural "It also depends on %{count} targets you cannot see."
+msgstr[0] "También depende de %{count} objetivo que no puedes ver."
+msgstr[1] "También depende de %{count} objetivos que no puedes ver."
+
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "No target depends on this one."
+msgstr "Ningún objetivo depende de este."
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets that must finish before this one can."
+msgstr "Objetivos que deben terminar antes que este."
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#, elixir-autogen, elixir-format
+msgid "Targets you can make this one depend on."
+msgstr "Objetivos de los que este puede depender."
+
+#: lib/kanban_web/live/target_live/form.ex
+#, elixir-autogen, elixir-format
+msgid "This target already depends on that one"
+msgstr "Este objetivo ya depende de ese"
+
+#: lib/kanban_web/live/target_live/form.html.heex
+#: lib/kanban_web/live/target_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "This target does not depend on any other target."
+msgstr "Este objetivo no depende de ningún otro objetivo."
+
+#: lib/kanban_web/components/target_dependency_row.ex
+#, elixir-autogen, elixir-format
+msgid "This target is due %{date}, before %{name} is estimated to finish (%{estimate})"
+msgstr "Este objetivo vence el %{date}, antes de que %{name} termine según la estimación (%{estimate})"
