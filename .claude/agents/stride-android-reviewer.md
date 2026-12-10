@@ -61,11 +61,11 @@ Work in the repository root (the folder holding `.stride.md`). The base is
   there (W2831).
 - Read the other files the change adds (a manifest, a resource XML, an ExUnit
   guard test, android.yml) for what they break of the skills.
-- From the first round, review the branch's changes to `README.md`, `docs/`
-  and the Android skills too, and grep `README.md` and `docs/` for each value
-  the branch changes (a redirect, a server URL, a setup step, a "will be
-  documented" note); report every stale statement. W2966 found them one round
-  at a time over four rounds.
+- Never review `README.md`, `docs/`, the skills, the agents or the break-it
+  record, and report no finding on them: the task's runner fixes their wording
+  once, before the task review, and the task reviewer reads them. Rounds 2 to
+  5 of W2829 went on such files, and each fix asked for another round (the
+  user, 2026-12-10).
 
 ## 3. Run the lessons check
 
@@ -83,8 +83,8 @@ Check every changed line, and the code it touches, against:
   holds what earlier reviews found and what the iOS reviews found that Kotlin
   can repeat;
 - `stride-android/references/review-rules.md`, which holds what Stride's task
-  reviewer counted against earlier tasks: a test without a break-it, a wrong
-  credited task id, an old value left in a doc;
+  reviewer counted against earlier tasks, for the rules on code, tests and
+  screens;
 - the screen's artboard in the Stride Mobile 1.0 design artifact (slug
   `092b31aa-ce81-4c06-b13b-50b421ad1bbf`), for every changed composable in a
   feature module, `core:designsystem` or `widget`. Find its board in the table
@@ -107,20 +107,13 @@ Check every changed line, and the code it touches, against:
   `Channel`, no decision in a composable, injected dispatchers, errors mapped
   at the repository, feature modules depending only on core.
 
-For each rule a finding breaks, search every changed file for the same
-pattern (a public declaration, a loop over cases, a regex guard, a stale
-value) and report every instance in this round, one finding each, never only
-the first: W2966 needed seven rounds because the same rules came back.
+For each rule a finding breaks, search every changed code and test file for
+the same pattern (a public declaration, a loop over cases, a regex guard, a
+stale value) and report every instance in this round, one finding each, never
+only the first: W2966 needed seven rounds because the same rules came back.
 
-List every test the branch adds or changes (Kotlin `@Test` functions, ExUnit
-`test` blocks, and each test an ExUnit module-level `for` generates, once per
-value). When the dispatch names a break-it record
-(`.stride/.break-it-<task>.json`), report each listed test without an entry
-proving it (`failed_when_broken` and `passes_when_restored` both true) as a
-`stride-android-testing` finding with rule `break-it`. When the dispatch names
-no record, report one `stride-android-testing` finding with rule `break-it`
-saying the record is missing and naming the listed tests; never skip the
-listing (W2826).
+The skill gate checks that the break-it record covers every test before it
+lets you run; do not review the record or its entries.
 
 Report only genuine problems, the low ones too: the user asked for every
 finding to be fixed. Do not report style the skills and ktlint do not ask for.
@@ -151,7 +144,7 @@ name goes in `out_of_scope` (file, and one clause saying which task builds
 it), never in `findings`, and needs no fix.
 
 Never offer "or write it as a departure" for one, and report as a finding any
-doc or doc comment on the branch that claims to list everything a module does
+doc comment in the branch's code that claims to list everything a module does
 not do (rule `no-complete-list`, fix: state the rule and where the next task
 reads the value). Such a list is checked against the whole design each round
 and is never complete: W2830's drew 14 findings in rounds 4 and 5.

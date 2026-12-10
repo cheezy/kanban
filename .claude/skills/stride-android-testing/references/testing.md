@@ -135,10 +135,10 @@ skill gate drops the suffix and counts the entry for that line, so each row
 gets its own entry and its own break (W2827, W2828). Restore each break byte for byte and check it with
 `git diff --exit-code <file>` before writing `passes_when_restored`. A test
 that cannot be broken gets `"not_broken_reason"` and nulls for the two
-booleans. Write the record before the first review and give the same path to
-`stride-android-reviewer` and the task reviewer; the skill gate refuses the
-task review until every changed test has a proven entry
-(`docs/claude-skill-gate.md`).
+booleans. Write the record before the first review and give its path to the
+task reviewer, the only reviewer that reads the entries; the skill gate
+refuses each `stride-android-reviewer` dispatch and the task review until
+every changed test has a proven entry (`docs/claude-skill-gate.md`).
 
 ## CI
 
