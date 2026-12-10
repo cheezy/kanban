@@ -37,9 +37,9 @@ internal annotation class IoDispatcher
 @InstallIn(SingletonComponent::class)
 internal abstract class NetworkModule {
     /**
-     * What a refused refresh clears besides the tokens. Empty for now: a store
-     * that keeps signed-in data, such as the cache or the push token, binds
-     * its cleanup into this set.
+     * What a refused refresh clears besides the tokens: each store that keeps
+     * signed-in data binds its cleanup into this set, as the cache does in
+     * DataModule.
      */
     @Multibinds
     abstract fun sessionCleanups(): Set<SessionCleanup>

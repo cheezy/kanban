@@ -64,9 +64,14 @@ general patterns. The design's sections 7, 9 and 11 are the contract.
 - Resend an approval only after a transport failure, once, with the same `Idempotency-Key` and body (iOS W2799).
 - Approve only while the review's `approvable_here` is true; never compare a size with a limit in the app.
 
-**The cache**
-- Cache API responses in Room, in app-private storage, each with its fetch time for the offline banner; wipe it on sign-out, on `device_revoked` and when the person changes (design §9.3, §11).
-- Read a session epoch before a request and store the answer only if it has not changed, so an answer that set out before a sign-out is dropped (iOS `Cache.epoch`).
+**The cache (W2834)**
+- Cache API responses through core:data's `Cache` (Room 2.8, one `cache_entry` row of JSON per response, `stride-cache.db`), each with its fetch time as `Cached.fetchedAt`, which a view model puts in its `UiState` beside the value; each response already has its `CacheKind` and its `CacheKey`, `internal`, as are `forgetReview` and `Connectivity.stateIn`, until code in another module first uses it, when that task makes it `public` (W2834, `docs/android-cache.md`).
+- Read `cache.epoch()` before a request and pass it to `store`: a wipe, or a `forgetReview` of that review, after the epoch makes the store throw `Superseded`, so a late answer never stores what was wiped or decided (iOS `Cache.epoch`, W2834).
+- Call `forgetReview(taskId)` when a review leaves the person's hands (approved, changes requested, 404, decided elsewhere); it removes the files and scrubs the file, and a scrub that stops short is owed across launches through a marker in `noBackupFilesDir` (iOS W2992, W3030, W2834).
+- Run the cache on its own `@CacheDispatcher` (one thread of `Dispatchers.IO`, `DataModule`), never the client's `io`: a refused refresh runs `CacheCleanup`'s wipe while the client's threads wait on that refresh (W2834).
+- Reset the file only when it is damaged (`SQLiteDatabaseCorruptException`) or Room cannot vouch for its schema (`IllegalStateException`); any other open failure keeps it and throws `Unavailable` (`openFailure`, W2834).
+- Test a corrupt file by throwing `SQLiteDatabaseCorruptException` from a fake open: Android's default error handler deletes a file it finds corrupt as it opens, so garbage bytes alone never reach the app's own reset. Room 2.8's `fallbackToDestructiveMigration` covers a downgrade too; no `OnDowngrade` line is needed (W2834).
+- Exclude a new database from backup by name in both rules files with its `-shm` file: Android adds `-journal` and `-wal` to a `database` domain exclude itself, not `-shm` (W2834, `BackupRulesTest`).
 - Give a screen that fetches and listens a request counter and a session counter, so a late or failed answer never overwrites a newer one (iOS W2793, W2797).
 - Expect an added required field to make an old cached copy fail to decode; make it optional in the contract when an old copy must still show (iOS W3033).
 - Never cache a token. Set `FLAG_SECURE` on review screens (design §9.3).

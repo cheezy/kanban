@@ -7,6 +7,8 @@ import com.stridelikeaboss.core.auth.SessionTokens
 import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenStore
+import com.stridelikeaboss.core.data.Cache
+import com.stridelikeaboss.core.data.CacheWipingSignInStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -35,7 +37,10 @@ internal object AuthModule {
     @Provides
     fun sessionTokens(store: TokenStore): SessionTokens = store
 
-    /** Where a sign-in keeps its pair, and what says the device is signed in: the token store again. */
+    /**
+     * Where a sign-in keeps its pair, and what says the device is signed in:
+     * the token store again, which empties the cache before each new pair.
+     */
     @Provides
-    fun signInStore(store: TokenStore): SignInStore = store
+    fun signInStore(store: TokenStore, cache: Cache): SignInStore = CacheWipingSignInStore(store, cache)
 }

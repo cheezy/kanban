@@ -118,7 +118,8 @@ W2826 (generated API client), fixed in the task:
 - A convention plugin that configures another plugin's extension waits for it
   with `pluginManager.withPlugin`, so the order a module applies them in does
   not matter; its `dependencies` block goes inside too, since `implementation`
-  exists only once the Android plugin is applied.
+  exists only once the Android plugin is applied (missed again in W2834's
+  `RoomConventionPlugin`).
 - A fake decodes every body the real client decodes, even one the caller drops
   (`oauthRevoke`), and refuses a replacement for an operation with no body.
 - A set of operations written out by hand is derived instead (the bodiless
@@ -140,7 +141,9 @@ W2827 (token store), fixed in the task:
   load (`KeyStoreException`, `NoSuchAlgorithmException`,
   `CertificateException`) are "not now". Every sorted type has a test row.
 - A broad catch of `IllegalStateException` rethrows `CancellationException`
-  first, even in an inline helper no suspend call reaches yet.
+  first, even in an inline helper no suspend call reaches yet. W2834 missed it
+  in each catch around the cache's open, where a cancelled open read as a
+  damaged file and reset the cache; each catch gets its own rethrow and test.
 - A check on an SDK class whose constructor is hidden is tested on
   Robolectric with the real class built by reflection, and an older release
   by setting `Build.VERSION.SDK_INT` through `ReflectionHelpers`; a stand-in
@@ -313,3 +316,22 @@ W2832 (the shared components in core:designsystem), fixed in the task:
   test's name names every thing it asserts.
 - A KDoc that quotes what TalkBack reads says which parts are left out and
   which always read ("0 of 9 done").
+
+W2834 (the Room cache and connectivity), fixed in the task:
+
+- Every declaration of a new module is checked against its uses in other
+  modules before the first review, members and constructors included: a key,
+  a method or a flow no other module names yet stays `internal`, and a result
+  type another module only reads gets an `internal constructor`
+  (`@ConsistentCopyVisibility` on a data class). Applying the rule to one kind
+  of declaration took three rounds.
+- A test of a concurrency guard fails when the guard moves outside its lock:
+  queue the calls on the lock in a known order (`CoroutineStart.UNDISPATCHED`)
+  rather than racing many and hoping; a race of whole rows SQLite writes in
+  one transaction cannot fail.
+- A timing constant (`WhileSubscribed(5_000)`) gets a virtual-time test just
+  under and just past it, its value written out in the test.
+- A Room fallback's argument (`dropAllTables = true`) gets a test that reads
+  `sqlite_master` for a table the older schema did not have.
+- A KDoc on a module, a test class or a test name says every rule it holds,
+  every binding a test replaces included.

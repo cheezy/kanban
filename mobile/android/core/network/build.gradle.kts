@@ -41,5 +41,8 @@ dependencies {
     // ApiClient.create takes a CoroutineDispatcher and AppUpdateState exposes
     // a StateFlow, so coroutines are part of this module's API.
     api(libs.kotlinx.coroutines.core)
+    // strideJson is a kotlinx.serialization Json, and the generated models it
+    // reads are @Serializable, so kotlinx.serialization is part of the API too.
+    api(libs.kotlinx.serialization.json)
     testImplementation(libs.okhttp.mockwebserver)
 }

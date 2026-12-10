@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.ktlint.gradlePlugin)
     implementation(libs.openapi.generator.gradlePlugin)
     implementation(libs.kotlin.serialization.gradlePlugin)
+    implementation(libs.room.gradlePlugin)
 }
 
 ktlint {
@@ -54,6 +55,10 @@ gradlePlugin {
         register("androidOpenApi") {
             id = "stride.android.openapi"
             implementationClass = "AndroidOpenApiConventionPlugin"
+        }
+        register("androidRoom") {
+            id = "stride.android.room"
+            implementationClass = "RoomConventionPlugin"
         }
         register("ktlint") {
             id = "stride.ktlint"

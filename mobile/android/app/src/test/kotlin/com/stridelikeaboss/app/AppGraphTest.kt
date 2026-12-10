@@ -17,9 +17,13 @@ import com.stridelikeaboss.core.auth.SessionWriter
 import com.stridelikeaboss.core.auth.SignInCallbacks
 import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
+import com.stridelikeaboss.core.data.Cache
+import com.stridelikeaboss.core.data.CacheKey
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.AppUpdateState
+import com.stridelikeaboss.core.network.SessionException
 import com.stridelikeaboss.core.network.StrideApi
+import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -36,14 +40,18 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,9 +61,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The app's real Hilt graph, with only the server and the token store
- * replaced: a 426 the injected client receives switches the running app to
- * Update required, so the client and the app root share one update state.
+ * The app's real Hilt graph, with only AuthModule's bindings replaced (the
+ * server, a fixed signed-in pair for the refresh and a sign-in store that
+ * reads signed out): a 426 the injected client receives switches the
+ * running app to Update required, so the client and the app root share one
+ * update state; a refused refresh wipes the injected cache; the cache runs
+ * while every one of the client's threads is busy; and the client's
+ * dispatcher is a limited view beside Dispatchers.IO.
  */
 @HiltAndroidTest
 @UninstallModules(AuthModule::class)
@@ -78,6 +90,9 @@ class AppGraphTest {
     @Inject
     @field:IoDispatcher
     lateinit var io: CoroutineDispatcher
+
+    @Inject
+    lateinit var cache: Cache
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
@@ -120,6 +135,54 @@ class AppGraphTest {
                 "android/${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 request.headers["X-Stride-App"]
             )
+        }
+    }
+
+    @Test
+    fun `a refused refresh wipes the cache`() = runTest {
+        val key = CacheKey.notificationSettings
+        cache.store(FixtureStrideApi().getMyNotificationSettings(), key, cache.epoch())
+        server.enqueue(MockResponse.Builder().code(UNAUTHORIZED).build())
+        server.enqueue(MockResponse.Builder().code(BAD_REQUEST).body(INVALID_GRANT).build())
+
+        val refused = try {
+            api.getMe()
+            null
+        } catch (e: SessionException.SignedOut) {
+            e
+        }
+
+        assertNotNull("the refused sign-in reached the caller as signed out", refused)
+        assertNull(cache.cached(key))
+    }
+
+    @Test
+    fun `the cache runs while every client thread is busy`() = runTest {
+        val release = CountDownLatch(1)
+        val busy = CountDownLatch(NetworkModule.CLIENT_THREADS)
+        try {
+            repeat(NetworkModule.CLIENT_THREADS) {
+                io.dispatch(
+                    EmptyCoroutineContext,
+                    Runnable {
+                        busy.countDown()
+                        release.await()
+                    }
+                )
+            }
+            assertTrue("every client thread is busy", busy.await(WAIT_MILLIS, TimeUnit.MILLISECONDS))
+
+            // A wipe queued behind busy threads cannot finish its cancellation until they free up, so it runs apart.
+            // lesson-ok: off the test's thread, so a wipe stuck behind the client's threads never holds the test
+            val wipe = async(Dispatchers.Default) { cache.wipe() }
+            // lesson-ok: a wall-clock limit; runTest's own clock skips ahead while the wipe waits on a thread
+            val finished = withContext(Dispatchers.Default.limitedParallelism(1)) {
+                withTimeoutOrNull(WAIT_MILLIS) { wipe.await() }
+            }
+
+            assertNotNull("the wipe finished while every client thread was busy", finished)
+        } finally {
+            release.countDown()
         }
     }
 
@@ -188,6 +251,9 @@ class AppGraphTest {
 
     private companion object {
         const val UPGRADE_REQUIRED = 426
+        const val UNAUTHORIZED = 401
+        const val BAD_REQUEST = 400
+        const val INVALID_GRANT = """{"error":"invalid_grant"}"""
         const val ACCESS = "access"
         const val WAIT_MILLIS = 5_000L
         const val STORE_URL = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app&hl=de"

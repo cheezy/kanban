@@ -30,6 +30,7 @@ mobile/android/
 | `stride.android.hilt` | Hilt on KSP, with `kotlin-metadata-jvm` on the KSP classpath |
 | `stride.android.roborazzi` | Roborazzi and Robolectric for JVM screenshot tests; hands the one tolerance to the test JVM as `stride.roborazzi.changeThreshold` |
 | `stride.android.openapi` | core:network only (W2826): the kotlinx.serialization compiler plugin, kotlinx-serialization-json and OkHttp, and one openapi-generator `GenerateTask` per variant that turns the module's `openapi.json` into the Kotlin client under `build/generated/kotlin/`, added to the variant's Kotlin sources (`StrideApiClient.kt` holds the options) |
+| `stride.android.room` | core:data only (W2834): KSP and Room's Gradle plugin, the Room runtime and the Room compiler on KSP, and the schema exported to the module's `schemas/`, which is committed. Room is pinned at 2.8.5, the latest stable 2.x: Room 3 is the `androidx.room3` artifact line, which drops `SupportSQLiteDatabase`, the API the cache's scrub uses |
 | `stride.ktlint` | ktlint 1.8.0, excluding generated sources under `build/` |
 
 A module's `build.gradle.kts` applies these by id, with no version, and adds

@@ -67,6 +67,8 @@ commands in full. `android-skills:android-testing` has the general patterns.
 - Name a test `file:line`, any line of the test; a `[row]` suffix with the row's name as JUnit or ExUnit prints it (`File.kt:42[1.0 (1)]`) names a Parameterized row or a value of an ExUnit `for`, one break per row. Run the breaks again for every test of a file you edit above its tests, since its lines move (W2827).
 - Break a screenshot test by changing a colour, padding or string the screen draws and run `verifyRoborazziDebug`; it must fail with a diff image under `build/outputs/roborazzi/`.
 - Break an instrumented test on an emulator (W2825 broke `MainActivity` to fail `LaunchTest`).
+- Raise a failure of a call the test expects to pass in the test itself, through an inline helper that turns the exception into an `AssertionError` (core:data's `succeeds { }`): an exception thrown on another dispatcher's thread, with no `(message, cause)` constructor for coroutines to rebuild it, carries no line of the test, and the script refuses it (W2834).
+- Break each layer of a guard that has two (a framework default and the app's own setting, a framework handler and the app's own reset) alone: a break of one layer passes while the other holds, so give each layer a test of its own, and drop a layer no break can reach. W2834 dropped a `secure_delete` PRAGMA that Android's SQLite build already turns on, and kept the `VACUUM` a test proves.
 - Break a concurrency test by removing the atomicity it guards (read, then write outside one `updateData`), so it fails with two winners; a flipped comparison only proves what another test already does (W2827).
 
 **CI**

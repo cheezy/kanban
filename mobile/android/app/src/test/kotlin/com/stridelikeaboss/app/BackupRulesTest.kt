@@ -5,13 +5,15 @@ import android.content.res.XmlResourceParser
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.auth.TokenStore
+import com.stridelikeaboss.core.data.Cache
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
 
 /**
- * The token store's folder must stay out of every backup and device transfer:
+ * The token store's folder and the cache's database must stay out of every
+ * backup and device transfer:
  * Android 12 and later read data_extraction_rules.xml, Android 9 to 11 read
  * backup_rules.xml. ReleaseManifestTest checks the manifest names both.
  */
@@ -20,21 +22,25 @@ class BackupRulesTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val tokenFolder = Exclude(domain = "file", path = "${TokenStore.FOLDER}/")
 
+    // Android leaves out a database's -journal and -wal files with it; the -shm index is named too.
+    private val cache = listOf(
+        Exclude(domain = "database", path = Cache.DATABASE_NAME),
+        Exclude(domain = "database", path = "${Cache.DATABASE_NAME}-shm")
+    )
+    private val excluded = listOf(tokenFolder) + cache
+
     @Test
-    fun `the data extraction rules exclude the token store from cloud backup and device transfer`() {
+    fun `the data extraction rules exclude the token store and the cache from cloud backup and device transfer`() {
         val excludes = excludesBySection(context.resources.getXml(R.xml.data_extraction_rules))
 
-        assertEquals(
-            mapOf("cloud-backup" to listOf(tokenFolder), "device-transfer" to listOf(tokenFolder)),
-            excludes
-        )
+        assertEquals(mapOf("cloud-backup" to excluded, "device-transfer" to excluded), excludes)
     }
 
     @Test
-    fun `the backup rules exclude the token store`() {
+    fun `the backup rules exclude the token store and the cache`() {
         val excludes = excludesBySection(context.resources.getXml(R.xml.backup_rules))
 
-        assertEquals(mapOf("full-backup-content" to listOf(tokenFolder)), excludes)
+        assertEquals(mapOf("full-backup-content" to excluded), excludes)
     }
 
     private data class Exclude(val domain: String?, val path: String?)

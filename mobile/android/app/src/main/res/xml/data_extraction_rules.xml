@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and later. allowBackup="false" stops cloud backup but not a
      device-to-device transfer, so the token store (core:auth's TokenStore,
-     files/auth/) is excluded from both here. BackupRulesTest checks it. -->
+     files/auth/) and the cache (core:data's Cache, databases/stride-cache.db)
+     are excluded from both here. Android leaves out a database's -journal and
+     -wal files with it; its -shm index is named too. BackupRulesTest checks it. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="auth/" />
+        <exclude domain="database" path="stride-cache.db" />
+        <exclude domain="database" path="stride-cache.db-shm" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="auth/" />
+        <exclude domain="database" path="stride-cache.db" />
+        <exclude domain="database" path="stride-cache.db-shm" />
     </device-transfer>
 </data-extraction-rules>

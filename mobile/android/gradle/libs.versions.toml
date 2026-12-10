@@ -38,6 +38,10 @@ turbine = "1.2.1"
 appauth = "0.11.1"
 browser = "1.10.0"
 biometric = "1.4.0"
+# The cache (core:data): the latest stable release of androidx.room on
+# 2026-12-10 (W2834). Room 3 is a separate artifact line (androidx.room3)
+# without SupportSQLite, which the cache's scrub (its checkpoints and VACUUM) uses.
+room = "2.8.5"
 
 [libraries]
 # Gradle plugins, used by the convention plugins in build-logic.
@@ -50,6 +54,7 @@ roborazzi-gradlePlugin = { module = "io.github.takahirom.roborazzi:roborazzi-gra
 ktlint-gradlePlugin = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlintGradle" }
 openapi-generator-gradlePlugin = { module = "org.openapitools:openapi-generator-gradle-plugin", version.ref = "openapiGenerator" }
 kotlin-serialization-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
+room-gradlePlugin = { module = "androidx.room:room-gradle-plugin", version.ref = "room" }
 
 # The API client (core:network)
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
@@ -63,6 +68,10 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 appauth = { module = "net.openid:appauth", version.ref = "appauth" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+
+# The cache (core:data, W2834)
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 # The update-required screen (app, W2828)
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
