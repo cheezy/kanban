@@ -263,6 +263,28 @@ defmodule Kanban.Targets.MonteCarlo do
     |> shift_finish_days(start_days, horizon_days)
   end
 
+  @doc """
+  The forecast of per-trial `finish_days` already simulated, such as the
+  per-trial latest of several `finish_days/3` lists: each `:beyond` counts as
+  beyond the horizon, and a given `finish_days/3` list gives exactly the
+  `forecast/4` its seed gives. Needs no `:seed`. Raises `ArgumentError` when
+  the list does not hold one entry per clamped trial, and
+  `FunctionClauseError` on a negative or non-integer day other than `:beyond`.
+  """
+  @spec forecast_from_finish_days([finish_day(), ...], DateTime.t(), [option()]) :: t()
+  def forecast_from_finish_days([_ | _] = finish_days, %DateTime{} = now, opts)
+      when is_list(opts) do
+    trials = trials(opts)
+    horizon_days = horizon_days(opts)
+    :ok = validate_starts(finish_days)
+    :ok = validate_start_count(finish_days, trials)
+
+    finish_days
+    |> Enum.map(&offset(&1, 0, horizon_days))
+    |> Enum.sort()
+    |> to_forecast(DateTime.to_date(now), trials, horizon_days)
+  end
+
   defp shift_finish_days(nil, _start_days, _horizon_days), do: nil
 
   defp shift_finish_days(runs, start_days, horizon_days) do
@@ -296,15 +318,14 @@ defmodule Kanban.Targets.MonteCarlo do
   # The seeded random state and the clamped trial count and horizon.
   defp settings(opts) do
     state = :rand.seed_s(:exsss, Keyword.fetch!(opts, :seed))
-    trials = trials(opts)
+    {state, trials(opts), horizon_days(opts)}
+  end
 
-    horizon_days =
+  defp horizon_days(opts),
+    do:
       opts
       |> Keyword.get(:horizon_days, @default_horizon_days)
       |> clamp(@min_horizon_days, @max_horizon_days)
-
-    {state, trials, horizon_days}
-  end
 
   defp validate_counts([]), do: :ok
 

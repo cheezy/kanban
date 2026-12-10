@@ -79,6 +79,36 @@ defmodule Kanban.Forecasts.ComputeTest do
     end
   end
 
+  describe "program_attrs/5" do
+    test "no chain, an all-zero chain or a chain earlier than the pool give attrs/4" do
+      daily = [0, 1, 3, 2]
+      expected = Compute.attrs(12, daily, @now, 5)
+
+      assert Compute.program_attrs(12, daily, @now, 5, nil) == expected
+      assert Compute.program_attrs(12, daily, @now, 5, List.duplicate(0, 1_000)) == expected
+    end
+
+    test "a chain later than the pool gives the later dates" do
+      attrs = Compute.program_attrs(2, [1], @now, 5, List.duplicate(30, 1_000))
+
+      assert {attrs.p50_date, attrs.p95_date, attrs.outcome, attrs.remaining} ==
+               {~D[2026-08-06], ~D[2026-08-06], "forecast", 2}
+    end
+
+    test "a chain beyond the horizon gives beyond_horizon" do
+      attrs = Compute.program_attrs(2, [1], @now, 5, List.duplicate(:beyond, 1_000))
+      assert {attrs.p50_date, attrs.outcome} == {nil, "beyond_horizon"}
+    end
+
+    test "nothing remaining or no throughput keep their outcomes whatever the chain" do
+      chain = List.duplicate(30, 1_000)
+
+      assert Compute.program_attrs(nil, [1], @now, 5, chain).outcome == "nothing_remaining"
+      assert Compute.program_attrs(3, [], @now, 5, chain).outcome == "no_throughput"
+      assert Compute.program_attrs(3, [0, 0], @now, 5, chain).outcome == "no_throughput"
+    end
+  end
+
   describe "attrs/5" do
     test "nil start days give exactly attrs/4" do
       assert Compute.attrs(6, [1, 2, 3], @now, 7, nil) == Compute.attrs(6, [1, 2, 3], @now, 7)

@@ -22,6 +22,7 @@ defmodule Kanban.Programs.ProgressTest do
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
+  alias Kanban.Forecasts.ProgramForecast
   alias Kanban.Programs
   alias Kanban.Programs.AppPrograms
   alias Kanban.Programs.Progress
@@ -228,6 +229,86 @@ defmodule Kanban.Programs.ProgressTest do
       assert estimates == MapSet.new([nil, ~D[2026-07-09]])
     end
 
+    test "the fallback takes the later of pool and dependent member", ctx do
+      # Every board has a 1-day lead. Pooled, two tasks land on Jul 9; the
+      # member waiting on an outside predecessor with ten open tasks cannot
+      # start until that predecessor's Jul 17.
+      program = program_fixture(ctx.user, %{target_date: ~D[2026-07-12]})
+      one = member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      two = member(ctx.user, program, ctx.second_column, [goal_children(1, 0)])
+      third_column = ctx.user |> board_fixture() |> column_fixture()
+      outside = member_outside(ctx.user, third_column, 10)
+      target_dependency_fixture(two, outside)
+
+      for column <- [ctx.column, ctx.second_column, third_column],
+          do: completed_with_lead(column, 1)
+
+      assert %{summary: summary, targets: rows} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      pooled = Estimation.estimated_completion_date([@day], 2, @now)
+      assert pooled == ~D[2026-07-09]
+
+      by_id = Map.new(rows, &{&1.target.id, &1})
+      assert by_id[two.id].waiting_on.target_id == outside.id
+      assert by_id[one.id].waiting_on == nil
+      assert Date.after?(by_id[two.id].estimated_completion_date, pooled)
+
+      assert summary.estimated_completion_date == by_id[two.id].estimated_completion_date
+      # Status.derive/4 reads the later date: past the Jul 12 target date.
+      assert summary.status == :at_risk
+      refute Map.has_key?(summary, :waiting_on)
+
+      # The list path gives the same summary.
+      assert [listed] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert listed.estimated_completion_date == summary.estimated_completion_date
+    end
+
+    test "a waiting member that finishes before the pool keeps the pooled fallback", ctx do
+      program = program_fixture(ctx.user)
+      one = member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      member(ctx.user, program, ctx.second_column, [goal_children(8, 0)])
+      third_column = ctx.user |> board_fixture() |> column_fixture()
+      target_dependency_fixture(one, member_outside(ctx.user, third_column, 1))
+
+      for column <- [ctx.column, ctx.second_column, third_column],
+          do: completed_with_lead(column, 1)
+
+      assert %{summary: summary, targets: rows} =
+               Programs.get_program_progress(ctx.scope, program, @now)
+
+      pooled = Estimation.estimated_completion_date([@day], 9, @now)
+      waiting = Enum.find(rows, &(&1.target.id == one.id))
+      assert waiting.waiting_on != nil
+      assert Date.before?(waiting.estimated_completion_date, pooled)
+      assert summary.estimated_completion_date == pooled
+    end
+
+    test "a stored program date is kept whatever its members wait on", ctx do
+      program = program_fixture(ctx.user)
+      member(ctx.user, program, ctx.column, [goal_children(1, 0)])
+      two = member(ctx.user, program, ctx.second_column, [goal_children(1, 0)])
+      third_column = ctx.user |> board_fixture() |> column_fixture()
+      target_dependency_fixture(two, member_outside(ctx.user, third_column, 10))
+
+      # Every board has a lead, so the waiting member's own date is Jul 17.
+      for column <- [ctx.column, ctx.second_column, third_column],
+          do: completed_with_lead(column, 1)
+
+      Repo.insert!(%ProgramForecast{
+        program_id: program.id,
+        p50_date: ~D[2026-07-10],
+        remaining: 2,
+        sample_days: 90,
+        trials: 1_000,
+        outcome: "forecast",
+        computed_at: DateTime.add(@now, 0, :microsecond)
+      })
+
+      assert [summary] = Programs.list_programs_with_status(ctx.scope, @now)
+      assert summary.estimated_completion_date == ~D[2026-07-10]
+    end
+
     test "no estimate when nothing remains", ctx do
       program = program_fixture(ctx.user)
       member(ctx.user, program, ctx.column, [goal_children(2, 2)])
@@ -252,7 +333,7 @@ defmodule Kanban.Programs.ProgressTest do
       assert target_summary.target.id == target.id
       assert row == target_summary
 
-      # A program is not chained after predecessors, so only the target's
+      # A program has no predecessors of its own, so only the target's
       # summary carries :waiting_on (W3161).
       assert Map.delete(summary, :program) == Map.drop(target_summary, [:target, :waiting_on])
       assert target_summary.waiting_on == nil
@@ -377,6 +458,16 @@ defmodule Kanban.Programs.ProgressTest do
     end
 
     target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+  end
+
+  # A target outside any program with one goal of `open` open children (or,
+  # with none, a goal whose one child is complete) on `column`.
+  defp member_outside(owner, column, open) do
+    target = delivery_target_fixture(owner)
+    goal = goal_on(column, target, :in_progress)
+    for _ <- 1..open//1, do: task_fixture(column, %{parent_id: goal.id})
+    if open == 0, do: column |> task_fixture(%{parent_id: goal.id}) |> complete!()
+    target
   end
 
   # A goal of `target` with `children` open children on a board the test

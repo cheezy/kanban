@@ -150,6 +150,41 @@ defmodule Kanban.Forecasts.Compute do
     |> Map.merge(base(now, remaining))
   end
 
+  @doc """
+  A program's stored attributes on its critical path: each trial finishes on
+  the later of the pooled finish (`daily` and `remaining`, with `seed`) and
+  `chain_finish_days`, the per-trial latest chained finish of the members
+  that wait on an incomplete predecessor (`Kanban.Forecasts.ProgramChain`).
+  `nil` chain finish days (no member waits) give exactly `attrs/4`, as do
+  nothing remaining and a pool with no throughput.
+  """
+  @spec program_attrs(
+          pos_integer() | nil,
+          [non_neg_integer()],
+          DateTime.t(),
+          term(),
+          [MonteCarlo.finish_day()] | nil
+        ) :: map()
+  def program_attrs(remaining, daily, now, seed, nil), do: attrs(remaining, daily, now, seed)
+  def program_attrs(nil, daily, now, seed, _chain), do: attrs(nil, daily, now, seed)
+
+  def program_attrs(remaining, daily, now, seed, chain_finish_days)
+      when is_integer(remaining) and remaining > 0 and is_list(chain_finish_days) do
+    case MonteCarlo.finish_days(daily, remaining, seed: seed) do
+      nil -> attrs(remaining, daily, now, seed)
+      pooled -> critical_path_attrs(pooled, chain_finish_days, remaining, now)
+    end
+  end
+
+  # Erlang term order puts atoms after numbers, so max picks :beyond.
+  defp critical_path_attrs(pooled, chain_finish_days, remaining, now) do
+    [pooled, chain_finish_days]
+    |> Enum.zip_with(&Enum.max/1)
+    |> MonteCarlo.forecast_from_finish_days(now, [])
+    |> from_forecast()
+    |> Map.merge(base(now, remaining))
+  end
+
   defp from_forecast(nil), do: empty("no_throughput")
 
   defp from_forecast(%{} = forecast) do

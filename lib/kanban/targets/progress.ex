@@ -161,7 +161,9 @@ defmodule Kanban.Targets.Progress do
   target. Each summary carries `:waiting_on`, the incomplete direct
   predecessor with the latest estimate (`%{target_id, estimate}`), or `nil`.
   Predecessors are read unscoped, like the stored forecast, and `:waiting_on`
-  carries only an id. Programs are not chained and carry no `:waiting_on`.
+  carries only an id. A program carries no `:waiting_on`, but its estimate is
+  never earlier than its latest waiting member's
+  (`Kanban.Programs.Progress`, "Dependencies").
 
   ## Paths that do not estimate
 

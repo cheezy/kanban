@@ -58,8 +58,21 @@ if they were one big target:
   throughput forecast samples, so a stored forecast and this fallback always
   count the same history. It is
   shown as a calendar day. It is not the latest
-  member target's own estimate, and two targets that each look fine can pool
-  into an estimate later than either.
+  member target's own estimate, unless that member waits on a predecessor
+  (below), and two targets that each look fine can pool into an estimate later
+  than either.
+- **Dependencies** follow the critical-path rule: the estimate is the later of
+  the pooled estimate and the critical path, the latest finish of any member
+  target that waits on an incomplete predecessor, whether that predecessor is
+  in the program or outside the program. A waiting member cannot use its
+  boards until its predecessor finishes, so the pool alone is too early when
+  the member's boards differ from its predecessor's, or when the predecessor
+  sits outside the program. The predecessor's own work is never added to the
+  pool. Two members chained on the same boards already behave like work in
+  series in the pool, so their estimate stays close to the pooled one. A
+  program with no member waiting on an incomplete predecessor is unchanged.
+  The same rule applies to the stored forecast and to the lead-time fallback,
+  and the status is still derived from the resulting date.
 - There is **no estimate** when every goal is complete, when nothing is left
   to do, or when those boards have no tasks completed in that window to
   learn from.

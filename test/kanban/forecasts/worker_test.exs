@@ -576,6 +576,39 @@ defmodule Kanban.Forecasts.WorkerTest do
       assert Date.compare(recomputed.p50_date, before.p50_date) == :lt
     end
 
+    test "completing the outside predecessor's work moves the program forecast earlier after the fan-out recompute",
+         %{cols: cols, user: user, board: board} do
+      predecessor = delivery_target_fixture(user)
+      predecessor_goal = goal_for!(cols["Doing"], predecessor)
+      last = child!(cols["Doing"], user, predecessor_goal)
+
+      # One completion every ten days, so the outside predecessor holds the
+      # waiting member, and so the program, past its pooled finish.
+      for offset <- -90..0//10 do
+        Repo.insert!(%DailyThroughput{
+          board_id: board.id,
+          day: Date.add(Date.utc_today(), offset),
+          completed_count: 1
+        })
+      end
+
+      program = program_fixture(user)
+      waiting = user |> steady_target!(1) |> in_program!(program)
+      target_dependency_fixture(waiting, predecessor)
+
+      assert :ok = perform_job(Worker, %{"kind" => "program", "id" => program.id})
+      before = Forecasts.list_program_forecasts([program.id])[program.id]
+      assert Date.after?(before.p50_date, Date.utc_today())
+
+      assert {:ok, _completed, _hooks} = Tasks.complete_task(last, user, completion_params())
+      assert_enqueued(worker: Worker, args: %{"kind" => "program", "id" => program.id})
+
+      for %{args: args} <- forecast_jobs(), do: assert(:ok = perform_job(Worker, args))
+
+      recomputed = Forecasts.list_program_forecasts([program.id])[program.id]
+      assert Date.compare(recomputed.p50_date, before.p50_date) == :lt
+    end
+
     test "a request for changes enqueues nothing", %{cols: cols, user: user, goal: goal} do
       task = child!(cols["Review"], user, goal, %{"needs_review" => true})
 

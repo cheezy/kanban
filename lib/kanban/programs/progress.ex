@@ -10,7 +10,8 @@ defmodule Kanban.Programs.Progress do
       child tasks.
     * The estimate is all remaining child tasks across the member targets
       times the median lead time over the boards backing every one of their
-      goals — never the latest member target's own estimate.
+      goals — never the latest member target's own estimate, unless that
+      member waits on a predecessor (see "Dependencies").
     * The status is `Kanban.Targets.Status.derive/4` applied to the program's
       own `target_date` and `inserted_at` over the pooled goal progress.
 
@@ -36,6 +37,18 @@ defmodule Kanban.Programs.Progress do
   The stored rows are read once per kind for the whole list, and only the
   programs and member targets without a stored date go into the lead-time
   sample, which is skipped entirely when every one has one.
+
+  ## Dependencies
+
+  A member target that waits on an incomplete predecessor, in or out of the
+  program, cannot use its boards until the predecessor finishes, and a
+  predecessor outside the program is not in the pool. So a program's
+  lead-time fallback is the later of the pooled estimate and the latest
+  estimate among its member rows that carry a `:waiting_on` (those rows
+  already start after their predecessors). A program with no waiting member
+  keeps the pooled estimate, and the status is still `Status.derive/4` over
+  the resulting date. A stored program forecast applies the same rule itself
+  (`Kanban.Forecasts.ProgramChain`).
 
   ## Time
 
@@ -99,14 +112,52 @@ defmodule Kanban.Programs.Progress do
     {sample, target_estimates, anchors} =
       member_inputs(List.flatten(member_paced), {program_paced, program_estimates}, now)
 
-    program_paced
-    |> summaries(sample, now, program_estimates)
-    |> Enum.zip_with(member_paced, fn summary, members ->
-      %{
-        summary: rekey(summary),
-        targets: summaries(members, sample, now, target_estimates, anchors)
-      }
-    end)
+    inputs = %{
+      sample: sample,
+      now: now,
+      programs: program_estimates,
+      targets: target_estimates,
+      anchors: anchors
+    }
+
+    Enum.zip_with(program_paced, member_paced, &summarize_program(&1, &2, inputs))
+  end
+
+  defp summarize_program(paced, members, inputs) do
+    [summary] = summaries([paced], inputs.sample, inputs.now, inputs.programs)
+    targets = summaries(members, inputs.sample, inputs.now, inputs.targets, inputs.anchors)
+
+    %{summary: summary |> critical_path(paced, targets, inputs) |> rekey(), targets: targets}
+  end
+
+  # The lead-time fallback on the critical path: a program with no stored date
+  # finishes no earlier than the latest member target that waits on an
+  # incomplete predecessor. The later date is re-summarized, so the status
+  # still comes from Status.derive/4. A stored date is already chained by
+  # Kanban.Forecasts, and no estimate means nothing remains or no history.
+  defp critical_path(%{estimated_completion_date: nil} = summary, _paced, _targets, _inputs),
+    do: summary
+
+  defp critical_path(summary, {program, _, _, _} = paced, targets, inputs) do
+    stored? = Map.has_key?(inputs.programs, program.id)
+
+    case {stored?, latest_waiting(targets, summary.estimated_completion_date)} do
+      {false, %Date{} = later} ->
+        [paced] |> summaries(inputs.sample, inputs.now, %{program.id => later}) |> hd()
+
+      _stored_or_not_later ->
+        summary
+    end
+  end
+
+  # The latest estimate among the member rows waiting on a predecessor, when
+  # it is after the pooled `estimate`.
+  defp latest_waiting(targets, estimate) do
+    targets
+    |> Enum.filter(&(&1.waiting_on != nil and &1.estimated_completion_date != nil))
+    |> Enum.map(& &1.estimated_completion_date)
+    |> Enum.filter(&Date.after?(&1, estimate))
+    |> Enum.max(Date, fn -> nil end)
   end
 
   # The members' stored dates, the one lead-time sample, and the members'
@@ -209,8 +260,8 @@ defmodule Kanban.Programs.Progress do
     |> Enum.map(fn {summary, _goals} -> summary end)
   end
 
-  # Programs are not chained after predecessors (W3161), so their summaries
-  # carry no :waiting_on.
+  # A program has no predecessors of its own, so its summary carries no
+  # :waiting_on; its members' waits reach it through critical_path/4.
   defp rekey(%{target: program} = summary) do
     summary |> Map.drop([:target, :waiting_on]) |> Map.put(:program, program)
   end

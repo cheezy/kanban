@@ -52,7 +52,19 @@ The recompute reads the closure's edges in one query
 throughput read per incomplete ancestor; a complete ancestor costs only its
 progress read, which is how it is found complete, and an archived one costs
 nothing. A target with no predecessors
-stores exactly the forecast it stored before. Programs are not chained.
+stores exactly the forecast it stored before.
+
+A program follows the critical-path rule (`Kanban.Forecasts.ProgramChain`):
+each trial finishes on the later of the pooled finish and the chained finish
+of every unarchived member target that waits on an incomplete predecessor,
+whether that predecessor is in the program or outside the program, so the
+forecast is the later of the pooled estimate and the critical path. Each
+waiting member is simulated from its own boards, remaining work and seed,
+starting after its predecessors, exactly as above. The predecessor's own work
+is never added to the pool. The program recompute reads its members' edges in
+one query plus one progress read and one throughput read per incomplete
+predecessor and waiting member, and a program with no member waiting on an
+incomplete predecessor is unchanged: it stores exactly the pooled forecast.
 
 Every stored row records why its dates are what they are:
 

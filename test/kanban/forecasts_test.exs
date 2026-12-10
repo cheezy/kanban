@@ -447,6 +447,116 @@ defmodule Kanban.ForecastsTest do
     end
   end
 
+  describe "recompute_program/2 with dependencies" do
+    test "a program without dependencies is unchanged", ctx do
+      program = program_fixture(ctx.user)
+      first = ctx.user |> steady_target(5) |> join(program)
+      second = ctx.user |> steady_target(3) |> join(program)
+
+      # Only complete or archived predecessors, and a member that is itself
+      # a predecessor of an outside target: nothing for a member to wait on.
+      target_dependency_fixture(first, steady_target(ctx.user, 0, completed: 2))
+      archived = steady_target(ctx.user, 30)
+      target_dependency_fixture(second, archived)
+      archived |> Ecto.Changeset.change(archived_at: @now) |> Repo.update!()
+      target_dependency_fixture(steady_target(ctx.user, 4), first)
+
+      assert {:ok, forecast} = Forecasts.recompute_program(program.id, @now)
+
+      expected = pooled_forecast(program, 2, 8)
+
+      assert {forecast.p50_date, forecast.p85_date, forecast.p95_date, forecast.outcome} ==
+               {expected.p50, expected.p85, expected.p95, "forecast"}
+    end
+
+    test "an outside predecessor delays the program", ctx do
+      outside = steady_target(ctx.user, 41)
+      program = program_fixture(ctx.user)
+      waiting = ctx.user |> steady_target(1) |> join(program)
+      _other = ctx.user |> steady_target(3) |> join(program)
+      target_dependency_fixture(waiting, outside)
+
+      # Pooled alone the four tasks finish on day 1; the waiting member cannot
+      # start until the outside predecessor finishes on day 40.
+      assert pooled_forecast(program, 2, 4).p50 == Date.add(@today, 1)
+
+      assert {:ok, forecast} = Forecasts.recompute_program(program.id, @now)
+      assert forecast.p50_date == Date.add(@today, 40)
+      assert forecast.remaining == 4
+
+      assert {:ok, own} = Forecasts.recompute_target(waiting.id, @now)
+      assert Date.compare(forecast.p50_date, own.p50_date) != :lt
+
+      # The predecessor in another program forecasts that program from its
+      # own pool: the waiting member's work never reaches it.
+      other_program = program_fixture(ctx.user)
+      join(outside, other_program)
+      assert {:ok, theirs} = Forecasts.recompute_program(other_program.id, @now)
+      assert theirs.p50_date == pooled_forecast(other_program, 1, 41).p50
+    end
+
+    test "a waiting member on other boards delays the program", ctx do
+      program = program_fixture(ctx.user)
+      predecessor = ctx.user |> steady_target(21) |> join(program)
+      waiting = ctx.user |> steady_target(1) |> join(program)
+      target_dependency_fixture(waiting, predecessor)
+
+      # Pooled, 22 tasks at two a day finish on day 10.
+      assert pooled_forecast(program, 2, 22).p50 == Date.add(@today, 10)
+
+      assert {:ok, forecast} = Forecasts.recompute_program(program.id, @now)
+      assert forecast.p50_date == Date.add(@today, 20)
+    end
+
+    test "a same-board chain stays near the pooled p50", ctx do
+      program = program_fixture(ctx.user)
+      predecessor = member(ctx.user, program)
+      waiting = member(ctx.user, program)
+      goal_on(ctx.column_a, predecessor, open: 10)
+      goal_on(ctx.column_a, waiting, open: 5)
+      rollup(ctx.column_a, ones())
+      target_dependency_fixture(waiting, predecessor)
+
+      assert {:ok, forecast} = Forecasts.recompute_program(program.id, @now)
+
+      pooled = pooled_forecast(program, 1, 15)
+      assert abs(Date.diff(forecast.p50_date, pooled.p50)) <= 1
+    end
+
+    test "an outside predecessor with no throughput gives beyond_horizon", ctx do
+      program = program_fixture(ctx.user)
+      waiting = ctx.user |> steady_target(1) |> join(program)
+      stalled = delivery_target_fixture(ctx.user)
+      goal_on(ctx.column_c, stalled, open: 2)
+      target_dependency_fixture(waiting, stalled)
+
+      assert {:ok, forecast} = Forecasts.recompute_program(program.id, @now)
+      assert forecast.outcome == "beyond_horizon"
+      assert forecast.p50_date == nil
+    end
+
+    test "an archived member never waits on its predecessor", ctx do
+      program = program_fixture(ctx.user)
+      _active = ctx.user |> steady_target(3) |> join(program)
+      # Open work, so only its archiving keeps it from waiting on day 40.
+      archived = ctx.user |> steady_target(1) |> join(program)
+      target_dependency_fixture(archived, steady_target(ctx.user, 41))
+      archived |> Ecto.Changeset.change(archived_at: @now) |> Repo.update!()
+
+      assert {:ok, forecast} = Forecasts.recompute_program(program.id, @now)
+      assert forecast.p50_date == pooled_forecast(program, 2, 4).p50
+    end
+
+    test "nothing remaining stays nothing_remaining whatever the predecessors", ctx do
+      program = program_fixture(ctx.user)
+      done = ctx.user |> steady_target(0, completed: 1) |> join(program)
+      target_dependency_fixture(done, steady_target(ctx.user, 41))
+
+      assert {:ok, %{outcome: "nothing_remaining", p50_date: nil}} =
+               Forecasts.recompute_program(program.id, @now)
+    end
+  end
+
   describe "telemetry" do
     test "recompute emits [:kanban, :target, :forecast_computed] with ids and outcome only",
          ctx do
@@ -545,6 +655,18 @@ defmodule Kanban.ForecastsTest do
     |> delivery_target_fixture()
     |> Ecto.Changeset.change(program_id: program.id)
     |> Repo.update!()
+  end
+
+  defp join(target, program) do
+    target |> Ecto.Changeset.change(program_id: program.id) |> Repo.update!()
+  end
+
+  # The pooled forecast alone: `remaining` tasks over `boards` steady boards,
+  # with the program's own seed.
+  defp pooled_forecast(program, boards, remaining) do
+    boards
+    |> List.duplicate(90)
+    |> MonteCarlo.forecast(remaining, @now, seed: Compute.seed(:program, program.id, @now))
   end
 
   # Rollup rows for the board of `column`, keyed by day offset from today.

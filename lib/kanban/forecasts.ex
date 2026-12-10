@@ -38,7 +38,15 @@ defmodule Kanban.Forecasts do
   nothing. The target's row also stores
   `start_p50_date`, the median start when it is after today. A target with
   no predecessors stores exactly the forecast it stored before dependencies
-  existed. Programs are not chained.
+  existed.
+
+  A program's trials are chained too (`Kanban.Forecasts.ProgramChain`): each
+  finishes on the later of the pooled finish and the chained finish of every
+  unarchived member target that waits on an incomplete predecessor, in or out
+  of the program. The predecessor's work is never added to the pool. The
+  recompute reads the members' edges in one query plus one progress read and
+  one throughput read per incomplete predecessor and waiting member, and a
+  program with no waiting member stores exactly the pooled forecast.
 
   ## Scope
 
@@ -67,6 +75,7 @@ defmodule Kanban.Forecasts do
 
   alias Kanban.Forecasts.Chain
   alias Kanban.Forecasts.Compute
+  alias Kanban.Forecasts.ProgramChain
   alias Kanban.Forecasts.ProgramForecast
   alias Kanban.Forecasts.TargetForecast
   alias Kanban.Metrics.Throughput
@@ -118,8 +127,10 @@ defmodule Kanban.Forecasts do
       %Program{archived_at: nil} = program ->
         members = Programs.list_member_targets(nil, program)
         paced = Programs.Progress.pooled_paced(nil, program, members)
+        # Archived members stay in the pool but never wait on a predecessor.
+        active_ids = for %DeliveryTarget{archived_at: nil, id: id} <- members, do: id
 
-        store(%ProgramForecast{program_id: program.id}, paced, ids(program), now)
+        store(%ProgramForecast{program_id: program.id}, paced, ids(program), now, active_ids)
 
       _missing_or_archived ->
         delete_row(ProgramForecast, :program_id, id)
@@ -239,13 +250,19 @@ defmodule Kanban.Forecasts do
     |> Map.new(&{Map.fetch!(&1, key), &1})
   end
 
-  defp store(row, {_subject, _progress, goals, remaining}, {kind, id, metadata}, now) do
+  defp store(
+         row,
+         {_subject, _progress, goals, remaining},
+         {kind, id, metadata},
+         now,
+         member_ids \\ []
+       ) do
     started = System.monotonic_time()
     now = DateTime.shift_zone!(now, "Etc/UTC")
     seed = Compute.seed(kind, id, now)
     daily = sample(remaining, goals, now)
 
-    attrs = forecast_attrs(row, remaining, daily, now, seed)
+    attrs = forecast_attrs(row, {remaining, daily}, now, seed, member_ids)
 
     with {:ok, forecast} <- upsert(row, attrs) do
       emit(forecast, metadata, started)
@@ -253,11 +270,20 @@ defmodule Kanban.Forecasts do
     end
   end
 
-  # A program forecast pools its members' goals and is not chained.
-  defp forecast_attrs(%ProgramForecast{}, remaining, daily, now, seed),
-    do: Compute.attrs(remaining, daily, now, seed)
+  # A program forecast pools its members' goals, and each trial finishes no
+  # earlier than the chained finish of every unarchived member that waits on an
+  # incomplete predecessor.
+  defp forecast_attrs(%ProgramForecast{}, {remaining, daily}, now, seed, member_ids),
+    do:
+      Compute.program_attrs(
+        remaining,
+        daily,
+        now,
+        seed,
+        critical_path(member_ids, remaining, now)
+      )
 
-  defp forecast_attrs(%TargetForecast{target_id: id}, remaining, daily, now, seed) do
+  defp forecast_attrs(%TargetForecast{target_id: id}, {remaining, daily}, now, seed, _members) do
     start_days = start_days(id, remaining, now)
 
     remaining
@@ -271,6 +297,18 @@ defmodule Kanban.Forecasts do
 
   defp start_days(id, _remaining, now),
     do: Chain.start_days(id, Targets.predecessor_edges([id]), &load_ancestor(&1, now))
+
+  # Nothing remaining, or no unarchived member, reads no edges.
+  defp critical_path(_member_ids, nil, _now), do: nil
+  defp critical_path([], _remaining, _now), do: nil
+
+  defp critical_path(member_ids, _remaining, now) do
+    ProgramChain.finish_days(
+      member_ids,
+      Targets.predecessor_edges(member_ids),
+      &load_ancestor(&1, now)
+    )
+  end
 
   # One progress read and, when work remains, one throughput read of the
   # ancestor's own boards — never pooled with the dependent's — plus the seed

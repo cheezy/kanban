@@ -498,6 +498,48 @@ defmodule Kanban.Targets.MonteCarloTest do
     end
   end
 
+  describe "forecast_from_finish_days/3" do
+    test "a finish_days/3 list gives exactly the forecast its seed gives" do
+      for {daily, remaining, seed} <- [{[0, 1, 3, 2], 25, 7}, {[5, 0, 0, 1], 40, 99}] do
+        finish_days = MonteCarlo.finish_days(daily, remaining, seed: seed)
+
+        assert MonteCarlo.forecast_from_finish_days(finish_days, @now, []) ==
+                 MonteCarlo.forecast(daily, remaining, @now, seed: seed)
+      end
+    end
+
+    test "the per-trial later of two lists is forecast from the later days" do
+      later = Enum.zip_with([List.duplicate(3, 1_000), List.duplicate(9, 1_000)], &Enum.max/1)
+
+      assert %{p50: p50, p95: p95, beyond_horizon: []} =
+               MonteCarlo.forecast_from_finish_days(later, @now, [])
+
+      assert {p50, p95} == {Date.add(@today, 9), Date.add(@today, 9)}
+    end
+
+    test ":beyond at a percentile's rank gives nil and lists the percentile" do
+      days = List.duplicate(2, 900) ++ List.duplicate(:beyond, 100)
+
+      assert %{p50: p50, p85: p85, p95: nil, beyond_horizon: [:p95]} =
+               MonteCarlo.forecast_from_finish_days(days, @now, [])
+
+      assert p50 == Date.add(@today, 2)
+      assert p85 == Date.add(@today, 2)
+    end
+
+    test "a wrong trial count or a negative day raises" do
+      too_few = List.duplicate(1, 10)
+
+      assert_raise ArgumentError, fn ->
+        MonteCarlo.forecast_from_finish_days(too_few, @now, [])
+      end
+
+      assert_raise FunctionClauseError, fn ->
+        MonteCarlo.forecast_from_finish_days([-1 | List.duplicate(1, 999)], @now, [])
+      end
+    end
+  end
+
   describe "nearest_rank/2" do
     test "takes the nearest rank rounded up, never interpolating earlier" do
       assert MonteCarlo.nearest_rank([0, 1], 50) == 0

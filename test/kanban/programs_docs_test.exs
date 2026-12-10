@@ -18,6 +18,9 @@ defmodule Kanban.ProgramsDocsTest do
     rest |> String.split("\n## ", parts: 2) |> hd()
   end
 
+  # Line wraps and list indentation collapse to single spaces.
+  defp squish(text), do: String.replace(text, ~r/\s+/, " ")
+
   defp backticked(text) do
     ~r/`([^`]+)`/ |> Regex.scan(text, capture: :all_but_first) |> List.flatten()
   end
@@ -77,6 +80,29 @@ defmodule Kanban.ProgramsDocsTest do
         ] do
       assert pooled =~ text, "The pooled numbers section does not say #{text}"
     end
+  end
+
+  test "programs docs pin the critical-path rule" do
+    pooled = "The pooled numbers" |> section() |> squish()
+
+    forecasting =
+      "../../docs/forecasting.md" |> Path.expand(__DIR__) |> File.read!() |> squish()
+
+    # docs/forecasting.md says the same thing.
+    for text <- [
+          "the later of the pooled estimate and the critical path",
+          "outside the program",
+          "The predecessor's own work is never added to the pool",
+          "program with no member waiting on an incomplete predecessor is unchanged"
+        ],
+        {name, doc} <- [
+          {"programs.md, The pooled numbers", pooled},
+          {"forecasting.md", forecasting}
+        ] do
+      assert doc =~ text, "#{name} does not say #{inspect(text)}"
+    end
+
+    refute forecasting =~ "Programs are not chained"
   end
 
   test "every module and function the developer section names exists" do
