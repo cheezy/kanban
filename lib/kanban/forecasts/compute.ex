@@ -125,6 +125,31 @@ defmodule Kanban.Forecasts.Compute do
     |> Map.merge(base(now, remaining))
   end
 
+  @doc """
+  Like `attrs/4`, but each trial starts on its entry of `start_days`, the
+  per-trial latest finish of the target's predecessors from
+  `Kanban.Forecasts.Chain`. `nil` start days (no predecessor) give exactly
+  `attrs/4`, and nothing remaining is `"nothing_remaining"` whatever the
+  starts.
+  """
+  @spec attrs(
+          pos_integer() | nil,
+          [non_neg_integer()],
+          DateTime.t(),
+          term(),
+          [MonteCarlo.start_day()] | nil
+        ) :: map()
+  def attrs(remaining, daily, now, seed, nil), do: attrs(remaining, daily, now, seed)
+  def attrs(nil, daily, now, seed, _start_days), do: attrs(nil, daily, now, seed)
+
+  def attrs(remaining, daily, now, seed, start_days)
+      when is_integer(remaining) and remaining > 0 and is_list(start_days) do
+    daily
+    |> MonteCarlo.forecast_from_start_days(remaining, now, start_days, seed: seed)
+    |> from_forecast()
+    |> Map.merge(base(now, remaining))
+  end
+
   defp from_forecast(nil), do: empty("no_throughput")
 
   defp from_forecast(%{} = forecast) do

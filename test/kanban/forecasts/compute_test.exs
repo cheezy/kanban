@@ -79,6 +79,45 @@ defmodule Kanban.Forecasts.ComputeTest do
     end
   end
 
+  describe "attrs/5" do
+    test "nil start days give exactly attrs/4" do
+      assert Compute.attrs(6, [1, 2, 3], @now, 7, nil) == Compute.attrs(6, [1, 2, 3], @now, 7)
+      assert Compute.attrs(nil, [], @now, 7, nil) == Compute.attrs(nil, [], @now, 7)
+    end
+
+    test "start days shift the forecast, and nothing remaining ignores them" do
+      starts = List.duplicate(20, 1_000)
+
+      assert %{outcome: "forecast", p50_date: ~D[2026-07-28], remaining: 6} =
+               Compute.attrs(6, [5], @now, 7, starts)
+
+      assert %{outcome: "nothing_remaining", p50_date: nil} =
+               Compute.attrs(nil, [5], @now, 7, starts)
+    end
+
+    test ":beyond starts are beyond_horizon and no sample is no_throughput" do
+      beyond = List.duplicate(:beyond, 1_000)
+
+      assert %{outcome: "beyond_horizon", p50_date: nil} = Compute.attrs(6, [5], @now, 7, beyond)
+      assert %{outcome: "no_throughput"} = Compute.attrs(6, [], @now, 7, beyond)
+    end
+  end
+
+  describe "TargetForecast.changeset/2" do
+    test "casts start_p50_date, which is optional" do
+      attrs = nil |> Compute.attrs([], @now, 1) |> Map.put(:target_id, 1)
+
+      changeset =
+        TargetForecast.changeset(
+          %TargetForecast{},
+          Map.put(attrs, :start_p50_date, ~D[2026-08-01])
+        )
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :start_p50_date) == ~D[2026-08-01]
+    end
+  end
+
   describe "changeset validation" do
     test "accepts a computed row and rejects an unknown outcome or negative counts" do
       attrs = nil |> Compute.attrs([], @now, 1) |> Map.put(:target_id, 1)

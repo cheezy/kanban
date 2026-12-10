@@ -315,6 +315,37 @@ defmodule Kanban.Targets.DependenciesTest do
       assert length(ancestors) == 29
     end
 
+    test "predecessor_edges returns every edge of a diamond once, with archive flags, in one query",
+         ctx do
+      [a, b, c, d] = for _ <- 1..4, do: target(ctx)
+      for {x, y} <- [{a, b}, {a, c}, {b, d}, {c, d}], do: target_dependency_fixture(x, y)
+      archive!(c)
+
+      assert {edges, 1} = count_queries(fn -> Targets.predecessor_edges([a.id]) end)
+
+      assert Enum.sort(edges) ==
+               Enum.sort([
+                 {a.id, b.id, false},
+                 {a.id, c.id, true},
+                 {b.id, d.id, false},
+                 {c.id, d.id, false}
+               ])
+
+      assert edges |> Enum.flat_map(fn {_, p, _} -> [p] end) |> Enum.uniq() |> Enum.sort() ==
+               Targets.predecessor_closure([a.id])
+    end
+
+    test "predecessor_edges ends on a stored cycle and runs no query for no seeds", ctx do
+      [a, b] = [target(ctx), target(ctx)]
+      target_dependency_fixture(a, b)
+      target_dependency_fixture(b, a)
+
+      assert [a.id] |> Targets.predecessor_edges() |> Enum.sort() ==
+               Enum.sort([{a.id, b.id, false}, {b.id, a.id, false}])
+
+      assert {[], 0} = count_queries(fn -> Targets.predecessor_edges([]) end)
+    end
+
     test "an empty seed list runs no query" do
       assert {[], 0} = count_queries(fn -> Targets.predecessor_closure([]) end)
       assert {[], 0} = count_queries(fn -> Targets.dependent_closure([]) end)

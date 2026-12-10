@@ -580,6 +580,9 @@ defmodule Kanban.Targets do
   @doc "Unscoped ancestor ids. See `Kanban.Targets.Dependencies.predecessor_closure/1`."
   defdelegate predecessor_closure(target_ids), to: Dependencies
 
+  @doc "Unscoped ancestor edges. See `Kanban.Targets.Dependencies.predecessor_edges/1`."
+  defdelegate predecessor_edges(target_ids), to: Dependencies
+
   @doc "Unscoped descendant ids. See `Kanban.Targets.Dependencies.dependent_closure/1`."
   defdelegate dependent_closure(target_ids), to: Dependencies
 

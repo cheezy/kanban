@@ -24,6 +24,22 @@ defmodule Kanban.Forecasts do
   days ending yesterday. A board shared by two member targets of a program is
   counted once per day.
 
+  ## Dependencies
+
+  A target that depends on other targets cannot start until they finish, so
+  each trial of its forecast starts on the latest finish day of its direct
+  predecessors in that trial (`Kanban.Forecasts.Chain`). Every incomplete,
+  unarchived ancestor is simulated inside the same recompute from its own
+  boards, remaining work and seed — never from its stored row, which can be
+  an hour stale. The recompute reads the closure's edges in one query
+  (`Kanban.Targets.predecessor_edges/1`) plus one progress read and one
+  throughput read per incomplete ancestor; a complete ancestor costs only its
+  progress read, which is how it is found complete, and an archived one costs
+  nothing. The target's row also stores
+  `start_p50_date`, the median start when it is after today. A target with
+  no predecessors stores exactly the forecast it stored before dependencies
+  existed. Programs are not chained.
+
   ## Scope
 
   Every read here is unscoped (`nil` scope): a forecast is computed once per
@@ -37,7 +53,7 @@ defmodule Kanban.Forecasts do
   ## Time
 
   This module never reads the clock. `now` is injected, shifted to UTC, and is
-  both the day the simulation starts on and the stored `computed_at`.
+  both the day the simulation counts from and the stored `computed_at`.
 
   ## Telemetry
 
@@ -49,6 +65,7 @@ defmodule Kanban.Forecasts do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Forecasts.Chain
   alias Kanban.Forecasts.Compute
   alias Kanban.Forecasts.ProgramForecast
   alias Kanban.Forecasts.TargetForecast
@@ -194,12 +211,48 @@ defmodule Kanban.Forecasts do
     started = System.monotonic_time()
     now = DateTime.shift_zone!(now, "Etc/UTC")
     seed = Compute.seed(kind, id, now)
+    daily = sample(remaining, goals, now)
 
-    attrs = Compute.attrs(remaining, sample(remaining, goals, now), now, seed)
+    attrs = forecast_attrs(row, remaining, daily, now, seed)
 
     with {:ok, forecast} <- upsert(row, attrs) do
       emit(forecast, metadata, started)
       {:ok, forecast}
+    end
+  end
+
+  # A program forecast pools its members' goals and is not chained.
+  defp forecast_attrs(%ProgramForecast{}, remaining, daily, now, seed),
+    do: Compute.attrs(remaining, daily, now, seed)
+
+  defp forecast_attrs(%TargetForecast{target_id: id}, remaining, daily, now, seed) do
+    start_days = start_days(id, remaining, now)
+
+    remaining
+    |> Compute.attrs(daily, now, seed, start_days)
+    |> Map.put(:start_p50_date, Chain.start_p50_date(start_days, DateTime.to_date(now)))
+  end
+
+  # Nothing remaining is nothing_remaining whatever the predecessors do, so
+  # the edges are not even read.
+  defp start_days(_id, nil, _now), do: nil
+
+  defp start_days(id, _remaining, now),
+    do: Chain.start_days(id, Targets.predecessor_edges([id]), &load_ancestor(&1, now))
+
+  # One progress read and, when work remains, one throughput read of the
+  # ancestor's own boards — never pooled with the dependent's — plus the seed
+  # its own recompute uses, so its finish days match its own stored row.
+  defp load_ancestor(id, now) do
+    target = %DeliveryTarget{id: id}
+    {progress, goals} = Targets.Progress.member_goal_progress(nil, target)
+
+    case Targets.Progress.pace({target, progress, goals}) do
+      {_target, _progress, _goals, nil} ->
+        :finished
+
+      {_target, _progress, goals, remaining} ->
+        {remaining, sample(remaining, goals, now), Compute.seed(:target, id, now)}
     end
   end
 

@@ -7,6 +7,7 @@ defmodule Kanban.ForecastsTest do
   """
   use Kanban.DataCase, async: false
 
+  import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
@@ -21,6 +22,7 @@ defmodule Kanban.ForecastsTest do
   alias Kanban.Forecasts.TargetForecast
   alias Kanban.Metrics.DailyThroughput
   alias Kanban.Targets.MonteCarlo
+  alias Kanban.Targets.Progress
 
   @now ~U[2026-07-07 12:00:00.000000Z]
   @today ~D[2026-07-07]
@@ -61,6 +63,7 @@ defmodule Kanban.ForecastsTest do
       assert forecast.trials == expected.trials
       assert forecast.sample_days == 90
       assert DateTime.compare(forecast.computed_at, @now) == :eq
+      assert forecast.start_p50_date == nil
     end
 
     test "daily counts are summed across boards per day, not concatenated", ctx do
@@ -186,6 +189,214 @@ defmodule Kanban.ForecastsTest do
       assert [target.id, other.id] |> Forecasts.list_target_forecasts() |> Map.keys() == [
                other.id
              ]
+    end
+  end
+
+  # One task a day on every board below, so a target with `n` open tasks
+  # finishes on day `n - 1` in every trial and each chained date is exact.
+  describe "recompute_target/2 with predecessors" do
+    test "a target with no predecessors stores the same forecast as before", ctx do
+      target = delivery_target_fixture(ctx.user)
+      goal_on(ctx.column_a, target, open: 9)
+      rollup(ctx.column_a, %{-1 => 2, -3 => 1, -20 => 5, -60 => 3})
+      other = delivery_target_fixture(ctx.user)
+      target_dependency_fixture(other, target)
+
+      assert {:ok, forecast} = Forecasts.recompute_target(target.id, @now)
+
+      expected =
+        %{-1 => 2, -3 => 1, -20 => 5, -60 => 3}
+        |> daily()
+        |> MonteCarlo.forecast(9, @now, seed: Compute.seed(:target, target.id, @now))
+
+      assert {forecast.p50_date, forecast.p85_date, forecast.p95_date, forecast.outcome} ==
+               {expected.p50, expected.p85, expected.p95, "forecast"}
+
+      assert forecast.start_p50_date == nil
+    end
+
+    test "a dependent starts after its predecessor", ctx do
+      predecessor = steady_target(ctx.user, 41)
+      dependent = steady_target(ctx.user, 1)
+      target_dependency_fixture(dependent, predecessor)
+
+      assert {:ok, own} = Forecasts.recompute_target(predecessor.id, @now)
+      assert own.p50_date == Date.add(@today, 40)
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert forecast.outcome == "forecast"
+      assert forecast.p50_date == Date.add(@today, 40)
+      assert forecast.start_p50_date == Date.add(@today, 40)
+      assert Date.compare(forecast.start_p50_date, own.p50_date) != :lt
+    end
+
+    test "two predecessors start the dependent at the later finish", ctx do
+      dependent = steady_target(ctx.user, 1)
+      target_dependency_fixture(dependent, steady_target(ctx.user, 11))
+      target_dependency_fixture(dependent, steady_target(ctx.user, 31))
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert forecast.start_p50_date == Date.add(@today, 30)
+      assert forecast.p50_date == Date.add(@today, 30)
+    end
+
+    test "a three-target chain chains through the middle target", ctx do
+      [a, b, c] = [
+        steady_target(ctx.user, 1),
+        steady_target(ctx.user, 6),
+        steady_target(ctx.user, 11)
+      ]
+
+      target_dependency_fixture(a, b)
+      target_dependency_fixture(b, c)
+
+      assert {:ok, forecast} = Forecasts.recompute_target(a.id, @now)
+      assert forecast.start_p50_date == Date.add(@today, 15)
+
+      assert {forecast.p50_date, forecast.p95_date} ==
+               {Date.add(@today, 15), Date.add(@today, 15)}
+    end
+
+    test "complete and archived predecessors do not delay", ctx do
+      dependent = steady_target(ctx.user, 4)
+      complete = steady_target(ctx.user, 0, completed: 3)
+      archived = steady_target(ctx.user, 50)
+      archived |> Ecto.Changeset.change(archived_at: @now) |> Repo.update!()
+      target_dependency_fixture(dependent, complete)
+      target_dependency_fixture(dependent, archived)
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert {forecast.outcome, forecast.p50_date} == {"forecast", Date.add(@today, 3)}
+      assert forecast.start_p50_date == nil
+    end
+
+    test "a no-throughput predecessor gives beyond_horizon", ctx do
+      dependent = steady_target(ctx.user, 2)
+      stalled = delivery_target_fixture(ctx.user)
+      goal_on(ctx.column_b, stalled, open: 3)
+      target_dependency_fixture(dependent, stalled)
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert forecast.outcome == "beyond_horizon"
+      assert {forecast.p50_date, forecast.p85_date, forecast.p95_date} == {nil, nil, nil}
+      assert forecast.start_p50_date == nil
+    end
+
+    test "nothing remaining keeps nothing_remaining", ctx do
+      dependent = steady_target(ctx.user, 0, completed: 2)
+      target_dependency_fixture(dependent, steady_target(ctx.user, 20))
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert forecast.outcome == "nothing_remaining"
+      assert forecast.start_p50_date == nil
+    end
+
+    test "start_p50_date is nil when the start is not in the future", ctx do
+      dependent = steady_target(ctx.user, 3)
+      # One open task at one a day finishes today, day 0.
+      target_dependency_fixture(dependent, steady_target(ctx.user, 1))
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert forecast.start_p50_date == nil
+      assert forecast.p50_date == Date.add(@today, 2)
+    end
+
+    test "the in-chain predecessor p50 equals its own stored p50", ctx do
+      predecessor = delivery_target_fixture(ctx.user)
+      goal_on(ctx.column_a, predecessor, open: 25)
+      rollup(ctx.column_a, %{-1 => 2, -2 => 1, -9 => 4, -30 => 3, -70 => 6})
+      # One task at one a day adds no days, so each trial of the dependent
+      # finishes on its start: the predecessor's finish in that trial.
+      dependent = steady_target(ctx.user, 1)
+      target_dependency_fixture(dependent, predecessor)
+
+      assert {:ok, own} = Forecasts.recompute_target(predecessor.id, @now)
+      assert {:ok, chained} = Forecasts.recompute_target(dependent.id, @now)
+
+      assert {chained.p50_date, chained.p85_date, chained.p95_date} ==
+               {own.p50_date, own.p85_date, own.p95_date}
+
+      assert chained.start_p50_date == own.p50_date
+    end
+
+    test "a predecessor on the same board as the dependent still delays it", ctx do
+      predecessor = delivery_target_fixture(ctx.user)
+      dependent = delivery_target_fixture(ctx.user)
+      goal_on(ctx.column_a, predecessor, open: 11)
+      goal_on(ctx.column_a, dependent, open: 1)
+      rollup(ctx.column_a, ones())
+      target_dependency_fixture(dependent, predecessor)
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert forecast.p50_date == Date.add(@today, 10)
+    end
+
+    test "a predecessor on boards the dependent's owner cannot see still delays it", ctx do
+      stranger = user_fixture()
+      predecessor = steady_target(stranger, 21)
+      dependent = steady_target(ctx.user, 1)
+      target_dependency_fixture(dependent, predecessor)
+
+      assert {:ok, forecast} = Forecasts.recompute_target(dependent.id, @now)
+      assert forecast.start_p50_date == Date.add(@today, 20)
+    end
+
+    test "a stored cycle does not loop", ctx do
+      a = steady_target(ctx.user, 1)
+      b = steady_target(ctx.user, 5)
+      target_dependency_fixture(a, b)
+      target_dependency_fixture(b, a)
+
+      log =
+        capture_log(fn ->
+          assert {:ok, forecast} = Forecasts.recompute_target(a.id, @now)
+          assert forecast.p50_date == Date.add(@today, 4)
+        end)
+
+      assert log =~ "dependency cycle at target #{a.id}"
+    end
+
+    test "recompute_target query count for a three-target chain", ctx do
+      [a, b, c] = [
+        steady_target(ctx.user, 1),
+        steady_target(ctx.user, 6),
+        steady_target(ctx.user, 11)
+      ]
+
+      alone = steady_target(ctx.user, 1)
+      target_dependency_fixture(a, b)
+      target_dependency_fixture(b, c)
+
+      {{:ok, _}, unchained} = count_queries(fn -> Forecasts.recompute_target(alone.id, @now) end)
+      {{:ok, _}, chained} = count_queries(fn -> Forecasts.recompute_target(a.id, @now) end)
+      {_progress, progress_read} = count_queries(fn -> Progress.member_goal_progress(nil, b) end)
+
+      # Unchained: the target, its progress read, the (empty) edges query,
+      # its throughput read and the upsert. The chain adds, per incomplete
+      # ancestor, exactly one progress read and one throughput read — and no
+      # second edges query, however deep the chain.
+      assert progress_read == 3
+      assert unchained == 1 + progress_read + 1 + 1 + 1
+      assert chained == unchained + 2 * (progress_read + 1)
+      assert chained == 15
+    end
+
+    test "a diamond's shared ancestor is read once", ctx do
+      [a, b, c, d] = [
+        steady_target(ctx.user, 1),
+        steady_target(ctx.user, 2),
+        steady_target(ctx.user, 3),
+        steady_target(ctx.user, 4)
+      ]
+
+      for {x, y} <- [{a, b}, {a, c}, {b, d}, {c, d}], do: target_dependency_fixture(x, y)
+
+      {{:ok, forecast}, queries} = count_queries(fn -> Forecasts.recompute_target(a.id, @now) end)
+
+      # Three ancestors, each read once: 7 + 3 × 4.
+      assert queries == 19
+      # d finishes on day 3; c runs 2 more days after it.
+      assert forecast.start_p50_date == Date.add(@today, 5)
     end
   end
 
@@ -346,6 +557,18 @@ defmodule Kanban.ForecastsTest do
       })
     end
   end
+
+  # A target of `owner` with one goal of `open` open tasks (and any
+  # `completed` ones) on its own new board, which completes one task a day.
+  defp steady_target(owner, open, opts \\ []) do
+    column = owner |> board_fixture() |> column_fixture()
+    target = delivery_target_fixture(owner)
+    goal_on(column, target, open: open, completed: Keyword.get(opts, :completed, 0))
+    rollup(column, ones())
+    target
+  end
+
+  defp ones, do: Map.new(-90..-1//1, &{&1, 1})
 
   # The expected summed sample, oldest first, from day-offset counts.
   defp daily(counts_by_offset), do: Enum.map(-90..-1//1, &Map.get(counts_by_offset, &1, 0))

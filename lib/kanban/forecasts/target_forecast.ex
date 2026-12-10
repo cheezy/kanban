@@ -8,6 +8,12 @@ defmodule Kanban.Forecasts.TargetForecast do
   not `"forecast"`, or — for `"beyond_horizon"` — for each percentile that fell
   beyond the simulation horizon. The row carries aggregate dates and counts
   only, never a title or any task data.
+
+  `start_p50_date` is the median day the target can start once its
+  predecessors finish (see "Dependencies" in `Kanban.Forecasts`). It is `nil`
+  when that median start is today or earlier, including when the target has
+  no predecessors, and when the median predecessor finish is beyond the
+  horizon. Program rows have no such field.
   """
   use Ecto.Schema
 
@@ -27,6 +33,7 @@ defmodule Kanban.Forecasts.TargetForecast do
     field :trials, :integer
     field :outcome, :string
     field :computed_at, :utc_datetime_usec
+    field :start_p50_date, :date
 
     timestamps(type: :utc_datetime)
   end
@@ -38,7 +45,7 @@ defmodule Kanban.Forecasts.TargetForecast do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(forecast, attrs) do
     forecast
-    |> cast(attrs, [:target_id | Compute.fields()])
+    |> cast(attrs, [:target_id, :start_p50_date | Compute.fields()])
     |> validate_required([:target_id | Compute.required_fields()])
     |> Compute.validate_forecast()
     |> foreign_key_constraint(:target_id)

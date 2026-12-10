@@ -5,6 +5,7 @@ defmodule Kanban.Forecasts.WorkerTest do
   import ExUnit.CaptureLog
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
+  import Kanban.ColumnsFixtures
   import Kanban.ProgramsFixtures
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
@@ -13,6 +14,7 @@ defmodule Kanban.Forecasts.WorkerTest do
   alias Kanban.Columns
   alias Kanban.Forecasts
   alias Kanban.Forecasts.Worker
+  alias Kanban.Metrics.DailyThroughput
   alias Kanban.Programs.Program
   alias Kanban.Reviews
   alias Kanban.Targets.DeliveryTarget
@@ -75,6 +77,27 @@ defmodule Kanban.Forecasts.WorkerTest do
   end
 
   defp forecast_jobs, do: all_enqueued(worker: Worker)
+
+  # A target with one goal of `open` open tasks on its own board, which has
+  # completed one task every day around the real UTC today, so the sweep's
+  # own clock sees a constant one-a-day sample whichever day it reads.
+  defp steady_target!(user, open) do
+    column = user |> board_fixture() |> column_fixture()
+    target = delivery_target_fixture(user)
+    goal = goal_for!(column, target)
+    for _ <- 1..open//1, do: task_fixture(column, %{parent_id: goal.id})
+    today = Date.utc_today()
+
+    for offset <- -92..1//1 do
+      Repo.insert!(%DailyThroughput{
+        board_id: column.board_id,
+        day: Date.add(today, offset),
+        completed_count: 1
+      })
+    end
+
+    target
+  end
 
   defp job_args, do: forecast_jobs() |> Enum.map(& &1.args) |> Enum.sort_by(& &1["kind"])
 
@@ -282,6 +305,27 @@ defmodule Kanban.Forecasts.WorkerTest do
       Worker.enqueue_all_active()
 
       assert [_job] = target_jobs(target.id)
+    end
+
+    test "the hourly sweep stores chained forecasts for every active target", %{user: user} do
+      predecessor = steady_target!(user, 41)
+      dependent = steady_target!(user, 1)
+      target_dependency_fixture(dependent, predecessor)
+
+      Worker.enqueue_all_active()
+
+      for %{args: %{"kind" => "target"} = args} <- forecast_jobs(),
+          do: assert(:ok = perform_job(Worker, args))
+
+      rows = Forecasts.list_target_forecasts([predecessor.id, dependent.id])
+      own = Map.fetch!(rows, predecessor.id)
+      chained = Map.fetch!(rows, dependent.id)
+      today = DateTime.to_date(chained.computed_at)
+
+      assert own.p50_date == own.computed_at |> DateTime.to_date() |> Date.add(40)
+      assert own.start_p50_date == nil
+      assert chained.start_p50_date == Date.add(today, 40)
+      assert chained.p50_date == Date.add(today, 40)
     end
 
     test "an archived subject with a stored row is enqueued and its row deleted",

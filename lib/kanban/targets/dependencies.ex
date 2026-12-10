@@ -17,9 +17,9 @@ defmodule Kanban.Targets.Dependencies do
   on disjoint pairs cannot each pass the cycle check and together form a
   cycle.
 
-  `predecessor_closure/1` and `dependent_closure/1` walk the whole graph in
-  one recursive query each, whatever the chain depth. They are unscoped by
-  design, for the forecast code: never show their results to a viewer
+  `predecessor_closure/1`, `predecessor_edges/1` and `dependent_closure/1`
+  walk the whole graph in one recursive query each, whatever the chain
+  depth. They are unscoped by design, for the forecast code: never show their results to a viewer
   without filtering them by visibility first.
 
   The public API is delegated from `Kanban.Targets`; call it from there.
@@ -47,6 +47,21 @@ defmodule Kanban.Targets.Dependencies do
     SELECT d.predecessor_id FROM target_dependencies d JOIN closure c ON d.dependent_id = c.id
   )
   SELECT id FROM closure ORDER BY id
+  """
+
+  # UNION over (dependent, predecessor) pairs ends even on a stored cycle,
+  # which writes refuse but the walk must survive.
+  @predecessor_edges_sql """
+  WITH RECURSIVE closure(dependent_id, predecessor_id) AS (
+    SELECT d.dependent_id, d.predecessor_id FROM target_dependencies d
+    WHERE d.dependent_id = ANY($1)
+    UNION
+    SELECT d.dependent_id, d.predecessor_id FROM target_dependencies d
+    JOIN closure c ON d.dependent_id = c.predecessor_id
+  )
+  SELECT c.dependent_id, c.predecessor_id, t.archived_at IS NOT NULL
+  FROM closure c JOIN delivery_targets t ON t.id = c.predecessor_id
+  ORDER BY c.dependent_id, c.predecessor_id
   """
 
   @dependent_closure_sql """
@@ -160,6 +175,27 @@ defmodule Kanban.Targets.Dependencies do
   @spec predecessor_closure([integer()]) :: [integer()]
   def predecessor_closure([]), do: []
   def predecessor_closure(target_ids), do: closure(@predecessor_closure_sql, target_ids)
+
+  @doc """
+  Every edge in the predecessor closure of `target_ids`, as
+  `{dependent_id, predecessor_id, predecessor_archived?}`, each once and
+  ordered by dependent then predecessor id. The edges cover exactly the
+  targets `predecessor_closure/1` returns, and carry what the forecast chain
+  needs to order them and to skip archived predecessors.
+
+  One query, whatever the depth, and it ends on a stored cycle. Unscoped, for
+  the forecast code: filter the result by visibility before a viewer sees it.
+  """
+  @spec predecessor_edges([integer()]) :: [{integer(), integer(), boolean()}]
+  def predecessor_edges([]), do: []
+
+  def predecessor_edges(target_ids) do
+    %{rows: rows} = Repo.query!(@predecessor_edges_sql, [target_ids])
+
+    Enum.map(rows, fn [dependent_id, predecessor_id, archived?] ->
+      {dependent_id, predecessor_id, archived?}
+    end)
+  end
 
   @doc """
   The ids of every target that depends on any of `target_ids`, directly or

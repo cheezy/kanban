@@ -45,7 +45,9 @@ defmodule Kanban.Targets.MonteCarlo do
   A dependent target cannot start until its predecessors finish, so
   `forecast_from_start_days/5` runs trial `i` from day index
   `Enum.at(start_days, i)` rather than day `0`, and `finish_days/3` returns each
-  trial's finish day, in trial order, to feed in as those start days. Chaining
+  trial's finish day, in trial order, to feed in as those start days.
+  `finish_days_from_start_days/4` does the same for a predecessor that itself
+  waits on predecessors, so a chain of any depth can be walked. Chaining
   a predecessor's finish day into the dependent inside each trial makes the
   dependent's p85 and p95 carry the predecessor's spread.
 
@@ -67,8 +69,9 @@ defmodule Kanban.Targets.MonteCarlo do
     * `:trials` defaults to `1_000` and is clamped to `100..2_000`.
     * `:horizon_days` defaults to `730` and is clamped to `1..730`.
 
-  These bounds hold for `forecast/4`, `forecast_from_start_days/5` and
-  `finish_days/3` alike: a start day shifts a trial but never adds steps.
+  These bounds hold for `forecast/4`, `forecast_from_start_days/5`,
+  `finish_days/3` and `finish_days_from_start_days/4` alike: a start day
+  shifts a trial but never adds steps.
   So no call runs more than 1,460,000 simulated days, and the defaults run at
   most 730,000. When `remaining` exceeds the largest daily count times
   `horizon_days`, no trial could finish inside the horizon even drawing its best
@@ -230,12 +233,61 @@ defmodule Kanban.Targets.MonteCarlo do
   end
 
   @doc """
+  Like `finish_days/3`, but trial `i` starts on day index
+  `Enum.at(start_days, i)`, so a predecessor that itself waits on its own
+  predecessors can feed its finish days to a dependent in turn.
+
+  Each trial's run is simulated from day `0` and shifted by its start, exactly
+  as `forecast_from_start_days/5` does, so every start `0` gives
+  `finish_days/3`'s list. A start of `:beyond`, or a start plus run that
+  reaches the horizon, gives `:beyond`. Returns `nil` in the same cases as
+  `finish_days/3`, and raises as `forecast_from_start_days/5` does on a bad
+  `start_days`.
+  """
+  @spec finish_days_from_start_days(
+          [non_neg_integer()],
+          non_neg_integer(),
+          [start_day()],
+          [option()]
+        ) :: [finish_day()] | nil
+  def finish_days_from_start_days(daily_counts, remaining, start_days, opts)
+      when is_list(daily_counts) and is_integer(remaining) and remaining >= 0 and
+             is_list(start_days) and is_list(opts) do
+    :ok = validate_counts(daily_counts)
+    {state, trials, horizon_days} = settings(opts)
+    :ok = validate_starts(start_days)
+    :ok = validate_start_count(start_days, trials)
+
+    daily_counts
+    |> per_trial_finish_days(remaining, trials, horizon_days, state)
+    |> shift_finish_days(start_days, horizon_days)
+  end
+
+  defp shift_finish_days(nil, _start_days, _horizon_days), do: nil
+
+  defp shift_finish_days(runs, start_days, horizon_days) do
+    Enum.zip_with(runs, start_days, fn run, start ->
+      start |> offset(run_offset(run, horizon_days), horizon_days) |> finish_day(horizon_days)
+    end)
+  end
+
+  @doc """
+  The number of trials a call with `opts` runs: `:trials`, or the default,
+  clamped. A start-day list must hold exactly this many entries.
+  """
+  @spec trials([option()]) :: pos_integer()
+  def trials(opts) when is_list(opts),
+    do: opts |> Keyword.get(:trials, @default_trials) |> clamp(@min_trials, @max_trials)
+
+  @doc """
   The value at percentile `p` of an ascending, non-empty list, by nearest rank
   rounded up: the element at 1-based rank `ceil(p / 100 × n)`, never below
   rank 1. Unlike interpolation it always returns an element of the list, and
-  never one earlier than the rank supports.
+  never one earlier than the rank supports. A list of finish or start days
+  sorts `:beyond` after every day index, as Erlang term order puts atoms after
+  numbers.
   """
-  @spec nearest_rank([integer(), ...], 1..100) :: integer()
+  @spec nearest_rank([integer() | :beyond, ...], 1..100) :: integer() | :beyond
   def nearest_rank([_ | _] = sorted, p) when is_integer(p) and p >= 1 and p <= 100 do
     rank = max(div(p * length(sorted) + 99, 100), 1)
     Enum.at(sorted, rank - 1)
@@ -244,7 +296,7 @@ defmodule Kanban.Targets.MonteCarlo do
   # The seeded random state and the clamped trial count and horizon.
   defp settings(opts) do
     state = :rand.seed_s(:exsss, Keyword.fetch!(opts, :seed))
-    trials = opts |> Keyword.get(:trials, @default_trials) |> clamp(@min_trials, @max_trials)
+    trials = trials(opts)
 
     horizon_days =
       opts
@@ -336,6 +388,9 @@ defmodule Kanban.Targets.MonteCarlo do
       |> Enum.map(&finish_day(&1, horizon_days))
     end
   end
+
+  defp run_offset(:beyond, horizon_days), do: horizon_days
+  defp run_offset(day, _horizon_days), do: day
 
   defp finish_day(horizon_days, horizon_days), do: :beyond
   defp finish_day(day, _horizon_days), do: day

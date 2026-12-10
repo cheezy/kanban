@@ -11,8 +11,9 @@ throughput history on a new or restored instance.
 ## The model
 
 `Kanban.Targets.MonteCarlo` runs a Monte Carlo simulation: each trial starts
-on the day of the recompute and, day by day, draws a daily completed-task
-count from the sample until the remaining count reaches zero. The trials'
+on the day of the recompute, or for a target with predecessors on the day
+they finish in that trial (see Dependencies below), and, day by day, draws a
+daily completed-task count from the sample until the remaining count reaches zero. The trials'
 finishing days give three dates, the 50th, 85th and 95th percentiles.
 Trials default to 1,000 and are clamped to 100..2,000, and each trial stops
 at the simulation horizon, so the worst case is bounded by trials times the
@@ -25,6 +26,33 @@ daily completed counts of the distinct boards behind those goals, summed day
 by day over the 90 complete UTC days ending yesterday
 (`Kanban.Forecasts.Compute.sample_days/0`). A board shared by two member
 targets of a program is counted once per day.
+
+### Dependencies
+
+A target that depends on other targets cannot start until they finish, so
+each trial of its forecast starts on the latest finish day of its direct
+predecessors in that same trial (`Kanban.Forecasts.Chain`). Every incomplete,
+unarchived ancestor is simulated inside the dependent's own recompute, from
+its own boards' 90-day throughput, its own remaining work and its own seed,
+starting each of its trials at the latest finish of its own predecessors. A
+predecessor's stored row is never read, because it can be up to an hour
+stale, and a predecessor simulated in the chain gives the same dates as its
+own row for the same day. Throughput is never pooled across a chain.
+
+- A complete or archived predecessor counts as finished on day 0.
+- A predecessor with no throughput never finishes, so its dependents are
+  `beyond_horizon`, not `no_throughput`.
+- A dependent with nothing remaining stays `nothing_remaining`.
+- A shared ancestor (a diamond) is simulated once per recompute.
+- A cycle in the stored edges, which dependency writes refuse, is treated as
+  finished at the repeated target, with a warning naming its id.
+
+The recompute reads the closure's edges in one query
+(`Kanban.Targets.predecessor_edges/1`) plus one progress read and one
+throughput read per incomplete ancestor; a complete ancestor costs only its
+progress read, which is how it is found complete, and an archived one costs
+nothing. A target with no predecessors
+stores exactly the forecast it stored before. Programs are not chained.
 
 Every stored row records why its dates are what they are:
 
@@ -54,7 +82,9 @@ recomputes its own target and program (see Triggers).
 `Kanban.Forecasts` stores one row per target in `target_forecasts` and one
 row per program in `program_forecasts`, upserted on every recompute. A row
 holds only dates, counts, the outcome and `computed_at`: no titles and no
-task data. A recompute of a missing or archived subject deletes its row.
+task data. A target row also holds `start_p50_date`, the median day the
+target can start once its predecessors finish, when that is after today, and
+`nil` otherwise. A recompute of a missing or archived subject deletes its row.
 
 The rows are computed unscoped, once per subject, so every viewer sees the
 same row. **A page that shows a forecast must first decide whether the viewer

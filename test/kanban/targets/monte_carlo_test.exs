@@ -228,6 +228,62 @@ defmodule Kanban.Targets.MonteCarloTest do
     end
   end
 
+  describe "finish_days_from_start_days/4 and trials/1" do
+    test "every start 0 gives finish_days/3's list" do
+      sample = [0, 0, 1, 2, 7, 0, 3, 12, 0, 1]
+      zeros = List.duplicate(0, 1_000)
+
+      assert MonteCarlo.finish_days_from_start_days(sample, 60, zeros, seed: @seed) ==
+               MonteCarlo.finish_days(sample, 60, seed: @seed)
+    end
+
+    test "each trial is shifted by its start, and :beyond or the horizon gives :beyond" do
+      starts = [0, 3, :beyond, 4 | List.duplicate(10, 96)]
+
+      assert [1, 4, :beyond, :beyond | rest] =
+               MonteCarlo.finish_days_from_start_days([5], 10, starts,
+                 seed: @seed,
+                 trials: 100,
+                 horizon_days: 5
+               )
+
+      assert rest == List.duplicate(:beyond, 96)
+    end
+
+    test "nothing remaining finishes on the start day, and an empty sample is nil" do
+      starts = [7 | List.duplicate(0, 99)]
+
+      assert MonteCarlo.finish_days_from_start_days([5], 0, starts, seed: @seed, trials: 100) ==
+               starts
+
+      assert MonteCarlo.finish_days_from_start_days([], 3, starts, seed: @seed, trials: 100) ==
+               nil
+
+      assert MonteCarlo.finish_days_from_start_days([0], 3, starts, seed: @seed, trials: 100) ==
+               nil
+    end
+
+    test "a start list of the wrong length or with a bad entry raises" do
+      assert_raise ArgumentError, fn ->
+        MonteCarlo.finish_days_from_start_days([5], 10, [0], seed: @seed)
+      end
+
+      assert_raise FunctionClauseError, fn ->
+        MonteCarlo.finish_days_from_start_days([5], 10, List.duplicate(-1, 100),
+          seed: @seed,
+          trials: 100
+        )
+      end
+    end
+
+    test "trials/1 is the clamped trial count" do
+      assert MonteCarlo.trials([]) == 1_000
+      assert MonteCarlo.trials(trials: 5) == 100
+      assert MonteCarlo.trials(trials: 50_000) == 2_000
+      assert MonteCarlo.trials(trials: 250) == 250
+    end
+  end
+
   describe "finish_days/3 and forecast_from_start_days/5 together" do
     test "trial i of the dependent starts on trial i's predecessor finish day" do
       predecessor = MonteCarlo.finish_days([0, 1, 2, 3], 20, seed: 11)
@@ -450,6 +506,13 @@ defmodule Kanban.Targets.MonteCarloTest do
       assert MonteCarlo.nearest_rank([0, 1, 2, 3], 85) == 3
       assert MonteCarlo.nearest_rank([0, 1, 2, 3], 95) == 3
       assert MonteCarlo.nearest_rank([4], 95) == 4
+    end
+
+    test "sorted day lists put :beyond last" do
+      sorted = Enum.sort([:beyond, 3, :beyond, 1])
+      assert sorted == [1, 3, :beyond, :beyond]
+      assert MonteCarlo.nearest_rank(sorted, 50) == 3
+      assert MonteCarlo.nearest_rank(sorted, 85) == :beyond
     end
   end
 end
