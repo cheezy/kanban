@@ -209,6 +209,19 @@ defmodule Kanban.Workspaces.Export.ImporterTest do
     end
   end
 
+  describe "the Organization's join grace" do
+    test "every imported board starts the 7-day grace before the archived-task purge", ctx do
+      before = DateTime.utc_now(:second)
+      assert {:ok, report} = import_files(ctx, ctx.files)
+
+      for name <- ["Alpha board", "Beta board"] do
+        %Board{organization_joined_at: joined} = imported_board(name, report.workspace_name)
+        assert DateTime.compare(joined, before) != :lt
+        assert :second |> DateTime.utc_now() |> DateTime.diff(joined) < 60
+      end
+    end
+  end
+
   describe "board owners" do
     test "a board with no access rows at all is owned by the importing org-admin", ctx do
       files =

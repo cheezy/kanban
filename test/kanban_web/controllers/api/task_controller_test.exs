@@ -3110,6 +3110,20 @@ defmodule KanbanWeb.API.TaskControllerTest do
       %{task: task}
     end
 
+    test "on a held board, records the token's user on the revision the edit keeps",
+         %{conn: conn, task: task, board: board, user: user} do
+      Kanban.LegalHoldsFixtures.held_board_fixture(board, user)
+
+      conn = patch(conn, ~p"/api/tasks/#{task.id}", task: %{"title" => "Changed by the agent"})
+      assert json_response(conn, 200)
+
+      assert [%Kanban.LegalHolds.Revision{changed_by_id: changed_by_id, before: before}] =
+               Repo.all(Kanban.LegalHolds.Revision)
+
+      assert changed_by_id == user.id
+      assert before["title"] == "Original Title"
+    end
+
     test "refuses a dependency that names no task on this board and leaves the task unchanged",
          %{conn: conn, task: task} do
       conn = patch(conn, ~p"/api/tasks/#{task.id}", task: %{"dependencies" => ["W900"]})

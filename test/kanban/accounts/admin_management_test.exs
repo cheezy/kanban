@@ -360,9 +360,10 @@ defmodule Kanban.Accounts.AdminManagementTest do
 
       assert {:ok, %User{}} = Accounts.delete_user(user, admin)
 
-      # Emitted inside the deleting transaction, while the user row was there.
+      # The audit row is written inside the deleting transaction; its
+      # telemetry waits for the commit, when the user row is gone.
       user_id = user.id
-      assert_received {:custodian_removed, ^user_id, true, true}
+      assert_received {:custodian_removed, ^user_id, false, false}
       refute Repo.get(User, user.id)
 
       assert [event] = custodian_removals()
@@ -415,6 +416,28 @@ defmodule Kanban.Accounts.AdminManagementTest do
       assert Repo.get(Workspace, workspace.id)
       assert Workspaces.get_member_role(workspace, user) == :owner
       assert Repo.get!(Board, board.id).workspace_id == workspace.id
+    end
+
+    test "emits no legal_hold_custodian_removed telemetry when the personal workspace refuses" do
+      organization = organization_fixture()
+      legal_hold_fixture(organization, user_fixture())
+      user = user_fixture()
+      organization_member_fixture(organization, user)
+      admin = admin_fixture()
+      _board = place_board_in_personal_workspace(user)
+      attach_telemetry([:kanban, :audit, :legal_hold_custodian_removed])
+
+      assert {:error, :personal_workspace_has_boards} = Accounts.delete_user(user, admin)
+
+      refute_received {:telemetry_event, [:kanban, :audit, :legal_hold_custodian_removed], _, _}
+      assert custodian_removals() == []
+
+      # Once the board is gone the deletion commits, and its event is emitted.
+      workspace = Workspaces.get_personal_workspace(user)
+      from(b in Board, where: b.workspace_id == ^workspace.id) |> Repo.delete_all()
+
+      assert {:ok, %User{}} = Accounts.delete_user(user, admin)
+      assert_received {:telemetry_event, [:kanban, :audit, :legal_hold_custodian_removed], _, _}
     end
 
     test "emits no deletion telemetry when the personal workspace refuses" do

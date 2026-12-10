@@ -460,6 +460,72 @@ defmodule Kanban.LegalHolds.RevisionsTest do
     assert Revisions.count_for_hold(empty_hold) == 0
   end
 
+  test "moving a held task into or out of Done (completed_at) writes no revision",
+       %{task: task} do
+    assert revisions_during(fn ->
+             Repo.query!("UPDATE tasks SET completed_at = now() WHERE id = $1", [task.id])
+             Repo.query!("UPDATE tasks SET completed_at = NULL WHERE id = $1", [task.id])
+           end) == []
+  end
+
+  describe "a hold placed after an edit" do
+    setup %{user: user, board: board, task: task, organization: org, hold: hold} do
+      [revision] =
+        revisions_during(fn -> {:ok, _} = Tasks.update_task(task, %{title: "Changed"}) end)
+
+      assert revision.hold_ids == [hold.id]
+      later = legal_hold_fixture(org, user, scope_type: :board, scope_id: board.id)
+      %{revision: revision, later: later}
+    end
+
+    test "keep_for_hold/2 adds the later hold to the board's revisions once, and counts it",
+         %{organization: org, revision: revision, hold: hold, later: later} do
+      assert Revisions.count_for_hold(later) == 0
+      assert Revisions.keep_for_hold(org.id, later) == 1
+      assert Revisions.keep_for_hold(org.id, later) == 0
+
+      assert Repo.get!(Revision, revision.id).hold_ids == [hold.id, later.id]
+      assert Revisions.count_for_hold(later) == 1
+    end
+
+    test "keep_for_hold/2 leaves revisions on boards the hold doesn't cover",
+         %{user: user, organization: org, revision: revision, hold: hold} do
+      elsewhere = legal_hold_fixture(org, user, scope_type: :board, scope_id: -1)
+
+      assert Revisions.keep_for_hold(org.id, elsewhere) == 0
+      assert Repo.get!(Revision, revision.id).hold_ids == [hold.id]
+    end
+
+    test "releasing the first hold leaves the revision kept: the purge and a raw delete leave it",
+         %{user: user, revision: revision, hold: hold} do
+      released_at = :second |> DateTime.utc_now() |> DateTime.add(-40, :day)
+      release_legal_hold_fixture(hold, user, released_at)
+
+      assert Revisions.purge_released(DateTime.utc_now(), 100) == 0
+      refused("DELETE FROM legal_hold_revisions WHERE id = $1", [revision.id])
+      assert Repo.get(Revision, revision.id)
+    end
+
+    test "the revisions guard allows only adding hold ids",
+         %{revision: revision, later: later} do
+      assert {:ok, %{num_rows: 1}} =
+               attempt(
+                 "UPDATE legal_hold_revisions SET hold_ids = hold_ids || $2::bigint WHERE id = $1",
+                 [revision.id, later.id]
+               )
+
+      refused(
+        "UPDATE legal_hold_revisions SET hold_ids = hold_ids || $2::bigint, before = '{}' WHERE id = $1",
+        [revision.id, later.id + 1]
+      )
+
+      refused("UPDATE legal_hold_revisions SET hold_ids = $2 WHERE id = $1", [
+        revision.id,
+        [later.id]
+      ])
+    end
+  end
+
   # Empties the actor setting, as a pooled connection reads it after an
   # earlier transaction set it locally.
   defp clear_actor,

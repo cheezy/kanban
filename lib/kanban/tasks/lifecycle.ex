@@ -109,12 +109,15 @@ defmodule Kanban.Tasks.Lifecycle do
   The cascade branch from `update_task/2` is unreachable here because
   `:assigned_to_id` is not in the allow-list — API callers cannot trigger a
   goal-to-children assignment cascade.
+
+  `opts` takes `:actor`, the token's user, which the legal-hold revision
+  trigger records as `changed_by_id`.
   """
-  def api_update_task(%Task{} = task, attrs) do
+  def api_update_task(%Task{} = task, attrs, opts \\ []) do
     changeset = task |> Task.api_update_changeset(attrs) |> validate_dependencies()
 
     task
-    |> update_without_cascade(changeset)
+    |> update_without_cascade(changeset, Keyword.take(opts, [:actor]))
     |> TaskTelemetry.updated(changeset, :api, nil)
   end
 
@@ -243,7 +246,7 @@ defmodule Kanban.Tasks.Lifecycle do
 
   # Existing single-task update path. Preserves the original side-effect
   # ordering (priority/assignment/dependencies/status histories, then broadcast).
-  defp update_without_cascade(task, changeset, opts \\ []) do
+  defp update_without_cascade(task, changeset, opts) do
     {actor, broadcast_opts} = Keyword.pop(opts, :actor)
 
     # Wrap only the DB write: a 22001 on a bounded column without a per-field

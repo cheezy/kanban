@@ -8,6 +8,7 @@ defmodule Kanban.LegalHolds.Revisions do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.LegalHolds.Coverage
   alias Kanban.LegalHolds.LegalHold
   alias Kanban.LegalHolds.Revision
   alias Kanban.Repo
@@ -68,10 +69,39 @@ defmodule Kanban.LegalHolds.Revisions do
   end
 
   @doc """
+  Adds `hold`'s id to every revision already kept on a board its scope
+  covers, so a hold placed after an edit keeps that edit's earlier version
+  too: its count and its export include it, and releasing an earlier hold
+  can't let the purge remove it. Run it in the transaction that inserts the
+  hold. Returns how many revisions it added the hold to.
+
+  ## Examples
+
+      iex> keep_for_hold(organization_id, hold)
+      2
+
+  """
+  @spec keep_for_hold(pos_integer(), LegalHold.t()) :: non_neg_integer()
+  def keep_for_hold(organization_id, %LegalHold{id: hold_id} = hold) do
+    board_ids = Coverage.covered_board_ids(organization_id, hold)
+
+    {count, _rows} =
+      from(r in Revision,
+        where: r.board_id in ^board_ids,
+        where: not fragment("? @> ?::bigint[]", r.hold_ids, ^[hold_id]),
+        update: [set: [hold_ids: fragment("array_append(?, ?::bigint)", r.hold_ids, ^hold_id)]]
+      )
+      |> Repo.update_all([])
+
+    count
+  end
+
+  @doc """
   Deletes the revisions whose holds are all released, the latest of those
   releases more than 30 days before `now`, `batch_size` at a time, and
-  returns how many it deleted. A revision kept for any active hold, or for a
-  hold released within the last 30 days, stays. Holds are never deleted, so
+  returns how many it deleted. A revision kept for any active hold, for a
+  hold released within the last 30 days, or on a board an active hold covers
+  now, stays. Holds are never deleted, so
   that is the same as: its `hold_ids` overlap the holds released before the
   cutoff and none of the others, which the GIN index on `hold_ids` serves.
   """
@@ -99,6 +129,7 @@ defmodule Kanban.LegalHolds.Revisions do
       from(r in Revision,
         where: fragment("? && ?::bigint[]", r.hold_ids, ^old),
         where: not fragment("? && ?::bigint[]", r.hold_ids, ^kept),
+        where: not fragment("public.board_legal_hold_active(?)", r.board_id),
         order_by: r.id,
         limit: ^batch_size,
         select: r.id

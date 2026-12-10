@@ -2,7 +2,8 @@ defmodule Kanban.Archives.LegalHoldRetentionTest do
   @moduledoc """
   Archived-task retention beside legal holds: a task on a board under an
   Organization, workspace or board hold is never selected, the existing goal
-  and dependency rules still hold, `count_held_before/2` and
+  and dependency rules still hold, a goal or original a held task names is
+  kept, `count_held_before/2` and
   `ArchivedTaskCutoffs.held_count/1` count what the holds keep, and a
   refusal mid-run stops the purge with what it removed so far.
 
@@ -102,6 +103,34 @@ defmodule Kanban.Archives.LegalHoldRetentionTest do
       assert exists?(goal)
       assert exists?(depended_on)
       refute exists?(plain)
+    end
+
+    test "keeps an unheld board's archived task that a held task names as its parent or duplicate original",
+         ctx do
+      other = ctx.user |> board_fixture() |> move_board_to_organization(ctx.organization)
+      other_column = column_fixture(other)
+      original = archived(other_column, 60)
+      goal = archived(other_column, 60, %{type: :goal})
+      unreferenced = archived(other_column, 60)
+      # Archived and old itself, so the goal rule alone wouldn't keep its goal.
+      held_task = archived(ctx.column, 60)
+
+      from(t in Task, where: t.id == ^held_task.id)
+      |> Repo.update_all(set: [duplicate_of_id: original.id, parent_id: goal.id])
+
+      hold(ctx, :board)
+
+      assert Archives.purge_archived_before(cutoff(), 10, [other.id]) == {1, 1}
+      assert exists?(original)
+      assert exists?(goal)
+      refute exists?(unreferenced)
+
+      # Released, the hold keeps nothing.
+      [hold] = Repo.all(Kanban.LegalHolds.LegalHold)
+      release_legal_hold_fixture(hold, ctx.user)
+      assert Archives.purge_archived_before(cutoff(), 10, [other.id]) == {2, 1}
+      refute exists?(original)
+      refute exists?(goal)
     end
 
     test "a refusal mid-run stops the purge and returns what earlier batches removed", ctx do

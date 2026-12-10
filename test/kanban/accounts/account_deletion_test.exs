@@ -763,7 +763,7 @@ defmodule Kanban.Accounts.AccountDeletionTest do
       assert {:ok, %{user: %User{}}} = delete(author)
 
       author_id = author.id
-      assert_received {:custodian_removed, ^author_id, true, true}
+      assert_received {:custodian_removed, ^author_id, false, false}
       refute Repo.get(User, author.id)
 
       assert %Task{created_by_id: nil} = Repo.get(Task, task.id)
@@ -783,7 +783,7 @@ defmodule Kanban.Accounts.AccountDeletionTest do
              }
     end
 
-    test "delete_disabled_managed_account/1 writes legal_hold_custodian_removed inside its transaction" do
+    test "delete_disabled_managed_account/1 writes legal_hold_custodian_removed and emits it once committed" do
       organization = held_organization()
 
       # SCIM deprovisioning already ended the membership: only the managing
@@ -799,8 +799,9 @@ defmodule Kanban.Accounts.AccountDeletionTest do
 
       assert {:ok, %User{}} = AccountDeletion.delete_disabled_managed_account(user)
 
+      # Its telemetry waits for the commit.
       user_id = user.id
-      assert_received {:custodian_removed, ^user_id, true, true}
+      assert_received {:custodian_removed, ^user_id, false, false}
       refute Repo.get(User, user.id)
 
       assert [event] = custodian_removals()
@@ -820,12 +821,14 @@ defmodule Kanban.Accounts.AccountDeletionTest do
       organization_member_fixture(organization, user)
       refuse_program_delete(program_fixture(user))
       observe_custodian_removals()
+      attach_telemetry([:kanban, :audit, :legal_hold_custodian_removed])
 
       assert_raise Postgrex.Error, ~r/program delete refused by test/, fn -> delete(user) end
 
-      # It was written inside the deleting transaction, and went with it.
-      user_id = user.id
-      assert_received {:custodian_removed, ^user_id, true, true}
+      # It was written inside the deleting transaction and went with it; its
+      # telemetry waited for a commit that never came.
+      refute_received {:telemetry_event, [:kanban, :audit, :legal_hold_custodian_removed], _, _}
+      refute_received {:custodian_removed, _id, _in_transaction, _present}
       assert custodian_removals() == []
       assert Repo.get(User, user.id)
 

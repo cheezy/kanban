@@ -58,6 +58,34 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggersTest do
     end
   end
 
+  describe "reinstall_statements/0" do
+    test "replaces every function in place, drops each trigger before creating it, and enables each one always" do
+      statements = RevisionTriggers.reinstall_statements()
+      functions = Enum.filter(statements, &String.starts_with?(&1, "CREATE OR REPLACE FUNCTION"))
+
+      assert length(functions) == length(RevisionTriggers.functions())
+      refute Enum.any?(statements, &String.starts_with?(&1, "CREATE FUNCTION"))
+
+      for %{body: body} <- RevisionTriggers.functions() do
+        assert Enum.any?(functions, &String.contains?(&1, "$klh$" <> body <> "$klh$"))
+      end
+
+      for trigger <- RevisionTriggers.triggers() do
+        drop = "DROP TRIGGER IF EXISTS #{trigger.name} ON public.#{trigger.table}"
+        enable = "ALTER TABLE public.#{trigger.table} ENABLE ALWAYS TRIGGER #{trigger.name}"
+
+        create =
+          Enum.find_index(
+            statements,
+            &String.starts_with?(&1, "CREATE TRIGGER #{trigger.name} ")
+          )
+
+        assert Enum.find_index(statements, &(&1 == drop)) < create
+        assert create < Enum.find_index(statements, &(&1 == enable))
+      end
+    end
+  end
+
   describe "up_statements/0 and down_statements/0" do
     test "up creates every trigger with its timing and enables each one always" do
       statements = RevisionTriggers.up_statements()

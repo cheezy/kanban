@@ -83,6 +83,7 @@ defmodule Kanban.Accounts.AccountDeletion do
   alias Kanban.Repo
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks.ClaimRelease
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Webhooks
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Invitation
@@ -237,13 +238,17 @@ defmodule Kanban.Accounts.AccountDeletion do
       else: {:error, :invalid_password}
   end
 
+  # The audit events' telemetry and log lines (legal_hold_custodian_removed
+  # among them) wait for the commit, so a refused delete emits none.
   defp delete_locked(user, expected) do
-    Repo.transact(fn ->
-      with :ok <- lock_organization(user),
-           {:ok, user} <- lock_user(user, expected),
-           :ok <- ensure_no_blockers(user) do
-        delete_rows(user)
-      end
+    AfterCommit.after_commit(fn ->
+      Repo.transact(fn ->
+        with :ok <- lock_organization(user),
+             {:ok, user} <- lock_user(user, expected),
+             :ok <- ensure_no_blockers(user) do
+          delete_rows(user)
+        end
+      end)
     end)
   end
 

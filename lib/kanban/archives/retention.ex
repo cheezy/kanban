@@ -17,7 +17,9 @@ defmodule Kanban.Archives.Retention do
       `Kanban.Tasks.delete_task/2`;
     * a task on a board under an active legal hold (an Organization,
       workspace or board hold), through `Kanban.LegalHolds.Coverage`
-      (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md` §5.2).
+      (`docs/plans/RETENTION-AND-LEGAL-HOLD-DESIGN.md` §5.2);
+    * a goal or duplicate original that a task on a held board names in its
+      `parent_id` or `duplicate_of_id`, which removing it would clear.
 
   A hold placed while the purge runs makes the database refuse the next batch
   with `KLH01` (§7.2). The purge then stops and returns
@@ -180,6 +182,7 @@ defmodule Kanban.Archives.Retention do
     |> on_boards(board_ids)
     |> with_board_and_workspace()
     |> where(not exists(Coverage.covering_hold_subquery()))
+    |> where(not exists(held_referrers()))
     |> order_by([t], t.id)
     |> limit(^batch_size)
     |> select([t], t.id)
@@ -220,6 +223,18 @@ defmodule Kanban.Archives.Retention do
     from(c in Task,
       where: c.parent_id == parent_as(:task).id,
       where: is_nil(c.archived_at) or c.archived_at >= ^cutoff,
+      select: 1
+    )
+  end
+
+  # A task on a held board whose parent or duplicate original is this task:
+  # deleting it would clear that link on a held row.
+  defp held_referrers do
+    from(r in Task,
+      join: rc in Column,
+      on: rc.id == r.column_id,
+      where: r.parent_id == parent_as(:task).id or r.duplicate_of_id == parent_as(:task).id,
+      where: fragment("public.board_legal_hold_active(?)", rc.board_id),
       select: 1
     )
   end

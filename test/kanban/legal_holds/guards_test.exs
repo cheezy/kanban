@@ -120,6 +120,34 @@ defmodule Kanban.LegalHolds.GuardsTest do
     end
   end
 
+  describe "reinstall_statements/0" do
+    test "replaces every function in place, drops each trigger before creating it, and enables each one always" do
+      statements = Guards.reinstall_statements()
+      functions = Enum.filter(statements, &String.starts_with?(&1, "CREATE OR REPLACE FUNCTION"))
+
+      assert length(functions) == length(Guards.functions())
+      refute Enum.any?(statements, &String.starts_with?(&1, "CREATE FUNCTION"))
+
+      for %{body: body} <- Guards.functions() do
+        assert Enum.any?(functions, &String.contains?(&1, "$klh$" <> body <> "$klh$"))
+      end
+
+      for trigger <- Guards.triggers() do
+        drop = "DROP TRIGGER IF EXISTS #{trigger.name} ON public.#{trigger.table}"
+        enable = "ALTER TABLE public.#{trigger.table} ENABLE ALWAYS TRIGGER #{trigger.name}"
+
+        create =
+          Enum.find_index(
+            statements,
+            &String.starts_with?(&1, "CREATE TRIGGER #{trigger.name} ")
+          )
+
+        assert Enum.find_index(statements, &(&1 == drop)) < create
+        assert create < Enum.find_index(statements, &(&1 == enable))
+      end
+    end
+  end
+
   describe "up_statements/0 and down_statements/0" do
     test "create every function pinned, every trigger, then enable each one always" do
       statements = Guards.up_statements()
@@ -152,7 +180,8 @@ defmodule Kanban.LegalHolds.GuardsTest do
     test "guard every table the design names, but never a task_labels delete" do
       names = Enum.map(Guards.triggers(), & &1.name)
 
-      for table <- ~w(boards columns tasks task_comments task_attachments task_history labels) do
+      for table <-
+            ~w(workspaces boards columns tasks task_comments task_attachments task_history labels) do
         assert "#{table}_legal_hold_delete" in names
       end
 

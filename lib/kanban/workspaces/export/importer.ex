@@ -306,7 +306,11 @@ defmodule Kanban.Workspaces.Export.Importer do
     board =
       %Board{workspace_id: workspace_id}
       |> Board.owner_changeset(attrs)
-      |> Ecto.Changeset.change(ai_optimized_board: row["ai_optimized_board"] == true)
+      |> Ecto.Changeset.change(
+        ai_optimized_board: row["ai_optimized_board"] == true,
+        # Joining the Organization starts the 7-day grace before the purge.
+        organization_joined_at: DateTime.utc_now(:second)
+      )
       |> cast_timestamps(row)
       |> insert!(:boards, row)
 

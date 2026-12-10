@@ -218,6 +218,53 @@ defmodule Kanban.LegalHolds.DatabaseGuardsTest do
       refute code == "KLH01"
     end
 
+    test "under session_replication_role = replica, refuses deleting or re-keying a held board's workspace, column or task",
+         %{user: user, organization: org, tree: tree} do
+      hold_board(org, user, tree.board)
+      workspace_id = Repo.get!(Board, tree.board.id).workspace_id
+
+      for {sql, params} <- [
+            {"DELETE FROM workspaces WHERE id = $1", [workspace_id]},
+            {"UPDATE workspaces SET id = $2 WHERE id = $1",
+             [workspace_id, workspace_id + 1_000_000]},
+            {"UPDATE columns SET id = $2 WHERE id = $1",
+             [tree.column.id, tree.column.id + 1_000_000]},
+            {"UPDATE tasks SET id = $2 WHERE id = $1", [tree.task.id, tree.task.id + 1_000_000]}
+          ] do
+        assert {:error, %Postgrex.Error{postgres: %{pg_code: "KLH01"}}} =
+                 Repo.transact(fn ->
+                   Repo.query!("SET LOCAL session_replication_role = replica")
+                   Repo.query(sql, params)
+                 end),
+               "expected #{sql} to be refused under replica"
+      end
+
+      assert Repo.query!("SELECT board_legal_hold_active($1)", [tree.board.id]).rows == [[true]]
+      refused("DELETE FROM boards WHERE id = $1", [tree.board.id])
+    end
+
+    test "refuses deleting a workspace that holds a held board with KLH01, and allows an empty one",
+         %{user: user, organization: org, tree: tree} do
+      legal_hold_fixture(org, user, scope_type: :organization, scope_id: org.id)
+      workspace_id = Repo.get!(Board, tree.board.id).workspace_id
+      empty = org_workspace_fixture(org, name: "Empty")
+
+      refused("DELETE FROM workspaces WHERE id = $1", [workspace_id])
+      assert {:ok, %{num_rows: 1}} = attempt("DELETE FROM workspaces WHERE id = $1", [empty.id])
+    end
+
+    test "allows re-keying an empty column on a held board",
+         %{user: user, organization: org, tree: tree} do
+      hold_board(org, user, tree.board)
+      empty = column_fixture(tree.board)
+
+      assert {:ok, %{num_rows: 1}} =
+               attempt("UPDATE columns SET id = $2 WHERE id = $1", [
+                 empty.id,
+                 empty.id + 1_000_000
+               ])
+    end
+
     test "refuses moving a task to another board's column and allows moving it within its board",
          %{user: user, organization: org, tree: tree} do
       hold_board(org, user, tree.board)
@@ -426,6 +473,17 @@ defmodule Kanban.LegalHolds.DatabaseGuardsTest do
              end)
 
     assert row_exists?("tasks", second.id)
+  end
+
+  test "running the reinstall statements again leaves the guards intact and still refusing" do
+    alias Kanban.LegalHolds.Guards.RevisionTriggers
+
+    Enum.each(
+      Guards.reinstall_statements() ++ RevisionTriggers.reinstall_statements(),
+      &Repo.query!/1
+    )
+
+    assert Guards.status(&Repo.query!/1) == :intact
   end
 
   test "Guards.status/1 qualifies every catalog object, so look-alikes on the search path are ignored" do

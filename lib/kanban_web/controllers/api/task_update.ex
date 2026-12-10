@@ -152,7 +152,7 @@ defmodule KanbanWeb.API.TaskUpdate do
   end
 
   defp update_task_and_labels(conn, scope, task, params, label_plan) do
-    case Tasks.api_update_task(task, params) do
+    case Tasks.api_update_task(task, params, actor: scope.user) do
       {:ok, updated_task} ->
         TaskLabels.apply_plan(scope, updated_task, label_plan)
         updated_task = Tasks.get_task_for_view!(updated_task.id)

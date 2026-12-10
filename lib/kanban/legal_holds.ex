@@ -56,6 +56,7 @@ defmodule Kanban.LegalHolds do
   alias Kanban.LegalHolds.Listing
   alias Kanban.LegalHolds.ReleaseEstimate
   alias Kanban.LegalHolds.ReleaseRequest
+  alias Kanban.LegalHolds.Revisions
   alias Kanban.LegalHolds.Scopes
   alias Kanban.Notifications
   alias Kanban.Repo
@@ -105,6 +106,7 @@ defmodule Kanban.LegalHolds do
          :ok <- check_scope(organization_id, changeset),
          :ok <- check_limit(organization_id),
          {:ok, hold} <- Repo.insert(changeset) do
+      Revisions.keep_for_hold(organization_id, hold)
       announce_placed(actor, hold)
     end
   end

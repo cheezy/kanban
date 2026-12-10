@@ -102,6 +102,20 @@ defmodule Kanban.LegalHoldsTest do
   defp request_count, do: Repo.aggregate(ReleaseRequest, :count)
 
   describe "place_hold/2" do
+    test "keeps the revisions already written on the boards it covers for the new hold",
+         ctx do
+      first = place!(ctx, org_attrs(ctx))
+      [task | _] = from(t in Task, where: is_nil(t.archived_at), limit: 1) |> Kanban.Repo.all()
+      {:ok, _} = Kanban.Tasks.update_task(task, %{title: "Edited under the first hold"})
+
+      second = place!(ctx, attrs(:board, ctx.board.id))
+
+      assert Kanban.LegalHolds.Revisions.count_for_hold(first) >= 1
+
+      assert Kanban.LegalHolds.Revisions.count_for_hold(second) ==
+               Kanban.LegalHolds.Revisions.count_for_hold(first)
+    end
+
     test "places an Organization, workspace or board hold and records legal_hold_placed with its six keys",
          ctx do
       for {type, id} <- [

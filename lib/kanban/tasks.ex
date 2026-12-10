@@ -115,7 +115,7 @@ defmodule Kanban.Tasks do
 
   defdelegate update_task(task, attrs), to: Lifecycle
   defdelegate update_task(task, attrs, opts), to: Lifecycle
-  defdelegate api_update_task(task, attrs), to: Lifecycle
+  defdelegate api_update_task(task, attrs, opts \\ []), to: Lifecycle
   defdelegate update_changed_files(task, changed_files), to: Lifecycle
   defdelegate purge_reviewed_diffs(opts \\ []), to: ChangedFilesPurge, as: :purge
   defdelegate count_cascade_affected_children(task, new_assigned_to_id), to: Lifecycle

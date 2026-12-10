@@ -61,7 +61,20 @@ defmodule Kanban.LegalHolds.Guards do
   DECLARE
     v_board_id bigint;
   BEGIN
-    IF TG_TABLE_NAME = 'boards' THEN
+    IF TG_TABLE_NAME = 'workspaces' THEN
+      -- Under session_replication_role = replica the boards foreign key no
+      -- longer stops this delete, and a board left without its workspace is
+      -- one board_legal_hold_active can no longer find.
+      -- A workspace with no held board holds nothing to keep.
+      IF EXISTS (SELECT 1 FROM public.boards b
+                  WHERE b.workspace_id = OLD.id
+                    AND public.board_legal_hold_active(b.id)) THEN
+        RAISE EXCEPTION USING
+          ERRCODE = 'KLH01',
+          MESSAGE = 'legal hold: a row in workspaces is held for a legal matter and can''t be deleted';
+      END IF;
+      RETURN OLD;
+    ELSIF TG_TABLE_NAME = 'boards' THEN
       v_board_id := OLD.id;
     ELSIF TG_TABLE_NAME = 'columns' THEN
       IF NOT EXISTS (SELECT 1 FROM public.tasks t WHERE t.column_id = OLD.id) THEN
@@ -102,7 +115,8 @@ defmodule Kanban.LegalHolds.Guards do
     v_new_board_id bigint;
   BEGIN
     IF TG_TABLE_NAME = 'workspaces' THEN
-      IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+      IF NEW.organization_id IS DISTINCT FROM OLD.organization_id
+         OR NEW.id IS DISTINCT FROM OLD.id THEN
         v_held := EXISTS (
           SELECT 1 FROM public.legal_holds h
            WHERE h.released_at IS NULL
@@ -117,7 +131,9 @@ defmodule Kanban.LegalHolds.Guards do
         v_held := public.board_legal_hold_active(OLD.id);
       END IF;
     ELSIF TG_TABLE_NAME = 'columns' THEN
-      IF NEW.board_id IS DISTINCT FROM OLD.board_id THEN
+      IF NEW.board_id IS DISTINCT FROM OLD.board_id
+         OR (NEW.id IS DISTINCT FROM OLD.id
+             AND EXISTS (SELECT 1 FROM public.tasks t WHERE t.column_id = OLD.id)) THEN
         v_held := public.board_legal_hold_active(OLD.board_id);
       END IF;
     ELSIF TG_TABLE_NAME = 'labels' THEN
@@ -126,7 +142,12 @@ defmodule Kanban.LegalHolds.Guards do
         v_held := public.board_legal_hold_active(OLD.board_id);
       END IF;
     ELSIF TG_TABLE_NAME = 'tasks' THEN
-      IF NEW.column_id IS DISTINCT FROM OLD.column_id THEN
+      IF NEW.id IS DISTINCT FROM OLD.id THEN
+        SELECT c.board_id INTO v_old_board_id FROM public.columns c WHERE c.id = OLD.column_id;
+        IF v_old_board_id IS NOT NULL THEN
+          v_held := public.board_legal_hold_active(v_old_board_id);
+        END IF;
+      ELSIF NEW.column_id IS DISTINCT FROM OLD.column_id THEN
         SELECT c.board_id INTO v_old_board_id FROM public.columns c WHERE c.id = OLD.column_id;
         SELECT c.board_id INTO v_new_board_id FROM public.columns c WHERE c.id = NEW.column_id;
         IF v_old_board_id IS DISTINCT FROM v_new_board_id AND v_old_board_id IS NOT NULL THEN
@@ -201,15 +222,20 @@ defmodule Kanban.LegalHolds.Guards do
     }
   ]
 
-  @delete_tables ~w(boards columns tasks task_comments task_attachments task_history labels)
+  # The child guards find a row's board through its live parent rows, so a
+  # parent deleted or re-keyed while the foreign keys are off
+  # (session_replication_role = replica) would hide the hold from them.
+  # Workspaces get a delete guard, and workspaces, columns and tasks refuse an
+  # id rewrite, for that reason.
+  @delete_tables ~w(workspaces boards columns tasks task_comments task_attachments task_history labels)
   @move_columns [
-    {"workspaces", "organization_id"},
+    {"workspaces", "id, organization_id"},
     # A board-scoped hold names the board by id, so rewriting the id would
     # carry an otherwise empty held board out of its hold.
     {"boards", "id, workspace_id"},
-    {"columns", "board_id"},
+    {"columns", "id, board_id"},
     {"labels", "board_id"},
-    {"tasks", "column_id"},
+    {"tasks", "id, column_id"},
     {"task_comments", "task_id"},
     {"task_attachments", "task_id"},
     {"task_history", "task_id"},
@@ -295,6 +321,23 @@ defmodule Kanban.LegalHolds.Guards do
   @spec up_statements() :: [String.t()]
   def up_statements do
     Enum.map(@functions, &create_function/1) ++
+      Enum.map(@triggers, &create_trigger/1) ++
+      Enum.map(@triggers, &"ALTER TABLE public.#{&1.table} ENABLE ALWAYS TRIGGER #{&1.name}")
+  end
+
+  @doc """
+  The statements a later migration runs to bring an installed database to the
+  current text: every function replaced in place, then every trigger dropped
+  and created again, then `ENABLE ALWAYS` for each. Running them on a
+  database that already has the current text changes nothing.
+  """
+  @spec reinstall_statements() :: [String.t()]
+  def reinstall_statements do
+    Enum.map(
+      @functions,
+      &String.replace_prefix(create_function(&1), "CREATE ", "CREATE OR REPLACE ")
+    ) ++
+      Enum.map(@triggers, &"DROP TRIGGER IF EXISTS #{&1.name} ON public.#{&1.table}") ++
       Enum.map(@triggers, &create_trigger/1) ++
       Enum.map(@triggers, &"ALTER TABLE public.#{&1.table} ENABLE ALWAYS TRIGGER #{&1.name}")
   end

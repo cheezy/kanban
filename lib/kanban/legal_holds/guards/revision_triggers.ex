@@ -15,7 +15,9 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
   earlier transaction set it reads back `NULL` instead of aborting the edit.
 
   Kept columns: on `tasks`, every column except `position`, `column_id`, `status`, `updated_at`,
-  `claimed_at`, `claim_expires_at` and `assigned_to_id` (an exclude list, so a column added later is kept), with `assigned_to_id`
+  `claimed_at`, `claim_expires_at`, `assigned_to_id` and `completed_at`, which a
+  move into or out of a Done column sets and the task history records (an
+  exclude list, so a column added later is kept), with `assigned_to_id`
   kept only when it is cleared; on `task_comments`, `content` and
   `author_user_id`; on `task_history` and `task_attachments`, only
   `from_user_id`, `to_user_id` or `uploaded_by_id` being cleared; on `labels`,
@@ -23,9 +25,11 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
   and name when the link is removed. A row whose board can't be found (a
   cascade whose parents are gone) writes nothing.
 
-  Guard: `legal_hold_revisions_guard()` refuses every update of a revision,
-  deleting one while any hold in its `hold_ids` is active, and truncating the
-  table while any hold is active anywhere.
+  Guard: `legal_hold_revisions_guard()` refuses every update of a revision
+  except one that only adds hold ids (`Kanban.LegalHolds.Revisions.keep_for_hold/2`
+  adds a hold placed later on the revision's board), deleting one while any
+  hold in its `hold_ids` is active or while an active hold covers its board,
+  and truncating the table while any hold is active anywhere.
 
   This module is the one place their text lives. The migration
   `20261209120000_create_legal_hold_revisions` runs `up_statements/0` and
@@ -73,7 +77,8 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
     v_new jsonb;
     v_before jsonb := '{}';
     v_excluded text[] := ARRAY['position', 'column_id', 'status', 'updated_at',
-                               'claimed_at', 'claim_expires_at', 'assigned_to_id'];
+                               'claimed_at', 'claim_expires_at', 'assigned_to_id',
+                               'completed_at'];
   BEGIN
     IF TG_TABLE_NAME = 'tasks' THEN
       v_entity := 'task';
@@ -165,12 +170,20 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
 
   BEGIN
     IF TG_OP = 'UPDATE' THEN
+      -- A hold placed later on the revision's board adds its id; nothing
+      -- else about a revision can change, and no id can be taken away.
+      IF (pg_catalog.to_jsonb(NEW) - 'hold_ids') = (pg_catalog.to_jsonb(OLD) - 'hold_ids')
+         AND NEW.hold_ids @> OLD.hold_ids THEN
+        RETURN NEW;
+      END IF;
+
       RAISE EXCEPTION USING
         ERRCODE = 'KLH01',
         MESSAGE = 'legal hold: a row in legal_hold_revisions can''t be changed';
     ELSIF TG_OP = 'DELETE' THEN
       IF EXISTS (SELECT 1 FROM public.legal_holds h
-                  WHERE h.id = ANY (OLD.hold_ids) AND h.released_at IS NULL) THEN
+                  WHERE h.id = ANY (OLD.hold_ids) AND h.released_at IS NULL)
+         OR public.board_legal_hold_active(OLD.board_id) THEN
         RAISE EXCEPTION USING
           ERRCODE = 'KLH01',
           MESSAGE = 'legal hold: a row in legal_hold_revisions is kept for an active ' ||
@@ -270,6 +283,23 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
   @spec up_statements() :: [String.t()]
   def up_statements do
     Enum.map(@functions, &create_function/1) ++
+      Enum.map(@triggers, &create_trigger/1) ++
+      Enum.map(@triggers, &"ALTER TABLE public.#{&1.table} ENABLE ALWAYS TRIGGER #{&1.name}")
+  end
+
+  @doc """
+  The statements a later migration runs to bring an installed database to the
+  current text: every function replaced in place, then every trigger dropped
+  and created again, then `ENABLE ALWAYS` for each. Running them on a
+  database that already has the current text changes nothing.
+  """
+  @spec reinstall_statements() :: [String.t()]
+  def reinstall_statements do
+    Enum.map(
+      @functions,
+      &String.replace_prefix(create_function(&1), "CREATE ", "CREATE OR REPLACE ")
+    ) ++
+      Enum.map(@triggers, &"DROP TRIGGER IF EXISTS #{&1.name} ON public.#{&1.table}") ++
       Enum.map(@triggers, &create_trigger/1) ++
       Enum.map(@triggers, &"ALTER TABLE public.#{&1.table} ENABLE ALWAYS TRIGGER #{&1.name}")
   end
