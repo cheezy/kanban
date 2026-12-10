@@ -97,7 +97,12 @@
           "border-radius: 8px; overflow: hidden;"
         ]}
       >
-        <ProgramTargetRow.program_target_row :for={entry <- @targets} entry={entry} />
+        <ProgramTargetRow.program_target_row
+          :for={entry <- @targets}
+          entry={entry}
+          waiting_on={Map.get(@waiting_on, entry.target.id)}
+          dependencies?={@dependencies?}
+        />
       </div>
     </section>
   </div>

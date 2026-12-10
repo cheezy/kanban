@@ -324,4 +324,20 @@ defmodule KanbanWeb.TargetsStripTest do
       refute html =~ "1. Jan. 2027"
     end
   end
+
+  describe "targets_strip/1 — dependent target (W3164)" do
+    test "shows the shifted estimate and no waits-on line" do
+      html =
+        render_targets([
+          entry(%{
+            estimated_completion_date: ~D[2027-03-03],
+            waiting_on: %{target_id: 9, estimate: ~D[2027-02-01]}
+          })
+        ])
+
+      assert html =~ "Est. Mar 3, 2027"
+      refute html =~ "data-target-waiting-on"
+      refute html =~ "Waits on"
+    end
+  end
 end

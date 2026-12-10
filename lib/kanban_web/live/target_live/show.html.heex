@@ -87,7 +87,12 @@
       </div>
     </header>
 
-    <TargetProgressHeader.target_progress_header summary={@summary} flow={@aggregate_flow} />
+    <TargetProgressHeader.target_progress_header
+      summary={@summary}
+      flow={@aggregate_flow}
+      waiting_on={@waiting_on}
+      dependencies?={@dependencies?}
+    />
 
     <section :if={@dependencies?} data-target-dependencies style="padding: 18px 28px 0;">
       <TargetDependencyRow.dependency_warning

@@ -2005,6 +2005,68 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       refute html =~ "data-target-risk-explainer"
     end
+
+    # W3164: a dependent whose stored estimate is past its target date, waiting
+    # on a predecessor with open work and a stored estimate of its own.
+    defp predecessor_late(user, predecessor_owner \\ nil) do
+      dependent =
+        open_target(user, %{name: "Launch", target_date: soon_target_date()}, 90)
+
+      predecessor = open_target(predecessor_owner || user, %{name: "Platform"}, 60)
+      target_dependency_fixture(dependent, predecessor)
+      dependent
+    end
+
+    # A target of `owner` with an open goal on `owner`'s own board and a stored
+    # estimate `days` from today.
+    defp open_target(owner, attrs, days) do
+      column = owner |> board_fixture() |> column_fixture(%{name: "Doing"})
+      target = delivery_target_fixture(owner, attrs)
+      goal = task_fixture(column, %{type: :goal})
+      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
+      task_fixture(column, %{parent_id: goal.id})
+      Kanban.ForecastsFixtures.target_forecast_fixture(target, Date.add(Date.utc_today(), days))
+      target
+    end
+
+    test "lists the predecessor-late reason behind the flag",
+         %{conn: conn, user: user} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      dependent = predecessor_late(user)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      assert has_element?(
+               view,
+               "[data-target-risk-predecessor='#{dependent.id}']",
+               "It waits on Platform"
+             )
+    end
+
+    test "never names a predecessor the viewer cannot see", %{conn: conn, user: user} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      dependent = predecessor_late(user, user_fixture())
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      assert has_element?(
+               view,
+               "[data-target-risk-predecessor='#{dependent.id}']",
+               "It waits on another target"
+             )
+
+      refute html =~ "Platform"
+    end
+
+    test "gives no predecessor-late reason with the flag off", %{conn: conn, user: user} do
+      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
+      dependent = predecessor_late(user)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "[data-target-risk-slip='#{dependent.id}']")
+      refute has_element?(view, "[data-target-risk-predecessor]")
+    end
   end
 
   describe "target-annotated, risk-first roster" do

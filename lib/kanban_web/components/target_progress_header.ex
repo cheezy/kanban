@@ -23,6 +23,7 @@ defmodule KanbanWeb.TargetProgressHeader do
   alias Kanban.Targets.Status
 
   alias KanbanWeb.SegmentedProgressBar
+  alias KanbanWeb.WaitingOnText
 
   @doc """
   Renders the target progress header.
@@ -36,9 +37,17 @@ defmodule KanbanWeb.TargetProgressHeader do
     * `flow` — the aggregate child-status count map driving the segmented bar
       and the per-status KV strip: `%{done, review, doing, ready, backlog,
       total}`. Required.
+    * `waiting_on` — the resolved `t:Kanban.Targets.AppDependencies.waiting_on/0`
+      of the predecessor that moved this target's estimate, or `nil`. The
+      LiveView resolves it; the name is already `nil` when the viewer cannot
+      see the predecessor (W3164).
+    * `dependencies?` — whether `:target_dependencies` is on for the viewer.
+      The waits-on line renders only when it is.
   """
   attr :summary, :map, required: true
   attr :flow, :map, required: true
+  attr :waiting_on, :map, default: nil
+  attr :dependencies?, :boolean, default: false
 
   def target_progress_header(assigns) do
     assigns = derive_assigns(assigns)
@@ -82,6 +91,14 @@ defmodule KanbanWeb.TargetProgressHeader do
         <span :if={@estimate_slipped?} style={slip_chip_style()} data-estimate-slip-chip>
           {gettext("Slipped")}
           <span class="sr-only">{gettext("Estimated completion — after the target date")}</span>
+        </span>
+        <span
+          :if={@waiting_line}
+          class="ident"
+          style="font-size: 11.5px; color: var(--ink-2);"
+          data-target-waiting-on
+        >
+          {@waiting_line}
         </span>
       </div>
 
@@ -160,6 +177,7 @@ defmodule KanbanWeb.TargetProgressHeader do
     |> assign_status(summary.status)
     |> assign_progress(summary)
     |> assign_estimate(summary)
+    |> assign(:waiting_line, WaitingOnText.line(assigns.waiting_on, assigns.dependencies?))
     |> assign(:kv_rows, kv_rows(assigns.flow))
   end
 

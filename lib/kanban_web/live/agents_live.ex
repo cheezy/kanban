@@ -352,6 +352,8 @@ defmodule KanbanWeb.AgentsLive do
             reassignable_goal_ids={@reassignable_goal_ids}
             on_reassign="open_reassign"
             on_reprioritize="open_reprioritize"
+            waiting_on={@waiting_on}
+            dependencies?={@dependencies?}
           />
         </div>
 

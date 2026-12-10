@@ -111,6 +111,58 @@ defmodule Kanban.Targets.AppDependencies do
     end
   end
 
+  @doc """
+  The `t:waiting_on/0` of each summary in `summaries` whose estimate a
+  predecessor pushes, keyed by the summary's target id, for the web surfaces
+  that explain a moved date (W3164): the target header, the program rows and
+  the /agents risk explainer.
+
+  A summary is any map with a `:target` and the `:waiting_on` that
+  `Kanban.Targets.Progress` puts on it. One is left out when its
+  `:waiting_on` is `nil` or carries no estimate, because then the
+  predecessor did not move its date (`Kanban.Targets.PredecessorEstimates`).
+  The predecessor is named only when the person can view it; otherwise its
+  id and name are `nil`, so a hidden name never leaves this module. One
+  visibility query and one name query for the whole list, none when nothing
+  waits.
+  """
+  @spec resolve_waiting_on(Scope.t() | nil, [map()]) :: %{integer() => waiting_on()}
+  def resolve_waiting_on(scope, summaries) do
+    waiting = Enum.flat_map(summaries, &moved_by/1)
+
+    names =
+      visible_names(scope, waiting |> Enum.map(fn {_id, w} -> w.target_id end) |> Enum.uniq())
+
+    Map.new(waiting, fn {id, w} -> {id, named(w, Map.get(names, w.target_id))} end)
+  end
+
+  # A summary whose date a predecessor moved, as `{dependent_id, waiting_on}`.
+  defp moved_by(%{target: %{id: id}, waiting_on: %{estimate: %Date{}} = waiting}),
+    do: [{id, waiting}]
+
+  defp moved_by(_summary), do: []
+
+  defp named(waiting, nil), do: %{target_id: nil, name: nil, estimate: waiting.estimate}
+
+  defp named(waiting, name),
+    do: %{target_id: waiting.target_id, name: name, estimate: waiting.estimate}
+
+  defp visible_names(_scope, []), do: %{}
+
+  defp visible_names(scope, ids) do
+    case scope |> Targets.viewable_target_ids(ids) |> MapSet.to_list() do
+      [] ->
+        %{}
+
+      visible ->
+        DeliveryTarget
+        |> where([t], t.id in ^visible)
+        |> select([t], {t.id, t.name})
+        |> Repo.all()
+        |> Map.new()
+    end
+  end
+
   # Every direct edge of the dependents in one query, with the predecessor
   # loaded, in the order the web lists predecessors.
   defp direct_predecessors(ids) do

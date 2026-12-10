@@ -23,6 +23,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
+  alias Kanban.FeatureFlags
+  alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
   alias Kanban.Tasks
   alias KanbanWeb.AgentsLive.Filters
@@ -43,7 +45,27 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, [], [], empty_delivery_rollup())
+    assign_agents_data(socket, [], [], empty_delivery_rollup(), no_dependencies())
+  end
+
+  # The dependency assigns with :target_dependencies off: the placeholder uses
+  # it so the static mount stays zero-DB (no flag lookup).
+  defp no_dependencies, do: %{dependencies?: false, waiting_on: %{}}
+
+  # Behind :target_dependencies, checked with the current scope: the
+  # predecessor that moved each at-risk target's estimate, resolved in one
+  # batch and named only when the viewer can see it (W3164).
+  defp dependency_assigns(scope, delivery_rollup) do
+    case FeatureFlags.enabled?(scope, :target_dependencies) do
+      true ->
+        %{
+          dependencies?: true,
+          waiting_on: AppDependencies.resolve_waiting_on(scope, delivery_rollup.targets)
+        }
+
+      false ->
+        no_dependencies()
+    end
   end
 
   # The delivery rollup for a workspace with no accessible targets — the exact
@@ -62,7 +84,13 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       # target annotation + risk-first ordering (W1589).
       delivery_rollup = DeliveryRollup.build(scope, timezone: socket.assigns.timezone)
 
-      assign_agents_data(socket, tasks, throughput_tasks, delivery_rollup)
+      assign_agents_data(
+        socket,
+        tasks,
+        throughput_tasks,
+        delivery_rollup,
+        dependency_assigns(scope, delivery_rollup)
+      )
     rescue
       # Degrade gracefully on a transient DB failure (e.g. a statement timeout on
       # a large history) instead of letting the LiveView crash → "Something went
@@ -89,7 +117,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(socket, tasks, throughput_tasks, delivery_rollup) do
+  defp assign_agents_data(socket, tasks, throughput_tasks, delivery_rollup, dependencies) do
     timezone = socket.assigns.timezone
     # Only the agents the page shows (W3046): dormant agents and subagents are
     # left out before the fleet health and the roster are built, so the two
@@ -104,6 +132,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       socket
       |> base_assigns(tasks, agents, events, delivery_rollup)
       |> Map.merge(metrics)
+      |> Map.merge(dependencies)
       |> Map.put(:delivery_rollup, delivery_rollup)
 
     assign(socket, assigns)

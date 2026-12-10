@@ -18907,3 +18907,23 @@ msgstr "Este objetivo no depende de ningún otro objetivo."
 #, elixir-autogen, elixir-format
 msgid "This target is due %{date}, before %{name} is estimated to finish (%{estimate})"
 msgstr "Este objetivo vence el %{date}, antes de que %{name} termine según la estimación (%{estimate})"
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "It waits on %{name}, estimated to finish %{estimate}, so its own work is counted from that date."
+msgstr "Espera a %{name}, cuya finalización se estima para %{estimate}, así que su propio trabajo se cuenta desde esa fecha."
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "It waits on another target, estimated to finish %{estimate}, so its own work is counted from that date."
+msgstr "Espera a otra meta, cuya finalización se estima para %{estimate}, así que su propio trabajo se cuenta desde esa fecha."
+
+#: lib/kanban_web/components/waiting_on_text.ex
+#, elixir-autogen, elixir-format
+msgid "Waits on %{name} (est. %{date})"
+msgstr "Espera a %{name} (est. %{date})"
+
+#: lib/kanban_web/components/waiting_on_text.ex
+#, elixir-autogen, elixir-format
+msgid "Waits on another target (est. %{date})"
+msgstr "Espera a otra meta (est. %{date})"

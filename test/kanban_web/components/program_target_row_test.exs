@@ -83,4 +83,66 @@ defmodule KanbanWeb.ProgramTargetRowTest do
 
     assert render_row(entry(%{target: archived})) =~ "data-target-archived"
   end
+
+  describe "waits on (W3164)" do
+    defp render_waiting(waiting_on, dependencies?) do
+      assigns = %{entry: entry(), waiting_on: waiting_on, deps?: dependencies?}
+
+      rendered_to_string(~H"""
+      <ProgramTargetRow.program_target_row
+        entry={@entry}
+        waiting_on={@waiting_on}
+        dependencies?={@deps?}
+      />
+      """)
+    end
+
+    defp estimate_cell(html) do
+      html
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(~s([data-target-col="estimate"] [data-target-waiting-on]))
+      |> LazyHTML.text()
+    end
+
+    test "the program row shows the waits-on hint in the estimate cell" do
+      html = render_waiting(%{target_id: 7, name: "Platform", estimate: ~D[2027-03-01]}, true)
+
+      assert estimate_cell(html) =~ "Waits on Platform (est. Mar 1, 2027)"
+      assert html =~ ~s|title="Waits on Platform (est. Mar 1, 2027)"|
+    end
+
+    test "the program row hides the name of an invisible predecessor" do
+      html = render_waiting(%{target_id: nil, name: nil, estimate: ~D[2027-03-01]}, true)
+
+      assert estimate_cell(html) =~ "Waits on another target (est. Mar 1, 2027)"
+    end
+
+    test "a long translated line is truncated in the cell and kept whole in the title" do
+      name = "Plattformmigration der Abrechnungsdienste für alle Regionen"
+
+      html =
+        Gettext.with_locale(KanbanWeb.Gettext, "de", fn ->
+          render_waiting(%{target_id: 7, name: name, estimate: ~D[2027-03-01]}, true)
+        end)
+
+      [title] =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query(~s([data-target-col="estimate"] [data-target-waiting-on]))
+        |> LazyHTML.attribute("title")
+
+      assert title =~ "Wartet auf #{name} (gesch."
+      assert estimate_cell(html) =~ "Wartet auf #{name}"
+      assert html =~ "max-width: 220px"
+      assert html =~ "text-overflow: ellipsis"
+      assert html =~ "white-space: nowrap"
+    end
+
+    test "nothing renders when waiting_on is nil or the flag is off" do
+      refute render_waiting(nil, true) =~ "data-target-waiting-on"
+
+      refute render_waiting(%{target_id: 7, name: "Platform", estimate: ~D[2027-03-01]}, false) =~
+               "data-target-waiting-on"
+    end
+  end
 end

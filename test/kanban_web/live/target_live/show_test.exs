@@ -723,12 +723,55 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
       target = target_with_goal(user, column, %{})
       predecessor = target_with_goal(user, column, %{name: "Platform"})
+      Kanban.ForecastsFixtures.target_forecast_fixture(predecessor, ~D[2027-03-01])
       target_dependency_fixture(target, predecessor)
 
       {:ok, view, html} = live(conn, ~p"/targets/#{target}")
 
       refute has_element?(view, "[data-target-dependencies]")
+      refute has_element?(view, "[data-target-waiting-on]")
       refute html =~ "Depends on"
+    end
+
+    test "the header says which predecessor moved the estimate (W3164)",
+         %{conn: conn, user: user, column: column} do
+      target = target_with_goal(user, column, %{name: "Launch"})
+      predecessor = target_with_goal(user, column, %{name: "Platform"})
+      Kanban.ForecastsFixtures.target_forecast_fixture(predecessor, ~D[2027-03-01])
+      target_dependency_fixture(target, predecessor)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(
+               view,
+               "[data-target-progress-header] [data-target-waiting-on]",
+               "Waits on Platform (est. Mar 1, 2027)"
+             )
+    end
+
+    test "the header never names a predecessor the viewer cannot see (W3164)",
+         %{conn: conn, user: user, column: column} do
+      target = target_with_goal(user, column, %{name: "Launch"})
+      # Work left on a board the viewer cannot reach, so it is not complete.
+      stranger = user_fixture()
+
+      hidden =
+        target_with_goal(stranger, column_fixture(board_fixture(stranger)), %{
+          name: "Secret Project"
+        })
+
+      Kanban.ForecastsFixtures.target_forecast_fixture(hidden, ~D[2027-03-01])
+      target_dependency_fixture(target, hidden)
+
+      {:ok, view, html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(
+               view,
+               "[data-target-waiting-on]",
+               "Waits on another target (est. Mar 1, 2027)"
+             )
+
+      refute html =~ "Secret Project"
     end
   end
 

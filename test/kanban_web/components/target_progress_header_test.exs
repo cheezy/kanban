@@ -39,6 +39,55 @@ defmodule KanbanWeb.TargetProgressHeaderTest do
     """)
   end
 
+  defp render_waiting(waiting_on, dependencies?) do
+    assigns = %{summary: summary(), flow: flow(), waiting_on: waiting_on, deps?: dependencies?}
+
+    rendered_to_string(~H"""
+    <TargetProgressHeader.target_progress_header
+      summary={@summary}
+      flow={@flow}
+      waiting_on={@waiting_on}
+      dependencies?={@deps?}
+    />
+    """)
+  end
+
+  describe "target_progress_header/1 — waits on (W3164)" do
+    test "the header shows the waits-on line with name and date" do
+      waiting_on = %{target_id: 7, name: "Platform", estimate: ~D[2027-03-01]}
+      html = render_waiting(waiting_on, true)
+
+      assert html =~ "data-target-waiting-on"
+
+      assert html =~
+               "Waits on Platform (est. #{KanbanWeb.LocalTime.format(~D[2027-03-01], :short_date)})"
+    end
+
+    test "the header hides the name of an invisible predecessor" do
+      html = render_waiting(%{target_id: nil, name: nil, estimate: ~D[2027-03-01]}, true)
+
+      assert html =~ "Waits on another target (est. Mar 1, 2027)"
+      refute html =~ "Waits on Platform"
+    end
+
+    test "the header renders nothing new when waiting_on is nil" do
+      refute render_waiting(nil, true) =~ "data-target-waiting-on"
+      refute render_header(summary(), flow()) =~ "data-target-waiting-on"
+    end
+
+    test "a predecessor with no estimate did not move the date, so nothing renders" do
+      refute render_waiting(%{target_id: 7, name: "Platform", estimate: nil}, true) =~
+               "data-target-waiting-on"
+    end
+
+    test "nothing renders with the flag off" do
+      html = render_waiting(%{target_id: 7, name: "Platform", estimate: ~D[2027-03-01]}, false)
+
+      refute html =~ "data-target-waiting-on"
+      refute html =~ "Platform"
+    end
+  end
+
   describe "target_progress_header/1 — identity" do
     test "renders the target name, the Target pill and the formatted target date" do
       html = render_header(summary(), flow())

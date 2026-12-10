@@ -22,6 +22,7 @@ defmodule KanbanWeb.ProgramTargetRow do
 
   alias Kanban.Targets.Status
   alias KanbanWeb.TimeAgo
+  alias KanbanWeb.WaitingOnText
 
   @doc """
   Renders one member-target row.
@@ -32,8 +33,16 @@ defmodule KanbanWeb.ProgramTargetRow do
       `%{target: %DeliveryTarget{}, status:, completed:, total:, percentage:,
       estimated_completion_date:}`. The percentage is re-derived from
       `completed`/`total`, guarding `total == 0`. Required.
+    * `waiting_on` — the resolved `t:Kanban.Targets.AppDependencies.waiting_on/0`
+      of the predecessor that moved this target's estimate, or `nil`. The
+      LiveView resolves it; the name is already `nil` when the viewer cannot
+      see the predecessor (W3164).
+    * `dependencies?` — whether `:target_dependencies` is on for the viewer.
+      The waits-on hint renders only when it is.
   """
   attr :entry, :map, required: true
+  attr :waiting_on, :map, default: nil
+  attr :dependencies?, :boolean, default: false
 
   def program_target_row(assigns) do
     assigns = derive_assigns(assigns)
@@ -103,6 +112,17 @@ defmodule KanbanWeb.ProgramTargetRow do
             )}
           </span>
         </span>
+        <span
+          :if={@waiting_line}
+          title={@waiting_line}
+          data-target-waiting-on
+          style={[
+            "font-size: 10.5px; color: var(--ink-3); font-family: var(--font-mono);",
+            "max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+          ]}
+        >
+          {@waiting_line}
+        </span>
       </span>
 
       <span data-target-col="status" style={badge_style(@token)} data-target-status={@status}>{@label}</span>
@@ -147,6 +167,7 @@ defmodule KanbanWeb.ProgramTargetRow do
     |> assign(:pct, percentage(done, total))
     |> assign(:estimate, estimate)
     |> assign(:slipped?, Status.slipped?(estimate, target.target_date))
+    |> assign(:waiting_line, WaitingOnText.line(assigns.waiting_on, assigns.dependencies?))
   end
 
   defp percentage(_done, 0), do: 0

@@ -165,6 +165,64 @@ defmodule Kanban.Targets.AppDependenciesTest do
     end
   end
 
+  describe "resolve_waiting_on/2 (W3164)" do
+    defp waiting(target, predecessor_id, estimate) do
+      %{target: target, waiting_on: %{target_id: predecessor_id, estimate: estimate}}
+    end
+
+    test "names a visible predecessor, keyed by the dependent", ctx do
+      dependent = delivery_target_fixture(ctx.user)
+      predecessor = delivery_target_fixture(ctx.user, %{name: "Platform"})
+
+      assert AppDependencies.resolve_waiting_on(ctx.scope, [
+               waiting(dependent, predecessor.id, ~D[2030-01-01])
+             ]) == %{
+               dependent.id => %{
+                 target_id: predecessor.id,
+                 name: "Platform",
+                 estimate: ~D[2030-01-01]
+               }
+             }
+    end
+
+    test "never names a predecessor the viewer cannot see", ctx do
+      dependent = delivery_target_fixture(ctx.user)
+      hidden = hidden_target("Secret Project")
+
+      assert AppDependencies.resolve_waiting_on(ctx.scope, [
+               waiting(dependent, hidden.id, ~D[2030-01-01])
+             ]) == %{dependent.id => %{target_id: nil, name: nil, estimate: ~D[2030-01-01]}}
+
+      assert AppDependencies.resolve_waiting_on(nil, [
+               waiting(dependent, hidden.id, ~D[2030-01-01])
+             ]) == %{dependent.id => %{target_id: nil, name: nil, estimate: ~D[2030-01-01]}}
+    end
+
+    test "leaves out a summary with nothing waiting or no estimate, with no query", ctx do
+      dependent = delivery_target_fixture(ctx.user)
+      predecessor = delivery_target_fixture(ctx.user)
+
+      summaries = [
+        %{target: dependent, waiting_on: nil},
+        waiting(dependent, predecessor.id, nil),
+        %{target: dependent}
+      ]
+
+      assert count_queries(fn ->
+               assert AppDependencies.resolve_waiting_on(ctx.scope, summaries) == %{}
+             end) == 0
+    end
+
+    test "resolves a whole list in a fixed number of queries", ctx do
+      predecessor = delivery_target_fixture(ctx.user, %{name: "Platform"})
+      dependents = for _ <- 1..3, do: delivery_target_fixture(ctx.user)
+      summaries = Enum.map(dependents, &waiting(&1, predecessor.id, ~D[2030-01-01]))
+
+      assert count_queries(fn -> AppDependencies.resolve_waiting_on(ctx.scope, summaries) end) <=
+               2
+    end
+  end
+
   defp count_queries(fun) do
     ref = :counters.new(1, [])
     handler_id = "w3165-app-deps-qc-#{System.unique_integer([:positive])}"

@@ -6,7 +6,9 @@ defmodule KanbanWeb.ProgramLive.Show do
   progress bar, status badge, "Due." and "Est.") followed by one
   `KanbanWeb.ProgramTargetRow` per member target, each with its own status,
   dates and progress and each linking to `/targets/:id`. The row badges are
-  what show which target is holding the program back.
+  what show which target is holding the program back. Behind
+  `:target_dependencies`, a row whose estimate a predecessor moved also says
+  which target it waits on (W3164).
 
   Mounts inside the `:require_authenticated_user` live_session and loads the
   program with `Kanban.Programs.get_owned_program/2`, so only its owner can
@@ -30,7 +32,9 @@ defmodule KanbanWeb.ProgramLive.Show do
   """
   use KanbanWeb, :live_view
 
+  alias Kanban.FeatureFlags
   alias Kanban.Programs
+  alias Kanban.Targets.AppDependencies
   alias KanbanWeb.IdParams
   alias KanbanWeb.ProgramProgressHeader
   alias KanbanWeb.ProgramTargetRow
@@ -94,6 +98,23 @@ defmodule KanbanWeb.ProgramLive.Show do
     |> assign(:archived?, not is_nil(program.archived_at))
     |> assign(:summary, progress.summary)
     |> assign(:targets, progress.targets)
+    |> assign_waiting_on(scope, progress.targets)
     |> assign(:page_title, program.name)
+  end
+
+  # Behind :target_dependencies, checked with the current scope: the
+  # predecessor that moved each row's estimate, named only when the viewer can
+  # see it (W3164). One batch for every row.
+  defp assign_waiting_on(socket, scope, targets) do
+    case FeatureFlags.enabled?(scope, :target_dependencies) do
+      true ->
+        assign(socket,
+          dependencies?: true,
+          waiting_on: AppDependencies.resolve_waiting_on(scope, targets)
+        )
+
+      false ->
+        assign(socket, dependencies?: false, waiting_on: %{})
+    end
   end
 end

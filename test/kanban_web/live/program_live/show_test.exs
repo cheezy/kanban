@@ -143,6 +143,51 @@ defmodule KanbanWeb.ProgramLive.ShowTest do
     end
   end
 
+  describe "waits on (W3164)" do
+    # A member target with open work and a predecessor holding a stored
+    # forecast, so the predecessor moves the member's estimate.
+    defp waiting_member(user, column, program) do
+      member = visible_target(user, column, %{name: "Rollout"})
+      predecessor = visible_target(user, column, %{name: "Platform"})
+
+      for target <- [member, predecessor] do
+        goal = Repo.get_by!(Task, target_id: target.id)
+        task_fixture(column, %{parent_id: goal.id})
+      end
+
+      Kanban.ForecastsFixtures.target_forecast_fixture(predecessor, ~D[2027-03-01])
+      target_dependency_fixture(member, predecessor)
+      put_member(member, program)
+      member
+    end
+
+    test "a row says which predecessor moved its estimate",
+         %{conn: conn, user: user, column: column} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      program = program_fixture(user, %{name: "Relaunch"})
+      member = waiting_member(user, column, program)
+
+      {:ok, view, _html} = live(conn, ~p"/programs/#{program}")
+
+      assert has_element?(
+               view,
+               "[data-target-id='#{member.id}'] [data-target-col='estimate'] [data-target-waiting-on]",
+               "Waits on Platform (est. Mar 1, 2027)"
+             )
+    end
+
+    test "nothing renders with the flag off", %{conn: conn, user: user, column: column} do
+      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
+      program = program_fixture(user, %{name: "Relaunch"})
+      waiting_member(user, column, program)
+
+      {:ok, view, _html} = live(conn, ~p"/programs/#{program}")
+
+      assert has_element?(view, "[data-program-target-row]")
+      refute has_element?(view, "[data-target-waiting-on]")
+    end
+  end
+
   describe "mount/3 — not found" do
     test "a non-owner is redirected to /boards with a flash", %{conn: conn, column: column} do
       other = user_fixture()

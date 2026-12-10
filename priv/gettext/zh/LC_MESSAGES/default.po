@@ -18798,3 +18798,23 @@ msgstr "此目标不依赖任何其他目标。"
 #, elixir-autogen, elixir-format
 msgid "This target is due %{date}, before %{name} is estimated to finish (%{estimate})"
 msgstr "此目标的截止日期为 %{date}，早于 %{name} 的预计完成日期（%{estimate}）"
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "It waits on %{name}, estimated to finish %{estimate}, so its own work is counted from that date."
+msgstr "它在等待 %{name}，其预计完成于 %{estimate}，因此它自己的工作从该日期开始计算。"
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "It waits on another target, estimated to finish %{estimate}, so its own work is counted from that date."
+msgstr "它在等待另一个交付目标，其预计完成于 %{estimate}，因此它自己的工作从该日期开始计算。"
+
+#: lib/kanban_web/components/waiting_on_text.ex
+#, elixir-autogen, elixir-format
+msgid "Waits on %{name} (est. %{date})"
+msgstr "等待 %{name}（预计 %{date}）"
+
+#: lib/kanban_web/components/waiting_on_text.ex
+#, elixir-autogen, elixir-format
+msgid "Waits on another target (est. %{date})"
+msgstr "等待另一个交付目标（预计 %{date}）"

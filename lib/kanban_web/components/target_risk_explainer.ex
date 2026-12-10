@@ -11,8 +11,11 @@ defmodule KanbanWeb.TargetRiskExplainer do
   no queries of its own, so every target, goal, and agent already reflects only
   what the caller can access. Every at-risk target gets a reason: stalled work,
   an estimate past its target date, or — when there is no estimate — the
-  calendar-lag fallback `Kanban.Targets.Status` uses (D495). The component as a
-  whole renders nothing when nothing is at risk.
+  calendar-lag fallback `Kanban.Targets.Status` uses (D495). Behind
+  `:target_dependencies`, a slipped target whose estimate a predecessor moved
+  also says which predecessor it waits on, from the resolved `waiting_on` the
+  LiveView passes in, naming it only when the viewer can see it (W3164). The
+  component as a whole renders nothing when nothing is at risk.
 
   Like the sibling Agents components it uses ONLY Stride custom-property tokens
   (`var(--surface)`, `var(--ink)`, `var(--ink-2)`, `var(--ink-3)`,
@@ -56,6 +59,15 @@ defmodule KanbanWeb.TargetRiskExplainer do
     doc:
       "handle_event name pushed (with phx-value-goal-id) when a Reprioritize control is clicked."
 
+  attr :waiting_on, :map,
+    default: %{},
+    doc:
+      "Resolved Kanban.Targets.AppDependencies.waiting_on/0 maps keyed by target id; the name is nil for a predecessor the viewer cannot see (W3164)."
+
+  attr :dependencies?, :boolean,
+    default: false,
+    doc: "Whether :target_dependencies is on for the viewer; gates the predecessor-late reason."
+
   def target_risk_explainer(assigns) do
     assigns = assign(assigns, :at_risk, Enum.filter(assigns.targets, &explainable?/1))
 
@@ -86,6 +98,7 @@ defmodule KanbanWeb.TargetRiskExplainer do
         reassignable_goal_ids={@reassignable_goal_ids}
         on_reassign={@on_reassign}
         on_reprioritize={@on_reprioritize}
+        waiting_on={if(@dependencies?, do: Map.get(@waiting_on, entry.target.id))}
       />
     </section>
     """
@@ -97,14 +110,19 @@ defmodule KanbanWeb.TargetRiskExplainer do
   attr :reassignable_goal_ids, :any, required: true
   attr :on_reassign, :string, default: nil
   attr :on_reprioritize, :string, default: nil
+  attr :waiting_on, :any, default: nil
 
   # One at-risk target: its name, an At-risk badge, the estimate-slip reason
-  # when its projected date is past its target date, the calendar-lag reason
+  # when its projected date is past its target date, the predecessor-late
+  # reason when a predecessor moved that date (W3164), the calendar-lag reason
   # when it has no estimate, and a block per stalled goal.
   defp target_card(assigns) do
+    slipped? = slipped?(assigns.entry)
+
     assigns =
       assigns
-      |> assign(:slipped?, slipped?(assigns.entry))
+      |> assign(:slipped?, slipped?)
+      |> assign(:predecessor, predecessor_late(slipped?, assigns.waiting_on))
       |> assign(:lag_fallback?, lag_fallback?(assigns.entry))
 
     ~H"""
@@ -148,6 +166,20 @@ defmodule KanbanWeb.TargetRiskExplainer do
           estimate: format_date(@entry.estimated_completion_date),
           target_date: format_date(@entry.target.target_date)
         )}
+      </p>
+
+      <p
+        :if={@predecessor}
+        data-target-risk-predecessor={@entry.target.id}
+        style={[
+          "margin: 0;",
+          "padding: 4px 0 4px 10px;",
+          "font-size: 11.5px; line-height: 1.45;",
+          "color: var(--ink-2);",
+          "border-left: 2px solid var(--st-doing);"
+        ]}
+      >
+        {predecessor_reason(@predecessor)}
       </p>
 
       <p
@@ -309,6 +341,27 @@ defmodule KanbanWeb.TargetRiskExplainer do
   end
 
   defp slipped?(_), do: false
+
+  # A slipped target whose estimate a predecessor moved: the waiting-on the
+  # LiveView resolved (nil when dependencies are off) with the predecessor's
+  # estimate. A target that has not slipped needs no reason here.
+  defp predecessor_late(true, %{estimate: %Date{}} = waiting_on), do: waiting_on
+  defp predecessor_late(_slipped?, _waiting_on), do: nil
+
+  defp predecessor_reason(%{name: name, estimate: estimate}) when is_binary(name) do
+    gettext(
+      "It waits on %{name}, estimated to finish %{estimate}, so its own work is counted from that date.",
+      name: name,
+      estimate: format_date(estimate)
+    )
+  end
+
+  defp predecessor_reason(%{estimate: estimate}) do
+    gettext(
+      "It waits on another target, estimated to finish %{estimate}, so its own work is counted from that date.",
+      estimate: format_date(estimate)
+    )
+  end
 
   # At risk with no estimate: the only way there is the calendar-lag fallback
   # (`Kanban.Targets.Status`, D495), so that is the reason to give.

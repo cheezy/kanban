@@ -62,6 +62,7 @@ defmodule KanbanWeb.TargetLive.Show do
   alias Kanban.FeatureFlags
   alias Kanban.Programs
   alias Kanban.Targets
+  alias Kanban.Targets.AppDependencies
   alias KanbanWeb.TargetDependencyRow
   alias KanbanWeb.TargetGoalRow
   alias KanbanWeb.TargetProgressHeader
@@ -150,7 +151,7 @@ defmodule KanbanWeb.TargetLive.Show do
     progress = Targets.get_target_progress(scope, target, now)
 
     socket
-    |> assign_dependencies(scope, target, now)
+    |> assign_dependencies(scope, target, now, progress.summary)
     |> assign(:target, target)
     |> assign(:owner?, Targets.owner?(target, scope.user))
     |> assign(:archived?, not is_nil(target.archived_at))
@@ -162,15 +163,21 @@ defmodule KanbanWeb.TargetLive.Show do
 
   # Behind :target_dependencies, checked with the current scope. The overview
   # carries only the neighbours the viewer can see, and a count of the rest.
-  defp assign_dependencies(socket, scope, target, now) do
+  # The waiting-on names the predecessor that moved the estimate only when the
+  # viewer can see it (W3164).
+  defp assign_dependencies(socket, scope, target, now, summary) do
     case FeatureFlags.enabled?(scope, :target_dependencies) do
       true ->
         socket
         |> assign(:dependencies?, true)
         |> assign(:dependency_overview, Targets.dependency_overview(scope, target, now))
+        |> assign(
+          :waiting_on,
+          scope |> AppDependencies.resolve_waiting_on([summary]) |> Map.get(target.id)
+        )
 
       false ->
-        assign(socket, dependencies?: false, dependency_overview: nil)
+        assign(socket, dependencies?: false, dependency_overview: nil, waiting_on: nil)
     end
   end
 
