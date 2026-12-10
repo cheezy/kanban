@@ -817,7 +817,7 @@ def branch_needs(root, cfg, files=None):
 def pre_agent(root, data):
     tool_input = data.get("tool_input") or {}
     if tool_input.get("subagent_type") == ANDROID_REVIEWER:
-        return reviewer_break_its(root, tool_input)
+        return before_android_review(root, data, tool_input)
     if tool_input.get("subagent_type") != TASK_REVIEWER:
         return None
     cfg = load_map(root)
@@ -848,18 +848,71 @@ def pre_agent(root, data):
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
 
 
-def reviewer_break_its(root, tool_input):
+def before_android_review(root, data, tool_input):
     """Refuses stride-android-reviewer until the break-it record covers the branch's
-    tests. A warning here was dispatched past in W2828, and its rounds 2 and 3
-    (about 40 minutes) went on records the warning had already listed (W2827, W2828)."""
-    problem = break_its_missing(root, changed_files(root), tool_input)
-    if not problem:
+    tests and, on a branch that draws something, the dispatching agent has read the
+    design boards. A warning here was dispatched past in W2828, and its rounds 2 and 3
+    (about 40 minutes) went on records the warning had already listed (W2827, W2828).
+    W2830 and W2832 mapped components from the stylesheet and the iOS code without
+    opening a board, and half of W2832's 26 round-1 findings were artboard mismatches."""
+    files = changed_files(root)
+    problems = []
+    problem = break_its_missing(root, files, tool_input)
+    if problem:
+        problems.append(
+            f"{problem}. Prove and key every test the branch adds or changes, including those the last "
+            "round's fixes added or moved (rekey any test an edit shifted)"
+        )
+    problem = boards_unread(files, data)
+    if problem:
+        problems.append(problem)
+    if not problems:
         return None
-    return deny(
-        f"Skill gate, before {ANDROID_REVIEWER}: {problem}. Prove and key every test the branch "
-        "adds or changes, including those the last round's fixes added or moved (rekey any "
-        "test an edit shifted), then dispatch the review."
+    return deny(f"Skill gate, before {ANDROID_REVIEWER}: " + "; and ".join(problems) + ", then dispatch the review.")
+
+
+DRAWN_KOTLIN = re.compile(r"mobile/android/(?:core/designsystem|feature/[^/]+|widget)/src/main/.+\.kt\Z")
+BOARD = re.compile(r"(?:\A|/)project/[^/]+\.dc\.html\Z")
+ARTIFACT_READ = b"__read_file"
+
+
+def boards_unread(files, data):
+    """Why the Android review must wait for the design boards, or None: the branch changes
+    Kotlin that draws (a component, a screen or the widget), and the dispatching agent has
+    read no project/*.dc.html board with the artifact tools since its task claim."""
+    if not any(DRAWN_KOTLIN.match(f) for f in files):
+        return None
+    path = transcript_for(data)
+    if not path or not os.path.isfile(path):
+        return None
+    read = last_entry(path, ARTIFACT_READ, reads_board)
+    claim = last_claim(path)
+    if read is not None and (claim is None or read >= claim):
+        return None
+    return (
+        "the branch changes Kotlin that draws, and no design board (project/<Name>.dc.html) was read with "
+        "mcp__claude-artifacts__read_file since the task claim. Read the boards stride-android-design/"
+        "references/design.md names for the module, check the design table against them and fix each "
+        "difference"
     )
+
+
+def reads_board(entry):
+    if entry.get("type") != "assistant":
+        return False
+    for item in (entry.get("message") or {}).get("content") or []:
+        if not (isinstance(item, dict) and item.get("type") == "tool_use"):
+            continue
+        if not str(item.get("name", "")).endswith("__read_file"):
+            continue
+        tool_input = item.get("input") or {}
+        paths = tool_input.get("paths") or []
+        paths = ([tool_input["path"]] if isinstance(tool_input.get("path"), str) else []) + (
+            [p for p in paths if isinstance(p, str)] if isinstance(paths, list) else []
+        )
+        if any(BOARD.search(p) for p in paths):
+            return True
+    return False
 
 
 def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer):

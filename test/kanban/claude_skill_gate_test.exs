@@ -795,10 +795,46 @@ EOF],
       write_transcript(
         ctx,
         [claim(ctx, -200) | loads(ctx, @test_skills, -150)] ++
+          [board_read(ctx, -120, %{"paths" => ["project/AndroidReview.dc.html"]})] ++
           [dispatch(ctx, "stride-android-reviewer", 0)]
       )
 
       %{kotlin: kotlin}
+    end
+
+    test "refuses the stride-android-reviewer dispatch until a design board is read since the claim (W2832)",
+         ctx do
+      write_transcript(ctx, [
+        board_read(ctx, -300, %{"path" => "project/AndroidReview.dc.html"}),
+        claim(ctx, -200),
+        board_read(ctx, -150, %{"path" => "project/stride-mobile.css"})
+      ])
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ "Skill gate, before stride-android-reviewer:"
+      assert reason =~ "no design board (project/<Name>.dc.html) was read"
+      assert reason =~ "then dispatch the review."
+    end
+
+    test "takes one board among the paths of a read after the claim", ctx do
+      write_transcript(ctx, [
+        claim(ctx, -200),
+        board_read(ctx, -150, %{
+          "paths" => ["project/stride-mobile.css", "project/AndroidReview.dc.html"]
+        })
+      ])
+
+      assert android_review(ctx) == nil
+    end
+
+    test "asks for no board when the branch's Kotlin draws nothing", ctx do
+      File.rm!(ctx.kotlin)
+      network = Path.join(ctx.root, "mobile/android/core/network/src/main/kotlin/Client.kt")
+      network |> Path.dirname() |> File.mkdir_p!()
+      File.write!(network, "class Client\n")
+      write_transcript(ctx, [claim(ctx, -200)])
+
+      assert android_review(ctx) == nil
     end
 
     test "refuses until the record proves every Kotlin test, naming each missing one and the file",
@@ -1488,6 +1524,15 @@ EOF],
   defp claim(ctx, at), do: bash_call(ctx, ~S(curl -s -X POST "$URL/api/tasks/claim"), at)
 
   defp bash_call(ctx, command, at), do: tool_call(ctx, at, "Bash", %{"command" => command})
+
+  defp board_read(ctx, at, input),
+    do:
+      tool_call(
+        ctx,
+        at,
+        "mcp__claude-artifacts__read_file",
+        Map.put(input, "slug", "092b31aa-ce81-4c06-b13b-50b421ad1bbf")
+      )
 
   defp dispatch(ctx, type, at),
     do: tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"})
