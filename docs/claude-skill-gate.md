@@ -233,14 +233,18 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   twice, and those rounds went on the records it had listed (W2828). A branch
   of iOS or Phoenix tests only never gets this check.
 - **The design boards, before the Android review.** When the branch changes
-  Kotlin that draws (under `core/designsystem`, a `feature/` module or
+  Kotlin that draws (under `app`, `core/designsystem`, a `feature/` module or
   `widget`, in `src/main`), a `stride-android-reviewer` dispatch is refused
-  until the dispatching agent's own transcript has an
-  `mcp__claude-artifacts__read_file` call, since its last task claim, whose
-  `path` or `paths` names a `project/<Name>.dc.html` board. Reading
-  `stride-mobile.css` alone does not count. W2832 mapped its components from
-  the stylesheet and the iOS code, and 13 of its 26 round-1 findings were
-  artboard mismatches (W2832).
+  until its prompt names each board the branch builds as
+  `project/Android<Name>.dc.html`, and until the dispatching agent's own
+  transcript has an `mcp__claude-artifacts__read_file` call for each named
+  board, through `path` or `paths`, since its last task claim. A shared
+  `<Name>.dc.html` board or `stride-mobile.css` does not count for its
+  Android board. W2832 mapped its components from the stylesheet and the iOS
+  code, and 13 of its 26 round-1 findings were artboard mismatches (W2832);
+  W2833 read the shared Main and Capture boards, never `AndroidMain` or
+  `AndroidCapture`, and rounds 2 to 5 each found one more value from the
+  board it had not read (W2833).
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the

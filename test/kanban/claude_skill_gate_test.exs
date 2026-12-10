@@ -802,7 +802,7 @@ EOF],
       %{kotlin: kotlin}
     end
 
-    test "refuses the stride-android-reviewer dispatch until a design board is read since the claim (W2832)",
+    test "refuses the stride-android-reviewer dispatch until a named board is read since the claim (W2832)",
          ctx do
       write_transcript(ctx, [
         board_read(ctx, -300, %{"path" => "project/AndroidReview.dc.html"}),
@@ -812,8 +812,35 @@ EOF],
 
       reason = denied!(android_review(ctx))
       assert reason =~ "Skill gate, before stride-android-reviewer:"
-      assert reason =~ "no design board (project/<Name>.dc.html) was read"
+
+      assert reason =~
+               "not read with mcp__claude-artifacts__read_file since the task claim: project/AndroidReview.dc.html."
+
       assert reason =~ "then dispatch the review."
+    end
+
+    test "refuses a dispatch that names no Android board (W2833)", ctx do
+      reason = denied!(android_review(ctx, "review, round 1 of 6"))
+      assert reason =~ "the dispatch names no Android board"
+      assert reason =~ "as project/Android<Name>.dc.html in the dispatch"
+    end
+
+    test "names only the named boards left unread", ctx do
+      prompt = "boards: project/AndroidReview.dc.html, project/AndroidCapture.dc.html"
+      reason = denied!(android_review(ctx, prompt))
+      assert reason =~ "since the task claim: project/AndroidCapture.dc.html."
+      refute reason =~ "AndroidReview.dc.html"
+    end
+
+    test "checks Kotlin that draws in :app, the shell (W2833)", ctx do
+      File.rm!(ctx.kotlin)
+      shell = Path.join(ctx.root, "mobile/android/app/src/main/kotlin/AppShell.kt")
+      shell |> Path.dirname() |> File.mkdir_p!()
+      File.write!(shell, "class AppShell\n")
+      write_transcript(ctx, [claim(ctx, -200)])
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ "since the task claim: project/AndroidReview.dc.html."
     end
 
     test "takes one board among the paths of a read after the claim", ctx do
@@ -1386,11 +1413,11 @@ EOF],
   # not a repository finds the real one, and its last task decides the claim gate (W2827).
   defp git_ceiling(ctx), do: [{"GIT_CEILING_DIRECTORIES", ctx.tmp_dir}]
 
-  defp android_review(ctx),
+  defp android_review(ctx, prompt \\ "review, round 1 of 6: board project/AndroidReview.dc.html"),
     do:
       run(ctx, "pre-agent", "Agent", %{
         "subagent_type" => "stride-android-reviewer",
-        "prompt" => "review"
+        "prompt" => prompt
       })
 
   defp run(ctx, event, tool, tool_input, extra \\ %{}) do

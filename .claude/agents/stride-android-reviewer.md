@@ -86,15 +86,29 @@ Check every changed line, and the code it touches, against:
   reviewer counted against earlier tasks, for the rules on code, tests and
   screens;
 - the screen's artboard in the Stride Mobile 1.0 design artifact (slug
-  `092b31aa-ce81-4c06-b13b-50b421ad1bbf`), for every changed composable in a
-  feature module, `core:designsystem` or `widget`. Find its board in the table
-  in `stride-android-design/references/design.md`, read
-  `project/Android<Name>.dc.html` and the shared `project/<Name>.dc.html` with
-  `read_file`, and report each departure (layout, order, a control, a state,
-  a token or text style) as a `stride-android-design` finding with rule
-  `artboard`, unless the board already notes it "as built". A screen with no
-  board is a finding too: the task adds one. When the artifact tools are not
-  available, say so in `notes` rather than skipping it silently;
+  `092b31aa-ce81-4c06-b13b-50b421ad1bbf`), for every changed composable in
+  `app`, a feature module, `core:designsystem` or `widget`. Find its board in
+  the table in `stride-android-design/references/design.md`, read the
+  `project/Android<Name>.dc.html` board for each composable, not only the
+  shared `project/<Name>.dc.html` it wraps, with `read_file`, and report each
+  departure (layout, order, a control, a state, a token or text style) as a
+  `stride-android-design` finding with rule `artboard`, unless the board
+  already notes it "as built (Wnnnn)". A screen with no board is a finding
+  too: the task adds one. When the artifact tools are not available, say so
+  in `notes` rather than skipping it silently;
+- every departure a KDoc or comment in the branch states (a size, a token, a
+  padding or an inset the code draws otherwise than its board) that its board
+  does not note "as built (Wnnnn)": report it in every round as a medium
+  `artboard` finding, whatever the dispatch says. Never judge a departure
+  acceptable, and never accept one as "handed back to the user": a runner
+  cannot get the user's word, and only an "as built" note on the board shows
+  it. The fix is to draw it as the board does, adding a missing token in
+  `assets/css/app.css` through `mix mobile.tokens` or a missing text style in
+  `StrideTextStyles`, and adding a system inset to the board's padding, never
+  in its place. W2833's round 1 dispatch asked whether four departures were
+  acceptable, the reviewer read the shared Capture board and said yes, later
+  dispatches called them handed back, and they shipped as an important
+  task-review finding;
 - the whole Android layer of the design, in round 1, on a branch that changes
   the theme (`lib/kanban/mobile/android_*.ex`, `StrideTheme.kt`) or a
   `core:designsystem` component: read `project/stride-mobile.css` in full,

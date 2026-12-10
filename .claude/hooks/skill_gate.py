@@ -864,7 +864,7 @@ def before_android_review(root, data, tool_input):
             f"{problem}. Prove and key every test the branch adds or changes, including those the last "
             "round's fixes added or moved (rekey any test an edit shifted)"
         )
-    problem = boards_unread(files, data)
+    problem = boards_unread(files, data, tool_input)
     if problem:
         problems.append(problem)
     if not problems:
@@ -872,35 +872,69 @@ def before_android_review(root, data, tool_input):
     return deny(f"Skill gate, before {ANDROID_REVIEWER}: " + "; and ".join(problems) + ", then dispatch the review.")
 
 
-DRAWN_KOTLIN = re.compile(r"mobile/android/(?:core/designsystem|feature/[^/]+|widget)/src/main/.+\.kt\Z")
-BOARD = re.compile(r"(?:\A|/)project/[^/]+\.dc\.html\Z")
+DRAWN_KOTLIN = re.compile(r"mobile/android/(?:app|core/designsystem|feature/[^/]+|widget)/src/main/.+\.kt\Z")
+ANDROID_BOARD = re.compile(r"(?:\A|/)project/(Android[A-Za-z0-9]+)\.dc\.html\Z")
+NAMED_BOARD = re.compile(r"\b(Android[A-Za-z0-9]+)\.dc\.html\b")
 ARTIFACT_READ = b"__read_file"
 
 
-def boards_unread(files, data):
+def boards_unread(files, data, tool_input):
     """Why the Android review must wait for the design boards, or None: the branch changes
-    Kotlin that draws (a component, a screen or the widget), and the dispatching agent has
-    read no project/*.dc.html board with the artifact tools since its task claim."""
+    Kotlin that draws (the app shell, a component, a screen or the widget), and the dispatch
+    names no Android<Name>.dc.html board, or names one the dispatching agent has not read
+    with the artifact tools since its task claim. Only Android boards count: W2833 read the
+    shared Main and Capture boards, never AndroidMain or AndroidCapture, styled its sheet
+    from Main, and rounds 2 to 5 each found one more AndroidCapture value."""
     if not any(DRAWN_KOTLIN.match(f) for f in files):
         return None
+    named = sorted(set(NAMED_BOARD.findall(str((tool_input or {}).get("prompt") or ""))))
+    if not named:
+        return (
+            "the branch changes Kotlin that draws, and the dispatch names no Android board. Name each board "
+            "the branch builds as project/Android<Name>.dc.html in the dispatch, read each with "
+            "mcp__claude-artifacts__read_file, check the design table against it and fix each difference"
+        )
     path = transcript_for(data)
     if not path or not os.path.isfile(path):
         return None
-    read = last_entry(path, ARTIFACT_READ, reads_board)
-    claim = last_claim(path)
-    if read is not None and (claim is None or read >= claim):
+    read = android_boards_read(path, last_claim(path))
+    unread = [name for name in named if name not in read]
+    if not unread:
         return None
     return (
-        "the branch changes Kotlin that draws, and no design board (project/<Name>.dc.html) was read with "
-        "mcp__claude-artifacts__read_file since the task claim. Read the boards stride-android-design/"
-        "references/design.md names for the module, check the design table against them and fix each "
-        "difference"
+        "the dispatch names Android boards not read with mcp__claude-artifacts__read_file since the task claim: "
+        + ", ".join(f"project/{name}.dc.html" for name in unread)
+        + ". Read each, check the design table against it and fix each difference"
     )
 
 
-def reads_board(entry):
+def android_boards_read(path, claim):
+    """The Android<Name> boards read with the artifact tools at or after claim."""
+    read = set()
+    with open(path, "rb") as f:
+        if os.fstat(f.fileno()).st_size == 0:
+            return read
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            end = len(mm)
+            while True:
+                pos = mm.rfind(ARTIFACT_READ, 0, end)
+                if pos < 0:
+                    return read
+                start, stop = line_at(mm, pos)
+                end = start
+                entry = parse(mm[start:stop])
+                if not entry:
+                    continue
+                when = epoch(entry.get("timestamp"))
+                if claim is not None and (when is None or when < claim):
+                    return read
+                read.update(boards_in(entry))
+
+
+def boards_in(entry):
     if entry.get("type") != "assistant":
-        return False
+        return []
+    names = []
     for item in (entry.get("message") or {}).get("content") or []:
         if not (isinstance(item, dict) and item.get("type") == "tool_use"):
             continue
@@ -911,9 +945,8 @@ def reads_board(entry):
         paths = ([tool_input["path"]] if isinstance(tool_input.get("path"), str) else []) + (
             [p for p in paths if isinstance(p, str)] if isinstance(paths, list) else []
         )
-        if any(BOARD.search(p) for p in paths):
-            return True
-    return False
+        names.extend(m.group(1) for m in (ANDROID_BOARD.search(p) for p in paths) if m)
+    return names
 
 
 def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer):
