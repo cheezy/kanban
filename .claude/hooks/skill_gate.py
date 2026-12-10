@@ -744,7 +744,7 @@ def pre_bash(root, data):
     command = (data.get("tool_input") or {}).get("command") or ""
     cwd = data.get("cwd") or root
     if "/api/tasks/claim" in command and runs_claim_curl(strip_heredocs(command)):
-        problem = improvement_missing(root)
+        problem = improvement_missing(root, data)
         if problem:
             return deny(problem)
     if re.search(r"ios\.test\.|build", command):
@@ -1156,13 +1156,17 @@ IMPROVEMENT_PATHS = (
 COMPLETED = re.compile(r"^Completed task ([A-Z]+\d+):")
 
 
-def improvement_missing(root):
+def improvement_missing(root, data):
     """Why a task claim must wait for the improvements from the last Android task, or None.
 
     The last commit the hook made for a task ("Completed task <id>: ...") is an Android
     task's when it touched ANDROID_PATHS or the Android hook set is on. A commit after it
     must change one of IMPROVEMENT_PATHS: the skills, agents, hooks and lessons rules the
     next task runs on. Committed, since before_doing refuses a dirty tree.
+
+    Only the session that did the Android task owes the retro: a checkout on the Android
+    hook set, or a session whose own transcripts claimed that task. Another session on the
+    same branch (the Phoenix one, say) claims freely.
     """
     log = git(root, "log", "-200", "--format=%H %s") or ""
     task = next(((sha, m.group(1)) for sha, _, subject in (l.partition(" ") for l in log.splitlines()) if (m := COMPLETED.match(subject))), None)
@@ -1170,6 +1174,8 @@ def improvement_missing(root):
         return None
     sha, identifier = task
     if not android_task(root, sha):
+        return None
+    if not (android_hook_set(root) or claimed_here(data, identifier)):
         return None
     since = (git(root, "log", "--name-only", "--format=", f"{sha}..HEAD") or "").split()
     if any(f.startswith(IMPROVEMENT_PATHS) for f in since):
@@ -1182,6 +1188,46 @@ def improvement_missing(root):
         "where one can catch it; correct or delete what misled you); load the changed skills again; and "
         f"commit the changes. Write what to do, not what happened: no log. {DOC} explains the gate."
     )
+
+
+def claimed_here(data, identifier):
+    """True when a claim call in this session's transcripts got identifier back."""
+    markers = [('"identifier":"%s"' % identifier).encode(), ('\\"identifier\\":\\"%s\\"' % identifier).encode()]
+    for path in session_transcripts(data):
+        results = claim_result_ids(path, markers)
+        if results and claim_call_ids(path) & results:
+            return True
+    return False
+
+
+def claim_result_ids(path, markers):
+    """The tool_use ids of results in path that hold one of markers."""
+    ids = set()
+    with open(path, "rb") as f:
+        for raw in f:
+            if not any(m in raw.replace(b": ", b":") for m in markers):
+                continue
+            entry = parse(raw)
+            for item in ((entry or {}).get("message") or {}).get("content") or []:
+                if isinstance(item, dict) and item.get("type") == "tool_result" and item.get("tool_use_id"):
+                    ids.add(item["tool_use_id"])
+    return ids
+
+
+def claim_call_ids(path):
+    """The ids of the Bash calls in path that run a task claim."""
+    ids = set()
+    with open(path, "rb") as f:
+        for raw in f:
+            if CLAIM not in raw:
+                continue
+            entry = parse(raw)
+            if not entry or not is_claim(entry):
+                continue
+            for item in (entry.get("message") or {}).get("content") or []:
+                if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("id"):
+                    ids.add(item["id"])
+    return ids
 
 
 def android_task(root, sha):

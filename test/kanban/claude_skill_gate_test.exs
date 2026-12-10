@@ -970,6 +970,7 @@ EOF],
 
     test "refuses until a commit after the task changes the Android skills, agents or hooks",
          ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
       commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
 
       reason = denied!(claim_call(ctx))
@@ -989,6 +990,7 @@ EOF],
     end
 
     test "counts a lessons rule or a hook as an improvement, and more Kotlin not", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0) ++ claimed(ctx, "W6", 10))
       commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
       commit!(ctx.root, %{@review_screen => "class ReviewScreen2\n"}, "Fix the screen")
       assert denied!(claim_call(ctx)) =~ "W5 was an Android task"
@@ -1014,7 +1016,48 @@ EOF],
       assert denied!(claim_call(ctx)) =~ "W7 was an Android task"
     end
 
+    test "leaves a session that did not claim the Android task free to claim", ctx do
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+      assert claim_call(ctx) == nil
+
+      write_transcript(ctx, claimed(ctx, "W9", 0))
+      assert claim_call(ctx) == nil
+    end
+
+    test "counts only a claim's result, not another call that returned the task", ctx do
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+      id = "toolu_get"
+      get = bash_call(ctx, ~S(curl -s "$URL/api/tasks/W5"), 0)
+
+      get =
+        put_in(get, ["message", "content"], [hd(get["message"]["content"]) |> Map.put("id", id)])
+
+      result =
+        tool_result(
+          ctx,
+          0,
+          %{
+            "type" => "tool_result",
+            "tool_use_id" => id,
+            "content" => ~s({"data":{"identifier":"W5"}})
+          },
+          %{}
+        )
+
+      write_transcript(ctx, [get, result])
+      assert claim_call(ctx) == nil
+    end
+
+    test "refuses a session whose subagent claimed the Android task", ctx do
+      write_transcript(ctx, [])
+      ctx |> subagent_transcript("a1") |> File.write!(encode(claimed(ctx, "W5", 0)))
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task"
+    end
+
     test "checks only a command that runs the claim, not one that writes it", ctx do
+      write_transcript(ctx, claimed(ctx, "W5", 0))
       commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
 
       writes = "cat > t.sh <<'EOF'\ncurl -s -X POST \"$URL/api/tasks/claim\"\nEOF"
@@ -1402,6 +1445,18 @@ EOF],
       "content" => "Conversation compacted",
       "timestamp" => iso(ctx, at)
     }
+  end
+
+  # A claim call and its result, which names the claimed task.
+  defp claimed(ctx, identifier, at) do
+    id = "toolu_#{System.unique_integer([:positive])}"
+
+    call =
+      tool_call(ctx, at, "Bash", %{"command" => ~S(curl -s -X POST "$URL/api/tasks/claim")}, id)
+
+    content = Jason.encode!(%{"data" => %{"identifier" => identifier}})
+    item = %{"type" => "tool_result", "tool_use_id" => id, "content" => content}
+    [call, tool_result(ctx, at, item, %{})]
   end
 
   defp claim(ctx, at), do: bash_call(ctx, ~S(curl -s -X POST "$URL/api/tasks/claim"), at)

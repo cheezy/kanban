@@ -247,7 +247,7 @@ self-improvement loop, not a log, so the gate checks for the changes
 themselves.
 
 A Bash command that runs a task claim (`curl` to `/api/tasks/claim`, not a
-heredoc or a search that only names it) is refused when both of these hold:
+heredoc or a search that only names it) is refused when all three of these hold:
 
 - **The last task was an Android task.** The newest commit whose subject
   starts `Completed task <id>:`, the commit `after_doing` makes, touched
@@ -259,6 +259,10 @@ heredoc or a search that only names it) is refused when both of these hold:
   `lib/mix/lessons.ex`, `lib/mix/android/lessons.ex`, `test/android_checks.sh`
   or `mobile/android/CLAUDE.md`. Only committed changes count, since
   `before_doing` refuses a dirty tree anyway.
+- **This session owes the retro.** The checkout runs the Android hook set,
+  or a claim call in this session's transcripts (its subagents' included)
+  returned that task. Another session on the same branch, such as one working
+  Phoenix tasks while the Android app is built elsewhere, claims freely.
 
 The refusal comes before the claim reaches the server, so no task is claimed
 and `before_doing` does not run. To pass it, dispatch the
