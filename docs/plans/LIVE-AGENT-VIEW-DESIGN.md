@@ -8,8 +8,9 @@
 
 **Revised 2026-12-10**, as the start of a full redesign of `/agents`. The page becomes a page about agents only:
 - **Delivery trends and delivery health leave it.** Trends are already on the Metrics page. Target health, and the reasons a target is at risk or its work is stalled, move to the target page ([§4.1](#41-what-leaves-the-page)).
-- **The heartbeat ships early,** right after Phase 0 and ahead of the rest of the live view ([§23](#23-phased-delivery)). It fixes the Stuck state the mobile apps show for agents that are working.
+- **The heartbeat ships early,** as Phase 5, ahead of the rest of the live view ([§23](#23-phased-delivery)). It fixes the Stuck state the mobile apps show for agents that are working.
 - **The rest of the page's requirements are being worked out with the product owner.** The first round of questions was answered the same day ([§4.3](#43-open-questions-for-the-redesign), [§24](#24-decisions-needed)). The answers make the live view free on every plan, add a signal for a session between tasks ([§11.5](#115-session-signals)), and stop sending hook output: the plugins report each hook's outcome, never what it printed ([§11.3](#113-hook-runs)).
+- **Delivery is re-sequenced into thirteen phases,** each released to every user when it is complete, with no feature flags ([§23](#23-phased-delivery)).
 
 The references added on 2026-12-10 were checked against the source that day.
 
@@ -151,7 +152,7 @@ Two Claude Code sessions worked one board at once, each handing its tasks to `st
 | Agents: one agent working, the other "last active 24 minutes ago" | A runner's name reaches a task only at completion, so its row showed its last completion while its current task counted for the creator. |
 | Agents: Stuck, while the agent worked | The task had been claimed over 60 minutes before. Tasks on that board ran well over an hour that day. |
 
-The first two are fixed by Phase 0 with no plugin release. The third needs the heartbeat ([§23](#23-phased-delivery)).
+The first two are fixed by Phase 1 with no plugin release. The third needs the heartbeat ([§23](#23-phased-delivery)).
 
 ---
 
@@ -219,8 +220,8 @@ Each question is settled with the product owner before the screens are decompose
 | C | Does a roster card keep **the target its agent is advancing**, and does the roster keep its **at-risk-first ordering** (W1589)? | **Keep the target name** on the current task ([§7.2](#72-current-task-card)). **Replace the ordering** with the live ordering of [§6](#6-live-roster-cards), which puts the agents that need attention first. |
 | D | Which of the header's **agent counts, today's tiles and cycle time** stay? | **The agent counts and today's tiles stay.** Cycle time leaves; the Metrics page has it. |
 | E | With the trends gone, does the **time-range selector** still earn its place? | **No.** The page is about now; history is on the Metrics page. |
-| F | Is the **wall view** ([§8](#8-the-wall-view)) wanted, or is the roster enough? | **Yes**, built in Phase 2. |
-| G | What do the **mobile app problems** need from this page? | **The same rules everywhere:** the web header, the apps' Now count and the apps' Agents tab read one roster function (Phase 0). **And show what the apps get:** an "As the apps see it" section in the agent panel, shown to everyone who can see the agent ([§7.6](#76-as-the-apps-see-it)). |
+| F | Is the **wall view** ([§8](#8-the-wall-view)) wanted, or is the roster enough? | **Yes**, built in Phase 12. |
+| G | What do the **mobile app problems** need from this page? | **The same rules everywhere:** the web header, the apps' Now count and the apps' Agents tab read one roster function (Phase 1). **And show what the apps get:** an "As the apps see it" section in the agent panel, shown to everyone who can see the agent ([§7.6](#76-as-the-apps-see-it)). |
 | H | Should the plugins **send hook output** to the server at all, or only the steps and signals? | **No output; outcomes only.** Every team's hooks print different things, so the text is often only useful to the team that wrote them, and it can hold secrets. Each hook run's outcome is sent instead: hook, attempt, passed, failed or timed out, duration and the failing command ([§11.3](#113-hook-runs)). |
 
 ---
@@ -330,7 +331,7 @@ A timestamped list of every activity event and hook-run start or outcome for the
 
 ### 7.6 As the apps see it
 
-Asked for on 2026-12-10, to compare the web and the mobile apps while wrong agent states are being found in the apps (question G of [§4.3](#43-open-questions-for-the-redesign)).
+Asked for on 2026-12-10, to compare the web and the mobile apps while wrong agent states are being found in the apps (question G of [§4.3](#43-open-questions-for-the-redesign)). It ships first, in Phase 2, in the agent detail panel `/agents` has today, and moves into the live panel in Phase 9 ([§23](#23-phased-delivery)).
 
 A collapsed section at the foot of the panel shows this agent's entry exactly as `GET /api/me/agents` sends it to the viewer. That covers working, stuck, the current tasks with their `via`, last active, and the signal and step fields once they exist ([§13.4](#134-the-mobile-apps)). It also shows the decisions summary's `agents_working`.
 
@@ -577,7 +578,7 @@ plugin ──POST activity / session signal──▶ AgentActivityController
 
 ### 13.3 Roster rules
 
-`Kanban.Agents.Roster` changes as follows. Every rule but the last two needs only the claim, so it ships in Phase 0 and holds for agents on older plugins too.
+`Kanban.Agents.Roster` changes as follows. Every rule but the last two needs only the claim, so it ships in Phase 1 and holds for agents on older plugins too.
 
 | Rule | Change |
 |---|---|
@@ -595,7 +596,7 @@ A runner that names itself after the tool rather than the model, such as `Claude
 
 ### 13.4 The mobile apps
 
-The iOS and Android apps show the roster through `GET /api/me/agents` and the `me:agents` channel, and the working count through the decisions summary's `agents_working` ([the mobile design](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)). They render what the server sends, so the Phase 0 rules reach them with no app release. So does the early heartbeat ([§23](#23-phased-delivery)): it changes how the server sets the existing `stuck` key and the existing last-active time, not the keys themselves. The rest is an additive change to the contract, since no key may be removed or renamed (`KanbanWeb.API.Me.AgentJSON`):
+The iOS and Android apps show the roster through `GET /api/me/agents` and the `me:agents` channel, and the working count through the decisions summary's `agents_working` ([the mobile design](NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md)). They render what the server sends, so the Phase 1 rules reach them with no app release. So does the early heartbeat ([§23](#23-phased-delivery)): it changes how the server sets the existing `stuck` key and the existing last-active time, not the keys themselves. The rest is an additive change to the contract, since no key may be removed or renamed (`KanbanWeb.API.Me.AgentJSON`):
 
 | Change | Detail |
 |---|---|
@@ -733,7 +734,7 @@ Retention is configuration. Neither `agent_activity_events` nor `agent_sessions`
 | Reporting endpoints | The claiming agent's token, on a board it can modify |
 | Session signal endpoint | Any token that is not read-only, on its own board, if the board is not read-only |
 
-**Plan.** Decided on 2026-12-10: the live view is **free on every plan** (decision 1). This covers attribution, the heartbeat, session signals, the live cards, the panel, the wall view and Follow. There is no `:live_agent_view` plan feature, no `Plans.check_board/3` call on the reporting endpoints and no `LockedFeature` on `/agents`. Unlike the other items in *Agent controls and approvals*, it is aimed at everyone who runs agents. Until the screens ship, it is hidden behind a feature flag ([§21](#21-translations-dark-mode-and-docs)), like any unreleased feature.
+**Plan.** Decided on 2026-12-10: the live view is **free on every plan** (decision 1). This covers attribution, the heartbeat, session signals, the live cards, the panel, the wall view and Follow. There is no `:live_agent_view` plan feature, no `Plans.check_board/3` call on the reporting endpoints and no `LockedFeature` on `/agents`. Unlike the other items in *Agent controls and approvals*, it is aimed at everyone who runs agents. It has no feature flag either: each phase is released to every user when it is complete ([§23](#23-phased-delivery), decision 20).
 
 ---
 
@@ -778,7 +779,7 @@ No agent names, task titles or commands in metadata.
 
 ## 21. Translations, dark mode and docs
 
-- The new screens (Phase 2) ship behind a `:live_agent_view` feature flag through `Kanban.FeatureFlags`, registered as `docs/feature-flags.md` says, and both states are tested. Phase 0, the early heartbeat, session signals and the removal of the delivery sections are corrections, not new features, and ship without a flag.
+- No feature flag (decision 20). Each phase of [§23](#23-phased-delivery) is released to every user when it is complete, so each one must be complete and useful on its own.
 - Every visible string through `gettext`, including step names, signal states, hook states and aria labels; run `mix gettext.extract --merge` for all locales.
 - The failing command uses the existing monospace and surface tokens; signal colours use the existing status tokens, with icons and text so colour is never the only signal; verified with `mix dark_mode.scan` and in both themes per [the dark-mode contract](../dark-mode-contract.md).
 - The step tracker and hooks list have accessible names; the hooks list announces a hook's start, pass and failure through a polite live region.
@@ -858,94 +859,144 @@ Hermetic tests in each port: a stub server receives activity posts, hook outcome
 
 ## 23. Phased delivery
 
-### Phase 0 — Attribution (small, ships first)
+Re-sequenced on 2026-12-10 (decisions 20 and 21). The work is cut into thirteen phases. Each one is a thin slice through the server, the Stride plugin and the screen where it needs them, and each is **released to every user as soon as it is complete**. There are no feature flags: a phase is not finished until it is useful on its own.
 
-1. Add `claimed_by_agent` and `last_signal_at`; set them on claim, clear on unclaim and claim release; return the claim's `task_claims` id as `claim_id`.
+**Every phase includes** its tests, its strings in every locale, both themes, its docs (API pages, the user docs and Resources how-tos it changes), its telemetry and its `CHANGELOG.md` entry under `[Unreleased]`, mirrored in `priv/changelog/body.html`. There is no separate docs phase.
+
+**Order.** Phases 1 and 3 can be built side by side. Then 2, 4, 5, 6, 7, 8 and 9 in that order. Phases 10 to 13 follow 9 in any order, except that 11 needs 10.
+
+**Server before plugin.** In a phase that needs the plugin, the server part is released first. A plugin that reaches a server without the endpoint gets a `404`, which is never fatal ([§12](#12-plugin-changes)). Users must update the plugin for each plugin release, so the plugin work of Phases 5 and 6 goes out as one stride release, and that of Phases 7 and 8 as another.
+
+| Phase | Users get | Needs |
+|---|---|---|
+| 1. Correct roster | The right agent on each task, subagents under their parent's name, Working counted by claim, Review never Stuck; the web page and both apps agree | Server only |
+| 2. As the apps see it | The agent's entry as the apps receive it, in the agent panel | 1 |
+| 3. Why a target is at risk | The at-risk reasons and the interventions on the target page | None |
+| 4. A page about agents | `/agents` without the delivery sections, in the live ordering | 3 |
+| 5. Heartbeat | A healthy agent on a long task is no longer Stuck; releasing a task stops its agent | 1, plugin |
+| 6. Between tasks | A session running `after_review`, `after_goal` or a retro shows as working | 5, plugin |
+| 7. Current step | Each card shows the workflow step and time in it | 6, plugin |
+| 8. Hook outcomes | A Failed state and the last hook outcome on each card | 7, plugin |
+| 9. Live agent panel | Step tracker, hooks list, activity log, full page and replay | 8 |
+| 10. Quiet and Silent | The signal light; Stuck becomes Silent on the web | 9 |
+| 11. Mobile | Step, signal and Between tasks in both apps | 10, app releases |
+| 12. Wall view | A grid for a second screen | 9 |
+| 13. Actions | Release task, comment, follow an agent | 9 |
+
+### Phase 1 — Correct roster
+
+Server only; no plugin or app release. It fixes the first two rows of [§3.4](#34-observed-on-2026-12-09), and the apps pick it up because they render what the server sends ([§13.4](#134-the-mobile-apps)).
+
+1. Add `claimed_by_agent` and `last_signal_at` ([§14.1](#141-claimed_by_agent-on-tasks)); set `claimed_by_agent` on claim, clear it on unclaim and claim release; return the claim's `task_claims` id as `claim_id`.
 2. Use `claimed_by_agent` in the roster, feed and detail panel.
 3. Roll subagent names up to their base name and stop hiding them ([§13.3](#133-roster-rules)).
 4. Count Working by claim, through one function for the web header, the app's Now count and the app's Agents tab; add `current_tasks` and `via` to `GET /api/me/agents` ([§13.4](#134-the-mobile-apps)).
-5. Stop counting a task in Review toward Stuck.
+5. Stop counting a task in Review toward Stuck; Last active includes `last_signal_at`.
 
-Phase 0 needs no plugin release and fixes the first two rows of [§3.4](#34-observed-on-2026-12-09).
+### Phase 2 — As the apps see it
 
-### Early heartbeat — ships right after Phase 0
+Asked for to diagnose the wrong agent states found in the apps (question G of [§4.3](#43-open-questions-for-the-redesign)).
 
-Brought forward on 2026-12-10. The mobile apps are where wrong agent states are being found ([§3.4](#34-observed-on-2026-12-09)). The heartbeat fixes the one Phase 0 cannot: an agent shown as Stuck while it works on a task longer than an hour.
+6. The "As the apps see it" section ([§7.6](#76-as-the-apps-see-it)) in the agent detail panel `/agents` has today. It moves into the live agent panel in Phase 9.
 
-This is the smallest slice that does it. It needs:
-- `claim_id` and `last_signal_at`, which Phase 0 adds;
-- none of the tables or screens.
+### Phase 3 — Why a target is at risk
 
-6. `POST /api/tasks/:id/activity` accepting `heartbeat` only. It applies:
-   - the claim-holder rules of [§11.1](#111-common-rules);
-   - a new rate-limit surface;
-   - writing `last_signal_at` as [§14.1](#141-claimed_by_agent-on-tasks) says, with no event rows.
+Decided on 2026-12-10 ([§4.1](#41-what-leaves-the-page)). Independent of the reporting channel; it can be built alongside Phase 1. The target page gains the at-risk reasons before `/agents` loses them, so no release shows them on neither page.
 
-   The response carries `directive: null` (decision 5). Any other step is refused with `422 invalid_event` until Phase 1. The endpoint is documented in its API page, the API README table, the OpenAPI file and `EndpointDocs`.
-7. The claim extension, with `409 claim_released` and `409 claim_expired` (decision 4).
-8. The liveness rule. A task whose current claim has sent a heartbeat sets the existing `stuck` flag after 30 minutes without a signal, the Silent threshold of [§10.1](#101-signal-states), instead of 60 minutes after its newest timestamp. A task with no heartbeat keeps the 60-minute rule. Last active includes `last_signal_at`.
+7. The target page's "Why this target is at risk" section, for one target. It shows the stalled goals, the agents stalling them, an estimate past the date and the predecessor. It carries Reassign and Reprioritize with their dialogs and undo.
+8. "Planning With Targets" in the Resources how-tos gains the section.
 
-   Every reader of the flag follows with no screen or app change: the web header and roster, the at-risk explainer, `GET /api/me/agents` and both apps. The names Silent and Quiet and the signal light come with the screens (Phase 2) (decision 14).
-9. The stride plugin (Claude Code). It adds:
-   - the heartbeat, with its all-tool registration ([§12](#12-plugin-changes));
-   - the claim id, read from the claim response;
-   - `409` surfaced to the agent as a stop message;
-   - `STRIDE_LIVE_REPORTING=0`.
+### Phase 4 — A page about agents
 
-   The `.sh` and `.ps1` hooks change in lockstep, with hermetic tests and a plugin release. The heartbeat part of `stride/docs/porting-live-reporting.md` is written here.
-10. The `[:kanban, :api, :agent_activity_recorded]` telemetry event ([§20](#20-telemetry)), and the heartbeat and `409` handling in `docs/AI-WORKFLOW.md` and `docs/AGENT-HOOK-EXECUTION-GUIDE.md`.
+Released after Phase 3.
 
-The server ships before the plugin. A plugin that reaches a server without the endpoint gets a `404`, which is never fatal ([§12](#12-plugin-changes)). Agents on the other ports keep the 60-minute rule until they send heartbeats (Phase 3).
+9. `/agents` without the trends band, health band, explainer, cycle time and time-range menu, and without their loads. The page keeps the agent counts and today's tiles. A roster card names its task's target from the goal. The roster takes the live ordering of [§6](#6-live-roster-cards), with the states that exist by then.
+10. "Watching your agents" in the Resources how-tos loses the three sections. The success rate is dropped, not moved (question A).
 
-### Session signals — after the early heartbeat
+### Phase 5 — Heartbeat
+
+Brought forward on 2026-12-10. The mobile apps are where wrong agent states are being found ([§3.4](#34-observed-on-2026-12-09)). The heartbeat fixes the one Phase 1 cannot: an agent shown as Stuck while it works on a task longer than an hour. It needs `claim_id` and `last_signal_at` from Phase 1, and none of the tables or screens.
+
+11. `POST /api/tasks/:id/activity` accepting `heartbeat` only. It applies:
+    - the claim-holder rules of [§11.1](#111-common-rules);
+    - a new rate-limit surface;
+    - writing `last_signal_at` as [§14.1](#141-claimed_by_agent-on-tasks) says, with no event rows.
+
+    The response carries `directive: null` (decision 5). Any other step is refused with `422 invalid_event` until Phase 7. The endpoint is documented in its API page, the API README table, the OpenAPI file and `EndpointDocs`.
+12. The claim extension, with `409 claim_released` and `409 claim_expired` (decision 4).
+13. The liveness rule. A task whose current claim has sent a heartbeat sets the existing `stuck` flag after 30 minutes without a signal, the Silent threshold of [§10.1](#101-signal-states), instead of 60 minutes after its newest timestamp. A task with no heartbeat keeps the 60-minute rule.
+
+    Every reader of the flag follows with no screen or app change: the web header and roster, the target page's at-risk section, `GET /api/me/agents` and both apps. The names Silent and Quiet and the signal light come in Phase 10 (decision 14).
+14. The stride plugin (Claude Code). It adds:
+    - the heartbeat, with its all-tool registration ([§12](#12-plugin-changes));
+    - the claim id, read from the claim response;
+    - `409` surfaced to the agent as a stop message;
+    - `STRIDE_LIVE_REPORTING=0`.
+
+    The `.sh` and `.ps1` hooks change in lockstep, with hermetic tests. The heartbeat part of `stride/docs/porting-live-reporting.md` is written here.
+15. The `[:kanban, :api, :agent_activity_recorded]` telemetry event ([§20](#20-telemetry)), and the heartbeat and `409` handling in `docs/AI-WORKFLOW.md` and `docs/AGENT-HOOK-EXECUTION-GUIDE.md`.
+
+### Phase 6 — Between tasks
 
 Added on 2026-12-10 (decision 10). A session running `after_review`, `after_goal` or a retro stops showing as Idle ([§11.5](#115-session-signals)).
 
-11. The `agent_sessions` table, `POST /api/agent_sessions/signal` with its rate limit, and its API page, README row, OpenAPI entry and `EndpointDocs`. Also the `agent_session_signal` telemetry event, and an Oban cron job that deletes stale rows. The job later becomes part of the retention worker.
-12. The roster rules: Between tasks counted with Working and not Idle, including in `Kanban.Agents.Idle`. On `GET /api/me/agents` this adds `between_tasks`, and `agents_working` counts these sessions.
-   - On `/agents`: the session's card and "of which N between tasks" in the header, translated in every locale.
-   - In the apps: the count changes with no release. Showing the session itself needs an app change, made with the Phase 2 mobile work.
-13. The stride plugin's session signal, in `.sh` and `.ps1`, with hermetic tests. If timing allows, it goes in the same plugin release as the heartbeat (item 9).
+16. The `agent_sessions` table ([§14.4](#144-agent_sessions)), `POST /api/agent_sessions/signal` with its rate limit, and its API page, README row, OpenAPI entry and `EndpointDocs`. Also the `agent_session_signal` telemetry event, and an Oban cron job that deletes stale rows. The job becomes part of the retention worker in Phase 7.
+17. The roster rules: Between tasks counted with Working and not Idle, including in `Kanban.Agents.Idle`. On `GET /api/me/agents` this adds `between_tasks`, and `agents_working` counts these sessions.
+    - On `/agents`: the session's card and "of which N between tasks" in the header.
+    - In the apps: the count changes with no release. Showing the session itself comes with Phase 11.
+18. The stride plugin's session signal, in `.sh` and `.ps1`, with hermetic tests. Phases 5 and 6 go out in one stride release.
 
-### Delivery sections leave `/agents` — any time
+### Phase 7 — Current step
 
-Decided on 2026-12-10 ([§4.1](#41-what-leaves-the-page)). This work is independent of the reporting channel. The target page gains the at-risk reasons before `/agents` loses them, so no release shows them on neither page.
+19. The `agent_activity_events` table ([§14.2](#142-agent_activity_events)) with `attempt`, `failed_command` and `source` from the start, the `Kanban.AgentActivity` context and `Steps`.
+20. The activity endpoint widened from heartbeats to the workflow steps, storing events.
+21. The retention worker: activity events after 30 days, and the stale session rows of Phase 6.
+22. Each live roster card shows the current step and time in it ([§6](#6-live-roster-cards)); an agent that sends no events shows "No live reporting — update the Stride plugin" ([§19](#19-agents-on-older-plugins)).
+23. The stride plugin's step events ([§12](#12-plugin-changes)), and the dispatcher's name passed to the task runner. The step part of `stride/docs/porting-live-reporting.md`.
 
-14. The target page's "Why this target is at risk" section, for one target. It shows the stalled goals, the agents stalling them, an estimate past the date and the predecessor. It carries Reassign and Reprioritize with their dialogs and undo.
-15. `/agents` without the trends band, health band, explainer, cycle time and time-range menu, and without their loads. The page keeps the agent counts and today's tiles. A roster card names its task's target from the goal. The roster takes the live ordering of [§6](#6-live-roster-cards), with the states that exist by then.
-16. The Resources how-tos and CHANGELOG. The success rate is dropped, not moved (question A).
+### Phase 8 — Hook outcomes
 
-### Phase 1 — Server
+24. Hook outcomes in activity events: the hook steps, `attempt`, `failed_command` and `timed_out`, with the `Redactor` ([§11.3](#113-hook-runs), [§16.2](#162-redaction)).
+25. Record the `*_result` payloads and the stored `after_goal` result as outcomes, without their output.
+26. The Failed state and the last hook outcome on each card ([§6](#6-live-roster-cards)).
+27. The stride plugin's hook outcomes, with a heartbeat between hook commands. Phases 7 and 8 go out in one stride release.
 
-17. `agent_activity_events` table and schema, with `attempt`, `failed_command` and `source`.
-18. `Kanban.AgentActivity` context, `Liveness`, `Steps` and `Redactor`.
-19. The activity endpoint widened from heartbeats to every step, storing events.
-20. Hook outcomes in activity events: the hook steps, `attempt`, `failed_command` and `timed_out`, with redaction and docs ([§11.3](#113-hook-runs)).
-21. Record the `*_result` payloads and the stored `after_goal` result as outcomes, without their output.
-22. Retention worker and the rest of the telemetry.
+### Phase 9 — Live agent panel
 
-### Phase 2 — Screens
+28. The live agent panel ([§7](#7-the-live-agent-panel)): header, task card, step tracker, hooks list and activity log, inline from the roster and as the full page `/agents/live/:agent_key` ([§5](#5-where-it-lives)), with the replay of earlier tasks.
+29. The `{:agent_activity, payload}` broadcast and stream updates ([§15](#15-live-delivery-to-the-browser)).
+30. "As the apps see it" moves into this panel.
+31. The user page `docs/live-agent-view.md` and the Resources how-to "Watch your agents work" ([§21](#21-translations-dark-mode-and-docs)).
 
-All behind the `:live_agent_view` feature flag until released ([§21](#21-translations-dark-mode-and-docs)).
+### Phase 10 — Quiet and Silent
 
-23. Live roster cards, header counts, the Silent and Quiet names and the signal light for live-capable agents.
-24. Live agent panel: header, task card, step tracker, activity log, and its full page ([§5](#5-where-it-lives)).
-25. The "As the apps see it" section ([§7.6](#76-as-the-apps-see-it)).
-26. The hooks list ([§7.4](#74-hook-console)).
-27. Wall view.
-28. Actions: Release task, Comment, Follow notifications.
-29. Mobile: the signal, step and between-tasks fields in the contract and on `me:agents`, both apps' Agents screens, and their strings ([§13.4](#134-the-mobile-apps)).
-30. Docs, Resources how-to, CHANGELOG.
+32. The signal light, the names Active, Quiet and Silent, Silent replacing Stuck on the web ([§10](#10-signals-and-liveness)), the 15-second tick, the header counts and the status filter.
 
-### Phase 3 — Plugins
+### Phase 11 — Mobile
 
-31. The rest of the shared contract `stride/docs/porting-live-reporting.md`.
-32. stride: step events, hook outcomes with a heartbeat between hook commands, the dispatcher's name passed to the task runner, tests (`.sh` and `.ps1`).
-33. Then stride-gemini, stride-copilot, stride-codex, stride-opencode and stride-pi, two tasks each. First the heartbeat, session signal, claim id and 409 handling; then the workflow steps and hook outcomes.
+33. The signal, step and between-tasks fields in the contract and on `me:agents`, both apps' Agents screens, and their strings in all seven locales ([§13.4](#134-the-mobile-apps)). Released with an app release of each app.
 
-Phase 2 can be built against stored test data while Phase 3 is in progress; the view is useful as soon as the first port reports.
+### Phase 12 — Wall view
 
-Questions A to H of [§4.3](#43-open-questions-for-the-redesign) are answered. Any requirement still found for the page may add, change or drop items in Phases 1 to 3 before they are decomposed.
+34. `/agents?view=wall` ([§8](#8-the-wall-view)).
+
+### Phase 13 — Actions
+
+35. Release task, Comment on task and Follow an agent, with its notifications ([§9](#9-what-a-user-can-do)).
+
+### Alongside: the other plugins
+
+36. stride-gemini, stride-copilot, stride-codex, stride-opencode and stride-pi, two releases each:
+    - after Phase 6: the heartbeat, session signal, claim id and `409` handling;
+    - after Phase 8: the workflow steps and hook outcomes.
+
+    Until a port sends heartbeats, its agents keep the 60-minute rule. Each port's release is useful to its own users as soon as it ships.
+
+### Alongside: the Stop switch
+
+The Stop switch stays its own roadmap item ([§18](#18-relationship-to-the-stop-switch)). The plugins handle its `directive` field from Phase 5.
+
+Questions A to H of [§4.3](#43-open-questions-for-the-redesign) are answered. Any requirement still found for the page may add, change or drop items in Phases 7 to 13 before they are decomposed.
 
 ---
 
@@ -968,9 +1019,11 @@ Every decision below was made by the product owner on 2026-12-10.
 | 11 | Stored output size per run | **Not applicable:** no output is stored (decision 19). |
 | 12 | Per-project opt-out for reporting | **Yes**, `STRIDE_LIVE_REPORTING=0`. |
 | 13 | Live panel as a full page or inline only | **Both:** inline from the roster, full page at `/agents/live/:agent_key` for sharing. |
-| 14 | Does the early heartbeat rename Stuck to Silent? | **No.** It changes the rule behind the existing `stuck` flag, so the web page and both apps are right with no screen or app release. The names change with the screens in Phase 2. |
+| 14 | Does the early heartbeat rename Stuck to Silent? | **No.** It changes the rule behind the existing `stuck` flag, so the web page and both apps are right with no screen or app release. The names change in Phase 10. |
 | 15 | Delivery trends and delivery health on `/agents`? | **Removed.** Trends are on the Metrics page; target health and the reasons a target is at risk move to the target page ([§4.1](#41-what-leaves-the-page)). |
-| 16 | When does the heartbeat ship? | **Right after Phase 0**, before the rest of the live view ([§23](#23-phased-delivery)). |
+| 16 | When does the heartbeat ship? | **Phase 5**, after the roster fixes, the apps' view and the move of the delivery sections, and before the rest of the live view ([§23](#23-phased-delivery)). |
 | 17 | The rest of the page redesign | Questions A to H of [§4.3](#43-open-questions-for-the-redesign) are all answered. |
 | 18 | Is the heartbeat free? | **Yes**, like attribution: it corrects what the page and apps already show (and decision 1 later made everything free). |
 | 19 | Send hook output? | **No; outcomes only** (question H of [§4.3](#43-open-questions-for-the-redesign)). Each team's hooks differ, so the output is rarely useful to anyone but the agent, and it risks leaking secrets. The plugins send each hook's attempt, result, duration and failing command ([§11.3](#113-hook-runs)). |
+| 20 | Feature flags? | **None.** Each phase is released to every user as soon as it is complete ([§23](#23-phased-delivery)). |
+| 21 | How is the work sequenced? | **Thirteen phases, each a release with value of its own** ([§23](#23-phased-delivery)), replacing the server, screens and plugins phases. |
