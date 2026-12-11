@@ -7,17 +7,22 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.designsystem.R as DesignR
+import java.util.Locale
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +47,9 @@ class ShellActivityTest {
     private val now = app.getString(DesignR.string.tab_now)
     private val review = app.getString(DesignR.string.tab_review)
     private val newTask = app.getString(DesignR.string.shell_new_task)
+    private val boards = app.getString(DesignR.string.tab_boards)
+    private val back = app.getString(DesignR.string.shell_back)
+    private val readyBoard = app.getString(DesignR.string.now_ready_empty_board, BOARD).uppercase(Locale.ENGLISH)
     private val waiting = app.resources.getQuantityString(DesignR.plurals.goal_waiting_on_you, COUNT, COUNT)
 
     @Test
@@ -50,6 +58,32 @@ class ShellActivityTest {
             compose.onNode(hasText(now) and hasClickAction())
                 .assertIsSelected()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, waiting))
+        }
+    }
+
+    @Test
+    fun `a Review card on Now opens its review over Now`() {
+        signIn().use {
+            compose.waitUntilExactlyOneExists(hasText(REVIEW_TITLE), WAIT_MILLIS)
+
+            compose.onNodeWithText(REVIEW_TITLE, useUnmergedTree = true).performScrollTo().performClick()
+
+            compose.waitUntilExactlyOneExists(hasContentDescription(back), WAIT_MILLIS)
+            compose.onNode(hasText(now) and hasClickAction()).assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `a Ready card on Now opens its board`() {
+        signIn().use {
+            val ready = hasClickAction() and hasText(readyBoard)
+            compose.waitUntilExactlyOneExists(hasText(REVIEW_TITLE), WAIT_MILLIS)
+
+            // The list composes only the cards in view; the Ready card is the last.
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(ready)
+            compose.onNode(ready).performClick()
+
+            compose.waitUntilExactlyOneExists(hasText(boards) and hasClickAction() and isSelected(), WAIT_MILLIS)
         }
     }
 
@@ -96,5 +130,9 @@ class ShellActivityTest {
 
         /** The decisions waiting in the stub's fixtures. */
         const val COUNT = 4
+
+        /** The stub's Review card and the board its Ready card names. */
+        const val REVIEW_TITLE = "Add a sign-in screen"
+        const val BOARD = "Stride Development"
     }
 }

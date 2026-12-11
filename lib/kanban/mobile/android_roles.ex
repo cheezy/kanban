@@ -46,6 +46,10 @@ defmodule Kanban.Mobile.AndroidRoles do
   the 1.45 line height it inherits from `.app` and -0.01 em, where `title` is
   1.2 and -0.02 em. Every other value stays the token's.
 
+  A component the design draws in a size or weight that no slot gives gets a
+  style of its own in `StrideTextStyles`, a text style changed the way a slot
+  is, so a screen never writes a size or a weight (W2836).
+
   ## What the theme does not give
 
   A theme gives a component its role's colour and its slot's style, not every
@@ -134,6 +138,20 @@ defmodule Kanban.Mobile.AndroidRoles do
 
   @slot_letter_spacings %{"titleLarge" => -0.01}
 
+  # The Now screen's (W2836): `.live`, a `.seg` chip, `.btn-small`, a card's
+  # 13.5 px `.quote` and `.meta`, the hook's mono quote, which inherits the
+  # line height and letter spacing of `.app`, and the Ready card's 14.5 px line.
+  @component_styles [
+    {"live", "footnote", %{"size" => 12, "weight" => 600}},
+    {"segment", "footnote", %{"weight" => 500}},
+    {"segmentCount", "code",
+     %{"size" => 11, "weight" => 500, "line_height" => 1.45, "letter_spacing" => -0.005}},
+    {"buttonSmall", "subheadline", %{"weight" => 500}},
+    {"detail", "subheadline", %{"size" => 13.5}},
+    {"detailMono", "code", %{"size" => 12.5, "line_height" => 1.45, "letter_spacing" => -0.005}},
+    {"cardBody", "body", %{"size" => 14.5}}
+  ]
+
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."
   @spec color_roles() :: [{String.t(), tokens()}]
   def color_roles, do: @color_roles
@@ -170,6 +188,15 @@ defmodule Kanban.Mobile.AndroidRoles do
   """
   @spec slot_letter_spacings() :: %{String.t() => float()}
   def slot_letter_spacings, do: @slot_letter_spacings
+
+  @doc """
+  The styles of the components the design draws at a size or weight no type
+  slot gives, as `{Kotlin name, text style, changes}`, where the changes are
+  the `"size"` in sp, the CSS `"weight"`, the `"line_height"` as a share of the
+  size and the `"letter_spacing"` in em that differ from the text style.
+  """
+  @spec component_styles() :: [{String.t(), String.t(), %{String.t() => number()}}]
+  def component_styles, do: @component_styles
 
   @doc """
   The token a role is in a theme, `"light"` or `"dark"`: the role's one token,

@@ -37,12 +37,18 @@ public fun OfflineBanner(
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
-    val colors = StrideTheme.colors
     val context = LocalContext.current
     val locale = currentLocale()
     val format = remember(context, locale, timeZone) {
         DateFormat.getTimeFormat(context).apply { this.timeZone = timeZone }
     }
+    OfflineNotice(stringResource(R.string.offline_banner, format.format(Date.from(fetchedAt))), modifier)
+}
+
+/** The design's offline `.notice` saying [text]; TalkBack reads it as one sentence and the icon is decoration. */
+@Composable
+public fun OfflineNotice(text: String, modifier: Modifier = Modifier) {
+    val colors = StrideTheme.colors
     Row(
         modifier =
             modifier
@@ -59,7 +65,7 @@ public fun OfflineBanner(
             modifier = Modifier.padding(top = 1.dp).size(textScaled(ICON))
         )
         Text(
-            text = stringResource(R.string.offline_banner, format.format(Date.from(fetchedAt))),
+            text = text,
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium.wrapping(),
             modifier = Modifier.weight(1f)

@@ -20,10 +20,11 @@ import androidx.compose.ui.unit.dp
  * radius 16 (`shapes.large`) and no shadow, its parts [spacing] apart inside
  * [contentPadding]. The `.section` the Agents board groups goals in is the same
  * surface with [SECTION_PADDING]. Given [onClick], the whole card is one
- * button, which Material keeps at least 48 dp.
+ * button, which Material keeps at least 48 dp. A screen draws a card that is
+ * no [DecisionCard], as Now's Ready is empty row, on it.
  */
 @Composable
-internal fun StrideCard(
+public fun StrideCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = CARD_PADDING,

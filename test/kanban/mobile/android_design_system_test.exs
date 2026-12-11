@@ -63,6 +63,13 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
     light_colors |> render!(dark_colors, opts) |> Map.fetch!(AndroidDesignSystem.kotlin_path())
   end
 
+  defp kotlin_with(component_styles, opts \\ []) do
+    %{}
+    |> tokens(%{}, opts)
+    |> AndroidDesignSystem.render!(component_styles)
+    |> Map.fetch!(AndroidDesignSystem.kotlin_path())
+  end
+
   defp kotlin_of(tokens) do
     tokens |> AndroidDesignSystem.render!() |> Map.fetch!(AndroidDesignSystem.kotlin_path())
   end
@@ -102,8 +109,8 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
       header = part(kotlin(), "// Never edit this file by hand", "package ")
 
       assert header =~
-               "lib/kanban/mobile/android_roles.ex for a Material role or a type slot's\n" <>
-                 "// size, weight, line height or letter spacing"
+               "lib/kanban/mobile/android_roles.ex for a Material role, a type slot's\n" <>
+                 "// size, weight, line height or letter spacing, or a component's style"
     end
 
     test "lets only core:designsystem make a StrideColors or read a theme's" do
@@ -198,7 +205,7 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
 
     test "writes the text styles largest first" do
       names =
-        ~r/public val (\w+): TextStyle =/
+        ~r/public val (\w+): TextStyle =\n/
         |> Regex.scan(kotlin(), capture: :all_but_first)
         |> List.flatten()
 
@@ -272,6 +279,48 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
 
       assert type |> String.split("letterSpacing = ") |> length() ==
                map_size(AndroidRoles.slot_letter_spacings()) + 1
+    end
+
+    test "writes each component style in StrideTextStyles as its text style changed" do
+      assert kotlin() =~ """
+                 // The components the design draws at a size or weight no type slot gives.
+                 public val live: TextStyle = footnote.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                 public val segment: TextStyle = footnote.copy(fontWeight = FontWeight.Medium)
+                 public val segmentCount: TextStyle = code.copy(
+                     fontSize = 11.sp,
+                     fontWeight = FontWeight.Medium,
+                     lineHeight = 1.45.em,
+                     letterSpacing = (-0.005).em
+                 )
+                 public val buttonSmall: TextStyle = subheadline.copy(fontWeight = FontWeight.Medium)
+                 public val detail: TextStyle = subheadline.copy(fontSize = 13.5.sp)
+                 public val detailMono: TextStyle = code.copy(fontSize = 12.5.sp, lineHeight = 1.45.em, letterSpacing = (-0.005).em)
+                 public val cardBody: TextStyle = body.copy(fontSize = 14.5.sp)
+
+                 /** The styles shown in capitals: upper-case their text in the reader's locale. */
+             """
+    end
+
+    test "writes no line longer than ktlint's 120 characters, so ktlintFormat leaves the file as written" do
+      long = for line <- String.split(kotlin(), "\n"), String.length(line) > 120, do: line
+
+      assert long == []
+    end
+
+    test "writes a component style one line long while it fits in 120 characters" do
+      assert kotlin_with([{"wide", "code", %{"size" => 12.5, "line_height" => 1.45}}]) =~
+               "    public val wide: TextStyle = code.copy(fontSize = 12.5.sp, lineHeight = 1.45.em)\n"
+    end
+
+    test "writes a component style that changes nothing as its text style" do
+      assert kotlin_with([{"plain", "body", %{}}]) =~ "    public val plain: TextStyle = body\n"
+    end
+
+    test "keeps the component styles out of the styles held to the tokens" do
+      by_token = part(kotlin(), "internal val byToken: Map<String, TextStyle> =", "\n    }\n")
+
+      assert by_token =~ "\"body\" to body"
+      refute by_token =~ "live"
     end
 
     test "writes the radii in dp, smallest first" do
@@ -452,6 +501,44 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
       assert_raise ArgumentError,
                    ~s(mobile.tokens: text style "line-box" has no Kotlin name),
                    fn -> render!(%{}, %{}, text_style: styles) end
+    end
+
+    test "a component style with a text style's Kotlin name" do
+      assert_raise ArgumentError,
+                   ~s(mobile.tokens: the component style "largeTitle" has no Kotlin name of its own),
+                   fn -> kotlin_with([{"largeTitle", "body", %{"size" => 14.5}}]) end
+    end
+
+    test "a component style whose Kotlin name is a member the generated object adds" do
+      assert_raise ArgumentError,
+                   ~s(mobile.tokens: the component style "lineBox" has no Kotlin name of its own),
+                   fn -> kotlin_with([{"lineBox", "body", %{"size" => 14.5}}]) end
+    end
+
+    test "a component style whose name is not a Kotlin name" do
+      assert_raise ArgumentError,
+                   ~s(mobile.tokens: the component style "card-body" has no Kotlin name of its own),
+                   fn -> kotlin_with([{"card-body", "body", %{"size" => 14.5}}]) end
+    end
+
+    test "two component styles with one name" do
+      styles = [{"detail", "body", %{"size" => 13.5}}, {"detail", "footnote", %{"weight" => 500}}]
+
+      assert_raise ArgumentError,
+                   ~s(mobile.tokens: the component style "detail" has no Kotlin name of its own),
+                   fn -> kotlin_with(styles) end
+    end
+
+    test "a component style whose text style is gone" do
+      assert_raise ArgumentError,
+                   "mobile.tokens: the component style live is caption, which is not a text style",
+                   fn -> kotlin_with([{"live", "caption", %{"weight" => 600}}]) end
+    end
+
+    test "a component style with a weight its text style's family does not declare" do
+      assert_raise ArgumentError,
+                   "mobile.tokens: the component style detailMono has weight 600, not 400 or 500",
+                   fn -> kotlin_with([{"detailMono", "code", %{"weight" => 600}}]) end
     end
 
     test "a radius whose Kotlin name is a keyword" do

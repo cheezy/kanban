@@ -7,7 +7,7 @@ import java.time.format.DateTimeParseException
 import kotlinx.serialization.SerializationException
 
 /** Why a [StrideApi] call gave no answer the app can use. */
-internal enum class ApiFailure {
+public enum class ApiFailure {
     /** No answer came: offline, a timeout, or no usable token just now. */
     UNREACHABLE,
 
@@ -22,7 +22,7 @@ internal enum class ApiFailure {
  * 2xx answer with no body included, are [ApiFailure.REFUSED]. A cancellation
  * is none of these and passes through.
  */
-internal inline fun <T> apiCall(call: () -> T, onFailure: (ApiFailure) -> T): T = try {
+public inline fun <T> apiCall(call: () -> T, onFailure: (ApiFailure) -> T): T = try {
     call()
 } catch (_: IOException) {
     onFailure(ApiFailure.UNREACHABLE)

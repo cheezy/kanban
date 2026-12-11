@@ -42,6 +42,17 @@ class ConnectivityTest {
     }
 
     @Test
+    fun `online reads true with the network and false once it is lost`() = runTest {
+        connectivity.online.test {
+            assertEquals(true, awaitItem())
+
+            callback().onLost(requireNotNull(manager.activeNetwork))
+
+            assertEquals(false, awaitItem())
+        }
+    }
+
+    @Test
     fun `a network coming back switches to online`() = runTest {
         shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, null)
         connectivity.states.test {

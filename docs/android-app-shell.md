@@ -43,8 +43,10 @@ grabber has 18 dp above and below it, and the `--scrim` token behind it in
 both themes. Below Cancel it pads only the system's navigation bar, whose
 inset is the board's 24 dp, as the bar does.
 
-Each destination's screen is a blank placeholder until the task that builds it
-replaces it.
+Now's first screen is the Now screen ([Android Now](android-now.md)), which
+`MainActivity` hands the shell as a slot; a Review card opens its review on
+Now's stack, still a blank placeholder. Every other destination's screen is a
+blank placeholder until the task that builds it replaces it.
 
 ### State
 
@@ -91,7 +93,9 @@ front and when the app comes back to the front with the shell showing, and
 stops when the app leaves the front or another root replaces the shell; a new
 configuration neither stops nor resumes it. Sign in forgets each channel's last
 state, so the next person never gets it
-([Android Live Channel](android-live-channel.md)).
+([Android Live Channel](android-live-channel.md)). Now follows the same
+moments through `NowSession`: the shell starts it with the channel and on a
+return to the front, and forgets what it showed at Sign in.
 
 ## Settings and the New task sheet
 

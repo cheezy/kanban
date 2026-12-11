@@ -31,15 +31,17 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
 /**
  * The design's decision card (`.dcard`): why it waits, how many tasks it
  * holds up and for how long, the task, its agent, the reviewer's verdicts and
- * the issue, with the screen's buttons in [actions], laid out in a row 8 dp
- * apart that wraps when they do not fit, as at 200% in German. Given
- * [onClick], the card opens what it stands for.
+ * the issue, then what the screen adds for the card's kind in [detail], with
+ * the screen's buttons in [actions], laid out in a row 8 dp apart that wraps
+ * when they do not fit, as at 200% in German. Given [onClick], the card opens
+ * what it stands for.
  */
 @Composable
 public fun DecisionCard(
     content: DecisionCardContent,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    detail: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
     StrideCard(modifier = modifier, onClick = onClick) {
@@ -79,6 +81,7 @@ public fun DecisionCard(
             }
         }
         content.issue?.let { issue -> DecisionIssue(issue) }
+        detail?.invoke()
         actions?.let { buttons ->
             FlowRow(
                 modifier = Modifier.padding(top = 4.dp),

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The JVM tests' manifest merges AppAuth's through core:data, whose
+         redirect activities name a scheme placeholder that no build sets.
+         They are taken out as the app's own manifest takes them out
+         (docs/android-sign-in.md), so the Robolectric tests build without a
+         scheme. -->
+    <application>
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            tools:node="remove" />
+        <activity
+            android:name="net.openid.appauth.AuthorizationManagementActivity"
+            tools:node="remove" />
+    </application>
+
+</manifest>

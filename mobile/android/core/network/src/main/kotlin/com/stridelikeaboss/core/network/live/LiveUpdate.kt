@@ -12,7 +12,7 @@ import kotlinx.serialization.SerializationException
  * The two channels the app joins on its one socket, each with the one event
  * it pushes (docs/api/me_channels.md).
  */
-internal enum class LiveTopic(val topic: String, val event: String) {
+public enum class LiveTopic(internal val topic: String, internal val event: String) {
     /** The person's decisions, as `GET /api/me/decisions` returns them. */
     INBOX("me:inbox", "decisions"),
 
@@ -24,12 +24,12 @@ internal enum class LiveTopic(val topic: String, val event: String) {
  * A channel's whole state as it pushed it, the same body its REST route
  * answers with; each one replaces the last, and none is merged into another.
  */
-internal sealed interface LiveUpdate {
+public sealed interface LiveUpdate {
     /** `me:inbox`'s state: the body of GET /api/me/decisions. */
-    data class Decisions(val decisions: DecisionList) : LiveUpdate
+    public data class Decisions(val decisions: DecisionList) : LiveUpdate
 
     /** `me:agents`'s state: the body of GET /api/me/agents. */
-    data class Agents(val agents: MeAgents) : LiveUpdate
+    public data class Agents(val agents: MeAgents) : LiveUpdate
 }
 
 /**

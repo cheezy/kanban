@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** How [LiveChannel]'s socket stands. */
-internal enum class LiveState {
+public enum class LiveState {
     /** Nobody listens, or the app is away. */
     IDLE,
 
@@ -40,6 +40,18 @@ internal enum class LiveState {
 
     /** The plan does not include the app, or this version is too old; nothing connects until started again. */
     UNAVAILABLE
+}
+
+/** What a screen listens to: [LiveChannel]'s pushes and its socket's state. */
+public interface LiveUpdates {
+    /** The socket's state now, then each change. */
+    public val state: StateFlow<LiveState>
+
+    /**
+     * [topic]'s newest state, at once when there is one, then each one it
+     * pushes that differs from the last, for as long as the caller collects.
+     */
+    public fun updates(topic: LiveTopic): Flow<LiveUpdate>
 }
 
 /** What the app shell tells [LiveChannel] as the app comes and goes and the person signs out. */
@@ -75,7 +87,8 @@ public class LiveChannel internal constructor(
     private val socketToken: suspend () -> SocketTokenAnswer,
     private val connector: LiveConnector,
     dispatcher: CoroutineDispatcher
-) : LiveLifecycle {
+) : LiveLifecycle,
+    LiveUpdates {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val latest = LiveTopic.entries.associateWith { MutableStateFlow<LiveUpdate?>(null) }
     private val listeners = mutableMapOf<LiveTopic, Int>()
@@ -88,15 +101,10 @@ public class LiveChannel internal constructor(
     private var failures = 0
     private var away = false
 
-    /** The socket's state now, then each change. */
-    internal val state: StateFlow<LiveState> = current.asStateFlow()
+    override val state: StateFlow<LiveState> = current.asStateFlow()
 
-    /**
-     * [topic]'s newest state, at once when there is one, then each one it
-     * pushes that differs from the last, for as long as the caller collects.
-     * Two listeners of one topic share one join.
-     */
-    internal fun updates(topic: LiveTopic): Flow<LiveUpdate> = latest.getValue(topic)
+    /** Two listeners of one topic share one join. */
+    override fun updates(topic: LiveTopic): Flow<LiveUpdate> = latest.getValue(topic)
         .filterNotNull()
         .onStart { scope.launch { listen(topic) } }
         .onCompletion { scope.launch { stopListening(topic) } }

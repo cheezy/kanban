@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** Whether the device has a network that reaches the internet, which the offline banner shows. */
@@ -37,6 +38,9 @@ public class Connectivity internal constructor(private val manager: Connectivity
         manager.registerDefaultNetworkCallback(callback)
         awaitClose { manager.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged().conflate()
+
+    /** [states] as whether the device is online. */
+    internal val online: Flow<Boolean> = states.map { state -> state == ConnectivityState.Online }
 
     /**
      * [states] as a [StateFlow] in [scope], such as a view model's, starting

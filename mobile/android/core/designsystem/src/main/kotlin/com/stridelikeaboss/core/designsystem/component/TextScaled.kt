@@ -19,12 +19,12 @@ import java.util.Locale
  */
 @Composable
 @ReadOnlyComposable
-internal fun textScaled(value: Float): Dp = with(LocalDensity.current) { value.sp.toDp() }
+public fun textScaled(value: Float): Dp = with(LocalDensity.current) { value.sp.toDp() }
 
 /** The locale the composition shows, which a test sets through its qualifiers. */
 @Composable
 @ReadOnlyComposable
-internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
+public fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
 
 /** Long words break with a hyphen, as the iOS app's text does, rather than mid-word. */
-internal fun TextStyle.wrapping(): TextStyle = copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
+public fun TextStyle.wrapping(): TextStyle = copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)

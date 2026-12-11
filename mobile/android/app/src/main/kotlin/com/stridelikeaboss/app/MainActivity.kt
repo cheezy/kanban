@@ -16,6 +16,10 @@ import com.stridelikeaboss.app.signin.SignInEffect
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.app.update.openStore
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.feature.now.NowDestination
+import com.stridelikeaboss.feature.now.NowNavigator
+import com.stridelikeaboss.feature.now.NowRoute
+import com.stridelikeaboss.feature.now.NowViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -23,19 +27,28 @@ import kotlinx.coroutines.launch
  * The app's single activity. It shows the Sign in screen until the device is
  * signed in and its plan includes the app, then the shell, and the Update
  * required screen once the server refuses this version, as the shell's view
- * model decides. It opens the browser for the sign-in view model and tells it
- * and the shell when the app comes to the front and leaves it.
+ * model decides. It opens the browser for the sign-in view model, opens what
+ * a Now card names, and tells the sign-in view model and the shell when the
+ * app comes to the front and leaves it.
  */
 @AndroidEntryPoint
 internal class MainActivity : ComponentActivity() {
     private val app: AppViewModel by viewModels()
     private val signIn: SignInViewModel by viewModels()
     private val shell: ShellViewModel by viewModels()
+    private val now: NowViewModel by viewModels()
+    private val navigator = NowNavigator { destination ->
+        when (destination) {
+            is NowDestination.Review -> shell.openReview(destination.taskId)
+            is NowDestination.Backlog -> shell.openBacklog(destination.boardId)
+            is NowDestination.Web -> openWebPage(destination.url)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        shell.follow(app.uiState, signIn.uiState)
+        shell.follow(app.uiState, signIn.uiState, now)
         setContent {
             val screen by shell.screen.collectAsStateWithLifecycle()
             val signInState by signIn.uiState.collectAsStateWithLifecycle()
@@ -47,7 +60,8 @@ internal class MainActivity : ComponentActivity() {
                     signInActions = signIn,
                     shell = shellState,
                     shellActions = shell.actions,
-                    onOpenStore = { link -> openStore(link) }
+                    onOpenStore = { link -> openStore(link) },
+                    now = { NowRoute(now, navigator) }
                 )
             }
         }

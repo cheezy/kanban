@@ -29,9 +29,10 @@ channel, which this one follows, is in [iOS Live Channel](ios-live-channel.md).
 `state` is a `StateFlow<LiveState>`: `IDLE`, `CONNECTING`, `LIVE`, `WAITING`,
 `SIGNED_OUT` or `UNAVAILABLE`.
 
-No screen listens yet, so `updates`, `state` and their types are `internal` to
-core:network; the task that builds the first screen to listen makes them
-`public`. The app's module names only `LiveChannel`, its `create` and
+Now is the first screen to listen, through core:data's `DecisionRepository`
+([Android Now](android-now.md)), so `LiveUpdates`, `LiveUpdate`, `LiveTopic`
+and `LiveState` are `public`. The app binds `LiveChannel` as the
+`LiveUpdates` the repository takes, and the shell alone calls its
 `LiveLifecycle`.
 
 `LiveChannel` runs on a daemon thread of its own, `stride-live`, which is also

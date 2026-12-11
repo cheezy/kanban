@@ -416,3 +416,18 @@ W2835 (the live channel), fixed in the task:
   W2833 to W2835 that asked a KDoc to name every rule, binding, answer or
   callback: each rewording drew the next completeness finding, and they cost
   5 of W2835's 7 reviewer runs.
+- A button whose action the app does not build yet is disabled, never enabled
+  with nothing behind it; the model answers whether it can be tapped
+  (`NowCard.canTap`), and only a button offline says it needs a connection
+  (W2836).
+- A decision a composable reads (a button's state, a chip's selection, whether
+  a card shows buttons) is a property of the model with its own test, never a
+  comparison in the composable (W2836).
+- Draw a notice the design system already has (`OfflineNotice`) rather than
+  a second copy in a feature (W2836).
+- A board's row with `justify-content: space-between` and `gap` keeps the gap
+  when the parts nearly fill it: an arrangement with `spacing` equal to the
+  gap, tested across widths (W2836).
+- A board value a child inherits (`.app`'s line height and letter spacing)
+  goes into the component style too, and a generated Kotlin line over ktlint's
+  120 characters is written wrapped as ktlintFormat leaves it (W2836).

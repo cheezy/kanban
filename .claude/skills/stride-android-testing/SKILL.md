@@ -28,6 +28,8 @@ commands in full. `android-skills:android-testing` has the general patterns.
 **JVM tests**
 - Robolectric runs SDK 34: SDK 35 and later need JDK 21, and the build pins JDK 17 (`app/src/test/resources/robolectric.properties`). A module with Robolectric tests gets its own `robolectric.properties` with `sdk=34` (W2825).
 - Count a debug stub's calls in a Hilt activity test with a nested `@Module` that replaces the debug module (`@UninstallModules`) and wraps its provider in a counting fake, as `ShellRefreshTest` does; name no stub class itself, which `android_project_test.exs` keeps to debug sources, tests included (W2833).
+- Give a library module whose JVM tests merge AppAuth (through `:core:data`'s or `:core:auth`'s graph) a `src/test/AndroidManifest.xml` that removes AppAuth's two activities with `tools:node="remove"`: its unit-test manifest merge fails on the missing `appAuthRedirectScheme`, as `:feature:now`'s did (W2836).
+- Give a Robolectric Compose test that calls `enableAccessibilityChecks()` `@GraphicsMode(GraphicsMode.Mode.NATIVE)`: without it the checks' screenshot is a null bitmap and every interaction throws `NullPointerException` in `setHasAlpha` (W2836).
 - Annotate a Robolectric test `@RunWith(AndroidJUnit4::class)`; a screenshot test adds `@GraphicsMode(GraphicsMode.Mode.NATIVE)` and a `@Config(qualifiers = …)` for its device (`w411dp-h914dp-xxhdpi` is the phone in `AppShellScreenshotTest`).
 - Use the `v2` Compose test rules (`androidx.compose.ui.test.junit4.v2.createComposeRule`, `createEmptyComposeRule`), as the existing tests do.
 - Test coroutines with `runTest` and a `StandardTestDispatcher` injected through the dispatcher qualifier; never `Thread.sleep` or a real `delay` to wait for state `lesson:sleep-in-test`

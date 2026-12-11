@@ -7,6 +7,7 @@ import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.live.LiveLifecycle
+import com.stridelikeaboss.feature.now.NowSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Optional
 import javax.inject.Inject
@@ -39,6 +40,7 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
 
     private val root = MutableStateFlow<RootScreen>(RootScreen.Blank)
     private var following: Job? = null
+    private var now: NowSession? = null
     private var away = false
 
     /** What fills the app's window, as [RootScreen.of] decides it. */
@@ -51,11 +53,12 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /**
      * Decides the root's screen from [app] and [signIn] for as long as this
      * view model lives, in the background too, so a sign-out clears the shell
-     * while the app is away. Only the first call starts it: a new activity
-     * after a new configuration finds it running.
+     * and [now] while the app is away. Only the first call starts it: a new
+     * activity after a new configuration finds it running.
      */
-    fun follow(app: StateFlow<AppUiState>, signIn: StateFlow<SignInUiState>) {
+    fun follow(app: StateFlow<AppUiState>, signIn: StateFlow<SignInUiState>, now: NowSession) {
         if (following != null) return
+        this.now = now
         root.value = RootScreen.of(app.value, signIn.value.phase)
         following = viewModelScope.launch {
             combine(app, signIn) { update, person -> RootScreen.of(update, person.phase) }
@@ -74,9 +77,9 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     }
 
     /**
-     * Loads the summary again and resumes the live channel when the app comes
-     * back to the front with the shell showing; the start a new configuration
-     * brings is no return.
+     * Loads the summary and Now again and resumes the live channel when the
+     * app comes back to the front with the shell showing; the start a new
+     * configuration brings is no return.
      */
     fun onForeground() {
         if (away && router.showsShell) {
@@ -94,7 +97,10 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
                 if (!away) live.resume()
             }
 
-            screen == RootScreen.SignIn -> live.forget()
+            screen == RootScreen.SignIn -> {
+                live.forget()
+                now?.forget()
+            }
 
             screen != RootScreen.Shell -> live.stop()
         }
@@ -102,5 +108,16 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
 
     private fun refresh() {
         viewModelScope.launch { router.refresh() }
+        now?.start()
+    }
+
+    /** Opens the review of [taskId] over Now. */
+    fun openReview(taskId: Int) {
+        router.openReview(taskId)
+    }
+
+    /** Opens [boardId] on the Boards destination, on its Backlog column. */
+    fun openBacklog(boardId: Int) {
+        router.openBacklog(boardId.toLong())
     }
 }

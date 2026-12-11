@@ -24,7 +24,11 @@ defmodule Kanban.Mobile.AndroidDesignSystem do
       its line height and letter spacing in `em`, as the tokens give them. Each
       keeps its whole line height on a first and a last line, as CSS does. A
       `TextStyle` cannot say that its text is in capitals, so `capitals` names
-      the styles that are.
+      the styles that are. Beside them are the component styles
+      `Kanban.Mobile.AndroidRoles.component_styles/0` derives from a text
+      style, for a component the design draws at a size or weight no type slot
+      gives. `Kanban.Mobile.AndroidTextStyles` writes this object and the type
+      scale.
     * `StrideTypography`: Material's type scale, each slot drawn from one of
       those text styles, with the size, weight, line height and letter spacing
       `Kanban.Mobile.AndroidRoles` gives a slot the design draws at another
@@ -38,14 +42,13 @@ defmodule Kanban.Mobile.AndroidDesignSystem do
   """
 
   alias Kanban.Mobile.AndroidRoles
-  alias Kanban.Mobile.IosDesignSystem
+  alias Kanban.Mobile.AndroidTextStyles
 
   @kotlin_path "mobile/android/core/designsystem/src/main/kotlin/com/stridelikeaboss/core/designsystem/DesignTokens.kt"
 
   # A token name: lower-case letters and digits joined by single hyphens.
   @token_name_re ~r/^[a-z0-9]+(-[a-z0-9]+)*$/
   @kotlin_name_re ~r/^[a-z][A-Za-z0-9]*$/
-  @style_name_re ~r/^[a-z]+(-[a-z]+)*$/
   @radius_name_re ~r/^[a-z][a-z0-9]*$/
   @hex_re ~r/^#([0-9a-f]{6})([0-9a-f]{2})?$/
 
@@ -54,49 +57,34 @@ defmodule Kanban.Mobile.AndroidDesignSystem do
                package return super this throw true try typealias typeof val var when while
                byToken capitals lineBox)
 
-  # The families `StrideFonts` bundles, by the first family of a font stack.
-  @families %{"Geist" => "StrideFonts.Geist", "Geist Mono" => "StrideFonts.GeistMono"}
-
-  # The weights each family declares in StrideFonts.kt. Compose draws another
-  # weight as the nearest one made bold by the renderer, not as the font's own.
-  @font_weights %{
-    "StrideFonts.Geist" => [400, 500, 600, 700],
-    "StrideFonts.GeistMono" => [400, 500]
-  }
-  @weights %{
-    400 => "FontWeight.Normal",
-    500 => "FontWeight.Medium",
-    600 => "FontWeight.SemiBold",
-    700 => "FontWeight.Bold"
-  }
-
   @doc "The generated Kotlin file, relative to the project root."
   @spec kotlin_path() :: String.t()
   def kotlin_path, do: @kotlin_path
 
-  @doc """
-  The CSS weights each font family of `StrideFonts` declares, by the family's
-  Kotlin name. A text style or a type slot in another weight is refused.
-  """
+  @doc "The CSS weights each font family of `StrideFonts` declares; see `Kanban.Mobile.AndroidTextStyles`."
   @spec font_weights() :: %{String.t() => [400 | 500 | 600 | 700]}
-  def font_weights, do: @font_weights
+  defdelegate font_weights, to: AndroidTextStyles
 
   @doc """
   Renders the file from the token map. Raises `ArgumentError` when the themes
   do not hold the same colours, a colour's name is not a token name or has no
   Kotlin name of its own, a colour is not a hex value, a Material role or type
   slot names a token the map lacks, a text style has a name, family or weight
-  the app cannot use, a radius has no Kotlin name, or the dark theme changes a
+  the app cannot use, a component style has no name of its own, names no text
+  style or has a weight its family lacks, a radius has no Kotlin name, or the dark theme changes a
   font, a radius or a text style, which the app draws the same in both themes.
   """
-  @spec render!(map()) :: %{String.t() => String.t()}
-  def render!(%{"themes" => %{"light" => light, "dark" => dark}}) do
+  @spec render!(map(), [{String.t(), String.t(), map()}]) :: %{String.t() => String.t()}
+  def render!(
+        %{"themes" => %{"light" => light, "dark" => dark}},
+        component_styles \\ AndroidRoles.component_styles()
+      ) do
     names = color_names!(light["color"], dark["color"])
     same_in_both_themes!(light, dark)
-    styles = text_styles!(light)
+    type = AndroidTextStyles.kotlin!(light, @reserved, component_styles)
     radii = radii!(light["radius"])
 
-    %{@kotlin_path => kotlin(names, styles, radii, light, dark)}
+    %{@kotlin_path => kotlin(names, type, radii, light, dark)}
   end
 
   # Every colour token with its Kotlin name, sorted by token.
@@ -215,134 +203,6 @@ defmodule Kanban.Mobile.AndroidDesignSystem do
     end
   end
 
-  # Every text style, largest first, as `{token, Kotlin name, style, family}`.
-  defp text_styles!(%{"text_style" => styles, "font" => fonts}) do
-    styles
-    |> Enum.sort_by(fn {name, style} -> {-style["size_pt"], name} end)
-    |> Enum.map(&text_style!(&1, fonts))
-  end
-
-  defp text_style!({name, style}, fonts) do
-    {name, style_name!(name), style, style_family!(name, style["family"], fonts)}
-  end
-
-  defp style_name!(name) do
-    property = camel_case(name)
-
-    if property in @reserved or not Regex.match?(@style_name_re, name) do
-      raise ArgumentError, "mobile.tokens: text style #{inspect(name)} has no Kotlin name"
-    end
-
-    property
-  end
-
-  defp style_family!(name, token, fonts) when token in ["font-sans", "font-mono"] do
-    family = IosDesignSystem.first_family!(token, fonts[token])
-
-    case Map.fetch(@families, family) do
-      {:ok, kotlin} ->
-        kotlin
-
-      :error ->
-        raise ArgumentError,
-              "mobile.tokens: text style #{name} is in #{inspect(family)}, which the Android app does not bundle"
-    end
-  end
-
-  defp style_family!(name, token, _fonts) do
-    raise ArgumentError,
-          "mobile.tokens: text style #{name} is in #{inspect(token)}, not font-sans or font-mono"
-  end
-
-  # `subject` says whose weight it is, a text style or a type slot, and `family`
-  # is the Kotlin name of the family it is drawn in.
-  defp weight!(subject, weight, family) do
-    declared = Map.fetch!(@font_weights, family)
-
-    if weight not in declared do
-      {last, others} = List.pop_at(declared, -1)
-
-      raise ArgumentError,
-            "mobile.tokens: #{subject} has weight #{inspect(weight)}, not #{Enum.join(others, ", ")} or #{last}"
-    end
-
-    Map.fetch!(@weights, weight)
-  end
-
-  defp text_style_values(styles) do
-    Enum.map_join(styles, "\n\n", fn {name, property, style, family} ->
-      """
-          public val #{property}: TextStyle =
-              TextStyle(
-                  fontFamily = #{family},
-                  fontWeight = #{weight!("text style #{name}", style["weight"], family)},
-                  fontSize = #{number(style["size_pt"])}.sp,
-                  lineHeight = #{number(style["line_height"])}.em,
-                  letterSpacing = #{number(style["letter_spacing_em"])}.em,
-                  lineHeightStyle = lineBox
-              )\
-      """
-    end)
-  end
-
-  # The styles the tokens mark `uppercase`, as a Kotlin set.
-  defp capitals(styles) do
-    case for {_name, property, %{"uppercase" => true}, _family} <- styles, do: property do
-      [] -> "emptySet()"
-      properties -> "setOf(#{Enum.join(properties, ", ")})"
-    end
-  end
-
-  defp styles_by_token(styles) do
-    Enum.map_join(styles, ",\n", fn {name, property, _style, _family} ->
-      "            \"#{name}\" to #{property}"
-    end)
-  end
-
-  defp typography(styles) do
-    properties =
-      Map.new(styles, fn {name, property, _style, family} -> {name, {property, family}} end)
-
-    Enum.map_join(AndroidRoles.type_slots(), ",\n", fn {slot, style} ->
-      {property, family} = slot_property!(slot, style, properties)
-      "            #{slot} = #{property}#{slot_copy(slot, family)}"
-    end)
-  end
-
-  # What a slot the design draws at another value than its text style changes.
-  defp slot_copy(slot, family) do
-    [
-      slot_value("fontSize", AndroidRoles.slot_sizes()[slot], "sp"),
-      slot_weight(slot, AndroidRoles.slot_weights()[slot], family),
-      slot_value("lineHeight", AndroidRoles.slot_line_heights()[slot], "em"),
-      slot_value("letterSpacing", AndroidRoles.slot_letter_spacings()[slot], "em")
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> slot_copy()
-  end
-
-  defp slot_copy([]), do: ""
-  defp slot_copy(changes), do: ".copy(#{Enum.join(changes, ", ")})"
-
-  defp slot_value(_name, nil, _unit), do: nil
-  defp slot_value(name, value, unit), do: "#{name} = #{number(value)}.#{unit}"
-
-  defp slot_weight(_slot, nil, _family), do: nil
-
-  defp slot_weight(slot, weight, family),
-    do: "fontWeight = #{weight!("the type scale's #{slot}", weight, family)}"
-
-  defp slot_property!(slot, style, properties) do
-    case Map.fetch(properties, style) do
-      {:ok, property_and_family} ->
-        property_and_family
-
-      :error ->
-        raise ArgumentError,
-              "mobile.tokens: the type scale's #{slot} is #{style}, which is not a text style"
-    end
-  end
-
   # Every radius, smallest first, as `{token, Kotlin name, dp}`.
   defp radii!(radius) do
     radius
@@ -378,13 +238,14 @@ defmodule Kanban.Mobile.AndroidDesignSystem do
   defp number(value) when is_number(value) and value >= 0, do: to_string(value)
   defp number(value) when is_number(value), do: "(#{value})"
 
-  defp kotlin(names, styles, radii, light, dark) do
+  defp kotlin(names, {text_styles, typography}, radii, light, dark) do
     """
     // Generated by `mix mobile.tokens` from mobile/shared/tokens/tokens.json.
     // Never edit this file by hand: change assets/css/app.css for a colour or a
     // radius, lib/kanban/mobile/type_scale.ex for a text style or
-    // lib/kanban/mobile/android_roles.ex for a Material role or a type slot's
-    // size, weight, line height or letter spacing, and run the task.
+    // lib/kanban/mobile/android_roles.ex for a Material role, a type slot's
+    // size, weight, line height or letter spacing, or a component's style, and
+    // run the task.
 
     package com.stridelikeaboss.core.designsystem
 
@@ -445,40 +306,9 @@ defmodule Kanban.Mobile.AndroidDesignSystem do
             )
         }
 
-    /**
-     * The `text_style` tokens. A size is in sp, so it follows the reader's font
-     * scale, and a line height and a letter spacing are shares of the size.
-     */
-    public object StrideTextStyles {
-        // A line is as high as its line height, as in CSS and in Material's own
-        // styles: Compose's default trims the first and the last line.
-        private val lineBox: LineHeightStyle =
-            LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None)
+    #{text_styles}
 
-    #{text_style_values(styles)}
-
-        /** The styles shown in capitals: upper-case their text in the reader's locale. */
-        public val capitals: Set<TextStyle> = #{capitals(styles)}
-
-        /** Every style by its token's name, for the tests that hold this file to the tokens. */
-        internal val byToken: Map<String, TextStyle> =
-            mapOf(
-    #{styles_by_token(styles)}
-            )
-    }
-
-    /**
-     * Material's type scale: every slot is one of the text styles, drawn as the
-     * design draws its component where the two differ: a button's text, a
-     * navigation bar's label and a title in the design's weight, the label at
-     * its size and a title at its line height and letter spacing.
-     */
-    internal val StrideTypography: Typography =
-        with(StrideTextStyles) {
-            Typography(
-    #{typography(styles)}
-            )
-        }
+    #{typography}
 
     /** The `--r-*` corner radii, in dp. */
     public object StrideRadius {

@@ -42,6 +42,9 @@ internal sealed interface ShellRoute {
     /** A destination's first screen, at the bottom of its stack. */
     data class Home(val destination: Destination) : ShellRoute
 
+    /** A task's review, opened from a Review card on Now. */
+    data class Review(val taskId: Int) : ShellRoute
+
     /** A board, opened on [column]. */
     data class Board(val boardId: Long, val column: BoardColumn) : ShellRoute
 }

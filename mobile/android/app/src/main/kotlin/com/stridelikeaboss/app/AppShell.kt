@@ -81,19 +81,25 @@ import com.stridelikeaboss.core.designsystem.component.CountBadge
  * window the rail, with the avatar on Now's first screen. The New task button
  * floats above the bar on Now's first screen and heads the rail on every
  * destination. Settings is pushed over all of it, and the New task sheet is
- * held here, over every destination. Each destination's screen is a blank
- * placeholder until its task builds it.
+ * held here, over every destination. Now's first screen is [now]; the
+ * others stay blank placeholders until their tasks build them.
  */
 @Composable
-internal fun AppShell(state: ShellState, actions: ShellActions, modifier: Modifier = Modifier) {
+internal fun AppShell(
+    state: ShellState,
+    actions: ShellActions,
+    modifier: Modifier = Modifier,
+    now: @Composable () -> Unit = {}
+) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
     val latest by rememberUpdatedState(state)
+    val latestNow by rememberUpdatedState(now)
     val screens = if (state.settingsOpen) listOf(ShellScreen.MAIN, ShellScreen.SETTINGS) else listOf(ShellScreen.MAIN)
     NavDisplay(backStack = screens, modifier = modifier, onBack = { actions.back() }) { screen ->
         NavEntry(screen) {
             when (screen) {
-                ShellScreen.MAIN -> ShellMain(latest, actions)
+                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow)
                 ShellScreen.SETTINGS -> SettingsPlaceholder(onBack = { actions.back() })
             }
         }
@@ -115,7 +121,8 @@ private enum class ShellScreen {
  * Material's NavigationSuiteScaffold does.
  */
 @Composable
-private fun ShellMain(state: ShellState, actions: ShellActions) {
+private fun ShellMain(state: ShellState, actions: ShellActions, now: @Composable () -> Unit) {
+    val latestNow by rememberUpdatedState(now)
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
     val suiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val onBar = suiteType == NavigationSuiteType.NavigationBar
@@ -140,7 +147,11 @@ private fun ShellMain(state: ShellState, actions: ShellActions) {
                     backStack = state.stack,
                     modifier = Modifier.padding(padding),
                     onBack = { actions.back() }
-                ) { route -> NavEntry(route) { Box(Modifier.fillMaxSize()) } }
+                ) { route ->
+                    NavEntry(route) {
+                        Box(Modifier.fillMaxSize()) { if (route == NOW_HOME) latestNow() }
+                    }
+                }
             }
         }
     }
@@ -358,6 +369,7 @@ private fun NewTaskButton(onClick: () -> Unit) {
     }
 }
 
+private val NOW_HOME = ShellRoute.Home(Destination.NOW)
 private val RAIL_WIDTH = 88.dp
 private val RAIL_PADDING = 24.dp
 private val RAIL_SPACING = 12.dp

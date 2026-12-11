@@ -1,0 +1,58 @@
+package com.stridelikeaboss.app.now
+
+import androidx.lifecycle.SavedStateHandle
+import com.stridelikeaboss.app.signin.SignInViewModel
+import com.stridelikeaboss.core.auth.ServerConfig
+import com.stridelikeaboss.core.data.Cache
+import com.stridelikeaboss.core.data.Connectivity
+import com.stridelikeaboss.core.data.DecisionRepository
+import com.stridelikeaboss.core.data.DecisionSource
+import com.stridelikeaboss.core.network.StrideApi
+import com.stridelikeaboss.core.network.live.LiveChannel
+import dagger.BindsOptionalOf
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.components.ViewModelComponent
+import java.time.Clock
+import java.util.Optional
+import javax.inject.Provider
+import kotlin.jvm.optionals.getOrNull
+
+/**
+ * A debug build's stub of the decisions Now reads, from the fixtures the stub
+ * sign-in answers from. A release build binds none.
+ */
+internal fun interface StubDecisionSource {
+    /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
+    fun decisions(mode: String?): DecisionSource?
+}
+
+/**
+ * What Now reads: the decisions through the one API client, cache and live
+ * channel, or a debug build's stub when the launch names one.
+ */
+@Module
+@InstallIn(ViewModelComponent::class)
+internal abstract class NowModule {
+    /** Bound only by a debug build, in its own source set. */
+    @BindsOptionalOf
+    abstract fun stubDecisions(): StubDecisionSource
+
+    companion object {
+        @Provides
+        fun clock(): Clock = Clock.systemUTC()
+
+        @Provides
+        fun decisions(
+            stub: Optional<StubDecisionSource>,
+            launch: SavedStateHandle,
+            api: Provider<StrideApi>,
+            cache: Provider<Cache>,
+            channel: Provider<LiveChannel>,
+            connectivity: Provider<Connectivity>,
+            server: ServerConfig
+        ): DecisionSource = stub.getOrNull()?.decisions(launch.get<String>(SignInViewModel.STUB_EXTRA))
+            ?: DecisionRepository.create(api.get(), cache.get(), channel.get(), connectivity.get(), server.origin)
+    }
+}

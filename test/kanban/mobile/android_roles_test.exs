@@ -187,6 +187,52 @@ defmodule Kanban.Mobile.AndroidRolesTest do
     assert needless == []
   end
 
+  test "component_styles/0 gives the Now screen's components the design's sizes and weights" do
+    assert AndroidRoles.component_styles() == [
+             {"live", "footnote", %{"size" => 12, "weight" => 600}},
+             {"segment", "footnote", %{"weight" => 500}},
+             {"segmentCount", "code",
+              %{"size" => 11, "weight" => 500, "line_height" => 1.45, "letter_spacing" => -0.005}},
+             {"buttonSmall", "subheadline", %{"weight" => 500}},
+             {"detail", "subheadline", %{"size" => 13.5}},
+             {"detailMono", "code",
+              %{"size" => 12.5, "line_height" => 1.45, "letter_spacing" => -0.005}},
+             {"cardBody", "body", %{"size" => 14.5}}
+           ]
+  end
+
+  test "a component style changes only values its text style draws otherwise" do
+    styles = TypeScale.build(%{"letter_spacing_em" => -0.005, "line_height" => 1.45})
+
+    keys = %{
+      "size" => "size_pt",
+      "weight" => "weight",
+      "line_height" => "line_height",
+      "letter_spacing" => "letter_spacing_em"
+    }
+
+    needless =
+      for {name, style, changes} <- AndroidRoles.component_styles(),
+          {change, value} <- changes,
+          not is_map_key(styles, style) or styles[style][keys[change]] == value,
+          do: {name, change}
+
+    assert needless == []
+  end
+
+  test "a component style's weight is one its text style's font family declares" do
+    styles = TypeScale.build(%{"letter_spacing_em" => -0.005, "line_height" => 1.45})
+    families = %{"font-sans" => "StrideFonts.Geist", "font-mono" => "StrideFonts.GeistMono"}
+
+    undrawn =
+      for {name, style, %{"weight" => weight}} <- AndroidRoles.component_styles(),
+          family = families[styles[style]["family"]],
+          weight not in Map.get(AndroidDesignSystem.font_weights(), family, []),
+          do: name
+
+    assert undrawn == []
+  end
+
   test "token/2 gives a role's one token in both themes" do
     assert AndroidRoles.token("ink", "light") == "ink"
     assert AndroidRoles.token("ink", "dark") == "ink"

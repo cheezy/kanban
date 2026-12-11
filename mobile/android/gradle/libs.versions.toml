@@ -84,6 +84,8 @@ androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref =
 
 # The update-required screen (app, W2828)
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+# The Now screen's view model (feature:now, W2836), on the same lifecycle release.
+androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel", version.ref = "lifecycle" }
 
 # The app shell (app, W2833): the navigation suite is BOM-managed.
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }

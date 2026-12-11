@@ -14,8 +14,8 @@ import com.stridelikeaboss.app.update.UpdateRequiredScreen
 /**
  * The app's root, as [RootScreen] decides it: Update required, the Sign in
  * screen, the background alone while the sign-in has not answered, or the
- * shell. Only the shell shows what the server said about the person, so a
- * device that is signed out shows none of it.
+ * shell, with [now] as Now's first screen. Only the shell shows what the
+ * server said about the person, so a device that is signed out shows none of it.
  */
 @Composable
 internal fun StrideApp(
@@ -25,7 +25,8 @@ internal fun StrideApp(
     shell: ShellState,
     shellActions: ShellActions,
     onOpenStore: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    now: @Composable () -> Unit = {}
 ) {
     when (screen) {
         is RootScreen.UpdateRequired ->
@@ -35,6 +36,6 @@ internal fun StrideApp(
 
         RootScreen.Blank -> Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
 
-        RootScreen.Shell -> AppShell(shell, shellActions, modifier)
+        RootScreen.Shell -> AppShell(shell, shellActions, modifier, now)
     }
 }

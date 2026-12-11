@@ -51,6 +51,7 @@ import com.stridelikeaboss.core.designsystem.component.GOAL_COUNT_TAG
 import com.stridelikeaboss.core.designsystem.component.GoalSection
 import com.stridelikeaboss.core.designsystem.component.HighlightClass
 import com.stridelikeaboss.core.designsystem.component.OfflineBanner
+import com.stridelikeaboss.core.designsystem.component.OfflineNotice
 import com.stridelikeaboss.core.designsystem.component.StatusTone
 import com.stridelikeaboss.core.designsystem.component.StrideCard
 import com.stridelikeaboss.core.designsystem.component.StrideProgressBar
@@ -416,6 +417,14 @@ class SharedComponentAccessibilityTest {
         val sentence = text.joinToString("") { it.text }
         assertTrue(sentence, sentence.startsWith("Offline · showing what you had at "))
         assertTrue(sentence, sentence.contains("9:41"))
+        compose.onAllNodesWithContentDescription("", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `an offline notice reads its text as one sentence with no icon label`() {
+        show { OfflineNotice("Offline, and nothing is saved yet.", Modifier.testTag("notice")) }
+        val text = compose.onNodeWithTag("notice").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)
+        assertEquals(listOf("Offline, and nothing is saved yet."), text?.map { it.text })
         compose.onAllNodesWithContentDescription("", substring = true).assertCountEquals(0)
     }
 

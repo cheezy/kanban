@@ -83,6 +83,11 @@ a later goal builds, reads the decisions count through this same `Cache`: it
 runs in the app's process, so the lock keeps its reads apart from the app's
 stores.
 
+`DecisionRepository` in core:data is the first reader: it keeps
+`CacheKey.decisions` for the Now screen, storing an answer only after the
+screen showed it and each `me:inbox` push
+([Android Now](android-now.md)).
+
 ## Where it lives
 
 The cache is the Room database `stride-cache.db` (`Cache.DATABASE_NAME`) in
