@@ -1,0 +1,168 @@
+defmodule Kanban.Agents.Claims do
+  @moduledoc """
+  Who holds a task right now (W3170): the claimer-attribution rules shared by
+  `Kanban.Agents.Roster`, `Kanban.Agents.Events` and `Kanban.Agents.Detail`.
+
+  A task in Doing or Review belongs to the agent that claimed it,
+  `claimed_by_agent`, under the human it was claimed for, `assigned_to`. Only
+  when `claimed_by_agent` is nil (a task claimed before the column existed, or
+  one moved by hand) does it fall back to the agent that created or completed
+  it, the rule the roster used before.
+
+  `claimed_by_agent` is read for unarchived Doing and Review tasks only. A task
+  in Done keeps its claimer as history, and that is never current work, so
+  every function here ignores it outside those two columns.
+
+  These are display rules, never authorization: no access decision reads
+  `claimed_by_agent`.
+  """
+
+  alias Kanban.Agents
+
+  @doc """
+  Whether a task is a live claim: unarchived, in Doing or Review, and carrying
+  a `claimed_by_agent`. The single place that decides when `claimed_by_agent`
+  counts. Maps without the key (older projections) are not live claims.
+  """
+  @spec active_claim?(map()) :: boolean()
+  def active_claim?(task) do
+    is_binary(Map.get(task, :claimed_by_agent)) and Agents.unarchived?(task) and
+      (Agents.doing?(task) or Agents.in_review?(task))
+  end
+
+  @doc """
+  Whether the agent identity `{name, owner_key}` is the live claimer of a
+  task: the task is a live claim, its `claimed_by_agent` is `name`, and its
+  `assigned_to` owner has `owner_key`.
+  """
+  @spec claimed_by?(map(), {String.t(), String.t()}) :: boolean()
+  def claimed_by?(task, {name, owner_key}) do
+    active_claim?(task) and task.claimed_by_agent == name and claim_owner_key(task) == owner_key
+  end
+
+  defp claim_owner_key(task), do: task |> claim_owner_map() |> Agents.owner_key_for_owner()
+
+  @doc """
+  Whether the agent identity holds a task as current work. A live claim
+  belongs to its claimer alone; any other task falls back to the agent that
+  created or completed it.
+  """
+  @spec holds?(map(), {String.t(), String.t()}) :: boolean()
+  def holds?(task, identity) do
+    if active_claim?(task),
+      do: claimed_by?(task, identity),
+      else: created_or_completed_by?(task, identity)
+  end
+
+  @doc """
+  Whether an identity created or completed a task, the owner matching on that
+  side: the attribution rule from before claims, and the fallback for a task
+  with no live claim.
+  """
+  @spec created_or_completed_by?(map(), {String.t(), String.t()}) :: boolean()
+  def created_or_completed_by?(task, {name, owner_key}) do
+    (task.created_by_agent == name and owner_key_of(task.created_by) == owner_key) or
+      (task.completed_by_agent == name and owner_key_of(task.completed_by) == owner_key)
+  end
+
+  defp owner_key_of(owner), do: owner |> Agents.to_owner_map() |> Agents.owner_key_for_owner()
+
+  @doc """
+  `holds?/2` by agent name alone, pooling every owner, for the detail panel's
+  bare-name path.
+  """
+  @spec holds_name?(map(), String.t()) :: boolean()
+  def holds_name?(task, name) do
+    if active_claim?(task),
+      do: task.claimed_by_agent == name,
+      else: task.created_by_agent == name or task.completed_by_agent == name
+  end
+
+  @doc """
+  The identity `{name, owner_key}` of a task's live claimer, or nil when the
+  task is not a live claim.
+  """
+  @spec claimer_identity(map()) :: {String.t(), String.t()} | nil
+  def claimer_identity(task) do
+    if active_claim?(task),
+      do: {task.claimed_by_agent, claim_owner_key(task)}
+  end
+
+  @doc """
+  The owner map of a task's `assigned_to` user (the human a claim was made
+  for), or nil.
+  """
+  @spec claim_owner_map(map()) :: map() | nil
+  def claim_owner_map(task), do: task |> Map.get(:assigned_to) |> Agents.to_owner_map()
+
+  @doc """
+  The agent named on a task's claim event: the live claimer, else the agent
+  that completed the task, else the one that created it.
+  """
+  @spec claim_actor(map()) :: String.t() | nil
+  def claim_actor(task) do
+    if active_claim?(task),
+      do: task.claimed_by_agent,
+      else: task.completed_by_agent || task.created_by_agent
+  end
+
+  @doc """
+  The owner behind a task's claim event, with `claim_actor/1`'s precedence:
+  the claim's `assigned_to` for a live claim, else the completer's, else the
+  creator's.
+  """
+  @spec claim_owner(map()) :: map() | nil
+  def claim_owner(task) do
+    if active_claim?(task),
+      do: claim_owner_map(task),
+      else: Agents.to_owner_map(task.completed_by) || Agents.to_owner_map(task.created_by)
+  end
+
+  @doc """
+  The tasks an agent holds, as the `current_tasks` list: unarchived Doing and
+  Review tasks, Doing first, newest activity first within each column.
+  """
+  @spec current_tasks([map()]) :: [
+          %{identifier: String.t(), title: String.t(), column: :doing | :review}
+        ]
+  def current_tasks(held_tasks) do
+    held_tasks
+    |> Enum.filter(&Agents.unarchived?/1)
+    |> Enum.flat_map(&current_task_ref/1)
+    |> Enum.sort_by(fn {rank, recency, _ref} -> {rank, -recency} end)
+    |> Enum.map(fn {_rank, _recency, ref} -> ref end)
+  end
+
+  defp current_task_ref(task) do
+    case column_of(task) do
+      nil ->
+        []
+
+      column ->
+        recency = task |> Agents.task_recency() |> to_unix()
+        rank = if column == :doing, do: 0, else: 1
+        [{rank, recency, %{identifier: task.identifier, title: task.title, column: column}}]
+    end
+  end
+
+  defp column_of(task) do
+    cond do
+      Agents.doing?(task) -> :doing
+      Agents.in_review?(task) -> :review
+      true -> nil
+    end
+  end
+
+  defp to_unix(naive), do: naive |> DateTime.from_naive!("Etc/UTC") |> DateTime.to_unix()
+
+  @doc """
+  Merges the live claims into a task list, keeping each task once (by id), so
+  a claim on a task older than the page's time range still reaches the
+  roster.
+  """
+  @spec merge([map()], [map()]) :: [map()]
+  def merge(tasks, claims) do
+    seen = MapSet.new(tasks, & &1.id)
+    tasks ++ Enum.reject(claims, &MapSet.member?(seen, &1.id))
+  end
+end

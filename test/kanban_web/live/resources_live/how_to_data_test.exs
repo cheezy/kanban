@@ -3040,6 +3040,10 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
       assert roster =~ "@stuck_threshold_minutes 60"
       assert agents =~ "hasn't moved for over an hour"
+      assert agents =~ "A task waiting in Review is never Stuck"
+      assert roster =~ "Agents.doing?(task) and stale?(task, now)"
+      assert agents =~ "is the work of the agent that claimed it"
+      assert File.read!("lib/kanban/agents/claims.ex") =~ "def holds?(task, identity)"
       assert roster =~ "Enum.any?(tasks, &Agents.doing?/1) -> :working"
       assert roster =~ "Enum.any?(tasks, &Agents.in_review?/1)"
       assert agents =~ "agents with a task in Review and none in Doing"

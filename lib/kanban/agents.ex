@@ -43,6 +43,7 @@ defmodule Kanban.Agents do
   alias Kanban.Accounts.User
   alias Kanban.Agents.Agent
   alias Kanban.Agents.AppAgents
+  alias Kanban.Agents.Claims
   alias Kanban.Agents.Detail
   alias Kanban.Agents.Event
   alias Kanban.Agents.Events
@@ -342,6 +343,12 @@ defmodule Kanban.Agents do
   defdelegate fetch_tasks(opts), to: Queries
 
   @doc false
+  defdelegate fetch_current_claims(opts), to: Queries
+
+  @doc false
+  defdelegate merge_current_claims(tasks, claims), to: Claims, as: :merge
+
+  @doc false
   defdelegate fetch_target_bridged_tasks(opts), to: Queries
 
   @doc false
@@ -385,15 +392,16 @@ defmodule Kanban.Agents do
   @doc false
   # The tasks belonging to a single agent identity: a task contributes when it
   # was created OR completed by this agent name AND the corresponding human
-  # owner matches the identity's owner_key. This is the fix that stops two
+  # owner matches the identity's owner_key, or when this identity is its live
+  # claimer (`Kanban.Agents.Claims`). This is the fix that stops two
   # same-named agents under different humans from pooling their tasks. Shared by
-  # Roster and Detail.
-  def filter_by_identity(tasks, {name, owner_key}) do
-    Enum.filter(tasks, fn t ->
-      (t.created_by_agent == name and owner_key_for_owner(to_owner_map(t.created_by)) == owner_key) or
-        (t.completed_by_agent == name and
-           owner_key_for_owner(to_owner_map(t.completed_by)) == owner_key)
-    end)
+  # Roster and Detail. Which of these tasks is the agent's current work is
+  # `Claims.holds?/2`'s call, not this one's.
+  def filter_by_identity(tasks, identity) do
+    Enum.filter(
+      tasks,
+      &(Claims.created_or_completed_by?(&1, identity) or Claims.claimed_by?(&1, identity))
+    )
   end
 
   # --- Shared per-task primitives --------------------------------------------
@@ -401,11 +409,13 @@ defmodule Kanban.Agents do
   # rate) reused by the Roster, Detail, and Metrics modules.
 
   @doc false
-  # Latest activity timestamp for a task (completed/reviewed/claimed, falling
-  # back to inserted_at), as a `NaiveDateTime`. The single recency rule used to
-  # order the roster and to classify stuck/dormant agents.
+  # Latest activity timestamp for a task (completed/reviewed/claimed or the
+  # claimer's last signal, falling back to inserted_at), as a `NaiveDateTime`.
+  # The single recency rule used to order the roster and to classify
+  # stuck/dormant agents. `last_signal_at` is read with Map.get so a map from
+  # an older projection still works.
   def task_recency(task) do
-    [task.completed_at, task.reviewed_at, task.claimed_at]
+    [task.completed_at, task.reviewed_at, task.claimed_at, Map.get(task, :last_signal_at)]
     |> Enum.reject(&is_nil/1)
     |> Enum.map(&to_naive/1)
     |> case do

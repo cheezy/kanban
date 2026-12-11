@@ -10,11 +10,23 @@ defmodule Kanban.Agents.Roster do
   `Kanban.Agents`; `Kanban.Agents.list_agents/1` and `list_agents_from/1`
   re-export this module so callers use the public API unchanged.
 
+  ## Current work belongs to the claimer
+
+  A task in Doing or Review is the current work of the agent that claimed it,
+  `claimed_by_agent` under its `assigned_to` owner, and of the agent that
+  created or completed it only when `claimed_by_agent` is nil (W3170). The
+  rule lives in `Kanban.Agents.Claims`. The agent's status, `stuck` flag,
+  `current_task` and `current_tasks` come from the tasks it holds this way;
+  the creator of a task someone else claimed keeps it in its counts and
+  activity time, but not as current work. A claimer who never created or
+  completed a task still gets a roster entry.
+
   ## Stuck agents
 
-  An agent is **stuck** when it holds an active task (Doing or Review column)
-  whose most recent activity is older than `@stuck_threshold_minutes`
-  (60 minutes) — it has stalled mid-work or sat in review past the threshold.
+  An agent is **stuck** when it holds a Doing task whose most recent activity
+  (including the claimer's `last_signal_at`) is older than
+  `@stuck_threshold_minutes` (60 minutes) — it has stalled mid-work. A task
+  in Review is never stuck: the agent is waiting on a human, not stalled.
   Reported as the independent `Agent.stuck` boolean, orthogonal to
   `:working` / `:waiting` / `:idle`.
 
@@ -42,13 +54,14 @@ defmodule Kanban.Agents.Roster do
 
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.Claims
 
   # Sentinel recency for an agent with no tasks at all, so it sorts to the
   # bottom of the roster. Agents that have tasks always derive a real timestamp.
   @epoch_recency ~N[0000-01-01 00:00:00]
 
-  # An agent holding an active (Doing/Review) task whose most recent activity is
-  # older than this many minutes is classified as stuck. Mirrors the 60-minute
+  # An agent holding a Doing task whose most recent activity is older than this
+  # many minutes is classified as stuck. Mirrors the 60-minute
   # claim-expiry window.
   @stuck_threshold_minutes 60
 
@@ -92,7 +105,11 @@ defmodule Kanban.Agents.Roster do
       owner = owner_for_task_name(task, name)
       {name, Agents.owner_key_for_owner(owner)}
     end)
+    |> add_claimer(Claims.claimer_identity(task))
   end
+
+  defp add_claimer(identities, nil), do: identities
+  defp add_claimer(identities, claimer), do: [claimer | identities]
 
   # The human owner for a given agent name on a single task: prefer the creator
   # when this name created the task, fall back to the completer. This keeps a
@@ -106,10 +123,6 @@ defmodule Kanban.Agents.Roster do
 
   defp build_agent({name, owner_key} = identity, tasks, today, timezone) do
     own_tasks = Agents.filter_by_identity(tasks, identity)
-    # Status and stuck read unarchived tasks only (`Agents.current_task/1`
-    # skips archived ones itself, as the detail panel's does); the counts,
-    # activity time and owner read every task (see "Archived tasks").
-    unarchived_tasks = Enum.filter(own_tasks, &Agents.unarchived?/1)
     now = now_naive()
     last_active_at = last_active(own_tasks)
 
@@ -117,14 +130,29 @@ defmodule Kanban.Agents.Roster do
       name: name,
       owner_key: owner_key,
       owner: resolve_owner_for_key(own_tasks, owner_key),
-      status: infer_status(unarchived_tasks),
-      stuck: stuck?(unarchived_tasks, now),
       last_active_at: last_active_at,
       dormant: dormant?(last_active_at, now),
-      current_task: Agents.current_task(own_tasks),
       capabilities: []
     }
+    |> Map.merge(current_work_fields(own_tasks, identity, now))
     |> Map.merge(agent_throughput_fields(own_tasks, today, timezone))
+  end
+
+  # The fields read from the work an identity holds now, split out of
+  # build_agent/4 to keep it under the complexity budget. Status, stuck and
+  # current work read the unarchived tasks this identity holds (its live
+  # claims, or its own unclaimed tasks); the counts, activity time and owner
+  # read every task it took part in (see "Archived tasks" and "Current work
+  # belongs to the claimer").
+  defp current_work_fields(own_tasks, identity, now) do
+    held_tasks = Enum.filter(own_tasks, &(Agents.unarchived?(&1) and Claims.holds?(&1, identity)))
+
+    %{
+      status: infer_status(held_tasks),
+      stuck: stuck?(held_tasks, now),
+      current_task: Agents.current_task(held_tasks),
+      current_tasks: Claims.current_tasks(held_tasks)
+    }
   end
 
   # The per-agent throughput counters, split out of build_agent/4 to keep it
@@ -146,7 +174,8 @@ defmodule Kanban.Agents.Roster do
   defp resolve_owner_for_key(own_tasks, owner_key) do
     Enum.find_value(own_tasks, fn task ->
       owner_for_matching_key(Agents.to_owner_map(task.created_by), owner_key) ||
-        owner_for_matching_key(Agents.to_owner_map(task.completed_by), owner_key)
+        owner_for_matching_key(Agents.to_owner_map(task.completed_by), owner_key) ||
+        owner_for_matching_key(Claims.claim_owner_map(task), owner_key)
     end)
   end
 
@@ -205,19 +234,15 @@ defmodule Kanban.Agents.Roster do
     NaiveDateTime.compare(last_active_at, cutoff) == :lt
   end
 
-  # An agent is stuck when any of its active tasks (Doing or Review column) has
-  # not progressed within @stuck_threshold_minutes — it has stalled mid-work or
-  # is sitting in review past the threshold.
+  # An agent is stuck when any of its Doing tasks has not progressed within
+  # @stuck_threshold_minutes — it has stalled mid-work. A Review task is never
+  # stuck: the agent is waiting on a human review, not stalled (W3170).
   defp stuck?(tasks, now) do
     Enum.any?(tasks, &task_stuck?(&1, now))
   end
 
   defp task_stuck?(task, now) do
-    active_task?(task) and stale?(task, now)
-  end
-
-  defp active_task?(task) do
-    Agents.doing?(task) or Agents.in_review?(task)
+    Agents.doing?(task) and stale?(task, now)
   end
 
   defp stale?(task, now) do

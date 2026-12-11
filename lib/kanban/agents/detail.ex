@@ -14,6 +14,7 @@ defmodule Kanban.Agents.Detail do
   """
 
   alias Kanban.Agents
+  alias Kanban.Agents.Claims
   alias Kanban.Agents.Event
   alias Kanban.Agents.Events
   alias Kanban.Agents.Metrics
@@ -45,17 +46,25 @@ defmodule Kanban.Agents.Detail do
           }
           | nil
   def from_tasks(tasks, {name, _owner_key} = identity),
-    do: build_detail(Agents.filter_by_identity(tasks, identity), name)
+    do:
+      build_detail(
+        Agents.filter_by_identity(tasks, identity),
+        name,
+        &Claims.holds?(&1, identity)
+      )
 
   def from_tasks(tasks, name) when is_binary(name),
-    do: build_detail(filter_by_agent_name(tasks, name), name)
+    do: build_detail(filter_by_agent_name(tasks, name), name, &Claims.holds_name?(&1, name))
 
-  defp build_detail([], _name), do: nil
+  defp build_detail([], _name, _holds?), do: nil
 
-  defp build_detail(own_tasks, name) do
+  # `holds?` picks the agent's current work out of its tasks: a task held in
+  # Doing or Review is its claimer's (W3170), so the creator of a task another
+  # agent claimed does not show it as current.
+  defp build_detail(own_tasks, name, holds?) do
     %{
       name: name,
-      current_task: Agents.current_task(own_tasks),
+      current_task: own_tasks |> Enum.filter(holds?) |> Agents.current_task(),
       claims: claim_history(own_tasks, name),
       failures: failures(own_tasks),
       recent_activity: agent_events(own_tasks, name),
@@ -91,13 +100,14 @@ defmodule Kanban.Agents.Detail do
   # `Kanban.Agents.filter_by_identity/2` (name + owner) instead.
   defp filter_by_agent_name(tasks, name) do
     Enum.filter(tasks, fn t ->
-      t.created_by_agent == name or t.completed_by_agent == name
+      t.created_by_agent == name or t.completed_by_agent == name or
+        (Claims.active_claim?(t) and t.claimed_by_agent == name)
     end)
   end
 
   # Tasks this agent claimed (claim actor matches and a claim timestamp exists),
-  # newest first. Mirrors `Events.claim_actor/1`'s completer-then-creator
-  # precedence so the history reflects the agent that worked the task.
+  # newest first. Mirrors `Events.claim_actor/1`'s claimer-then-completer-then-
+  # creator precedence so the history reflects the agent that worked the task.
   defp claim_history(tasks, name) do
     tasks
     |> Enum.filter(&(not is_nil(&1.claimed_at) and Events.claim_actor(&1) == name))

@@ -1111,20 +1111,19 @@ defmodule KanbanWeb.AgentsLiveTest do
       board = board_fixture(user)
       doing = column_fixture(board, %{name: "Doing"})
       review = column_fixture(board, %{name: "Review"})
-      recent = DateTime.utc_now() |> DateTime.truncate(:second)
       stale = DateTime.utc_now() |> DateTime.add(-90 * 60, :second) |> DateTime.truncate(:second)
 
-      # Working agent (not stuck).
+      # Working agent that is also stuck (stalled in Doing past the threshold).
       {:ok, _} =
         doing
         |> task_fixture()
         |> Tasks.update_task(%{
           created_by_agent: "Worker",
           status: :in_progress,
-          claimed_at: recent
+          claimed_at: stale
         })
 
-      # Waiting agent that is also stuck (parked in review past the threshold).
+      # Waiting agent parked in review past the threshold: never stuck (W3170).
       {:ok, _} =
         review
         |> task_fixture()
@@ -3180,6 +3179,110 @@ defmodule KanbanWeb.AgentsLiveTest do
   end
 
   # The activity-feed region of the page (from its section marker onward).
+  describe "claimer attribution (W3170)" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      board = board_fixture(user)
+
+      %{
+        board: board,
+        ready: column_fixture(board, %{name: "Ready"}),
+        doing: column_fixture(board, %{name: "Doing"})
+      }
+    end
+
+    defp card_status(view, name, status) do
+      has_element?(
+        view,
+        ~s([data-agent-roster-card][data-agent-name="#{name}"] [data-agent-status="#{status}"])
+      )
+    end
+
+    defp card_task(view, name, identifier) do
+      has_element?(
+        view,
+        ~s([data-agent-roster-card][data-agent-name="#{name}"] [data-agent-current-task]),
+        identifier
+      )
+    end
+
+    test "/agents shows the claiming agent as working on another agent's task", ctx do
+      task =
+        ctx.doing
+        |> task_fixture(%{created_by_agent: "Writer"})
+        |> claim_task_fixture("Runner", ctx.user)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+
+      assert card_status(view, "Runner", "working")
+      assert card_task(view, "Runner", task.identifier)
+      assert card_status(view, "Writer", "idle")
+      refute card_task(view, "Writer", task.identifier)
+    end
+
+    test "/agents shows an agent working on a task older than the selected range", ctx do
+      task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      old = NaiveDateTime.utc_now() |> NaiveDateTime.add(-10, :day)
+
+      from(t in Tasks.Task, where: t.id == ^task.id)
+      |> Repo.update_all(set: [updated_at: old])
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+      view |> form("#agents-filter-form", %{"time_range" => "today"}) |> render_change()
+
+      assert card_status(view, "Runner", "working")
+      assert card_task(view, "Runner", task.identifier)
+    end
+
+    test "the header rollup counts the claimer, not the creator, as working and stuck", ctx do
+      stale = DateTime.utc_now() |> DateTime.add(-90, :minute) |> DateTime.truncate(:second)
+
+      ctx.doing
+      |> task_fixture(%{created_by_agent: "Writer"})
+      |> claim_task_fixture("Runner", ctx.user, %{claimed_at: stale, last_signal_at: stale})
+
+      {:ok, view, html} = live(ctx.conn, ~p"/agents")
+
+      assert fleet_count(html, "working") == 1
+      assert fleet_count(html, "idle") == 1
+      assert fleet_count(html, "stuck") == 1
+      assert card_status(view, "Runner", "working")
+      assert card_status(view, "Writer", "idle")
+    end
+
+    test "a claim made after the page loaded moves the task to the claimer live", ctx do
+      task = task_fixture(ctx.ready, %{created_by_agent: "Writer"})
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+      refute card_task(view, "Runner", task.identifier)
+
+      {:ok, _claimed, _hook} =
+        Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier, "Runner")
+
+      # The claim broadcasts on the board's agent topic; the view debounces
+      # the reload by 250 ms.
+      Process.sleep(400)
+
+      assert card_status(view, "Runner", "working")
+      assert card_task(view, "Runner", task.identifier)
+      refute card_task(view, "Writer", task.identifier)
+    end
+
+    test "Roster after an unclaim no longer lists the task as current", ctx do
+      task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+      assert card_task(view, "Runner", task.identifier)
+
+      {:ok, _} = task |> Repo.reload!() |> Tasks.unclaim_task(ctx.user)
+      send(view.pid, :refresh_agents_data)
+
+      refute card_task(view, "Runner", task.identifier)
+      refute card_status(view, "Runner", "working")
+    end
+  end
+
   defp feed_html(html) do
     [_, feed] = String.split(html, "data-agent-feed", parts: 2)
     feed

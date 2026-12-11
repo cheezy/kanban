@@ -12,6 +12,7 @@ defmodule Kanban.Agents.Events do
   """
 
   alias Kanban.Agents
+  alias Kanban.Agents.Claims
   alias Kanban.Agents.Event
 
   @doc """
@@ -31,7 +32,7 @@ defmodule Kanban.Agents.Events do
   # Exposed for `Kanban.Agents.Detail`, which filters these to one agent's
   # events. The four lifecycle events a task can contribute, nils removed.
   def events_for(task) do
-    claim_owner_map = task |> claim_owner() |> Agents.to_owner_map()
+    claim_owner_map = claim_owner(task)
 
     [
       build_event(
@@ -67,18 +68,19 @@ defmodule Kanban.Agents.Events do
   end
 
   @doc false
-  # The agent associated with a claim. In Stride's single-claim model the agent
-  # that completes a task is the one that claimed and worked it, so prefer
+  # The agent associated with a claim: the claimer of a task held in Doing or
+  # Review (W3170). Otherwise, in Stride's single-claim model the agent that
+  # completes a task is the one that claimed and worked it, so prefer
   # `completed_by_agent`; fall back to the creating agent, then to nil (the feed
   # renders nil as a neutral fallback avatar). This keeps the Claims/All views
   # showing the working agent instead of a blank, without inventing a name.
   # Exposed for `Kanban.Agents.Detail`'s claim-history derivation.
-  def claim_actor(task), do: task.completed_by_agent || task.created_by_agent
+  def claim_actor(task), do: Claims.claim_actor(task)
 
-  # The User behind a claim event, mirroring claim_actor's precedence: prefer
-  # the completer, fall back to the creator. Uses the same preloaded
-  # created_by/completed_by associations as the roster, so no extra query.
-  defp claim_owner(task), do: task.completed_by || task.created_by
+  # The User behind a claim event, mirroring claim_actor's precedence: the
+  # claim's assigned_to owner, then the completer, then the creator. Uses the
+  # owners the projected fetch already joined, so no extra query.
+  defp claim_owner(task), do: Claims.claim_owner(task)
 
   defp build_event(_kind, _actor, _owner, _task, nil), do: nil
 

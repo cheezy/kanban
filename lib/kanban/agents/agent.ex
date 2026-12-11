@@ -4,7 +4,15 @@ defmodule Kanban.Agents.Agent do
 
   Agents are not persisted as their own schema. They are derived from the
   distinct non-nil values of `created_by_agent` and `completed_by_agent`
-  across the visible Task set.
+  across the visible Task set, and from the `claimed_by_agent` of every task
+  held in Doing or Review.
+
+  Current work belongs to the claimer (W3170): `status`, `stuck`,
+  `current_task` and `current_tasks` read the tasks the agent holds, its live
+  claims in Doing and Review, falling back to the tasks it created or
+  completed only when a task has no claimer (`Kanban.Agents.Claims`).
+  `current_tasks` lists every held Doing and Review task, Doing first;
+  `current_task` is the first Doing one, or nil.
 
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
   share a `name` but are run by different humans are distinct agents. `owner_key`
@@ -13,9 +21,9 @@ defmodule Kanban.Agents.Agent do
   filter on `{name, owner_key}` — never on `name` alone.
 
   `status` (`:working` / `:waiting` / `:idle`) and `stuck` are independent
-  dimensions: `stuck` flags an agent that has stalled mid-work or has been
-  sitting in review past a threshold, regardless of which active status it
-  carries. The stuck threshold and derivation live in `Kanban.Agents`.
+  dimensions: `stuck` flags an agent whose Doing task has stalled past a
+  threshold; a task waiting in Review never makes an agent stuck. The stuck
+  threshold and derivation live in `Kanban.Agents.Roster`.
 
   `last_active_at` is the agent's most recent activity timestamp (the same
   recency rule used to order the roster), and `dormant` flags an agent whose
@@ -35,6 +43,9 @@ defmodule Kanban.Agents.Agent do
           last_active_at: NaiveDateTime.t() | nil,
           dormant: boolean(),
           current_task: %{identifier: String.t(), title: String.t()} | nil,
+          current_tasks: [
+            %{identifier: String.t(), title: String.t(), column: :doing | :review}
+          ],
           capabilities: [String.t()],
           today: non_neg_integer(),
           last_7d: non_neg_integer(),
@@ -51,6 +62,7 @@ defmodule Kanban.Agents.Agent do
     owner_key: "none",
     stuck: false,
     dormant: false,
+    current_tasks: [],
     capabilities: [],
     today: 0,
     last_7d: 0,

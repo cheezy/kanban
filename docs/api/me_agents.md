@@ -86,8 +86,9 @@ goal a subagent is working on is still in `goals`.
   `null` when none is known. It never carries an email address.
 - `status` is `working` when the agent has a task in Doing, `waiting` when it
   has one in Review and none in Doing, and `idle` otherwise.
-- `stuck` is `true` when one of its Doing or Review tasks has had no activity
-  for 60 minutes, and `dormant` when the agent has had none for 14 days.
+- `stuck` is `true` when one of its Doing tasks has had no activity for 60
+  minutes (a task in Review never makes an agent stuck), and `dormant` when
+  the agent has had none for 14 days.
   Dormant agents are left out of the list, as `/agents` leaves them out, so
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.

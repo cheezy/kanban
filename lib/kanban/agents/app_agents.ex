@@ -105,7 +105,11 @@ defmodule Kanban.Agents.AppAgents do
     |> Enum.uniq()
   end
 
-  defp agent_task?(task), do: not is_nil(task.created_by_agent || task.completed_by_agent)
+  defp agent_task?(task),
+    do:
+      not is_nil(
+        task.created_by_agent || task.completed_by_agent || Map.get(task, :claimed_by_agent)
+      )
 
   defp active?(task), do: Agents.doing?(task) or Agents.in_review?(task)
 

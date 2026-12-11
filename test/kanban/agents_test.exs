@@ -260,13 +260,16 @@ defmodule Kanban.AgentsTest do
                  :updated_at,
                  :created_by_agent,
                  :completed_by_agent,
+                 :claimed_by_agent,
+                 :last_signal_at,
                  :review_status,
                  :needs_review,
                  :time_spent_minutes,
                  :board_id,
                  :column,
                  :created_by,
-                 :completed_by
+                 :completed_by,
+                 :assigned_to
                ])
 
       # The heavy JSONB/text columns are never transferred.
@@ -410,6 +413,150 @@ defmodule Kanban.AgentsTest do
     end
 
     defp sorted_ids(tasks), do: tasks |> Enum.map(& &1.id) |> Enum.sort()
+  end
+
+  describe "claimer projection and fetch_current_claims/1 (W3170)" do
+    setup %{user: user, board: board} do
+      %{
+        scope: Scope.for_user(user),
+        doing: column_fixture(board, %{name: "Doing"}),
+        review: column_fixture(board, %{name: "Review"}),
+        done: column_fixture(board, %{name: "Done"})
+      }
+    end
+
+    test "Queries fetch_tasks returns the new projection keys", ctx do
+      claimed = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      unclaimed = task_fixture(ctx.doing, %{created_by_agent: "Writer"})
+
+      tasks = Agents.fetch_tasks(scope: ctx.scope)
+      projected = Enum.find(tasks, &(&1.id == claimed.id))
+      bare = Enum.find(tasks, &(&1.id == unclaimed.id))
+
+      assert projected.claimed_by_agent == "Runner"
+      assert projected.last_signal_at == claimed.last_signal_at
+
+      assert projected.assigned_to == %{
+               id: ctx.user.id,
+               name: ctx.user.name,
+               email: ctx.user.email
+             }
+
+      # An absent claimer owner is a genuine nil, like created_by/completed_by.
+      assert bare.claimed_by_agent == nil
+      assert bare.last_signal_at == nil
+      assert bare.assigned_to == nil
+    end
+
+    test "the bridged fetch carries the claimer fields too", ctx do
+      target = delivery_target_fixture(ctx.user)
+      goal = task_fixture(ctx.doing, %{type: :goal})
+      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
+
+      ctx.doing
+      |> task_fixture(%{parent_id: goal.id})
+      |> claim_task_fixture("Runner", ctx.user)
+
+      assert [%{claimed_by_agent: "Runner", assigned_to: %{id: id}}] =
+               Agents.fetch_target_bridged_tasks(scope: ctx.scope)
+
+      assert id == ctx.user.id
+    end
+
+    test "returns live claims in Doing and Review, whatever their age", ctx do
+      old = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      review = ctx.review |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      backdate_updated_at(old, NaiveDateTime.add(NaiveDateTime.utc_now(), -90, :day))
+
+      ids = [scope: ctx.scope] |> Agents.fetch_current_claims() |> Enum.map(& &1.id)
+
+      assert Enum.sort(ids) == Enum.sort([old.id, review.id])
+    end
+
+    test "leaves out Done, archived, unclaimed and goal tasks", ctx do
+      ctx.done |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+
+      ctx.doing
+      |> task_fixture()
+      |> claim_task_fixture("Runner", ctx.user, %{
+        archived_at: DateTime.utc_now() |> DateTime.truncate(:second)
+      })
+
+      task_fixture(ctx.doing, %{created_by_agent: "Writer", status: :in_progress})
+      ctx.doing |> task_fixture(%{type: :goal}) |> claim_task_fixture("Runner", ctx.user)
+
+      assert Agents.fetch_current_claims(scope: ctx.scope) == []
+    end
+
+    test "stays inside the viewer's boards and the selected board", ctx do
+      stranger = user_fixture()
+      stranger_doing = stranger |> board_fixture() |> column_fixture(%{name: "Doing"})
+      stranger_doing |> task_fixture() |> claim_task_fixture("Runner", stranger)
+
+      other_doing = ctx.user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      mine = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      elsewhere = other_doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+
+      all_ids = [scope: ctx.scope] |> Agents.fetch_current_claims() |> Enum.map(& &1.id)
+      assert Enum.sort(all_ids) == Enum.sort([mine.id, elsewhere.id])
+
+      assert [%{id: id}] = Agents.fetch_current_claims(scope: ctx.scope, board_id: ctx.board.id)
+      assert id == mine.id
+    end
+
+    test "a board removed from the viewer's access drops its claims", ctx do
+      owner = user_fixture()
+      shared = board_fixture(owner)
+      shared_doing = column_fixture(shared, %{name: "Doing"})
+      shared_doing |> task_fixture() |> claim_task_fixture("Runner", owner)
+
+      {:ok, _} = Kanban.Boards.add_user_to_board(shared, ctx.user, :read_only, owner)
+      assert [_] = Agents.fetch_current_claims(scope: ctx.scope)
+
+      {:ok, _} = Kanban.Boards.remove_user_from_board(shared, ctx.user, owner)
+      assert Agents.fetch_current_claims(scope: ctx.scope) == []
+    end
+
+    test "issues exactly one query", ctx do
+      ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+
+      assert count_projection_queries(fn -> Agents.fetch_current_claims(scope: ctx.scope) end) ==
+               1
+    end
+
+    test "Events claim actor is the claimer", ctx do
+      ctx.doing
+      |> task_fixture(%{created_by_agent: "Writer"})
+      |> claim_task_fixture("Runner", ctx.user)
+
+      claim = [scope: ctx.scope] |> Agents.recent_activity() |> Enum.find(&(&1.kind == :claim))
+
+      assert claim.actor == "Runner"
+      assert claim.owner == %{id: ctx.user.id, name: ctx.user.name, email: ctx.user.email}
+    end
+
+    test "the detail panel names the claimer's current work and claim", ctx do
+      task =
+        ctx.doing
+        |> task_fixture(%{created_by_agent: "Writer"})
+        |> claim_task_fixture("Runner", ctx.user)
+
+      runner = Agents.agent_detail({"Runner", Integer.to_string(ctx.user.id)}, scope: ctx.scope)
+
+      assert runner.current_task == %{identifier: task.identifier, title: task.title}
+      assert [%{identifier: identifier}] = runner.claims
+      assert identifier == task.identifier
+
+      writer = Agents.agent_detail({"Writer", "none"}, scope: ctx.scope)
+      assert writer.current_task == nil
+      assert writer.claims == []
+
+      # The pooled bare-name path follows the same rule.
+      assert %{current_task: %{identifier: ^identifier}} =
+               Agents.agent_detail("Runner", scope: ctx.scope)
+
+      assert %{current_task: nil} = Agents.agent_detail("Writer", scope: ctx.scope)
+    end
   end
 
   describe "fetch_target_bridged_tasks/1 (D122)" do
@@ -1190,7 +1337,9 @@ defmodule Kanban.AgentsTest do
       assert [%Agent{name: "Claude", status: :working, stuck: true}] = Agents.list_agents()
     end
 
-    test "an agent sitting in review past the threshold is stuck", %{board: board} do
+    test "an agent sitting in review past the threshold is never stuck (W3170)", %{
+      board: board
+    } do
       review = column_fixture(board, %{name: "Review"})
 
       {:ok, _} =
@@ -1204,7 +1353,7 @@ defmodule Kanban.AgentsTest do
           needs_review: true
         })
 
-      assert [%Agent{name: "Claude", status: :waiting, stuck: true}] = Agents.list_agents()
+      assert [%Agent{name: "Claude", status: :waiting, stuck: false}] = Agents.list_agents()
     end
 
     test "an agent active just below the threshold is not stuck", %{board: board} do
