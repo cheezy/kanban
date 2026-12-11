@@ -158,12 +158,12 @@ defmodule KanbanWeb.API.TaskParamFilter do
   # (`AgentWorkflow.Completion.completion_changeset/5`) — despite the name, `mark_reviewed`
   # does not write it. `review_requested_at` is stamped by the completion
   # changeset too (and by a board drag into Review), never by a caller.
-  # `claimed_by_agent` and `last_signal_at` (W3167) are deliberately NOT here
-  # yet: no endpoint writes either until the claim and signal workflows set
-  # them, so until then they take the honest catch-all reason. Move
-  # `claimed_by_agent` here when the claim endpoint starts writing it.
+  # `claimed_by_agent` sits with the claim fields because the claim endpoint
+  # writes it (W3168). `last_signal_at` is deliberately NOT here yet: the claim
+  # sets it, but the signal workflow that keeps it current does not exist, so
+  # it takes the catch-all reason until that workflow names its own endpoint.
   @claim_and_completion_update_fields ~w(
-    status assigned_to_id claimed_at claim_expires_at completed_at
+    status assigned_to_id claimed_at claim_expires_at claimed_by_agent completed_at
     completed_by_id completed_by_agent completion_summary completion_notes
     actual_complexity actual_files_changed time_spent_minutes review_report
     workflow_steps explorer_result reviewer_result review_requested_at

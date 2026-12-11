@@ -728,7 +728,7 @@ fi
 - Both `after_doing` and `before_review` hooks are **blocking** - non-zero exit codes will cause the API to reject your completion
 - The `after_review` hook is also **blocking** and must be executed after API call returns (only if `needs_review=false`)
 - Hook timeouts: the server sends 600 seconds (600000 milliseconds) for `after_doing`, `before_review` and `after_review`
-- Agent model from your API token is automatically recorded as `completed_by_agent`
+- `completed_by_agent` is the agent model from your API token as `ai_agent:<model>`, else your `agent_name`, else `"Unknown"`, cleaned of invalid UTF-8 and control, format and line-separator characters and cut to 255 characters. It is the same rule the claim uses for `claimed_by_agent`, which completion keeps
 - If the task is a goal (parent task), it will only move to Done when all child tasks are complete
 
 ## See Also

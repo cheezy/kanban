@@ -1,6 +1,6 @@
 # POST /api/tasks/:id/unclaim
 
-Unclaim a task that you previously claimed. This moves the task back to the Ready column and unassigns it. The move back to Ready is recorded in the task's history.
+Unclaim a task that you previously claimed. This moves the task back to the Ready column and unassigns it. The move back to Ready is recorded in the task's history. The claim's stored agent name (`claimed_by_agent`) and `last_signal_at` are cleared, and the `/agents` page refreshes, so it stops showing the agent as working on the task.
 
 ## Authentication
 

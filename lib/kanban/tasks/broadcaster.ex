@@ -80,7 +80,10 @@ defmodule Kanban.Tasks.Broadcaster do
   previous single global `"agents"` topic broadcast to all viewers on every task
   change across all boards). Completion paths that broadcast only to the board
   topic call this directly to also notify the agents feed, without
-  re-broadcasting to the board.
+  re-broadcasting to the board. So do an unclaim (`:task_unclaimed`) and the
+  claim releases in `Kanban.Tasks.ClaimRelease` and `Kanban.Tasks.MoveToBacklog`
+  (`:task_released`), which pass the task as it was before its claim was
+  cleared, so the event names the agent that held it.
   """
   def broadcast_agent_event(%Task{} = task, event, board_id) do
     case agent_event_kind(event) do
@@ -104,7 +107,15 @@ defmodule Kanban.Tasks.Broadcaster do
   defp agent_event_kind(:task_claimed), do: :claim
   defp agent_event_kind(:task_completed), do: :complete
   defp agent_event_kind(:task_reviewed), do: :review
+  defp agent_event_kind(:task_unclaimed), do: :unclaim
+  defp agent_event_kind(:task_released), do: :release
   defp agent_event_kind(_), do: nil
+
+  # The agent that claimed the task. A claim made before claimed_by_agent was
+  # recorded falls back to the agent that created the task. An unclaim or a
+  # release passes the task as it was before the claim was cleared.
+  defp agent_actor(task, kind) when kind in [:claim, :unclaim, :release],
+    do: task.claimed_by_agent || task.created_by_agent
 
   defp agent_actor(task, :complete), do: task.completed_by_agent
   # Review events reuse `completed_by_agent` because the agent surface tracks

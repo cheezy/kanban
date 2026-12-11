@@ -16,6 +16,7 @@ defmodule Kanban.Tasks.AgentWorkflow.ClaimingTest do
   alias Kanban.Notifications.Notification
   alias Kanban.Repo
   alias Kanban.Tasks.AgentWorkflow
+  alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.Task
 
   describe "claim_next_task/5 — next available" do
@@ -479,6 +480,147 @@ defmodule Kanban.Tasks.AgentWorkflow.ClaimingTest do
       assert waited >= 300
       assert claimed.column_id == ctx.doing.id
       assert Repo.get!(Task, goal.id).column_id == ctx.ready.id
+    end
+  end
+
+  describe "the claiming agent (W3168)" do
+    setup :setup_board
+
+    test "a claim records claimed_by and sets last_signal_at to the claim time", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+
+      assert {:ok, claimed, hook} =
+               AgentWorkflow.claim_next_task(
+                 [],
+                 ctx.user,
+                 ctx.board.id,
+                 task.identifier,
+                 "Raw Name",
+                 "ai_agent:claude-x"
+               )
+
+      stored = Repo.get!(Task, task.id)
+      assert stored.claimed_by_agent == "ai_agent:claude-x"
+      assert claimed.claimed_by_agent == "ai_agent:claude-x"
+      # claimed_at is stored to the second, last_signal_at to the microsecond;
+      # both come from the same claim time.
+      assert DateTime.truncate(stored.last_signal_at, :second) ==
+               DateTime.truncate(stored.claimed_at, :second)
+
+      # Hooks keep the raw request name.
+      assert hook.env["AGENT_NAME"] == "Raw Name"
+    end
+
+    test "without claimed_by the agent_name is recorded", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      _claimed = claim_for(task, ctx.user, ctx.board)
+
+      assert Repo.get!(Task, task.id).claimed_by_agent == "Test Agent"
+    end
+
+    test "Claim stores a 300-character agent name truncated to 255", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      long = String.duplicate("x", 300)
+
+      assert {:ok, _claimed, _hook} =
+               AgentWorkflow.claim_next_task([], ctx.user, ctx.board.id, task.identifier, long)
+
+      assert Repo.get!(Task, task.id).claimed_by_agent == String.duplicate("x", 255)
+    end
+
+    test "Claim stores a name with control characters sanitised", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      name = "Evil\u0000\r\nAgent\e[2J"
+
+      assert {:ok, _claimed, _hook} =
+               AgentWorkflow.claim_next_task([], ctx.user, ctx.board.id, task.identifier, name)
+
+      assert Repo.get!(Task, task.id).claimed_by_agent == "EvilAgent[2J"
+    end
+
+    test "Claim with no agent name stores Unknown", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+
+      assert {:ok, _claimed, _hook} = AgentWorkflow.claim_next_task(ctx.user, ctx.board.id)
+
+      assert Repo.get!(Task, task.id).claimed_by_agent == "Unknown"
+    end
+
+    test "the :claim event names claimed_by_agent, not the task's creator", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      task_id = task.id
+
+      from(t in Task, where: t.id == ^task_id)
+      |> Repo.update_all(set: [created_by_agent: "Creator"])
+
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+      _claimed = claim_for(task, ctx.user, ctx.board)
+
+      assert_receive {:agent_event, %{kind: :claim, task_id: ^task_id, agent_name: "Test Agent"}}
+    end
+
+    test "Broadcaster claim actor falls back to created_by_agent", ctx do
+      # A claim made before claimed_by_agent was recorded.
+      task = %{create_open_task(ctx.ready, ctx.user) | claimed_by_agent: nil}
+      task = %{task | created_by_agent: "Creator"}
+      task_id = task.id
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+      for event <- [:task_claimed, :task_unclaimed, :task_released] do
+        Broadcaster.broadcast_agent_event(task, event, ctx.board.id)
+      end
+
+      for kind <- [:claim, :unclaim, :release] do
+        assert_receive {:agent_event, %{kind: ^kind, task_id: ^task_id, agent_name: "Creator"}}
+      end
+    end
+
+    test "Unclaim clears claimed_by_agent and last_signal_at and sends an :unclaim event", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      task_id = task.id
+      claimed = claim_for(task, ctx.user, ctx.board)
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+      assert {:ok, unclaimed} = AgentWorkflow.unclaim_task(claimed, ctx.user)
+
+      assert unclaimed.claimed_by_agent == nil
+      assert unclaimed.last_signal_at == nil
+      stored = Repo.get!(Task, task.id)
+      assert {stored.claimed_by_agent, stored.last_signal_at} == {nil, nil}
+
+      assert_receive {:agent_event,
+                      %{kind: :unclaim, task_id: ^task_id, agent_name: "Test Agent"} = payload}
+
+      assert payload.board_id == ctx.board.id
+    end
+
+    test "Complete keeps claimed_by_agent", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+      claimed = claim_for(task, ctx.user, ctx.board)
+
+      assert {:ok, _completed, _hooks} =
+               AgentWorkflow.complete_task(claimed, ctx.user, valid_complete_params(), "Claude")
+
+      assert Repo.get!(Task, task.id).claimed_by_agent == "Test Agent"
+    end
+
+    test "Two agents racing to claim one task leave exactly the winner's name", ctx do
+      task = create_open_task(ctx.ready, ctx.user)
+
+      results =
+        ["Agent A", "Agent B"]
+        |> Enum.map(fn name ->
+          Elixir.Task.async(fn ->
+            {name,
+             AgentWorkflow.claim_next_task([], ctx.user, ctx.board.id, task.identifier, name)}
+          end)
+        end)
+        |> Enum.map(&Elixir.Task.await/1)
+
+      winners = for {name, {:ok, _claimed, _hook}} <- results, do: name
+      assert [winner] = winners
+      assert Repo.get!(Task, task.id).claimed_by_agent == winner
     end
   end
 

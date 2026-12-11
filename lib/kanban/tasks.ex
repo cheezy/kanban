@@ -201,7 +201,8 @@ defmodule Kanban.Tasks do
         user,
         board_id,
         task_identifier \\ nil,
-        agent_name \\ "Unknown"
+        agent_name \\ "Unknown",
+        claimed_by \\ nil
       ),
       do:
         AgentWorkflow.claim_next_task(
@@ -209,7 +210,8 @@ defmodule Kanban.Tasks do
           user,
           board_id,
           task_identifier,
-          agent_name
+          agent_name,
+          claimed_by
         )
 
   def unclaim_task(task, user, reason \\ nil),

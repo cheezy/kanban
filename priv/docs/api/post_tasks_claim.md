@@ -24,6 +24,10 @@ Authorization: Bearer <your_api_token>
 | `identifier` | string | No | Specific task identifier (e.g., "W21"). If omitted, claims next available task. |
 | `agent_name` | string | No | Name of the agent claiming the task (e.g., "Claude Sonnet 4.5"). Defaults to "Unknown". |
 
+### Stored attribution
+
+The claim records who claimed the task in `claimed_by_agent`, and sets `last_signal_at` to the claim time. The name follows the same rule as `completed_by_agent` on completion, so a task's claim and completion name the same agent: the token's `agent_model` as `ai_agent:<model>`, else `agent_name`, else `"Unknown"`. Invalid UTF-8 and control, format and line-separator characters (Unicode categories Cc, Cf, Zl and Zp, which include bidi overrides and zero-width characters) are removed and the name is cut to 255 characters; a long or unusual name is cleaned, never rejected. The name is display metadata for the `/agents` page, never an authorization signal. Unclaiming the task, or a release of the claim, clears both fields.
+
 **IMPORTANT:** You must execute the `before_doing` hook BEFORE calling this endpoint and include the execution result in your request.
 
 ### Hook Result Format

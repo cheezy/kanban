@@ -18,9 +18,15 @@ defmodule KanbanWeb.API.AgentAttribution do
 
   The result is display attribution only. Authorship always belongs to the
   token's user and is never taken from the request.
+
+  Claim and completion use a different rule, `work_agent/2`, because they
+  always store a name: `claimed_by_agent` on a claim and `completed_by_agent`
+  on a completion. One function serves both, so the agent a task shows as
+  working is the agent its completion records.
   """
 
   alias Kanban.ApiTokens
+  alias Kanban.Tasks.AgentName
 
   @doc """
   The agent name a write made with `api_token` and the request's
@@ -35,4 +41,17 @@ defmodule KanbanWeb.API.AgentAttribution do
       true -> nil
     end
   end
+
+  @doc """
+  The agent a claim or a completion made with `api_token` and the request's
+  `agent_name` is attributed to: the token's `agent_model` as
+  `"ai_agent:<model>"`, else `agent_name`, else `"Unknown"`. The result is
+  always storable text (`Kanban.Tasks.AgentName.sanitize/1`), so an over-long
+  or control-character name is cut and cleaned, never rejected.
+  """
+  @spec work_agent(map(), term()) :: String.t()
+  def work_agent(%{agent_model: model}, _agent_name) when is_binary(model),
+    do: AgentName.sanitize("ai_agent:" <> model)
+
+  def work_agent(_api_token, agent_name), do: AgentName.sanitize(agent_name)
 end

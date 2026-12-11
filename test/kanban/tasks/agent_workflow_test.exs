@@ -20,6 +20,8 @@ defmodule Kanban.Tasks.AgentWorkflowTest do
     {:claim_next_task, 3},
     {:claim_next_task, 4},
     {:claim_next_task, 5},
+    # claimed_by, the claiming agent's attribution (W3168).
+    {:claim_next_task, 6},
     {:complete_task, 3},
     {:complete_task, 4},
     {:mark_done, 2},

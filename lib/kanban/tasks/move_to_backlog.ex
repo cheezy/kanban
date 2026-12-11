@@ -12,8 +12,9 @@ defmodule Kanban.Tasks.MoveToBacklog do
   `Kanban.Tasks.Positioning.move_task_unchecked/3`, to the end of Backlog, so
   the positions, the status, the move history and the parent goal's placement
   are written exactly as a drag on the web writes them. Moving an expired
-  claim also clears it, as a release does: `claimed_at`, `claim_expires_at`
-  and `assigned_to_id` are set to `nil`. It follows `Kanban.Tasks.Promote`,
+  claim also clears it, as a release does: `claimed_at`, `claim_expires_at`,
+  `claimed_by_agent`, `last_signal_at` and `assigned_to_id` are set to `nil`.
+  It follows `Kanban.Tasks.Promote`,
   the app's move the other way.
 
   The guards run in order, and the first that fails decides the answer:
@@ -37,7 +38,9 @@ defmodule Kanban.Tasks.MoveToBacklog do
   any other failure of the write `:move_failed`; nothing is moved either way.
 
   Once it commits, the task is broadcast as `:task_moved` and emits
-  `[:kanban, :task, :moved]`, as a move on the web does. Nothing is
+  `[:kanban, :task, :moved]`, as a move on the web does; a released expired
+  claim also sends a `:release` agent event naming the agent that held it, so
+  `/agents` and the `me:agents` channel stop showing it as working. Nothing is
   broadcast on failure or for a task already in Backlog.
   """
 
@@ -139,7 +142,7 @@ defmodule Kanban.Tasks.MoveToBacklog do
     with :ok <- check_wip(backlog),
          {:ok, moved} <-
            Positioning.move_task_unchecked(task, backlog, ColumnRenumbering.live_count(backlog)) do
-      {:moved, release(plan, moved), task.column_id}
+      {:moved, release(plan, moved), task.column_id, released_from(plan, task)}
     else
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -148,10 +151,23 @@ defmodule Kanban.Tasks.MoveToBacklog do
   defp release(:move, task), do: task
 
   defp release(:release, %Task{id: id} = task) do
-    cleared = [claimed_at: nil, claim_expires_at: nil, assigned_to_id: nil]
+    cleared = [
+      claimed_at: nil,
+      claim_expires_at: nil,
+      claimed_by_agent: nil,
+      last_signal_at: nil,
+      assigned_to_id: nil
+    ]
+
     {1, _} = from(t in Task, where: t.id == ^id) |> Repo.update_all(set: cleared)
     struct(task, [{:assigned_to, nil} | cleared])
   end
+
+  # The task as read before the move, still holding the claim the release
+  # clears, so the release event names the agent that held it. A move from
+  # Ready released no claim.
+  defp released_from(:release, task), do: task
+  defp released_from(:move, _task), do: nil
 
   defp check_wip(%Column{wip_limit: limit} = backlog) when limit > 0 do
     if Positioning.wip_count(backlog) >= limit,
@@ -161,8 +177,9 @@ defmodule Kanban.Tasks.MoveToBacklog do
 
   defp check_wip(_backlog), do: :ok
 
-  defp after_commit({:ok, {:moved, task, from_column_id}}, board) do
+  defp after_commit({:ok, {:moved, task, from_column_id, released_from}}, board) do
     Broadcaster.broadcast_task_change(task, :task_moved)
+    broadcast_release(released_from, board)
     TaskTelemetry.moved(task, from_column_id, board.id)
     {:ok, %{task: Repo.preload(task, :labels), moved: true}}
   end
@@ -172,4 +189,9 @@ defmodule Kanban.Tasks.MoveToBacklog do
 
   defp after_commit({:error, reason}, _board) when is_atom(reason), do: {:error, reason}
   defp after_commit({:error, _reason}, _board), do: {:error, :move_failed}
+
+  defp broadcast_release(nil, _board), do: :ok
+
+  defp broadcast_release(%Task{} = task, board),
+    do: Broadcaster.broadcast_agent_event(task, :task_released, board.id)
 end

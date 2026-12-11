@@ -40,10 +40,11 @@ defmodule Kanban.Boards.Dashboard do
       most recent day LAST, zero-filled for days with no completions
     * `:active_agents_14d` — distinct `completed_by_agent` values on
       tasks completed in the last 14 days. NOTE: the task spec asked for
-      distinct `claimed_by_agent`; that column exists (W3167) but the claim
-      workflow does not write it yet, so `completed_by_agent`, stamped at
-      completion time, stays the proxy until it does. `completed_by_agent` on completed
-      tasks within the window is the closest available proxy and matches
+      distinct `claimed_by_agent`; the claim writes that column (W3168),
+      but an unclaim or a release clears it, so it does not survive on a
+      completed task's history of who worked it. `completed_by_agent`,
+      stamped at completion time with the same attribution the claim uses,
+      stays the measure: on tasks completed within the window it matches
       the intent of "agents who did work recently."
     * `:last_activity_at` — most recent of `max(claimed_at)` and
       `max(completed_at)` across the board, or `nil` if neither has ever

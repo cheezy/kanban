@@ -89,6 +89,24 @@ defmodule Kanban.Boards.AccessDowngradeTest do
       assert assignee(open) == nil
     end
 
+    test "removal releases their claim and sends a :release agent event (W3168)", ctx do
+      board = ai_optimized_board_fixture(ctx.owner)
+      {:ok, _} = Boards.add_user_to_board(board, ctx.member, :modify, ctx.owner)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      task = task_fixture(ready)
+      task_id = task.id
+
+      {:ok, _claimed, _hook} =
+        Kanban.Tasks.claim_next_task([], ctx.member, board.id, task.identifier, "Agent M")
+
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{board.id}")
+
+      assert {:ok, _} = Boards.remove_user_from_board(board, ctx.member, ctx.owner)
+
+      assert %Task{claimed_by_agent: nil, last_signal_at: nil} = Repo.get!(Task, task_id)
+      assert_receive {:agent_event, %{kind: :release, task_id: ^task_id, agent_name: "Agent M"}}
+    end
+
     test "an upgrade back to modify changes neither tokens nor tasks", ctx do
       {:ok, _} = Boards.update_user_access(ctx.board, ctx.member, :read_only, ctx.owner)
       token = token_for(ctx.member, ctx.board)

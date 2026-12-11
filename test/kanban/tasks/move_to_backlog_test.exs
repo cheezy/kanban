@@ -43,6 +43,14 @@ defmodule Kanban.Tasks.MoveToBacklogTest do
     assert_receive {:telemetry_event, [:kanban, :task, :moved], _measurements, %{task_id: ^id}}
   end
 
+  test "a move from Ready released no claim, so it sends no :release event", ctx do
+    task = task_fixture(ctx.cols["Ready"])
+    Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+    assert {:ok, %{moved: true}} = Tasks.move_to_backlog(ctx.scope, ctx.board, task)
+    refute_receive {:agent_event, %{kind: :release}}
+  end
+
   test "a task already in Backlog is left where it is, with nothing broadcast", ctx do
     task = task_fixture(ctx.cols["Backlog"])
     Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
@@ -121,6 +129,26 @@ defmodule Kanban.Tasks.MoveToBacklogTest do
                Tasks.claim_next_task([], other, ctx.board.id, task.identifier)
 
       assert assignee == other.id
+    end
+
+    test "MoveToBacklog expired-claim release clears both fields and sends :release", ctx do
+      task = expire!(ctx.task, 60)
+      task_id = task.id
+      assert task.claimed_by_agent == "Unknown"
+      assert task.last_signal_at
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+      assert {:ok, %{moved: true, task: moved}} =
+               Tasks.move_to_backlog(ctx.scope, ctx.board, task)
+
+      assert {moved.claimed_by_agent, moved.last_signal_at} == {nil, nil}
+      stored = Repo.reload!(task)
+      assert {stored.claimed_by_agent, stored.last_signal_at} == {nil, nil}
+
+      assert_receive {:agent_event,
+                      %{kind: :release, task_id: ^task_id, agent_name: "Unknown"} = payload}
+
+      assert payload.board_id == ctx.board.id
     end
 
     test "a live claim, or a blocked task with an expired claim, stays in Doing", ctx do

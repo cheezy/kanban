@@ -146,6 +146,63 @@ defmodule KanbanWeb.API.TaskActionsTest do
     end
   end
 
+  describe "claim and complete attribution (W3168)" do
+    defp completion_params(agent_name) do
+      %{
+        "agent_name" => agent_name,
+        "completion_summary" => "Did the work",
+        "actual_complexity" => "small",
+        "actual_files_changed" => "lib/foo.ex",
+        "time_spent_minutes" => 5,
+        "after_doing_result" => hook(),
+        "before_review_result" => hook()
+      }
+    end
+
+    defp with_token(conn, user, board, attrs) do
+      {:ok, {api_token, _plain}} =
+        ApiTokens.create_api_token(user, board, Map.put(attrs, "name", "Parity"))
+
+      Plug.Conn.assign(conn, :api_token, api_token)
+    end
+
+    test "claim and complete store the same name for the same request", %{
+      conn: conn,
+      user: user,
+      board: board,
+      ready: ready
+    } do
+      cases = [
+        {%{}, "Claude\u0000 Opus\n" <> String.duplicate("z", 300)},
+        {%{"agent_model" => "claude-sonnet-4"}, "Ignored Name"},
+        {%{}, nil}
+      ]
+
+      for {token_attrs, agent_name} <- cases do
+        conn = with_token(conn, user, board, token_attrs)
+        {:ok, task} = Tasks.create_task(ready, %{"title" => "P", "created_by_id" => user.id})
+
+        assert {:ok, :show, _} =
+                 TaskActions.claim(conn, %{
+                   "identifier" => task.identifier,
+                   "agent_name" => agent_name,
+                   "before_doing_result" => hook()
+                 })
+
+        claimed_by = Tasks.get_task!(task.id).claimed_by_agent
+
+        assert {:ok, _template, _} =
+                 TaskActions.complete(conn, task.identifier, completion_params(agent_name))
+
+        stored = Tasks.get_task!(task.id)
+        assert stored.completed_by_agent == claimed_by
+        assert stored.claimed_by_agent == claimed_by
+        assert String.length(claimed_by) <= 255
+        refute claimed_by =~ ~r/\p{Cc}/u
+      end
+    end
+  end
+
   describe "complete/3" do
     test "a task on another board is not found", %{conn: conn} do
       assert TaskActions.complete(conn, "W99999999", %{}) == {:error, :not_found}

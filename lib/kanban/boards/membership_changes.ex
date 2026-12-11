@@ -320,10 +320,12 @@ defmodule Kanban.Boards.MembershipChanges do
   end
 
   # Runs a BoardUser-mutating multi, returning the board user and how many
-  # API tokens its :revoke_tokens step revoked (0 without one).
+  # API tokens its :revoke_tokens step revoked (0 without one). The release
+  # events Kanban.Tasks.ClaimRelease defers wait for the commit, and a
+  # rolled-back change sends none.
   defp run_board_user_multi(multi) do
-    multi
-    |> Repo.transaction()
+    fn -> Repo.transaction(multi) end
+    |> AfterCommit.after_commit()
     |> case do
       {:ok, %{board_user: board_user} = changes} -> {:ok, board_user, tokens_revoked(changes)}
       {:error, _step, reason, _changes} -> {:error, reason}
