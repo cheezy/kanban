@@ -1,6 +1,6 @@
 # Live Agent View — Implementation Design
 
-**Roadmap item:** *Live agent view* — "See what each agent is doing right now: its task, its current workflow step and its hook output." ([ROADMAP](../../ROADMAP.md), under *Agent controls and approvals*).
+**Roadmap item:** *Live agent view*, in progress since 2026-12-10 ([ROADMAP](../../ROADMAP.md)). The item first promised hook output; it now promises hook outcomes ([§11.3](#113-hook-runs)).
 
 **Status:** proposal. Nothing in this document is built yet. Every statement about today's code was checked against the source on 2026-10-28; references are given as `path:line` so they can be re-checked.
 
@@ -14,7 +14,7 @@
 
 The references added on 2026-12-10 were checked against the source that day.
 
-The live agent view turns the `/agents` page from a record of what agents **have done** into a window on what they **are doing**: which task each agent holds, which step of the Stride workflow it is in, how long it has been there, and how each of its hooks turned out: passed, failed or timed out, how long it took, and which command failed. Hook output itself is not sent (decided 2026-12-10, [§11.3](#113-hook-runs)), although the roadmap item names it.
+The live agent view turns the `/agents` page from a record of what agents **have done** into a window on what they **are doing**: which task each agent holds, which step of the Stride workflow it is in, how long it has been there, and how each of its hooks turned out: passed, failed or timed out, how long it took, and which command failed. Hook output itself is not sent (decided 2026-12-10, [§11.3](#113-hook-runs)).
 
 It cannot be built on today's data alone. The server does not record which agent claimed a task, never hears about workflow steps until a task is completed, and throws away almost all hook output ([§3](#3-what-the-server-knows-today)). The first half of this design is therefore a **small, mechanical reporting channel** from the Stride plugins to the server; the second half is the screen.
 

@@ -30,11 +30,11 @@ This roadmap describes what we are considering for Stride next. What has already
 
   Bring boards and tasks across with their titles, descriptions, comments, labels and status, so a team can move without losing its history.
 
-## 🔜 Planned
-
 - **Live agent view**
 
-  See what each agent is doing right now: its task, its current workflow step and its hook output.
+  See what each agent is doing right now: the task it holds, the workflow step it is in and how long it has been there, and whether each of its hooks passed or failed, with the command that failed. The `/agents` page becomes a page about agents, with target health and the reasons a target is at risk moving to the target page. It arrives in steps, each released to everyone as it is ready, starting with the right agent and the right working count on the web and in the mobile apps, then a heartbeat so an agent on a long task is no longer shown as stuck.
+
+## 🔜 Planned
 
 - **AI cost per task**
 
