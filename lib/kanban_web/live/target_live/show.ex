@@ -34,14 +34,21 @@ defmodule KanbanWeb.TargetLive.Show do
   lists are read-only for everyone; the owner edits them on the Edit Target
   page. A second tab is not refreshed until it reloads.
 
-  Under the hero, an at-risk target shows a read-only **Why this target is at
-  risk** section through `KanbanWeb.TargetRiskExplainer`: its stalled member
-  goals, the stuck or dormant agents stalling each, an estimate past the target
-  date or the calendar-lag reason, and, behind `:target_dependencies`, the
+  Under the hero, an at-risk target shows a **Why this target is at risk**
+  section through `KanbanWeb.TargetRiskExplainer`: its stalled member goals,
+  the stuck or dormant agents stalling each, an estimate past the target date
+  or the calendar-lag reason, and, behind `:target_dependencies`, the
   predecessor it waits on. It comes from this one target's rollup,
   `Kanban.Targets.DeliveryRollup.build_target/3` with the viewer's scope, never
   `build/2`. A target that is not at risk, an archived target, or one with no
   member goal the viewer can see shows no section.
+
+  Each stalled goal in that section offers Reassign and Reprioritize to a
+  viewer `Kanban.Tasks.can_intervene?/2` allows, with the same dialogs and
+  time-boxed Undo as `/agents`. The events go to
+  `KanbanWeb.AgentsLive.Interventions`, which resolves the goal id only against
+  this page's stalled goals and commits through the `Kanban.Tasks` context ops
+  that re-authorize every write, then reloads the section.
 
   All Ecto access lives in the `Kanban.Targets` context; this LiveView only
   derives the aggregate flow (a pure sum across the per-goal flows) for the
@@ -68,11 +75,15 @@ defmodule KanbanWeb.TargetLive.Show do
   """
   use KanbanWeb, :live_view
 
+  import KanbanWeb.AgentsLive.Interventions, only: [is_intervention_event: 1]
+
   alias Kanban.FeatureFlags
   alias Kanban.Programs
   alias Kanban.Targets
   alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
+  alias KanbanWeb.AgentsLive.Components.InterventionDialogs
+  alias KanbanWeb.AgentsLive.Interventions
   alias KanbanWeb.TargetDependencyRow
   alias KanbanWeb.TargetGoalRow
   alias KanbanWeb.TargetProgressHeader
@@ -88,7 +99,10 @@ defmodule KanbanWeb.TargetLive.Show do
 
     case Targets.get_viewable_target(scope, id) do
       {:ok, target} ->
-        {:ok, assign_target_progress(socket, scope, target, timezone)}
+        {:ok,
+         socket
+         |> assign(reassign: nil, reprioritize: nil, undo: nil)
+         |> assign_target_progress(scope, target, timezone)}
 
       {:error, :not_found} ->
         {:ok, target_not_found(socket)}
@@ -127,6 +141,24 @@ defmodule KanbanWeb.TargetLive.Show do
       {:error, :not_found} ->
         {:noreply, target_not_found(socket)}
     end
+  end
+
+  # Reassign, Reprioritize and Undo, shared with /agents. The goal id is
+  # resolved only against the stalled goals of this page's rollup, and every
+  # open and confirm re-authorizes through Tasks.can_intervene?/2.
+  @impl true
+  def handle_event(event, params, socket) when is_intervention_event(event) do
+    Interventions.handle_event(event, params, socket,
+      targets: & &1.assigns.risk_entries,
+      reload: &reload_target/1
+    )
+  end
+
+  # Clear the Undo affordance when its bounded window elapses; Interventions
+  # ignores a stale timer from an earlier intervention.
+  @impl true
+  def handle_info({:clear_undo, token}, socket) do
+    {:noreply, Interventions.clear_undo(socket, token)}
   end
 
   defp target_archived(socket) do
@@ -202,8 +234,27 @@ defmodule KanbanWeb.TargetLive.Show do
   # assign_dependencies/5 resolved is wrapped in a one-key map.
   defp assign_risk(%{assigns: %{waiting_on: waiting_on}} = socket, scope, target, timezone, now) do
     socket
-    |> assign(:risk_entries, risk_entries(scope, target, timezone, now))
+    |> assign_risk_entries(scope, target, timezone, now)
     |> assign(:risk_waiting_on, risk_waiting_on(target, waiting_on))
+  end
+
+  # The stalled goals the viewer may intervene on are computed with the entries,
+  # so the controls and the section never disagree after a reload.
+  defp assign_risk_entries(socket, scope, target, timezone, now) do
+    entries = risk_entries(scope, target, timezone, now)
+
+    assign(socket,
+      risk_entries: entries,
+      reassignable_goal_ids: Interventions.reassignable_goal_ids(scope, entries)
+    )
+  end
+
+  # The reload after a reassign, reprioritize or undo. Those writes change the
+  # goal's own priority, which the goal table's priority dot shows, so the
+  # whole page's progress is rebuilt, not only the risk section. The dialog and Undo
+  # assigns are left alone, so the Undo armed by the write survives the reload.
+  defp reload_target(%{assigns: %{current_scope: scope, target: target, timezone: tz}} = socket) do
+    assign_target_progress(socket, scope, target, tz)
   end
 
   defp risk_entries(_scope, %{archived_at: %DateTime{}}, _timezone, _now), do: []

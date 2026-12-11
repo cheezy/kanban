@@ -7293,7 +7293,7 @@ msgstr "Ocultar objetivos archivados"
 msgid "Choose a new owner"
 msgstr "Elegir un nuevo responsable"
 
-#: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a new owner first."
 msgstr "Primero elige un nuevo responsable."
@@ -7345,7 +7345,6 @@ msgid_plural "This will move %{count} tasks to the new owner:"
 msgstr[0] "Esto moverá 1 tarea al nuevo responsable:"
 msgstr[1] "Esto moverá %{count} tareas al nuevo responsable:"
 
-#: lib/kanban_web/live/agents_live.ex
 #: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to reassign this goal."
@@ -7356,7 +7355,7 @@ msgstr "No tienes permiso para reasignar este objetivo."
 msgid "Choose a new priority"
 msgstr "Elige una nueva prioridad"
 
-#: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a new priority first."
 msgstr "Primero elige una nueva prioridad."
@@ -7401,7 +7400,6 @@ msgid_plural "This will change the priority of %{count} tasks:"
 msgstr[0] "Esto cambiará la prioridad de 1 tarea:"
 msgstr[1] "Esto cambiará la prioridad de %{count} tareas:"
 
-#: lib/kanban_web/live/agents_live.ex
 #: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to reprioritize this goal."

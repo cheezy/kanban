@@ -12,9 +12,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   unchanged, including the narrow DB-error rescue that keeps last-good data
   (D125) and the single-fetch wider-window reasoning (W1734).
 
-  The LiveView keeps the mount/event/info callbacks that call into this module;
-  `KanbanWeb.AgentsLive.Interventions` also calls `load_agents_data/1` to
-  refresh the page after a reassign, reprioritize or undo.
+  The LiveView keeps the mount/event/info callbacks that call into this module,
+  and passes `load_agents_data/1` to `KanbanWeb.AgentsLive.Interventions` as
+  the reload that refreshes the page after a reassign, reprioritize or undo.
   """
 
   use Gettext, backend: KanbanWeb.Gettext
@@ -27,9 +27,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   alias Kanban.FeatureFlags
   alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
-  alias Kanban.Tasks
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Filters
+  alias KanbanWeb.AgentsLive.Interventions
 
   require Logger
 
@@ -212,20 +212,14 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       event_count_24h: count_events_within_24h(events),
       # The subset of on-screen stalled goals the current user may reassign, so
       # the Reassign control renders only where can_intervene?/2 allows.
-      reassignable_goal_ids: reassignable_goal_ids(socket.assigns.current_scope, delivery_rollup)
+      # Computed once per rebuild so the template membership test is a cheap
+      # MapSet lookup; the write path re-checks can_intervene?/2 on every id.
+      reassignable_goal_ids:
+        Interventions.reassignable_goal_ids(
+          socket.assigns.current_scope,
+          delivery_rollup.targets
+        )
     }
-  end
-
-  # Ids of the stalled goals currently shown in the at-risk explainer that the
-  # scoped user is authorized to reassign. Computed once per rebuild so the
-  # template membership test is a cheap MapSet lookup, and the write path stays
-  # the single source of truth (each id was cleared by can_intervene?/2).
-  defp reassignable_goal_ids(scope, delivery_rollup) do
-    for target <- delivery_rollup.targets,
-        detail <- target.stalled_details,
-        Tasks.can_intervene?(scope, detail.goal),
-        into: MapSet.new(),
-        do: detail.goal.id
   end
 
   # The fleet-level aggregate rollups, derived from the single shared task fetch

@@ -3222,6 +3222,37 @@ defmodule KanbanWeb.AgentsLiveTest do
     %{goal: goal, board: board, doing: doing, backlog: backlog, ready: ready, target: target}
   end
 
+  describe "interventions shared with the target page (W3178)" do
+    setup [:register_and_log_in_user]
+
+    test "/agents reassign and undo still work", %{conn: conn, user: user} do
+      %{goal: goal, board: board, ready: ready} = at_risk_goal_with_children(user)
+      other = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
+      ready_child = task_fixture(ready, %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
+
+      html =
+        view
+        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
+        |> render_submit()
+
+      assert html =~ "Reassigned 2 tasks."
+      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == other.id
+      # The page is refreshed through its own loader: the delivery tier and the
+      # stalled goal are still on screen.
+      assert has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
+
+      html = view |> element("[data-undo-trigger]") |> render_click()
+
+      assert html =~ "Undone: restored 2 tasks."
+      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
+      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == nil
+    end
+  end
+
   describe "API-created task attribution (D137)" do
     setup [:register_and_log_in_user]
 

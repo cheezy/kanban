@@ -7243,7 +7243,7 @@ msgstr "アーカイブ済みのゴールを非表示"
 msgid "Choose a new owner"
 msgstr "新しい担当者を選択"
 
-#: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a new owner first."
 msgstr "先に新しい担当者を選択してください。"
@@ -7292,7 +7292,6 @@ msgid "This will move 1 task to the new owner:"
 msgid_plural "This will move %{count} tasks to the new owner:"
 msgstr[0] "%{count} 件のタスクを新しい担当者に移動します:"
 
-#: lib/kanban_web/live/agents_live.ex
 #: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to reassign this goal."
@@ -7303,7 +7302,7 @@ msgstr "このゴールを再割り当てする権限がありません。"
 msgid "Choose a new priority"
 msgstr "新しい優先度を選択"
 
-#: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a new priority first."
 msgstr "先に新しい優先度を選択してください。"
@@ -7346,7 +7345,6 @@ msgid "This will change the priority of 1 task:"
 msgid_plural "This will change the priority of %{count} tasks:"
 msgstr[0] "%{count} 件のタスクの優先度を変更します:"
 
-#: lib/kanban_web/live/agents_live.ex
 #: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to reprioritize this goal."

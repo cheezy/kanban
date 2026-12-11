@@ -7246,7 +7246,7 @@ msgstr "隐藏已归档的目标"
 msgid "Choose a new owner"
 msgstr "选择新的负责人"
 
-#: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a new owner first."
 msgstr "请先选择新的负责人。"
@@ -7295,7 +7295,6 @@ msgid "This will move 1 task to the new owner:"
 msgid_plural "This will move %{count} tasks to the new owner:"
 msgstr[0] "这会将 %{count} 个任务移交给新的负责人："
 
-#: lib/kanban_web/live/agents_live.ex
 #: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to reassign this goal."
@@ -7306,7 +7305,7 @@ msgstr "您无权重新分配此目标。"
 msgid "Choose a new priority"
 msgstr "选择新的优先级"
 
-#: lib/kanban_web/live/agents_live.ex
+#: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a new priority first."
 msgstr "请先选择新的优先级。"
@@ -7349,7 +7348,6 @@ msgid "This will change the priority of 1 task:"
 msgid_plural "This will change the priority of %{count} tasks:"
 msgstr[0] "这将更改 %{count} 个任务的优先级:"
 
-#: lib/kanban_web/live/agents_live.ex
 #: lib/kanban_web/live/agents_live/interventions.ex
 #, elixir-autogen, elixir-format
 msgid "You are not allowed to reprioritize this goal."

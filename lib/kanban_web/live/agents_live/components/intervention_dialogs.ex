@@ -1,16 +1,17 @@
 defmodule KanbanWeb.AgentsLive.Components.InterventionDialogs do
   @moduledoc """
-  The goal-level intervention markup on `KanbanWeb.AgentsLive`: the Reassign
-  and Reprioritize confirmation dialogs, the shared `intervention_dialog/1`
-  scaffold they both render through, and the time-boxed Undo affordance.
+  The goal-level intervention markup on `KanbanWeb.AgentsLive` and
+  `KanbanWeb.TargetLive.Show`: the Reassign and Reprioritize confirmation
+  dialogs, the shared `intervention_dialog/1` scaffold they both render
+  through, and the time-boxed Undo affordance.
 
   Split out of `KanbanWeb.AgentsLive` to keep it under the module-size
   guideline in `AGENTS.md`. Purely presentational: each component reads the
   dialog/undo state map the LiveView holds (`@reassign`, `@reprioritize`,
   `@undo`) and renders, pushing its events (`confirm_reassign`,
-  `cancel_reprioritize`, `undo_intervention`, ...) to the LiveView, which keeps
-  the `handle_event/3` clauses. The write logic those events trigger lives in
-  `KanbanWeb.AgentsLive.Interventions`. Moved unchanged; no DB access.
+  `cancel_reprioritize`, `undo_intervention`, ...) to the LiveView, which
+  delegates them to `KanbanWeb.AgentsLive.Interventions`, where the write
+  logic lives. No DB access.
   """
   use KanbanWeb, :html
 

@@ -1,20 +1,25 @@
 defmodule KanbanWeb.AgentsLive.Interventions do
   @moduledoc """
-  The goal-level intervention logic behind `KanbanWeb.AgentsLive`'s at-risk
-  explainer — Reassign, Reprioritize and the time-boxed Undo — extracted from
-  the LiveView to keep it under the module-size guideline.
+  The goal-level intervention logic behind the at-risk explainer — Reassign,
+  Reprioritize and the time-boxed Undo — shared by `KanbanWeb.AgentsLive` and
+  `KanbanWeb.TargetLive.Show`, so both pages act on a stalled goal the same way.
 
-  Resolves a client-supplied goal id against the stalled goals on screen,
+  Resolves a client-supplied goal id against the stalled goals the page shows,
   builds the dialog state from the context preview, commits the write through
   the `Kanban.Tasks` context ops (which re-authorize via `can_intervene?/2`),
   sets the success/failure flash, arms the Undo snapshot and its bounded clear
-  timer, and reverts exactly the snapshotted set on Undo. Moved unchanged.
+  timer, and reverts exactly the snapshotted set on Undo.
 
-  The `handle_event/3` and `handle_info/2` clauses stay on the LiveView (only
-  it can receive them) and call into this module; the dialog markup lives in
-  `KanbanWeb.AgentsLive.Components.InterventionDialogs`. After a successful
-  write the page is refreshed through
-  `KanbanWeb.AgentsLive.DataLoader.load_agents_data/1`.
+  The module is page-agnostic. Each LiveView keeps one `handle_event/3` clause,
+  guarded by `is_intervention_event/1`, that calls `handle_event/4` here with
+  two options: `:targets`, a function from the socket to the rollup target
+  entries the page shows (each with its `stalled_details`), and `:reload`, a
+  function from the socket to the socket that refreshes the page after a
+  successful write. It also keeps a `handle_info/2` clause for
+  `{:clear_undo, token}` that calls `clear_undo/2`. The dialog markup lives in
+  `KanbanWeb.AgentsLive.Components.InterventionDialogs`, and
+  `reassignable_goal_ids/2` gives each page the goal ids whose controls it may
+  render.
   """
 
   use Gettext, backend: KanbanWeb.Gettext
@@ -23,7 +28,7 @@ defmodule KanbanWeb.AgentsLive.Interventions do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Tasks
-  alias KanbanWeb.AgentsLive.DataLoader
+  alias Kanban.Tasks.Task
 
   # How long the Undo affordance for a reassign/reprioritize stays live before it
   # is cleared. Read at runtime (not a compile-time attr) so tests can shorten the
@@ -31,19 +36,159 @@ defmodule KanbanWeb.AgentsLive.Interventions do
   # replayed indefinitely.
   @default_undo_window_ms 8_000
 
+  @intervention_events ~w(open_reassign cancel_reassign confirm_reassign open_reprioritize
+                          cancel_reprioritize confirm_reprioritize undo_intervention)
+
+  @doc """
+  True for the events `handle_event/4` handles, so a LiveView can delegate them
+  in one guarded `handle_event/3` clause.
+  """
+  defguard is_intervention_event(event) when event in @intervention_events
+
+  @doc """
+  Handles one intervention event for the calling LiveView.
+
+  `opts` takes `:targets`, a function from the socket to the rollup target
+  entries the page shows, and `:reload`, a function from the socket to the
+  socket that refreshes the page after a successful write. Returns
+  `{:noreply, socket}`.
+  """
+  def handle_event("open_reassign", %{"goal-id" => goal_id}, socket, opts) do
+    scope = socket.assigns.current_scope
+
+    # Resolve the id against the goals actually on screen (client-supplied
+    # payload); reassign_preview/2 then re-authorizes via can_intervene?/2, so a
+    # forged goal-id or a non-owner is refused server-side, never trusting the
+    # hidden control.
+    with %Task{} = goal <- find_stalled_goal(page_targets(socket, opts), goal_id),
+         {:ok, preview} <- Tasks.reassign_preview(scope, goal) do
+      {:noreply, assign(socket, :reassign, build_reassign_state(preview))}
+    else
+      _ -> {:noreply, put_flash(socket, :error, not_allowed_to_reassign())}
+    end
+  end
+
+  # A forged open event with no goal id is refused like any other forged id.
+  def handle_event("open_reassign", _params, socket, _opts) do
+    {:noreply, put_flash(socket, :error, not_allowed_to_reassign())}
+  end
+
+  def handle_event("cancel_reassign", _params, socket, _opts) do
+    {:noreply, assign(socket, :reassign, nil)}
+  end
+
+  def handle_event(
+        "confirm_reassign",
+        %{"assigned_to_id" => raw_id},
+        %{assigns: %{reassign: %{goal: goal}}} = socket,
+        opts
+      ) do
+    case parse_assignee_id(raw_id) do
+      :none ->
+        {:noreply, put_flash(socket, :error, gettext("Choose a new owner first."))}
+
+      assigned_to_id ->
+        commit_reassign(socket, goal, assigned_to_id, reload(opts))
+    end
+  end
+
+  # No dialog is open (stale/forged submit) — ignore.
+  def handle_event("confirm_reassign", _params, socket, _opts), do: {:noreply, socket}
+
+  def handle_event("open_reprioritize", %{"goal-id" => goal_id}, socket, opts) do
+    scope = socket.assigns.current_scope
+
+    # Resolve the id against the goals actually on screen (client-supplied
+    # payload); reprioritize_preview/2 then re-authorizes via can_intervene?/2, so
+    # a forged goal-id or a non-owner is refused server-side, never trusting the
+    # hidden control.
+    with %Task{} = goal <- find_stalled_goal(page_targets(socket, opts), goal_id),
+         {:ok, preview} <- Tasks.reprioritize_preview(scope, goal) do
+      {:noreply, assign(socket, :reprioritize, build_reprioritize_state(preview))}
+    else
+      _ -> {:noreply, put_flash(socket, :error, not_allowed_to_reprioritize())}
+    end
+  end
+
+  def handle_event("open_reprioritize", _params, socket, _opts) do
+    {:noreply, put_flash(socket, :error, not_allowed_to_reprioritize())}
+  end
+
+  def handle_event("cancel_reprioritize", _params, socket, _opts) do
+    {:noreply, assign(socket, :reprioritize, nil)}
+  end
+
+  def handle_event(
+        "confirm_reprioritize",
+        %{"priority" => raw_priority},
+        %{assigns: %{reprioritize: %{goal: goal}}} = socket,
+        opts
+      ) do
+    case parse_priority(raw_priority) do
+      :none ->
+        {:noreply, put_flash(socket, :error, gettext("Choose a new priority first."))}
+
+      priority ->
+        commit_reprioritize(socket, goal, priority, reload(opts))
+    end
+  end
+
+  # No dialog is open (stale/forged submit) — ignore.
+  def handle_event("confirm_reprioritize", _params, socket, _opts), do: {:noreply, socket}
+
+  def handle_event("undo_intervention", _params, %{assigns: %{undo: %{} = undo}} = socket, opts) do
+    {:noreply, commit_undo(socket, undo, reload(opts))}
+  end
+
+  # The window elapsed (snapshot cleared) or a forged click with no snapshot — ignore.
+  def handle_event("undo_intervention", _params, socket, _opts), do: {:noreply, socket}
+
+  @doc """
+  Clears the Undo affordance when its bounded window elapses. The token guards
+  against a stale timer from an earlier intervention clearing a newer snapshot.
+  """
+  def clear_undo(%{assigns: %{undo: %{token: token}}} = socket, token),
+    do: assign(socket, :undo, nil)
+
+  def clear_undo(socket, _token), do: socket
+
+  @doc """
+  The ids of the stalled goals in `targets` that `scope` may intervene on, so a
+  page renders Reassign and Reprioritize only where `Tasks.can_intervene?/2`
+  allows. The write path re-checks each id, so this set is presentation only.
+  """
+  @spec reassignable_goal_ids(Kanban.Accounts.Scope.t() | nil, [map()]) :: MapSet.t()
+  def reassignable_goal_ids(scope, targets) do
+    for target <- targets,
+        detail <- target.stalled_details,
+        Tasks.can_intervene?(scope, detail.goal),
+        into: MapSet.new(),
+        do: detail.goal.id
+  end
+
+  # Read lazily, so an event that never resolves a goal never touches the
+  # page's rollup assign.
+  defp page_targets(socket, opts), do: Keyword.fetch!(opts, :targets).(socket)
+
+  defp reload(opts), do: Keyword.fetch!(opts, :reload)
+
+  defp not_allowed_to_reassign, do: gettext("You are not allowed to reassign this goal.")
+
+  defp not_allowed_to_reprioritize, do: gettext("You are not allowed to reprioritize this goal.")
+
   @doc false
-  def commit_reassign(socket, goal, assigned_to_id) do
+  def commit_reassign(socket, goal, assigned_to_id, reload) do
     scope = socket.assigns.current_scope
 
     case Tasks.reassign_goal_unstarted(scope, goal, assigned_to_id) do
-      {:ok, result} -> {:noreply, reassign_succeeded(socket, goal, result)}
+      {:ok, result} -> {:noreply, reassign_succeeded(socket, goal, result, reload)}
       {:error, reason} -> {:noreply, reassign_failed(socket, reason)}
     end
   end
 
   # The pre-write goal + preview children still carry each task's original owner,
   # so they seed the per-task undo snapshot (matched by id against the moved set).
-  defp reassign_succeeded(socket, goal, %{moved: moved, skipped: skipped}) do
+  defp reassign_succeeded(socket, goal, %{moved: moved, skipped: skipped}, reload) do
     restorations =
       intervention_restorations([goal | socket.assigns.reassign.children], moved, :assigned_to_id)
 
@@ -51,13 +196,13 @@ defmodule KanbanWeb.AgentsLive.Interventions do
     |> assign(:reassign, nil)
     |> put_flash(:info, reassign_flash(moved, skipped))
     |> arm_undo(:reassign, goal, restorations)
-    |> DataLoader.load_agents_data()
+    |> reload.()
   end
 
   defp reassign_failed(socket, :unauthorized) do
     socket
     |> assign(:reassign, nil)
-    |> put_flash(:error, gettext("You are not allowed to reassign this goal."))
+    |> put_flash(:error, not_allowed_to_reassign())
   end
 
   defp reassign_failed(socket, :assignee_not_on_board) do
@@ -68,14 +213,17 @@ defmodule KanbanWeb.AgentsLive.Interventions do
     put_flash(socket, :error, gettext("Could not reassign the goal. Please try again."))
   end
 
-  # Resolve a client-supplied goal id against the stalled goals actually on
-  # screen, so a forged payload can only ever name a goal the page already
-  # shows (authorization is still re-checked by can_intervene?/2 afterward).
-  @doc false
-  def find_stalled_goal(socket, goal_id) do
+  @doc """
+  Resolves a client-supplied goal id against the stalled goals in `targets`,
+  the rollup entries the page shows, so a forged payload can only ever name a
+  goal the page already shows. Returns `nil` for an id that is not a whole
+  integer or names no stalled goal there. Authorization is still re-checked by
+  `Tasks.can_intervene?/2` afterward.
+  """
+  def find_stalled_goal(targets, goal_id) when is_binary(goal_id) do
     case Integer.parse(goal_id) do
       {id, ""} ->
-        socket.assigns.delivery_rollup.targets
+        targets
         |> Enum.flat_map(& &1.stalled_details)
         |> Enum.map(& &1.goal)
         |> Enum.find(&(&1.id == id))
@@ -84,6 +232,8 @@ defmodule KanbanWeb.AgentsLive.Interventions do
         nil
     end
   end
+
+  def find_stalled_goal(_targets, _goal_id), do: nil
 
   @doc false
   def build_reassign_state(%{goal: goal, children: children, members: members}) do
@@ -130,11 +280,11 @@ defmodule KanbanWeb.AgentsLive.Interventions do
   end
 
   @doc false
-  def commit_reprioritize(socket, goal, priority) do
+  def commit_reprioritize(socket, goal, priority, reload) do
     scope = socket.assigns.current_scope
 
     case Tasks.reprioritize_goal_unstarted(scope, goal, priority) do
-      {:ok, result} -> {:noreply, reprioritize_succeeded(socket, goal, result)}
+      {:ok, result} -> {:noreply, reprioritize_succeeded(socket, goal, result, reload)}
       {:error, reason} -> {:noreply, reprioritize_failed(socket, reason)}
     end
   end
@@ -142,7 +292,7 @@ defmodule KanbanWeb.AgentsLive.Interventions do
   # The pre-write goal + preview children still carry each task's original
   # priority, so they seed the per-task undo snapshot (matched by id to the moved
   # set).
-  defp reprioritize_succeeded(socket, goal, %{moved: moved, skipped: skipped}) do
+  defp reprioritize_succeeded(socket, goal, %{moved: moved, skipped: skipped}, reload) do
     restorations =
       intervention_restorations([goal | socket.assigns.reprioritize.children], moved, :priority)
 
@@ -150,13 +300,13 @@ defmodule KanbanWeb.AgentsLive.Interventions do
     |> assign(:reprioritize, nil)
     |> put_flash(:info, reprioritize_flash(moved, skipped))
     |> arm_undo(:reprioritize, goal, restorations)
-    |> DataLoader.load_agents_data()
+    |> reload.()
   end
 
   defp reprioritize_failed(socket, :unauthorized) do
     socket
     |> assign(:reprioritize, nil)
-    |> put_flash(:error, gettext("You are not allowed to reprioritize this goal."))
+    |> put_flash(:error, not_allowed_to_reprioritize())
   end
 
   defp reprioritize_failed(socket, :invalid_priority) do
@@ -230,7 +380,7 @@ defmodule KanbanWeb.AgentsLive.Interventions do
   # since — moved out of the not-started columns, so the op never sees it) is
   # surfaced, not silently dropped.
   @doc false
-  def commit_undo(socket, %{op: op, goal_id: goal_id, restorations: restorations}) do
+  def commit_undo(socket, %{op: op, goal_id: goal_id, restorations: restorations}, reload) do
     scope = socket.assigns.current_scope
     # Re-read the goal fresh: the snapshot's struct holds the pre-intervention
     # field value, so building the revert changeset from it would be an empty
@@ -239,21 +389,21 @@ defmodule KanbanWeb.AgentsLive.Interventions do
     goal = Tasks.get_task!(goal_id)
 
     case undo_op(op, scope, goal, restorations) do
-      {:ok, result} -> undo_succeeded(socket, result, restorations)
+      {:ok, result} -> undo_succeeded(socket, result, restorations, reload)
       {:error, reason} -> undo_failed(socket, reason)
     end
   end
 
   # `restored` is what the undo op actually re-read and reverted; any task from
   # the moved snapshot missing from it was claimed since and is surfaced.
-  defp undo_succeeded(socket, %{moved: restored}, restorations) do
+  defp undo_succeeded(socket, %{moved: restored}, restorations, reload) do
     restored_ids = MapSet.new(restored, & &1.id)
     unrestorable = Enum.reject(restorations, &MapSet.member?(restored_ids, &1.id))
 
     socket
     |> assign(:undo, nil)
     |> put_flash(:info, undo_flash(restored, unrestorable))
-    |> DataLoader.load_agents_data()
+    |> reload.()
   end
 
   defp undo_failed(socket, reason) do

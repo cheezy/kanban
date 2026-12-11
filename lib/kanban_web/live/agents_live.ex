@@ -31,9 +31,10 @@ defmodule KanbanWeb.AgentsLive do
   """
   use KanbanWeb, :live_view
 
+  import KanbanWeb.AgentsLive.Interventions, only: [is_intervention_event: 1]
+
   alias Kanban.Agents.Rollup
   alias Kanban.Boards
-  alias Kanban.Tasks
   alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentDetailPanel
   alias KanbanWeb.AgentsHeader
@@ -201,121 +202,29 @@ defmodule KanbanWeb.AgentsLive do
   @impl true
   def handle_event("toggle_detail_section", _params, socket), do: {:noreply, socket}
 
+  # Reassign, Reprioritize and Undo are shared with the target page
+  # (KanbanWeb.TargetLive.Show): Interventions resolves the goal id against the
+  # stalled goals in this page's delivery rollup and refreshes through
+  # DataLoader.load_agents_data/1 after a successful write.
   @impl true
-  def handle_event("open_reassign", %{"goal-id" => goal_id}, socket) do
-    scope = socket.assigns.current_scope
-
-    # Resolve the id against the goals actually on screen (client-supplied
-    # payload); reassign_preview/2 then re-authorizes via can_intervene?/2, so a
-    # forged goal-id or a non-owner is refused server-side, never trusting the
-    # hidden control.
-    with %Kanban.Tasks.Task{} = goal <- Interventions.find_stalled_goal(socket, goal_id),
-         {:ok, preview} <- Tasks.reassign_preview(scope, goal) do
-      {:noreply, assign(socket, :reassign, Interventions.build_reassign_state(preview))}
-    else
-      _ ->
-        {:noreply,
-         put_flash(socket, :error, gettext("You are not allowed to reassign this goal."))}
-    end
+  def handle_event(event, params, socket) when is_intervention_event(event) do
+    Interventions.handle_event(event, params, socket,
+      targets: & &1.assigns.delivery_rollup.targets,
+      reload: &DataLoader.load_agents_data/1
+    )
   end
-
-  @impl true
-  def handle_event("cancel_reassign", _params, socket) do
-    {:noreply, assign(socket, :reassign, nil)}
-  end
-
-  @impl true
-  def handle_event(
-        "confirm_reassign",
-        %{"assigned_to_id" => raw_id},
-        %{
-          assigns: %{reassign: %{goal: goal}}
-        } = socket
-      ) do
-    case Interventions.parse_assignee_id(raw_id) do
-      :none ->
-        {:noreply, put_flash(socket, :error, gettext("Choose a new owner first."))}
-
-      assigned_to_id ->
-        Interventions.commit_reassign(socket, goal, assigned_to_id)
-    end
-  end
-
-  # No dialog is open (stale/forged submit) — ignore.
-  @impl true
-  def handle_event("confirm_reassign", _params, socket), do: {:noreply, socket}
-
-  @impl true
-  def handle_event("open_reprioritize", %{"goal-id" => goal_id}, socket) do
-    scope = socket.assigns.current_scope
-
-    # Resolve the id against the goals actually on screen (client-supplied
-    # payload); reprioritize_preview/2 then re-authorizes via can_intervene?/2, so
-    # a forged goal-id or a non-owner is refused server-side, never trusting the
-    # hidden control.
-    with %Kanban.Tasks.Task{} = goal <- Interventions.find_stalled_goal(socket, goal_id),
-         {:ok, preview} <- Tasks.reprioritize_preview(scope, goal) do
-      {:noreply, assign(socket, :reprioritize, Interventions.build_reprioritize_state(preview))}
-    else
-      _ ->
-        {:noreply,
-         put_flash(socket, :error, gettext("You are not allowed to reprioritize this goal."))}
-    end
-  end
-
-  @impl true
-  def handle_event("cancel_reprioritize", _params, socket) do
-    {:noreply, assign(socket, :reprioritize, nil)}
-  end
-
-  @impl true
-  def handle_event(
-        "confirm_reprioritize",
-        %{"priority" => raw_priority},
-        %{
-          assigns: %{reprioritize: %{goal: goal}}
-        } = socket
-      ) do
-    case Interventions.parse_priority(raw_priority) do
-      :none ->
-        {:noreply, put_flash(socket, :error, gettext("Choose a new priority first."))}
-
-      priority ->
-        Interventions.commit_reprioritize(socket, goal, priority)
-    end
-  end
-
-  # No dialog is open (stale/forged submit) — ignore.
-  @impl true
-  def handle_event("confirm_reprioritize", _params, socket), do: {:noreply, socket}
-
-  @impl true
-  def handle_event(
-        "undo_intervention",
-        _params,
-        %{assigns: %{undo: %{} = undo}} = socket
-      ) do
-    {:noreply, Interventions.commit_undo(socket, undo)}
-  end
-
-  # The window elapsed (snapshot cleared) or a forged click with no snapshot — ignore.
-  @impl true
-  def handle_event("undo_intervention", _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info({:agent_event, _payload}, socket) do
     {:noreply, maybe_schedule_refresh(socket)}
   end
 
-  # Clear the Undo affordance when its bounded window elapses. The token guards
-  # against a stale timer from an earlier intervention clearing a newer snapshot.
+  # Clear the Undo affordance when its bounded window elapses; Interventions
+  # ignores a stale timer from an earlier intervention.
   @impl true
-  def handle_info({:clear_undo, token}, %{assigns: %{undo: %{token: token}}} = socket) do
-    {:noreply, assign(socket, :undo, nil)}
+  def handle_info({:clear_undo, token}, socket) do
+    {:noreply, Interventions.clear_undo(socket, token)}
   end
-
-  @impl true
-  def handle_info({:clear_undo, _token}, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info(:refresh_agents_data, socket) do

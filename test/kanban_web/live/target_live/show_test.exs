@@ -1015,6 +1015,277 @@ defmodule KanbanWeb.TargetLive.ShowTest do
     end
   end
 
+  describe "interventions on the target page" do
+    setup [:register_and_log_in_user]
+
+    # An at-risk target of `target_owner` whose goal "Ship the API", on
+    # `board_owner`'s board, is stalled by a stuck agent. The board has Backlog
+    # and Ready columns so a test can add not-started children.
+    defp stalled_goal(board_owner, target_owner) do
+      board = board_fixture(board_owner)
+      doing = column_fixture(board, %{name: "Doing"})
+      ready = column_fixture(board, %{name: "Ready"})
+
+      target =
+        delivery_target_fixture(target_owner, %{name: "Launch", target_date: soon_target_date()})
+
+      backdate_inserted(target)
+      goal = goal_fixture(doing, %{title: "Ship the API"})
+      {:ok, goal} = Kanban.Tasks.update_task(goal, %{target_id: target.id})
+
+      {:ok, _} =
+        doing
+        |> task_fixture()
+        |> Kanban.Tasks.update_task(Map.put(stuck_agent_attrs(), :parent_id, goal.id))
+
+      %{board: board, ready: ready, target: target, goal: goal}
+    end
+
+    # A board member who can be offered as the goal's new owner.
+    defp board_member(board, board_owner, access \\ :modify) do
+      member = user_fixture()
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, member, access, board_owner)
+      member
+    end
+
+    defp open_reassign(view, goal) do
+      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
+    end
+
+    defp submit_reassign(view, user) do
+      view
+      |> form("#reassign-form", %{"assigned_to_id" => to_string(user.id)})
+      |> render_submit()
+    end
+
+    # Polls until the undo affordance's timed clear has rendered, up to 5 s;
+    # refutes on the last try so a clear that never comes still fails.
+    defp assert_undo_cleared(view, attempts \\ 250)
+    defp assert_undo_cleared(view, 0), do: refute(render(view) =~ "data-undo-affordance")
+
+    defp assert_undo_cleared(view, attempts) do
+      if render(view) =~ "data-undo-affordance" do
+        Process.sleep(20)
+        assert_undo_cleared(view, attempts - 1)
+      else
+        :ok
+      end
+    end
+
+    test "Target page reassigns a stalled goal for a permitted viewer",
+         %{conn: conn, user: user} do
+      %{board: board, ready: ready, target: target, goal: goal} = stalled_goal(user, user)
+      other = board_member(board, user)
+      ready_child = task_fixture(ready, %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      assert has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
+
+      open_reassign(view, goal)
+      # D498: the dialog renders in the layout's :modals slot, outside <main>.
+      assert has_element?(view, "#app-shell > #reassign-goal-modal")
+
+      html = submit_reassign(view, other)
+
+      assert html =~ "Reassigned 2 tasks."
+      assert Repo.get!(Task, goal.id).assigned_to_id == other.id
+      assert Repo.get!(Task, ready_child.id).assigned_to_id == other.id
+      refute has_element?(view, "#reassign-goal-modal")
+      assert has_element?(view, "[data-undo-trigger]")
+      # The section is reloaded and still shows the stalled goal.
+      assert has_element?(view, "[data-target-risk-goal='#{goal.id}']")
+    end
+
+    test "Target page confirm after the goal moved off the target reloads without it",
+         %{conn: conn, user: user} do
+      %{board: board, target: target, goal: goal} = stalled_goal(user, user)
+      other = board_member(board, user)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+
+      # Pull the Rug: the goal leaves the target while its dialog is open.
+      {:ok, _} = Task |> Repo.get!(goal.id) |> Kanban.Tasks.update_task(%{target_id: nil})
+      submit_reassign(view, other)
+
+      # The write is still authorized on the goal's own board, exactly as on
+      # /agents; the page reloads and the goal is no longer on this target.
+      refute has_element?(view, "#reassign-goal-modal")
+      refute has_element?(view, "[data-target-risk-goal='#{goal.id}']")
+      refute has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
+      refute has_element?(view, "[data-target-goal-row]", "Ship the API")
+    end
+
+    test "Target page reprioritizes a stalled goal for a permitted viewer",
+         %{conn: conn, user: user} do
+      %{ready: ready, target: target, goal: goal} = stalled_goal(user, user)
+      ready_child = task_fixture(ready, %{parent_id: goal.id, priority: :low})
+
+      critical_dot = "background: #{KanbanWeb.TaskTokens.priority_color(:critical)}"
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      refute view |> element("[data-target-goal-row]") |> render() =~ critical_dot
+
+      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
+      assert has_element?(view, "#app-shell > #reprioritize-goal-modal")
+
+      html = view |> form("#reprioritize-form", %{"priority" => "critical"}) |> render_submit()
+
+      assert html =~ "Reprioritized 2 tasks."
+      assert Repo.get!(Task, goal.id).priority == :critical
+      assert Repo.get!(Task, ready_child.id).priority == :critical
+      refute has_element?(view, "#reprioritize-goal-modal")
+      # The goal table is reloaded too, so the goal's priority dot is critical.
+      assert view |> element("[data-target-goal-row]") |> render() =~ critical_dot
+    end
+
+    test "Target page cancel closes the dialog without changing owners",
+         %{conn: conn, user: user} do
+      %{target: target, goal: goal} = stalled_goal(user, user)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+      render_click(view, "cancel_reassign", %{})
+
+      refute has_element?(view, "#reassign-goal-modal")
+      assert Repo.get!(Task, goal.id).assigned_to_id == nil
+    end
+
+    test "Target page undo reverts a reassign within the window", %{conn: conn, user: user} do
+      %{board: board, ready: ready, target: target, goal: goal} = stalled_goal(user, user)
+      other = board_member(board, user)
+      ready_child = task_fixture(ready, %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+      submit_reassign(view, other)
+
+      html = view |> element("[data-undo-trigger]") |> render_click()
+
+      assert html =~ "Undone: restored 2 tasks."
+      assert Repo.get!(Task, goal.id).assigned_to_id == nil
+      assert Repo.get!(Task, ready_child.id).assigned_to_id == nil
+      refute has_element?(view, "[data-undo-affordance]")
+    end
+
+    test "Target page undo is gone after the window", %{conn: conn, user: user} do
+      Application.put_env(:kanban, :undo_window_ms, 40)
+      on_exit(fn -> Application.delete_env(:kanban, :undo_window_ms) end)
+
+      %{board: board, target: target, goal: goal} = stalled_goal(user, user)
+      other = board_member(board, user)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+
+      # The submit's own render is built before the 40 ms clear can fire.
+      assert submit_reassign(view, other) =~ "data-undo-affordance"
+
+      assert_undo_cleared(view)
+
+      # A forged undo after the window is a no-op: the goal keeps its new owner.
+      render_click(view, "undo_intervention", %{})
+      assert Repo.get!(Task, goal.id).assigned_to_id == other.id
+    end
+
+    test "Target page hides the controls from a viewer without permission",
+         %{conn: conn, user: member} do
+      board_owner = user_fixture()
+      %{board: board, target: target, goal: goal} = stalled_goal(board_owner, board_owner)
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, member, :modify, board_owner)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      # The member can read the section, but can_intervene?/2 is false.
+      assert has_element?(view, "[data-target-risk-goal='#{goal.id}']")
+      refute has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
+      refute has_element?(view, ~s([data-reprioritize-trigger="#{goal.id}"]))
+    end
+
+    test "Target page refuses a forged open_reassign event", %{conn: conn, user: member} do
+      board_owner = user_fixture()
+      %{board: board, target: target, goal: goal} = stalled_goal(board_owner, board_owner)
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, member, :modify, board_owner)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      html = render_click(view, "open_reassign", %{"goal-id" => to_string(goal.id)})
+      assert html =~ "You are not allowed to reassign this goal."
+      refute has_element?(view, "#reassign-goal-modal")
+
+      html = render_click(view, "open_reprioritize", %{"goal-id" => to_string(goal.id)})
+      assert html =~ "You are not allowed to reprioritize this goal."
+      refute has_element?(view, "#reprioritize-goal-modal")
+
+      # A confirm with no open dialog changes nothing.
+      render_click(view, "confirm_reassign", %{"assigned_to_id" => to_string(member.id)})
+      assert Repo.get!(Task, goal.id).assigned_to_id == nil
+    end
+
+    test "Target page refuses a goal that is not stalled on this target",
+         %{conn: conn, user: user} do
+      %{target: target} = stalled_goal(user, user)
+      %{goal: elsewhere} = stalled_goal(user, user)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      # The viewer may intervene on the other target's goal, but this page only
+      # resolves ids against its own stalled goals.
+      for goal_id <- [to_string(elsewhere.id), "not-an-id", "#{elsewhere.id}abc"] do
+        html = render_click(view, "open_reassign", %{"goal-id" => goal_id})
+        assert html =~ "You are not allowed to reassign this goal."
+        refute has_element?(view, "#reassign-goal-modal")
+      end
+    end
+
+    test "Target page refuses a confirm after the viewer's board access was revoked",
+         %{conn: conn, user: target_owner} do
+      board_owner = user_fixture()
+      %{board: board, target: target, goal: goal} = stalled_goal(board_owner, target_owner)
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, target_owner, :modify, board_owner)
+      other = board_member(board, board_owner)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+
+      {:ok, _} = Kanban.Boards.remove_user_from_board(board, target_owner, board_owner)
+
+      assert submit_reassign(view, other) =~ "You are not allowed to reassign this goal."
+      refute has_element?(view, "#reassign-goal-modal")
+      assert Repo.get!(Task, goal.id).assigned_to_id == nil
+    end
+
+    test "Two viewers reassigning one goal leave the second with the existing refusal",
+         %{conn: conn, user: board_owner} do
+      target_owner = user_fixture()
+
+      %{board: board, ready: ready, target: target, goal: goal} =
+        stalled_goal(board_owner, target_owner)
+
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, target_owner, :modify, board_owner)
+      first_pick = board_member(board, board_owner)
+      second_pick = board_member(board, board_owner)
+      child = task_fixture(ready, %{parent_id: goal.id})
+
+      {:ok, first, _html} = live(conn, ~p"/targets/#{target}")
+      second_conn = log_in_user(Phoenix.ConnTest.build_conn(), target_owner)
+      {:ok, second, _html} = live(second_conn, ~p"/agents")
+
+      open_reassign(first, goal)
+      open_reassign(second, goal)
+
+      assert submit_reassign(first, first_pick) =~ "Reassigned 2 tasks."
+
+      # The first owner starts the child before the second viewer confirms; the
+      # second write skips it by name rather than taking it away.
+      child |> Ecto.Changeset.change(status: :in_progress) |> Repo.update!()
+
+      html = submit_reassign(second, second_pick)
+
+      assert html =~ "Skipped 1 task already claimed: #{child.identifier}."
+      assert Repo.get!(Task, child.id).assigned_to_id == first_pick.id
+    end
+  end
+
   describe "mount/3 — anonymous" do
     test "redirects to the login page", %{conn: conn} do
       user = user_fixture()

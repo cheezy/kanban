@@ -99,6 +99,9 @@
       heading={:target}
       waiting_on={@risk_waiting_on}
       dependencies?={@dependencies?}
+      reassignable_goal_ids={@reassignable_goal_ids}
+      on_reassign="open_reassign"
+      on_reprioritize="open_reprioritize"
     />
 
     <section :if={@dependencies?} data-target-dependencies style="padding: 18px 28px 0;">
@@ -221,4 +224,11 @@
       </div>
     </section>
   </div>
+
+  <%!-- D498: overlays render outside the scrolling <main>. --%>
+  <:modals>
+    <InterventionDialogs.reassign_dialog reassign={@reassign} />
+    <InterventionDialogs.reprioritize_dialog reprioritize={@reprioritize} />
+    <InterventionDialogs.undo_affordance undo={@undo} />
+  </:modals>
 </Layouts.app>
