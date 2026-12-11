@@ -21,6 +21,8 @@ import com.stridelikeaboss.feature.now.NowDestination
 import com.stridelikeaboss.feature.now.NowNavigator
 import com.stridelikeaboss.feature.now.NowRoute
 import com.stridelikeaboss.feature.now.NowViewModel
+import com.stridelikeaboss.feature.review.ReviewQueueRoute
+import com.stridelikeaboss.feature.review.ReviewQueueViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -38,6 +40,7 @@ internal class MainActivity : ComponentActivity() {
     private val signIn: SignInViewModel by viewModels()
     private val shell: ShellViewModel by viewModels()
     private val now: NowViewModel by viewModels()
+    private val review: ReviewQueueViewModel by viewModels()
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -49,7 +52,7 @@ internal class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        shell.follow(app.uiState, signIn.uiState, now)
+        shell.follow(app.uiState, signIn.uiState, now, review)
         setContent {
             val screen by shell.screen.collectAsStateWithLifecycle()
             val signInState by signIn.uiState.collectAsStateWithLifecycle()
@@ -62,7 +65,8 @@ internal class MainActivity : ComponentActivity() {
                     shell = shellState,
                     shellActions = shell.actions,
                     onOpenStore = { link -> openStore(link) },
-                    now = { NowRoute(now, navigator) }
+                    now = { NowRoute(now, navigator) },
+                    review = { wide -> ReviewQueueRoute(review, wide) }
                 )
             }
         }

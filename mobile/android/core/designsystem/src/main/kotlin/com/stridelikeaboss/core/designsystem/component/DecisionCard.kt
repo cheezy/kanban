@@ -112,7 +112,7 @@ private fun DecisionKindLabel(kind: DecisionKind) {
 }
 
 @Composable
-private fun DecisionAge(waited: java.time.Duration) {
+internal fun DecisionAge(waited: java.time.Duration) {
     val locale = currentLocale()
     val spoken = remember(waited, locale) { ElapsedTime.text(waited, locale, MeasureFormat.FormatWidth.WIDE) }
     val shown = remember(waited, locale) { ElapsedTime.text(waited, locale, MeasureFormat.FormatWidth.NARROW) }
@@ -125,7 +125,7 @@ private fun DecisionAge(waited: java.time.Duration) {
 }
 
 @Composable
-private fun DecisionAgentRow(agent: AgentAvatarContent) {
+internal fun DecisionAgentRow(agent: AgentAvatarContent) {
     Row(
         modifier = Modifier.semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -142,7 +142,7 @@ private fun DecisionAgentRow(agent: AgentAvatarContent) {
 
 /** The design's `.issue`: a warning sign, which is decoration, beside the issue's text, both at the top. */
 @Composable
-private fun DecisionIssue(issue: String) {
+internal fun DecisionIssue(issue: String) {
     val colors = StrideTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(

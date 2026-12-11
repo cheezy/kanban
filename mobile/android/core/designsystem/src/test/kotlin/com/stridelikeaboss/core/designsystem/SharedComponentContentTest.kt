@@ -20,13 +20,18 @@ import com.stridelikeaboss.core.designsystem.component.HighlightedSpan
 import com.stridelikeaboss.core.designsystem.component.Priority
 import com.stridelikeaboss.core.designsystem.component.ProgressCounts
 import com.stridelikeaboss.core.designsystem.component.ProgressSegment
+import com.stridelikeaboss.core.designsystem.component.ReviewQueueCardContent
+import com.stridelikeaboss.core.designsystem.component.ReviewSizeLabel
 import com.stridelikeaboss.core.designsystem.component.StatusTone
 import com.stridelikeaboss.core.designsystem.component.TargetStatus
+import com.stridelikeaboss.core.designsystem.component.Verdict
+import com.stridelikeaboss.core.designsystem.component.VerdictSection
 import com.stridelikeaboss.core.designsystem.component.VerdictState
 import com.stridelikeaboss.core.designsystem.component.progressFraction
 import java.time.Duration
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -306,6 +311,29 @@ class SharedComponentContentTest {
         assertTrue(
             ElapsedTime.text(Duration.ofHours(47), Locale.ENGLISH, MeasureFormat.FormatWidth.WIDE).startsWith("1 day")
         )
+    }
+
+    @Test
+    fun `a queue card shows the holds up pill only for a review that holds something up`() {
+        assertNull(ReviewQueueCardContent("W1", "Title").holdsUpPill)
+        assertEquals(2, ReviewQueueCardContent("W1", "Title", holdsUp = 2).holdsUpPill)
+    }
+
+    @Test
+    fun `a queue card's size row shows when it has a pill, a size or a file count`() {
+        assertFalse(ReviewQueueCardContent("W1", "Title").showsSizeRow)
+        assertTrue(ReviewQueueCardContent("W1", "Title", holdsUp = 1).showsSizeRow)
+        assertTrue(ReviewQueueCardContent("W1", "Title", size = ReviewSizeLabel.Large).showsSizeRow)
+        assertTrue(ReviewQueueCardContent("W1", "Title", files = 0).showsSizeRow)
+    }
+
+    @Test
+    fun `a queue row shows one All passed pill only when it has verdicts and every one passed`() {
+        val passed = Verdict(VerdictSection.AcceptanceCriteria, VerdictState.Passed)
+        val failed = Verdict(VerdictSection.Patterns, VerdictState.Failed)
+        assertFalse(ReviewQueueCardContent("W1", "Title").allPassed)
+        assertTrue(ReviewQueueCardContent("W1", "Title", verdicts = listOf(passed, passed)).allPassed)
+        assertFalse(ReviewQueueCardContent("W1", "Title", verdicts = listOf(passed, failed)).allPassed)
     }
 
     @Test

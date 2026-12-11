@@ -22,6 +22,9 @@ internal data class ShellState(
     /** Whether the top bar's avatar and the New task button show: on Now's first screen only. */
     val showsNowActions: Boolean get() = selected == Destination.NOW && atRoot
 
+    /** Whether the screen beside the rail draws its own title, as Review's queue column does. */
+    val titleInPane: Boolean get() = selected == Destination.REVIEW && atRoot
+
     /**
      * Whether back goes to Now: from another destination's first screen, with
      * Settings closed, as it does in Material's navigation bar apps.

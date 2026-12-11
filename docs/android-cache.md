@@ -14,11 +14,10 @@ The cache keeps each response as JSON encoded from its generated core:network
 type, keyed by the kind and the API's id, with the time it was fetched. It is
 not the API's own JSON: fields the type does not know are not kept, so a build
 whose type no longer decodes a stored response drops it. A `CacheKey` names the
-response and the type it decodes to. Only `notificationSettings`, which the
-app's tests store, is public so far. Each other key, `forgetReview` and
-`Connectivity`'s `states` and `stateIn` stay `internal` to core:data until
-code in another module first uses them, as the task that builds their screen
-will:
+response and the type it decodes to. `notificationSettings`, which the app's
+tests store, is public so far. Each other key, `forgetReview` and `Connectivity`'s `states`
+and `stateIn` stay `internal` to core:data until code in another module first
+uses them, as the task that builds their screen will:
 
 | Key | Response | How many |
 |---|---|---|
@@ -86,7 +85,8 @@ stores.
 `DecisionRepository` in core:data is the first reader: it keeps
 `CacheKey.decisions` for the Now screen, storing an answer only after the
 screen showed it and each `me:inbox` push
-([Android Now](android-now.md)).
+([Android Now](android-now.md)). `ReviewQueueRepository` keeps
+`CacheKey.reviewQueue` the same way for the Review queue.
 
 ## Where it lives
 
@@ -127,6 +127,17 @@ log again. Every step runs even after one that was held. A scrub that stops
 short, as when another connection holds the file, is owed: an empty `stride-cache.scrub-owed` marker in the app's no-backup
 folder records it across launches, and the next store or forget of a review
 pays it. A scrub never fails the call that started it.
+
+`forgetReviews(notIn, since)` prunes by the review queue, as the iOS cache
+does: it removes each cached review, with its files, whose task the queue
+that set out at `since` no longer lists, unless that review was stored with a
+later epoch. A queue older than one already given removes nothing, and
+`noteOvertakenQueue` records a queue a newer answer overtook before it showed.
+From then on a store of a review a newer queue left out, from a request that
+set out before that queue, is refused as `Superseded`. `ReviewQueueRepository`
+skips the prune when the queue holds 100 reviews, the server's limit, since a
+full queue may leave out reviews still waiting
+([Android Review Queue](android-review-queue.md)).
 
 ## Wiping
 
@@ -169,6 +180,9 @@ core:data's JVM tests run on Robolectric against a real database file:
   cache's lock behind a wipe refused. A read never sees half a write: each
   response is one row, which SQLite writes in one transaction.
 - `CacheLimitTest`: each kind's limit, one row per kind.
+- `CacheQueueTest`: pruning by the review queue, a full or older queue that
+  removes nothing, a review stored after the queue kept, and a late store of a
+  review a newer queue left out refused.
 - `CacheRecoveryTest`: damaged, foreign and newer files reset (a newer file's
   own tables dropped too), an unopenable file kept, an open cancelled passed
   on, wipes that cannot delete, and scrubs, owed and paid, that leave no byte

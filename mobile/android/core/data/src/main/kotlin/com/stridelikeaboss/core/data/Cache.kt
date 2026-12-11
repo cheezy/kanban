@@ -36,6 +36,15 @@ public class Cache internal constructor(
     private var wipes = 0L
     private var moments = 0L
     private val decided = HashMap<String, Long>()
+
+    /** The newest review queue given since the last wipe, which refuses a late store of a review it left out. */
+    private var queue: QueueAnswer? = null
+
+    /** When the newest queue that left out each review the newest queue lists set out. */
+    private val leftOut = HashMap<String, Long>()
+
+    /** The newest epoch moment each cached review was stored with, which a store with an older one never lowers. */
+    private val stored = HashMap<String, Long>()
     private var scrubOwed = false
 
     /** When a request sets out; hand it to [store] with the answer. */
@@ -45,22 +54,21 @@ public class Cache internal constructor(
      * Stores [value] under [key], replacing what was there, and drops the
      * oldest entries of a kind past its limit with their children.
      *
-     * @throws CacheException.Superseded when a wipe, or the decision of the
-     *   review [key] belongs to, came after [since].
+     * @throws CacheException.Superseded when a wipe, or a decision or queue dropping its review, followed [since].
      * @throws CacheException.ParentNotCached when [key] is a child whose parent is not cached.
      * @throws CacheException.Unavailable when the database cannot be used just now.
      */
     public suspend fun <T> store(value: T, key: CacheKey<T>, since: CacheEpoch, fetchedAt: Instant = clock.instant()) {
         val payload = strideJson.encodeToString(key.serializer, value)
         locked {
-            if (since.wipes != wipes || since.moment < (key.reviewId?.let(decided::get) ?: 0L)) {
-                throw CacheException.Superseded()
-            }
+            if (since.wipes != wipes || isOvertaken(key.reviewId, since.moment)) throw CacheException.Superseded()
             val db = open()
             val entry =
                 CacheEntry(key.id, key.kind.slug, key.parent?.id, key.generation, fetchedAt.toEpochMilli(), payload)
-            val removed = db.runInTransaction<Int> { write(db.cache(), key, entry) }
-            if (key.reviewId != null && (removed > 0 || owesScrub())) scrubNow(db)
+            val evicted = db.runInTransaction<Written> { write(db.cache(), key, entry) }
+            evicted.ids.forEach(stored::remove)
+            if (key.kind == CacheKind.Review) stored[key.id] = maxOf(stored[key.id] ?: Long.MIN_VALUE, since.moment)
+            if (key.reviewId != null && (evicted.rows > 0 || owesScrub())) scrubNow(db)
         }
     }
 
@@ -87,10 +95,71 @@ public class Cache internal constructor(
         val key = CacheKey.review(taskId)
         locked {
             decided[key.id] = ++moments
+            stored.remove(key.id)
             val db = open()
             val removed = db.cache().removeWithChildren(key.id)
             if (removed > 0 || owesScrub()) scrubNow(db)
         }
+    }
+
+    /**
+     * Removes each cached review, with its files, whose task the review queue
+     * that set out at [since] no longer lists, and refuses a later store of one
+     * that set out before it. A queue older than one already given removes
+     * nothing; a review stored with a later epoch stays (iOS `forgetReviews`).
+     *
+     * @throws CacheException.Unavailable when the database cannot be used just now; the refusal holds all the same.
+     */
+    internal suspend fun forgetReviews(notIn: Set<Int>, since: CacheEpoch): Unit = locked {
+        val listed = recordQueue(notIn, since) ?: return@locked
+        val db = open()
+        val leaving = db.cache().topLevel(CacheKind.Review.slug).filter { id ->
+            id !in listed && (stored[id] ?: Long.MIN_VALUE) < since.moment
+        }
+        val removed = db.runInTransaction<Int> { leaving.sumOf { id -> db.cache().removeWithChildren(id) } }
+        leaving.forEach(stored::remove)
+        if (removed > 0 || owesScrub()) scrubNow(db)
+    }
+
+    /**
+     * Records a review queue that a newer answer overtook before it showed,
+     * so a store of a review it left out that set out before it is still
+     * refused. It removes nothing: the newer queue decides what stays.
+     */
+    internal suspend fun noteOvertakenQueue(listing: Set<Int>, since: CacheEpoch) {
+        lock.withLock { recordQueue(listing, since) }
+    }
+
+    /**
+     * Records the reviews a queue left out, and returns the ids it lists when
+     * it is the newest queue, or null. An older queue only records, against
+     * the reviews the newest lists, that it left them out. A queue from before
+     * a wipe needs no check of its own: moments never go back, so every review
+     * stored since is newer and stays.
+     */
+    private fun recordQueue(taskIds: Set<Int>, since: CacheEpoch): Set<String>? {
+        val listed = taskIds.mapTo(HashSet()) { taskId -> CacheKey.review(taskId).id }
+        val newest = queue
+        if (newest != null && since.moment < newest.moment) {
+            noteLeftOut(newest.listed - listed, since.moment)
+            return null
+        }
+        if (newest != null) noteLeftOut(listed - newest.listed, newest.moment)
+        queue = QueueAnswer(since.moment, listed)
+        return listed
+    }
+
+    private fun noteLeftOut(reviews: Set<String>, moment: Long) {
+        reviews.forEach { review -> leftOut[review] = maxOf(leftOut[review] ?: Long.MIN_VALUE, moment) }
+    }
+
+    /** Whether a store of [reviewId] that set out at [moment] came before its decision or a queue that left it out. */
+    private fun isOvertaken(reviewId: String?, moment: Long): Boolean {
+        if (reviewId == null) return false
+        if (moment < (decided[reviewId] ?: Long.MIN_VALUE)) return true
+        if (moment < (leftOut[reviewId] ?: Long.MIN_VALUE)) return true
+        val newest = queue ?: return false
+        return reviewId !in newest.listed && moment < newest.moment
     }
 
     /**
@@ -106,22 +175,28 @@ public class Cache internal constructor(
     public suspend fun wipe(): Unit = locked {
         wipes++
         decided.clear()
+        queue = null
+        leftOut.clear()
+        stored.clear()
         database?.close()
         database = null
         deleteStore()
         if (storeExists()) clearInPlace() else forgiveScrub()
     }
 
-    private fun <T> write(dao: CacheDao, key: CacheKey<T>, entry: CacheEntry): Int {
+    private fun <T> write(dao: CacheDao, key: CacheKey<T>, entry: CacheEntry): Written {
         val parent = key.parent
         if (parent != null && dao.entry(parent.id) == null) throw CacheException.ParentNotCached()
         dao.put(entry)
         val olderFiles = if (parent != null) dao.removeOtherGenerations(parent.id, key.generation) else 0
-        val evicted = key.kind.limit?.let { limit ->
-            dao.overLimit(key.kind.slug, key.id, limit - 1).sumOf { dao.removeWithChildren(it) }
-        } ?: 0
-        return olderFiles + evicted
+        val evicted = key.kind.limit?.let { limit -> dao.overLimit(key.kind.slug, key.id, limit - 1) }.orEmpty()
+        return Written(evicted, olderFiles + evicted.sumOf { dao.removeWithChildren(it) })
     }
+
+    /** The top-level entries a store evicted, and how many rows went with them and the older files. */
+    private class Written(val ids: List<String>, val rows: Int)
+
+    private class QueueAnswer(val moment: Long, val listed: Set<String>)
 
     private fun <T> decode(db: StrideDatabase, key: CacheKey<T>, entry: CacheEntry): Cached<T>? = try {
         Cached(strideJson.decodeFromString(key.serializer, entry.payload), Instant.ofEpochMilli(entry.fetchedAt))

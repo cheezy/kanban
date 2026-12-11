@@ -187,7 +187,7 @@ defmodule Kanban.Mobile.AndroidRolesTest do
     assert needless == []
   end
 
-  test "component_styles/0 gives the Now screen's components the design's sizes and weights" do
+  test "component_styles/0 gives the Now and Review screens' components the design's sizes and weights" do
     assert AndroidRoles.component_styles() == [
              {"live", "footnote", %{"size" => 12, "weight" => 600}},
              {"segment", "footnote", %{"weight" => 500}},
@@ -202,7 +202,12 @@ defmodule Kanban.Mobile.AndroidRolesTest do
              {"fieldLabel", "footnote", %{"weight" => 500}},
              {"buttonText", "body", %{"weight" => 600}},
              {"valueMono", "code",
-              %{"size" => 13, "line_height" => 1.45, "letter_spacing" => -0.005}}
+              %{"size" => 13, "line_height" => 1.45, "letter_spacing" => -0.005}},
+             {"paneTitle", "title",
+              %{"size" => 24, "weight" => 700, "line_height" => 1.45, "letter_spacing" => -0.025}},
+             {"queueRowTitle", "subheadline", %{"weight" => 500}},
+             {"chip", "footnote", %{"size" => 11.5, "weight" => 500}},
+             {"rowNote", "footnote", %{"size" => 12}}
            ]
   end
 

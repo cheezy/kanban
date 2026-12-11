@@ -3,6 +3,7 @@ package com.stridelikeaboss.app.signin
 import com.stridelikeaboss.app.StubShellSource
 import com.stridelikeaboss.app.now.StubDecisionSource
 import com.stridelikeaboss.app.now.StubTaskActionSource
+import com.stridelikeaboss.app.review.StubReviewQueueSource
 import com.stridelikeaboss.core.auth.ServerConfig
 import dagger.Module
 import dagger.Provides
@@ -26,6 +27,10 @@ internal object DebugSignInModule {
     @Provides
     fun stubDecisions(server: ServerConfig): StubDecisionSource =
         StubDecisionSource { mode -> StubSignIn.named(mode)?.decisions(server) }
+
+    @Provides
+    fun stubReviewQueue(server: ServerConfig): StubReviewQueueSource =
+        StubReviewQueueSource { mode -> StubSignIn.named(mode)?.reviewQueue(server) }
 
     @Provides
     fun stubTaskActions(): StubTaskActionSource = StubTaskActionSource { mode -> StubSignIn.named(mode)?.taskActions() }

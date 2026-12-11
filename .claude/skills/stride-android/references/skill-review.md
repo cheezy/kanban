@@ -76,6 +76,27 @@ W2966 (sign-in callback), fixed in the task:
 - An ExUnit `for` over cases inside one test becomes a module-level `for`
   around `test`, one named test per value.
 
+W2838 (Review queue), fixed in the task:
+
+- A tablet column draws its own row (the board's `.rq`), never the phone's
+  card stretched: build the row as a `core:designsystem` component from the
+  board's rule, with no gap or side padding between rows.
+- A pane header whose title and count share a line is a `FlowRow`, so the
+  count moves under the title at 200% German instead of breaking the title
+  mid-word.
+- A pill the board draws as one summary ("all passed") comes from a property
+  of the content model with its own test, never an `if` in the composable.
+- A `CacheKey` or other declaration widened for a test goes back to
+  `internal` once no other module names it.
+- A repository's statuses are tested through `ApiClient.create` and
+  MockWebServer, one test for every status the contract lists for the call
+  (400, 401 refused, 403 `plan_required`, 403 forbidden, 406, 426, 429, empty
+  200), not only the ones the screen words differently.
+- A style the board draws at another size (`.chip` 11.5 px) gets that size in
+  `AndroidRoles`, never the nearest slot's.
+- A border-box rule's border sits outside its padding: pad by the board's
+  padding plus the 1 dp line (`.chip`, `.rq`'s bottom line).
+
 ## What the iOS reviews found that Kotlin can repeat
 
 The iOS skill reviews (`.claude/skills/stride-ios/references/skill-review.md`)

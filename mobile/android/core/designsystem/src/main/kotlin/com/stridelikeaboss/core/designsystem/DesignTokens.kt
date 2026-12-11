@@ -523,6 +523,15 @@ public object StrideTextStyles {
     public val fieldLabel: TextStyle = footnote.copy(fontWeight = FontWeight.Medium)
     public val buttonText: TextStyle = body.copy(fontWeight = FontWeight.SemiBold)
     public val valueMono: TextStyle = code.copy(fontSize = 13.sp, lineHeight = 1.45.em, letterSpacing = (-0.005).em)
+    public val paneTitle: TextStyle = title.copy(
+        fontSize = 24.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 1.45.em,
+        letterSpacing = (-0.025).em
+    )
+    public val queueRowTitle: TextStyle = subheadline.copy(fontWeight = FontWeight.Medium)
+    public val chip: TextStyle = footnote.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+    public val rowNote: TextStyle = footnote.copy(fontSize = 12.sp)
 
     /** The styles shown in capitals: upper-case their text in the reader's locale. */
     public val capitals: Set<TextStyle> = setOf(label)

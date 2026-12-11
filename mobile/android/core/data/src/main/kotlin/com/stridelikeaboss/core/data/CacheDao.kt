@@ -36,6 +36,10 @@ internal interface CacheDao {
     )
     fun overLimit(kind: String, stored: String, keep: Int): List<String>
 
+    /** The ids of every top-level entry of [kind]. */
+    @Query("SELECT id FROM cache_entry WHERE kind = :kind AND parent_id IS NULL")
+    fun topLevel(kind: String): List<String>
+
     @Query("DELETE FROM cache_entry")
     fun clear()
 }

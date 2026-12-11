@@ -79,25 +79,27 @@ import com.stridelikeaboss.core.designsystem.component.CountBadge
  * AndroidTabletReview and AndroidCapture artboards draw it: the top app bar,
  * the selected destination's screen and the navigation bar or rail, with
  * Settings pushed over it and the New task sheet held over every
- * destination. Now's first screen is [now]; the others stay blank until
- * their tasks build them.
+ * destination. Now's first screen is [now] and Review's is [review], told
+ * whether the rail shows; the others stay blank until their tasks build them.
  */
 @Composable
 internal fun AppShell(
     state: ShellState,
     actions: ShellActions,
     modifier: Modifier = Modifier,
-    now: @Composable () -> Unit = {}
+    now: @Composable () -> Unit = {},
+    review: @Composable (wide: Boolean) -> Unit = {}
 ) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
     val latest by rememberUpdatedState(state)
     val latestNow by rememberUpdatedState(now)
+    val latestReview by rememberUpdatedState(review)
     val screens = if (state.settingsOpen) listOf(ShellScreen.MAIN, ShellScreen.SETTINGS) else listOf(ShellScreen.MAIN)
     NavDisplay(backStack = screens, modifier = modifier, onBack = { actions.back() }) { screen ->
         NavEntry(screen) {
             when (screen) {
-                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow)
+                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow, latestReview)
                 ShellScreen.SETTINGS -> SettingsPlaceholder(onBack = { actions.back() })
             }
         }
@@ -119,8 +121,14 @@ private enum class ShellScreen {
  * Material's NavigationSuiteScaffold does.
  */
 @Composable
-private fun ShellMain(state: ShellState, actions: ShellActions, now: @Composable () -> Unit) {
+private fun ShellMain(
+    state: ShellState,
+    actions: ShellActions,
+    now: @Composable () -> Unit,
+    review: @Composable (wide: Boolean) -> Unit
+) {
     val latestNow by rememberUpdatedState(now)
+    val latestReview by rememberUpdatedState(review)
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
     val suiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val onBar = suiteType == NavigationSuiteType.NavigationBar
@@ -134,7 +142,8 @@ private fun ShellMain(state: ShellState, actions: ShellActions, now: @Composable
             } else {
                 Modifier.consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start))
             },
-            topBar = { ShellTopBar(state, actions) },
+            // Beside the rail, Review's queue column draws its own title.
+            topBar = { if (onBar || !state.titleInPane) ShellTopBar(state, actions) },
             bottomBar = { if (onBar) ShellNavigationBar(state, actions, readings) },
             floatingActionButton = {
                 if (onBar && state.showsNowActions) NewTaskButton(onClick = actions::openNewTask)
@@ -147,7 +156,13 @@ private fun ShellMain(state: ShellState, actions: ShellActions, now: @Composable
                     onBack = { actions.back() }
                 ) { route ->
                     NavEntry(route) {
-                        Box(Modifier.fillMaxSize()) { if (route == NOW_HOME) latestNow() }
+                        Box(Modifier.fillMaxSize()) {
+                            when (route) {
+                                NOW_HOME -> latestNow()
+                                REVIEW_HOME -> latestReview(!onBar)
+                                else -> Unit
+                            }
+                        }
                     }
                 }
             }
@@ -368,6 +383,7 @@ private fun NewTaskButton(onClick: () -> Unit) {
 }
 
 private val NOW_HOME = ShellRoute.Home(Destination.NOW)
+private val REVIEW_HOME = ShellRoute.Home(Destination.REVIEW)
 private val RAIL_WIDTH = 88.dp
 private val RAIL_PADDING = 24.dp
 private val RAIL_SPACING = 12.dp

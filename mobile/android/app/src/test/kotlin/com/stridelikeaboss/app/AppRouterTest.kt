@@ -208,6 +208,17 @@ class AppRouterTest {
     }
 
     @Test
+    fun `only Review's first screen draws its own title`() {
+        assertFalse(router.uiState.value.titleInPane)
+
+        router.select(Destination.REVIEW)
+        assertTrue(router.uiState.value.titleInPane)
+
+        router.push(BOARD, Destination.REVIEW)
+        assertFalse(router.uiState.value.titleInPane)
+    }
+
+    @Test
     fun `the avatar and New task show on Now's first screen only`() {
         assertTrue(router.uiState.value.showsNowActions)
 

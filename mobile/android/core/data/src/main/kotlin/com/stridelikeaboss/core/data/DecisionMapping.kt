@@ -32,7 +32,7 @@ public fun DecisionList.toInbox(server: String): DecisionInbox = DecisionInbox(
     )
 )
 
-private fun DecisionItem.toDecision(server: String): Decision? {
+internal fun DecisionItem.toDecision(server: String): Decision? {
     val detail = detail() ?: return null
     return Decision(
         id = id,
@@ -88,7 +88,7 @@ private fun DecisionItem.detail(): DecisionDetail? = when (kind) {
 
 // SerializationException is an IllegalArgumentException; a date the generated
 // serializer cannot parse throws a DateTimeException of its own.
-private fun <T> JsonObject.decodeOrNull(serializer: KSerializer<T>): T? = try {
+internal fun <T> JsonObject.decodeOrNull(serializer: KSerializer<T>): T? = try {
     strideJson.decodeFromJsonElement(serializer, this)
 } catch (_: IllegalArgumentException) {
     null

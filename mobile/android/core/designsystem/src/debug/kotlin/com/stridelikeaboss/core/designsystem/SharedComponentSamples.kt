@@ -39,6 +39,10 @@ import com.stridelikeaboss.core.designsystem.component.OfflineBanner
 import com.stridelikeaboss.core.designsystem.component.Priority
 import com.stridelikeaboss.core.designsystem.component.PriorityDot
 import com.stridelikeaboss.core.designsystem.component.ProgressCounts
+import com.stridelikeaboss.core.designsystem.component.ReviewQueueCard
+import com.stridelikeaboss.core.designsystem.component.ReviewQueueCardContent
+import com.stridelikeaboss.core.designsystem.component.ReviewQueueRow
+import com.stridelikeaboss.core.designsystem.component.ReviewSizeLabel
 import com.stridelikeaboss.core.designsystem.component.StatusPill
 import com.stridelikeaboss.core.designsystem.component.StrideProgressBar
 import com.stridelikeaboss.core.designsystem.component.TargetStatus
@@ -103,6 +107,32 @@ internal object SharedComponentSamples {
             issue = "after_doing failed: 2 tests",
             verdicts = verdicts,
             waited = Duration.ofMinutes(2)
+        )
+
+    /** A queued review with a failed section, a file count and work it holds up. */
+    val queued =
+        ReviewQueueCardContent(
+            identifier = "W2701",
+            title = "Add seat count to org admin page $SERVER_TEXT",
+            priority = Priority.Critical,
+            holdsUp = 3,
+            agent = AgentAvatarContent("Claude Opus 5.5"),
+            issue = "The member query sits in the LiveView.",
+            verdicts = verdicts.take(4),
+            waited = Duration.ofMinutes(2),
+            files = 14
+        )
+
+    /** A queued review whose every section passed, too large to approve on a phone. */
+    val queuedLarge =
+        ReviewQueueCardContent(
+            identifier = "W2694",
+            title = "Export billing history as CSV",
+            priority = Priority.Medium,
+            verdicts = verdicts.take(4).map { verdict -> verdict.copy(state = VerdictState.Passed) },
+            waited = Duration.ofHours(2),
+            files = 31,
+            size = ReviewSizeLabel.TooLargeForPhone
         )
 
     val readyEmpty = DecisionCardContent(kind = DecisionKind.ReadyEmpty, identifier = "G557", title = "Ready is empty")
@@ -227,6 +257,11 @@ internal fun CardsGallery() {
     GalleryColumn {
         DecisionCard(SharedComponentSamples.review, actions = { SampleActions() })
         DecisionCard(SharedComponentSamples.readyEmpty)
+        ReviewQueueCard(SharedComponentSamples.queued)
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+            ReviewQueueRow(SharedComponentSamples.queued)
+            ReviewQueueRow(SharedComponentSamples.queuedLarge)
+        }
         GoalSection(SharedComponentSamples.goals)
         Column(Modifier.fillMaxWidth()) {
             with(SharedComponentSamples) {
@@ -241,6 +276,8 @@ internal fun CardsGallery() {
 internal fun LongGermanGallery() {
     GalleryColumn {
         DecisionCard(SharedComponentSamples.released, actions = { SampleActions() })
+        ReviewQueueCard(SharedComponentSamples.queuedLarge)
+        ReviewQueueRow(SharedComponentSamples.queuedLarge)
         StatusPill(TargetStatus.Complete)
         GoalSection(SharedComponentSamples.goals)
         OfflineBanner(SharedComponentSamples.fetchedAt, timeZone = SharedComponentSamples.utc)

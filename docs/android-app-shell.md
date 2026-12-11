@@ -27,7 +27,8 @@ app decides. Only the shell shows what the server said about the person.
 
 ## The shell
 
-`AppShell` draws the top app bar, the selected destination's screen and the
+`AppShell` draws the top app bar (beside the rail, Review's first screen
+draws its own title in the queue column instead, `ShellState.titleInPane`), the selected destination's screen and the
 navigation Material's `NavigationSuiteScaffoldLayout` places for the window:
 on a phone, a navigation bar of Now, Review, Boards and Agents with its pill
 indicator, its destinations directly above the system's navigation bar,
@@ -45,8 +46,10 @@ inset is the board's 24 dp, as the bar does.
 
 Now's first screen is the Now screen ([Android Now](android-now.md)), which
 `MainActivity` hands the shell as a slot; a Review card opens its review on
-Now's stack, still a blank placeholder. Every other destination's screen is a
-blank placeholder until the task that builds it replaces it.
+Now's stack, still a blank placeholder. Review's first screen is the Review
+queue ([Android Review queue](android-review-queue.md)), which `MainActivity`
+hands the shell as a slot too. Boards and Agents are blank placeholders until
+the tasks that build them replace them.
 
 ### State
 

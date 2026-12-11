@@ -143,6 +143,9 @@ defmodule Kanban.Mobile.AndroidRoles do
   # line height and letter spacing of `.app`, and the Ready card's 14.5 px line.
   # Its Reply and attempt sheets' (W2837): the task's 15.5 px title, a `.field`
   # label, the `.btn-text` label and the attempt's 13 px mono values.
+  # The tablet Review queue's (W2838): the 24 px bold title above its column,
+  # which inherits `.tab-app`'s 1.45 line height, a `.rq` row's 14 px title at
+  # 500, its `.chip` file count at 500 and its 12 px `.meta` size note.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -155,7 +158,12 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"sheetTaskTitle", "body", %{"size" => 15.5}},
     {"fieldLabel", "footnote", %{"weight" => 500}},
     {"buttonText", "body", %{"weight" => 600}},
-    {"valueMono", "code", %{"size" => 13, "line_height" => 1.45, "letter_spacing" => -0.005}}
+    {"valueMono", "code", %{"size" => 13, "line_height" => 1.45, "letter_spacing" => -0.005}},
+    {"paneTitle", "title",
+     %{"size" => 24, "weight" => 700, "line_height" => 1.45, "letter_spacing" => -0.025}},
+    {"queueRowTitle", "subheadline", %{"weight" => 500}},
+    {"chip", "footnote", %{"size" => 11.5, "weight" => 500}},
+    {"rowNote", "footnote", %{"size" => 12}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

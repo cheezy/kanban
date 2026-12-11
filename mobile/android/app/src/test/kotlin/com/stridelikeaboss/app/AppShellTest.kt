@@ -377,6 +377,37 @@ class AppShellTest {
     }
 
     @Test
+    fun `on the phone Review keeps the top bar and draws its queue narrow`() {
+        var drawnWide: Boolean? = null
+        compose.setContent {
+            StrideTheme { AppShell(ShellState(selected = Destination.REVIEW), actions, review = { drawnWide = it }) }
+        }
+
+        compose.onNode(isHeading() and hasText(string(Destination.REVIEW.label))).assertIsDisplayed()
+        assertEquals(false, drawnWide)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `beside the rail Review's first screen has no top bar and draws its queue wide`() {
+        var drawnWide: Boolean? = null
+        compose.setContent {
+            StrideTheme { AppShell(ShellState(selected = Destination.REVIEW), actions, review = { drawnWide = it }) }
+        }
+
+        compose.onAllNodes(isHeading() and hasText(string(Destination.REVIEW.label))).assertCountEquals(0)
+        assertEquals(true, drawnWide)
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `beside the rail another destination keeps the top bar`() {
+        show(ShellState(selected = Destination.BOARDS))
+
+        compose.onNode(isHeading() and hasText(string(DesignR.string.tab_boards))).assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = TABLET)
     fun `the rail is surface-2`() {
         var surface2 = Color.Unspecified
