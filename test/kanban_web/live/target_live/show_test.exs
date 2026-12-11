@@ -5,6 +5,7 @@ defmodule KanbanWeb.TargetLive.ShowTest do
   """
   use KanbanWeb.ConnCase
 
+  import Ecto.Query, only: [from: 2]
   import Phoenix.LiveViewTest
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
@@ -772,6 +773,245 @@ defmodule KanbanWeb.TargetLive.ShowTest do
              )
 
       refute html =~ "Secret Project"
+    end
+  end
+
+  describe "why this target is at risk" do
+    setup [:register_and_log_in_user]
+
+    # A target_date close enough that, with a long-ago inserted_at, the elapsed
+    # calendar share outruns the (zero) work share -> :at_risk.
+    defp soon_target_date, do: Date.add(Date.utc_today(), 20)
+
+    defp backdate_inserted(%DeliveryTarget{id: id}) do
+      from(t in DeliveryTarget, where: t.id == ^id)
+      |> Repo.update_all(set: [inserted_at: ~N[2020-01-01 00:00:00]])
+    end
+
+    # An at-risk target of `user` (created long ago, due soon) whose goal
+    # "Ship the API", on `board_owner`'s board, has one child; `child_attrs`
+    # sets the child's state.
+    defp at_risk_target(user, child_attrs, board_owner \\ nil) do
+      doing = (board_owner || user) |> board_fixture() |> column_fixture(%{name: "Doing"})
+      target = delivery_target_fixture(user, %{name: "Launch", target_date: soon_target_date()})
+      backdate_inserted(target)
+      goal = goal_fixture(doing, %{title: "Ship the API"})
+      {:ok, goal} = Kanban.Tasks.update_task(goal, %{target_id: target.id})
+
+      {:ok, _} =
+        doing
+        |> task_fixture()
+        |> Kanban.Tasks.update_task(Map.put(child_attrs, :parent_id, goal.id))
+
+      %{target: target, goal: goal}
+    end
+
+    # The reason markers the explainer renders (goal, agent, slip, lag,
+    # predecessor), in render order, so two pages can be compared.
+    defp risk_reasons(html) do
+      ~r/data-target-risk-(goal|agent|slip|lag|predecessor)="([^"]*)"/
+      |> Regex.scan(html, capture: :all_but_first)
+      |> Enum.map(fn [kind, value] -> "#{kind}=#{value}" end)
+    end
+
+    defp stuck_agent_attrs(name \\ "Ada") do
+      %{
+        created_by_agent: name,
+        status: :in_progress,
+        claimed_at: DateTime.add(DateTime.utc_now(), -90 * 60, :second)
+      }
+    end
+
+    # A target of `owner` with an open goal on `owner`'s own board and a stored
+    # estimate `days` from today.
+    defp open_target(owner, attrs, days) do
+      column = owner |> board_fixture() |> column_fixture(%{name: "Doing"})
+      target = delivery_target_fixture(owner, attrs)
+      goal = goal_fixture(column, %{})
+      {:ok, _} = Kanban.Tasks.update_task(goal, %{target_id: target.id})
+      task_fixture(column, %{parent_id: goal.id})
+      Kanban.ForecastsFixtures.target_forecast_fixture(target, Date.add(Date.utc_today(), days))
+      target
+    end
+
+    # A dependent estimated past its date, waiting on a later predecessor.
+    defp predecessor_late(user, predecessor_owner) do
+      dependent = open_target(user, %{name: "Launch", target_date: soon_target_date()}, 90)
+      predecessor = open_target(predecessor_owner, %{name: "Platform"}, 60)
+      target_dependency_fixture(dependent, predecessor)
+      dependent
+    end
+
+    test "Target page shows stalled goals and stalling agents for an at-risk target",
+         %{conn: conn, user: user} do
+      %{target: target, goal: goal} = at_risk_target(user, stuck_agent_attrs())
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-target-risk-explainer] h2", "Why this target is at risk")
+      refute has_element?(view, "[data-target-risk-explainer] h2", "Why targets are at risk")
+      assert has_element?(view, "[data-target-risk-card='#{target.id}']")
+      assert has_element?(view, "[data-target-risk-goal='#{goal.id}']", "Ship the API")
+      assert has_element?(view, "[data-target-risk-agent='Ada']")
+      assert render(view) =~ "Stuck"
+    end
+
+    test "Target page shows the section under the progress header", %{conn: conn, user: user} do
+      %{target: target} = at_risk_target(user, stuck_agent_attrs())
+
+      {:ok, _view, html} = live(conn, ~p"/targets/#{target}")
+
+      [before_section | _] = String.split(html, "data-target-risk-explainer")
+      assert before_section =~ "data-target-progress-header"
+    end
+
+    test "Target page shows the estimate past the date", %{conn: conn, user: user} do
+      target = open_target(user, %{name: "Launch", target_date: soon_target_date()}, 90)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-target-risk-slip='#{target.id}']")
+      refute has_element?(view, "[data-target-risk-lag='#{target.id}']")
+    end
+
+    test "Target page shows the calendar-lag reason with no estimate",
+         %{conn: conn, user: user} do
+      %{target: target} = at_risk_target(user, %{})
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-target-risk-lag='#{target.id}']")
+      refute has_element?(view, "[data-target-risk-slip='#{target.id}']")
+    end
+
+    test "Target page names the predecessor with target_dependencies on",
+         %{conn: conn, user: user} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      dependent = predecessor_late(user, user)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{dependent}")
+
+      assert has_element?(view, "[data-target-risk-predecessor='#{dependent.id}']", "Platform")
+    end
+
+    test "Target page never names a predecessor the viewer cannot see",
+         %{conn: conn, user: user} do
+      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
+      dependent = predecessor_late(user, user_fixture())
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{dependent}")
+
+      assert has_element?(view, "[data-target-risk-predecessor='#{dependent.id}']")
+      refute has_element?(view, "[data-target-risk-predecessor='#{dependent.id}']", "Platform")
+    end
+
+    test "Target page omits the predecessor with target_dependencies off",
+         %{conn: conn, user: user} do
+      dependent = predecessor_late(user, user)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{dependent}")
+
+      assert has_element?(view, "[data-target-risk-slip='#{dependent.id}']")
+      refute has_element?(view, "[data-target-risk-predecessor]")
+    end
+
+    test "Target page shows no section for an on-track target", %{conn: conn, user: user} do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      # A date far ahead, so the target stays on track rather than reading
+      # :missed (which the explainer also hides) once a fixed default passes.
+      target =
+        delivery_target_fixture(user, %{target_date: Date.add(Date.utc_today(), 365)})
+
+      goal = goal_fixture(doing, %{})
+      {:ok, _} = Kanban.Tasks.update_task(goal, %{target_id: target.id})
+
+      {:ok, _} =
+        doing
+        |> task_fixture()
+        |> Kanban.Tasks.update_task(%{
+          created_by_agent: "Ada",
+          parent_id: goal.id,
+          status: :in_progress
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      refute has_element?(view, "[data-target-risk-explainer]")
+    end
+
+    test "Target page shows no section for an archived target", %{conn: conn, user: user} do
+      %{target: target} = at_risk_target(user, stuck_agent_attrs())
+      archive!(target)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(view, "[data-target-archived-indicator]")
+      refute has_element?(view, "[data-target-risk-explainer]")
+    end
+
+    test "Target page shows no section when no member goal is visible to the viewer",
+         %{conn: conn, user: user} do
+      # The viewer owns the target, but its only goal is on a board they cannot see.
+      %{target: target} = at_risk_target(user, stuck_agent_attrs(), user_fixture())
+
+      {:ok, view, html} = live(conn, ~p"/targets/#{target}")
+
+      refute has_element?(view, "[data-target-risk-explainer]")
+      refute html =~ "Ship the API"
+    end
+
+    test "Target page and /agents give the same reasons for one target",
+         %{conn: conn, user: user} do
+      %{target: target} = at_risk_target(user, stuck_agent_attrs())
+
+      {:ok, _view, target_html} = live(conn, ~p"/targets/#{target}")
+      {:ok, _view, agents_html} = live(conn, ~p"/agents")
+
+      reasons = risk_reasons(target_html)
+      assert Enum.any?(reasons, &String.starts_with?(&1, "agent="))
+      assert reasons == risk_reasons(agents_html)
+    end
+
+    test "Target page shows a stalled subagent as /agents does", %{conn: conn, user: user} do
+      %{target: target, goal: goal} =
+        at_risk_target(user, stuck_agent_attrs("Claude (stride:task-runner)"))
+
+      {:ok, view, target_html} = live(conn, ~p"/targets/#{target}")
+      {:ok, _view, agents_html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "[data-target-risk-goal='#{goal.id}'] [data-target-risk-agent]")
+      assert risk_reasons(target_html) == risk_reasons(agents_html)
+    end
+
+    test "Target page archived while open keeps rendering and drops the section on reload",
+         %{conn: conn, user: user} do
+      %{target: target} = at_risk_target(user, stuck_agent_attrs())
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      assert has_element?(view, "[data-target-risk-explainer]")
+
+      archive!(target)
+
+      # The page subscribes to nothing, so the open page is not refreshed (as
+      # the moduledoc says of a second tab); it must still render, and a reload
+      # shows the archived target with no section.
+      assert render(view) =~ "data-target-progress-header"
+      {:ok, reloaded, _html} = live(conn, ~p"/targets/#{target}")
+      assert has_element?(reloaded, "[data-target-archived-indicator]")
+      refute has_element?(reloaded, "[data-target-risk-explainer]")
+    end
+
+    test "Target page in another locale shows the translated heading",
+         %{conn: conn, user: user} do
+      %{target: target} = at_risk_target(user, stuck_agent_attrs())
+      conn = Plug.Test.init_test_session(conn, %{"locale" => "de"})
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      assert has_element?(
+               view,
+               "[data-target-risk-explainer] h2",
+               "Warum diese Zielvorgabe gefährdet ist"
+             )
     end
   end
 

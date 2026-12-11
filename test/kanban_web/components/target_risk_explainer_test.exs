@@ -366,4 +366,47 @@ defmodule KanbanWeb.TargetRiskExplainerTest do
       refute html =~ "Aug 10, 2026"
     end
   end
+
+  describe "target_risk_explainer/1 — heading" do
+    defp render_heading(targets, heading) do
+      assigns = %{targets: targets, heading: heading}
+
+      rendered_to_string(~H"""
+      <TargetRiskExplainer.target_risk_explainer targets={@targets} heading={@heading} />
+      """)
+    end
+
+    defp stalled_launch do
+      entry(:at_risk, target(1, "Launch"), [
+        %{goal: goal(10, "Ship API"), agents: [agent("Ada", stuck: true)]}
+      ])
+    end
+
+    test "Explainer renders the single-target heading for one entry" do
+      html = render_heading([stalled_launch()], :target)
+
+      assert html =~ "Why this target is at risk"
+      refute html =~ "Why targets are at risk"
+      assert html =~ ~s(data-target-risk-card="1")
+    end
+
+    test "defaults to the plural heading the Agents view uses" do
+      html = render_explainer([stalled_launch()])
+
+      assert html =~ "Why targets are at risk"
+      refute html =~ "Why this target is at risk"
+    end
+
+    test "Explainer renders nothing for an entry that is not at risk" do
+      on_track =
+        entry(:on_track, target(1, "Launch"), [
+          %{goal: goal(10, "Ship API"), agents: [agent("Ada", stuck: true)]}
+        ])
+
+      html = render_heading([on_track], :target)
+
+      refute html =~ "data-target-risk-explainer"
+      refute html =~ "Why this target is at risk"
+    end
+  end
 end

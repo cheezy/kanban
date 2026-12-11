@@ -34,6 +34,15 @@ defmodule KanbanWeb.TargetLive.Show do
   lists are read-only for everyone; the owner edits them on the Edit Target
   page. A second tab is not refreshed until it reloads.
 
+  Under the hero, an at-risk target shows a read-only **Why this target is at
+  risk** section through `KanbanWeb.TargetRiskExplainer`: its stalled member
+  goals, the stuck or dormant agents stalling each, an estimate past the target
+  date or the calendar-lag reason, and, behind `:target_dependencies`, the
+  predecessor it waits on. It comes from this one target's rollup,
+  `Kanban.Targets.DeliveryRollup.build_target/3` with the viewer's scope, never
+  `build/2`. A target that is not at risk, an archived target, or one with no
+  member goal the viewer can see shows no section.
+
   All Ecto access lives in the `Kanban.Targets` context; this LiveView only
   derives the aggregate flow (a pure sum across the per-goal flows) for the
   hero's segmented bar.
@@ -63,9 +72,11 @@ defmodule KanbanWeb.TargetLive.Show do
   alias Kanban.Programs
   alias Kanban.Targets
   alias Kanban.Targets.AppDependencies
+  alias Kanban.Targets.DeliveryRollup
   alias KanbanWeb.TargetDependencyRow
   alias KanbanWeb.TargetGoalRow
   alias KanbanWeb.TargetProgressHeader
+  alias KanbanWeb.TargetRiskExplainer
   alias KanbanWeb.TimeAgo
 
   @empty_flow %{done: 0, review: 0, doing: 0, ready: 0, backlog: 0, total: 0}
@@ -152,6 +163,7 @@ defmodule KanbanWeb.TargetLive.Show do
 
     socket
     |> assign_dependencies(scope, target, now, progress.summary)
+    |> assign_risk(scope, target, timezone, now)
     |> assign(:target, target)
     |> assign(:owner?, Targets.owner?(target, scope.user))
     |> assign(:archived?, not is_nil(target.archived_at))
@@ -180,6 +192,30 @@ defmodule KanbanWeb.TargetLive.Show do
         assign(socket, dependencies?: false, dependency_overview: nil, waiting_on: nil)
     end
   end
+
+  # The Why this target is at risk section reads this one target's rollup
+  # through the Targets context's DeliveryRollup.build_target/3, never build/2,
+  # which would build every target to show one. An archived target, or one with
+  # no member goal the viewer can see, has no rollup (nil) and so no section; an
+  # entry that is not at risk is filtered out by the explainer itself, exactly
+  # as on /agents. The explainer keys waiting-on by target id, so the one value
+  # assign_dependencies/5 resolved is wrapped in a one-key map.
+  defp assign_risk(%{assigns: %{waiting_on: waiting_on}} = socket, scope, target, timezone, now) do
+    socket
+    |> assign(:risk_entries, risk_entries(scope, target, timezone, now))
+    |> assign(:risk_waiting_on, risk_waiting_on(target, waiting_on))
+  end
+
+  defp risk_entries(_scope, %{archived_at: %DateTime{}}, _timezone, _now), do: []
+
+  defp risk_entries(scope, target, timezone, now) do
+    scope
+    |> DeliveryRollup.build_target(target, timezone: timezone, now: now)
+    |> List.wrap()
+  end
+
+  defp risk_waiting_on(_target, nil), do: %{}
+  defp risk_waiting_on(target, waiting_on), do: %{target.id => waiting_on}
 
   # Sums the per-goal flow maps into one aggregate %{done, review, doing,
   # ready, backlog, total} for the hero's segmented bar. Pure derivation over

@@ -1,13 +1,17 @@
 defmodule KanbanWeb.TargetRiskExplainer do
   @moduledoc """
-  Top-of-page explainer on the Agents view that turns "a target is at risk"
-  into a concrete reason: for each **at-risk** delivery target it lists the
+  Explainer that turns "a target is at risk" into a concrete reason. It
+  renders in two places: at the top of the Agents view, for every target, and
+  on a target's own page (`KanbanWeb.TargetLive.Show`), for that one target
+  under a singular heading (`heading={:target}`). For each **at-risk**
+  delivery target it lists the
   target's stalled member goals and, under each goal, the stuck or dormant
   agents that are stalling it — tying a named agent stall to the named target
   it endangers.
 
-  It binds the `:targets` list from `Kanban.Targets.DeliveryRollup.build/2`,
-  consuming the per-goal `stalled_details` breakdown the rollup derives; it runs
+  It binds the `:targets` list from `Kanban.Targets.DeliveryRollup.build/2` on
+  the Agents view, or the one entry `Kanban.Targets.DeliveryRollup.build_target/3`
+  returns on the target page, consuming the per-goal `stalled_details` breakdown the rollup derives; it runs
   no queries of its own, so every target, goal, and agent already reflects only
   what the caller can access. Every at-risk target gets a reason: stalled work,
   an estimate past its target date, or — when there is no estimate — the
@@ -35,7 +39,8 @@ defmodule KanbanWeb.TargetRiskExplainer do
 
   ## Attrs
 
-    * `targets` — the `:targets` list from `Kanban.Targets.DeliveryRollup.build/2`.
+    * `targets` — the `:targets` list from `Kanban.Targets.DeliveryRollup.build/2`,
+      or a one-entry list from `Kanban.Targets.DeliveryRollup.build_target/3`.
       Required. An entry is shown when its `:status` is `:at_risk` AND there is
       a reason to give: stalled goals, an `:estimated_completion_date` past the
       target date, or no estimate at all (the calendar-lag fallback, D495).
@@ -44,6 +49,11 @@ defmodule KanbanWeb.TargetRiskExplainer do
       a whole renders nothing when nothing qualifies.
   """
   attr :targets, :list, required: true
+
+  attr :heading, :atom,
+    default: :targets,
+    values: [:targets, :target],
+    doc: "`:targets` for the Agents view's plural heading, `:target` for one target's own page."
 
   attr :reassignable_goal_ids, :any,
     default: nil,
@@ -89,7 +99,7 @@ defmodule KanbanWeb.TargetRiskExplainer do
         "text-transform: uppercase; letter-spacing: 0.08em;",
         "color: var(--ink-3);"
       ]}>
-        {gettext("Why targets are at risk")}
+        {heading(@heading)}
       </h2>
 
       <.target_card
@@ -103,6 +113,9 @@ defmodule KanbanWeb.TargetRiskExplainer do
     </section>
     """
   end
+
+  defp heading(:targets), do: gettext("Why targets are at risk")
+  defp heading(:target), do: gettext("Why this target is at risk")
 
   # --- Sub-renderers -------------------------------------------------------
 

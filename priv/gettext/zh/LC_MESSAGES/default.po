@@ -18875,3 +18875,8 @@ msgstr "通过"
 #, elixir-autogen, elixir-format
 msgid "Your plan doesn't include the Stride apps, so they show nothing for this agent."
 msgstr "您的套餐不包含 Stride 应用，因此应用不会显示此智能体的任何内容。"
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "Why this target is at risk"
+msgstr "此目标存在风险的原因"

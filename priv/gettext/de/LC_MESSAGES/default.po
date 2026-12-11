@@ -18989,3 +18989,8 @@ msgstr "Über"
 #, elixir-autogen, elixir-format
 msgid "Your plan doesn't include the Stride apps, so they show nothing for this agent."
 msgstr "Ihr Tarif enthält die Stride-Apps nicht, daher zeigen sie für diesen Agenten nichts an."
+
+#: lib/kanban_web/components/target_risk_explainer.ex
+#, elixir-autogen, elixir-format
+msgid "Why this target is at risk"
+msgstr "Warum diese Zielvorgabe gefährdet ist"
