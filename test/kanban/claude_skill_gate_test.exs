@@ -813,7 +813,7 @@ EOF],
     end
 
     test "refuses the dispatch until the design table exists (W2837)", ctx do
-      File.rm!(Path.join(ctx.root, ".stride/.design-W1.md"))
+      ctx.root |> Path.join(".stride/.design-W1.md") |> File.rm!()
       reason = denied!(android_review(ctx))
       assert reason =~ "the design table .stride/.design-W1.md does not exist"
       assert reason =~ "a heading per board naming project/Android<Name>.dc.html"
@@ -865,7 +865,7 @@ EOF],
 
     test "asks for no design table when the branch's Kotlin draws nothing (W2837)", ctx do
       File.rm!(ctx.kotlin)
-      File.rm!(Path.join(ctx.root, ".stride/.design-W1.md"))
+      ctx.root |> Path.join(".stride/.design-W1.md") |> File.rm!()
       network = Path.join(ctx.root, "mobile/android/core/network/src/main/kotlin/Client.kt")
       network |> Path.dirname() |> File.mkdir_p!()
       File.write!(network, "class Client\n")
