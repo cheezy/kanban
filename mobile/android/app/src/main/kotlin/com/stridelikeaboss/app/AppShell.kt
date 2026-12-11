@@ -76,13 +76,11 @@ import com.stridelikeaboss.core.designsystem.component.CountBadge
 
 /**
  * The app once signed in, as the AndroidMain, AndroidSettings,
- * AndroidTabletReview and AndroidCapture artboards draw it: a top app bar,
- * the selected destination's screen and the navigation bar, or on a wide
- * window the rail, with the avatar on Now's first screen. The New task button
- * floats above the bar on Now's first screen and heads the rail on every
- * destination. Settings is pushed over all of it, and the New task sheet is
- * held here, over every destination. Now's first screen is [now]; the
- * others stay blank placeholders until their tasks build them.
+ * AndroidTabletReview and AndroidCapture artboards draw it: the top app bar,
+ * the selected destination's screen and the navigation bar or rail, with
+ * Settings pushed over it and the New task sheet held over every
+ * destination. Now's first screen is [now]; the others stay blank until
+ * their tasks build them.
  */
 @Composable
 internal fun AppShell(

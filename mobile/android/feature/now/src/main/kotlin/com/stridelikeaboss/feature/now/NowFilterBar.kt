@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.currentLocale
-import java.text.NumberFormat
 
 /**
  * The board's `nav.seg` on Android: 32 dp filter chips with their counts,
@@ -59,7 +58,7 @@ internal fun NowFilterBar(state: NowUiState, onSelect: (NowFilter) -> Unit, modi
 private fun FilterChip(filter: NowFilter, count: Int, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val colors = StrideTheme.colors
     val locale = currentLocale()
-    val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+    val countText = remember(count, locale) { FilterCount.text(count, locale) }
     val ink = when {
         selected -> colors.strideOrangeInk
         enabled -> colors.ink2
@@ -82,7 +81,7 @@ private fun FilterChip(filter: NowFilter, count: Int, selected: Boolean, enabled
         ) {
             Text(text = stringResource(filter.label), color = ink, style = StrideTextStyles.segment)
             Text(
-                text = numbers.format(count),
+                text = countText,
                 color = if (selected) colors.strideOrangeInk else colors.ink3,
                 style = StrideTextStyles.segmentCount
             )
