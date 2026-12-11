@@ -3699,6 +3699,8 @@ defmodule KanbanWeb.API.TaskControllerTest do
       "archived_by_id" => :server_managed,
       "target_id" => :server_managed,
       "duplicate_of_id" => :server_managed,
+      "claimed_by_agent" => :server_managed,
+      "last_signal_at" => :server_managed,
       "changed_files" => {:dedicated, "PUT /api/tasks/:id/changed_files, its sole writer"},
       "after_goal_status" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
       "after_goal_result" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},

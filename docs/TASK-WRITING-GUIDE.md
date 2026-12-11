@@ -893,7 +893,8 @@ number such as `3` is rejected with `is invalid`.
 
 `POST /api/tasks` does not let a client set the fields the server owns. If the
 body contains any of `status`, `identifier`, `position`, `claimed_at`,
-`claim_expires_at`, `completed_at`, `completed_by_id`, `completed_by_agent`,
+`claim_expires_at`, `claimed_by_agent`, `last_signal_at`, `completed_at`,
+`completed_by_id`, `completed_by_agent`,
 `completion_summary`, `completion_notes`, `actual_complexity`,
 `actual_files_changed`, `time_spent_minutes`, `review_status`, `review_notes`,
 `review_report`, `reviewed_by_id`, `reviewed_at`, `review_requested_at`,

@@ -56,6 +56,12 @@ defmodule Kanban.Workspaces.Export.Serializer do
   a row without it imports with the field's default `[]`, exactly as a task
   with no diff, and this importer drops it from older archives that still
   carry it (`decode_rows/2`). So the import reads every archive as before.
+
+  A task's `claimed_by_agent` and `last_signal_at` (W3167) are never exported
+  either: they record which agent is working a task on this instance and when
+  it last showed signs of life, not content a user edits. They are left off
+  `@fields`, so no export carries them and the importer drops them from any
+  archive that does (`decode_rows/2`).
   """
 
   @format "stride-workspace-export"

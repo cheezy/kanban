@@ -118,6 +118,7 @@ These fields are not unwritable; they are written **somewhere else**. Use the en
 | `reviewed_at`, `reviewed_by_id` | Review **attribution**, stamped by the server when a review is recorded — by [`mark_reviewed`](patch_tasks_id_mark_reviewed.md) and by the board UI review form |
 | `changed_files` | [`PUT /api/tasks/:id/changed_files`](put_tasks_id_changed_files.md), the only endpoint that stores it |
 | `after_goal_status`, `after_goal_result`, `after_goal_attempts` | [`PATCH /api/tasks/:id/after_goal`](patch_tasks_id_after_goal.md) |
+| `claimed_by_agent`, `last_signal_at` | The server, as claim state: the agent working the task and the last time it showed signs of life. No request body sets either |
 | `archive_reason`, `archive_note`, `archived_by_id` | The archive action |
 | `target_id`, `duplicate_of_id` | Set in the board UI |
 | `identifier`, `parent_id`, `created_by_id`, `created_by_agent`, `created_via` | Set at creation and never changed. A task **cannot be reparented** — ask a human to move it in the board UI |

@@ -28,7 +28,8 @@ defmodule Kanban.Tasks.Task.LengthValidations do
     :estimated_files,
     :telemetry_event,
     :created_by_agent,
-    :completed_by_agent
+    :completed_by_agent,
+    :claimed_by_agent
   ]
 
   # Array columns stored as Postgres varchar(255)[]. Each ELEMENT is capped at
