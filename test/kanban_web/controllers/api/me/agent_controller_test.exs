@@ -138,7 +138,7 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
              }
     end
 
-    test "leaves out dormant agents and subagents but keeps a subagent's goal (W3046)", ctx do
+    test "GET /api/me/agents roster rolls subagents up", ctx do
       stale = :second |> DateTime.utc_now() |> DateTime.add(-15, :day)
 
       {:ok, _} =
@@ -158,7 +158,11 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert %{"data" => %{"agents" => agents, "goals" => [entry]}} =
                ctx.phone |> api_get("/api/me/agents") |> json_response(200)
 
-      assert Enum.map(agents, & &1["name"]) == ["Claude"]
+      # The subagent has no entry of its own: its Doing task makes its
+      # parent working, and the parent's via names it. Dormant Ghost is out.
+      assert [%{"name" => "Claude", "status" => "working", "via" => ["stride:task-runner"]}] =
+               agents
+
       assert Enum.all?(agents, &(&1["dormant"] == false))
       assert entry["id"] == goal.id
     end

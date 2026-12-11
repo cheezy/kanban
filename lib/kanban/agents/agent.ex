@@ -30,6 +30,12 @@ defmodule Kanban.Agents.Agent do
   most recent activity is older than the dormancy threshold. The threshold and
   derivation live in `Kanban.Agents`. Dormant agents are excluded from the
   fleet-health rollup so its counts reflect only live agents.
+
+  `via` lists the subagent names whose work this entry counts (W3171), sorted,
+  as in `["stride:task-runner"]` on the entry for `"Claude Opus 5.5"` when
+  `"Claude Opus 5.5 (stride:task-runner)"` claimed a task. It is filled only on
+  the rolled-up roster (`Kanban.Agents.Roster.rolled_up_from_tasks/2`) and is
+  empty otherwise. The roll-up rule lives in `Kanban.Agents.Rollup`.
   """
 
   @type status :: :working | :waiting | :idle
@@ -50,7 +56,8 @@ defmodule Kanban.Agents.Agent do
           today: non_neg_integer(),
           last_7d: non_neg_integer(),
           success_rate: float(),
-          claim_count: non_neg_integer()
+          claim_count: non_neg_integer(),
+          via: [String.t()]
         }
 
   defstruct [
@@ -67,6 +74,7 @@ defmodule Kanban.Agents.Agent do
     today: 0,
     last_7d: 0,
     success_rate: 0.0,
-    claim_count: 0
+    claim_count: 0,
+    via: []
   ]
 end

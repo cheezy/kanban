@@ -209,14 +209,23 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert board_topics(socket) == ["board:#{ctx.board.id}"]
     end
 
-    test "join leaves subagents out of the roster (W3046)", ctx do
+    test "me:agents channel roster carries via (W3171)", ctx do
       agent_task(ctx.cols["Doing"], %{})
       agent_task(ctx.cols["Doing"], %{created_by_agent: "Claude Opus 5.5 (stride:task-runner)"})
+      agent_task(ctx.cols["Doing"], %{created_by_agent: "Claude (stride:task-runner)"})
 
       join!(ctx.device)
 
       assert_push "agents", payload
-      assert agent_names(payload) == ["Claude"]
+      assert payload == expected(ctx.scope)
+      assert agent_names(payload) == ["Claude", "Claude Opus 5.5"]
+
+      vias = Map.new(payload.data.agents, &{&1.name, &1.via})
+
+      assert vias == %{
+               "Claude" => ["stride:task-runner"],
+               "Claude Opus 5.5" => ["stride:task-runner"]
+             }
     end
 
     test "the roster is taken in the device's time zone", ctx do

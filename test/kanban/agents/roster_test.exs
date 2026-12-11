@@ -31,7 +31,36 @@ defmodule Kanban.Agents.RosterTest do
 
   defp roster(scope), do: [scope: scope] |> Agents.fetch_tasks() |> Agents.list_agents_from()
 
+  defp rolled_roster(scope),
+    do: [scope: scope] |> Agents.fetch_tasks() |> Agents.list_rolled_up_agents_from()
+
   defp agent(agents, name), do: Enum.find(agents, &(&1.name == name))
+
+  # A task the agent created, owned by `user` so its identity matches the
+  # claims made for that user.
+  defp created_by(column, name, user, attrs \\ %{}) do
+    column
+    |> task_fixture(Map.put(attrs, :created_by_agent, name))
+    |> Ecto.Changeset.change(%{created_by_id: user.id})
+    |> Kanban.Repo.update!()
+  end
+
+  defp complete_by(task, name, user) do
+    task
+    |> Ecto.Changeset.change(%{
+      completed_by_agent: name,
+      completed_by_id: user.id,
+      completed_at: DateTime.utc_now() |> DateTime.truncate(:second),
+      status: :completed
+    })
+    |> Kanban.Repo.update!()
+  end
+
+  defp days_ago(days),
+    do:
+      NaiveDateTime.utc_now()
+      |> NaiveDateTime.add(-days * 86_400)
+      |> NaiveDateTime.truncate(:second)
 
   defp minutes_ago(minutes),
     do: DateTime.utc_now() |> DateTime.add(-minutes * 60, :second) |> DateTime.truncate(:second)
@@ -86,15 +115,20 @@ defmodule Kanban.Agents.RosterTest do
       assert keys == Enum.sort([Integer.to_string(ctx.user.id), Integer.to_string(other.id)])
     end
 
-    test "a subagent claimer is attributed, and the displayed roster still hides it", ctx do
+    test "a subagent claimer is attributed, and the displayed roster rolls it up (W3171)", ctx do
       ctx.doing
       |> task_fixture(%{created_by_agent: "Writer"})
       |> claim_task_fixture("Claude (stride:task-runner)", ctx.user)
 
-      agents = roster(ctx.scope)
+      assert %Agent{status: :working} =
+               ctx.scope |> roster() |> agent("Claude (stride:task-runner)")
 
-      assert %Agent{status: :working} = agent(agents, "Claude (stride:task-runner)")
-      refute agents |> Agents.displayed_roster() |> agent("Claude (stride:task-runner)")
+      displayed = ctx.scope |> rolled_roster() |> Agents.displayed_roster()
+
+      refute agent(displayed, "Claude (stride:task-runner)")
+
+      assert %Agent{status: :working, via: ["stride:task-runner"]} =
+               agent(displayed, "Claude")
     end
 
     test "an archived claimed task is no current work", ctx do
@@ -201,6 +235,123 @@ defmodule Kanban.Agents.RosterTest do
 
       assert ctx.scope |> roster() |> agent("Runner") |> Map.fetch!(:last_active_at) ==
                DateTime.to_naive(claimed)
+    end
+  end
+
+  describe "roll-up (W3171)" do
+    test "Roll-up counts a subagent's task under its parent", ctx do
+      task =
+        ctx.doing
+        |> created_by("P", ctx.user)
+        |> claim_task_fixture("P (runner)", ctx.user)
+
+      ctx.done |> created_by("P", ctx.user) |> complete_by("P (runner)", ctx.user)
+
+      agents = rolled_roster(ctx.scope)
+
+      assert [%Agent{name: "P", status: :working, via: ["runner"]} = parent] = agents
+      assert parent.owner_key == Integer.to_string(ctx.user.id)
+
+      assert parent.current_tasks == [
+               %{identifier: task.identifier, title: task.title, column: :doing}
+             ]
+
+      # A task P created and its subagent completed counts once, not twice.
+      assert parent.today == 1
+      assert parent.claim_count == 1
+    end
+
+    test "Roll-up lists via names in a stable order", ctx do
+      for name <- ["P (z)", "P (a)", "P (m)"] do
+        ctx.doing |> task_fixture() |> claim_task_fixture(name, ctx.user)
+      end
+
+      assert [%Agent{name: "P", via: ["a", "m", "z"]}] = rolled_roster(ctx.scope)
+      assert [%Agent{via: ["a", "m", "z"]}] = rolled_roster(ctx.scope)
+    end
+
+    test "Roll-up creates the parent entry when only the subagent worked", ctx do
+      ctx.doing
+      |> task_fixture(%{created_by_agent: "Writer"})
+      |> claim_task_fixture("Q (runner)", ctx.user)
+
+      agents = rolled_roster(ctx.scope)
+
+      assert %Agent{status: :working, via: ["runner"]} = q = agent(agents, "Q")
+      assert q.owner == %{id: ctx.user.id, name: ctx.user.name, email: ctx.user.email}
+      refute agent(agents, "Q (runner)")
+      assert %Agent{status: :idle, via: []} = agent(agents, "Writer")
+    end
+
+    test "Roll-up still hides dormant agents", ctx do
+      ctx.done
+      |> created_by("Ghost", ctx.user)
+      |> Ecto.Changeset.change(%{inserted_at: days_ago(30)})
+      |> Kanban.Repo.update!()
+
+      ctx.done
+      |> created_by("P (old)", ctx.user)
+      |> Ecto.Changeset.change(%{inserted_at: days_ago(30)})
+      |> Kanban.Repo.update!()
+
+      ctx.doing |> task_fixture() |> claim_task_fixture("P", ctx.user)
+
+      displayed = ctx.scope |> rolled_roster() |> Agents.displayed_roster()
+
+      refute agent(displayed, "Ghost")
+      # A live parent keeps its dormant subagent's history, so it shows.
+      assert %Agent{status: :working, dormant: false, via: ["old"]} = agent(displayed, "P")
+    end
+
+    test "Two subagents of one parent claiming at once count once each under the parent",
+         ctx do
+      tasks = for _ <- 1..2, do: task_fixture(ctx.doing)
+
+      tasks
+      |> Enum.zip(["P (a)", "P (b)"])
+      |> Task.async_stream(fn {task, name} -> claim_task_fixture(task, name, ctx.user) end)
+      |> Stream.run()
+
+      agents = ctx.scope |> rolled_roster() |> Agents.displayed_roster()
+
+      assert [%Agent{name: "P", status: :working, via: ["a", "b"]} = parent] = agents
+      assert length(parent.current_tasks) == 2
+      assert parent.claim_count == 2
+      assert Agents.fleet_health_from(agents).working == 1
+    end
+
+    test "different owners' subagents never merge", ctx do
+      other = user_fixture()
+
+      ctx.doing |> task_fixture() |> claim_task_fixture("P (a)", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("P (a)", other)
+
+      keys =
+        ctx.scope
+        |> rolled_roster()
+        |> Enum.filter(&(&1.name == "P"))
+        |> Enum.map(& &1.owner_key)
+        |> Enum.sort()
+
+      assert keys == Enum.sort([Integer.to_string(ctx.user.id), Integer.to_string(other.id)])
+    end
+
+    test "a name that does not split keeps its own entry", ctx do
+      ctx.doing |> task_fixture() |> claim_task_fixture("Bot ()", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Claude (Opus) 5.5", ctx.user)
+
+      names = ctx.scope |> rolled_roster() |> Enum.map(& &1.name) |> Enum.sort()
+
+      assert names == ["Bot ()", "Claude (Opus) 5.5"]
+    end
+
+    test "list_agents_from/2 stays the per-identity roster", ctx do
+      ctx.doing |> created_by("P", ctx.user) |> claim_task_fixture("P (runner)", ctx.user)
+
+      names = ctx.scope |> roster() |> Enum.map(& &1.name) |> Enum.sort()
+
+      assert names == ["P", "P (runner)"]
+      assert ctx.scope |> roster() |> Enum.all?(&(&1.via == []))
     end
   end
 end

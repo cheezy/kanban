@@ -1369,7 +1369,7 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
-  describe "hidden agents (W3046)" do
+  describe "dormant agents and rolled-up subagents (W3171)" do
     setup [:register_and_log_in_user]
 
     test "a dormant agent is not on the page, and there is no Dormant group",
@@ -1390,40 +1390,61 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute roster =~ "Dormant ("
     end
 
-    test "a subagent is not on the page; its parent agent is",
+    test "/agents shows the parent working when only its subagent holds a claim",
          %{conn: conn, user: user} do
       board = board_fixture(user)
-      column = column_fixture(board)
-      seed_live_agent(column, "Claude Opus 5.5")
-      seed_live_agent(column, "Claude Opus 5.5 (stride:task-runner)")
-      seed_live_agent(column, "Claude (stride task-runner)")
+      doing = column_fixture(board, %{name: "Doing"})
+
+      doing
+      |> task_fixture(%{created_by_agent: "Writer"})
+      |> claim_task_fixture("Claude Opus 5.5 (stride:task-runner)", user)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      parent = ~s([data-agent-roster-card][data-agent-name="Claude Opus 5.5"])
+
+      assert has_element?(view, parent)
+      assert has_element?(view, parent <> " [data-agent-via]", "via stride:task-runner")
+      refute has_element?(view, ~s{[data-agent-name="Claude Opus 5.5 (stride:task-runner)"]})
+      assert fleet_count(html, "working") == 1
+    end
+
+    test "Two subagents of one parent claiming at once count once each under the parent",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      [task_fixture(doing), task_fixture(doing)]
+      |> Enum.zip(["Claude (a)", "Claude (b)"])
+      |> Task.async_stream(fn {task, name} -> claim_task_fixture(task, name, user) end)
+      |> Stream.run()
 
       {:ok, view, html} = live(conn, ~p"/agents")
 
-      assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="Claude Opus 5.5"]))
-      refute roster_html(html) =~ "stride:task-runner"
-      refute roster_html(html) =~ "stride task-runner"
+      assert view |> element("[data-agent-roster-card]") |> has_element?()
+      refute has_element?(view, ~s{[data-agent-name="Claude (a)"]})
+      assert has_element?(view, ~s([data-agent-name="Claude"] [data-agent-via]), "via a, b")
+      assert fleet_count(html, "working") == 1
     end
 
-    test "fleet health counts only the agents shown", %{conn: conn, user: user} do
+    test "fleet health counts a parent and its subagent once", %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
       seed_live_agent(column, "LiveBot")
       seed_live_agent(column, "LiveBot (helper)")
       seed_dormant_agent(column, "GhostBot")
 
-      {:ok, _view, html} = live(conn, ~p"/agents")
+      {:ok, view, html} = live(conn, ~p"/agents")
 
-      # Both live agents are idle; only the parent is counted, not its subagent.
       assert fleet_count(html, "idle") == 1
       assert fleet_count(html, "working") == 0
+      assert has_element?(view, ~s([data-agent-name="LiveBot"] [data-agent-via]), "via helper")
     end
 
-    test "shows the empty line when every agent is hidden", %{conn: conn, user: user} do
+    test "shows the empty line when every agent is dormant", %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
       seed_dormant_agent(column, "GhostBot")
-      seed_live_agent(column, "Claude (stride:task-runner)")
+      seed_dormant_agent(column, "GhostBot (helper)")
 
       {:ok, view, _html} = live(conn, ~p"/agents")
 
@@ -1431,7 +1452,8 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute has_element?(view, "[data-agent-roster-card]")
     end
 
-    test "a select_agent for a hidden agent is ignored", %{conn: conn, user: user} do
+    test "a select_agent for a dormant agent or a rolled-up subagent is ignored",
+         %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
       seed_live_agent(column, "LiveBot")
@@ -1447,6 +1469,29 @@ defmodule KanbanWeb.AgentsLiveTest do
         refute html =~ "data-agent-detail-panel"
         refute html =~ "data-agent-filter-indicator"
       end
+    end
+
+    test "selecting a parent only its subagent worked opens its detail and keeps the subagent's events",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      task =
+        doing
+        |> task_fixture(%{created_by_agent: "Writer"})
+        |> claim_task_fixture("Claude (stride:task-runner)", user)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      html =
+        render_click(view, "select_agent", %{
+          "agent" => "Claude",
+          "owner" => Integer.to_string(user.id)
+        })
+
+      assert html =~ "data-agent-detail-panel"
+      assert has_element?(view, "[data-agent-filter-indicator]")
+      assert has_element?(view, "[data-agent-detail]", task.identifier)
     end
   end
 

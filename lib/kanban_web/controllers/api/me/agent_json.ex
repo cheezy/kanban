@@ -37,7 +37,8 @@ defmodule KanbanWeb.API.Me.AgentJSON do
       last_active_at: utc(agent.last_active_at),
       current_task: current_task(agent.current_task),
       today: agent.today,
-      last_7d: agent.last_7d
+      last_7d: agent.last_7d,
+      via: agent.via
     }
   end
 

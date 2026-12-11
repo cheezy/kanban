@@ -16,7 +16,10 @@
           "title": "Add the member table"
         },
         "today": 3,
-        "last_7d": 14
+        "last_7d": 14,
+        "via": [
+          "stride:task-runner"
+        ]
       },
       {
         "name": "Codex",
@@ -27,7 +30,8 @@
         "last_active_at": "2026-11-20T07:02:40Z",
         "current_task": null,
         "today": 1,
-        "last_7d": 5
+        "last_7d": 5,
+        "via": []
       }
     ],
     "goals": [

@@ -23,6 +23,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
+  alias Kanban.Agents.Rollup
   alias Kanban.FeatureFlags
   alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
@@ -128,10 +129,13 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     # selected range still shows as working. Events, header stats and trends
     # stay on the selector window.
     roster_tasks = Agents.merge_current_claims(tasks, claims)
-    # Only the agents the page shows (W3046): dormant agents and subagents are
-    # left out before the fleet health and the roster are built, so the two
-    # agree. The dormant flag is derived in the context (W1222).
-    agents = roster_tasks |> Agents.list_agents_from(timezone) |> Agents.displayed_roster()
+    # Only the agents the page shows: subagents are rolled up under their
+    # parent (W3171) and dormant agents left out before the fleet health and
+    # the roster are built, so the two agree and a parent and its subagent
+    # count as one agent. The dormant flag is derived in the context (W1222).
+    agents =
+      roster_tasks |> Agents.list_rolled_up_agents_from(timezone) |> Agents.displayed_roster()
+
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
     metrics =
@@ -244,8 +248,11 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # sort ahead of the rest, and (because Enum.sort_by/3 is stable) each group
   # keeps the roster's recency order. Agents with no target stay in the second
   # group and still render — none are dropped.
+  # The rollup keys targets by each identity the agents acted under, so a
+  # subagent's annotations are rolled up to match the roster entry (W3171).
   defp order_risk_first(agents, agent_targets) do
-    Enum.sort_by(agents, &if(on_at_risk?(&1, agent_targets), do: 0, else: 1))
+    rolled_targets = Rollup.roll_up_keys(agent_targets)
+    Enum.sort_by(agents, &if(on_at_risk?(&1, rolled_targets), do: 0, else: 1))
   end
 
   defp on_at_risk?(agent, agent_targets) do

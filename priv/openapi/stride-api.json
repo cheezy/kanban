@@ -11008,7 +11008,7 @@
       },
       "MeAgent": {
         "type": "object",
-        "description": "One agent of the roster, as /agents derives it.",
+        "description": "One agent of the roster, as /agents derives it. A subagent's work is counted under its parent agent, whose via names it.",
         "required": [
           "name",
           "owner",
@@ -11018,11 +11018,13 @@
           "last_active_at",
           "current_task",
           "today",
-          "last_7d"
+          "last_7d",
+          "via"
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The agent's name. A subagent, named after its parent with its own name in a trailing parenthesised part (\"Claude Opus 5.5 (stride:task-runner)\"), has no entry of its own: its work is counted under the parent's name."
           },
           "owner": {
             "anyOf": [
@@ -11079,6 +11081,13 @@
             "type": "integer",
             "minimum": 0,
             "description": "Tasks completed in the last 7 days, in the device's time zone."
+          },
+          "via": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The subagent names whose work this entry counts, sorted; empty when none."
           }
         }
       },

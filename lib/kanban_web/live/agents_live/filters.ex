@@ -11,6 +11,7 @@ defmodule KanbanWeb.AgentsLive.Filters do
   """
 
   alias Kanban.Agents
+  alias Kanban.Agents.Rollup
 
   # The board select submits "" for "All boards" and a numeric id otherwise; an
   # unparseable value falls back to nil (all boards) rather than crashing.
@@ -48,15 +49,19 @@ defmodule KanbanWeb.AgentsLive.Filters do
   # Composes the kind filter with the optional agent filter. The kind filter
   # always runs first; when an agent identity {name, owner_key} is selected,
   # only events whose actor name AND owner key match survive — so selecting one
-  # of two same-named agents shows only that human's events (W1244). A nil
-  # selection leaves the kind-filtered list untouched.
+  # of two same-named agents shows only that human's events (W1244). A
+  # subagent's events count as its parent's (W3171), so selecting the parent's
+  # roster entry keeps them. A nil selection leaves the kind-filtered list
+  # untouched.
   @doc false
   def apply_filters(events, kind_filter, nil), do: filter_events(events, kind_filter)
 
   def apply_filters(events, kind_filter, {name, owner_key}) do
     events
     |> filter_events(kind_filter)
-    |> Enum.filter(&(&1.actor == name and Agents.owner_key_for_owner(&1.owner) == owner_key))
+    |> Enum.filter(
+      &(Rollup.rolls_up_to?(&1.actor, name) and Agents.owner_key_for_owner(&1.owner) == owner_key)
+    )
   end
 
   # Toggling the currently-selected agent identity clears the selection; any

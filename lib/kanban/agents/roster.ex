@@ -55,6 +55,7 @@ defmodule Kanban.Agents.Roster do
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Claims
+  alias Kanban.Agents.Rollup
 
   # Sentinel recency for an agent with no tasks at all, so it sorts to the
   # bottom of the roster. Agents that have tasks always derive a real timestamp.
@@ -77,15 +78,81 @@ defmodule Kanban.Agents.Roster do
   def from_tasks(tasks, timezone \\ "Etc/UTC") do
     today = Agents.local_today(timezone)
 
-    # Sort by identity first (name, then owner_key), then stable-sort by recency
-    # descending: because `Enum.sort_by/3` is stable, identities with equal
-    # recency keep the name/owner-ascending order as a deterministic tiebreak.
     tasks
     |> distinct_agent_identities()
-    |> Enum.sort()
-    |> Enum.sort_by(&agent_recency(&1, tasks), {:desc, NaiveDateTime})
-    |> Enum.map(&build_agent(&1, tasks, today, timezone))
+    |> Enum.map(&{&1, [&1]})
+    |> build_roster(tasks, today, timezone)
   end
+
+  @doc """
+  Builds the roster with every subagent rolled up under its parent (W3171).
+
+  Each identity `{name, owner_key}` is counted under
+  `Kanban.Agents.Rollup.rolled_identity/1`: a subagent's tasks count under its
+  parent's name and the same owner, and the parent's `via` lists the subagent
+  names it worked through, sorted. A parent with no work of its own still gets
+  an entry. Everything an entry carries is derived once from the union of its
+  members' tasks, so a task the parent created and its subagent claimed is
+  counted once, the status takes the members' strongest (working, then
+  waiting, then idle), and `dormant` reads the latest activity of any member.
+
+  `from_tasks/2` stays the per-identity roster that
+  `Kanban.Targets.DeliveryRollup` reads.
+  """
+  @spec rolled_up_from_tasks([Kanban.Tasks.Task.t()], String.t()) :: [Agent.t()]
+  def rolled_up_from_tasks(tasks, timezone \\ "Etc/UTC") do
+    today = Agents.local_today(timezone)
+
+    tasks
+    |> distinct_agent_identities()
+    |> Enum.group_by(&Rollup.rolled_identity/1)
+    |> Enum.to_list()
+    |> build_roster(tasks, today, timezone)
+  end
+
+  @doc """
+  The identities whose work the roster entry `identity` counts once subagents
+  are rolled up: the identity itself and every subagent identity in `tasks`
+  that rolls up to it.
+  """
+  @spec members([Kanban.Tasks.Task.t()], {String.t(), String.t()}) :: [{String.t(), String.t()}]
+  def members(tasks, identity) do
+    rolled =
+      tasks
+      |> distinct_agent_identities()
+      |> Enum.filter(&(Rollup.rolled_identity(&1) == identity))
+
+    Enum.uniq([identity | rolled])
+  end
+
+  @doc """
+  The tasks any of the member identities took part in: created, completed or
+  live-claimed. Each task appears once, however many members touched it.
+  """
+  @spec member_tasks([Kanban.Tasks.Task.t()], [{String.t(), String.t()}]) ::
+          [Kanban.Tasks.Task.t()]
+  def member_tasks(tasks, members) do
+    Enum.filter(tasks, fn task ->
+      Enum.any?(
+        members,
+        &(Claims.created_or_completed_by?(task, &1) or Claims.claimed_by?(task, &1))
+      )
+    end)
+  end
+
+  # Sort by identity first (name, then owner_key), then stable-sort by recency
+  # descending: because `Enum.sort_by/3` is stable, identities with equal
+  # recency keep the name/owner-ascending order as a deterministic tiebreak.
+  defp build_roster(groups, tasks, today, timezone) do
+    groups
+    |> Enum.map(&with_member_tasks(&1, tasks))
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.sort_by(&(&1 |> elem(2) |> recency()), {:desc, NaiveDateTime})
+    |> Enum.map(&build_agent(&1, today, timezone))
+  end
+
+  defp with_member_tasks({identity, members}, tasks),
+    do: {identity, members, member_tasks(tasks, members)}
 
   # The set of distinct agent identities present in the task set, each a
   # `{name, owner_key}` tuple (W1244). An agent is keyed by name AND owning
@@ -121,8 +188,9 @@ defmodule Kanban.Agents.Roster do
     (is_map(created) && created) || (is_map(completed) && completed) || nil
   end
 
-  defp build_agent({name, owner_key} = identity, tasks, today, timezone) do
-    own_tasks = Agents.filter_by_identity(tasks, identity)
+  # `via` names the members other than the entry itself, so the per-identity
+  # roster, where each entry is its own only member, carries none.
+  defp build_agent({{name, owner_key} = identity, members, own_tasks}, today, timezone) do
     now = now_naive()
     last_active_at = last_active(own_tasks)
 
@@ -132,20 +200,25 @@ defmodule Kanban.Agents.Roster do
       owner: resolve_owner_for_key(own_tasks, owner_key),
       last_active_at: last_active_at,
       dormant: dormant?(last_active_at, now),
-      capabilities: []
+      capabilities: [],
+      via: via(members, identity)
     }
-    |> Map.merge(current_work_fields(own_tasks, identity, now))
+    |> Map.merge(current_work_fields(own_tasks, members, now))
     |> Map.merge(agent_throughput_fields(own_tasks, today, timezone))
   end
 
+  defp via(members, identity), do: members |> List.delete(identity) |> Rollup.via()
+
+  defp held_by_any?(task, members), do: Enum.any?(members, &Claims.holds?(task, &1))
+
   # The fields read from the work an identity holds now, split out of
-  # build_agent/4 to keep it under the complexity budget. Status, stuck and
+  # build_agent/3 to keep it under the complexity budget. Status, stuck and
   # current work read the unarchived tasks this identity holds (its live
   # claims, or its own unclaimed tasks); the counts, activity time and owner
   # read every task it took part in (see "Archived tasks" and "Current work
   # belongs to the claimer").
-  defp current_work_fields(own_tasks, identity, now) do
-    held_tasks = Enum.filter(own_tasks, &(Agents.unarchived?(&1) and Claims.holds?(&1, identity)))
+  defp current_work_fields(own_tasks, members, now) do
+    held_tasks = Enum.filter(own_tasks, &(Agents.unarchived?(&1) and held_by_any?(&1, members)))
 
     %{
       status: infer_status(held_tasks),
@@ -155,7 +228,7 @@ defmodule Kanban.Agents.Roster do
     }
   end
 
-  # The per-agent throughput counters, split out of build_agent/4 to keep it
+  # The per-agent throughput counters, split out of build_agent/3 to keep it
   # under the complexity budget. The today/7d counts anchor their day boundary
   # to the viewer's local `today`/`timezone` so they match the header stats.
   defp agent_throughput_fields(own_tasks, today, timezone) do
@@ -186,8 +259,8 @@ defmodule Kanban.Agents.Roster do
   # Latest activity timestamp across an agent identity's tasks, reusing the same
   # recency rule used to pick an agent's most recent task. Returns a
   # `NaiveDateTime` so the roster can be ordered newest-first.
-  defp agent_recency(identity, tasks) do
-    case tasks |> Agents.filter_by_identity(identity) |> most_recent_task() do
+  defp recency(own_tasks) do
+    case most_recent_task(own_tasks) do
       nil -> @epoch_recency
       task -> Agents.task_recency(task)
     end

@@ -9086,6 +9086,7 @@ msgstr "No tienes permiso para cambiar este comentario"
 msgid "edited"
 msgstr "editado"
 
+#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
 msgid "via %{name}"
