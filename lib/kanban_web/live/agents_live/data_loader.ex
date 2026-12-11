@@ -25,6 +25,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   alias Kanban.Agents
   alias Kanban.Agents.Rollup
   alias Kanban.FeatureFlags
+  alias Kanban.Targets
   alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
   alias KanbanWeb.AgentsLive.AppsView
@@ -78,8 +79,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     try do
       {tasks, claims} = fetch_task_sets(socket, scope)
       # Build the delivery rollup once (board-scoped, no LiveView Ecto) and reuse
-      # it for the delivery-health band, the at-risk explainer, and the roster's
-      # target annotation + risk-first ordering (W1589).
+      # it for the at-risk explainer and the roster's risk-first ordering
+      # (W1589). The card and feed target names come from goal_targets_for/3
+      # instead, which needs no rollup (W3181).
       delivery_rollup = DeliveryRollup.build(scope, timezone: socket.assigns.timezone)
 
       socket
@@ -144,9 +146,26 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       |> Map.merge(metrics)
       |> Map.merge(dependencies)
       |> Map.put(:delivery_rollup, delivery_rollup)
+      |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
     assign(socket, assigns)
   end
+
+  # The delivery target of each goal a card or a feed row names (W3181): the
+  # goal of every agent's current task and of every event's task, looked up in
+  # one scoped query per load. Read from the unfiltered events so a filter tab
+  # needs no reload; empty inputs (the placeholder) run no query.
+  defp goal_targets_for(scope, agents, events) do
+    task_goal_ids = Enum.map(agents, &current_goal_id/1)
+    event_goal_ids = Enum.map(events, & &1.parent_id)
+
+    goal_ids = (task_goal_ids ++ event_goal_ids) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+    Targets.goal_targets(scope, goal_ids)
+  end
+
+  defp current_goal_id(%{current_task: %{parent_id: goal_id}}), do: goal_id
+  defp current_goal_id(_agent), do: nil
 
   # The two board-scoped reads every derivation shares, one query each (W1734):
   # the tasks, fetched unbounded in time and capped at max_tasks by

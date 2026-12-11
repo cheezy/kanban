@@ -352,7 +352,13 @@ defmodule Kanban.AgentsTest do
 
       runner = Agents.agent_detail({"Runner", Integer.to_string(ctx.user.id)}, scope: ctx.scope)
 
-      assert runner.current_task == %{identifier: task.identifier, title: task.title}
+      assert runner.current_task == %{
+               identifier: task.identifier,
+               title: task.title,
+               parent_id: nil,
+               claimed_at: task.claimed_at
+             }
+
       assert [%{identifier: identifier}] = runner.claims
       assert identifier == task.identifier
 
@@ -557,7 +563,12 @@ defmodule Kanban.AgentsTest do
 
       [%Agent{name: "Claude", status: :working, current_task: current}] = Agents.list_agents()
 
-      assert current == %{identifier: task.identifier, title: task.title}
+      assert current == %{
+               identifier: task.identifier,
+               title: task.title,
+               parent_id: nil,
+               claimed_at: nil
+             }
     end
 
     test "infers :waiting when the agent's only in-progress tasks are in the Review column",
@@ -598,7 +609,12 @@ defmodule Kanban.AgentsTest do
 
       [%Agent{name: "Claude", status: :working, current_task: current}] = Agents.list_agents()
 
-      assert current == %{identifier: doing_task.identifier, title: doing_task.title}
+      assert current == %{
+               identifier: doing_task.identifier,
+               title: doing_task.title,
+               parent_id: nil,
+               claimed_at: nil
+             }
     end
 
     test "an archived task in Doing or Review sets neither status, stuck nor current task",
@@ -1335,7 +1351,24 @@ defmodule Kanban.AgentsTest do
       live = %{identifier: "W2", title: "Live", column: %{name: "Doing"}, archived_at: nil}
 
       assert Agents.current_task([archived]) == nil
-      assert Agents.current_task([archived, live]) == %{identifier: "W2", title: "Live"}
+
+      assert Agents.current_task([archived, live]) ==
+               %{identifier: "W2", title: "Live", parent_id: nil, claimed_at: nil}
+    end
+
+    test "current_task carries the task's goal and claim time" do
+      claimed_at = ~U[2026-01-02 03:04:05Z]
+
+      doing = %{
+        identifier: "W3",
+        title: "Under a goal",
+        archived_at: nil,
+        parent_id: 42,
+        claimed_at: claimed_at,
+        column: %{name: "Doing"}
+      }
+
+      assert %{parent_id: 42, claimed_at: ^claimed_at} = Agents.current_task([doing])
     end
 
     test "an archived completed task still counts toward the roster's completed counts",
@@ -1743,7 +1776,11 @@ defmodule Kanban.AgentsTest do
       detail = Agents.agent_detail("Claude")
 
       assert detail.name == "Claude"
-      assert detail.current_task == %{identifier: doing_task.identifier, title: doing_task.title}
+
+      assert %{identifier: identifier, title: title, parent_id: nil, claimed_at: %DateTime{}} =
+               detail.current_task
+
+      assert {identifier, title} == {doing_task.identifier, doing_task.title}
       # Both tasks were claimed by Claude.
       assert length(detail.claims) == 2
       assert [%{identifier: _, title: _, at: %DateTime{}} | _] = detail.claims

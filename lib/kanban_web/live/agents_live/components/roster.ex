@@ -21,7 +21,11 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
 
   attr :agents, :list, required: true
   attr :selected_agent, :any, required: true
-  attr :agent_targets, :map, required: true
+
+  attr :goal_targets, :map,
+    required: true,
+    doc:
+      "goal id => %{goal: %{id, title}, target: %{id, name}}, from Kanban.Targets.goal_targets/2"
 
   def roster(assigns) do
     ~H"""
@@ -49,7 +53,7 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
       <AgentRosterCard.card
         :for={agent <- @agents}
         agent={agent}
-        annotation={primary_annotation(@agent_targets, agent)}
+        annotation={annotation(@goal_targets, agent)}
         on_select="select_agent"
         selected?={{agent.name, agent.owner_key} == @selected_agent}
       />
@@ -98,23 +102,15 @@ defmodule KanbanWeb.AgentsLive.Components.Roster do
     """
   end
 
-  # The single target+goal annotation a roster card renders for an agent, or nil
-  # when the agent advances no target. When the agent works several targets the
-  # most-endangered one wins (at-risk, then missed, then the first) so the card
-  # surfaces the reason it was floated to the top.
-  defp primary_annotation(agent_targets, agent) do
-    agent_targets
-    |> Map.get({agent.name, agent.owner_key}, [])
-    |> pick_annotation()
-  end
+  # The target+goal annotation a roster card renders: the delivery target of
+  # the agent's current task's goal (W3181), or nil when the agent has no
+  # current task, the task has no goal, or the goal names no target the viewer
+  # can see.
+  defp annotation(goal_targets, %{current_task: %{parent_id: goal_id}})
+       when not is_nil(goal_id),
+       do: Map.get(goal_targets, goal_id)
 
-  defp pick_annotation([]), do: nil
-
-  defp pick_annotation(entries) do
-    Enum.find(entries, &(&1.status == :at_risk)) ||
-      Enum.find(entries, &(&1.status == :missed)) ||
-      hd(entries)
-  end
+  defp annotation(_goal_targets, _agent), do: nil
 
   # The human-readable agent name from a selected identity, for display.
   defp selected_agent_name({name, _owner_key}), do: name

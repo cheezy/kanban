@@ -233,7 +233,14 @@ defmodule Kanban.Agents do
   @spec agent_detail({String.t(), String.t()} | String.t(), keyword()) ::
           %{
             name: String.t(),
-            current_task: %{identifier: String.t(), title: String.t()} | nil,
+            current_task:
+              %{
+                identifier: String.t(),
+                title: String.t(),
+                parent_id: integer() | nil,
+                claimed_at: DateTime.t() | nil
+              }
+              | nil,
             claims: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
             failures: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
             recent_activity: [Event.t()],
@@ -259,7 +266,14 @@ defmodule Kanban.Agents do
   @spec agent_detail_from([Task.t()], {String.t(), String.t()} | String.t()) ::
           %{
             name: String.t(),
-            current_task: %{identifier: String.t(), title: String.t()} | nil,
+            current_task:
+              %{
+                identifier: String.t(),
+                title: String.t(),
+                parent_id: integer() | nil,
+                claimed_at: DateTime.t() | nil
+              }
+              | nil,
             claims: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
             failures: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
             recent_activity: [Event.t()],
@@ -366,8 +380,20 @@ defmodule Kanban.Agents do
   def current_task(tasks) do
     case Enum.find(tasks, &(unarchived?(&1) and doing?(&1))) do
       nil -> nil
-      task -> %{identifier: task.identifier, title: task.title}
+      task -> current_task_ref(task)
     end
+  end
+
+  # The task's goal (`parent_id`) and claim time travel with it so /agents can
+  # name the goal's delivery target (W3181). Map.get tolerates a projection
+  # without either key.
+  defp current_task_ref(task) do
+    %{
+      identifier: task.identifier,
+      title: task.title,
+      parent_id: Map.get(task, :parent_id),
+      claimed_at: Map.get(task, :claimed_at)
+    }
   end
 
   @doc false

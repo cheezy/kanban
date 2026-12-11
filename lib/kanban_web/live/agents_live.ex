@@ -33,7 +33,6 @@ defmodule KanbanWeb.AgentsLive do
 
   import KanbanWeb.AgentsLive.Interventions, only: [is_intervention_event: 1]
 
-  alias Kanban.Agents.Rollup
   alias Kanban.Boards
   alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentDetailPanel
@@ -279,7 +278,7 @@ defmodule KanbanWeb.AgentsLive do
             <Roster.roster
               agents={@agents}
               selected_agent={@selected_agent}
-              agent_targets={Rollup.roll_up_keys(@delivery_rollup.agent_targets)}
+              goal_targets={@goal_targets}
             />
 
             <div class="flex-1 min-w-0 min-h-0 flex flex-col" style="padding: 16px;">
@@ -298,7 +297,7 @@ defmodule KanbanWeb.AgentsLive do
                 events={@events}
                 filter={@filter}
                 timezone={@timezone}
-                tethers={feed_tethers(@delivery_rollup.agent_targets)}
+                goal_targets={@goal_targets}
                 on_filter_change="filter_events"
               />
             </div>
@@ -314,22 +313,6 @@ defmodule KanbanWeb.AgentsLive do
       </:modals>
     </Layouts.app>
     """
-  end
-
-  # The activity-feed tether map: each agent identity mapped to a goal-id-indexed
-  # map of the annotations that agent advances. A feed row then resolves the goal
-  # of ITS OWN task (via the event's parent_id) instead of a single agent-level
-  # pick, so an agent working across several goals shows each row under the goal
-  # that row's task actually belongs to. Agents advancing no target are dropped,
-  # so their rows render untethered exactly as before. Keyed by {name, owner_key}
-  # so the feed resolves a row's actor identically to the roster.
-  defp feed_tethers(agent_targets) do
-    agent_targets
-    |> Enum.flat_map(fn
-      {_identity, []} -> []
-      {identity, entries} -> [{identity, Map.new(entries, &{&1.goal.id, &1})}]
-    end)
-    |> Map.new()
   end
 
   # Only the apps section's toggle loads or drops the apps' view (W3175); the

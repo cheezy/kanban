@@ -76,13 +76,20 @@ defmodule Kanban.Agents.RosterTest do
       owner_key = Integer.to_string(ctx.user.id)
 
       assert %Agent{status: :working, owner_key: ^owner_key} = runner = agent(agents, "Runner")
-      assert runner.current_task == %{identifier: task.identifier, title: task.title}
+
+      assert runner.current_task == %{
+               identifier: task.identifier,
+               title: task.title,
+               parent_id: nil,
+               claimed_at: task.claimed_at
+             }
 
       assert runner.current_tasks == [
                %{
                  identifier: task.identifier,
                  title: task.title,
                  column: :doing,
+                 parent_id: nil,
                  claimed_at: task.claimed_at
                }
              ]
@@ -101,7 +108,13 @@ defmodule Kanban.Agents.RosterTest do
 
       # No claim, so no claim time.
       assert writer.current_tasks == [
-               %{identifier: task.identifier, title: task.title, column: :doing, claimed_at: nil}
+               %{
+                 identifier: task.identifier,
+                 title: task.title,
+                 column: :doing,
+                 parent_id: nil,
+                 claimed_at: nil
+               }
              ]
     end
 
@@ -163,15 +176,32 @@ defmodule Kanban.Agents.RosterTest do
                  identifier: doing_task.identifier,
                  title: doing_task.title,
                  column: :doing,
+                 parent_id: nil,
                  claimed_at: doing_task.claimed_at
                },
                %{
                  identifier: review_task.identifier,
                  title: review_task.title,
                  column: :review,
+                 parent_id: nil,
                  claimed_at: review_task.claimed_at
                }
              ]
+    end
+
+    test "current_task and current_tasks carry the task's goal (W3181)", ctx do
+      goal = task_fixture(ctx.doing, %{type: :goal, title: "Ship it"})
+
+      task =
+        ctx.doing
+        |> task_fixture(%{parent_id: goal.id})
+        |> claim_task_fixture("Runner", ctx.user)
+
+      runner = ctx.scope |> roster() |> agent("Runner")
+
+      assert %{identifier: identifier, parent_id: goal_id} = runner.current_task
+      assert {identifier, goal_id} == {task.identifier, goal.id}
+      assert [%{parent_id: ^goal_id, claimed_at: %DateTime{}}] = runner.current_tasks
     end
 
     test "a task in Done that kept claimed_by_agent is history, not current work", ctx do
@@ -273,6 +303,7 @@ defmodule Kanban.Agents.RosterTest do
                  identifier: task.identifier,
                  title: task.title,
                  column: :doing,
+                 parent_id: nil,
                  claimed_at: task.claimed_at
                }
              ]

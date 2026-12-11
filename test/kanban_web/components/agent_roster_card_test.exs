@@ -425,27 +425,37 @@ defmodule KanbanWeb.AgentRosterCardTest do
   end
 
   describe "card/1 — target annotation" do
-    defp annotation(status) do
-      %{target: %{name: "Launch"}, goal: %{title: "Ship the API"}, status: status}
+    defp annotation(target_name \\ "Launch", goal_title \\ "Ship the API") do
+      %{target: %{id: 1, name: target_name}, goal: %{id: 7, title: goal_title}}
     end
 
-    test "renders the target and goal when an annotation is given" do
-      assigns = %{agent: agent(), annotation: annotation(:at_risk)}
+    defp annotation_element(html) do
+      html
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[data-agent-target-annotation]")
+    end
+
+    test "AgentRosterCard renders the target and goal names without a status accent" do
+      assigns = %{agent: agent(), annotation: annotation()}
 
       html =
         rendered_to_string(~H"""
         <AgentRosterCard.card agent={@agent} annotation={@annotation} />
         """)
 
-      assert html =~ "data-agent-target-annotation"
-      assert html =~ ~s(data-agent-target-status="at_risk")
-      assert html =~ "Launch"
-      assert html =~ "Ship the API"
-      # At-risk targets accent the annotation amber.
-      assert html =~ "var(--st-doing)"
+      element = annotation_element(html)
+
+      assert LazyHTML.text(element) =~ "Launch"
+      assert LazyHTML.text(element) =~ "Ship the API"
+      refute html =~ "data-agent-target-status"
+
+      [style] = LazyHTML.attribute(element, "style")
+      assert style =~ "var(--line)"
+      refute style =~ "var(--st-doing)"
+      refute style =~ "var(--st-blocked)"
     end
 
-    test "renders no annotation when none is given (default nil)" do
+    test "AgentRosterCard renders no target line without an annotation" do
       assigns = %{agent: agent()}
 
       html =
@@ -456,16 +466,17 @@ defmodule KanbanWeb.AgentRosterCardTest do
       refute html =~ "data-agent-target-annotation"
     end
 
-    test "uses a neutral accent for an on-track target" do
-      assigns = %{agent: agent(), annotation: annotation(:on_track)}
+    test "escapes HTML in the target name and goal title" do
+      assigns = %{agent: agent(), annotation: annotation("<b>Launch</b>", "<i>Goal</i>")}
 
       html =
         rendered_to_string(~H"""
         <AgentRosterCard.card agent={@agent} annotation={@annotation} />
         """)
 
-      assert html =~ ~s(data-agent-target-status="on_track")
-      assert html =~ "var(--line)"
+      assert html =~ "&lt;b&gt;Launch&lt;/b&gt;"
+      assert html =~ "&lt;i&gt;Goal&lt;/i&gt;"
+      refute html =~ "<b>Launch</b>"
     end
   end
 end

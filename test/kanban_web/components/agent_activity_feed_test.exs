@@ -454,8 +454,8 @@ defmodule KanbanWeb.AgentActivityFeedTest do
   end
 
   describe "feed/1 — delivery tether" do
-    defp render_tethered(events, tethers) do
-      assigns = %{events: events, tethers: tethers}
+    defp render_tethered(events, goal_targets) do
+      assigns = %{events: events, goal_targets: goal_targets}
 
       rendered_to_string(~H"""
       <AgentActivityFeed.feed
@@ -463,50 +463,51 @@ defmodule KanbanWeb.AgentActivityFeedTest do
         filter={:all}
         on_filter_change="filter"
         timezone="Etc/UTC"
-        tethers={@tethers}
+        goal_targets={@goal_targets}
       />
       """)
     end
 
-    test "renders the target and goal the event's own task belongs to" do
-      # A no-owner actor keys as {name, "none"}, matching the feed's identity
-      # rule; the inner map is keyed by goal id, matched by the event's parent_id.
-      tethers = %{
-        {"Claude", "none"} => %{
-          7 => %{
-            target: %{name: "Launch"},
-            goal: %{id: 7, title: "Ship the API"},
-            status: :at_risk
-          }
-        }
-      }
-
-      html = render_tethered([event(%{parent_id: 7})], tethers)
-
-      assert html =~ "data-agent-feed-tether"
-      assert html =~ ~s(data-agent-feed-tether-status="at_risk")
-      assert html =~ "Launch"
-      assert html =~ "Ship the API"
-      # At-risk tethers accent the target name amber.
-      assert html =~ "var(--st-doing)"
+    defp goal_target(goal_id, goal_title, target_name) do
+      %{goal: %{id: goal_id, title: goal_title}, target: %{id: goal_id + 100, name: target_name}}
     end
 
-    test "resolves each row's tether from its own parent goal, not a sibling goal (D121)" do
-      # One actor advancing two goals: each row must tether to the goal ITS task
-      # belongs to (matched by parent_id), never a single collapsed goal.
-      tethers = %{
-        {"Claude", "none"} => %{
-          7 => %{
-            target: %{name: "Launch"},
-            goal: %{id: 7, title: "Ship the API"},
-            status: :at_risk
-          },
-          9 => %{
-            target: %{name: "Polish"},
-            goal: %{id: 9, title: "Refine the UI"},
-            status: :on_track
-          }
-        }
+    defp tether_texts(html) do
+      html
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[data-agent-feed-tether]")
+      |> Enum.map(&LazyHTML.text/1)
+    end
+
+    test "renders the target and goal the event's own task belongs to, without a status" do
+      goal_targets = %{7 => goal_target(7, "Ship the API", "Launch")}
+
+      html = render_tethered([event(%{parent_id: 7})], goal_targets)
+
+      assert [text] = tether_texts(html)
+      assert text =~ "Launch"
+      assert text =~ "Ship the API"
+      refute html =~ "data-agent-feed-tether-status"
+
+      # The claim row itself is tinted by its kind, so the check is scoped to
+      # the tether.
+      tether_markup =
+        html
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-agent-feed-tether]")
+        |> LazyHTML.to_html()
+
+      assert tether_markup =~ "var(--ink-2)"
+      refute tether_markup =~ "var(--st-doing)"
+      refute tether_markup =~ "var(--st-blocked)"
+    end
+
+    test "AgentActivityFeed names the target of each row's own goal" do
+      # One actor across two goals: each row tethers to the goal ITS task
+      # belongs to (matched by parent_id), never a single collapsed goal (D121).
+      goal_targets = %{
+        7 => goal_target(7, "Ship the API", "Launch"),
+        9 => goal_target(9, "Refine the UI", "Polish")
       }
 
       events = [
@@ -514,52 +515,46 @@ defmodule KanbanWeb.AgentActivityFeedTest do
         event(%{identifier: "W43", parent_id: 9})
       ]
 
-      html = render_tethered(events, tethers)
+      tether_texts = events |> render_tethered(goal_targets) |> tether_texts()
 
-      tether_texts =
-        html
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query("[data-agent-feed-tether]")
-        |> Enum.map(&LazyHTML.text/1)
-
+      assert length(tether_texts) == 2
       assert Enum.any?(tether_texts, &(&1 =~ "Launch" and &1 =~ "Ship the API"))
       assert Enum.any?(tether_texts, &(&1 =~ "Polish" and &1 =~ "Refine the UI"))
     end
 
-    test "renders no tether when the event's parent goal is not in the actor's set" do
-      # The actor advances goal 7, but this event's task belongs to goal 99 —
-      # show no goal rather than borrowing the actor's other goal label.
-      tethers = %{
-        {"Claude", "none"} => %{
-          7 => %{
-            target: %{name: "Launch"},
-            goal: %{id: 7, title: "Ship the API"},
-            status: :on_track
-          }
-        }
-      }
+    test "renders no tether when the event's goal names no target" do
+      goal_targets = %{7 => goal_target(7, "Ship the API", "Launch")}
 
-      html = render_tethered([event(%{parent_id: 99})], tethers)
+      html = render_tethered([event(%{parent_id: 99})], goal_targets)
 
       refute html =~ "data-agent-feed-tether"
     end
 
-    test "renders no tether when the actor has none" do
-      html = render_tethered([event(%{actor: "Nomad", parent_id: 7})], %{})
+    test "renders no tether for an event whose task has no goal" do
+      goal_targets = %{7 => goal_target(7, "Ship the API", "Launch")}
+
+      html = render_tethered([event(%{parent_id: nil})], goal_targets)
 
       refute html =~ "data-agent-feed-tether"
     end
 
-    test "renders no tether for an actorless event" do
-      tethers = %{
-        {"Claude", "none"} => %{
-          7 => %{target: %{name: "Launch"}, goal: %{id: 7, title: "G"}, status: :on_track}
-        }
-      }
+    test "names the goal's target whoever the actor is" do
+      goal_targets = %{7 => goal_target(7, "Ship the API", "Launch")}
 
-      html = render_tethered([event(%{actor: nil, parent_id: 7})], tethers)
+      html = render_tethered([event(%{actor: nil, parent_id: 7})], goal_targets)
 
-      refute html =~ "data-agent-feed-tether"
+      assert [text] = tether_texts(html)
+      assert text =~ "Launch"
+    end
+
+    test "escapes HTML in the target name and goal title" do
+      goal_targets = %{7 => goal_target(7, "<i>Goal</i>", "<b>Launch</b>")}
+
+      html = render_tethered([event(%{parent_id: 7})], goal_targets)
+
+      assert html =~ "&lt;b&gt;Launch&lt;/b&gt;"
+      assert html =~ "&lt;i&gt;Goal&lt;/i&gt;"
+      refute html =~ "<b>Launch</b>"
     end
   end
 

@@ -13,7 +13,8 @@ defmodule Kanban.Agents.Agent do
   completed only when a task has no claimer (`Kanban.Agents.Claims`).
   `current_tasks` lists every held Doing and Review task, Doing first, each
   with its `claimed_at` (nil when its creator holds it without a claim);
-  `current_task` is the first Doing one, or nil.
+  `current_task` is the first Doing one, or nil. Both carry the task's
+  `parent_id`, the goal /agents names a delivery target from (W3181).
 
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
   share a `name` but are run by different humans are distinct agents. `owner_key`
@@ -49,12 +50,20 @@ defmodule Kanban.Agents.Agent do
           stuck: boolean(),
           last_active_at: NaiveDateTime.t() | nil,
           dormant: boolean(),
-          current_task: %{identifier: String.t(), title: String.t()} | nil,
+          current_task:
+            %{
+              identifier: String.t(),
+              title: String.t(),
+              parent_id: integer() | nil,
+              claimed_at: DateTime.t() | nil
+            }
+            | nil,
           current_tasks: [
             %{
               identifier: String.t(),
               title: String.t(),
               column: :doing | :review,
+              parent_id: integer() | nil,
               claimed_at: DateTime.t() | nil
             }
           ],

@@ -33,7 +33,14 @@ defmodule Kanban.Agents.Detail do
   @spec from_tasks([Kanban.Tasks.Task.t()], {String.t(), String.t()} | String.t()) ::
           %{
             name: String.t(),
-            current_task: %{identifier: String.t(), title: String.t()} | nil,
+            current_task:
+              %{
+                identifier: String.t(),
+                title: String.t(),
+                parent_id: integer() | nil,
+                claimed_at: DateTime.t() | nil
+              }
+              | nil,
             claims: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
             failures: [%{identifier: String.t(), title: String.t(), at: DateTime.t()}],
             recent_activity: [Event.t()],

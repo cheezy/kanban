@@ -39,11 +39,11 @@ defmodule KanbanWeb.AgentRosterCard do
       focus-visible outline); when `nil` the card is purely presentational.
     * `selected?` — whether this card is the currently-selected agent;
       drives the highlighted border/background and `aria-pressed`.
-    * `annotation` — optional `%{target, goal, status}` map (a
-      `Kanban.Targets.DeliveryRollup.agent_annotation/0`) naming the delivery
-      target and goal the agent is advancing. When present it renders a small
-      target · goal line accented by the target's status; `nil` (the default)
-      renders no annotation, so existing callers are unaffected.
+    * `annotation` — optional `%{target: %{id, name}, goal: %{id, title}}` map
+      (a `Kanban.Targets.goal_target/0`) naming the delivery target and goal
+      of the agent's current task. When present it renders a small
+      target · goal line in a neutral colour, with no target status; `nil`
+      (the default) renders no annotation.
   """
   attr :agent, :map, required: true
   attr :on_select, :string, default: nil
@@ -139,21 +139,20 @@ defmodule KanbanWeb.AgentRosterCard do
 
   attr :annotation, :map, required: true
 
-  # The delivery target + goal the agent is advancing, accented by the target's
-  # status so an at-risk target draws the eye. Names are data; the aria-label is
-  # the only translated string.
+  # The delivery target + goal of the agent's current task, in a neutral colour:
+  # the target's status needs the delivery rollup, which the name does not
+  # (W3181). Names are data; the aria-label is the only translated string.
   defp target_annotation(assigns) do
     ~H"""
     <div
       data-agent-target-annotation
-      data-agent-target-status={@annotation.status}
       role="group"
       aria-label={gettext("Advancing delivery target and goal")}
       style={[
         "display: flex; align-items: center; gap: 5px; min-width: 0;",
         "padding: 3px 8px; border-radius: 6px;",
         "background: var(--surface-2);",
-        "border-left: 2px solid #{annotation_accent(@annotation.status)};"
+        "border-left: 2px solid var(--line);"
       ]}
     >
       <span style={[
@@ -293,12 +292,6 @@ defmodule KanbanWeb.AgentRosterCard do
   defp status_dot_color(:working), do: "var(--st-doing)"
   defp status_dot_color(:waiting), do: "var(--ink-3)"
   defp status_dot_color(:idle), do: "var(--ink-4)"
-
-  # Left-border accent for the target annotation, keyed on the target's status:
-  # at-risk amber and missed red draw the eye; on-track/complete stay neutral.
-  defp annotation_accent(:at_risk), do: "var(--st-doing)"
-  defp annotation_accent(:missed), do: "var(--st-blocked)"
-  defp annotation_accent(_status), do: "var(--line)"
 
   defp status_label(:working), do: gettext("Working")
   defp status_label(:waiting), do: gettext("Waiting for review")

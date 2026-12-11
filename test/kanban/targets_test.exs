@@ -1677,6 +1677,79 @@ defmodule Kanban.TargetsTest do
     end
   end
 
+  describe "goal_targets/2" do
+    test "Targets.goal_targets returns the target and goal for goals with a target",
+         %{scope: scope, user: user, column: column} do
+      target = delivery_target_fixture(user, %{name: "Launch"})
+      goal = goal_fixture(column, %{title: "Ship the API"})
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+
+      assert Targets.goal_targets(scope, [goal.id]) == %{
+               goal.id => %{
+                 goal: %{id: goal.id, title: "Ship the API"},
+                 target: %{id: target.id, name: "Launch"}
+               }
+             }
+    end
+
+    test "Targets.goal_targets leaves out goals with no target and archived targets",
+         %{scope: scope, user: user, column: column} do
+      untargeted = goal_fixture(column)
+      work = task_fixture(column)
+
+      archived = delivery_target_fixture(user)
+      archived_goal = goal_fixture(column)
+      assert {:ok, _} = Targets.assign_goal(scope, archived_goal, archived)
+      archived_at!(archived, DateTime.utc_now())
+
+      assert Targets.goal_targets(scope, [untargeted.id, work.id, archived_goal.id]) == %{}
+    end
+
+    test "Targets.goal_targets leaves out goals on boards the scope cannot see",
+         %{scope: scope, other_scope: other_scope, other_user: other_user} = ctx do
+      target = delivery_target_fixture(other_user, %{name: "Hidden"})
+      foreign = goal_fixture(ctx.other_column)
+      assert {:ok, _} = Targets.assign_goal(other_scope, foreign, target)
+
+      assert Targets.goal_targets(scope, [foreign.id]) == %{}
+      assert %{} = named = Targets.goal_targets(other_scope, [foreign.id])
+      assert named[foreign.id].target.name == "Hidden"
+    end
+
+    test "Targets.goal_targets names nothing for a scope with no user",
+         %{scope: scope, user: user, column: column} do
+      target = delivery_target_fixture(user)
+      goal = goal_fixture(column)
+      assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+
+      assert Targets.goal_targets(nil, [goal.id]) == %{}
+      assert Targets.goal_targets(%Scope{user: nil}, [goal.id]) == %{}
+    end
+
+    test "Targets.goal_targets returns an empty map for no goal ids", %{scope: scope} do
+      read = fn -> Targets.goal_targets(scope, []) end
+
+      assert read.() == %{}
+      assert count_matching(read, "delivery_targets") == 0
+    end
+
+    test "Targets.goal_targets reads many goals in one query",
+         %{scope: scope, user: user, column: column} do
+      goal_ids =
+        for name <- ~w(One Two Three) do
+          target = delivery_target_fixture(user, %{name: name})
+          goal = goal_fixture(column)
+          assert {:ok, _} = Targets.assign_goal(scope, goal, target)
+          goal.id
+        end
+
+      read = fn -> Targets.goal_targets(scope, goal_ids) end
+
+      assert read.() |> Map.keys() |> Enum.sort() == Enum.sort(goal_ids)
+      assert count_matching(read, "delivery_targets") == 1
+    end
+  end
+
   describe "update_target/3 authorization" do
     test "the owner may update", %{scope: scope, user: user} do
       target = delivery_target_fixture(user)

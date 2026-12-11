@@ -1953,6 +1953,203 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
+  describe "target names from the task's goal (W3181)" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      board = board_fixture(user)
+      %{board: board, doing: column_fixture(board, %{name: "Doing"})}
+    end
+
+    defp targeted_goal(doing, owner, target_name, goal_title) do
+      target = delivery_target_fixture(owner, %{name: target_name})
+      goal = task_fixture(doing, %{type: :goal, title: goal_title})
+      {:ok, goal} = Tasks.update_task(goal, %{target_id: target.id})
+      {target, goal}
+    end
+
+    defp agent_task(column, agent, attrs) do
+      {:ok, task} =
+        column
+        |> task_fixture()
+        |> Tasks.update_task(
+          Map.merge(
+            %{
+              created_by_agent: agent,
+              status: :in_progress,
+              claimed_at: DateTime.add(DateTime.utc_now(), -300, :second)
+            },
+            attrs
+          )
+        )
+
+      task
+    end
+
+    defp card_annotation(view, agent) do
+      selector =
+        ~s([data-agent-roster-card][data-agent-name="#{agent}"] [data-agent-target-annotation])
+
+      case has_element?(view, selector) do
+        true ->
+          view |> element(selector) |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+
+        false ->
+          nil
+      end
+    end
+
+    defp feed_tethers(view) do
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("[data-agent-feed-tether]")
+      |> Enum.map(&LazyHTML.text/1)
+    end
+
+    test "/agents roster card names the target of its current task's goal, as its feed row does",
+         %{conn: conn, user: user, doing: doing} do
+      {_target, goal} = targeted_goal(doing, user, "Launch", "Ship the API")
+      agent_task(doing, "Ada", %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      annotation = card_annotation(view, "Ada")
+      assert annotation =~ "Launch"
+      assert annotation =~ "Ship the API"
+
+      # Every row of the task (its creation and its claim) names the same pair.
+      assert [_ | _] = tethers = feed_tethers(view)
+      assert Enum.all?(tethers, &(&1 =~ "Launch" and &1 =~ "Ship the API"))
+      refute render(view) =~ "data-agent-feed-tether-status"
+      refute render(view) =~ "data-agent-target-status"
+    end
+
+    test "an idle agent, a task with no goal and a goal with no target show no target line",
+         %{conn: conn, user: user, doing: doing} do
+      {_target, goal} = targeted_goal(doing, user, "Launch", "Ship the API")
+      done = column_fixture(doing |> Repo.preload(:board) |> Map.fetch!(:board), %{name: "Done"})
+
+      agent_task(done, "Idle", %{
+        parent_id: goal.id,
+        status: :completed,
+        completed_by_agent: "Idle",
+        completed_at: DateTime.utc_now(:second)
+      })
+
+      agent_task(doing, "Loose", %{})
+      untargeted = task_fixture(doing, %{type: :goal, title: "No target"})
+      agent_task(doing, "Drifter", %{parent_id: untargeted.id})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      for agent <- ~w(Idle Loose Drifter) do
+        assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="#{agent}"]))
+        assert card_annotation(view, agent) == nil
+      end
+    end
+
+    # The card, meanwhile, names only its current task's goal's target.
+    test "/agents feed rows of one agent across two goals name each goal's target",
+         %{conn: conn, user: user, doing: doing} do
+      {_launch, api_goal} = targeted_goal(doing, user, "Launch", "Ship the API")
+      {_polish, ui_goal} = targeted_goal(doing, user, "Polish", "Refine the UI")
+
+      agent_task(doing, "Ada", %{
+        parent_id: api_goal.id,
+        claimed_at: DateTime.add(DateTime.utc_now(), -600, :second)
+      })
+
+      agent_task(doing, "Ada", %{
+        parent_id: ui_goal.id,
+        claimed_at: DateTime.add(DateTime.utc_now(), -60, :second)
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      tethers = feed_tethers(view)
+      assert Enum.any?(tethers, &(&1 =~ "Launch" and &1 =~ "Ship the API"))
+      assert Enum.any?(tethers, &(&1 =~ "Polish" and &1 =~ "Refine the UI"))
+
+      # The card names one goal only: the goal of the agent's current task.
+      [%{current_task: %{parent_id: current_goal_id}}] =
+        Agents.list_agents(scope: Scope.for_user(user))
+
+      {expected_target, other_target} =
+        if current_goal_id == api_goal.id, do: {"Launch", "Polish"}, else: {"Polish", "Launch"}
+
+      annotation = card_annotation(view, "Ada")
+      assert annotation =~ expected_target
+      refute annotation =~ other_target
+    end
+
+    test "an archived target is not named after the next refresh",
+         %{conn: conn, user: user, doing: doing} do
+      {target, goal} = targeted_goal(doing, user, "Launch", "Ship the API")
+      agent_task(doing, "Ada", %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      assert card_annotation(view, "Ada") =~ "Launch"
+
+      from(t in Kanban.Targets.DeliveryTarget, where: t.id == ^target.id)
+      |> Repo.update_all(set: [archived_at: DateTime.utc_now()])
+
+      send(view.pid, :refresh_agents_data)
+
+      assert card_annotation(view, "Ada") == nil
+      assert feed_tethers(view) == []
+    end
+
+    test "A goal given a target in another tab shows its name after the next refresh",
+         %{conn: conn, user: user, doing: doing} do
+      goal = task_fixture(doing, %{type: :goal, title: "Ship the API"})
+      agent_task(doing, "Ada", %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      assert card_annotation(view, "Ada") == nil
+
+      target = delivery_target_fixture(user, %{name: "Launch"})
+      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
+      send(view.pid, :refresh_agents_data)
+
+      assert card_annotation(view, "Ada") =~ "Launch"
+      assert [_ | _] = tethers = feed_tethers(view)
+      assert Enum.all?(tethers, &(&1 =~ "Launch"))
+    end
+
+    test "a goal on a board the viewer cannot see is never named",
+         %{conn: conn, doing: doing} do
+      other = user_fixture()
+      other_doing = other |> board_fixture() |> column_fixture(%{name: "Doing"})
+      {_target, foreign_goal} = targeted_goal(other_doing, other, "Secret", "Hidden goal")
+
+      # A task the viewer sees whose goal sits on the other user's board.
+      task = agent_task(doing, "Ada", %{})
+
+      from(t in Tasks.Task, where: t.id == ^task.id)
+      |> Repo.update_all(set: [parent_id: foreign_goal.id])
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="Ada"]))
+      assert card_annotation(view, "Ada") == nil
+      refute html =~ "Secret"
+      refute render(view) =~ "Hidden goal"
+    end
+
+    test "escapes HTML in the target name and goal title",
+         %{conn: conn, user: user, doing: doing} do
+      {_target, goal} = targeted_goal(doing, user, "<b>Launch</b>", "<i>Goal</i>")
+      agent_task(doing, "Ada", %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      html = render(view)
+
+      assert html =~ "&lt;b&gt;Launch&lt;/b&gt;"
+      refute html =~ "<b>Launch</b>"
+    end
+  end
+
   describe "delivery-first layout" do
     setup [:register_and_log_in_user]
 

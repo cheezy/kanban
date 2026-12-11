@@ -206,6 +206,39 @@ defmodule Kanban.Targets do
     end
   end
 
+  @typedoc "A goal and the delivery target it belongs to, as `goal_targets/2` names them."
+  @type goal_target :: %{
+          goal: %{id: integer(), title: String.t()},
+          target: %{id: integer(), name: String.t()}
+        }
+
+  @doc """
+  The goals among `goal_ids` that belong to an unarchived delivery target, as a
+  map of goal id to `%{goal: %{id, title}, target: %{id, name}}`, in one query.
+
+  Only goals on boards the scoped user can access are named, the same rule
+  `list_targets/1` uses. Ids that are not goals, goals with no target and goals
+  of an archived target are left out. It reads names only: it builds no rollup
+  and derives no status. An empty `goal_ids` list returns `%{}` without a
+  query, and so does a `nil` or user-less scope.
+  """
+  @spec goal_targets(Scope.t() | nil, [integer()]) :: %{integer() => goal_target()}
+  def goal_targets(_scope, []), do: %{}
+
+  def goal_targets(scope, goal_ids) when is_list(goal_ids) do
+    case scope_user(scope) do
+      nil ->
+        %{}
+
+      _user ->
+        scope
+        |> Queries.goal_target_rows(goal_ids)
+        |> Map.new(fn {goal_id, title, target_id, name} ->
+          {goal_id, %{goal: %{id: goal_id, title: title}, target: %{id: target_id, name: name}}}
+        end)
+    end
+  end
+
   @doc """
   Updates a delivery target's editable fields (`name`, `target_date`,
   `description`). Owner-only.

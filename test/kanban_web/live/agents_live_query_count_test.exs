@@ -212,12 +212,87 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     assert expanded > collapsed
   end
 
+  # Counts only the goal-target lookup (Kanban.Targets.goal_targets/2): the one
+  # tasks-rooted query that joins delivery_targets. The rollup's target reads
+  # are rooted at delivery_targets, so they do not match.
+  defp count_goal_target_queries(fun) do
+    ref = :counters.new(1, [])
+    handler_id = "w3181-gt-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if goal_target_query?(metadata), do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+    after
+      :telemetry.detach(handler_id)
+    end
+
+    :counters.get(ref, 1)
+  end
+
+  defp goal_target_query?(%{source: "tasks", query: query}) when is_binary(query),
+    do: query =~ ~s(JOIN "delivery_targets")
+
+  defp goal_target_query?(_metadata), do: false
+
+  # Agents, each holding a task under its own targeted goal, across two boards.
+  defp seed_targeted_agents(user, count) do
+    for board_n <- 1..2 do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+
+      for n <- 1..count do
+        target = delivery_target_fixture(user, %{name: "Target #{board_n}-#{n}"})
+        goal = task_fixture(doing, %{type: :goal})
+        {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
+
+        {:ok, _} =
+          doing
+          |> task_fixture()
+          |> Tasks.update_task(%{
+            created_by_agent: "Agent #{board_n}-#{n}",
+            parent_id: goal.id,
+            status: :in_progress,
+            claimed_at: DateTime.add(DateTime.utc_now(), -60, :second)
+          })
+      end
+    end
+  end
+
+  test "/agents load runs one target lookup query", %{conn: conn, user: user} do
+    seed_targeted_agents(user, 2)
+
+    load = count_goal_target_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
+    assert load == 1
+
+    # Three times the agents, goals and events still take one lookup per load.
+    seed_targeted_agents(user, 4)
+    {:ok, view, html} = live(conn, ~p"/agents")
+    assert html =~ "Target 2-4"
+
+    refresh =
+      count_goal_target_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+
+    assert refresh == 1
+  end
+
   # W3180: the delivery trends band and the time-range menu left the page, and
   # the page still fetches its tasks in one query (W1734), so a load and a live
   # refresh must issue no more queries than they did before the removal. The baselines were measured
-  # at bc777ea2, before the change.
-  @load_baseline 19
-  @refresh_baseline 11
+  # at bc777ea2, before the change. W3181 adds one query to each, the
+  # goal-target lookup that names the card's and the feed's targets, while the
+  # rollup it will replace still runs until this goal's later tasks.
+  @load_baseline 20
+  @refresh_baseline 12
 
   test "/agents query count is no higher than before on load and on a live refresh",
        %{conn: conn, user: user} do

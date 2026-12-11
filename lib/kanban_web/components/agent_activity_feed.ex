@@ -53,12 +53,12 @@ defmodule KanbanWeb.AgentActivityFeed do
       process zone from `KanbanWeb.LocalTime.timezone/0`; an unknown zone
       falls back to UTC display without error. An event with no `at` has no
       place on the timeline and is not rendered.
-    * `tethers` — optional map from an actor identity `{name, owner_key}` to a
-      goal-id-indexed map of the `%{target, goal, status}` annotations that actor
-      is advancing (each a `Kanban.Targets.DeliveryRollup.agent_annotation/0`).
-      A row resolves its tether by its actor AND its own task's parent goal id,
-      so a multi-goal agent's rows each show the goal that row's task belongs to.
-      When a row resolves a tether, it shows a small target · goal line tying the
+    * `goal_targets` — optional map from a goal id to the
+      `%{goal: %{id, title}, target: %{id, name}}` naming that goal's delivery
+      target (`Kanban.Targets.goal_targets/2`). A row resolves its tether by its
+      own task's parent goal id, so a multi-goal agent's rows each show the goal
+      that row's task belongs to. When a row resolves a tether, it shows a small
+      target · goal line in a neutral colour, with no target status, tying the
       activity to the delivery it serves. Defaults to `%{}`, so callers that
       don't tether render the feed unchanged.
   """
@@ -66,7 +66,7 @@ defmodule KanbanWeb.AgentActivityFeed do
   attr :filter, :atom, required: true, values: @filters
   attr :on_filter_change, :string, required: true
   attr :timezone, :string, default: nil
-  attr :tethers, :map, default: %{}
+  attr :goal_targets, :map, default: %{}
 
   def feed(assigns) do
     timezone = resolve_timezone(assigns.timezone)
@@ -123,7 +123,7 @@ defmodule KanbanWeb.AgentActivityFeed do
           events={events}
           today={@today}
           timezone={@timezone}
-          tethers={@tethers}
+          goal_targets={@goal_targets}
         />
       </ul>
     </section>
@@ -137,7 +137,7 @@ defmodule KanbanWeb.AgentActivityFeed do
   attr :events, :list, required: true
   attr :today, :any, required: true
   attr :timezone, :string, required: true
-  attr :tethers, :map, required: true
+  attr :goal_targets, :map, required: true
 
   defp feed_group(assigns) do
     ~H"""
@@ -155,7 +155,7 @@ defmodule KanbanWeb.AgentActivityFeed do
     >
       {format_date_header(@date, @today)}
     </li>
-    <.row :for={event <- @events} event={event} timezone={@timezone} tethers={@tethers} />
+    <.row :for={event <- @events} event={event} timezone={@timezone} goal_targets={@goal_targets} />
     """
   end
 
@@ -217,10 +217,10 @@ defmodule KanbanWeb.AgentActivityFeed do
 
   attr :event, :map, required: true
   attr :timezone, :string, required: true
-  attr :tethers, :map, required: true
+  attr :goal_targets, :map, required: true
 
   defp row(assigns) do
-    assigns = assign(assigns, :tether, resolve_tether(assigns.event, assigns.tethers))
+    assigns = assign(assigns, :tether, resolve_tether(assigns.event, assigns.goal_targets))
 
     ~H"""
     <li
@@ -288,7 +288,6 @@ defmodule KanbanWeb.AgentActivityFeed do
         <div
           :if={@tether}
           data-agent-feed-tether
-          data-agent-feed-tether-status={@tether.status}
           role="group"
           aria-label={gettext("Advancing delivery target and goal")}
           style={[
@@ -297,7 +296,7 @@ defmodule KanbanWeb.AgentActivityFeed do
             "white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
           ]}
         >
-          <span style={"font-weight: 600; color: #{tether_accent(@tether.status)};"}>
+          <span style="font-weight: 600; color: var(--ink-2);">
             {@tether.target.name}
           </span>
           <span aria-hidden="true" style="color: var(--ink-4);">·</span>
@@ -383,38 +382,16 @@ defmodule KanbanWeb.AgentActivityFeed do
     """
   end
 
-  # The delivery tether for an event: the target+goal annotation for the goal
-  # THIS event's task belongs to. Looked up from the caller-supplied `tethers`
-  # map by the actor's `{name, owner_key}` identity, then by the event's own
-  # parent goal id — so a row shows its own goal, never a sibling goal the same
-  # agent happens to also advance. nil when the actor has no name, advances no
-  # target, or the event's task has no parent goal in the actor's advancing set;
-  # those rows render without a tether line rather than borrowing another label.
-  defp resolve_tether(%{parent_id: parent_id} = event, tethers) do
-    with identity when not is_nil(identity) <- actor_identity(event),
-         goals when is_map(goals) <- Map.get(tethers, identity) do
-      Map.get(goals, parent_id)
-    else
-      _ -> nil
-    end
-  end
+  # The delivery tether for an event: the target+goal of the goal THIS event's
+  # task belongs to, looked up from the caller-supplied `goal_targets` map by
+  # the event's own parent goal id (W3181) — so a row shows its own goal, never
+  # a sibling goal the same agent also advances. nil when the task has no goal
+  # or its goal names no target the viewer can see; those rows render without a
+  # tether line rather than borrowing another label.
+  defp resolve_tether(%{parent_id: goal_id}, goal_targets) when not is_nil(goal_id),
+    do: Map.get(goal_targets, goal_id)
 
-  defp resolve_tether(_event, _tethers), do: nil
-
-  # The `{name, owner_key}` identity of an event's actor. Mirrors the owner-key
-  # rule that `Kanban.Agents.owner_key_for_owner/1` defines (owning user id as a
-  # string, else the "none" sentinel) so tethers key identically to the roster.
-  defp actor_identity(%{actor: name, owner: %{id: id}}) when is_binary(name),
-    do: {name, Integer.to_string(id)}
-
-  defp actor_identity(%{actor: name}) when is_binary(name), do: {name, "none"}
-  defp actor_identity(_event), do: nil
-
-  # Tints the tether's target name by the target's status: at-risk amber and
-  # missed red draw the eye in the dense feed; on-track/complete stay neutral.
-  defp tether_accent(:at_risk), do: "var(--st-doing)"
-  defp tether_accent(:missed), do: "var(--st-blocked)"
-  defp tether_accent(_status), do: "var(--ink-2)"
+  defp resolve_tether(_event, _goal_targets), do: nil
 
   # Derives the display label for the human owner behind an event's actor.
   # Prefers the owner's name, falls back to their email, and returns nil when
