@@ -313,6 +313,7 @@
     "now_attempt_not_reported": "Não informado",
     "now_attempt_title": "Última tentativa do after_goal",
     "now_attempt_unavailable": "Não foi possível carregar a tentativa. Tente mais tarde.",
+    "now_backlog_unavailable": "Pendências não pode receber esta tarefa: está cheia ou o quadro não tem essa coluna.",
     "now_claim_expired": "A reserva expirou sem atualização. Voltou para Pronto para outro agente.",
     "now_empty": "Nada está esperando por você. Seus agentes têm o que precisam.",
     "now_filter_all": "Tudo",

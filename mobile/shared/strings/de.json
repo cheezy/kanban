@@ -313,6 +313,7 @@
     "now_attempt_not_reported": "Nicht gemeldet",
     "now_attempt_title": "Letzter after_goal-Versuch",
     "now_attempt_unavailable": "Der Versuch konnte nicht geladen werden. Versuchen Sie es später noch einmal.",
+    "now_backlog_unavailable": "Der Backlog kann diese Aufgabe nicht aufnehmen: Er ist voll, oder das Board hat keinen.",
     "now_claim_expired": "Die Übernahme ist ohne Aktualisierung abgelaufen. Die Aufgabe ist wieder in Bereit für einen anderen Agenten.",
     "now_empty": "Nichts wartet auf Sie. Ihre Agenten haben, was sie brauchen.",
     "now_filter_all": "Alle",

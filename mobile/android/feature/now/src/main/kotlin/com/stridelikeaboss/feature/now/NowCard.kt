@@ -57,8 +57,13 @@ internal data class NowCard(
     /** Whether the card draws its row of buttons: only when the server allows one of them. */
     val showsButtons: Boolean get() = buttons.isNotEmpty()
 
-    /** Whether [action]'s button can be tapped: only online, and only once the app has somewhere to take it. */
-    fun canTap(action: NowAction, isOffline: Boolean): Boolean = !isOffline && destination(action) != null
+    /**
+     * Whether [action]'s button can be tapped: only online, not while the
+     * card's move is on its way, and only when Now does it or has somewhere
+     * to take it.
+     */
+    fun canTap(action: NowAction, isOffline: Boolean, moving: Boolean = false): Boolean =
+        !isOffline && !moving && (action.staysOnNow || destination(action) != null)
 
     /** Whether the card says it needs a connection: offline, when it has something to open. */
     fun needsConnection(isOffline: Boolean): Boolean = isOffline && (showsButtons || opensBacklog)
@@ -66,7 +71,7 @@ internal data class NowCard(
     /** Where [action] goes, or null when it stays on Now, as a reply, a move or the attempt does. */
     fun destination(action: NowAction): NowDestination? = when (action) {
         NowAction.OPEN_REVIEW -> taskId?.let(NowDestination::Review)
-        NowAction.OPEN_ON_WEB -> webUrl?.let(NowDestination::Web)
+        NowAction.OPEN_ON_WEB -> webUrl?.let { url -> NowDestination.Web(WebLink.of(url)) }
         NowAction.REPLY, NowAction.MOVE_TO_BACKLOG, NowAction.VIEW_ATTEMPT -> null
     }
 
@@ -242,4 +247,7 @@ internal enum class NowAction {
 
     /** Only opening a review is a card's main step. */
     val isPrimary: Boolean get() = this == OPEN_REVIEW
+
+    /** A reply, a move and the attempt happen on Now, in a sheet or in place. */
+    val staysOnNow: Boolean get() = this == REPLY || this == MOVE_TO_BACKLOG || this == VIEW_ATTEMPT
 }

@@ -240,15 +240,15 @@ class NowCardsTest {
     }
 
     @Test
-    fun `Open on the web goes to the server's page`() {
+    fun `Open on the web goes to the server's page with web=1`() {
         assertEquals(
-            NowDestination.Web("https://www.stridelikeaboss.com/boards/7/tasks/2701"),
+            NowDestination.Web("https://www.stridelikeaboss.com/boards/7/tasks/2701?web=1"),
             NowCard.of(NowDecisions.review, NOW).destination(NowAction.OPEN_ON_WEB)
         )
     }
 
     @Test
-    fun `reply, move and the attempt stay on Now until their task builds them`() {
+    fun `reply, move and the attempt stay on Now`() {
         val released = NowCard.of(NowDecisions.released, NOW)
 
         assertNull(released.destination(NowAction.REPLY))

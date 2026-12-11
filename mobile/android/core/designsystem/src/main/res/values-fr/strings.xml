@@ -214,6 +214,7 @@
         <item quantity="one">%1$d tâche dans le Backlog au choix.</item>
         <item quantity="other">%1$d tâches dans le Backlog au choix.</item>
     </plurals>
+    <string name="now_backlog_unavailable">Le Backlog ne peut pas recevoir cette tâche : il est plein, ou le tableau n’en a pas.</string>
     <string name="now_claim_expired">Sa prise en charge a expiré sans mise à jour. Elle est de retour dans Prêt pour un autre agent.</string>
     <plurals name="now_claim_expired_agent">
         <item quantity="one">%1$s l’a gardée %2$d minute sans mise à jour. Elle est de retour dans Prêt pour un autre agent.</item>

@@ -196,6 +196,7 @@
     <plurals name="now_backlog_tasks">
         <item quantity="other">バックログに選べるタスクが %1$d 件あります。</item>
     </plurals>
+    <string name="now_backlog_unavailable">バックログにこのタスクを入れられません。満杯か、ボードにバックログがありません。</string>
     <string name="now_claim_expired">更新がないまま担当の期限が切れました。別のエージェント向けに準備完了へ戻っています。</string>
     <plurals name="now_claim_expired_agent">
         <item quantity="other">%1$s が %2$d 分間更新なしで担当していました。別のエージェント向けに準備完了へ戻っています。</item>

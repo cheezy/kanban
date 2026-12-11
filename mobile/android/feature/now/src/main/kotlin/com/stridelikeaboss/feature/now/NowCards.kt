@@ -50,6 +50,7 @@ import com.stridelikeaboss.core.designsystem.component.wrapping
 internal fun NowCardView(
     card: NowCard,
     isOffline: Boolean,
+    moving: Boolean,
     onAction: (NowCard, NowAction) -> Unit,
     onOpenBoard: (NowCard) -> Unit
 ) {
@@ -60,7 +61,7 @@ internal fun NowCardView(
     }
     val actions: (@Composable RowScope.() -> Unit)? =
         if (card.showsButtons) {
-            { NowCardButtons(card, isOffline) { action -> onAction(card, action) } }
+            { NowCardButtons(card, isOffline, moving) { action -> onAction(card, action) } }
         } else {
             null
         }
@@ -81,12 +82,12 @@ private fun detailSlot(detail: NowCardDetail): (@Composable () -> Unit)? = when 
 
 /** A card's buttons, sharing the row, and under them why they wait when [NowCard.needsConnection] says so. */
 @Composable
-private fun RowScope.NowCardButtons(card: NowCard, isOffline: Boolean, onAction: (NowAction) -> Unit) {
+private fun RowScope.NowCardButtons(card: NowCard, isOffline: Boolean, moving: Boolean, onAction: (NowAction) -> Unit) {
     card.buttons.forEach { action ->
         NowButton(
             action = action,
             small = card.smallButtons,
-            enabled = card.canTap(action, isOffline),
+            enabled = card.canTap(action, isOffline, moving),
             needsConnection = card.needsConnection(isOffline),
             onClick = { onAction(action) },
             modifier = Modifier.weight(1f)

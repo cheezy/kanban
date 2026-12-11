@@ -84,10 +84,17 @@ class NowCardStateTest {
     }
 
     @Test
-    fun `a Reply button cannot be tapped while the app has nowhere to take it`() {
+    fun `a Reply button can be tapped online, since Now sends the reply itself`() {
         val released = NowCard.of(NowDecisions.released, NOW)
 
-        assertFalse(released.canTap(NowAction.REPLY, isOffline = false))
+        assertTrue(released.canTap(NowAction.REPLY, isOffline = false))
+    }
+
+    @Test
+    fun `no button can be tapped while the card's move is on its way`() {
+        val released = NowCard.of(NowDecisions.released, NOW)
+
+        assertFalse(released.canTap(NowAction.REPLY, isOffline = false, moving = true))
     }
 
     @Test

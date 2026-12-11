@@ -1,0 +1,122 @@
+package com.stridelikeaboss.core.designsystem.component
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.stridelikeaboss.core.designsystem.StrideTextStyles
+import com.stridelikeaboss.core.designsystem.StrideTheme
+
+/**
+ * The design's Android `.sheet`: a 32 by 4 dp `--line-strong` grabber 18 dp
+ * above and below, [title] alone on its row, then [content], 16 dp from each
+ * side and 14 dp apart, over the board's `--scrim`. Below it is only the
+ * system's navigation bar inset, which the board's 24 px `.safe-bottom` stands
+ * for. While [canDismiss] is false, a drag or a tap on the scrim leaves it open.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+public fun StrideSheet(
+    title: String,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    canDismiss: Boolean = true,
+    containerColor: Color = BottomSheetDefaults.ContainerColor,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val dismissible by rememberUpdatedState(canDismiss)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        confirmValueChange = { target -> target != SheetValue.Hidden || dismissible }
+    )
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        sheetState = sheetState,
+        containerColor = containerColor,
+        scrimColor = MaterialTheme.colorScheme.scrim,
+        dragHandle = {
+            // Material's handle is the grabber with 22 dp above and below, which
+            // TalkBack can press; 48 dp wide too, it is a 48 dp target each way.
+            Box(Modifier.widthIn(min = MIN_TARGET), contentAlignment = Alignment.Center) {
+                BottomSheetDefaults.DragHandle(
+                    modifier = Modifier.offset(y = GRABBER_ABOVE - HANDLE_PADDING),
+                    color = StrideTheme.colors.lineStrong
+                )
+            }
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .underHandle((HANDLE_PADDING - GRABBER_ABOVE) + (HANDLE_PADDING - GRABBER_BELOW))
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() }
+            )
+            content()
+        }
+    }
+}
+
+/** The design's Android `.btn-text`: the accent's label, 48 dp tall and 20 dp at each side, and `ink-3` when off. */
+@Composable
+public fun SheetTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = MIN_TARGET),
+        colors = ButtonDefaults.textButtonColors(disabledContentColor = StrideTheme.colors.ink3),
+        contentPadding = PaddingValues(horizontal = 20.dp)
+    ) {
+        Text(text = text, style = StrideTextStyles.buttonText)
+    }
+}
+
+/** Lays the content out [overlap] higher, under the handle above it, and that much shorter. */
+private fun Modifier.underHandle(overlap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val up = overlap.roundToPx()
+    layout(placeable.width, placeable.height - up) { placeable.place(0, -up) }
+}
+
+private val MIN_TARGET = 48.dp
+
+/** Material's drag handle: 22 dp above and below its grabber. */
+private val HANDLE_PADDING = 22.dp
+
+/** The board's `.sheet` padding (8 dp) and `.grabber` top margin (10 dp). */
+private val GRABBER_ABOVE = 18.dp
+
+/** The board's `.grabber` bottom margin (4 dp) and the sheet's gap (14 dp). */
+private val GRABBER_BELOW = 18.dp

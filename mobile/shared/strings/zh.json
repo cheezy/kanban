@@ -271,6 +271,7 @@
     "now_attempt_not_reported": "未报告",
     "now_attempt_title": "最近一次 after_goal 运行",
     "now_attempt_unavailable": "无法加载运行结果，请稍后再试。",
+    "now_backlog_unavailable": "待办无法接收此任务：它已满，或此看板没有待办列。",
     "now_claim_expired": "认领已过期且没有任何更新。它已回到就绪列，等待其他智能体。",
     "now_empty": "没有等待你处理的事项。你的智能体已拥有所需的一切。",
     "now_filter_all": "全部",

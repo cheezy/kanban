@@ -214,6 +214,7 @@
         <item quantity="one">%1$d Aufgabe im Backlog zur Auswahl.</item>
         <item quantity="other">%1$d Aufgaben im Backlog zur Auswahl.</item>
     </plurals>
+    <string name="now_backlog_unavailable">Der Backlog kann diese Aufgabe nicht aufnehmen: Er ist voll, oder das Board hat keinen.</string>
     <string name="now_claim_expired">Die Übernahme ist ohne Aktualisierung abgelaufen. Die Aufgabe ist wieder in Bereit für einen anderen Agenten.</string>
     <plurals name="now_claim_expired_agent">
         <item quantity="one">%1$s hatte sie %2$d Minute ohne Aktualisierung. Die Aufgabe ist wieder in Bereit für einen anderen Agenten.</item>

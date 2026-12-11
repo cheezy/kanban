@@ -72,6 +72,7 @@ defmodule Kanban.Mobile.StringsTest do
     now_hook_failed now_hook_failed_exit now_released_reason now_ready_empty_board now_ready_empty_body
     now_header_summary
     now_moved_to_backlog now_reply_sent now_task_moved now_not_allowed now_action_failed
+    now_backlog_unavailable
     now_reply_field now_reply_send now_reply_too_long now_attempt_title
     now_attempt_exit_code now_attempt_duration now_attempt_not_reported now_attempt_loading
     now_attempt_unavailable now_attempt_no_output
@@ -246,7 +247,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 370
+      assert length(pot_keys(:string)) == 371
       assert length(pot_keys(:plural)) == 42
 
       lacking_a_string =

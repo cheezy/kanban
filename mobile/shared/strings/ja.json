@@ -271,6 +271,7 @@
     "now_attempt_not_reported": "報告なし",
     "now_attempt_title": "前回の after_goal の実行",
     "now_attempt_unavailable": "実行結果を読み込めませんでした。後でもう一度お試しください。",
+    "now_backlog_unavailable": "バックログにこのタスクを入れられません。満杯か、ボードにバックログがありません。",
     "now_claim_expired": "更新がないまま担当の期限が切れました。別のエージェント向けに準備完了へ戻っています。",
     "now_empty": "あなたを待っているものはありません。エージェントに必要なものは揃っています。",
     "now_filter_all": "すべて",

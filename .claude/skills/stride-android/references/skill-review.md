@@ -424,11 +424,70 @@ W2835 (the live channel), fixed in the task:
 - A decision a composable reads (a button's state, a chip's selection, whether
   a card shows buttons) is a property of the model with its own test, never a
   comparison in the composable (W2836).
-- Draw a notice the design system already has (`OfflineNotice`) rather than
-  a second copy in a feature (W2836).
+- Draw a notice the design system already has rather than a second copy in a
+  feature (W2836, again in W2837: `StrideNotice` now draws both the offline
+  notice and Now's action notice, its tone a `StatusTone` the model gives).
 - A board's row with `justify-content: space-between` and `gap` keeps the gap
   when the parts nearly fill it: an arrangement with `spacing` equal to the
   gap, tested across widths (W2836).
 - A board value a child inherits (`.app`'s line height and letter spacing)
   goes into the component style too, and a generated Kotlin line over ktlint's
   120 characters is written wrapped as ktlintFormat leaves it (W2836).
+
+W2837 (Now's card actions and their sheets), fixed in the task:
+
+- A field the board draws as `.input` takes its colour (`surface`, focused and
+  unfocused) and its 14 by 16 dp padding through
+  `OutlinedTextFieldDefaults.DecorationBox`; Material's defaults are neither.
+- A main button in a sheet is the board's `.btn.btn-primary`, its 20 dp side
+  padding and its dashed disabled border included; reuse the drawing a
+  feature already has (`PillButton`) rather than Material's `Button`.
+- A disabled text button is `ink-3` through `disabledContentColor`, never
+  Material's 38% `onSurface`.
+- A box's padding adds its 1 dp border (border-box): the attempt box's rows
+  sit 15 dp in, measured in a test (again after W2832).
+- Every state a sheet or notice can show (sending, too long, failed, loading,
+  not reported, the problem notice) has a board, or an "as built" note added
+  with the user's word, and its eight screenshot forms.
+- A screen asks for navigation through the view model's effect channel, never
+  a `?.let … ?:` route in the composable, and an enabled action never reaches
+  a `-> Unit` branch.
+- A formatter a composable calls is kept in a `remember` keyed on what it
+  reads, or the model gives the formatted text.
+- An editable field is labelled by a label drawn inside its `decorationBox`,
+  which merges into the field's node; never a `contentDescription` on it
+  (ATF's EditableContentDescCheck), and its tests assert the label on the
+  field node, not the mechanism. Wrap a decoration box under a label in a
+  `Box(propagateMinConstraints = true)`: a `Column` lets it shrink to its
+  text.
+- "Open on the web opens in a Custom Tab" names a browser that serves Custom
+  Tabs (the `CustomTabsService` query, with its `<queries>` entry), falling
+  back to the plain browser only when none does; test a default browser
+  without them.
+- A class that sorts a call's failures has a MockWebServer test for every
+  status the contract names for each call (401 refused, 403, 404, 409, 422,
+  426), not only the ones the screen words differently.
+- An implementation class another module only builds gets an internal
+  constructor and a public factory returning its interface, and a result type
+  another module only reads a `@PublishedApi internal` constructor.
+- Each edge case the acceptance criteria name (a reply over 10,000 code
+  points) has a screen test, not only a view-model test.
+- What a board note promises (the next action clears the notice) holds for
+  every action, opening a review, a web page or a board included.
+- A new outcome the screen words differently (a full or missing Backlog) is
+  added to the "as built" note that lists the screen's sentences, with the
+  user's word, in the same task; the note otherwise still says "any other
+  failure" reads the old sentence.
+- A server rule copied into Kotlin (`VisibleText`, `DeviceName` from
+  `@not_visible`) gets an ExUnit guard that reads both sources and compares
+  the code points, and a row per listed code point and range end, written as
+  `\u` escapes, never literal invisible characters.
+- Every arm of a `when` over an outcome has a test, the arm that maps an
+  outcome a call should never get (a reply answered Backlog unavailable)
+  included.
+- A test class's doc claims only what its tests assert.
+- A card an action or a filter takes off the screen comes off the header's
+  counts that count it too, never below zero, on every path that hides it
+  (the action's own update and a pushed list), each with a test (W2837).
+- A KDoc sentence reads as English once its `[name]` links render as plain
+  words (W2837).

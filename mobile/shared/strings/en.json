@@ -313,6 +313,7 @@
     "now_attempt_not_reported": "Not reported",
     "now_attempt_title": "Last after_goal attempt",
     "now_attempt_unavailable": "Could not load the attempt. Try again later.",
+    "now_backlog_unavailable": "Backlog cannot take this task: it is full, or the board has none.",
     "now_claim_expired": "Its claim ran out with no update. It is back in Ready for another agent.",
     "now_empty": "Nothing is waiting on you. Your agents have what they need.",
     "now_filter_all": "All",

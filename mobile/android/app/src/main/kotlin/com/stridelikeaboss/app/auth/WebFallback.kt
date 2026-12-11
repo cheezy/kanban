@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.os.Build
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.browser.customtabs.CustomTabsService
 
 /**
  * Opens a Stride page in a browser. The intent names the browser's package:
@@ -18,14 +20,43 @@ internal object WebFallback {
 
     /** The intent that opens [url] in a browser, or null when the device has none. */
     fun intent(context: Context, url: String): Intent? {
-        val packageManager = context.packageManager
-        val probe = browsable(Uri.parse(PROBE_URL))
-        val candidates = packageManager.browsersFor(probe)
-        val default = packageManager.defaultFor(probe)
-        val browser = pickBrowser(candidates, default, context.packageName) ?: return null
+        val browser = browser(context) ?: return null
         return browsable(Uri.parse(url))
             .setPackage(browser)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /**
+     * The intent that opens [url] in a Custom Tab over the app, in the default
+     * browser when it offers them and otherwise in one that does; with none
+     * that does, it is [intent]'s plain page.
+     */
+    fun customTab(context: Context, url: String): Intent? {
+        val packageManager = context.packageManager
+        val probe = browsable(Uri.parse(PROBE_URL))
+        val tabs = packageManager.browsersFor(probe).filter { browser -> packageManager.servesCustomTabs(browser) }
+        val browser = pickBrowser(tabs, packageManager.defaultFor(probe), context.packageName)
+            ?: return intent(context, url)
+        return CustomTabsIntent.Builder().build().intent
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .setPackage(browser)
+            .setData(Uri.parse(url))
+    }
+
+    private fun browser(context: Context): String? {
+        val packageManager = context.packageManager
+        val probe = browsable(Uri.parse(PROBE_URL))
+        return pickBrowser(packageManager.browsersFor(probe), packageManager.defaultFor(probe), context.packageName)
+    }
+
+    private fun PackageManager.servesCustomTabs(browser: String): Boolean {
+        val service = Intent(CustomTabsService.ACTION_CUSTOM_TABS_CONNECTION).setPackage(browser)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            queryIntentServices(service, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            queryIntentServices(service, 0)
+        }.isNotEmpty()
     }
 
     /** The default browser when it is one of the candidates, else the first; never this app. */

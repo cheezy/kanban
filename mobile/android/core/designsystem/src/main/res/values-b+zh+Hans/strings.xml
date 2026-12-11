@@ -196,6 +196,7 @@
     <plurals name="now_backlog_tasks">
         <item quantity="other">待办中有 %1$d 个任务可供选择。</item>
     </plurals>
+    <string name="now_backlog_unavailable">待办无法接收此任务：它已满，或此看板没有待办列。</string>
     <string name="now_claim_expired">认领已过期且没有任何更新。它已回到就绪列，等待其他智能体。</string>
     <plurals name="now_claim_expired_agent">
         <item quantity="other">%1$s 认领了 %2$d 分钟且没有任何更新。它已回到就绪列，等待其他智能体。</item>

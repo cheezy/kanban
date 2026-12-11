@@ -29,6 +29,7 @@ class NowViewModelTest {
             made += 1
             source
         },
+        Lazy { FakeTaskActions() },
         FIXED_CLOCK
     )
 

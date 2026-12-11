@@ -78,6 +78,8 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":widget"))
     implementation(libs.androidx.activity.compose)
+    // Now's Open on the web opens its page in a Custom Tab.
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)

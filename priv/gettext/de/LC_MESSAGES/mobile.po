@@ -2566,3 +2566,9 @@ msgstr "Zurück"
 msgctxt "shell_back_to_now"
 msgid "Back to Now"
 msgstr "Zurück zu Jetzt"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "now_backlog_unavailable"
+msgid "Backlog cannot take this task: it is full, or the board has none."
+msgstr "Der Backlog kann diese Aufgabe nicht aufnehmen: Er ist voll, oder das Board hat keinen."

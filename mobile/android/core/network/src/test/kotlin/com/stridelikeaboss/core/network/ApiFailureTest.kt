@@ -1,5 +1,6 @@
 package com.stridelikeaboss.core.network
 
+import com.stridelikeaboss.core.network.generated.infrastructure.ClientError
 import com.stridelikeaboss.core.network.generated.infrastructure.ClientException
 import com.stridelikeaboss.core.network.generated.infrastructure.ServerException
 import java.io.IOException
@@ -7,6 +8,7 @@ import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -56,6 +58,33 @@ class ApiFailureTest {
     @Test
     fun `a date with no offset is refused`() {
         assertEquals(ApiFailure.REFUSED, sorted(DateTimeParseException("no offset", "2026-12-09T10:00:00", 19)))
+    }
+
+    @Test
+    fun `a 4xx answer is handed over with its status and text body`() {
+        val response = ClientError<Unit>(body = """{"error":"not_movable"}""", statusCode = 422)
+
+        val refusal = apiCall<ApiRefusal?>({ throw ClientException("Client error", 422, response) }, { it }) { null }
+
+        assertEquals(422, refusal?.status)
+        assertEquals("""{"error":"not_movable"}""", refusal?.body)
+    }
+
+    @Test
+    fun `a 4xx answer whose body is not text is handed over without one`() {
+        val response = ClientError<Unit>(body = 42, statusCode = 409)
+
+        val refusal = apiCall<ApiRefusal?>({ throw ClientException("Client error", 409, response) }, { it }) { null }
+
+        assertEquals(409, refusal?.status)
+        assertNull(refusal?.body)
+    }
+
+    @Test
+    fun `a failure that is no 4xx answer is still sorted`() {
+        val failure = apiCall<ApiFailure?>({ throw ServerException("Server error", 503) }, { null }) { it }
+
+        assertEquals(ApiFailure.REFUSED, failure)
     }
 
     @Test

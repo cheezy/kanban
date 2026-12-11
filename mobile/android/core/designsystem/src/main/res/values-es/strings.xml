@@ -214,6 +214,7 @@
         <item quantity="one">%1$d tarea en Pendientes para elegir.</item>
         <item quantity="other">%1$d tareas en Pendientes para elegir.</item>
     </plurals>
+    <string name="now_backlog_unavailable">Pendientes no puede recibir esta tarea: está llena o el tablero no tiene esa columna.</string>
     <string name="now_claim_expired">Su reserva caducó sin novedades. Vuelve a estar en Listo para otro agente.</string>
     <plurals name="now_claim_expired_agent">
         <item quantity="one">%1$s la tuvo %2$d minuto sin novedades. Vuelve a estar en Listo para otro agente.</item>

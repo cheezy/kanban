@@ -19,8 +19,23 @@ internal data class NowUiState(
     val fetchedAt: Instant? = null,
     val online: Boolean = true,
     val lastLoadFailed: Boolean = false,
-    val hasAnswer: Boolean = false
+    val hasAnswer: Boolean = false,
+    /** The cards whose move to Backlog is on its way, whose buttons wait for its answer. */
+    val moving: Set<String> = emptySet(),
+    val notice: NowNotice? = null,
+    val sheet: NowSheet? = null
 ) {
+    fun isMoving(card: NowCard): Boolean = card.id in moving
+
+    /** Whether [card]'s [action] can be tapped: as the card says, and not while its move is on its way. */
+    fun canTap(card: NowCard, action: NowAction): Boolean = card.canTap(action, isOffline, isMoving(card))
+
+    /** Whether the open Reply sheet can send its draft now. */
+    val canSendReply: Boolean get() = (sheet as? NowSheet.Reply)?.canSend(isOffline) == true
+
+    /** The line under the open Reply sheet's field, or null when it has none. */
+    val replyNote: NowText? get() = (sheet as? NowSheet.Reply)?.note(isOffline)
+
     /** The filter the chips show selected: the chosen one, or All once nothing is left in it. */
     val selectedFilter: NowFilter get() = filter.takeIf { chosen -> count(chosen) > 0 } ?: NowFilter.ALL
 

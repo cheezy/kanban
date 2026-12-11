@@ -214,6 +214,7 @@
         <item quantity="one">%1$d task in Backlog to choose from.</item>
         <item quantity="other">%1$d tasks in Backlog to choose from.</item>
     </plurals>
+    <string name="now_backlog_unavailable">Backlog cannot take this task: it is full, or the board has none.</string>
     <string name="now_claim_expired">Its claim ran out with no update. It is back in Ready for another agent.</string>
     <plurals name="now_claim_expired_agent">
         <item quantity="one">%1$s held it for %2$d minute with no update. It is back in Ready for another agent.</item>

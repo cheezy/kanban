@@ -52,6 +52,7 @@ patterns.
 - Merge a row's parts for TalkBack with `Modifier.semantics(mergeDescendants = true)` and give state a `stateDescription`; never read a progress bar twice.
 - Draw a disabled control in a disabled colour from the scheme, never with `Modifier.alpha`.
 - Never focus a text field when its screen or sheet opens; the keyboard comes up uninvited (iOS W2800).
+- Label an editable field with a label drawn inside its `BasicTextField` `decorationBox`, which merges into the field's node, so TalkBack reads it once as the field's label; never a `contentDescription` on an editable field (ATF's EditableContentDescCheck). Put the decoration box in a `Box(Modifier.fillMaxWidth(), propagateMinConstraints = true)` under the label: a `Column` lets it shrink to its text (W2837).
 - Read German at 200% by eye on the phone and the tablet: long compounds break mid-word. Give a short label that can outgrow its slot (a navigation item's) `hyphens = Hyphens.Auto` and `lineBreak = LineBreak.Paragraph`, so it breaks with a hyphen (W2833).
 - Material 3's `IconButton` lays itself out at 40 dp and keeps 48 dp only as its touch area; where the artboard draws a 48 dp icon button, or a test measures its bounds, give it `Modifier.size(48.dp)` (W2833).
 

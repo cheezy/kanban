@@ -404,6 +404,11 @@ defmodule Kanban.Mobile.Strings.Msgids do
         "This task has moved since. Now shows where it stands."
       ),
       dpgettext_noop("mobile", "now_not_allowed", "You can no longer change this task."),
+      dpgettext_noop(
+        "mobile",
+        "now_backlog_unavailable",
+        "Backlog cannot take this task: it is full, or the board has none."
+      ),
       dpgettext_noop("mobile", "now_action_failed", "That did not go through. Try again."),
       dpgettext_noop("mobile", "now_reply_field", "Your reply"),
       dpgettext_noop("mobile", "now_reply_send", "Send"),

@@ -519,6 +519,10 @@ public object StrideTextStyles {
     public val detail: TextStyle = subheadline.copy(fontSize = 13.5.sp)
     public val detailMono: TextStyle = code.copy(fontSize = 12.5.sp, lineHeight = 1.45.em, letterSpacing = (-0.005).em)
     public val cardBody: TextStyle = body.copy(fontSize = 14.5.sp)
+    public val sheetTaskTitle: TextStyle = body.copy(fontSize = 15.5.sp)
+    public val fieldLabel: TextStyle = footnote.copy(fontWeight = FontWeight.Medium)
+    public val buttonText: TextStyle = body.copy(fontWeight = FontWeight.SemiBold)
+    public val valueMono: TextStyle = code.copy(fontSize = 13.sp, lineHeight = 1.45.em, letterSpacing = (-0.005).em)
 
     /** The styles shown in capitals: upper-case their text in the reader's locale. */
     public val capitals: Set<TextStyle> = setOf(label)

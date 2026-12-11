@@ -141,6 +141,8 @@ defmodule Kanban.Mobile.AndroidRoles do
   # The Now screen's (W2836): `.live`, a `.seg` chip, `.btn-small`, a card's
   # 13.5 px `.quote` and `.meta`, the hook's mono quote, which inherits the
   # line height and letter spacing of `.app`, and the Ready card's 14.5 px line.
+  # Its Reply and attempt sheets' (W2837): the task's 15.5 px title, a `.field`
+  # label, the `.btn-text` label and the attempt's 13 px mono values.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -149,7 +151,11 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"buttonSmall", "subheadline", %{"weight" => 500}},
     {"detail", "subheadline", %{"size" => 13.5}},
     {"detailMono", "code", %{"size" => 12.5, "line_height" => 1.45, "letter_spacing" => -0.005}},
-    {"cardBody", "body", %{"size" => 14.5}}
+    {"cardBody", "body", %{"size" => 14.5}},
+    {"sheetTaskTitle", "body", %{"size" => 15.5}},
+    {"fieldLabel", "footnote", %{"weight" => 500}},
+    {"buttonText", "body", %{"weight" => 600}},
+    {"valueMono", "code", %{"size" => 13, "line_height" => 1.45, "letter_spacing" => -0.005}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

@@ -48,6 +48,28 @@ internal fun NowButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    PillButton(
+        text = stringResource(action.label),
+        primary = action.isPrimary,
+        small = small,
+        enabled = enabled,
+        needsConnection = needsConnection,
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+/** The AndroidMain board's `.btn` saying [text], in ink when [primary], with [NowButton]'s sizes and disabled look. */
+@Composable
+internal fun PillButton(
+    text: String,
+    primary: Boolean,
+    small: Boolean,
+    enabled: Boolean,
+    needsConnection: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val waits = stringResource(DesignR.string.now_needs_connection)
     val height = if (small) SMALL_HEIGHT else HEIGHT
     // Half the one-line height: a pill on one line, as the board's 999px, and
@@ -61,7 +83,7 @@ internal fun NowButton(
     val padding = PaddingValues(horizontal = if (small) 16.dp else 20.dp)
     val label: @Composable () -> Unit = {
         Text(
-            text = stringResource(action.label),
+            text = text,
             textAlign = TextAlign.Center,
             style = (if (small) StrideTextStyles.buttonSmall else MaterialTheme.typography.labelLarge).wrapping()
         )
@@ -70,7 +92,7 @@ internal fun NowButton(
     // its pill, and the dashed border drawn over it sits on the pill's edge.
     val touchArea = if (enabled) LocalMinimumInteractiveComponentSize.current else Dp.Unspecified
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides touchArea) {
-        if (action.isPrimary) {
+        if (primary) {
             Button(
                 onClick = onClick,
                 enabled = enabled,

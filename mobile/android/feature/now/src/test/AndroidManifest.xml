@@ -14,6 +14,10 @@
         <activity
             android:name="net.openid.appauth.AuthorizationManagementActivity"
             tools:node="remove" />
+        <!-- Hosts Now's sheets in NowSheetsTest, which recreates it as a rotation does. -->
+        <activity
+            android:name="com.stridelikeaboss.feature.now.NowSheetHostActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

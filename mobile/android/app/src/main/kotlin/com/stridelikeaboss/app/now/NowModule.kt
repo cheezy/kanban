@@ -7,6 +7,8 @@ import com.stridelikeaboss.core.data.Cache
 import com.stridelikeaboss.core.data.Connectivity
 import com.stridelikeaboss.core.data.DecisionRepository
 import com.stridelikeaboss.core.data.DecisionSource
+import com.stridelikeaboss.core.data.TaskActionRepository
+import com.stridelikeaboss.core.data.TaskActions
 import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.live.LiveChannel
 import dagger.BindsOptionalOf
@@ -29,8 +31,17 @@ internal fun interface StubDecisionSource {
 }
 
 /**
- * What Now reads: the decisions through the one API client, cache and live
- * channel, or a debug build's stub when the launch names one.
+ * A debug build's stub of the moves, replies and attempts Now's cards send,
+ * answered from the fixtures. A release build binds none.
+ */
+internal fun interface StubTaskActionSource {
+    /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
+    fun actions(mode: String?): TaskActions?
+}
+
+/**
+ * What Now reads and sends: through the one API client, cache and live
+ * channel, or a debug build's stubs when the launch names one.
  */
 @Module
 @InstallIn(ViewModelComponent::class)
@@ -39,7 +50,19 @@ internal abstract class NowModule {
     @BindsOptionalOf
     abstract fun stubDecisions(): StubDecisionSource
 
+    /** Bound only by a debug build, in its own source set. */
+    @BindsOptionalOf
+    abstract fun stubTaskActions(): StubTaskActionSource
+
     companion object {
+        @Provides
+        fun taskActions(
+            stub: Optional<StubTaskActionSource>,
+            launch: SavedStateHandle,
+            api: Provider<StrideApi>
+        ): TaskActions = stub.getOrNull()?.actions(launch.get<String>(SignInViewModel.STUB_EXTRA))
+            ?: TaskActionRepository.create(api.get())
+
         @Provides
         fun clock(): Clock = Clock.systemUTC()
 

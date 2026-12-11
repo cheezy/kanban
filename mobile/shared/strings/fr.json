@@ -313,6 +313,7 @@
     "now_attempt_not_reported": "Non signalé",
     "now_attempt_title": "Dernière tentative d’after_goal",
     "now_attempt_unavailable": "Impossible de charger la tentative. Réessayez plus tard.",
+    "now_backlog_unavailable": "Le Backlog ne peut pas recevoir cette tâche : il est plein, ou le tableau n’en a pas.",
     "now_claim_expired": "Sa prise en charge a expiré sans mise à jour. Elle est de retour dans Prêt pour un autre agent.",
     "now_empty": "Rien ne vous attend. Vos agents ont ce qu’il leur faut.",
     "now_filter_all": "Tout",

@@ -1,5 +1,6 @@
 package com.stridelikeaboss.core.network
 
+import com.stridelikeaboss.core.network.generated.infrastructure.ClientError
 import com.stridelikeaboss.core.network.generated.infrastructure.ClientException
 import com.stridelikeaboss.core.network.generated.infrastructure.ServerException
 import java.io.IOException
@@ -14,6 +15,21 @@ public enum class ApiFailure {
     /** The server answered with an error, or with a body the app cannot read. */
     REFUSED
 }
+
+/** A 4xx answer: its status, and its body when the body is text. */
+public class ApiRefusal @PublishedApi internal constructor(public val status: Int, public val body: String?)
+
+/**
+ * Runs [call] as [apiCall] does, but hands a 4xx answer to [onRefusal] with
+ * its status and body, for a caller whose answer depends on why it was refused.
+ */
+public inline fun <T> apiCall(call: () -> T, onRefusal: (ApiRefusal) -> T, onFailure: (ApiFailure) -> T): T = apiCall({
+    try {
+        call()
+    } catch (refused: ClientException) {
+        onRefusal(ApiRefusal(refused.statusCode, (refused.response as? ClientError<*>)?.body as? String))
+    }
+}, onFailure)
 
 /**
  * Runs [call] and sorts what a [StrideApi] call fails with: an `IOException`

@@ -197,7 +197,12 @@ defmodule Kanban.Mobile.AndroidRolesTest do
              {"detail", "subheadline", %{"size" => 13.5}},
              {"detailMono", "code",
               %{"size" => 12.5, "line_height" => 1.45, "letter_spacing" => -0.005}},
-             {"cardBody", "body", %{"size" => 14.5}}
+             {"cardBody", "body", %{"size" => 14.5}},
+             {"sheetTaskTitle", "body", %{"size" => 15.5}},
+             {"fieldLabel", "footnote", %{"weight" => 500}},
+             {"buttonText", "body", %{"weight" => 600}},
+             {"valueMono", "code",
+              %{"size" => 13, "line_height" => 1.45, "letter_spacing" => -0.005}}
            ]
   end
 

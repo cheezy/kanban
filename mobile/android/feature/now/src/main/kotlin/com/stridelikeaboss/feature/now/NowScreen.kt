@@ -17,7 +17,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -30,12 +32,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.OfflineBanner
 import com.stridelikeaboss.core.designsystem.component.OfflineNotice
+import com.stridelikeaboss.core.designsystem.component.StrideNotice
 import com.stridelikeaboss.core.designsystem.component.currentLocale
 import com.stridelikeaboss.core.designsystem.component.textScaled
 import com.stridelikeaboss.core.designsystem.component.wrapping
@@ -45,12 +51,30 @@ import java.util.TimeZone
 @Composable
 public fun NowRoute(viewModel: NowViewModel, navigator: NowNavigator, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val opens by rememberUpdatedState(navigator)
+    LaunchedEffect(viewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.effects.collect { effect ->
+                when (effect) {
+                    is NowEffect.Open -> opens.open(effect.destination)
+                }
+            }
+        }
+    }
     NowScreen(
         state = state,
         onFilter = viewModel::select,
-        onAction = { card, action -> card.destination(action)?.let(navigator::open) },
-        onOpenBoard = { card -> navigator.open(card.board) },
+        onAction = viewModel::act,
+        onOpenBoard = viewModel::openBoard,
+        onCloseNotice = viewModel::dismissNotice,
         modifier = modifier
+    )
+    NowSheetHost(
+        state = state,
+        onDraft = viewModel::updateDraft,
+        onSend = viewModel::sendReply,
+        onDismiss = viewModel::dismissSheet
     )
 }
 
@@ -64,6 +88,7 @@ internal fun NowScreen(
     onFilter: (NowFilter) -> Unit,
     onAction: (NowCard, NowAction) -> Unit,
     onOpenBoard: (NowCard) -> Unit,
+    onCloseNotice: () -> Unit,
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
@@ -78,6 +103,11 @@ internal fun NowScreen(
                 item(key = "offline") { OfflineBanner(fetchedAt = fetchedAt, timeZone = timeZone) }
             }
             item(key = "filters") { NowFilterBar(state, onFilter) }
+            state.notice?.let { notice ->
+                item(key = "notice") {
+                    StrideNotice(nowString(notice.text), notice.icon, notice.tone, onClose = onCloseNotice)
+                }
+            }
             item(key = "sorted") {
                 Text(
                     text = stringResource(DesignR.string.now_sorted).uppercase(currentLocale()),
@@ -94,7 +124,7 @@ internal fun NowScreen(
                 NowContent.EMPTY -> item(key = "empty") { EmptyState() }
 
                 NowContent.CARDS -> items(state.visibleCards, key = { card -> card.id }) { card ->
-                    NowCardView(card, state.isOffline, onAction, onOpenBoard)
+                    NowCardView(card, state.isOffline, state.isMoving(card), onAction, onOpenBoard)
                 }
             }
         }

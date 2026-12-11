@@ -9,13 +9,17 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- OAuthCallbackActivity opens a page in a named browser, so it may see
-         which apps open web pages (package visibility, Android 11 and later). -->
+    <!-- The app opens a page in a named browser, so it may see which apps open
+         web pages, and which of them offer Custom Tabs (package visibility,
+         Android 11 and later). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
     </queries>
 

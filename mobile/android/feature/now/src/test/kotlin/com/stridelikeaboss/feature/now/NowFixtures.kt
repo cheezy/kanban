@@ -11,6 +11,9 @@ import com.stridelikeaboss.core.data.DecisionLoad
 import com.stridelikeaboss.core.data.DecisionSection
 import com.stridelikeaboss.core.data.DecisionSource
 import com.stridelikeaboss.core.data.DecisionVerdict
+import com.stridelikeaboss.core.data.HookAttempt
+import com.stridelikeaboss.core.data.TaskActionOutcome
+import com.stridelikeaboss.core.data.TaskActions
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -181,5 +184,45 @@ internal class FakeDecisions : DecisionSource {
         data class Inbox(val inbox: DecisionInbox, val fetchedAt: Instant) : Answer
 
         data class Fail(val error: DecisionError) : Answer
+    }
+}
+
+/** A [TaskActions] that records what it was asked and answers as the test says, or waits for a gate. */
+internal class FakeTaskActions : TaskActions {
+    val moves = mutableListOf<Int>()
+    val replies = mutableListOf<Pair<Int, String>>()
+    val attempts = mutableListOf<Int>()
+
+    var moveAnswer: suspend () -> TaskActionOutcome = { TaskActionOutcome.DONE }
+    var replyAnswer: suspend () -> TaskActionOutcome = { TaskActionOutcome.DONE }
+    var attemptAnswer: suspend () -> HookAttempt = { HookAttempt.Reported(0, Duration.ofSeconds(84)) }
+
+    override suspend fun moveToBacklog(taskId: Int): TaskActionOutcome {
+        moves += taskId
+        return moveAnswer()
+    }
+
+    override suspend fun reply(taskId: Int, content: String): TaskActionOutcome {
+        replies += taskId to content
+        return replyAnswer()
+    }
+
+    override suspend fun lastAttempt(goalId: Int): HookAttempt {
+        attempts += goalId
+        return attemptAnswer()
+    }
+
+    /** Holds the next move's answer until the test sends one through the returned gate. */
+    fun holdMove(): CompletableDeferred<TaskActionOutcome> {
+        val gate = CompletableDeferred<TaskActionOutcome>()
+        moveAnswer = { gate.await() }
+        return gate
+    }
+
+    /** Holds the next reply's answer until the test sends one through the returned gate. */
+    fun holdReply(): CompletableDeferred<TaskActionOutcome> {
+        val gate = CompletableDeferred<TaskActionOutcome>()
+        replyAnswer = { gate.await() }
+        return gate
     }
 }

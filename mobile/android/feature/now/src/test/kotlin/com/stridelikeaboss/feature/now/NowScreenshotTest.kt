@@ -187,6 +187,70 @@ class NowScreenshotTest {
     @Config(qualifiers = GERMAN_TALL_TABLET)
     fun offlineDarkTabletLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = OFFLINE)
 
+    @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun movedLight() = capture(darkTheme = false, state = MOVED)
+
+    @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun movedDark() = capture(darkTheme = true, state = MOVED)
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun movedLightTablet() = capture(darkTheme = false, state = MOVED)
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun movedDarkTablet() = capture(darkTheme = true, state = MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_PHONE)
+    fun movedLightLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_PHONE)
+    fun movedDarkLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_TABLET)
+    fun movedLightTabletLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_TABLET)
+    fun movedDarkTabletLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = MOVED)
+
+    @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun taskMovedLight() = capture(darkTheme = false, state = TASK_MOVED)
+
+    @Test
+    @Config(qualifiers = TALL_PHONE)
+    fun taskMovedDark() = capture(darkTheme = true, state = TASK_MOVED)
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun taskMovedLightTablet() = capture(darkTheme = false, state = TASK_MOVED)
+
+    @Test
+    @Config(qualifiers = TALL_TABLET)
+    fun taskMovedDarkTablet() = capture(darkTheme = true, state = TASK_MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_PHONE)
+    fun taskMovedLightLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = TASK_MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_PHONE)
+    fun taskMovedDarkLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = TASK_MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_TABLET)
+    fun taskMovedLightTabletLargestText() = capture(darkTheme = false, fontScale = LARGEST, state = TASK_MOVED)
+
+    @Test
+    @Config(qualifiers = GERMAN_TALL_TABLET)
+    fun taskMovedDarkTabletLargestText() = capture(darkTheme = true, fontScale = LARGEST, state = TASK_MOVED)
+
     private fun capture(darkTheme: Boolean, fontScale: Float = 1f, state: NowUiState = CARDS) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
@@ -197,6 +261,7 @@ class NowScreenshotTest {
                         onFilter = {},
                         onAction = { _, _ -> },
                         onOpenBoard = {},
+                        onCloseNotice = {},
                         timeZone = UTC
                     )
                 }
@@ -224,5 +289,7 @@ class NowScreenshotTest {
         val EMPTY = NowUiState(counts = NowDecisions.counts.copy(waiting = 0, heldUp = 0), hasAnswer = true)
         val NOTHING_SAVED = NowUiState(online = false)
         val OFFLINE = CARDS.copy(fetchedAt = NOW.minus(Duration.ofHours(2)), online = false)
+        val MOVED = CARDS.copy(notice = NowNotice.MOVED_TO_BACKLOG)
+        val TASK_MOVED = CARDS.copy(notice = NowNotice.TASK_MOVED)
     }
 }

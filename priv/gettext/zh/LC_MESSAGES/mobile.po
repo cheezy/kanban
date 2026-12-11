@@ -2524,3 +2524,9 @@ msgstr "返回"
 msgctxt "shell_back_to_now"
 msgid "Back to Now"
 msgstr "返回现在"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "now_backlog_unavailable"
+msgid "Backlog cannot take this task: it is full, or the board has none."
+msgstr "待办无法接收此任务：它已满，或此看板没有待办列。"

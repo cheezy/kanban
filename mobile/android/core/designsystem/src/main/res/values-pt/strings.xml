@@ -214,6 +214,7 @@
         <item quantity="one">%1$d tarefa em Pendências para escolher.</item>
         <item quantity="other">%1$d tarefas em Pendências para escolher.</item>
     </plurals>
+    <string name="now_backlog_unavailable">Pendências não pode receber esta tarefa: está cheia ou o quadro não tem essa coluna.</string>
     <string name="now_claim_expired">A reserva expirou sem atualização. Voltou para Pronto para outro agente.</string>
     <plurals name="now_claim_expired_agent">
         <item quantity="one">%1$s ficou com ela %2$d minuto sem atualização. Voltou para Pronto para outro agente.</item>

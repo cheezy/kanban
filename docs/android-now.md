@@ -46,11 +46,9 @@ iOS app shows an empty list there instead; Android needs no string for it.
 
 A card's buttons are the server's `actions`, in its order, and never approve
 or request changes: those belong to the Review screen. A Review card opens its
-review, Open on the web opens the server's `web_url` in the browser, and a
-Ready card opens its board's Backlog. Reply, Move to Backlog and View attempt
-are drawn disabled until the next task builds what they open, since a button
-is never enabled with nothing behind it. Card text is shown as it comes, never
-as a link or markup.
+review, Open on the web opens the server's `web_url`, and a Ready card opens
+its board's Backlog. Reply, Move to Backlog and View attempt stay on Now
+(W2837, below). Card text is shown as it comes, never as a link or markup.
 
 Below the filters the screen shows one of four things:
 
@@ -65,13 +63,75 @@ While the network is down or the last request failed, the offline banner names
 the fetch time of what shows, and every button is disabled and says "Needs a
 connection" to TalkBack.
 
+## The card actions
+
+`NowViewModel.act` does what a button names, through core:data's
+`TaskActions`, which `TaskActionRepository` answers over `StrideApi`:
+
+- Move to Backlog calls `POST /api/me/tasks/:id/move_to_backlog`. The card's
+  buttons wait while the move is on its way, so a second tap does nothing. A
+  done move takes the card away at once, says "Moved to Backlog", and loads
+  the list again; a list that set out before the move is dropped, so it never
+  brings the card back. A push can be built before the move and arrive after
+  its answer, so a pushed list leaves the moved card out until a list without
+  it comes or a load answers, and the header's waiting count leaves it out
+  too. A reload after an action's answer that fails
+  keeps what shows and marks nothing offline, since the answer came from the
+  server.
+- Reply opens the Reply sheet, which sends the draft as a comment
+  (`POST /api/me/tasks/:id/comments`). A reply is 1 to 10,000 code points
+  after trimming, counted as code points so an emoji counts once; Send is
+  disabled outside that, for a draft of only invisible characters (such as
+  U+200B, which the server refuses as blank, `VisibleText`, whose list of
+  code points `test/kanban/mobile/visible_text_parity_test.exs` keeps the
+  server's), offline, and
+  while a reply is on its way, when
+  Cancel waits too. A reply that fails stays in the sheet with its draft and
+  says why.
+- View attempt opens the Attempt sheet with the goal's last `after_goal`
+  attempt (`GET /api/me/goals/:id/after_goal`): its exit code and duration
+  only. The hook's output is never asked for or shown, since it can hold
+  secrets or internal paths.
+- Open on the web opens the page in a Custom Tab of the person's browser,
+  with `web=1` in its query (`WebLink`) so the page stays in the browser
+  rather than coming back to the app. `DecisionMapping` keeps a `web_url`
+  only when it is a page of the configured Stride server.
+
+A 404, a 409, or a 422 whose `error` is `not_movable` means the task moved
+elsewhere: Now says the task has moved and loads the list again. A reply's
+answer closes its sheet; a move's closes the sheet only when it shows the moved
+task and is not sending, so another card's draft stays. A 403 says the person
+may no longer act on the task; a move's 422 `wip_limit_reached` or
+`no_backlog_column` says Backlog cannot take the task, since trying again would
+fail the same way; any other failure says the action failed. All three keep
+the card. Every action is disabled
+offline and says "Needs a connection". The open sheet and its draft live in
+`NowUiState`, so a rotation keeps both.
+
+What Now opens elsewhere (a review, a board's Backlog, a web page) goes out as
+a `NowEffect` through a buffered channel, which `NowRoute` collects only while
+the screen is started, so a tap made just before the app went to the back
+opens once when it returns and never twice. The notices above the cards are
+core:designsystem's `StrideNotice`, which the offline notice shares: a done
+action in the Done tone, a moved task, lost access or a failure in the Blocked
+tone, each with a close button.
+
+A browser opens the page as a Custom Tab only when it offers the Custom Tabs
+service (`WebFallback.customTab`): the default browser when it does, else the
+first that does, else the default browser as a plain page. Android 11 and
+later show the app only browsers named by a `<queries>` entry, so the manifest
+asks for the `android.support.customtabs.action.CustomTabsService` action as
+well as the `https` view intent.
+
 ## A late answer never wins
 
 The view model keeps two counters. `version` goes up with every list shown, and
-`session` with every sign-out. A request remembers both when it sets out, and
-its answer, or its failure, is dropped when either moved: a slow answer never
-replaces a newer push, and nothing from before a sign-out shows after it. A
-dropped answer is not cached either.
+`session` with every sign-out. A list request remembers both when it sets out,
+and its answer, or its failure, is dropped when either moved: a slow answer
+never replaces a newer push, and nothing from before a sign-out shows after it.
+A dropped answer is not cached either. An action (a move, a reply, an attempt)
+remembers only `session`, since its answer changes no list: one from before a
+sign-out is dropped, and a done move raises `version` itself.
 
 ## How the shell starts it
 
@@ -109,14 +169,26 @@ count as `segmentCount` (mono 11), and a problem card's buttons as
 - `NowCardsTest` and `HookDurationTest` cover the card mapping and the
   duration text; `NowCardStateTest`, `HookSentenceTest` and `NowUiStateTest`
   cover what the model decides for the composables.
+- `NowActionsTest` covers each card action against fakes: a move that clears
+  the card, a list or a push from before it that comes back late, a reload
+  that fails after an action's answer, a reply sent once,
+  its limits and its failures, the attempt sheet, a task that moved, access
+  removed before a move, an answer after a sign-out, and `web=1`.
+- `WebLinkTest` covers `web=1` with and without a query, a fragment, and a
+  `web` value already there.
 - `NowScreenTest` covers the taps, the filters and a disabled chip, a chosen
-  filter left empty, the disabled offline buttons and the buttons with nothing
-  behind them yet, each state, the header's 12 dp gap, the tablet's 640 dp
-  column of cards, and that card text is never a link, on Robolectric.
-- `NowScreenshotTest` records the cards and each other state on the phone and
-  the tablet in light and dark and at 200% in German, each in a window tall
-  enough to hold the whole screen.
+  filter left empty, the disabled offline buttons, each state, the header's
+  12 dp gap, the tablet's 640 dp column of cards, and that card text is never
+  a link, on Robolectric. `NowSheetsTest` covers the two sheets there, and
+  `NowSheetRotationTest` that a recreated activity keeps the Reply sheet and
+  its draft.
+- `NowScreenshotTest` records the cards, each other state and the two notices,
+  and `NowSheetScreenshotTest` the Reply sheet online, offline, sending and
+  failed and the Attempt sheet shown, loading, not reported and unavailable,
+  on the phone and the tablet in light and
+  dark and at 200% in German, each in a window tall enough to hold it.
 - `NowTest`, on an emulator, opens a review from a Review card over the shared
-  fixtures.
+  fixtures, and opens the Reply sheet without focusing its field.
+- In core:data, `TaskActionRepositoryTest` covers how each refusal reads.
 - In `:app`, `ShellViewModelTest` covers when Now starts and forgets, and the
   routes a card opens.

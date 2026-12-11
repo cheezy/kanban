@@ -66,6 +66,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Never `GlobalScope`; launch in `viewModelScope` or an injected scope `lesson:global-scope`
 - Never `runBlocking` in app code; it blocks the main thread `lesson:run-blocking`
 - Inject a `CoroutineDispatcher` (a Hilt qualifier) instead of naming `Dispatchers.IO` or `Dispatchers.Default` in a class, so a test can swap it `lesson:hard-coded-dispatcher`
+- Call a private member extension (`PackageManager.servesCustomTabs`) through a lambda, never `::`: a reference to a member and an extension at once does not compile (W2837).
 - Rethrow `CancellationException` from a broad `catch`; `runCatching` around a suspend call swallows cancellation (`android-skills:kotlin-coroutines`).
 - Map platform and network errors to a domain error at the repository; none reaches a view model (`android-skills:android-data-layer`).
 - The app does not log: a device token, refresh token, approval key or signature could reach Logcat; no `Log.*`, `println`, `printStackTrace` or `HttpLoggingInterceptor` in app code `lesson:logging`

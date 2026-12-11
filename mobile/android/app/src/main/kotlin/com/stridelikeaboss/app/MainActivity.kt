@@ -1,6 +1,7 @@
 package com.stridelikeaboss.app
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,11 +38,11 @@ internal class MainActivity : ComponentActivity() {
     private val signIn: SignInViewModel by viewModels()
     private val shell: ShellViewModel by viewModels()
     private val now: NowViewModel by viewModels()
-    private val navigator = NowNavigator { destination ->
+    internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
             is NowDestination.Backlog -> shell.openBacklog(destination.boardId)
-            is NowDestination.Web -> openWebPage(destination.url)
+            is NowDestination.Web -> start(WebFallback.customTab(this, destination.url))
         }
     }
 
@@ -93,9 +94,14 @@ internal class MainActivity : ComponentActivity() {
         }
     }
 
-    /** In a named browser; with none installed the screen stays as it is. */
+    /** In a named browser. */
     private fun openWebPage(url: String) {
-        val intent = WebFallback.intent(this, url) ?: return
+        start(WebFallback.intent(this, url))
+    }
+
+    /** Starts [intent], when there is one; with no browser installed the screen stays as it is. */
+    private fun start(intent: Intent?) {
+        if (intent == null) return
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {

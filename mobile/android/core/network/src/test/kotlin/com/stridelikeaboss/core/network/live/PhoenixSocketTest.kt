@@ -287,6 +287,8 @@ class PhoenixSocketTest {
                 answers[request.url.queryParameter("token")] ?: MockResponse.Builder().code(404).build()
         }
         connect("token-one")
+        // The server answers upgrades in the order they arrive, so the old one must arrive first.
+        assertEquals("token-one", server.takeRequest().url.queryParameter("token"))
 
         connect("token-two").events.test {
             assertEquals(LiveConnectionEvent.Opened, awaitItem())

@@ -8863,6 +8863,53 @@
         }
       }
     },
+    "now_backlog_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Backlog kann diese Aufgabe nicht aufnehmen: Er ist voll, oder das Board hat keinen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backlog cannot take this task: it is full, or the board has none."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendientes no puede recibir esta tarea: está llena o el tablero no tiene esa columna."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le Backlog ne peut pas recevoir cette tâche : il est plein, ou le tableau n’en a pas."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックログにこのタスクを入れられません。満杯か、ボードにバックログがありません。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendências não pode receber esta tarefa: está cheia ou o quadro não tem essa coluna."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待办无法接收此任务：它已满，或此看板没有待办列。"
+          }
+        }
+      }
+    },
     "now_claim_expired": {
       "extractionState": "manual",
       "localizations": {

@@ -14,6 +14,12 @@ public sealed interface NowDestination {
     public data class Web(val url: String) : NowDestination
 }
 
+/** What the Now screen does once at its view model's word. */
+internal sealed interface NowEffect {
+    /** Leaves Now for [destination]. */
+    data class Open(val destination: NowDestination) : NowEffect
+}
+
 /** Opens what a Now card's button names. */
 @Stable
 public fun interface NowNavigator {

@@ -2,6 +2,7 @@ package com.stridelikeaboss.app
 
 import android.app.Application
 import android.content.Intent
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -15,8 +16,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.app.auth.installBrowser
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.designsystem.R as DesignR
+import com.stridelikeaboss.feature.now.NowDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +81,22 @@ class MainActivityTest {
         pressNewToStride().use {
             assertNull(shadowOf(app).nextStartedActivity)
             compose.onNodeWithText(newToStride).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `Open on the web from a Now card opens a Custom Tab in the named browser`() {
+        app.installBrowser("org.example.browser", customTabs = true)
+        val page = "https://www.stridelikeaboss.com/boards/7/tasks/2702?web=1"
+        val launch = Intent(app, MainActivity::class.java).putExtra(SignInViewModel.STUB_EXTRA, "allow")
+
+        ActivityScenario.launch<MainActivity>(launch).use { scenario ->
+            scenario.onActivity { activity -> activity.navigator.open(NowDestination.Web(page)) }
+            val started = shadowOf(app).nextStartedActivity
+
+            assertEquals(page, started.dataString)
+            assertEquals("org.example.browser", started.`package`)
+            assertTrue(started.hasExtra(CustomTabsIntent.EXTRA_SESSION))
         }
     }
 

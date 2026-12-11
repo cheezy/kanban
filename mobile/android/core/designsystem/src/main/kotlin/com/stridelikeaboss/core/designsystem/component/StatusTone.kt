@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import com.stridelikeaboss.core.designsystem.StrideColors
 
 /** A status colour pair: the status ink on its soft fill, as a pill draws it. */
-internal enum class StatusTone {
+public enum class StatusTone {
     Ready,
     Doing,
     Review,

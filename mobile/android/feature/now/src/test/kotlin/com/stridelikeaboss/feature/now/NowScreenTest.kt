@@ -93,10 +93,10 @@ class NowScreenTest {
     }
 
     @Test
-    fun `online a button the app cannot take anywhere yet is disabled and names no connection`() {
+    fun `online View attempt can be tapped and names no connection`() {
         show(CARDS)
 
-        compose.onNodeWithText(string(DesignR.string.now_view_attempt)).assertIsNotEnabled()
+        compose.onNodeWithText(string(DesignR.string.now_view_attempt)).assertIsEnabled()
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
@@ -173,6 +173,13 @@ class NowScreenTest {
         compose.onNode(
             isHeading() and hasText(string(DesignR.string.now_sorted), ignoreCase = true)
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a card's buttons wait while its move is on its way`() {
+        show(CARDS.copy(moving = CARDS.cards.map { card -> card.id }.toSet()))
+
+        compose.onNodeWithText(string(DesignR.string.now_view_attempt)).assertIsNotEnabled()
     }
 
     @Test
@@ -311,7 +318,7 @@ class NowScreenTest {
         var state by mutableStateOf(CARDS)
         compose.setContent {
             StrideTheme {
-                NowScreen(state, filters::add, { _, _ -> }, {}, timeZone = UTC)
+                NowScreen(state, filters::add, { _, _ -> }, {}, {}, timeZone = UTC)
             }
         }
 
@@ -330,6 +337,7 @@ class NowScreenTest {
                     onFilter = filters::add,
                     onAction = { card, action -> actions += card.id to action },
                     onOpenBoard = { card -> boards += card.id },
+                    onCloseNotice = {},
                     timeZone = UTC
                 )
             }
