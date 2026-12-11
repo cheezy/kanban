@@ -10,8 +10,9 @@ defmodule KanbanWeb.API.Me.DecisionController do
   `Kanban.Plans.check_user/3`. There is no board check here: only boards
   the person can access and the plan unlocks contribute items in
   `Kanban.Decisions`, so a board outside the plan never appears as an item.
-  (The summary's `agents_working` count and the idle-agent check read every
-  accessible board, as `Kanban.Decisions` documents.)
+  (The idle-agent check reads every accessible board, as `Kanban.Decisions`
+  documents; the summary's `agents_working` count reads only the unlocked
+  boards, as the app's Agents tab does.)
 
   The items and the summary come from `Kanban.Decisions.build_with_summary/2`
   for the requesting device's class, so a phone is never offered an approval

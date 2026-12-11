@@ -27,7 +27,9 @@ defmodule KanbanWeb.AgentRosterCard do
       with `:name`, `:owner_key`, `:owner`, `:status`, `:current_task`,
       `:capabilities`, `:today`, `:last_7d`, `:success_rate`, and
       `:claim_count`. The `:owner` (a `%{name, email}`-shaped map or `nil`)
-      renders as a secondary line under the agent name when present.
+      renders as a secondary line under the agent name when present. An
+      optional `:via` list of subagent names (W3171) renders as a "via …"
+      line under the name when non-empty.
     * `on_select` — optional LiveView event name fired when the card is
       activated. The click carries both `phx-value-agent` (the agent's
       name) and `phx-value-owner` (the non-sensitive `owner_key`), which
@@ -93,6 +95,17 @@ defmodule KanbanWeb.AgentRosterCard do
             "white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
           ]}>
             {@agent.name}
+          </div>
+          <div
+            :if={via_label(@agent)}
+            data-agent-via
+            style={[
+              "font-size: 11px; font-weight: 500;",
+              "color: var(--ink-3);",
+              "white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+            ]}
+          >
+            {via_label(@agent)}
           </div>
           <div
             :if={owner_label(@agent.owner)}
@@ -303,4 +316,14 @@ defmodule KanbanWeb.AgentRosterCard do
   defp owner_label(%{name: name}) when is_binary(name) and name != "", do: name
   defp owner_label(%{email: email}) when is_binary(email) and email != "", do: email
   defp owner_label(_), do: nil
+
+  # The subagents whose work the card counts (W3171), as "via a, b", or nil
+  # when there are none. Read with Map.get because the card also takes plain
+  # maps that carry no `via`.
+  defp via_label(agent) do
+    case Map.get(agent, :via, []) do
+      [] -> nil
+      names -> gettext("via %{name}", name: Enum.join(names, ", "))
+    end
+  end
 end

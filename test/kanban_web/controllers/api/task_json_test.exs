@@ -999,6 +999,36 @@ defmodule KanbanWeb.API.TaskJSONTest do
     end
   end
 
+  describe "show/1 claim_id (W3169)" do
+    setup %{column: column} do
+      {:ok, task} = Tasks.create_task(column, %{"title" => "Claimed"})
+      %{task: task}
+    end
+
+    test "the claim response carries claim_id at the envelope root", %{task: task} do
+      body = TaskJSON.show(%{task: %{task | claim_id: 42}, hook: %{name: "before_doing"}})
+
+      assert body.claim_id == 42
+      assert body.hook == %{name: "before_doing"}
+      refute Map.has_key?(body.data, :claim_id)
+    end
+
+    test "a hook response for a task no claim returned has no claim_id", %{task: task} do
+      body = TaskJSON.show(%{task: task, hook: %{}})
+      refute Map.has_key?(body, :claim_id)
+    end
+
+    test "no other view carries it, even on a claimed task", %{task: task} do
+      assigns = %{task: %{task | claim_id: 42}}
+
+      for {key, value} <- [response_view: :slim, fields: [:title], hooks: [], none: nil] do
+        body = assigns |> Map.put(key, value) |> TaskJSON.show()
+        refute Map.has_key?(body, :claim_id), "#{key} view carried claim_id"
+        refute Map.has_key?(body.data, :claim_id), "#{key} view carried claim_id in data"
+      end
+    end
+  end
+
   describe "labels in the task views (W2239)" do
     setup %{column: column, board: board, user: user} do
       zed = Kanban.LabelsFixtures.label_fixture(board, %{name: "zed", color: :green})

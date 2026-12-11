@@ -4767,7 +4767,7 @@
       "get": {
         "operationId": "listMyAgents",
         "summary": "The person's agents and the goals they work on",
-        "description": "The Agents tab. agents is the roster /agents shows by default: every agent that created or completed a task on a board the person can see, newest activity first, with its status (working with a task in Doing, waiting with one in Review, else idle), stuck (a Doing or Review task with no activity for 60 minutes), dormant (no activity for 14 days), its current Doing task and its completed counts for today and the last 7 days, taken in the device's time zone, else UTC. status, stuck and the current task read only the agent's unarchived tasks, so an archived task left in Doing or Review never makes an agent working, waiting or stuck; an archived task still counts toward the completed counts, last_active_at and dormant. Dormant agents and subagents are left out, as on /agents: a subagent is an agent whose name holds a parenthesised part, such as \"Claude Opus 5.5 (stride:task-runner)\", so every agent in the list has dormant false. An agent that works on two boards is one agent. Its owner is named by id and name only. goals is the open goals that have an agent on them now: the goals of the unarchived agent tasks in Doing or Review, a subagent's included, when the goal is neither completed nor archived, newest first. An archived task left in Doing or Review does not keep its goal on the list. A goal's counts are its own tasks and never the goal itself: total and completed count a live task, and an archived task only when it was completed, as the /agents goal rows do; doing, review and blocked count its live tasks. hook_failed is true when the goal still waits on after_goal and the last attempt's exit code is not 0. Boards the person's plan does not unlock are left out of both lists. Plan-gated with the mobile_app feature: the person's plan is checked. Takes a device access token only. Human-readable reference: docs/api/me_agents.md.",
+        "description": "The Agents tab. agents is the roster /agents shows by default: every agent that created or completed a task on a board the person can see, newest activity first, with its status (working with a task in Doing, waiting with one in Review, else idle), stuck (a Doing or Review task with no activity for 60 minutes), dormant (no activity for 14 days), its current Doing task, every task it holds in Doing or Review (current_tasks, Doing first, with each task's column and claim time) and its completed counts for today and the last 7 days, taken in the device's time zone, else UTC. status, stuck and the current task read only the agent's unarchived tasks, so an archived task left in Doing or Review never makes an agent working, waiting or stuck; an archived task still counts toward the completed counts, last_active_at and dormant. Dormant agents and subagents are left out, as on /agents: a subagent is an agent whose name holds a parenthesised part, such as \"Claude Opus 5.5 (stride:task-runner)\", so every agent in the list has dormant false. An agent that works on two boards is one agent. Its owner is named by id and name only. goals is the open goals that have an agent on them now: the goals of the unarchived agent tasks in Doing or Review, a subagent's included, when the goal is neither completed nor archived, newest first. An archived task left in Doing or Review does not keep its goal on the list. A goal's counts are its own tasks and never the goal itself: total and completed count a live task, and an archived task only when it was completed, as the /agents goal rows do; doing, review and blocked count its live tasks. hook_failed is true when the goal still waits on after_goal and the last attempt's exit code is not 0. Boards the person's plan does not unlock are left out of both lists. Plan-gated with the mobile_app feature: the person's plan is checked. Takes a device access token only. Human-readable reference: docs/api/me_agents.md.",
         "tags": [
           "Mobile"
         ],
@@ -7277,11 +7277,16 @@
         "type": "object",
         "required": [
           "data",
-          "hook"
+          "hook",
+          "claim_id"
         ],
         "properties": {
           "data": {
             "$ref": "#/components/schemas/Task"
+          },
+          "claim_id": {
+            "type": "integer",
+            "description": "The id of the claim this response made (a row in the task's claim history). Every claim of a task, including a reclaim after an unclaim, gets a new id."
           },
           "current_skills_version": {
             "type": "string"
@@ -10391,7 +10396,7 @@
           "agents_working": {
             "type": "integer",
             "minimum": 0,
-            "description": "Agents holding a task in Doing on a board the person can access."
+            "description": "Distinct agents holding a task in Doing by claim on a board the person can access and the plan unlocks. A parent agent and its subagents count once. The same number as the working agents of GET /api/me/agents."
           }
         }
       },
@@ -11003,7 +11008,7 @@
       },
       "MeAgent": {
         "type": "object",
-        "description": "One agent of the roster, as /agents derives it.",
+        "description": "One agent of the roster, as /agents derives it. A subagent's work is counted under its parent agent, whose via names it.",
         "required": [
           "name",
           "owner",
@@ -11012,12 +11017,15 @@
           "dormant",
           "last_active_at",
           "current_task",
+          "current_tasks",
           "today",
-          "last_7d"
+          "last_7d",
+          "via"
         ],
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The agent's name. A subagent, named after its parent with its own name in a trailing parenthesised part (\"Claude Opus 5.5 (stride:task-runner)\"), has no entry of its own: its work is counted under the parent's name."
           },
           "owner": {
             "anyOf": [
@@ -11065,6 +11073,13 @@
             ],
             "description": "The agent's task in Doing, or null."
           },
+          "current_tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeAgentHeldTask"
+            },
+            "description": "Every task the agent holds in Doing or Review, Doing first, newest activity first; empty when idle."
+          },
           "today": {
             "type": "integer",
             "minimum": 0,
@@ -11074,6 +11089,13 @@
             "type": "integer",
             "minimum": 0,
             "description": "Tasks completed in the last 7 days, in the device's time zone."
+          },
+          "via": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The subagent names whose work this entry counts, sorted; empty when none."
           }
         }
       },
@@ -11109,6 +11131,39 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "MeAgentHeldTask": {
+        "type": "object",
+        "description": "A task an agent holds in Doing or Review.",
+        "required": [
+          "identifier",
+          "title",
+          "column",
+          "claimed_at"
+        ],
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "column": {
+            "type": "string",
+            "enum": [
+              "doing",
+              "review"
+            ]
+          },
+          "claimed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the task was claimed; null for a task its creator holds without a claim."
           }
         }
       },

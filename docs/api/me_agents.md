@@ -47,8 +47,17 @@ are enforced, a person whose plan does not include the Stride app gets the
         "dormant": false,
         "last_active_at": "2026-11-20T09:14:02Z",
         "current_task": {"identifier": "W2711", "title": "Add the member table"},
+        "current_tasks": [
+          {
+            "identifier": "W2711",
+            "title": "Add the member table",
+            "column": "doing",
+            "claimed_at": "2026-11-20T08:40:00Z"
+          }
+        ],
         "today": 3,
-        "last_7d": 14
+        "last_7d": 14,
+        "via": ["stride:task-runner"]
       }
     ],
     "goals": [
@@ -75,31 +84,53 @@ one of those tasks, kept apart by the person who runs it, so an agent that
 works on two boards is one agent. Agents are ordered by their latest
 activity, newest first.
 
-Two kinds of agent are left out, on `/agents` and here alike
-(`Kanban.Agents.displayed_roster/1`): dormant agents (no activity for 14
-days) and subagents. A subagent is an agent whose name holds a parenthesised
-part, such as `Claude Opus 5.5 (stride:task-runner)`
-(`Kanban.Agents.subagent?/1`). Their tasks still count everywhere else: a
-goal a subagent is working on is still in `goals`.
+A subagent's work is rolled up under its parent agent, on `/agents` and here
+alike (`Kanban.Agents.list_rolled_up_agents_from/2`). A subagent is named
+after its parent with its own name in one trailing parenthesised part, such
+as `Claude Opus 5.5 (stride:task-runner)`, whose parent is `Claude Opus 5.5`
+(`Kanban.Agents.Rollup.split/1`). A name that does not split this way, such
+as `Bot ()` or `Claude (Opus) 5.5`, is an agent of its own.
+
+- A subagent has no entry of its own. Its tasks count under its parent, run
+  by the same person, so a task its parent created and it claimed counts
+  once, and a parent and its subagent count as one working agent.
+- The parent gets an entry even when only its subagent did any work.
+- The parent's status, `stuck`, `current_task`, `current_tasks` and counts
+  read its own tasks and its subagents' together.
+
+Dormant agents (no activity for 14 days) are left out
+(`Kanban.Agents.displayed_roster/1`). Their tasks still count everywhere
+else: a goal a dormant agent still holds a task under in Doing or Review is
+still in `goals`.
 
 - `owner` is the person who runs the agent, by `id` and `name` only, or
   `null` when none is known. It never carries an email address.
 - `status` is `working` when the agent has a task in Doing, `waiting` when it
   has one in Review and none in Doing, and `idle` otherwise.
-- `stuck` is `true` when one of its Doing or Review tasks has had no activity
-  for 60 minutes, and `dormant` when the agent has had none for 14 days.
+- `stuck` is `true` when one of its Doing tasks has had no activity for 60
+  minutes (a task in Review never makes an agent stuck), and `dormant` when
+  the agent has had none for 14 days.
   Dormant agents are left out of the list, as `/agents` leaves them out, so
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.
 - `current_task` is its task in Doing, or `null`.
+- `current_tasks` lists every task the agent holds in Doing or Review, Doing
+  first and newest activity first within each, or `[]` when it is idle. Each
+  item carries only `identifier`, `title`, `column` (`doing` or `review`) and
+  `claimed_at`, the ISO 8601 UTC time of the claim, or `null` for a task its
+  creator holds without a claim. `current_task` stays for apps that read one
+  task.
 - `today` and `last_7d` count the tasks it completed today and in the last 7
   days, in the device's time zone (as registered with
   [the device](me_devices.md)), else UTC.
+- `via` lists the subagent names whose work the entry counts, sorted, such
+  as `["stride:task-runner"]` on the entry for `Claude Opus 5.5`, or `[]`
+  when there are none.
 
-By rule, `status`, `stuck` and `current_task` read only the agent's tasks
-that are not archived. An archived task is no current work, even when it was archived
+By rule, `status`, `stuck`, `current_task` and `current_tasks` read only the
+agent's tasks that are not archived. An archived task is no current work, even when it was archived
 while still in Doing or Review: it never makes an agent `working`, `waiting`
-or `stuck`, and it is never the `current_task`. It is still work the agent
+or `stuck`, and it is never the `current_task` or in `current_tasks`. It is still work the agent
 did, so `today`, `last_7d` and `last_active_at` count it, and so does
 `dormant`. An agent whose only tasks are archived stays in the list as
 `idle`.

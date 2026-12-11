@@ -3699,6 +3699,8 @@ defmodule KanbanWeb.API.TaskControllerTest do
       "archived_by_id" => :server_managed,
       "target_id" => :server_managed,
       "duplicate_of_id" => :server_managed,
+      "claimed_by_agent" => :claim_and_completion,
+      "last_signal_at" => :server_managed,
       "changed_files" => {:dedicated, "PUT /api/tasks/:id/changed_files, its sole writer"},
       "after_goal_status" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
       "after_goal_result" => {:dedicated, "PATCH /api/tasks/:id/after_goal"},
@@ -4697,6 +4699,166 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert response["claim_expires_at"] != nil
     end
 
+    test "POST /api/tasks/claim stores the agent_name as claimed_by_agent (W3168)", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{
+          "title" => "Attributed Claim",
+          "status" => "open",
+          "created_by_id" => user.id
+        })
+
+      conn =
+        post(conn, ~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "agent_name" => "Claude Opus 5.5",
+          "before_doing_result" => valid_before_doing_result()
+        })
+
+      assert json_response(conn, 200)["data"]["id"] == task.id
+      stored = Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
+      assert stored.claimed_by_agent == "Claude Opus 5.5"
+      assert stored.last_signal_at
+    end
+
+    test "POST /api/tasks/claim response claim_id matches the TaskClaim row (W3169)", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{"title" => "Named Claim", "created_by_id" => user.id})
+
+      body =
+        conn
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => valid_before_doing_result()
+        })
+        |> json_response(200)
+
+      import Ecto.Query, only: [from: 2]
+
+      [row] =
+        from(c in Kanban.Tasks.TaskClaim, where: c.task_id == ^task.id)
+        |> Kanban.Repo.all()
+
+      assert body["claim_id"] == row.id
+      assert is_integer(body["claim_id"])
+      refute Map.has_key?(body["data"], "claim_id")
+      assert Map.has_key?(body, "hook")
+    end
+
+    test "Two claims of the same task over time get different claim_ids (W3169)", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{"title" => "Reclaimed", "created_by_id" => user.id})
+
+      claim = fn ->
+        conn
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => valid_before_doing_result()
+        })
+        |> json_response(200)
+        |> Map.fetch!("claim_id")
+      end
+
+      first = claim.()
+      conn |> post(~p"/api/tasks/#{task.id}/unclaim", %{}) |> json_response(200)
+      second = claim.()
+
+      assert first != second
+
+      import Ecto.Query, only: [from: 2]
+
+      ids =
+        from(c in Kanban.Tasks.TaskClaim, where: c.task_id == ^task.id, select: c.id)
+        |> Kanban.Repo.all()
+
+      assert Enum.sort(ids) == Enum.sort([first, second])
+    end
+
+    test "the claim endpoint's other HTTP verbs still refuse and claim nothing (W3169)", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{"title" => "Not Claimed", "created_by_id" => user.id})
+
+      params = %{
+        "identifier" => task.identifier,
+        "before_doing_result" => valid_before_doing_result()
+      }
+
+      body = conn |> get(~p"/api/tasks/claim", params) |> json_response(404)
+      refute Map.has_key?(body, "claim_id")
+
+      # PUT and PATCH reach the task update route with "claim" as the id; DELETE
+      # has no route.
+      for verb <- [:put, :patch, :delete] do
+        refused = dispatch(conn, @endpoint, verb, "/api/tasks/claim", params)
+        assert refused.status in 400..499, "#{verb} was not refused"
+        refute refused.resp_body =~ "claim_id"
+      end
+
+      stored = Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
+      assert {stored.status, stored.column_id} == {:open, ready_column.id}
+    end
+
+    test "a refused claim carries no claim_id (W3169)", %{conn: conn} do
+      body =
+        conn
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => "W999999",
+          "before_doing_result" => valid_before_doing_result()
+        })
+        |> json_response(409)
+
+      refute Map.has_key?(body, "claim_id")
+    end
+
+    test "a token's agent_model wins over agent_name at claim, as at completion (W3168)", %{
+      ready_column: ready_column,
+      user: user,
+      board: board
+    } do
+      {:ok, {_token_struct, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{
+          "name" => "AI Agent Token",
+          "agent_model" => "claude-sonnet-4"
+        })
+
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{
+          "title" => "Model Claim",
+          "status" => "open",
+          "created_by_id" => user.id
+        })
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer #{plain_token}")
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "agent_name" => "Other Agent",
+          "before_doing_result" => valid_before_doing_result()
+        })
+
+      assert json_response(conn, 200)
+
+      assert Kanban.Repo.get!(Kanban.Tasks.Task, task.id).claimed_by_agent ==
+               "ai_agent:claude-sonnet-4"
+    end
+
     test "claim telemetry still feeds the admin users activity counts", %{
       conn: conn,
       ready_column: ready_column,
@@ -5205,6 +5367,27 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert response["assigned_to_id"] == nil
       assert response["claimed_at"] == nil
       assert response["claim_expires_at"] == nil
+    end
+
+    test "POST /api/tasks/:id/unclaim clears it and broadcasts an agent event (W3168)", %{
+      conn: conn,
+      board: board,
+      claimed_task: task
+    } do
+      task_id = task.id
+
+      task
+      |> Ecto.Changeset.change(claimed_by_agent: "Agent U", last_signal_at: DateTime.utc_now())
+      |> Kanban.Repo.update!()
+
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{board.id}")
+
+      conn = post(conn, ~p"/api/tasks/#{task_id}/unclaim")
+      assert json_response(conn, 200)["data"]["id"] == task_id
+
+      stored = Kanban.Repo.get!(Kanban.Tasks.Task, task_id)
+      assert {stored.claimed_by_agent, stored.last_signal_at} == {nil, nil}
+      assert_receive {:agent_event, %{kind: :unclaim, task_id: ^task_id, agent_name: "Agent U"}}
     end
 
     test "accepts optional reason parameter and notifies with it", %{

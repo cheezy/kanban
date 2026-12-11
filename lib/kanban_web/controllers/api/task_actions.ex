@@ -74,7 +74,9 @@ defmodule KanbanWeb.API.TaskActions do
 
   @doc """
   Claims a task (`POST /api/tasks/claim`): stamps the agent identity, validates
-  the `before_doing_result`, then claims through `Tasks.claim_next_task/5`.
+  the `before_doing_result`, then claims through `Tasks.claim_next_task/6`,
+  which records the agent `AgentAttribution.work_agent/2` names as
+  `claimed_by_agent`.
   """
   def claim(conn, params) do
     stamp_agent_identity(conn, params)
@@ -91,6 +93,7 @@ defmodule KanbanWeb.API.TaskActions do
     %{
       capabilities: api_token.agent_capabilities || [],
       name: params["agent_name"] || "Unknown",
+      claimed_by: AgentAttribution.work_agent(api_token, params["agent_name"]),
       api_token: api_token,
       skills_version: params["skills_version"]
     }
@@ -100,7 +103,7 @@ defmodule KanbanWeb.API.TaskActions do
     %{current_board: board, current_user: user} = conn.assigns
 
     agent.capabilities
-    |> Tasks.claim_next_task(user, board.id, identifier, agent.name)
+    |> Tasks.claim_next_task(user, board.id, identifier, agent.name, agent.claimed_by)
     |> claim_result(conn, agent, identifier)
   end
 
@@ -184,7 +187,7 @@ defmodule KanbanWeb.API.TaskActions do
   defp proceed_with_complete(conn, task, params) do
     api_token = conn.assigns.api_token
     agent_name = params["agent_name"] || "Unknown"
-    params_with_agent = put_completed_by_agent(params, api_token, agent_name)
+    params_with_agent = put_completed_by_agent(params, api_token)
 
     task
     |> Tasks.complete_task(conn.assigns.current_user, params_with_agent, agent_name)
@@ -221,11 +224,15 @@ defmodule KanbanWeb.API.TaskActions do
   defp complete_result({:error, :column_not_found}, _conn, _params),
     do: {:error, :column_not_found}
 
-  defp put_completed_by_agent(params, %{agent_model: nil}, agent_name),
-    do: Map.put(params, "completed_by_agent", agent_name)
-
-  defp put_completed_by_agent(params, %{agent_model: agent_model}, _agent_name),
-    do: Map.put(params, "completed_by_agent", "ai_agent:#{agent_model}")
+  # The claim stores its agent through the same function (claim_agent/2), so
+  # the agent a task shows as working is the agent its completion records.
+  defp put_completed_by_agent(params, api_token),
+    do:
+      Map.put(
+        params,
+        "completed_by_agent",
+        AgentAttribution.work_agent(api_token, params["agent_name"])
+      )
 
   @doc """
   One task on the token's board (`GET /api/tasks/:id` without `fields`).

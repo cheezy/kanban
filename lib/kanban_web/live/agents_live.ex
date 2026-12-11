@@ -31,6 +31,7 @@ defmodule KanbanWeb.AgentsLive do
   """
   use KanbanWeb, :live_view
 
+  alias Kanban.Agents.Rollup
   alias Kanban.Boards
   alias Kanban.Tasks
   alias KanbanWeb.AgentActivityFeed
@@ -369,7 +370,7 @@ defmodule KanbanWeb.AgentsLive do
             <Roster.roster
               agents={@agents}
               selected_agent={@selected_agent}
-              agent_targets={@delivery_rollup.agent_targets}
+              agent_targets={Rollup.roll_up_keys(@delivery_rollup.agent_targets)}
             />
 
             <div class="flex-1 min-w-0 min-h-0 flex flex-col" style="padding: 16px;">
@@ -422,8 +423,8 @@ defmodule KanbanWeb.AgentsLive do
   end
 
   # Whether the {name, owner_key} identity is one of the agents currently in the
-  # rendered roster. Dormant agents and subagents are not in it (W3046), so a
-  # select_agent for one of them is ignored. Guards select_agent against a forged or
+  # rendered roster. Dormant agents are not in it, and a subagent is rolled up
+  # under its parent (W3171), so a select_agent for either is ignored. Guards select_agent against a forged or
   # stale phx-value before it becomes a selection/filter key.
   defp known_agent_identity?(socket, {name, owner_key}) do
     Enum.any?(

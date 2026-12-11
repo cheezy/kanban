@@ -15,8 +15,25 @@
           "identifier": "W2711",
           "title": "Add the member table"
         },
+        "current_tasks": [
+          {
+            "identifier": "W2711",
+            "title": "Add the member table",
+            "column": "doing",
+            "claimed_at": "2026-11-20T08:40:00Z"
+          },
+          {
+            "identifier": "W2709",
+            "title": "List an organization's members",
+            "column": "review",
+            "claimed_at": "2026-11-19T16:05:00Z"
+          }
+        ],
         "today": 3,
-        "last_7d": 14
+        "last_7d": 14,
+        "via": [
+          "stride:task-runner"
+        ]
       },
       {
         "name": "Codex",
@@ -26,8 +43,10 @@
         "dormant": false,
         "last_active_at": "2026-11-20T07:02:40Z",
         "current_task": null,
+        "current_tasks": [],
         "today": 1,
-        "last_7d": 5
+        "last_7d": 5,
+        "via": []
       }
     ],
     "goals": [

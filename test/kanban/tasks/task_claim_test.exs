@@ -26,17 +26,27 @@ defmodule Kanban.Tasks.TaskClaimTest do
       task = task_fixture(ctx.cols["Ready"])
       at = ~U[2026-11-19 10:00:00Z]
 
-      assert TaskClaim.record(task.id, at) == :ok
-      assert TaskClaim.record(task.id, DateTime.add(at, 60)) == :ok
+      assert {:ok, first_id} = TaskClaim.record(task.id, at)
+      assert {:ok, second_id} = TaskClaim.record(task.id, DateTime.add(at, 60))
 
       assert [first, second] = task.id |> rows() |> Enum.sort_by(& &1.claimed_at, DateTime)
       assert first.claimed_at == ~U[2026-11-19 10:00:00.000000Z]
       assert second.claimed_at == ~U[2026-11-19 10:01:00.000000Z]
+      assert {first.id, second.id} == {first_id, second_id}
+    end
+
+    test "returns the id of the row it wrote", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+
+      assert {:ok, id} = TaskClaim.record(task.id, DateTime.utc_now())
+
+      assert is_integer(id)
+      assert [%TaskClaim{id: ^id}] = rows(task.id)
     end
 
     test "rows are deleted with their task", ctx do
       task = task_fixture(ctx.cols["Ready"])
-      :ok = TaskClaim.record(task.id, DateTime.utc_now())
+      {:ok, _} = TaskClaim.record(task.id, DateTime.utc_now())
 
       Repo.delete!(task)
 
@@ -50,8 +60,8 @@ defmodule Kanban.Tasks.TaskClaimTest do
       never = task_fixture(ctx.cols["Ready"])
       at = ~U[2026-11-19 10:00:00.000001Z]
 
-      :ok = TaskClaim.record(claimed.id, at)
-      :ok = TaskClaim.record(claimed.id, DateTime.add(at, -3600))
+      {:ok, _} = TaskClaim.record(claimed.id, at)
+      {:ok, _} = TaskClaim.record(claimed.id, DateTime.add(at, -3600))
 
       assert TaskClaim.latest_claims([claimed.id, never.id]) == %{claimed.id => at}
     end
@@ -65,7 +75,7 @@ defmodule Kanban.Tasks.TaskClaimTest do
     test "is true only for a claim strictly after the given time", ctx do
       task = task_fixture(ctx.cols["Ready"])
       at = ~U[2026-11-19 10:00:00.500000Z]
-      :ok = TaskClaim.record(task.id, at)
+      {:ok, _} = TaskClaim.record(task.id, at)
 
       assert TaskClaim.claimed_after?(task.id, DateTime.add(at, -1, :microsecond))
       refute TaskClaim.claimed_after?(task.id, at)
@@ -74,7 +84,7 @@ defmodule Kanban.Tasks.TaskClaimTest do
 
     test "accepts a second-precision time", ctx do
       task = task_fixture(ctx.cols["Ready"])
-      :ok = TaskClaim.record(task.id, ~U[2026-11-19 10:00:00.500000Z])
+      {:ok, _} = TaskClaim.record(task.id, ~U[2026-11-19 10:00:00.500000Z])
 
       assert TaskClaim.claimed_after?(task.id, ~U[2026-11-19 10:00:00Z])
     end
@@ -89,10 +99,35 @@ defmodule Kanban.Tasks.TaskClaimTest do
 
       assert [row] = rows(task.id)
       assert DateTime.compare(row.claimed_at, before) != :lt
+      assert claimed.claim_id == row.id
 
       {:ok, _} = Tasks.unclaim_task(claimed, ctx.owner, nil)
 
       assert [^row] = rows(task.id)
+    end
+
+    test "a reclaim after an unclaim returns a new claim id", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+
+      {:ok, first, _hook} = Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier)
+      {:ok, _} = Tasks.unclaim_task(first, ctx.owner, nil)
+      {:ok, second, _hook} = Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier)
+
+      assert is_integer(first.claim_id) and is_integer(second.claim_id)
+      assert first.claim_id != second.claim_id
+
+      assert task.id |> rows() |> Enum.map(& &1.id) |> Enum.sort() == [
+               first.claim_id,
+               second.claim_id
+             ]
+    end
+
+    test "a task read outside a claim carries no claim id", ctx do
+      task = task_fixture(ctx.cols["Ready"])
+
+      {:ok, _claimed, _hook} = Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier)
+
+      assert Repo.get!(Kanban.Tasks.Task, task.id).claim_id == nil
     end
 
     test "a refused claim records nothing", ctx do

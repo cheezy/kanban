@@ -49,6 +49,20 @@ defmodule KanbanWeb.API.TaskParamFilterTest do
       assert "completion_notes" in rejected
       assert "completion_summary" in rejected
     end
+
+    test "drops claimed_by_agent and last_signal_at on update (W3167)" do
+      params = %{
+        "title" => "x",
+        "claimed_by_agent" => "ai_agent:impostor",
+        "last_signal_at" => "2026-12-11T10:00:00Z"
+      }
+
+      {safe, rejected} = TaskParamFilter.filter_forbidden_update_fields(params)
+
+      assert safe == %{"title" => "x"}
+      assert "claimed_by_agent" in rejected
+      assert "last_signal_at" in rejected
+    end
   end
 
   describe "filter_forbidden_create_fields/1" do
@@ -65,6 +79,33 @@ defmodule KanbanWeb.API.TaskParamFilterTest do
 
     test "passes a non-map through unchanged with no rejections" do
       assert TaskParamFilter.filter_forbidden_create_fields("not a map") == {"not a map", []}
+    end
+
+    test "forbidden_api_create_fields/0 is the list the create filter strips" do
+      # Every schema field is offered, so what the filter strips is derived from
+      # the filter itself, not from the accessor under test.
+      params =
+        Kanban.Tasks.Task.__schema__(:fields)
+        |> Map.new(&{Atom.to_string(&1), "x"})
+
+      {_safe, rejected} = TaskParamFilter.filter_forbidden_create_fields(params)
+
+      assert "claimed_by_agent" in TaskParamFilter.forbidden_api_create_fields()
+      assert Enum.sort(rejected) == Enum.sort(TaskParamFilter.forbidden_api_create_fields())
+    end
+
+    test "drops claimed_by_agent and last_signal_at on create (W3167)" do
+      params = %{
+        "title" => "x",
+        "claimed_by_agent" => "ai_agent:impostor",
+        "last_signal_at" => "2026-12-11T10:00:00Z"
+      }
+
+      {safe, rejected} = TaskParamFilter.filter_forbidden_create_fields(params)
+
+      assert safe == %{"title" => "x"}
+      assert "claimed_by_agent" in rejected
+      assert "last_signal_at" in rejected
     end
 
     test "strips completion_notes alongside completion_summary (D188)" do

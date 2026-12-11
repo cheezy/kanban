@@ -40,6 +40,7 @@ guards=(
   test/kanban/ios_release_fastfile_test.exs
   test/kanban/ios_release_scripts_test.exs
   test/kanban/ios_release_test.exs
+  test/kanban/me_agents_docs_test.exs
   test/kanban/mobile_api_docs_test.exs
   test/kanban/repository_layout_test.exs
   test/kanban/stride_hooks_contract_test.exs
@@ -69,6 +70,7 @@ doc_guards=(
   test/kanban/audit_stream/test_event_docs_test.exs
   test/kanban/blog_docs_test.exs
   test/kanban/docs_index_test.exs
+  test/kanban/forbidden_task_fields_docs_test.exs
   test/kanban/forecasts/forecasting_docs_test.exs
   test/kanban/legal_holds/export_readme_test.exs
   test/kanban/mcp_docs_test.exs

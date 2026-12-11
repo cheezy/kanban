@@ -4,7 +4,16 @@ defmodule Kanban.Agents.Agent do
 
   Agents are not persisted as their own schema. They are derived from the
   distinct non-nil values of `created_by_agent` and `completed_by_agent`
-  across the visible Task set.
+  across the visible Task set, and from the `claimed_by_agent` of every task
+  held in Doing or Review.
+
+  Current work belongs to the claimer (W3170): `status`, `stuck`,
+  `current_task` and `current_tasks` read the tasks the agent holds, its live
+  claims in Doing and Review, falling back to the tasks it created or
+  completed only when a task has no claimer (`Kanban.Agents.Claims`).
+  `current_tasks` lists every held Doing and Review task, Doing first, each
+  with its `claimed_at` (nil when its creator holds it without a claim);
+  `current_task` is the first Doing one, or nil.
 
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
   share a `name` but are run by different humans are distinct agents. `owner_key`
@@ -13,15 +22,21 @@ defmodule Kanban.Agents.Agent do
   filter on `{name, owner_key}` — never on `name` alone.
 
   `status` (`:working` / `:waiting` / `:idle`) and `stuck` are independent
-  dimensions: `stuck` flags an agent that has stalled mid-work or has been
-  sitting in review past a threshold, regardless of which active status it
-  carries. The stuck threshold and derivation live in `Kanban.Agents`.
+  dimensions: `stuck` flags an agent whose Doing task has stalled past a
+  threshold; a task waiting in Review never makes an agent stuck. The stuck
+  threshold and derivation live in `Kanban.Agents.Roster`.
 
   `last_active_at` is the agent's most recent activity timestamp (the same
   recency rule used to order the roster), and `dormant` flags an agent whose
   most recent activity is older than the dormancy threshold. The threshold and
   derivation live in `Kanban.Agents`. Dormant agents are excluded from the
   fleet-health rollup so its counts reflect only live agents.
+
+  `via` lists the subagent names whose work this entry counts (W3171), sorted,
+  as in `["stride:task-runner"]` on the entry for `"Claude Opus 5.5"` when
+  `"Claude Opus 5.5 (stride:task-runner)"` claimed a task. It is filled only on
+  the rolled-up roster (`Kanban.Agents.Roster.rolled_up_from_tasks/2`) and is
+  empty otherwise. The roll-up rule lives in `Kanban.Agents.Rollup`.
   """
 
   @type status :: :working | :waiting | :idle
@@ -35,11 +50,20 @@ defmodule Kanban.Agents.Agent do
           last_active_at: NaiveDateTime.t() | nil,
           dormant: boolean(),
           current_task: %{identifier: String.t(), title: String.t()} | nil,
+          current_tasks: [
+            %{
+              identifier: String.t(),
+              title: String.t(),
+              column: :doing | :review,
+              claimed_at: DateTime.t() | nil
+            }
+          ],
           capabilities: [String.t()],
           today: non_neg_integer(),
           last_7d: non_neg_integer(),
           success_rate: float(),
-          claim_count: non_neg_integer()
+          claim_count: non_neg_integer(),
+          via: [String.t()]
         }
 
   defstruct [
@@ -51,10 +75,12 @@ defmodule Kanban.Agents.Agent do
     owner_key: "none",
     stuck: false,
     dormant: false,
+    current_tasks: [],
     capabilities: [],
     today: 0,
     last_7d: 0,
     success_rate: 0.0,
-    claim_count: 0
+    claim_count: 0,
+    via: []
   ]
 end

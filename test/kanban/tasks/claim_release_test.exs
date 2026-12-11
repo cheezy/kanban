@@ -9,6 +9,7 @@ defmodule Kanban.Tasks.ClaimReleaseTest do
   alias Kanban.Columns
   alias Kanban.Tasks.ClaimRelease
   alias Kanban.Tasks.Task
+  alias Kanban.Telemetry.AfterCommit
 
   setup do
     owner = user_fixture()
@@ -126,6 +127,57 @@ defmodule Kanban.Tasks.ClaimReleaseTest do
     assert ClaimRelease.release(ctx.agent.id, :all) == []
     assert Repo.get!(Task, task.id).column_id == doing.id
     assert move_rows(task) == []
+  end
+
+  describe "the claiming agent (W3168)" do
+    test "ClaimRelease.move_to_ready clears both fields", ctx do
+      task =
+        claimed_task(ctx.board, ctx.agent, "Doing",
+          claimed_by_agent: "Agent A",
+          last_signal_at: DateTime.utc_now()
+        )
+
+      assert [%Task{claimed_by_agent: nil, last_signal_at: nil}] =
+               ClaimRelease.release(ctx.agent.id, [ctx.board.id])
+
+      stored = Repo.get!(Task, task.id)
+      assert {stored.claimed_by_agent, stored.last_signal_at} == {nil, nil}
+    end
+
+    test "sends a :release event naming the agent that held the claim, after commit", ctx do
+      task = claimed_task(ctx.board, ctx.agent, "Doing", claimed_by_agent: "Agent A")
+      task_id = task.id
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+      assert {:ok, [_released]} =
+               AfterCommit.after_commit(fn ->
+                 Repo.transaction(fn ->
+                   released = ClaimRelease.release(ctx.agent.id, [ctx.board.id])
+                   refute_received {:agent_event, _}
+                   released
+                 end)
+               end)
+
+      assert_receive {:agent_event,
+                      %{kind: :release, task_id: ^task_id, agent_name: "Agent A"} = payload}
+
+      assert payload.board_id == ctx.board.id
+    end
+
+    test "a rolled-back release sends no event", ctx do
+      _task = claimed_task(ctx.board, ctx.agent, "Doing", claimed_by_agent: "Agent A")
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "agents:#{ctx.board.id}")
+
+      assert {:error, :rolled_back} =
+               AfterCommit.after_commit(fn ->
+                 Repo.transaction(fn ->
+                   ClaimRelease.release(ctx.agent.id, [ctx.board.id])
+                   Repo.rollback(:rolled_back)
+                 end)
+               end)
+
+      refute_receive {:agent_event, _}
+    end
   end
 
   defp move_rows(task) do

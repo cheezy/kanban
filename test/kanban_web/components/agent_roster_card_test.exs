@@ -51,6 +51,60 @@ defmodule KanbanWeb.AgentRosterCardTest do
     end
   end
 
+  describe "card/1 — via (W3171)" do
+    defp render_card(agent) do
+      assigns = %{agent: agent}
+
+      rendered_to_string(~H"""
+      <AgentRosterCard.card agent={@agent} />
+      """)
+    end
+
+    test "Roster card renders via" do
+      html = render_card(agent(%{via: ["a", "stride:task-runner"]}))
+
+      assert [via_line] = Regex.run(~r/<div[^>]*data-agent-via[^>]*>.*?<\/div>/s, html)
+      assert via_line =~ "via a, stride:task-runner"
+      assert via_line =~ "color: var(--ink-3)"
+      refute via_line =~ "opacity"
+    end
+
+    test "renders no via line when there are no subagents, or for a map without via" do
+      refute render_card(agent()) =~ "data-agent-via"
+
+      map = agent() |> Map.from_struct() |> Map.delete(:via)
+      refute render_card(map) =~ "data-agent-via"
+    end
+
+    test "escapes a subagent name" do
+      html = render_card(agent(%{via: ["<script>x</script>"]}))
+
+      refute html =~ "<script>x</script>"
+      assert html =~ "&lt;script&gt;x&lt;/script&gt;"
+    end
+
+    test "translates the via label in every locale" do
+      expected = %{
+        "en" => "via runner",
+        "de" => "über runner",
+        "es" => "vía runner",
+        "fr" => "via runner",
+        "pt" => "via runner",
+        "ja" => "runner 経由",
+        "zh" => "通过 runner"
+      }
+
+      for {locale, text} <- expected do
+        html =
+          Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
+            render_card(agent(%{via: ["runner"]}))
+          end)
+
+        assert html =~ text, "#{locale}: expected #{inspect(text)}"
+      end
+    end
+  end
+
   describe "card/1 — owner line" do
     test "renders the owner name alongside the agent name when present" do
       assigns = %{

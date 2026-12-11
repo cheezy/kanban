@@ -12,25 +12,34 @@ defmodule Kanban.Tasks.ClaimRelease do
   assigned to nobody once the caller clears the assignee, and neither its
   board's owner nor an agent could unclaim or claim it until the claim
   expired. Each one is moved exactly as `Kanban.Tasks.unclaim_task/3` moves
-  it: open, unclaimed and unassigned, at the end of its board's Ready column,
-  with the move recorded in its task history.
+  it: open, unclaimed and unassigned, with `claimed_by_agent` and
+  `last_signal_at` cleared, at the end of its board's Ready column, with the
+  move recorded in its task history.
   A task on a board with no Ready column is left where it is, for the caller
   to unassign.
 
   Run it inside the caller's transaction, before the caller clears the user's
-  remaining assignments. It sends nothing itself: every caller broadcasts
+  remaining assignments. Every caller broadcasts
   `{Kanban.Boards, :members_changed, board_id}` after commit, which makes open
-  board pages reload their tasks. No `task_unclaimed` event or webhook is
-  emitted, because the user did not unclaim.
+  board pages reload their tasks. The only thing it sends itself is one
+  `:release` agent event per released task
+  (`Kanban.Tasks.Broadcaster.broadcast_agent_event/3`), so `/agents` and the
+  `me:agents` channel stop showing the agent as working. It is passed to
+  `Kanban.Telemetry.AfterCommit.defer/2`, so it waits for the commit when the
+  caller wraps its transaction in `AfterCommit.after_commit/1`. No
+  `task_unclaimed` notification or webhook is emitted, because the user did
+  not unclaim.
   """
 
   import Ecto.Query, warn: false
 
   alias Kanban.Columns
   alias Kanban.Repo
+  alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.History
   alias Kanban.Tasks.Positioning
   alias Kanban.Tasks.Task
+  alias Kanban.Telemetry.AfterCommit
 
   @doc """
   Releases `user_id`'s claimed tasks on the boards named by `boards`: a list
@@ -94,6 +103,8 @@ defmodule Kanban.Tasks.ClaimRelease do
         status: :open,
         claimed_at: nil,
         claim_expires_at: nil,
+        claimed_by_agent: nil,
+        last_signal_at: nil,
         assigned_to_id: nil,
         column_id: ready.id,
         position: Positioning.get_next_position_locked(ready)
@@ -101,6 +112,13 @@ defmodule Kanban.Tasks.ClaimRelease do
       |> Repo.update!()
 
     History.record_move(released, column, ready)
+
+    # `task` is the row before the release cleared it, so the event names the
+    # agent that held the claim.
+    AfterCommit.defer(fn ->
+      Broadcaster.broadcast_agent_event(task, :task_released, column.board_id)
+    end)
+
     released
   end
 end

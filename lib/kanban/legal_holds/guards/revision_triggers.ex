@@ -15,8 +15,9 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
   earlier transaction set it reads back `NULL` instead of aborting the edit.
 
   Kept columns: on `tasks`, every column except `position`, `column_id`, `status`, `updated_at`,
-  `claimed_at`, `claim_expires_at`, `assigned_to_id` and `completed_at`, which a
-  move into or out of a Done column sets and the task history records (an
+  `claimed_at`, `claim_expires_at`, `claimed_by_agent`, `last_signal_at`,
+  `assigned_to_id` and `completed_at`, which a move, a claim, an agent's signal
+  or entering or leaving a Done column sets and the task history records (an
   exclude list, so a column added later is kept), with `assigned_to_id`
   kept only when it is cleared; on `task_comments`, `content` and
   `author_user_id`; on `task_history` and `task_attachments`, only
@@ -77,8 +78,8 @@ defmodule Kanban.LegalHolds.Guards.RevisionTriggers do
     v_new jsonb;
     v_before jsonb := '{}';
     v_excluded text[] := ARRAY['position', 'column_id', 'status', 'updated_at',
-                               'claimed_at', 'claim_expires_at', 'assigned_to_id',
-                               'completed_at'];
+                               'claimed_at', 'claim_expires_at', 'claimed_by_agent',
+                               'last_signal_at', 'assigned_to_id', 'completed_at'];
   BEGIN
     IF TG_TABLE_NAME = 'tasks' THEN
       v_entity := 'task';

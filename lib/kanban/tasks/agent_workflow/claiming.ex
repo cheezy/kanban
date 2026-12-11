@@ -9,7 +9,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   the task, so a refused or failed move records nothing.
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
-  its defaults and its documentation, and delegates `claim_next_task/5` and
+  its defaults and its documentation, and delegates `claim_next_task/6` and
   `unclaim_task/3` here with every argument; callers outside the agent
   workflow call the facade, never this module.
   """
@@ -20,6 +20,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   alias Kanban.Hooks
   alias Kanban.Notifications.Events
   alias Kanban.Repo
+  alias Kanban.Tasks.AgentName
   alias Kanban.Tasks.AgentQueries
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
@@ -34,15 +35,19 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   require Logger
 
   @doc false
-  def claim_next_task(agent_capabilities, user, board_id, task_identifier, agent_name) do
+  def claim_next_task(agent_capabilities, user, board_id, task_identifier, agent_name, claimed_by) do
     if Support.board_write_access?(board_id, user) do
-      do_claim_next_task(agent_capabilities, user, board_id, task_identifier, agent_name)
+      # Sanitised here, before the update_all in run_claim_transaction, which
+      # runs no changeset that could validate it.
+      claimed_by = AgentName.sanitize(claimed_by || agent_name)
+      agent = %{name: agent_name, claimed_by: claimed_by}
+      do_claim_next_task(agent_capabilities, user, board_id, task_identifier, agent)
     else
       {:error, :not_authorized}
     end
   end
 
-  defp do_claim_next_task(agent_capabilities, user, board_id, task_identifier, agent_name) do
+  defp do_claim_next_task(agent_capabilities, user, board_id, task_identifier, agent) do
     task =
       if task_identifier do
         AgentQueries.get_specific_task_for_claim(
@@ -64,7 +69,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
         end
 
       task ->
-        perform_claim(task, user, board_id, agent_name)
+        perform_claim(task, user, board_id, agent)
     end
   end
 
@@ -87,19 +92,20 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end
   end
 
-  defp perform_claim(task, user, board_id, agent_name) do
+  defp perform_claim(task, user, board_id, agent) do
     board = Repo.get!(Kanban.Boards.Board, board_id)
     doing_column = Support.get_column_by_name(board_id, "Doing")
     now = DateTime.utc_now()
     expires_at = now |> DateTime.add(60 * 60, :second)
+    claim = %{now: now, expires_at: expires_at, claimed_by: agent.claimed_by}
 
     task
-    |> run_claim_transaction(user, doing_column, now, expires_at)
-    |> handle_claim_result(task, board, board_id, doing_column, agent_name)
+    |> run_claim_transaction(user, doing_column, claim)
+    |> handle_claim_result(task, board, board_id, doing_column, agent.name)
     |> TaskTelemetry.claimed(user.id, board_id)
   end
 
-  defp run_claim_transaction(task, user, doing_column, now, expires_at) do
+  defp run_claim_transaction(task, user, doing_column, %{now: now} = claim) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(doing_column)
 
@@ -122,7 +128,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
              set: [
                status: :in_progress,
                claimed_at: now,
-               claim_expires_at: expires_at,
+               claim_expires_at: claim.expires_at,
+               claimed_by_agent: claim.claimed_by,
+               last_signal_at: now,
                assigned_to_id: user.id,
                column_id: doing_column.id,
                position: next_position,
@@ -132,10 +140,10 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
         {1, _} ->
           # Claim history outlives the claim, so a later reader can tell this
           # claim happened even after an unclaim or a release clears it.
-          :ok = TaskClaim.record(task.id, now)
+          {:ok, claim_id} = TaskClaim.record(task.id, now)
           # The task was found in this column (the update above required it).
           History.record_move(task, task.column, doing_column)
-          :claimed
+          {:claimed, claim_id}
 
         {0, _} ->
           Repo.rollback(claim_zero_row_reason(task.id, user.id))
@@ -143,8 +151,17 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end)
   end
 
-  defp handle_claim_result({:ok, :claimed}, task, board, board_id, _doing_column, agent_name) do
-    updated_task = Queries.get_task_for_view!(task.id)
+  # The claimed task carries its claim's id (the virtual `claim_id`), so the
+  # claim response can name the claim without changing this tuple's shape.
+  defp handle_claim_result(
+         {:ok, {:claimed, claim_id}},
+         task,
+         board,
+         board_id,
+         _doing_column,
+         agent_name
+       ) do
+    updated_task = %{Queries.get_task_for_view!(task.id) | claim_id: claim_id}
 
     Goals.update_parent_goal_position_locked(updated_task)
 
@@ -241,6 +258,8 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
           status: :open,
           claimed_at: nil,
           claim_expires_at: nil,
+          claimed_by_agent: nil,
+          last_signal_at: nil,
           assigned_to_id: nil,
           column_id: ready_column.id,
           position: next_position
@@ -272,6 +291,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
       {:task_updated, updated_task}
     )
 
+    # `task` is the row before the unclaim cleared it, so the event names the
+    # agent that held the claim.
+    Broadcaster.broadcast_agent_event(task, :task_unclaimed, task.column.board_id)
     Events.task_unclaimed(task, user, reason)
     Broadcaster.emit_webhook(updated_task, :task_unclaimed, task.column.board_id)
     TaskTelemetry.unclaimed(task, user.id, task.column.board_id, reason_given?(reason))

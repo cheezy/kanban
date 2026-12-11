@@ -209,14 +209,61 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert board_topics(socket) == ["board:#{ctx.board.id}"]
     end
 
-    test "join leaves subagents out of the roster (W3046)", ctx do
+    test "me:agents channel roster carries via (W3171)", ctx do
       agent_task(ctx.cols["Doing"], %{})
       agent_task(ctx.cols["Doing"], %{created_by_agent: "Claude Opus 5.5 (stride:task-runner)"})
+      agent_task(ctx.cols["Doing"], %{created_by_agent: "Claude (stride:task-runner)"})
 
       join!(ctx.device)
 
       assert_push "agents", payload
-      assert agent_names(payload) == ["Claude"]
+      assert payload == expected(ctx.scope)
+      assert agent_names(payload) == ["Claude", "Claude Opus 5.5"]
+
+      vias = Map.new(payload.data.agents, &{&1.name, &1.via})
+
+      assert vias == %{
+               "Claude" => ["stride:task-runner"],
+               "Claude Opus 5.5" => ["stride:task-runner"]
+             }
+    end
+
+    test "me:agents channel payload equals the API entry", ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+      ctx.cols["Review"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+
+      join!(ctx.device)
+
+      assert_push "agents", payload
+      assert payload == expected(ctx.scope)
+
+      assert [%{current_tasks: [%{column: :doing}, %{column: :review}], via: []}] =
+               payload.data.agents
+    end
+
+    test "A claim made during an open channel session updates current_tasks", ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+
+      join!(ctx.device)
+      assert_push "agents", %{data: %{agents: [%{current_tasks: [_one]}]}}
+
+      # The agent claims a second task through the claim API: the claim's
+      # broadcasts (agents and board topics alike) make the channel push the
+      # rebuilt roster.
+      ready = task_fixture(ctx.cols["Ready"])
+
+      {:ok, claimed, _hook} =
+        Kanban.Tasks.claim_next_task([], ctx.user, ctx.board.id, ready.identifier, "Claude")
+
+      payload =
+        assert_agents_until(fn %{data: %{agents: agents}} ->
+          match?([%{current_tasks: [_, _]}], agents)
+        end)
+
+      assert payload == expected(ctx.scope)
+      assert [%{current_tasks: held}] = payload.data.agents
+      assert claimed.identifier in Enum.map(held, & &1.identifier)
+      assert Enum.all?(held, &match?(%{column: :doing, claimed_at: %DateTime{}}, &1))
     end
 
     test "the roster is taken in the device's time zone", ctx do

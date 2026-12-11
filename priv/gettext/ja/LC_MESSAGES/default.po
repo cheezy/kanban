@@ -9025,6 +9025,7 @@ msgstr "このコメントを変更する権限がありません"
 msgid "edited"
 msgstr "編集済み"
 
+#: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
 #, elixir-autogen, elixir-format
 msgid "via %{name}"

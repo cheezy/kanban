@@ -124,4 +124,35 @@ defmodule KanbanWeb.API.Agent.EndpointDocsTest do
       assert payload.api_reference.endpoints == EndpointDocs.endpoints()
     end
   end
+
+  describe "the claim entries and the Watching Your Agents guide" do
+    defp management_entry(method, path) do
+      Enum.find(EndpointDocs.endpoints().management, &(&1.method == method and &1.path == path))
+    end
+
+    test "the claim entry names claim_id, claimer attribution and subagent roll-up" do
+      claim = management_entry("POST", "/api/tasks/claim")
+
+      assert claim.description =~ "REQUIRES before_doing_result parameter"
+      assert claim.description =~ "Returns claim_id"
+      assert claim.description =~ "it grants nothing"
+      assert claim.description =~ "The claiming agent, not the one that created the task"
+      assert claim.description =~ ~s|a subagent named "Parent (sub)" counts under its parent|
+    end
+
+    test "the unclaim entry says the task leaves its claimer's current work" do
+      unclaim = management_entry("POST", "/api/tasks/:id/unclaim")
+
+      assert unclaim.description =~ "returns to Ready"
+      assert unclaim.description =~ "leaves its claimer's current work"
+    end
+
+    test "the guide states the same claimer and roll-up rules" do
+      {:ok, guide} = KanbanWeb.ResourcesLive.HowToData.get_how_to("watching-your-agents")
+      content = Enum.map_join(guide.steps, "\n", & &1.content)
+
+      assert content =~ "is the work of the agent that claimed it, not the one that wrote it"
+      assert content =~ "its work is rolled up into its parent's card"
+    end
+  end
 end

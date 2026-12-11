@@ -20,7 +20,7 @@ defmodule Kanban.Tasks.AgentWorkflow do
       (the after_goal grace-window scheduling on a goal's last child). One copy
       of each, so the after_goal logic is never forked between paths (W491).
     * `Kanban.Tasks.AgentWorkflow.Claiming` — the claim lifecycle:
-      `claim_next_task/5` (the board-write check, next-or-specific task
+      `claim_next_task/6` (the board-write check, next-or-specific task
       lookup, the atomic claim transaction and its zero-row disambiguation,
       and the `task.claimed` telemetry piped from the claim's result) and
       `unclaim_task/3` (the refusal checks, the release transaction back to
@@ -60,7 +60,10 @@ defmodule Kanban.Tasks.AgentWorkflow do
   Atomically claims the next available task for an AI agent, or a specific task by identifier.
 
   Updates the task status to "in_progress", sets claimed_at, claim_expires_at,
-  assigned_to, and moves it to the "Doing" column. The claim is also recorded
+  assigned_to, and moves it to the "Doing" column. It records the claiming
+  agent as `claimed_by_agent` (`claimed_by`, else `agent_name`, made storable
+  by `Kanban.Tasks.AgentName.sanitize/1`, so a missing name is `"Unknown"`)
+  and sets `last_signal_at` to the claim time. The claim is also recorded
   in the task's claim history (`Kanban.Tasks.TaskClaim`) in the same
   transaction, which outlives the claim. Ready and Doing are found by name,
   ignoring case and surrounding whitespace (`Kanban.Columns.named?/2`).
@@ -74,15 +77,24 @@ defmodule Kanban.Tasks.AgentWorkflow do
         user,
         board_id,
         task_identifier \\ nil,
-        agent_name \\ "Unknown"
+        agent_name \\ "Unknown",
+        claimed_by \\ nil
       ),
       do:
-        Claiming.claim_next_task(agent_capabilities, user, board_id, task_identifier, agent_name)
+        Claiming.claim_next_task(
+          agent_capabilities,
+          user,
+          board_id,
+          task_identifier,
+          agent_name,
+          claimed_by
+        )
 
   @doc """
   Releases a claimed task back to the "open" status and "Ready" column.
 
-  Clears claimed_at, claim_expires_at, and assigned_to fields. The claim's
+  Clears claimed_at, claim_expires_at, assigned_to, claimed_by_agent and
+  last_signal_at, and sends an `:unclaim` agent event. The claim's
   row in `Kanban.Tasks.TaskClaim` is kept.
   Optionally accepts a reason for analytics.
 

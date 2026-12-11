@@ -33,4 +33,29 @@ defmodule KanbanWeb.API.AgentAttributionTest do
       assert AgentAttribution.resolve(api_token, "") == nil
     end
   end
+
+  describe "work_agent/2 (claim and completion, W3168)" do
+    test "the token's agent_model wins, prefixed ai_agent:" do
+      api_token = token(%{agent_model: "claude-x", last_agent_name: "Remembered"})
+      assert AgentAttribution.work_agent(api_token, "Param") == "ai_agent:claude-x"
+    end
+
+    test "then the request's agent_name" do
+      assert AgentAttribution.work_agent(token(), "Param") == "Param"
+    end
+
+    test "otherwise Unknown, never the remembered last_agent_name" do
+      api_token = token(%{last_agent_name: "Remembered"})
+      assert AgentAttribution.work_agent(api_token, nil) == "Unknown"
+    end
+
+    test "the result is sanitised, whichever source it came from" do
+      long = String.duplicate("m", 300)
+      expected = String.slice("ai_agent:" <> long, 0, 255)
+
+      assert %{agent_model: long} |> token() |> AgentAttribution.work_agent(nil) == expected
+
+      assert AgentAttribution.work_agent(token(), "Bad\u0000\nName") == "BadName"
+    end
+  end
 end

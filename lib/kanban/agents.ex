@@ -43,6 +43,7 @@ defmodule Kanban.Agents do
   alias Kanban.Accounts.User
   alias Kanban.Agents.Agent
   alias Kanban.Agents.AppAgents
+  alias Kanban.Agents.Claims
   alias Kanban.Agents.Detail
   alias Kanban.Agents.Event
   alias Kanban.Agents.Events
@@ -86,32 +87,45 @@ defmodule Kanban.Agents do
   def list_agents_from(tasks, timezone \\ "Etc/UTC"), do: Roster.from_tasks(tasks, timezone)
 
   @doc """
-  The agents a roster shows people (W3046): drops every dormant agent (the
-  roster's own `dormant` flag) and every subagent (`subagent?/1`). Both the web
-  `/agents` page and the app's Agents tab show this list.
+  The roster with every subagent rolled up under its parent agent (W3171); see
+  `Kanban.Agents.Roster.rolled_up_from_tasks/2`. Pages show this list, through
+  `displayed_roster/1`.
+  """
+  @spec list_rolled_up_agents_from([Task.t()], String.t()) :: [Agent.t()]
+  def list_rolled_up_agents_from(tasks, timezone \\ "Etc/UTC"),
+    do: Roster.rolled_up_from_tasks(tasks, timezone)
+
+  @doc """
+  The agents a roster shows people: drops every dormant agent (the roster's
+  own `dormant` flag). Subagents are no longer hidden (W3171): build the list
+  with `list_rolled_up_agents_from/2`, which counts their work under their
+  parent. Both the web `/agents` page and the app's Agents tab show this list.
 
   Filter only the list a page displays, never the roster itself:
   `Kanban.Targets.DeliveryRollup` and the app's targets read the full roster's
   stuck and dormant flags to mark goals stalled.
   """
   @spec displayed_roster([Agent.t()]) :: [Agent.t()]
-  def displayed_roster(agents), do: Enum.reject(agents, &(&1.dormant or subagent?(&1.name)))
-
-  @doc """
-  Whether an agent name is a subagent's: it holds a parenthesised part, an
-  opening parenthesis followed later by a closing one, as in
-  `"Claude Opus 5.5 (stride:task-runner)"`. A lone `(` or a `)` before the `(`
-  does not count.
-  """
-  @spec subagent?(String.t() | nil) :: boolean()
-  def subagent?(name) when is_binary(name), do: String.match?(name, ~r/\(.*\)/)
-  def subagent?(_name), do: false
+  def displayed_roster(agents), do: Enum.reject(agents, & &1.dormant)
 
   @doc """
   The app's Agents tab: the roster and the open goals its agents work on, for
   the boards the plan unlocks. See `Kanban.Agents.AppAgents.overview/2`.
   """
   defdelegate list_agents_for_app(scope, opts \\ []), to: AppAgents, as: :overview
+
+  @doc """
+  The working agents on the app's Agents tab, which the decisions summary's
+  `agents_working` reports. See `Kanban.Agents.AppAgents.working_count/2`.
+  """
+  defdelegate working_count_for_app(scope, opts \\ []), to: AppAgents, as: :working_count
+
+  @doc """
+  The one count of working agents: the live roster entries holding a task in
+  Doing by claim, a parent and its subagents once in a rolled-up roster. See
+  `Kanban.Agents.Metrics.working_count_from/1`.
+  """
+  defdelegate working_count_from(agents), to: Metrics
 
   @doc """
   Returns a chronological list of derived activity events.
@@ -342,6 +356,12 @@ defmodule Kanban.Agents do
   defdelegate fetch_tasks(opts), to: Queries
 
   @doc false
+  defdelegate fetch_current_claims(opts), to: Queries
+
+  @doc false
+  defdelegate merge_current_claims(tasks, claims), to: Claims, as: :merge
+
+  @doc false
   defdelegate fetch_target_bridged_tasks(opts), to: Queries
 
   @doc false
@@ -385,15 +405,16 @@ defmodule Kanban.Agents do
   @doc false
   # The tasks belonging to a single agent identity: a task contributes when it
   # was created OR completed by this agent name AND the corresponding human
-  # owner matches the identity's owner_key. This is the fix that stops two
+  # owner matches the identity's owner_key, or when this identity is its live
+  # claimer (`Kanban.Agents.Claims`). This is the fix that stops two
   # same-named agents under different humans from pooling their tasks. Shared by
-  # Roster and Detail.
-  def filter_by_identity(tasks, {name, owner_key}) do
-    Enum.filter(tasks, fn t ->
-      (t.created_by_agent == name and owner_key_for_owner(to_owner_map(t.created_by)) == owner_key) or
-        (t.completed_by_agent == name and
-           owner_key_for_owner(to_owner_map(t.completed_by)) == owner_key)
-    end)
+  # Roster and Detail. Which of these tasks is the agent's current work is
+  # `Claims.holds?/2`'s call, not this one's.
+  def filter_by_identity(tasks, identity) do
+    Enum.filter(
+      tasks,
+      &(Claims.created_or_completed_by?(&1, identity) or Claims.claimed_by?(&1, identity))
+    )
   end
 
   # --- Shared per-task primitives --------------------------------------------
@@ -401,11 +422,13 @@ defmodule Kanban.Agents do
   # rate) reused by the Roster, Detail, and Metrics modules.
 
   @doc false
-  # Latest activity timestamp for a task (completed/reviewed/claimed, falling
-  # back to inserted_at), as a `NaiveDateTime`. The single recency rule used to
-  # order the roster and to classify stuck/dormant agents.
+  # Latest activity timestamp for a task (completed/reviewed/claimed or the
+  # claimer's last signal, falling back to inserted_at), as a `NaiveDateTime`.
+  # The single recency rule used to order the roster and to classify
+  # stuck/dormant agents. `last_signal_at` is read with Map.get so a map from
+  # an older projection still works.
   def task_recency(task) do
-    [task.completed_at, task.reviewed_at, task.claimed_at]
+    [task.completed_at, task.reviewed_at, task.claimed_at, Map.get(task, :last_signal_at)]
     |> Enum.reject(&is_nil/1)
     |> Enum.map(&to_naive/1)
     |> case do

@@ -318,6 +318,19 @@ defmodule Kanban.Tasks.Task do
     # When claim expires - Validated: Must be after claimed_at
     field :claim_expires_at, :utc_datetime
 
+    # The agent that claimed the task (W3167) - Set only by the claim workflow,
+    # never cast from API or form params. Null for claims made before it existed.
+    field :claimed_by_agent, :string
+
+    # The last time a claimed task showed signs of life (W3167) - Set only by
+    # the signal workflow, never cast from API or form params.
+    field :last_signal_at, :utc_datetime_usec
+
+    # The id of the claim (`Kanban.Tasks.TaskClaim` row) that returned this
+    # task (W3169) - Virtual, never stored or cast. Set only on the task a
+    # claim returns, so the claim response can name it; nil everywhere else.
+    field :claim_id, :integer, virtual: true
+
     # Agent Capabilities
     # Required skills - Validated: Must be valid capability strings from valid_capabilities/0
     # Example: ["code_generation", "testing", "security_analysis"]

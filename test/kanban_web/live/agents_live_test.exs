@@ -13,6 +13,8 @@ defmodule KanbanWeb.AgentsLiveTest do
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Accounts.Scope
+  alias Kanban.Agents
   alias Kanban.Boards
   alias Kanban.Repo
   alias Kanban.Tasks
@@ -1111,20 +1113,19 @@ defmodule KanbanWeb.AgentsLiveTest do
       board = board_fixture(user)
       doing = column_fixture(board, %{name: "Doing"})
       review = column_fixture(board, %{name: "Review"})
-      recent = DateTime.utc_now() |> DateTime.truncate(:second)
       stale = DateTime.utc_now() |> DateTime.add(-90 * 60, :second) |> DateTime.truncate(:second)
 
-      # Working agent (not stuck).
+      # Working agent that is also stuck (stalled in Doing past the threshold).
       {:ok, _} =
         doing
         |> task_fixture()
         |> Tasks.update_task(%{
           created_by_agent: "Worker",
           status: :in_progress,
-          claimed_at: recent
+          claimed_at: stale
         })
 
-      # Waiting agent that is also stuck (parked in review past the threshold).
+      # Waiting agent parked in review past the threshold: never stuck (W3170).
       {:ok, _} =
         review
         |> task_fixture()
@@ -1370,7 +1371,7 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
-  describe "hidden agents (W3046)" do
+  describe "dormant agents and rolled-up subagents (W3171)" do
     setup [:register_and_log_in_user]
 
     test "a dormant agent is not on the page, and there is no Dormant group",
@@ -1391,40 +1392,86 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute roster =~ "Dormant ("
     end
 
-    test "a subagent is not on the page; its parent agent is",
+    test "/agents shows the parent working when only its subagent holds a claim",
          %{conn: conn, user: user} do
       board = board_fixture(user)
-      column = column_fixture(board)
-      seed_live_agent(column, "Claude Opus 5.5")
-      seed_live_agent(column, "Claude Opus 5.5 (stride:task-runner)")
-      seed_live_agent(column, "Claude (stride task-runner)")
+      doing = column_fixture(board, %{name: "Doing"})
+
+      doing
+      |> task_fixture(%{created_by_agent: "Writer"})
+      |> claim_task_fixture("Claude Opus 5.5 (stride:task-runner)", user)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      parent = ~s([data-agent-roster-card][data-agent-name="Claude Opus 5.5"])
+
+      assert has_element?(view, parent)
+      assert has_element?(view, parent <> " [data-agent-via]", "via stride:task-runner")
+      refute has_element?(view, ~s{[data-agent-name="Claude Opus 5.5 (stride:task-runner)"]})
+      assert fleet_count(html, "working") == 1
+    end
+
+    test "Two subagents of one parent claiming at once count once each under the parent",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      [task_fixture(doing), task_fixture(doing)]
+      |> Enum.zip(["Claude (a)", "Claude (b)"])
+      |> Task.async_stream(fn {task, name} -> claim_task_fixture(task, name, user) end)
+      |> Stream.run()
 
       {:ok, view, html} = live(conn, ~p"/agents")
 
-      assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="Claude Opus 5.5"]))
-      refute roster_html(html) =~ "stride:task-runner"
-      refute roster_html(html) =~ "stride task-runner"
+      assert view |> element("[data-agent-roster-card]") |> has_element?()
+      refute has_element?(view, ~s{[data-agent-name="Claude (a)"]})
+      assert has_element?(view, ~s([data-agent-name="Claude"] [data-agent-via]), "via a, b")
+      assert fleet_count(html, "working") == 1
     end
 
-    test "fleet health counts only the agents shown", %{conn: conn, user: user} do
+    test "/agents header count equals the roster's working agents (W3172)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      doing |> task_fixture() |> claim_task_fixture("Claude (a)", user)
+      doing |> task_fixture() |> claim_task_fixture("Claude (b)", user)
+      doing |> task_fixture() |> claim_task_fixture("Codex", user)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      working_cards =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query(~s([data-agent-roster-card] [data-agent-status="working"]))
+        |> Enum.count()
+
+      assert working_cards == 2
+      assert fleet_count(html, "working") == working_cards
+
+      assert fleet_count(html, "working") ==
+               user |> Scope.for_user() |> Agents.working_count_for_app()
+    end
+
+    test "fleet health counts a parent and its subagent once", %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
       seed_live_agent(column, "LiveBot")
       seed_live_agent(column, "LiveBot (helper)")
       seed_dormant_agent(column, "GhostBot")
 
-      {:ok, _view, html} = live(conn, ~p"/agents")
+      {:ok, view, html} = live(conn, ~p"/agents")
 
-      # Both live agents are idle; only the parent is counted, not its subagent.
       assert fleet_count(html, "idle") == 1
       assert fleet_count(html, "working") == 0
+      assert has_element?(view, ~s([data-agent-name="LiveBot"] [data-agent-via]), "via helper")
     end
 
-    test "shows the empty line when every agent is hidden", %{conn: conn, user: user} do
+    test "shows the empty line when every agent is dormant", %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
       seed_dormant_agent(column, "GhostBot")
-      seed_live_agent(column, "Claude (stride:task-runner)")
+      seed_dormant_agent(column, "GhostBot (helper)")
 
       {:ok, view, _html} = live(conn, ~p"/agents")
 
@@ -1432,7 +1479,8 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute has_element?(view, "[data-agent-roster-card]")
     end
 
-    test "a select_agent for a hidden agent is ignored", %{conn: conn, user: user} do
+    test "a select_agent for a dormant agent or a rolled-up subagent is ignored",
+         %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
       seed_live_agent(column, "LiveBot")
@@ -1448,6 +1496,29 @@ defmodule KanbanWeb.AgentsLiveTest do
         refute html =~ "data-agent-detail-panel"
         refute html =~ "data-agent-filter-indicator"
       end
+    end
+
+    test "selecting a parent only its subagent worked opens its detail and keeps the subagent's events",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      task =
+        doing
+        |> task_fixture(%{created_by_agent: "Writer"})
+        |> claim_task_fixture("Claude (stride:task-runner)", user)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      html =
+        render_click(view, "select_agent", %{
+          "agent" => "Claude",
+          "owner" => Integer.to_string(user.id)
+        })
+
+      assert html =~ "data-agent-detail-panel"
+      assert has_element?(view, "[data-agent-filter-indicator]")
+      assert has_element?(view, "[data-agent-detail]", task.identifier)
     end
   end
 
@@ -3180,6 +3251,110 @@ defmodule KanbanWeb.AgentsLiveTest do
   end
 
   # The activity-feed region of the page (from its section marker onward).
+  describe "claimer attribution (W3170)" do
+    setup [:register_and_log_in_user]
+
+    setup %{user: user} do
+      board = board_fixture(user)
+
+      %{
+        board: board,
+        ready: column_fixture(board, %{name: "Ready"}),
+        doing: column_fixture(board, %{name: "Doing"})
+      }
+    end
+
+    defp card_status(view, name, status) do
+      has_element?(
+        view,
+        ~s([data-agent-roster-card][data-agent-name="#{name}"] [data-agent-status="#{status}"])
+      )
+    end
+
+    defp card_task(view, name, identifier) do
+      has_element?(
+        view,
+        ~s([data-agent-roster-card][data-agent-name="#{name}"] [data-agent-current-task]),
+        identifier
+      )
+    end
+
+    test "/agents shows the claiming agent as working on another agent's task", ctx do
+      task =
+        ctx.doing
+        |> task_fixture(%{created_by_agent: "Writer"})
+        |> claim_task_fixture("Runner", ctx.user)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+
+      assert card_status(view, "Runner", "working")
+      assert card_task(view, "Runner", task.identifier)
+      assert card_status(view, "Writer", "idle")
+      refute card_task(view, "Writer", task.identifier)
+    end
+
+    test "/agents shows an agent working on a task older than the selected range", ctx do
+      task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+      old = NaiveDateTime.utc_now() |> NaiveDateTime.add(-10, :day)
+
+      from(t in Tasks.Task, where: t.id == ^task.id)
+      |> Repo.update_all(set: [updated_at: old])
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+      view |> form("#agents-filter-form", %{"time_range" => "today"}) |> render_change()
+
+      assert card_status(view, "Runner", "working")
+      assert card_task(view, "Runner", task.identifier)
+    end
+
+    test "the header rollup counts the claimer, not the creator, as working and stuck", ctx do
+      stale = DateTime.utc_now() |> DateTime.add(-90, :minute) |> DateTime.truncate(:second)
+
+      ctx.doing
+      |> task_fixture(%{created_by_agent: "Writer"})
+      |> claim_task_fixture("Runner", ctx.user, %{claimed_at: stale, last_signal_at: stale})
+
+      {:ok, view, html} = live(ctx.conn, ~p"/agents")
+
+      assert fleet_count(html, "working") == 1
+      assert fleet_count(html, "idle") == 1
+      assert fleet_count(html, "stuck") == 1
+      assert card_status(view, "Runner", "working")
+      assert card_status(view, "Writer", "idle")
+    end
+
+    test "a claim made after the page loaded moves the task to the claimer live", ctx do
+      task = task_fixture(ctx.ready, %{created_by_agent: "Writer"})
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+      refute card_task(view, "Runner", task.identifier)
+
+      {:ok, _claimed, _hook} =
+        Tasks.claim_next_task([], ctx.user, ctx.board.id, task.identifier, "Runner")
+
+      # The claim broadcasts on the board's agent topic; the view debounces
+      # the reload by 250 ms.
+      Process.sleep(400)
+
+      assert card_status(view, "Runner", "working")
+      assert card_task(view, "Runner", task.identifier)
+      refute card_task(view, "Writer", task.identifier)
+    end
+
+    test "Roster after an unclaim no longer lists the task as current", ctx do
+      task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/agents")
+      assert card_task(view, "Runner", task.identifier)
+
+      {:ok, _} = task |> Repo.reload!() |> Tasks.unclaim_task(ctx.user)
+      send(view.pid, :refresh_agents_data)
+
+      refute card_task(view, "Runner", task.identifier)
+      refute card_status(view, "Runner", "working")
+    end
+  end
+
   defp feed_html(html) do
     [_, feed] = String.split(html, "data-agent-feed", parts: 2)
     feed

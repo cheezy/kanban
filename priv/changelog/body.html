@@ -143,6 +143,51 @@
             </p>
           </div>
         </div>
+        <div class="mb-8">
+          <h3
+            class="m-0 mt-3 mb-2 text-[14px] font-semibold tracking-tight"
+            style="color: var(--ink);"
+          >
+            Changed
+          </h3>
+
+          <ul
+            class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
+            style="color: var(--ink-2);"
+          >
+            <li>
+              <strong>The Agents page shows who is really working.</strong> A
+              task in Doing or Review now counts for the agent that claimed
+              it, not the one that created it, so an agent's card, its
+              current work and the <strong>Working</strong> count follow the
+              claim. A task waiting in Review is never
+              <strong>Stuck</strong>; only a Doing task that hasn't moved for
+              over an hour is.
+            </li>
+            <li>
+              <strong>Subagents roll up under their agent.</strong> A
+              subagent, named after the agent that started it with its own
+              name in brackets, such as
+              <code>Claude Opus 5.5 (stride:task-runner)</code>, is no longer
+              hidden: its work counts on its parent's card, which names it
+              under the agent's name as
+              <strong>via stride:task-runner</strong>. Agents run by
+              different people are never rolled together. The web header and
+              the Stride apps count working agents the same way. The
+              Resources guide <em>Watching Your Agents</em> describes the
+              roster.
+            </li>
+            <li>
+              <strong>For agent authors.</strong> <code>POST
+              /api/tasks/claim</code> returns a <code>claim_id</code> naming
+              the claim in the task's claim history; it grants nothing.
+              <code>GET /api/me/agents</code> adds
+              <code>current_tasks</code> and <code>via</code>. See
+              <code>docs/api/post_tasks_claim.md</code> and
+              <code>docs/api/me_agents.md</code>.
+            </li>
+          </ul>
+        </div>
       </section>
 
       <section class="mb-10">

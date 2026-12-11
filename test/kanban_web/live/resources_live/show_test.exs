@@ -27,6 +27,25 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
       conn = get(conn, ~p"/resources/creating-your-first-board")
       assert conn.status == 200
     end
+
+    # The guides are not translated, so the roster text, the subagent roll-up
+    # included, must reach a reader in every supported locale.
+    test "Watching Your Agents shows the roster rules in every locale", %{conn: conn} do
+      locales = Enum.map(KanbanWeb.NavComponents.supported_locales(), & &1.code)
+      assert length(locales) == 7
+
+      for locale <- locales do
+        {:ok, _view, html} =
+          conn
+          |> Plug.Test.init_test_session(%{"locale" => locale})
+          |> live(~p"/resources/watching-your-agents")
+
+        assert html =~ "its work is rolled up into its parent&#39;s card", locale
+        assert html =~ "via stride:task-runner", locale
+        assert html =~ "is the work of the agent that claimed it", locale
+        assert html =~ "A task waiting in Review is never Stuck", locale
+      end
+    end
   end
 
   describe "guide pages with numbered lists" do

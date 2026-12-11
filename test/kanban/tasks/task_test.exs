@@ -890,6 +890,44 @@ defmodule Kanban.Tasks.TaskTest do
     end
   end
 
+  describe "claimed_by_agent and last_signal_at (W3167)" do
+    @claim_state %{
+      "claimed_by_agent" => "ai_agent:impostor",
+      "last_signal_at" => "2026-12-11T10:00:00.000000Z"
+    }
+
+    test "Task schema lists claimed_by_agent and last_signal_at" do
+      assert Task.__schema__(:type, :claimed_by_agent) == :string
+      assert Task.__schema__(:type, :last_signal_at) == :utc_datetime_usec
+    end
+
+    test "a new or existing task has both fields null", %{column: column} do
+      task = Repo.get!(Task, task_fixture(column).id)
+
+      assert task.claimed_by_agent == nil
+      assert task.last_signal_at == nil
+    end
+
+    test "no changeset the API or web forms use casts either field", %{column: column} do
+      task = task_fixture(column)
+
+      changesets = [
+        Task.changeset(task, @claim_state),
+        Task.api_create_changeset(%Task{}, @claim_state),
+        Task.api_update_changeset(task, @claim_state)
+      ]
+
+      for changeset <- changesets do
+        refute Map.has_key?(changeset.changes, :claimed_by_agent)
+        refute Map.has_key?(changeset.changes, :last_signal_at)
+      end
+    end
+
+    test "claimed_by_agent is length-bounded like the other agent names" do
+      assert :claimed_by_agent in Task.varchar_255_fields()
+    end
+  end
+
   describe "varchar(255) validator coverage guard (W1412)" do
     # Regression guard for D81: every length-bounded varchar(255) column on the
     # `tasks` table must be covered by a changeset length validator, or oversized

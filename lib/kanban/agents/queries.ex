@@ -3,9 +3,11 @@ defmodule Kanban.Agents.Queries do
   The scoped task fetch and projection behind `Kanban.Agents`. Extracted from
   `Kanban.Agents` (W1738) to keep that context under the module-size guideline.
 
-  This module owns the two board-scoped, goal-excluded projected reads —
-  `fetch_tasks/1` (the shared roster/events/header set) and
-  `fetch_target_bridged_tasks/1` (the delivery-rollup bridge set) — along with
+  This module owns the three board-scoped, goal-excluded projected reads —
+  `fetch_tasks/1` (the shared roster/events/header set),
+  `fetch_current_claims/1` (the tasks agents hold now, independent of any
+  time window) and `fetch_target_bridged_tasks/1` (the delivery-rollup bridge
+  set) — along with
   the window/cap/board query helpers and the in-memory window twins the Agents
   LiveView uses to derive subsets from a single wider fetch (W1734).
 
@@ -17,6 +19,7 @@ defmodule Kanban.Agents.Queries do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Columns
   alias Kanban.Columns.Column
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
@@ -45,7 +48,8 @@ defmodule Kanban.Agents.Queries do
   # share the single scoped task fetch. Returns the visible, goal-excluded task
   # set as lightweight projected maps — NOT `%Task{}` structs — carrying only the
   # small scalar fields the derivation modules read, plus a nested `column` map
-  # and `created_by`/`completed_by` as an owner map (or nil), resolved via joins
+  # and `created_by`/`completed_by`/`assigned_to` as an owner map (or nil),
+  # resolved via joins
   # in the one query rather than `Repo.preload`. The heavy JSONB/text columns
   # (changed_files, review_report, explorer_result, description, ...) are never
   # transferred. `board_id` (the column's) lets a caller split one fetch by
@@ -70,50 +74,99 @@ defmodule Kanban.Agents.Queries do
   #                     an unbounded per-render fetch.
   #   * `:timezone`   - IANA zone used to anchor the time window (default "Etc/UTC")
   def fetch_tasks(opts) do
+    opts
+    |> scoped_task_query()
+    |> filter_by_board(Keyword.get(opts, :board_id))
+    |> apply_window(opts)
+    |> apply_cap(opts)
+    |> select_projection()
+    |> Repo.all()
+    |> Enum.map(&reshape_fetched_task/1)
+  end
+
+  # Hard ceiling on the current-claims read. Live claims are a handful per
+  # agent, so this never truncates a real workspace; it only keeps the read
+  # bounded (the D122 no-unbounded-read rule) without tying it to the window
+  # cap of `fetch_tasks/1`.
+  @current_claims_cap 1000
+
+  @doc false
+  # The tasks an agent holds right now: unarchived, non-goal tasks in a Doing
+  # or Review column with a non-nil `claimed_by_agent`, in the same projected
+  # shape as `fetch_tasks/1`. It applies NO time window and does not share the
+  # window cap, so an agent working a task last updated before the page's
+  # time range still shows as working (W3170). Scoped like `fetch_tasks/1`
+  # (`:scope` through `BoardScope`, optional `:board_id`), in ONE query.
+  def fetch_current_claims(opts) do
+    opts
+    |> scoped_task_query()
+    |> filter_by_board(Keyword.get(opts, :board_id))
+    |> where(^Columns.name_matches(:column, ["Doing", "Review"]))
+    |> where([t], not is_nil(t.claimed_by_agent) and is_nil(t.archived_at))
+    |> order_by([t], desc: t.updated_at)
+    |> limit(^@current_claims_cap)
+    |> select_projection()
+    |> Repo.all()
+    |> Enum.map(&reshape_fetched_task/1)
+  end
+
+  # The board-scoped, goal-excluded base both projected reads share: one
+  # unconditional column join under the :column binding (the scope filter
+  # reuses it via apply_board_scope/2), plus a left join per owner
+  # association, so the column name and every owner resolve in a SINGLE query
+  # — no Repo.preload and no per-association batch.
+  defp scoped_task_query(opts) do
     Task
     |> where([t], t.type != ^:goal)
-    # One unconditional column join under the :column binding (the scope filter
-    # below reuses it via apply_board_scope/2), plus a left join per owner
-    # association, so the column name and both owners resolve in this SINGLE
-    # query — no Repo.preload and no per-association batch. The select carries
-    # only the small scalar fields the derivation modules read.
     |> join(:inner, [t], c in assoc(t, :column), as: :column)
     |> BoardScope.apply_board_scope(Keyword.get(opts, :scope))
     |> join(:left, [t], cb in assoc(t, :created_by), as: :created_by)
     |> join(:left, [t], cpb in assoc(t, :completed_by), as: :completed_by)
-    |> filter_by_board(Keyword.get(opts, :board_id))
-    |> apply_window(opts)
-    |> apply_cap(opts)
-    |> select([t, column: c, created_by: cb, completed_by: cpb], %{
-      id: t.id,
-      identifier: t.identifier,
-      title: t.title,
-      type: t.type,
-      status: t.status,
-      parent_id: t.parent_id,
-      claimed_at: t.claimed_at,
-      claim_expires_at: t.claim_expires_at,
-      completed_at: t.completed_at,
-      reviewed_at: t.reviewed_at,
-      archived_at: t.archived_at,
-      inserted_at: t.inserted_at,
-      updated_at: t.updated_at,
-      created_by_agent: t.created_by_agent,
-      completed_by_agent: t.completed_by_agent,
-      review_status: t.review_status,
-      needs_review: t.needs_review,
-      time_spent_minutes: t.time_spent_minutes,
-      column_name: c.name,
-      board_id: c.board_id,
-      created_by_id: cb.id,
-      created_by_name: cb.name,
-      created_by_email: cb.email,
-      completed_by_id: cpb.id,
-      completed_by_name: cpb.name,
-      completed_by_email: cpb.email
-    })
-    |> Repo.all()
-    |> Enum.map(&reshape_fetched_task/1)
+    |> join(:left, [t], at in assoc(t, :assigned_to), as: :assigned_to)
+  end
+
+  # The projection: only the small scalar fields the derivation modules read,
+  # with each owner as flat fields that reshape_fetched_task/1 turns back into
+  # an owner map or nil. `claimed_by_agent` and `last_signal_at` (W3167) carry
+  # the claimer and its last signal; `assigned_to` is the claimer's owner.
+  defp select_projection(query) do
+    select(
+      query,
+      [t, column: c, created_by: cb, completed_by: cpb, assigned_to: at],
+      %{
+        id: t.id,
+        identifier: t.identifier,
+        title: t.title,
+        type: t.type,
+        status: t.status,
+        parent_id: t.parent_id,
+        claimed_at: t.claimed_at,
+        claim_expires_at: t.claim_expires_at,
+        completed_at: t.completed_at,
+        reviewed_at: t.reviewed_at,
+        archived_at: t.archived_at,
+        inserted_at: t.inserted_at,
+        updated_at: t.updated_at,
+        created_by_agent: t.created_by_agent,
+        completed_by_agent: t.completed_by_agent,
+        claimed_by_agent: t.claimed_by_agent,
+        last_signal_at: t.last_signal_at,
+        review_status: t.review_status,
+        needs_review: t.needs_review,
+        time_spent_minutes: t.time_spent_minutes,
+        column_name: c.name,
+        board_id: c.board_id,
+        created_by_id: cb.id,
+        created_by_name: cb.name,
+        created_by_email: cb.email,
+        completed_by_id: cpb.id,
+        completed_by_name: cpb.name,
+        completed_by_email: cpb.email,
+        assigned_to_id: at.id,
+        assigned_to_name: at.name,
+        assigned_to_email: at.email
+      }
+    )
   end
 
   # Reshapes a projected row back into the struct-like shape the derivation
@@ -134,8 +187,15 @@ defmodule Kanban.Agents.Queries do
       :completed_by,
       owner_or_nil(row.completed_by_id, row.completed_by_name, row.completed_by_email)
     )
+    |> Map.put(
+      :assigned_to,
+      owner_or_nil(row.assigned_to_id, row.assigned_to_name, row.assigned_to_email)
+    )
     |> Map.drop([
       :column_name,
+      :assigned_to_id,
+      :assigned_to_name,
+      :assigned_to_email,
       :created_by_id,
       :created_by_name,
       :created_by_email,
@@ -174,48 +234,18 @@ defmodule Kanban.Agents.Queries do
   # goal, both owner users, and the column are all joined and projected in the
   # SINGLE query. The reshaped maps carry the same fields as `fetch_tasks/1`
   # (`archived_at` included, so the roster built from this set skips an archived
-  # task for status and stuck exactly as the /agents roster does), except
-  # `board_id`, plus a `parent: %{id, target_id}` map — the only two goal fields `DeliveryRollup`'s
+  # task for status and stuck exactly as the /agents roster does, and the
+  # claimer fields, so it attributes current work to the claimer too), plus a
+  # `parent: %{id, target_id}` map — the only two goal fields `DeliveryRollup`'s
   # bridge reads (W1735). The heavy JSONB/text columns of both the task and its
   # parent goal are never transferred.
   def fetch_target_bridged_tasks(opts) do
-    Task
-    |> where([t], t.type != ^:goal)
-    |> join(:inner, [t], c in assoc(t, :column), as: :column)
-    |> BoardScope.apply_board_scope(Keyword.get(opts, :scope))
+    opts
+    |> scoped_task_query()
     |> join(:inner, [t], parent in assoc(t, :parent), as: :parent)
     |> where([parent: parent], not is_nil(parent.target_id))
-    |> join(:left, [t], cb in assoc(t, :created_by), as: :created_by)
-    |> join(:left, [t], cpb in assoc(t, :completed_by), as: :completed_by)
-    |> select([t, column: c, parent: p, created_by: cb, completed_by: cpb], %{
-      id: t.id,
-      identifier: t.identifier,
-      title: t.title,
-      type: t.type,
-      status: t.status,
-      parent_id: t.parent_id,
-      claimed_at: t.claimed_at,
-      claim_expires_at: t.claim_expires_at,
-      completed_at: t.completed_at,
-      reviewed_at: t.reviewed_at,
-      archived_at: t.archived_at,
-      inserted_at: t.inserted_at,
-      updated_at: t.updated_at,
-      created_by_agent: t.created_by_agent,
-      completed_by_agent: t.completed_by_agent,
-      review_status: t.review_status,
-      needs_review: t.needs_review,
-      time_spent_minutes: t.time_spent_minutes,
-      column_name: c.name,
-      created_by_id: cb.id,
-      created_by_name: cb.name,
-      created_by_email: cb.email,
-      completed_by_id: cpb.id,
-      completed_by_name: cpb.name,
-      completed_by_email: cpb.email,
-      parent_goal_id: p.id,
-      parent_target_id: p.target_id
-    })
+    |> select_projection()
+    |> select_merge([parent: p], %{parent_goal_id: p.id, parent_target_id: p.target_id})
     |> Repo.all()
     |> Enum.map(&reshape_bridged_task/1)
   end

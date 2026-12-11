@@ -23,6 +23,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
+  alias Kanban.Agents.Rollup
   alias Kanban.FeatureFlags
   alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
@@ -45,7 +46,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, [], [], empty_delivery_rollup(), no_dependencies())
+    assign_agents_data(socket, {[], [], []}, empty_delivery_rollup(), no_dependencies())
   end
 
   # The dependency assigns with :target_dependencies off: the placeholder uses
@@ -78,7 +79,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     scope = socket.assigns.current_scope
 
     try do
-      {tasks, throughput_tasks} = fetch_task_sets(socket, scope)
+      {tasks, throughput_tasks, claims} = fetch_task_sets(socket, scope)
       # Build the delivery rollup once (board-scoped, no LiveView Ecto) and reuse
       # it for the delivery-health band, the at-risk explainer, and the roster's
       # target annotation + risk-first ordering (W1589).
@@ -86,8 +87,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
       assign_agents_data(
         socket,
-        tasks,
-        throughput_tasks,
+        {tasks, throughput_tasks, claims},
         delivery_rollup,
         dependency_assigns(scope, delivery_rollup)
       )
@@ -117,12 +117,25 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(socket, tasks, throughput_tasks, delivery_rollup, dependencies) do
+  defp assign_agents_data(
+         socket,
+         {tasks, throughput_tasks, claims},
+         delivery_rollup,
+         dependencies
+       ) do
     timezone = socket.assigns.timezone
-    # Only the agents the page shows (W3046): dormant agents and subagents are
-    # left out before the fleet health and the roster are built, so the two
-    # agree. The dormant flag is derived in the context (W1222).
-    agents = tasks |> Agents.list_agents_from(timezone) |> Agents.displayed_roster()
+    # The roster and the drill-down read the selector-window tasks plus every
+    # live claim (W3170), so an agent working a task last updated before the
+    # selected range still shows as working. Events, header stats and trends
+    # stay on the selector window.
+    roster_tasks = Agents.merge_current_claims(tasks, claims)
+    # Only the agents the page shows: subagents are rolled up under their
+    # parent (W3171) and dormant agents left out before the fleet health and
+    # the roster are built, so the two agree and a parent and its subagent
+    # count as one agent. The dormant flag is derived in the context (W1222).
+    agents =
+      roster_tasks |> Agents.list_rolled_up_agents_from(timezone) |> Agents.displayed_roster()
+
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
     metrics =
@@ -130,7 +143,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     assigns =
       socket
-      |> base_assigns(tasks, agents, events, delivery_rollup)
+      |> base_assigns(roster_tasks, agents, events, delivery_rollup)
       |> Map.merge(metrics)
       |> Map.merge(dependencies)
       |> Map.put(:delivery_rollup, delivery_rollup)
@@ -151,7 +164,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # query volume on the hottest path — every load and every 250ms-debounced agent
   # event — on top of the W1733 projection. The boundary math lives in
   # Kanban.Agents (within_time_range/within_fixed_window) so the memory-side and
-  # query-side filters can never drift.
+  # query-side filters can never drift. The third set is the live claims
+  # (W3170), read once with no time window and no window cap, so a claim on an
+  # old task still reaches the roster.
   defp fetch_task_sets(socket, scope) do
     timezone = socket.assigns.timezone
     time_range = socket.assigns.time_range
@@ -161,8 +176,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     tasks = Agents.within_time_range(fetched, time_range, timezone)
     throughput_tasks = Agents.within_fixed_window(fetched, @throughput_window_days, timezone)
+    claims = Agents.fetch_current_claims(scope: scope, board_id: socket.assigns.board_id)
 
-    {tasks, throughput_tasks}
+    {tasks, throughput_tasks, claims}
   end
 
   # Fetch opts for the WIDER of the selector window and the fixed throughput
@@ -221,6 +237,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   defp metric_assigns(tasks, throughput_tasks, agents, timezone, time_range) do
     %{
       stats: Agents.header_stats_from(tasks, timezone),
+      # Its :working is Agents.working_count_from/1 over the selected boards'
+      # displayed roster: the same count the app's surfaces use (W3172).
       fleet_health: Agents.fleet_health_from(agents),
       throughput_and_success: Agents.throughput_and_success_from(throughput_tasks, timezone),
       throughput_trends:
@@ -232,8 +250,11 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # sort ahead of the rest, and (because Enum.sort_by/3 is stable) each group
   # keeps the roster's recency order. Agents with no target stay in the second
   # group and still render — none are dropped.
+  # The rollup keys targets by each identity the agents acted under, so a
+  # subagent's annotations are rolled up to match the roster entry (W3171).
   defp order_risk_first(agents, agent_targets) do
-    Enum.sort_by(agents, &if(on_at_risk?(&1, agent_targets), do: 0, else: 1))
+    rolled_targets = Rollup.roll_up_keys(agent_targets)
+    Enum.sort_by(agents, &if(on_at_risk?(&1, rolled_targets), do: 0, else: 1))
   end
 
   defp on_at_risk?(agent, agent_targets) do

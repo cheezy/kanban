@@ -252,7 +252,9 @@ defmodule KanbanWeb.BoardLive.BoardState do
       Columns.named?(column, "Backlog") and Map.get(task, :type) in [:work, :defect]
   end
 
-  @goal_hierarchy_columns ~w(Backlog Ready Done)
+  # Every standard column, so a goal and its children stay together wherever
+  # they are, Doing and Review included.
+  @goal_hierarchy_columns ~w(Backlog Ready Doing Review Done)
 
   defp sort_column_tasks(tasks, %{name: name}) when name in @goal_hierarchy_columns,
     do: Tasks.sort_by_goal_hierarchy(tasks)

@@ -151,4 +151,34 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
            "a 5-event burst issued #{burst} queries vs #{one_reload} for one reload — " <>
              "the debounce should coalesce the burst into a single reload"
   end
+
+  # W3170: the live claims are read in ONE query per load, never one per agent
+  # or per board, so claims spread over many boards add no queries to a reload.
+  test "/agents query count stays within its limit with claims on many boards",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    reload = fn ->
+      count_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+    end
+
+    before_claims = reload.()
+
+    for n <- 1..5 do
+      doing = user |> board_fixture() |> column_fixture(%{name: "Doing"})
+      doing |> task_fixture() |> claim_task_fixture("Claimer #{n}", user)
+    end
+
+    with_claims = reload.()
+
+    assert with_claims == before_claims,
+           "a reload issued #{with_claims} queries with claims on five more boards vs " <>
+             "#{before_claims} before — the claims read must not grow per board or agent"
+
+    assert has_element?(view, ~s([data-agent-name="Claimer 5"] [data-agent-status="working"]))
+  end
 end

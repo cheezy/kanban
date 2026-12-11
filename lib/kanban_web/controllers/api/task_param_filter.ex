@@ -44,6 +44,8 @@ defmodule KanbanWeb.API.TaskParamFilter do
     position
     claimed_at
     claim_expires_at
+    claimed_by_agent
+    last_signal_at
     completed_at
     completed_by_id
     completed_by_agent
@@ -91,6 +93,8 @@ defmodule KanbanWeb.API.TaskParamFilter do
     assigned_to_id
     claimed_at
     claim_expires_at
+    claimed_by_agent
+    last_signal_at
     completed_at
     completed_by_id
     completed_by_agent
@@ -133,6 +137,15 @@ defmodule KanbanWeb.API.TaskParamFilter do
   """
   def forbidden_api_update_fields, do: @forbidden_api_update_fields
 
+  @doc """
+  The fields an API client may not set via `POST /api/tasks`.
+
+  Exposed, like `forbidden_api_update_fields/0`, so tests can enumerate the
+  list rather than restate it — `docs/TASK-WRITING-GUIDE.md` names every one,
+  and its test fails when the two drift.
+  """
+  def forbidden_api_create_fields, do: @forbidden_api_create_fields
+
   # (D227) The rejection message for a refused PATCH. Its whole job is to tell a
   # caller where the field IS written, so a reason naming the wrong endpoint is
   # worse than a vague one — it sends them somewhere that rejects them again for
@@ -145,8 +158,12 @@ defmodule KanbanWeb.API.TaskParamFilter do
   # (`AgentWorkflow.Completion.completion_changeset/5`) — despite the name, `mark_reviewed`
   # does not write it. `review_requested_at` is stamped by the completion
   # changeset too (and by a board drag into Review), never by a caller.
+  # `claimed_by_agent` sits with the claim fields because the claim endpoint
+  # writes it (W3168). `last_signal_at` is deliberately NOT here yet: the claim
+  # sets it, but the signal workflow that keeps it current does not exist, so
+  # it takes the catch-all reason until that workflow names its own endpoint.
   @claim_and_completion_update_fields ~w(
-    status assigned_to_id claimed_at claim_expires_at completed_at
+    status assigned_to_id claimed_at claim_expires_at claimed_by_agent completed_at
     completed_by_id completed_by_agent completion_summary completion_notes
     actual_complexity actual_files_changed time_spent_minutes review_report
     workflow_steps explorer_result reviewer_result review_requested_at
