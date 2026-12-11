@@ -907,18 +907,70 @@ def boards_unread(root, files, data, tool_input):
             "the branch builds as project/Android<Name>.dc.html in the dispatch, read each with "
             "mcp__claude-artifacts__read_file, check the design table against it and fix each difference"
         )
+    problems = []
     path = transcript_for(data)
-    if not path or not os.path.isfile(path):
-        return None
-    read = android_boards_read(path, last_claim(path))
-    unread = [name for name in named if name not in read]
-    if not unread:
+    if path and os.path.isfile(path):
+        read = android_boards_read(path, last_claim(path))
+        unread = [name for name in named if name not in read]
+        if unread:
+            problems.append(
+                "the dispatch names Android boards not read with mcp__claude-artifacts__read_file since the task claim: "
+                + ", ".join(f"project/{name}.dc.html" for name in unread)
+                + ". Read each, check the design table against it and fix each difference"
+            )
+    problem = design_table_missing(root, tool_input, named)
+    if problem:
+        problems.append(problem)
+    return "; and ".join(problems) or None
+
+
+DESIGN_TABLE_ROW = re.compile(r"^\s*\|(?!\s*:?-{3,})")
+DESIGN_TABLE_HEADING = re.compile(r"^\s*#+\s")
+DESIGN_TABLE_BOARD = re.compile(r"\b(Android[A-Za-z0-9]+)\b")
+
+
+def design_table_missing(root, tool_input, named):
+    """Why the Android review must wait for the design table, or None. The table is
+    .stride/.design-<task>.md, written right after the boards are read and before the
+    first composable edit: one heading per named board and, under it, a Markdown table
+    of the board's rules (rule, value, Compose parameter or departure). W2837 read its
+    boards 12 s after one compaction and 2 min before the next, built the sheets from
+    memory, and round 1 found five or more medium sheet mismatches; a table on disk
+    outlives a compaction, the context does not."""
+    task = task_id(root, tool_input)
+    record = f".stride/.design-{task or '<task>'}.md"
+    fix = (
+        f"Write {record} with a heading per board naming project/Android<Name>.dc.html and, under each, a table "
+        "row per rule the board and stride-mobile.css draw (rule, value, Compose parameter or departure), "
+        "check the Kotlin against it (stride-android-design)"
+    )
+    path = os.path.join(root, record)
+    if not task or not os.path.isfile(path):
+        return f"the branch changes Kotlin that draws and the design table {record} does not exist. {fix}"
+    rows = design_table_rows(read_text(path))
+    empty = [name for name in named if rows.get(name, 0) < 2]
+    if not empty:
         return None
     return (
-        "the dispatch names Android boards not read with mcp__claude-artifacts__read_file since the task claim: "
-        + ", ".join(f"project/{name}.dc.html" for name in unread)
-        + ". Read each, check the design table against it and fix each difference"
+        f"the design table {record} has no section with a table for "
+        + ", ".join(f"project/{name}.dc.html" for name in empty)
+        + f". {fix}"
     )
+
+
+def design_table_rows(text):
+    """{board name: table lines under its headings}, the separator line not counted, so a
+    header row and one rule make 2."""
+    rows = {}
+    current = []
+    for line in text.splitlines():
+        if DESIGN_TABLE_HEADING.match(line):
+            current = DESIGN_TABLE_BOARD.findall(line)
+            continue
+        if DESIGN_TABLE_ROW.match(line):
+            for name in current:
+                rows[name] = rows.get(name, 0) + 1
+    return rows
 
 
 def android_boards_read(path, claim):

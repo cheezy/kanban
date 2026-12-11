@@ -252,6 +252,12 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   `AndroidCapture`, and rounds 2 to 5 each found one more value from the
   board it had not read (W2833). W2835 changed only a view model and a Hilt
   module in `app`, which draw nothing, and was asked for a board (W2835).
+  The same dispatch is refused until `.stride/.design-<task>.md` exists with
+  a heading naming each board the dispatch names and, under it, a Markdown
+  table with a header and at least one rule row. W2837 read its boards
+  between two compactions, built its sheets from memory, and round 1 found
+  five or more medium sheet mismatches; a table on disk outlives a
+  compaction (W2837).
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the

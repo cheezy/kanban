@@ -69,6 +69,7 @@ the convention plugins in `build-logic`; and the generators' tests are the
 | `view-decision` | `enabled = ` with a comparison, a negation, `&&`, `\|\|` or a predicate in a composable | screens |
 | `view-formatting` | A string template, `String.format`, `.format(`, a number or date formatter, or `toString() +` in a composable's file; a test tag or list key may build its own | screens |
 | `text-style-copy` | `.copy(` of a `MaterialTheme.typography` or `StrideTextStyles` style that sets its size, weight, line height or letter spacing, in a file that declares a composable; the value goes into the generated styles | screens, design system |
+| `feature-notice` | A function whose name ends in `Notice` declared in a screen module; a notice is core:designsystem's `StrideNotice` with a `StatusTone` | screens |
 | `empty-click` | `onClick = {}` or an empty `clickable {}`: an action not built yet is disabled | screens, design system |
 | `doc-list` | A list item (`-`, `+`, `•`, `1.`) in a doc comment | main code |
 | `doc-length` | A doc comment over eight lines, its `/**` and `*/` included | main code |

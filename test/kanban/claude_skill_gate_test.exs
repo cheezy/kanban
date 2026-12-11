@@ -781,6 +781,15 @@ EOF],
       end
     end
     """
+    @design_table """
+    # W1 design table
+
+    ## project/AndroidReview.dc.html
+
+    | rule | value | Compose |
+    |---|---|---|
+    | .card padding | 16 px | padding(16.dp) |
+    """
     @test_skills @screen_skills ++
                    ~w(android-skills:android-testing stride-development-guidelines
                       elixir-phoenix-guide:elixir-essentials elixir-phoenix-guide:testing-essentials)
@@ -799,7 +808,69 @@ EOF],
           [dispatch(ctx, "stride-android-reviewer", 0)]
       )
 
+      design_table(ctx, "W1", @design_table)
       %{kotlin: kotlin}
+    end
+
+    test "refuses the dispatch until the design table exists (W2837)", ctx do
+      File.rm!(Path.join(ctx.root, ".stride/.design-W1.md"))
+      reason = denied!(android_review(ctx))
+      assert reason =~ "the design table .stride/.design-W1.md does not exist"
+      assert reason =~ "a heading per board naming project/Android<Name>.dc.html"
+      refute reason =~ "not read with mcp__claude-artifacts__read_file"
+    end
+
+    test "refuses a design table with a heading but no rule under it (W2837)", ctx do
+      design_table(
+        ctx,
+        "W1",
+        "## project/AndroidReview.dc.html\n\n| rule | value | Compose |\n|---|---|---|\n"
+      )
+
+      reason = denied!(android_review(ctx))
+
+      assert reason =~
+               ".stride/.design-W1.md has no section with a table for project/AndroidReview.dc.html."
+    end
+
+    test "names only the boards the design table has no section for (W2837)", ctx do
+      write_transcript(ctx, [
+        claim(ctx, -200),
+        board_read(ctx, -150, %{
+          "paths" => ["project/AndroidReview.dc.html", "project/AndroidCapture.dc.html"]
+        })
+      ])
+
+      reason =
+        denied!(
+          android_review(
+            ctx,
+            "boards: project/AndroidReview.dc.html, project/AndroidCapture.dc.html"
+          )
+        )
+
+      assert reason =~ "has no section with a table for project/AndroidCapture.dc.html."
+      refute reason =~ "for project/AndroidReview.dc.html"
+    end
+
+    test "counts a table under a heading that names the board without its path (W2837)", ctx do
+      design_table(
+        ctx,
+        "W1",
+        "# AndroidReview\n| rule | value |\n| --- | --- |\n| .btn padding | 20 dp |\n"
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "asks for no design table when the branch's Kotlin draws nothing (W2837)", ctx do
+      File.rm!(ctx.kotlin)
+      File.rm!(Path.join(ctx.root, ".stride/.design-W1.md"))
+      network = Path.join(ctx.root, "mobile/android/core/network/src/main/kotlin/Client.kt")
+      network |> Path.dirname() |> File.mkdir_p!()
+      File.write!(network, "class Client\n")
+
+      assert android_review(ctx) == nil
     end
 
     test "refuses the stride-android-reviewer dispatch until a named board is read since the claim (W2832)",
@@ -1715,6 +1786,12 @@ EOF],
     full |> Path.dirname() |> File.mkdir_p!()
     File.write!(full, content)
     File.touch!(full, unix(ctx, -100))
+  end
+
+  defp design_table(ctx, task, text) do
+    dir = Path.join(ctx.root, ".stride")
+    File.mkdir_p!(dir)
+    dir |> Path.join(".design-#{task}.md") |> File.write!(text)
   end
 
   defp break_it_record(ctx, task, entries) do

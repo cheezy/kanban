@@ -206,6 +206,14 @@ defmodule Mix.Android.Lessons do
         in_files: @composable
       ),
       rule(
+        "feature-notice",
+        ~r/\bfun\s+[A-Z]\w*Notice\s*\(/,
+        [:ui],
+        "Show a notice through core:designsystem's `StrideNotice` with a `StatusTone`; a " <>
+          "screen's own notice composable draws the `.notice` rule a second time",
+        "stride-android-design, Before you write (W2836, W2837)"
+      ),
+      rule(
         "hard-coded-colour",
         ~r/\bColor\(\s*(0x|\d|red\s*=)|\bColor\.(Red|Blue|Green|Black|White|Gray|LightGray|DarkGray|Yellow|Cyan|Magenta)\b|\bColor\.parseColor\(/,
         [:ui],
