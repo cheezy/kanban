@@ -3475,4 +3475,114 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert new_task.identifier in current_identifiers(refreshed)
     end
   end
+
+  describe "the As the apps see it section (W3176)" do
+    setup [:register_and_log_in_user]
+
+    @apps_entry "[data-agent-detail-apps] [data-apps-view-entry]"
+    @apps_toggle ~s([data-agent-detail-section-toggle="apps"])
+
+    test "/agents expands the apps section and shows the entry", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      seed_working_agent(board, "Claude")
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      view |> element(@claude_card) |> render_click()
+
+      assert render(element(view, @apps_toggle)) =~ ~s(aria-expanded="false")
+      refute has_element?(view, @apps_entry)
+
+      view |> element(@apps_toggle) |> render_click()
+
+      assert render(element(view, @apps_toggle)) =~ ~s(aria-expanded="true")
+      entry = render(element(view, @apps_entry))
+      assert entry =~ "Claude"
+      assert entry =~ "Working"
+      assert entry =~ "Agents working"
+      assert has_element?(view, ~s([data-apps-view-field="agents_working"]), "1")
+    end
+
+    test "/agents collapses the section again and stops loading it", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      seed_working_agent(board, "Claude")
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      view |> element(@claude_card) |> render_click()
+      toggle_apps(view)
+      assert has_element?(view, @apps_entry)
+
+      toggle_apps(view)
+      refute has_element?(view, @apps_entry)
+      assert render(element(view, @apps_toggle)) =~ ~s(aria-expanded="false")
+      assert apps_view(view) == nil
+    end
+
+    test "/agents renders the section in another locale", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      seed_working_agent(board, "Claude")
+
+      {:ok, view, _html} =
+        conn
+        |> Plug.Test.init_test_session(%{"locale" => "fr"})
+        |> live(~p"/agents")
+
+      view |> element(@claude_card) |> render_click()
+      assert render(element(view, @apps_toggle)) =~ "Tel que les applications le voient"
+
+      toggle_apps(view)
+      entry = render(element(view, @apps_entry))
+      assert entry =~ "Agents au travail"
+      assert entry =~ "Tâches en cours"
+    end
+
+    test "A live claim updates the expanded section", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      seed_working_agent(board, "Claude")
+      [doing | _] = board |> Kanban.Columns.list_columns() |> Enum.filter(&(&1.name == "Doing"))
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      view |> element(@claude_card) |> render_click()
+      toggle_apps(view)
+
+      new_task = doing |> task_fixture() |> claim_task_fixture("Claude", nil)
+      refute render(element(view, @apps_entry)) =~ new_task.identifier
+
+      Phoenix.PubSub.broadcast(
+        Kanban.PubSub,
+        "agents:#{board.id}",
+        {:agent_event, %{kind: :claim, task_id: new_task.id, board_id: board.id}}
+      )
+
+      apps_view_eventually(view, &(new_task.identifier in current_identifiers(&1)))
+
+      assert view
+             |> element(~s([data-apps-view-field="current_tasks"]))
+             |> render() =~ new_task.identifier
+    end
+
+    test "The open section shows no_entry once its agent goes dormant", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      {:ok, task} = seed_working_agent(board, "Claude")
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      view |> element(@claude_card) |> render_click()
+      toggle_apps(view)
+      assert has_element?(view, @apps_entry)
+
+      # Pull the rug: the agent's only activity now lies 15 days back, so the
+      # apps no longer list it, and the open section must say so on refresh.
+      stale = :second |> DateTime.utc_now() |> DateTime.add(-15, :day)
+      {:ok, _stale} = Tasks.update_task(task, %{claimed_at: stale})
+
+      Phoenix.PubSub.broadcast(
+        Kanban.PubSub,
+        "agents:#{board.id}",
+        {:agent_event, %{kind: :claim, task_id: task.id, board_id: board.id}}
+      )
+
+      assert apps_view_eventually(view, &(&1 == :no_entry)) == :no_entry
+      refute has_element?(view, @apps_entry)
+      assert has_element?(view, "[data-agent-detail-apps] [data-apps-view-no-entry]")
+    end
+  end
 end

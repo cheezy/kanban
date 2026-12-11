@@ -389,6 +389,7 @@ defmodule KanbanWeb.AgentsLive do
                   detail={@agent_detail}
                   expanded_sections={@expanded_detail_sections}
                   on_toggle="toggle_detail_section"
+                  apps_view={@apps_view}
                 />
               </div>
 

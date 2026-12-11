@@ -242,6 +242,7 @@ msgstr "编辑看板"
 msgid "Get started by creating columns for your board."
 msgstr "通过为看板创建列来开始。"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/live/admin/organization_live/form.ex
 #: lib/kanban_web/live/admin/organization_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/show.html.heex
@@ -631,6 +632,7 @@ msgstr "只有看板所有者可以删除此看板"
 msgid "Only the board owner can edit this board"
 msgstr "只有看板所有者可以编辑此看板"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/target_live/form.html.heex
@@ -760,6 +762,7 @@ msgstr "尚无评论"
 msgid "No history available"
 msgstr "无可用历史"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/board_live/webhook_views.ex
@@ -2484,6 +2487,7 @@ msgstr "队列等待时间"
 msgid "Queue and wait time analysis"
 msgstr "队列和等待时间分析"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/board_header.ex
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
@@ -2579,6 +2583,7 @@ msgid "Time tasks spend waiting for human review after completion"
 msgstr "任务完成后等待人工审查的时间"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
@@ -3172,6 +3177,7 @@ msgstr "按 agent 与人类拆分的周期时间。吞吐量。人类成为瓶�
 msgid "Diff, tests, acceptance, hook telemetry — one pane. Approve with one keystroke."
 msgstr "Diff、测试、验收、hook 遥测——同一面板。一键批准。"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/board_header.ex
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
@@ -4749,6 +4755,7 @@ msgstr "预估文件"
 msgid "Human task"
 msgstr "人工任务"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
@@ -4781,6 +4788,7 @@ msgstr "成功"
 msgid "Testing strategy"
 msgstr "测试策略"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/emails/digest_email.ex
 #, elixir-autogen, elixir-format
@@ -4797,12 +4805,14 @@ msgstr "在哪里"
 msgid "Workflow steps"
 msgstr "工作流步骤"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
 msgstr "工作中"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
@@ -6776,6 +6786,7 @@ msgstr "清除"
 msgid "Operator"
 msgstr "操作员"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
 #, elixir-autogen, elixir-format
@@ -6849,6 +6860,7 @@ msgid "Recent activity"
 msgstr "最近活动"
 
 #: lib/kanban_web/components/agent_detail_panel.ex
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #, elixir-autogen, elixir-format
 msgid "None"
@@ -7207,6 +7219,7 @@ msgstr "暂无交付目标。"
 msgid "Soonest target date"
 msgstr "最近的目标日期"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
 #, elixir-autogen, elixir-format
 msgid "Dormant"
@@ -7431,6 +7444,7 @@ msgstr "所有时间"
 msgid "Last 30 days"
 msgstr "最近30天"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Last 7 days"
@@ -7479,6 +7493,7 @@ msgstr "已停用"
 msgid "Every account registered on this instance."
 msgstr "此实例上注册的所有账户。"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #, elixir-autogen, elixir-format
@@ -13950,6 +13965,7 @@ msgstr "上次送达"
 msgid "Needs attention"
 msgstr "需要处理"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/device_list.ex
 #: lib/kanban_web/live/org_live/audit_streaming_row.ex
 #, elixir-autogen, elixir-format
@@ -18819,3 +18835,43 @@ msgstr "等待 %{name}（预计 %{date}）"
 #, elixir-autogen, elixir-format
 msgid "Waits on another target (est. %{date})"
 msgstr "等待另一个交付目标（预计 %{date}）"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Agents working"
+msgstr "工作中的智能体"
+
+#: lib/kanban_web/components/agent_detail_panel.ex
+#, elixir-autogen, elixir-format
+msgid "As the apps see it"
+msgstr "应用中的显示"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Current task"
+msgstr "当前任务"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Current tasks"
+msgstr "当前任务列表"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Last active"
+msgstr "最近活动"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "The Stride apps don't list this agent."
+msgstr "Stride 应用不会列出此智能体。"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Via"
+msgstr "通过"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Your plan doesn't include the Stride apps, so they show nothing for this agent."
+msgstr "您的套餐不包含 Stride 应用，因此应用不会显示此智能体的任何内容。"

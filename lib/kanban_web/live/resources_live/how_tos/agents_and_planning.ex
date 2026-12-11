@@ -67,7 +67,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Looking at One Agent",
             content:
-              "Click an agent's card to filter the feed to that agent and open its details:\n\n- **Current work**: the task it holds now.\n- **Claims**: the tasks it has claimed.\n- **Failures**: its tasks whose review was rejected.\n- **Recent activity**: its last 20 events.\n\nClick the card again, or **Clear**, to see every agent. The details are for reading only.",
+              "Click an agent's card to filter the feed to that agent and open its details:\n\n- **Current work**: the task it holds now.\n- **Claims**: the tasks it has claimed.\n- **Failures**: its tasks whose review was rejected.\n- **Recent activity**: its last 20 events.\n- **As the apps see it**: closed until you open it. It shows the agent exactly as the Stride apps for iPhone and Android see it: its owner, status, current tasks, the subagents it works through, its counts for today and the last 7 days, when it was last active, and how many agents are working. Each time shows in your time zone with its UTC time beside it. If your plan has no app access, or the apps don't list the agent, it says so.\n\nClick the card again, or **Clear**, to see every agent. The details are for reading only.",
             image: "/images/resources/guides/watching-your-agents-step-5.png",
             image_width: 1184,
             image_height: 518

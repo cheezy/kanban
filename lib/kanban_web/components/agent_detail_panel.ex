@@ -3,13 +3,16 @@ defmodule KanbanWeb.AgentDetailPanel do
   View-only drill-down panel for a single agent.
 
   Renders the map returned by `Kanban.Agents.agent_detail/2` — the agent's
-  current work, claim history, failures, and recent activity — using the
+  current work, claim history, failures, and recent activity — and, at its
+  foot, the collapsed "As the apps see it" section
+  (`KanbanWeb.AgentDetailPanel.AppsSection`), using the
   existing `stride-screen` design tokens so it reads correctly in light and
   dark mode. Purely presentational: no control actions and no transcript or
   token-level detail. The caller passes the `:detail` map via an attr.
   """
   use KanbanWeb, :html
 
+  alias KanbanWeb.AgentDetailPanel.AppsSection
   alias KanbanWeb.LocalTime
   alias KanbanWeb.TaskTokens
 
@@ -28,9 +31,14 @@ defmodule KanbanWeb.AgentDetailPanel do
       `current_task` is `nil` when the agent holds no active task; the lists
       may be empty.
     * `expanded_sections` — a `MapSet` of the section keys (`"current"`,
-      `"claims"`, `"failures"`, `"activity"`) that are currently expanded.
-      `nil` (the default) means every section is expanded, so the component
-      renders fully when used standalone.
+      `"claims"`, `"failures"`, `"activity"`, `"apps"`) that are currently
+      expanded. `nil` (the default) means every section is expanded, so the
+      component renders fully when used standalone.
+    * `apps_view` — the "As the apps see it" result from
+      `KanbanWeb.AgentsLive.AppsView.load/3`, rendered by
+      `KanbanWeb.AgentDetailPanel.AppsSection.body/1` at the panel's foot:
+      `nil` (the default, not loaded), `:plan_locked`, `:no_entry`, or
+      `{:ok, %{entry: entry, agents_working: count}}`.
     * `on_toggle` — the `phx-click` event name a section's title row fires to
       collapse/expand itself (with `phx-value-section`). `nil` (the default)
       renders the title rows as inert buttons, for standalone/preview use.
@@ -38,6 +46,7 @@ defmodule KanbanWeb.AgentDetailPanel do
   attr :detail, :map, required: true
   attr :expanded_sections, :any, default: nil
   attr :on_toggle, :string, default: nil
+  attr :apps_view, :any, default: nil
 
   def panel(assigns) do
     ~H"""
@@ -137,6 +146,18 @@ defmodule KanbanWeb.AgentDetailPanel do
         >
           {gettext("No recent activity.")}
         </p>
+      </div>
+
+      <div data-agent-detail-apps style="display: flex; flex-direction: column; gap: 6px;">
+        <.section_heading
+          label={gettext("As the apps see it")}
+          section="apps"
+          expanded={expanded?(@expanded_sections, "apps")}
+          on_toggle={@on_toggle}
+          highlight_soft="var(--surface-sunken)"
+          highlight_tone="var(--ink-3)"
+        />
+        <AppsSection.body :if={expanded?(@expanded_sections, "apps")} apps_view={@apps_view} />
       </div>
     </section>
     """

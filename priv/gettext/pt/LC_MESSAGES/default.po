@@ -242,6 +242,7 @@ msgstr "Editar quadro"
 msgid "Get started by creating columns for your board."
 msgstr "Comece criando colunas para o seu quadro."
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/live/admin/organization_live/form.ex
 #: lib/kanban_web/live/admin/organization_live/index.html.heex
 #: lib/kanban_web/live/admin/organization_live/show.html.heex
@@ -631,6 +632,7 @@ msgstr "Apenas o proprietário do quadro pode excluir este quadro"
 msgid "Only the board owner can edit this board"
 msgstr "Apenas o proprietário do quadro pode editar este quadro"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/members_form_component.ex
 #: lib/kanban_web/live/target_live/form.html.heex
@@ -760,6 +762,7 @@ msgstr "Ainda não há comentários"
 msgid "No history available"
 msgstr "Não há histórico disponível"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/admin/feature_flag_live/index.html.heex
 #: lib/kanban_web/live/board_live/webhook_views.ex
@@ -2486,6 +2489,7 @@ msgstr "Tempo de espera na fila"
 msgid "Queue and wait time analysis"
 msgstr "Análise de fila e tempo de espera"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/board_header.ex
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
@@ -2581,6 +2585,7 @@ msgid "Time tasks spend waiting for human review after completion"
 msgstr "Tempo que as tarefas passam aguardando revisão após a conclusão"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
@@ -3175,6 +3180,7 @@ msgstr "Tempo de ciclo separado por agente e humano. Débito. Onde os humanos s�
 msgid "Diff, tests, acceptance, hook telemetry — one pane. Approve with one keystroke."
 msgstr "Diff, testes, aceitação, telemetria dos hooks — num só painel. Aprove com uma tecla."
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/board_header.ex
 #: lib/kanban_web/components/board_pulse_card.ex
 #: lib/kanban_web/components/boards_header.ex
@@ -4757,6 +4763,7 @@ msgstr "Arquivos estimados"
 msgid "Human task"
 msgstr "Tarefa humana"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
@@ -4789,6 +4796,7 @@ msgstr "Sucesso"
 msgid "Testing strategy"
 msgstr "Estratégia de testes"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/emails/digest_email.ex
 #, elixir-autogen, elixir-format
@@ -4805,12 +4813,14 @@ msgstr "Onde"
 msgid "Workflow steps"
 msgstr "Etapas do fluxo de trabalho"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Working"
 msgstr "A trabalhar"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
@@ -6801,6 +6811,7 @@ msgstr "Limpar"
 msgid "Operator"
 msgstr "Operador"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
 #, elixir-autogen, elixir-format
@@ -6874,6 +6885,7 @@ msgid "Recent activity"
 msgstr "Atividade recente"
 
 #: lib/kanban_web/components/agent_detail_panel.ex
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/live/org_live/audit_stream_destination.html.heex
 #, elixir-autogen, elixir-format
 msgid "None"
@@ -7232,6 +7244,7 @@ msgstr "Ainda não há alvos de entrega."
 msgid "Soonest target date"
 msgstr "Data-alvo mais próxima"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
 #, elixir-autogen, elixir-format
 msgid "Dormant"
@@ -7463,6 +7476,7 @@ msgstr "Todo o período"
 msgid "Last 30 days"
 msgstr "Últimos 30 dias"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Last 7 days"
@@ -7511,6 +7525,7 @@ msgstr "Desativado"
 msgid "Every account registered on this instance."
 msgstr "Todas as contas registradas nesta instância."
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #, elixir-autogen, elixir-format
@@ -13999,6 +14014,7 @@ msgstr "Última entrega"
 msgid "Needs attention"
 msgstr "Requer atenção"
 
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/device_list.ex
 #: lib/kanban_web/live/org_live/audit_streaming_row.ex
 #, elixir-autogen, elixir-format
@@ -18906,3 +18922,43 @@ msgstr "Aguarda %{name} (est. %{date})"
 #, elixir-autogen, elixir-format
 msgid "Waits on another target (est. %{date})"
 msgstr "Aguarda outro alvo (est. %{date})"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Agents working"
+msgstr "Agentes trabalhando"
+
+#: lib/kanban_web/components/agent_detail_panel.ex
+#, elixir-autogen, elixir-format
+msgid "As the apps see it"
+msgstr "Como os apps veem"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Current task"
+msgstr "Tarefa atual"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Current tasks"
+msgstr "Tarefas atuais"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Last active"
+msgstr "Última atividade"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "The Stride apps don't list this agent."
+msgstr "Os apps do Stride não listam este agente."
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Via"
+msgstr "Via"
+
+#: lib/kanban_web/components/agent_detail_panel/apps_section.ex
+#, elixir-autogen, elixir-format
+msgid "Your plan doesn't include the Stride apps, so they show nothing for this agent."
+msgstr "Seu plano não inclui os apps do Stride, então eles não mostram nada para este agente."
