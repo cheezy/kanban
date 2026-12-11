@@ -325,4 +325,59 @@ defmodule Kanban.Agents.Roster do
   end
 
   defp now_naive, do: NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+  @doc """
+  Orders agents for the `/agents` roster with the live ordering, so the agents
+  that need attention come first (`docs/plans/LIVE-AGENT-VIEW-DESIGN.md`,
+  section 6). Pure: it reads only the agents and `now`.
+
+    1. **Stuck** agents, longest on their current task first. Stuck is the one
+       state that needs attention today. When later phases add **Failed hook**
+       and **Silent**, they go ahead of Stuck, in that order.
+    2. **Working** agents, longest on their current task first, measured from
+       the current task's `claimed_at` to `now`. An agent with no `claimed_at`
+       comes after those with one.
+    3. **Waiting** for review, most recently active first.
+    4. **Idle** agents, most recently active first; no activity time comes last.
+    5. **Dormant** agents, most recently active first. The `/agents` page
+       leaves them out through `Kanban.Agents.displayed_roster/1`, so this group
+       only orders a list that still holds them.
+
+  Agents with equal keys are ordered by name, then by owner key, so the order
+  never depends on the input order.
+  """
+  @spec live_order([Agent.t()], DateTime.t()) :: [Agent.t()]
+  def live_order(agents, %DateTime{} = now) do
+    Enum.sort_by(agents, &live_order_key(&1, now))
+  end
+
+  # {group, time key, name, owner_key}. A nil time key sorts after every
+  # integer (Erlang term order puts numbers before atoms), so a missing
+  # claim or activity time goes last in its group.
+  defp live_order_key(agent, now) do
+    {live_group(agent), live_time_key(agent, now), agent.name, agent.owner_key}
+  end
+
+  defp live_group(%Agent{stuck: true}), do: 0
+  defp live_group(%Agent{dormant: true}), do: 4
+  defp live_group(%Agent{status: :working}), do: 1
+  defp live_group(%Agent{status: :waiting}), do: 2
+  defp live_group(%Agent{}), do: 3
+
+  # Stuck and working: minus the seconds on the current task, so the longest
+  # comes first. Everyone else: seconds since the last activity, so the most
+  # recent comes first.
+  defp live_time_key(%Agent{stuck: stuck, status: status} = agent, now)
+       when stuck or status == :working,
+       do: seconds_on_task(agent.current_task, now)
+
+  defp live_time_key(%Agent{last_active_at: nil}, _now), do: nil
+
+  defp live_time_key(%Agent{last_active_at: last_active_at}, now),
+    do: now |> DateTime.to_naive() |> NaiveDateTime.diff(last_active_at, :second)
+
+  defp seconds_on_task(%{claimed_at: %DateTime{} = claimed_at}, now),
+    do: -DateTime.diff(now, claimed_at, :second)
+
+  defp seconds_on_task(_current_task, _now), do: nil
 end

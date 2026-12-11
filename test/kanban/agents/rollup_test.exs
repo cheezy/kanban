@@ -100,22 +100,4 @@ defmodule Kanban.Agents.RollupTest do
       assert Rollup.via([]) == []
     end
   end
-
-  describe "roll_up_keys/1" do
-    test "joins a parent's and its subagents' lists under the parent, without duplicates" do
-      map = %{
-        {"P", "1"} => [:a],
-        {"P (runner)", "1"} => [:a, :b],
-        {"P (runner)", "2"} => [:c],
-        {"Q", "1"} => []
-      }
-
-      rolled = Rollup.roll_up_keys(map)
-
-      assert Enum.sort(rolled[{"P", "1"}]) == [:a, :b]
-      assert rolled[{"P", "2"}] == [:c]
-      assert rolled[{"Q", "1"}] == []
-      refute Map.has_key?(rolled, {"P (runner)", "1"})
-    end
-  end
 end

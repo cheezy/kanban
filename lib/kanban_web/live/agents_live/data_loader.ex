@@ -23,7 +23,6 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
-  alias Kanban.Agents.Rollup
   alias Kanban.FeatureFlags
   alias Kanban.Targets
   alias Kanban.Targets.AppDependencies
@@ -79,9 +78,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     try do
       {tasks, claims} = fetch_task_sets(socket, scope)
       # Build the delivery rollup once (board-scoped, no LiveView Ecto) and reuse
-      # it for the at-risk explainer and the roster's risk-first ordering
-      # (W1589). The card and feed target names come from goal_targets_for/3
-      # instead, which needs no rollup (W3181).
+      # it for the at-risk explainer (W1589). The card and feed target names
+      # come from goal_targets_for/3 instead (W3181), and the roster order from
+      # Agents.live_order/2 (W3182); neither needs the rollup.
       delivery_rollup = DeliveryRollup.build(scope, timezone: socket.assigns.timezone)
 
       socket
@@ -186,9 +185,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # The roster, event, and drill-down assigns derived from the shared task fetch.
   defp base_assigns(socket, tasks, agents, events, delivery_rollup) do
     %{
-      # Order the roster risk-first: agents advancing a goal inside an at-risk
-      # target float to the top, everything else keeps its recency order.
-      agents: order_risk_first(agents, delivery_rollup.agent_targets),
+      # The live ordering (design section 6): the agents that need attention
+      # first. The rule lives in the Agents context.
+      agents: Agents.live_order(agents, DateTime.utc_now()),
       all_events: events,
       events: Filters.apply_filters(events, socket.assigns.filter, socket.assigns.selected_agent),
       # Recompute the open agent's drill-down so it refreshes on the same
@@ -217,23 +216,6 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       # displayed roster: the same count the app's surfaces use (W3172).
       fleet_health: Agents.fleet_health_from(agents)
     }
-  end
-
-  # Stable risk-first ordering: agents advancing a goal inside an at-risk target
-  # sort ahead of the rest, and (because Enum.sort_by/3 is stable) each group
-  # keeps the roster's recency order. Agents with no target stay in the second
-  # group and still render — none are dropped.
-  # The rollup keys targets by each identity the agents acted under, so a
-  # subagent's annotations are rolled up to match the roster entry (W3171).
-  defp order_risk_first(agents, agent_targets) do
-    rolled_targets = Rollup.roll_up_keys(agent_targets)
-    Enum.sort_by(agents, &if(on_at_risk?(&1, rolled_targets), do: 0, else: 1))
-  end
-
-  defp on_at_risk?(agent, agent_targets) do
-    agent_targets
-    |> Map.get({agent.name, agent.owner_key}, [])
-    |> Enum.any?(&(&1.status == :at_risk))
   end
 
   # The drill-down for the selected agent, or nil when no agent is selected.

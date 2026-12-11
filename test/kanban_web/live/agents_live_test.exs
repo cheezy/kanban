@@ -1885,16 +1885,80 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
-  describe "target-annotated, risk-first roster" do
+  describe "live roster ordering (W3182)" do
     setup [:register_and_log_in_user]
 
-    test "orders agents on at-risk targets first and annotates their card",
+    defp seed_agent_task(column, name, attrs) do
+      {:ok, task} =
+        column
+        |> task_fixture()
+        |> Tasks.update_task(Map.merge(%{created_by_agent: name}, attrs))
+
+      task
+    end
+
+    defp ago(seconds),
+      do: DateTime.utc_now() |> DateTime.add(-seconds, :second) |> DateTime.truncate(:second)
+
+    defp roster_order(roster, names) do
+      names
+      |> Enum.map(fn name ->
+        {pos, _} = :binary.match(roster, name)
+        {pos, name}
+      end)
+      |> Enum.sort()
+      |> Enum.map(&elem(&1, 1))
+    end
+
+    test "/agents renders the roster in the live ordering", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+      review = column_fixture(board, %{name: "Review"})
+      backlog = column_fixture(board, %{name: "Backlog"})
+
+      seed_agent_task(backlog, "Idlebot", %{completed_at: ago(30), status: :completed})
+      seed_agent_task(review, "Waitbot", %{status: :in_progress, claimed_at: ago(20)})
+      seed_agent_task(doing, "Shortbot", %{status: :in_progress, claimed_at: ago(300)})
+      seed_agent_task(doing, "Longbot", %{status: :in_progress, claimed_at: ago(3000)})
+      seed_agent_task(doing, "Stuckbot", %{status: :in_progress, claimed_at: ago(7200)})
+
+      {:ok, _view, html} = live(conn, ~p"/agents")
+      names = ["Idlebot", "Waitbot", "Shortbot", "Longbot", "Stuckbot"]
+
+      assert roster_order(roster_html(html), names) ==
+               ["Stuckbot", "Longbot", "Shortbot", "Waitbot", "Idlebot"]
+    end
+
+    test "/agents re-orders the roster after a live claim", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+      backlog = column_fixture(board, %{name: "Backlog"})
+
+      seed_agent_task(backlog, "Recentbot", %{completed_at: ago(60), status: :completed})
+      seed_agent_task(backlog, "Claimerbot", %{completed_at: ago(3600), status: :completed})
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+      names = ["Recentbot", "Claimerbot"]
+      assert roster_order(roster_html(html), names) == ["Recentbot", "Claimerbot"]
+
+      # Claimed before Recentbot's last activity, so recency alone would keep
+      # Recentbot first: only the live ordering moves the working Claimerbot up.
+      seed_agent_task(doing, "Claimerbot", %{status: :in_progress, claimed_at: ago(120)})
+
+      # The LiveView debounces refreshes by 250ms.
+      Process.sleep(400)
+
+      assert roster_order(roster_html(render(view)), names) == ["Claimerbot", "Recentbot"]
+    end
+
+    test "/agents no longer floats an agent on an at-risk target and still annotates its card",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       doing = column_fixture(board, %{name: "Doing"})
 
-      # At-risk target (created long ago, due soon) with an agent claimed a while
-      # ago, so recency alone would NOT put it first.
+      # At-risk target (created long ago, due soon) whose agent claimed its task
+      # only a minute ago, so the live ordering puts it after the agent that has
+      # been on its task longer.
       at_risk = delivery_target_fixture(user, %{name: "Launch", target_date: soon_target_date()})
       backdate_target_inserted(at_risk, ~N[2020-01-01 00:00:00])
       risky_goal = task_fixture(doing, %{type: :goal, title: "Ship the API"})
@@ -1907,10 +1971,10 @@ defmodule KanbanWeb.AgentsLiveTest do
           created_by_agent: "Risky",
           parent_id: risky_goal.id,
           status: :in_progress,
-          claimed_at: DateTime.add(DateTime.utc_now(), -1800, :second)
+          claimed_at: DateTime.add(DateTime.utc_now(), -60, :second)
         })
 
-      # On-track target with a MORE-recent agent (would sort first by recency).
+      # On-track target with an agent on its task for longer.
       on_track = delivery_target_fixture(user, %{name: "Steady"})
       calm_goal = task_fixture(doing, %{type: :goal})
       {:ok, _} = Tasks.update_task(calm_goal, %{target_id: on_track.id})
@@ -1922,16 +1986,17 @@ defmodule KanbanWeb.AgentsLiveTest do
           created_by_agent: "Calm",
           parent_id: calm_goal.id,
           status: :in_progress,
-          claimed_at: DateTime.add(DateTime.utc_now(), -60, :second)
+          claimed_at: DateTime.add(DateTime.utc_now(), -1800, :second)
         })
 
       {:ok, _view, html} = live(conn, ~p"/agents")
       roster = roster_html(html)
 
-      # Risk-first: Risky (at-risk) floats above the more-recent Calm.
+      # Being on an at-risk target no longer moves an agent: Calm, longer on
+      # its task, stays above Risky.
       assert {risky_pos, _} = :binary.match(roster, "Risky")
       assert {calm_pos, _} = :binary.match(roster, "Calm")
-      assert risky_pos < calm_pos
+      assert calm_pos < risky_pos
 
       # Risky's card carries the target + goal annotation.
       assert roster =~ "data-agent-target-annotation"

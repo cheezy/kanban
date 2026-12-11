@@ -1057,6 +1057,116 @@ defmodule Kanban.AgentsTest do
     end
   end
 
+  describe "live_order/2 (W3182)" do
+    @now ~U[2026-06-01 12:00:00Z]
+
+    defp live_agent(name, attrs) do
+      struct!(%Agent{name: name, status: :idle}, attrs)
+    end
+
+    defp claimed(seconds_ago) do
+      %{
+        identifier: "W1",
+        title: "T",
+        parent_id: nil,
+        claimed_at: DateTime.add(@now, -seconds_ago, :second)
+      }
+    end
+
+    defp active(seconds_ago),
+      do: @now |> DateTime.add(-seconds_ago, :second) |> DateTime.to_naive()
+
+    defp live_names(agents), do: agents |> Agents.live_order(@now) |> Enum.map(& &1.name)
+
+    test "puts stuck agents first" do
+      agents = [
+        live_agent("Idle", last_active_at: active(10)),
+        live_agent("Working", status: :working, current_task: claimed(7200)),
+        live_agent("Waiting", status: :waiting, last_active_at: active(5)),
+        live_agent("Stuck", status: :working, stuck: true, current_task: claimed(3700))
+      ]
+
+      assert live_names(agents) == ["Stuck", "Working", "Waiting", "Idle"]
+    end
+
+    test "orders working agents by time on their current task, longest first" do
+      agents = [
+        live_agent("Short", status: :working, current_task: claimed(60)),
+        live_agent("Long", status: :working, current_task: claimed(3000)),
+        live_agent("Middle", status: :working, current_task: claimed(600))
+      ]
+
+      assert live_names(agents) == ["Long", "Middle", "Short"]
+    end
+
+    test "orders stuck agents by time on their current task, longest first" do
+      agents = [
+        live_agent("Stuck later", status: :working, stuck: true, current_task: claimed(3700)),
+        live_agent("Stuck earlier", status: :working, stuck: true, current_task: claimed(9000))
+      ]
+
+      assert live_names(agents) == ["Stuck earlier", "Stuck later"]
+    end
+
+    test "puts waiting before idle and idle by recency" do
+      agents = [
+        live_agent("Idle old", last_active_at: active(9000)),
+        live_agent("Idle never", last_active_at: nil),
+        live_agent("Waiting", status: :waiting, last_active_at: active(8000)),
+        live_agent("Idle recent", last_active_at: active(30))
+      ]
+
+      assert live_names(agents) == ["Waiting", "Idle recent", "Idle old", "Idle never"]
+    end
+
+    test "puts dormant agents last" do
+      agents = [
+        live_agent("Dormant", dormant: true, last_active_at: active(30 * 86_400)),
+        live_agent("Idle", last_active_at: active(20 * 86_400))
+      ]
+
+      assert live_names(agents) == ["Idle", "Dormant"]
+    end
+
+    test "a stuck agent that is also waiting is listed first" do
+      agents = [
+        live_agent("Working", status: :working, current_task: claimed(9999)),
+        live_agent("Stuck waiting", status: :waiting, stuck: true, current_task: claimed(10))
+      ]
+
+      assert live_names(agents) == ["Stuck waiting", "Working"]
+    end
+
+    test "breaks ties by name then owner" do
+      task = claimed(600)
+
+      agents = [
+        live_agent("B", status: :working, current_task: task, owner_key: "1"),
+        live_agent("A", status: :working, current_task: task, owner_key: "2"),
+        live_agent("A", status: :working, current_task: task, owner_key: "1")
+      ]
+
+      ordered = Agents.live_order(agents, @now)
+
+      assert Enum.map(ordered, &{&1.name, &1.owner_key}) == [{"A", "1"}, {"A", "2"}, {"B", "1"}]
+      assert agents |> Enum.reverse() |> Agents.live_order(@now) == ordered
+    end
+
+    test "returns an empty list for no agents" do
+      assert Agents.live_order([], @now) == []
+    end
+
+    test "keeps a working agent with no claimed_at after those with one" do
+      agents = [
+        live_agent("No claim", status: :working, current_task: %{claimed(0) | claimed_at: nil}),
+        live_agent("No task", status: :working, current_task: nil),
+        live_agent("Claimed", status: :working, current_task: claimed(5))
+      ]
+
+      assert live_names(agents) == ["Claimed", "No claim", "No task"]
+    end
+  end
+
   describe "working_count_from/1 (W3172)" do
     setup %{user: user, board: board} do
       %{

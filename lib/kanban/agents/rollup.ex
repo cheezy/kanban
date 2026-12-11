@@ -95,19 +95,6 @@ defmodule Kanban.Agents.Rollup do
     |> Enum.sort()
   end
 
-  @doc """
-  Re-keys a map from agent identity to a list (such as
-  `Kanban.Targets.DeliveryRollup`'s `agent_targets`) by rolled identity,
-  joining the lists of a parent and its subagents without duplicates.
-  """
-  @spec roll_up_keys(%{{String.t(), String.t()} => list()}) ::
-          %{{String.t(), String.t()} => list()}
-  def roll_up_keys(map) do
-    map
-    |> Enum.group_by(fn {identity, _list} -> rolled_identity(identity) end, &elem(&1, 1))
-    |> Map.new(fn {identity, lists} -> {identity, lists |> Enum.concat() |> Enum.uniq()} end)
-  end
-
   # Parentheses inside the subagent part must pair up, so "A (b) (c)", whose
   # captured part is "b) (c", is not split.
   defp balanced?(text) do

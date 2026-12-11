@@ -118,9 +118,10 @@ defmodule Kanban.Targets.DeliveryRollup do
         }
 
   @typedoc """
-  One target+goal an agent is advancing, with the target's read-time status —
-  the annotation the roster card renders and the risk-first roster ordering
-  keys on.
+  One target+goal an agent is advancing, with the target's read-time status.
+  The `/agents` roster no longer reads it: the card names its target from its
+  task's goal (W3181) and the roster is ordered by `Kanban.Agents.live_order/2`
+  (W3182).
   """
   @type agent_annotation :: %{
           target: DeliveryTarget.t(),
@@ -134,9 +135,9 @@ defmodule Kanban.Targets.DeliveryRollup do
   `unrolled_agents` (always `[]` — see the "Agents outside the rollup" moduledoc
   section; retained for API stability), and `agent_targets` — a map from each
   agent's `{name, owner_key}` identity to the target+goal annotations it is
-  advancing (empty list for an agent that reaches no target). Both rendered views
-  derive from the same board-scoped data, so a consumer can annotate and order
-  the roster without any further query.
+  advancing (empty list for an agent that reaches no target). Both derive from
+  the same board-scoped data. The `/agents` roster no longer reads
+  `agent_targets` (W3181, W3182); it stays until the rollup leaves `/agents`.
   """
   @type t :: %{
           targets: [target_rollup()],

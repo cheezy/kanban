@@ -57,6 +57,23 @@ defmodule Kanban.Agents.AppAgentsTest do
     assert board_id == ctx.board.id
   end
 
+  test "keeps the roster's recency order, not the /agents live ordering (W3182)", ctx do
+    agent_task(ctx.cols["Doing"], %{
+      created_by_agent: "Worker",
+      status: :in_progress,
+      claimed_at: :second |> DateTime.utc_now() |> DateTime.add(-600, :second)
+    })
+
+    agent_task(ctx.cols["Done"], %{created_by_agent: "Finisher"}) |> complete!()
+
+    overview = Agents.list_agents_for_app(ctx.scope)
+
+    # The live ordering would put the working agent first; the app's Agents tab
+    # keeps the most recently active agent first.
+    assert Enum.map(overview.agents, &{&1.name, &1.status}) ==
+             [{"Finisher", :idle}, {"Worker", :working}]
+  end
+
   test "a goal's counts are its own tasks, never the goal itself", ctx do
     goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
     agent_task(ctx.cols["Doing"], %{parent_id: goal.id})

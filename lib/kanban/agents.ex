@@ -109,6 +109,15 @@ defmodule Kanban.Agents do
   def displayed_roster(agents), do: Enum.reject(agents, & &1.dormant)
 
   @doc """
+  Orders the roster with the live ordering: stuck, then working agents longest
+  on their current task first, then waiting, idle and dormant. The rule and the
+  places later states slot in are documented on
+  `Kanban.Agents.Roster.live_order/2`.
+  """
+  @spec live_order([Agent.t()], DateTime.t()) :: [Agent.t()]
+  defdelegate live_order(agents, now), to: Roster
+
+  @doc """
   The app's Agents tab: the roster and the open goals its agents work on, for
   the boards the plan unlocks. See `Kanban.Agents.AppAgents.overview/2`.
   """
