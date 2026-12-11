@@ -4724,6 +4724,107 @@ defmodule KanbanWeb.API.TaskControllerTest do
       assert stored.last_signal_at
     end
 
+    test "POST /api/tasks/claim response claim_id matches the TaskClaim row (W3169)", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{"title" => "Named Claim", "created_by_id" => user.id})
+
+      body =
+        conn
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => valid_before_doing_result()
+        })
+        |> json_response(200)
+
+      import Ecto.Query, only: [from: 2]
+
+      [row] =
+        from(c in Kanban.Tasks.TaskClaim, where: c.task_id == ^task.id)
+        |> Kanban.Repo.all()
+
+      assert body["claim_id"] == row.id
+      assert is_integer(body["claim_id"])
+      refute Map.has_key?(body["data"], "claim_id")
+      assert Map.has_key?(body, "hook")
+    end
+
+    test "Two claims of the same task over time get different claim_ids (W3169)", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{"title" => "Reclaimed", "created_by_id" => user.id})
+
+      claim = fn ->
+        conn
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => valid_before_doing_result()
+        })
+        |> json_response(200)
+        |> Map.fetch!("claim_id")
+      end
+
+      first = claim.()
+      conn |> post(~p"/api/tasks/#{task.id}/unclaim", %{}) |> json_response(200)
+      second = claim.()
+
+      assert first != second
+
+      import Ecto.Query, only: [from: 2]
+
+      ids =
+        from(c in Kanban.Tasks.TaskClaim, where: c.task_id == ^task.id, select: c.id)
+        |> Kanban.Repo.all()
+
+      assert Enum.sort(ids) == Enum.sort([first, second])
+    end
+
+    test "the claim endpoint's other HTTP verbs still refuse and claim nothing (W3169)", %{
+      conn: conn,
+      ready_column: ready_column,
+      user: user
+    } do
+      {:ok, task} =
+        Tasks.create_task(ready_column, %{"title" => "Not Claimed", "created_by_id" => user.id})
+
+      params = %{
+        "identifier" => task.identifier,
+        "before_doing_result" => valid_before_doing_result()
+      }
+
+      body = conn |> get(~p"/api/tasks/claim", params) |> json_response(404)
+      refute Map.has_key?(body, "claim_id")
+
+      # PUT and PATCH reach the task update route with "claim" as the id; DELETE
+      # has no route.
+      for verb <- [:put, :patch, :delete] do
+        refused = dispatch(conn, @endpoint, verb, "/api/tasks/claim", params)
+        assert refused.status in 400..499, "#{verb} was not refused"
+        refute refused.resp_body =~ "claim_id"
+      end
+
+      stored = Kanban.Repo.get!(Kanban.Tasks.Task, task.id)
+      assert {stored.status, stored.column_id} == {:open, ready_column.id}
+    end
+
+    test "a refused claim carries no claim_id (W3169)", %{conn: conn} do
+      body =
+        conn
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => "W999999",
+          "before_doing_result" => valid_before_doing_result()
+        })
+        |> json_response(409)
+
+      refute Map.has_key?(body, "claim_id")
+    end
+
     test "a token's agent_model wins over agent_name at claim, as at completion (W3168)", %{
       ready_column: ready_column,
       user: user,

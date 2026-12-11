@@ -39,6 +39,11 @@ defmodule KanbanWeb.MCP.ToolsTest do
 
   defp text_body(%{content: [%{type: "text", text: text}]}), do: Jason.decode!(text)
 
+  defp claim_ids(task_id) do
+    import Ecto.Query, only: [from: 2]
+    from(c in Kanban.Tasks.TaskClaim, where: c.task_id == ^task_id, select: c.id)
+  end
+
   describe "definitions/0" do
     test "every tool has a name, description and an object inputSchema" do
       for tool <- Tools.definitions() do
@@ -545,6 +550,27 @@ defmodule KanbanWeb.MCP.ToolsTest do
 
       assert Tasks.get_task!(via_mcp.id).claimed_by_agent == "MCP Agent"
       assert Tasks.get_task!(via_api.id).claimed_by_agent == "MCP Agent"
+    end
+  end
+
+  describe "claim_id (W3169)" do
+    test "MCP stride_claim_task result includes claim_id", %{
+      conn: conn,
+      user: user,
+      ready: ready
+    } do
+      {:ok, task} = Tasks.create_task(ready, %{"title" => "M", "created_by_id" => user.id})
+      hook = %{"exit_code" => 0, "output" => "ok", "duration_ms" => 100}
+
+      {:ok, %{isError: false} = result} =
+        Tools.call(
+          "stride_claim_task",
+          %{"identifier" => task.identifier, "before_doing_result" => hook},
+          conn
+        )
+
+      assert [row] = task.id |> claim_ids() |> Kanban.Repo.all()
+      assert text_body(result)["claim_id"] == row
     end
   end
 end

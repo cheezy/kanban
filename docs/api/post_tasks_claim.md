@@ -79,10 +79,11 @@ Claim specific task:
 
 ### Success (200 OK)
 
-Returns the claimed task and the `before_doing` hook metadata:
+Returns the claimed task, the id of this claim and the `before_doing` hook metadata:
 
 ```json
 {
+  "claim_id": 4821,
   "data": {
     "id": 123,
     "identifier": "W21",
@@ -124,6 +125,13 @@ Returns the claimed task and the `before_doing` hook metadata:
   "current_skills_version": "1.0"
 }
 ```
+
+`claim_id` is an integer that names this claim, a row in the task's claim
+history. Every claim gets a new id, including a claim of the same task after an
+unclaim or a released claim, so keep the id from the response of the claim you
+are working under. It is only returned here, to the token that made the claim,
+and it grants nothing: no endpoint accepts it as authorization. A refused claim
+returns no `claim_id`.
 
 `data.attachments` lists the task's attachments, the same objects, in the same
 order, as the full [GET /api/tasks/:id](get_tasks_id.md#success-200-ok) view.

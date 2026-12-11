@@ -7402,11 +7402,16 @@
         "type": "object",
         "required": [
           "data",
-          "hook"
+          "hook",
+          "claim_id"
         ],
         "properties": {
           "data": {
             "$ref": "#/components/schemas/Task"
+          },
+          "claim_id": {
+            "type": "integer",
+            "description": "The id of the claim this response made (a row in the task's claim history). Every claim of a task, including a reclaim after an unclaim, gets a new id."
           },
           "current_skills_version": {
             "type": "string"

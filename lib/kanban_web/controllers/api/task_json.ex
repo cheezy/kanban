@@ -84,6 +84,7 @@ defmodule KanbanWeb.API.TaskJSON do
 
   def show(%{task: task, hook: hook} = assigns) do
     %{data: data(task), hook: hook}
+    |> maybe_add_claim_id(task)
     |> maybe_add_attachments(assigns)
     |> maybe_add_skills_version(assigns)
   end
@@ -122,6 +123,14 @@ defmodule KanbanWeb.API.TaskJSON do
   # that response, so every other caller of show/1 and ack/1 is unchanged.
   defp maybe_add_discarded(body, %{discarded: true}), do: Map.put(body, :discarded, true)
   defp maybe_add_discarded(body, _assigns), do: body
+
+  # W3169: the claim response names its claim (the TaskClaim row) at the
+  # envelope root, next to hook. Only a claim sets the task's virtual claim_id,
+  # so no other response gains the key.
+  defp maybe_add_claim_id(body, %Task{claim_id: claim_id}) when is_integer(claim_id),
+    do: Map.put(body, :claim_id, claim_id)
+
+  defp maybe_add_claim_id(body, _task), do: body
 
   defp maybe_add_comment_count(body, %{comment_count: count}) when is_integer(count),
     do: Map.put(body, :comment_count, count)

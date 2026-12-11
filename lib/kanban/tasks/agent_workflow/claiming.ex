@@ -140,10 +140,10 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
         {1, _} ->
           # Claim history outlives the claim, so a later reader can tell this
           # claim happened even after an unclaim or a release clears it.
-          :ok = TaskClaim.record(task.id, now)
+          {:ok, claim_id} = TaskClaim.record(task.id, now)
           # The task was found in this column (the update above required it).
           History.record_move(task, task.column, doing_column)
-          :claimed
+          {:claimed, claim_id}
 
         {0, _} ->
           Repo.rollback(claim_zero_row_reason(task.id, user.id))
@@ -151,8 +151,17 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     end)
   end
 
-  defp handle_claim_result({:ok, :claimed}, task, board, board_id, _doing_column, agent_name) do
-    updated_task = Queries.get_task_for_view!(task.id)
+  # The claimed task carries its claim's id (the virtual `claim_id`), so the
+  # claim response can name the claim without changing this tuple's shape.
+  defp handle_claim_result(
+         {:ok, {:claimed, claim_id}},
+         task,
+         board,
+         board_id,
+         _doing_column,
+         agent_name
+       ) do
+    updated_task = %{Queries.get_task_for_view!(task.id) | claim_id: claim_id}
 
     Goals.update_parent_goal_position_locked(updated_task)
 

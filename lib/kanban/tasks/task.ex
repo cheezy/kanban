@@ -326,6 +326,11 @@ defmodule Kanban.Tasks.Task do
     # the signal workflow, never cast from API or form params.
     field :last_signal_at, :utc_datetime_usec
 
+    # The id of the claim (`Kanban.Tasks.TaskClaim` row) that returned this
+    # task (W3169) - Virtual, never stored or cast. Set only on the task a
+    # claim returns, so the claim response can name it; nil everywhere else.
+    field :claim_id, :integer, virtual: true
+
     # Agent Capabilities
     # Required skills - Validated: Must be valid capability strings from valid_capabilities/0
     # Example: ["code_generation", "testing", "security_analysis"]

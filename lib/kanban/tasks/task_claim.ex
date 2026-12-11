@@ -11,8 +11,9 @@ defmodule Kanban.Tasks.TaskClaim do
   once the task is claimed again, however that claim ends.
 
   `Kanban.Tasks.AgentWorkflow` claiming is the only claim writer, and it
-  records the row inside its claim transaction (`record/2`). Rows carry no
-  user and are deleted with their task.
+  records the row inside its claim transaction (`record/2`), which returns the
+  row's id so the claim response can name the claim (`claim_id`). Rows carry
+  no user and are deleted with their task.
   """
 
   use Ecto.Schema
@@ -28,13 +29,18 @@ defmodule Kanban.Tasks.TaskClaim do
   end
 
   @doc """
-  Records that the task with `task_id` was claimed at `claimed_at`. Run it in
-  the claim's transaction, so a claim that rolls back leaves no row.
+  Records that the task with `task_id` was claimed at `claimed_at` and
+  returns `{:ok, id}`, the id of the row it wrote. Run it in the claim's
+  transaction, so a claim that rolls back leaves no row.
   """
-  @spec record(integer(), DateTime.t()) :: :ok
+  @spec record(integer(), DateTime.t()) :: {:ok, integer()}
   def record(task_id, %DateTime{} = claimed_at) when is_integer(task_id) do
-    {1, _} = Repo.insert_all(__MODULE__, [%{task_id: task_id, claimed_at: usec(claimed_at)}])
-    :ok
+    {1, [%{id: id}]} =
+      Repo.insert_all(__MODULE__, [%{task_id: task_id, claimed_at: usec(claimed_at)}],
+        returning: [:id]
+      )
+
+    {:ok, id}
   end
 
   @doc """

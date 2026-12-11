@@ -747,6 +747,50 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert rendered_keys(body["meta"]) == schema_keys(spec, "PageMeta")
     end
 
+    test "OpenAPI contract test accepts the claim response with claim_id (W3169)", %{
+      conn: conn,
+      spec: spec
+    } do
+      user = user_fixture()
+      board = ai_optimized_board_fixture(user)
+      ready = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Ready"))
+      task = task_fixture(ready)
+
+      {:ok, {_token, plain_token}} =
+        ApiTokens.create_api_token(user, board, %{"name" => "OpenAPI contract"})
+
+      body =
+        conn
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("authorization", "Bearer " <> plain_token)
+        |> post(~p"/api/tasks/claim", %{
+          "identifier" => task.identifier,
+          "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+        })
+        |> json_response(200)
+
+      schema = %{"$ref" => "#/components/schemas/ClaimResponse"}
+      assert KanbanWeb.OpenApiSchemaValidator.validate(body, schema, spec) == :ok
+      assert is_integer(body["claim_id"])
+      assert "claim_id" in spec["components"]["schemas"]["ClaimResponse"]["required"]
+      assert rendered_keys(body) |> MapSet.subset?(schema_keys(spec, "ClaimResponse"))
+    end
+
+    test "the claim docs' success example and ClaimResponse agree (W3169)", %{spec: spec} do
+      [_before, success] =
+        "docs/api/post_tasks_claim.md"
+        |> File.read!()
+        |> String.split("### Success (200 OK)", parts: 2)
+
+      [_, example] = Regex.run(~r/```json\n(.*?)\n```/s, success)
+      keys = example |> Jason.decode!() |> rendered_keys()
+      required = spec["components"]["schemas"]["ClaimResponse"]["required"] |> MapSet.new()
+
+      assert "claim_id" in keys
+      assert MapSet.subset?(required, keys)
+      assert MapSet.subset?(keys, schema_keys(spec, "ClaimResponse"))
+    end
+
     test "TaskComment lists exactly the keys of TaskCommentJSON.comment/1", %{
       spec: spec,
       task: task

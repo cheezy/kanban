@@ -58,7 +58,7 @@ defmodule KanbanWeb.MCP.ToolSchemas do
       "name" => "stride_claim_task",
       "title" => "Claim task",
       "description" =>
-        "Claims a task (POST /api/tasks/claim): the named identifier, or the next available task when omitted. Requires the before_doing hook result. Returns the task and the before_doing hook to run.",
+        "Claims a task (POST /api/tasks/claim): the named identifier, or the next available task when omitted. Requires the before_doing hook result. Returns the task, the claim's claim_id and the before_doing hook to run.",
       "inputSchema" => %{
         "type" => "object",
         "properties" => %{

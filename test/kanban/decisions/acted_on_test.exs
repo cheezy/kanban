@@ -402,7 +402,7 @@ defmodule Kanban.Decisions.ActedOnTest do
 
     test "a decision an agent resolved first is never counted", ctx do
       task = released!(ctx.cols, ctx.owner)
-      :ok = TaskClaim.record(task.id, DateTime.add(DateTime.utc_now(), 1))
+      {:ok, _} = TaskClaim.record(task.id, DateTime.add(DateTime.utc_now(), 1))
 
       assert {:ok, _} = reply(ctx.scope, task)
 
