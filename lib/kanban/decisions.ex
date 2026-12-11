@@ -357,9 +357,20 @@ defmodule Kanban.Decisions do
     %{
       waiting: length(ranked),
       held_up: held_up,
-      agents_working: Agents.working_count_for_app(scope)
+      agents_working: agents_working(scope)
     }
   end
 
   defp summary(_scope, _ranked, _held_up), do: %{waiting: 0, held_up: 0, agents_working: 0}
+
+  @doc """
+  The summary's `agents_working` for a person: the working agents on the
+  app's Agents tab (`Kanban.Agents.working_count_for_app/1`). A scope with no
+  person counts 0. The `/agents` panel's view of what the apps receive
+  (`KanbanWeb.AgentsLive.AppsView`) reads its count here, so the two never
+  differ.
+  """
+  @spec agents_working(Scope.t() | nil) :: non_neg_integer()
+  def agents_working(%Scope{user: %User{}} = scope), do: Agents.working_count_for_app(scope)
+  def agents_working(_scope), do: 0
 end

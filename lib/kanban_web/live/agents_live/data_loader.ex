@@ -28,6 +28,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   alias Kanban.Targets.AppDependencies
   alias Kanban.Targets.DeliveryRollup
   alias Kanban.Tasks
+  alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Filters
 
   require Logger
@@ -85,12 +86,13 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       # target annotation + risk-first ordering (W1589).
       delivery_rollup = DeliveryRollup.build(scope, timezone: socket.assigns.timezone)
 
-      assign_agents_data(
-        socket,
+      socket
+      |> assign_agents_data(
         {tasks, throughput_tasks, claims},
         delivery_rollup,
         dependency_assigns(scope, delivery_rollup)
       )
+      |> assign_apps_view()
     rescue
       # Degrade gracefully on a transient DB failure (e.g. a statement timeout on
       # a large history) instead of letting the LiveView crash → "Something went
@@ -289,6 +291,25 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   def selected_agent_detail(scope, {_name, _owner_key} = identity),
     do: Agents.agent_detail(identity, scope: scope)
+
+  # The apps' view of the selected agent (W3175), loaded only while the
+  # panel's "apps" section is expanded, so a collapsed section, or no
+  # selection, costs no query. Called on every load (so a claim or a plan
+  # change refreshes an open section), on selection changes and on the
+  # section's toggle.
+  @doc false
+  def assign_apps_view(socket) do
+    assign(socket, apps_view: apps_view_for(socket.assigns))
+  end
+
+  defp apps_view_for(%{selected_agent: {_name, _owner_key} = identity} = assigns) do
+    case MapSet.member?(assigns.expanded_detail_sections, AppsView.section()) do
+      true -> AppsView.load(assigns.current_scope, identity, timezone: assigns.timezone)
+      false -> nil
+    end
+  end
+
+  defp apps_view_for(_assigns), do: nil
 
   defp count_events_within_24h(events) do
     cutoff = DateTime.add(DateTime.utc_now(), -@event_window_hours, :hour)

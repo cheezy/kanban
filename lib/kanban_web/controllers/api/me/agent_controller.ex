@@ -25,6 +25,7 @@ defmodule KanbanWeb.API.Me.AgentController do
   use KanbanWeb, :controller
 
   alias Kanban.Agents
+  alias Kanban.Agents.AppAgents
   alias Kanban.Plans
   alias Kanban.Tasks
   alias KanbanWeb.IdParams
@@ -52,7 +53,7 @@ defmodule KanbanWeb.API.Me.AgentController do
     end
   end
 
-  defp check_user(scope), do: Plans.check_user(scope, :mobile_app, surface: :controller)
+  defp check_user(scope), do: AppAgents.check_plan(scope, surface: :controller)
 
   defp time_zone(%{time_zone: zone}) when is_binary(zone), do: zone
   defp time_zone(_device), do: nil

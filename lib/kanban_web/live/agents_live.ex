@@ -55,7 +55,10 @@ defmodule KanbanWeb.AgentsLive do
   # seed the all-expanded default and to validate an incoming toggle payload so
   # the event can only flip a known section's view state (never an arbitrary
   # key). Keep in sync with the `section=` values passed in AgentDetailPanel.
-  @detail_sections ~w(current claims failures activity)
+  # "apps" (the apps' view of the agent, W3175) starts collapsed: it is loaded
+  # only while expanded, so a selection alone costs it no query.
+  @detail_sections ~w(current claims failures activity apps)
+  @default_expanded_sections ~w(current claims failures activity)
 
   @impl true
   def mount(_params, _session, socket) do
@@ -106,7 +109,8 @@ defmodule KanbanWeb.AgentsLive do
       filter: @default_filter,
       selected_agent: nil,
       refresh_scheduled?: false,
-      expanded_detail_sections: MapSet.new(@detail_sections),
+      expanded_detail_sections: MapSet.new(@default_expanded_sections),
+      apps_view: nil,
       connected_count: connected_count(socket),
       board_id: nil,
       time_range: :all_time,
@@ -158,7 +162,8 @@ defmodule KanbanWeb.AgentsLive do
        |> assign(
          :events,
          Filters.apply_filters(socket.assigns.all_events, socket.assigns.filter, selected)
-       )}
+       )
+       |> DataLoader.assign_apps_view()}
     else
       {:noreply, socket}
     end
@@ -170,6 +175,7 @@ defmodule KanbanWeb.AgentsLive do
      socket
      |> assign(:selected_agent, nil)
      |> assign(:agent_detail, nil)
+     |> assign(:apps_view, nil)
      |> assign(
        :events,
        Filters.apply_filters(socket.assigns.all_events, socket.assigns.filter, nil)
@@ -179,12 +185,14 @@ defmodule KanbanWeb.AgentsLive do
   @impl true
   def handle_event("toggle_detail_section", %{"section" => section}, socket)
       when section in @detail_sections do
-    {:noreply,
-     assign(
-       socket,
-       :expanded_detail_sections,
-       Filters.toggle_member(socket.assigns.expanded_detail_sections, section)
-     )}
+    socket =
+      assign(
+        socket,
+        :expanded_detail_sections,
+        Filters.toggle_member(socket.assigns.expanded_detail_sections, section)
+      )
+
+    {:noreply, refresh_apps_view(socket, section)}
   end
 
   # Ignore toggles for any key that is not a known detail-panel section: the
@@ -421,6 +429,11 @@ defmodule KanbanWeb.AgentsLive do
     end)
     |> Map.new()
   end
+
+  # Only the apps section's toggle loads or drops the apps' view (W3175); the
+  # other sections are already in the loaded drill-down.
+  defp refresh_apps_view(socket, "apps"), do: DataLoader.assign_apps_view(socket)
+  defp refresh_apps_view(socket, _section), do: socket
 
   # Whether the {name, owner_key} identity is one of the agents currently in the
   # rendered roster. Dormant agents are not in it, and a subagent is rolled up

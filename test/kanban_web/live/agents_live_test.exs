@@ -3382,4 +3382,97 @@ defmodule KanbanWeb.AgentsLiveTest do
       :ok
     end
   end
+
+  describe "the apps' view of the selected agent (W3175)" do
+    setup [:register_and_log_in_user]
+
+    @claude_card ~s([data-agent-roster-card][data-agent-name="Claude"])
+
+    defp apps_view(view), do: :sys.get_state(view.pid).socket.assigns.apps_view
+
+    defp toggle_apps(view),
+      do: render_click(view, "toggle_detail_section", %{"section" => "apps"})
+
+    # Polls the view's apps_view assign until `fun` accepts it, up to 2 s; the
+    # refresh after a broadcast is debounced, so it is not synchronous.
+    defp apps_view_eventually(view, fun, attempts \\ 100)
+    defp apps_view_eventually(view, _fun, 0), do: apps_view(view)
+
+    defp apps_view_eventually(view, fun, attempts) do
+      _ = render(view)
+      value = apps_view(view)
+
+      if fun.(value) do
+        value
+      else
+        Process.sleep(20)
+        apps_view_eventually(view, fun, attempts - 1)
+      end
+    end
+
+    defp current_identifiers({:ok, %{entry: %{current_tasks: tasks}}}),
+      do: Enum.map(tasks, & &1.identifier)
+
+    defp current_identifiers(_apps_view), do: []
+
+    test "/agents loads the apps view only when the section is expanded",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      seed_working_agent(board, "Claude")
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      assert apps_view(view) == nil
+
+      # Selected with the section collapsed (its default): nothing is loaded.
+      view |> element(@claude_card) |> render_click()
+      assert apps_view(view) == nil
+      assert render(view) =~ "Current work"
+
+      toggle_apps(view)
+      assert {:ok, %{entry: %{name: "Claude"}, agents_working: 1}} = apps_view(view)
+
+      toggle_apps(view)
+      assert apps_view(view) == nil
+
+      # Open again, then clear the selection: the view is dropped.
+      toggle_apps(view)
+      assert {:ok, _loaded} = apps_view(view)
+      render_click(view, "clear_agent_filter", %{})
+      assert apps_view(view) == nil
+
+      # Selecting while the section is open loads it for the selection.
+      view |> element(@claude_card) |> render_click()
+      assert {:ok, %{entry: %{name: "Claude"}}} = apps_view(view)
+
+      # Deselecting by clicking the card again drops it.
+      view |> element(@claude_card) |> render_click()
+      assert apps_view(view) == nil
+    end
+
+    test "A claim while the section is open refreshes the entry", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      seed_working_agent(board, "Claude")
+      [doing | _] = board |> Kanban.Columns.list_columns() |> Enum.filter(&(&1.name == "Doing"))
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      view |> element(@claude_card) |> render_click()
+      toggle_apps(view)
+      assert {:ok, _loaded} = apps_view(view)
+
+      # Another tab claims a task for Claude; the board's agent event reaches
+      # this view, whose debounced refresh reloads the open section.
+      new_task = doing |> task_fixture() |> claim_task_fixture("Claude", nil)
+
+      Phoenix.PubSub.broadcast(
+        Kanban.PubSub,
+        "agents:#{board.id}",
+        {:agent_event, %{kind: :claim, task_id: new_task.id, board_id: board.id}}
+      )
+
+      refreshed =
+        apps_view_eventually(view, &(new_task.identifier in current_identifiers(&1)))
+
+      assert new_task.identifier in current_identifiers(refreshed)
+    end
+  end
 end

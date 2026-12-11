@@ -104,6 +104,17 @@ defmodule Kanban.Agents.AppAgents do
 
   def working_count(_scope, _opts), do: 0
 
+  @doc """
+  The plan check for the app's Agents tab: the person's plan must hold
+  `:mobile_app` (design §10). `GET /api/me/agents` answers with it, and the
+  `/agents` panel's view of what the apps receive (`KanbanWeb.AgentsLive.AppsView`)
+  asks it too, so the panel never shows what the API would refuse. `opts`
+  carries the `:surface` the refusal telemetry is tagged with.
+  """
+  @spec check_plan(Scope.t() | nil, [{:surface, Plans.surface()}]) ::
+          :ok | {:error, {:plan_required, :mobile_app}}
+  def check_plan(scope, opts), do: Plans.check_user(scope, :mobile_app, opts)
+
   # The one task set and roster both app surfaces read: the person's tasks,
   # with the live claims merged as `/agents` merges them, less every task on a
   # board the plan does not unlock. Claims are merged before the plan filter,

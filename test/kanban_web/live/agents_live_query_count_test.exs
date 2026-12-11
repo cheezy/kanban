@@ -181,4 +181,34 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
     assert has_element?(view, ~s([data-agent-name="Claimer 5"] [data-agent-status="working"]))
   end
+
+  # W3175: the apps' view of the selected agent is read only while its panel
+  # section is expanded, so a selection with the section collapsed (its
+  # default) adds no query to a reload.
+  test "/agents query count is unchanged with the section collapsed",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    reload = fn ->
+      count_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+    end
+
+    unselected = reload.()
+
+    view |> element(~s([data-agent-roster-card][data-agent-name="Claude"])) |> render_click()
+    collapsed = reload.()
+
+    assert collapsed == unselected,
+           "a reload with an agent selected and the apps section collapsed issued " <>
+             "#{collapsed} queries vs #{unselected} with no selection"
+
+    render_click(view, "toggle_detail_section", %{"section" => "apps"})
+    expanded = reload.()
+
+    assert expanded > collapsed
+  end
 end
