@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- This module's test APK merges AppAuth's manifest through core:network
+         and core:auth, and its redirect activities name a scheme placeholder
+         that no build sets. They are taken out here as core:auth's test
+         manifest takes them out, so the test APK builds without a scheme. -->
+    <application>
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            tools:node="remove" />
+        <activity
+            android:name="net.openid.appauth.AuthorizationManagementActivity"
+            tools:node="remove" />
+    </application>
+
+</manifest>

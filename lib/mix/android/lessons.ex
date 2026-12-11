@@ -335,9 +335,9 @@ defmodule Mix.Android.Lessons do
       ),
       rule(
         "roborazzi-options",
-        ~r/\bRoborazziOptions\(|\bchangeThreshold\s*=/,
+        ~r/\bRoborazziOptions\(|\bchangeThreshold\s*=|\bimageComparator\s*=|\bSimpleImageComparator\(/,
         [:test],
-        "Pass `StrideRoborazzi.options` to `captureRoboImage`: the one tolerance lives in build-logic",
+        "Pass `StrideRoborazzi.options` to `captureRoboImage`: the tolerances live in build-logic",
         "stride-android-testing, Before you write (W2825)"
       ),
       file_rule(

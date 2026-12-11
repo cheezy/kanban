@@ -8,7 +8,8 @@ defmodule Kanban.AndroidHookScriptsTest do
 
   import Kanban.HookRepo
 
-  @gradle_checks "gradlew[mobile/android] ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain"
+  @gradle_checks "gradlew[mobile/android] ktlintCheck testDebugUnitTest verifyRoborazziDebug " <>
+                   "assembleDebugAndroidTest --console=plain"
   @what_went_wrong "* What went wrong: Execution failed for task ':app:kspDebugKotlin': " <>
                      "Number of loaded files in snapshots differs"
 
@@ -26,7 +27,7 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert output =~ "mix[test] test --warnings-as-errors"
     end
 
-    test "runs ktlintCheck, testDebugUnitTest and verifyRoborazziDebug through the wrapper when the project exists",
+    test "runs ktlint, the unit and screenshot tests and builds every test APK through the wrapper when the project exists",
          %{repo: repo} do
       assert {output, 0} = run_checks(repo)
       assert output =~ @gradle_checks <> "\n"

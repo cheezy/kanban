@@ -237,6 +237,13 @@ defmodule Kanban.Mobile.AndroidProjectTest do
       assert threshold >= 0 and threshold <= 0.01
     end
 
+    # Skia on CI's Linux runner anti-aliases up to 2 levels in 255 from the
+    # Mac's (run 48808918036); 0.02 lets that through and no visible change.
+    test "the one Roborazzi colour distance is at most 0.02", %{source: source} do
+      {distance, ""} = source |> const("ROBORAZZI_COLOR_DISTANCE") |> Float.parse()
+      assert distance >= 0 and distance <= 0.02
+    end
+
     test "the CI emulator runs API 37" do
       workflow = @root |> Path.join(".github/workflows/android.yml") |> File.read!()
       assert workflow =~ ~r/^  EMULATOR_API_LEVEL: "37\.0"$/m

@@ -12,8 +12,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -273,8 +275,17 @@ class PhoenixSocketTest {
 
     @Test
     fun `an old socket that opens late does not open the new connection`() = runTest {
-        accept(headersDelayMillis = EARLY_OPEN_MILLIS)
-        val second = accept(headersDelayMillis = LATE_OPEN_MILLIS)
+        val second = PhoenixServer()
+        // Each connect's request travels on its own connection, so the two can
+        // reach the server in either order; the answer goes by the token.
+        val answers = mapOf(
+            "token-one" to upgrade(PhoenixServer(), EARLY_OPEN_MILLIS),
+            "token-two" to upgrade(second, LATE_OPEN_MILLIS)
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                answers[request.url.queryParameter("token")] ?: MockResponse.Builder().code(404).build()
+        }
         connect("token-one")
 
         connect("token-two").events.test {
@@ -328,13 +339,13 @@ class PhoenixSocketTest {
     }
 
     private fun accept(headersDelayMillis: Long = 0): PhoenixServer = PhoenixServer().also { phoenix ->
-        server.enqueue(
-            MockResponse.Builder()
-                .headersDelay(headersDelayMillis, TimeUnit.MILLISECONDS)
-                .webSocketUpgrade(phoenix)
-                .build()
-        )
+        server.enqueue(upgrade(phoenix, headersDelayMillis))
     }
+
+    private fun upgrade(phoenix: PhoenixServer, headersDelayMillis: Long): MockResponse = MockResponse.Builder()
+        .headersDelay(headersDelayMillis, TimeUnit.MILLISECONDS)
+        .webSocketUpgrade(phoenix)
+        .build()
 
     /** One frame the app sent, as Phoenix's protocol 2.0.0 lays it out. */
     private class Frame(val joinRef: String?, val ref: String?, val topic: String, val event: String)

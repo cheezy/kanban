@@ -384,8 +384,12 @@ at the first failure, so a failing check leaves the task uncommitted:
 2. The Gradle checks of the build job in
    [android.yml](../.github/workflows/android.yml), through the committed
    wrapper in `mobile/android`:
-   `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug`.
-   `assembleDebug` is left out, because the unit tests compile the app. While
+   `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest`.
+   `assembleDebug` is left out, because the unit tests compile the app.
+   `assembleDebugAndroidTest` builds every module's test APK, as the emulator
+   job's root `connectedDebugAndroidTest` does, so a test manifest that does not
+   merge fails here and not only on CI (run 48552556484); it adds about a
+   minute the first time and little after that. While
    `mobile/android/settings.gradle.kts` does not exist, the step prints that it
    is skipped, the same guard `android.yml` uses. W2825 created the project, so
    the step now runs on every task in this mode. A missing `./gradlew` fails

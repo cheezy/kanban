@@ -19,7 +19,8 @@ The commands an Android task runs, in full. Gradle commands run in
 
 | What | Command |
 |---|---|
-| The hook's Gradle step | `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain` |
+| The hook's Gradle step | `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest --console=plain` |
+| Build every module's test APK | `./gradlew assembleDebugAndroidTest` |
 | Build the app | `./gradlew assembleDebug` |
 | Fix formatting | `./gradlew ktlintFormat`, then read what it changed |
 | One module's tests | `./gradlew :feature:review:testDebugUnitTest` |

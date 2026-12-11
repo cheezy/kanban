@@ -105,17 +105,31 @@ screen's fixtures (`ReviewFixtures`) live in the feature's test sources, or in
 
 ## The tolerance
 
-One value, `StrideAndroid.ROBORAZZI_CHANGE_THRESHOLD` (0), set in
-build-logic, checked there to be at most 0.01, handed to every test JVM as the
-system property `stride.roborazzi.changeThreshold`, and read by
+Two values in build-logic's `StrideAndroid`, each checked there against its
+ceiling, handed to every test JVM as a system property, and read by
 `StrideRoborazzi.options` in `core:designsystem`'s test fixtures, which fails
-if the property is missing or out of range. A test that builds its own options
-would bypass all of that; `mix android.lessons` refuses it.
+if either property is missing or out of range:
 
-W2825 found images recorded on this Mac matched CI's Linux runner exactly. If
-that stops holding (a Compose or Robolectric upgrade can change anti-aliasing),
-look at the diff images CI keeps, find what moved, and only then raise the one
-value.
+- `ROBORAZZI_CHANGE_THRESHOLD` (0, at most 0.01, `stride.roborazzi.changeThreshold`):
+  the share of pixels that may differ.
+- `ROBORAZZI_COLOR_DISTANCE` (0.02, at most 0.02, `stride.roborazzi.colorDistance`):
+  how far one pixel's colour may move before it counts as differing, in
+  differ's RGBA distance (`SimpleImageComparator(maxDistance)`; Roborazzi's
+  default is 0.007, under one level in 255 on two channels).
+
+A test that builds its own options, comparator or threshold would bypass all of
+that; `mix android.lessons` refuses it.
+
+W2825 found images recorded on this Mac matched CI's Linux runner exactly, but
+those screens drew no curves. W2829's Sign in screen drew the logo tile and 7 dp
+dots, and Skia on CI's Linux x86_64 runner anti-aliased their edges up to 2
+levels in 255 from this Mac's arm64 (run 48808918036: 700 to 1,650 pixels an
+image, distance at most 0.0136), so every Sign in screenshot failed on CI while
+passing here. The colour distance of 0.02 lets that through, and the changed
+pixel threshold stays 0, so a colour token, a shift of one pixel or a string
+still fails. If CI reports a difference again, read the `_compare.png` and the
+largest per-pixel distance before touching either value: a distance over 0.02
+is a real change.
 
 ## Emulator commands
 

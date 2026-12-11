@@ -42,6 +42,20 @@ object StrideAndroid {
 
     /** The system property the Roborazzi convention hands the tolerance to tests through. */
     const val ROBORAZZI_THRESHOLD_PROPERTY = "stride.roborazzi.changeThreshold"
+
+    /**
+     * How far a pixel's colour may move before Roborazzi counts it as changed,
+     * in differ's RGBA distance. Skia on CI's Linux runner rounds anti-aliased
+     * edges up to 2 levels in 255 from this Mac's, 0.0136 (run 48808918036);
+     * no token, layout or text change moves a pixel this little.
+     */
+    const val ROBORAZZI_COLOR_DISTANCE = 0.02f
+
+    /** The largest colour distance the convention allows: 5 levels in 255 on one channel. */
+    const val ROBORAZZI_MAX_COLOR_DISTANCE = 0.02f
+
+    /** The system property the Roborazzi convention hands the colour distance to tests through. */
+    const val ROBORAZZI_COLOR_DISTANCE_PROPERTY = "stride.roborazzi.colorDistance"
 }
 
 internal val Project.libs: VersionCatalog

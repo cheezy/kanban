@@ -73,7 +73,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 
 **Commands**
 - Run `MIX_ENV=test mix android.lessons` from the repository root after each round of Kotlin or Gradle edits, and of edits to the Elixir tests in `test/kanban/mobile`, `test/mix/tasks/mobile` and `test/mix/tasks/android`; it checks the lines the branch adds against the `lesson:` ids here, and a `// lesson-ok: <reason>` (`# lesson-ok: <reason>` in Elixir) counts only on the flagged line or the line directly above. `test/android_checks.sh` runs it first.
-- Run the checks the hook runs from `mobile/android`: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain`. `./gradlew ktlintFormat` fixes most ktlint findings; read what it changed.
+- Run the checks the hook runs from `mobile/android`: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest --console=plain`; the last builds every module's test APK, as CI's root `connectedDebugAndroidTest` does, which a run of named modules' emulator tests does not (run 48552556484). `./gradlew ktlintFormat` fixes most ktlint findings; read what it changed.
 - Give a flagged line in an annotated or expression-bodied function a block body with the `// lesson-ok` on its own line inside it: `ktlintFormat` moves a comment above the annotations, and refuses one after `=`, so the comment no longer sits directly above the flagged line (W2828).
 - Run one module's or one class's tests with `./gradlew :app:testDebugUnitTest --tests 'com.stridelikeaboss.app.SmokeTest'`.
 - Record changed screenshots with `./gradlew recordRoborazziDebug` on this Mac and commit the images with the change (`stride-android-testing`).

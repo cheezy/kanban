@@ -15,8 +15,8 @@ import org.gradle.kotlin.dsl.withType
 /**
  * Roborazzi screenshot tests on Robolectric. The references are recorded on a
  * Mac into the committed src/test/screenshots folder, and every test compares
- * with the one shared tolerance, StrideAndroid.ROBORAZZI_CHANGE_THRESHOLD,
- * read through StrideRoborazzi.options in core:designsystem's test fixtures.
+ * with the shared tolerances in StrideAndroid, read through
+ * StrideRoborazzi.options in core:designsystem's test fixtures.
  */
 class RoborazziConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -24,6 +24,13 @@ class RoborazziConventionPlugin : Plugin<Project> {
             val threshold = StrideAndroid.ROBORAZZI_CHANGE_THRESHOLD
             if (threshold !in 0f..StrideAndroid.ROBORAZZI_MAX_CHANGE_THRESHOLD) {
                 throw GradleException("The Roborazzi tolerance must be between 0 and 1%, not $threshold.")
+            }
+            val distance = StrideAndroid.ROBORAZZI_COLOR_DISTANCE
+            if (distance !in 0f..StrideAndroid.ROBORAZZI_MAX_COLOR_DISTANCE) {
+                throw GradleException(
+                    "The Roborazzi colour distance must be between 0 and " +
+                        "${StrideAndroid.ROBORAZZI_MAX_COLOR_DISTANCE}, not $distance."
+                )
             }
 
             pluginManager.apply("io.github.takahirom.roborazzi")
@@ -38,6 +45,7 @@ class RoborazziConventionPlugin : Plugin<Project> {
             }
             tasks.withType<Test>().configureEach {
                 systemProperty(StrideAndroid.ROBORAZZI_THRESHOLD_PROPERTY, threshold.toString())
+                systemProperty(StrideAndroid.ROBORAZZI_COLOR_DISTANCE_PROPERTY, distance.toString())
             }
             dependencies {
                 add("testImplementation", libs.library("junit"))

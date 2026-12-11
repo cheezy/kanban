@@ -30,10 +30,13 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 
 # Runs the Gradle checks with their output in the log file $1, then prints it.
-# KSP's stale snapshot error lists every Gradle transform path it read, so for
-# that error only the "What went wrong" lines are printed.
+# assembleDebugAndroidTest builds every module's test APK, as CI's root
+# connectedDebugAndroidTest does, so a test manifest that does not merge fails
+# here rather than only on CI (run 48552556484). KSP's stale snapshot error
+# lists every Gradle transform path it read, so for that error only the
+# "What went wrong" lines are printed.
 run_gradle_checks() {
-  (cd mobile/android && ./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug --console=plain) >"$1" 2>&1
+  (cd mobile/android && ./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebugAndroidTest --console=plain) >"$1" 2>&1
   status=$?
   if grep -q 'Number of loaded files in snapshots differs' "$1"; then
     sed -n -e "s/^\(Execution failed for task '[^']*'\).*/* What went wrong: \1: Number of loaded files in snapshots differs/p" "$1"

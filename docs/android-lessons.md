@@ -87,7 +87,7 @@ the convention plugins in `build-logic`; and the generators' tests are the
 | `kapt` | kapt, which AGP 9 does not have; Hilt runs on KSP | build |
 | `plugin-version` | A version in a build file instead of `gradle/libs.versions.toml` | `.gradle.kts` files |
 | `sleep-in-test` | `Thread.sleep`, `SystemClock.sleep` or `TimeUnit.….sleep` | tests, test fixtures |
-| `roborazzi-options` | A test's own `RoborazziOptions` or `changeThreshold` instead of `StrideRoborazzi.options` | tests |
+| `roborazzi-options` | A test's own `RoborazziOptions`, `changeThreshold`, `imageComparator` or `SimpleImageComparator` instead of `StrideRoborazzi.options` | tests |
 | `screenshot-coverage` | A state a Roborazzi test shoots in fewer than its eight forms: light and dark, 100% and 200% font scale, phone and tablet. It reads each `capture(…)` call's `darkTheme` and `fontScale` and the `@Config` qualifiers above it; the call's other arguments name the state | tests |
 | `loop-over-cases` | An assertion looped over cases with `.forEach {` | tests |
 | `exunit-loop-over-cases` | An `assert` or `refute` inside a `for` or an `Enum.each` in an ExUnit test, where a module-level `for` around `test` is not one | generators' tests |
