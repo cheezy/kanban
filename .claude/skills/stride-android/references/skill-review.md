@@ -392,5 +392,25 @@ W2833's follow-up (the shell drawn as its boards do), fixed in the change:
   screen or a moduledoc sentence naming the difference.
 - A generated file's header names every source of what it holds: a type slot's
   size, weight, line height and letter spacing come from `android_roles.ex`.
-- A test name and a `@doc` claim only what the test asserts, and a fix that
-  widens what a test checks renames it.
+- A test name, a test class's KDoc and a `@doc` claim only what the tests
+  assert, and a fix that widens what a test checks renames it; a KDoc that
+  says "each answer the contract names" has a test for each (W2835).
+
+W2835 (the live channel), fixed in the task:
+
+- A class that sorts a call's failures gets tests through the real client
+  against MockWebServer for each status the contract names (an empty 2xx, a
+  403 body, a 426, a refused refresh, a 401 after a good refresh), beside its
+  fake-API tests: the fake throws what we think the client throws.
+- A client that must not send the API's token has a test that the request it
+  sends carries no `Authorization` header.
+- A decode test asserts the fixture's own values (ids, names, counts), never
+  a second decode of the same text.
+- A library only one file may name gets a guard test, and a dependency only
+  one module may take gets one test that it is `implementation` and another
+  that no `api` configuration names it.
+- A KDoc says what the code does, never what a later task will do with it
+  ("for a screen that says so", "the screens listen").
+- A KDoc that says on which thread code runs names every callback the
+  library makes on its own threads and what each reads there before handing
+  its work on (the task reviewer and round 5).

@@ -926,7 +926,11 @@ def android_boards_read(path, claim):
                 if not entry:
                     continue
                 when = epoch(entry.get("timestamp"))
-                if claim is not None and (when is None or when < claim):
+                # An entry with no time (the tool list Claude Code records) names
+                # the tool but reads nothing, and must not end the search (W2835).
+                if when is None:
+                    continue
+                if claim is not None and when < claim:
                     return read
                 read.update(boards_in(entry))
 

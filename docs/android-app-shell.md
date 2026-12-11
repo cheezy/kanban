@@ -83,6 +83,16 @@ Each reset starts a new session, and a summary that set out in an earlier
 session is dropped when it arrives, so a late answer never shows the last
 person's data after sign-out.
 
+### The live channel
+
+The shell also drives core:network's `LiveChannel`, which keeps Now and Agents
+live, through `LiveLifecycle`. It resumes when the shell starts showing in
+front and when the app comes back to the front with the shell showing, and
+stops when the app leaves the front or another root replaces the shell; a new
+configuration neither stops nor resumes it. Sign in forgets each channel's last
+state, so the next person never gets it
+([Android Live Channel](android-live-channel.md)).
+
 ## Settings and the New task sheet
 
 Settings is a screen pushed over the whole shell, with no navigation bar, on
@@ -101,7 +111,8 @@ them.
   both themes, Now at 200% in German, and the tablet's rail.
 - `ShellViewModelTest`: the summary loads once when the shell starts showing,
   again on a return to the front, not on a second start with no stop, and not
-  while another root shows.
+  while another root shows; and the live channel resumes, stops and forgets as
+  the root and the app's place in front change.
 - `ShellRefreshTest`: through the real activity, a new configuration loads the
   summary no second time and a return to the front loads it again.
 - `ApiShellSummaryTest` (core:network): the name and the waiting count read

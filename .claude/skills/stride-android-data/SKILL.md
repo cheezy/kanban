@@ -77,7 +77,10 @@ general patterns. The design's sections 7, 9 and 11 are the contract.
 - Never cache a token. Set `FLAG_SECURE` on review screens (design §9.3).
 
 **Live updates and push**
-- Open one socket per process carrying `me:inbox` and `me:agents`, with a fresh single-use socket token for each connect; never let a library reconnect by itself, and read a revoke from the next token request failing (iOS W2792).
+- Open one socket per process carrying `me:inbox` and `me:agents`, with a fresh single-use socket token for each connect; never let a library reconnect by itself, and read a revoke from the next token request failing (iOS W2792; on Android core:network's `LiveChannel`, W2835, `docs/android-live-channel.md`).
+- Listen with `LiveChannel.updates(topic)`; leave starting and stopping it to the shell's `LiveLifecycle` calls. `updates`, `state`, `LiveTopic`, `LiveUpdate` and `LiveState` are `internal` until a screen in another module first listens, when that task makes them `public` (W2835).
+- Keep one JavaPhoenixClient `Socket` for the process, in `PhoenixSocket` alone: each `Socket` starts a thread pool it never stops. Turn its reconnect off by calling `disconnect()` when it reports a close, with `reconnectAfterMs` and `rejoinAfterMs` at `NEVER_MILLIS` behind it, give it the token through `paramsClosure`, remove every channel when a connection ends, and call it only on the one `stride-live` thread, since it guards none of its state (W2835).
+- Read a refused refresh as `SessionException.SignedOut`: on Android the client's authenticator refreshes a 401 first, so a plain 401 from the socket-token request is "ask again", unlike iOS (W2835, `SocketTokenAnswer`).
 - Replace what a screen shows with each channel's full state; never merge.
 - Send the FCM token only to `PUT /api/me/devices/current`, only when its digest changed; keep only the digest, and forget it on sign-out (iOS W2811, W2814).
 - Create one notification channel per event type at first launch; ask `POST_NOTIFICATIONS` (Android 13 and later) only from the Turn on notifications prompt (design §6.2).

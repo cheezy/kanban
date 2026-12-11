@@ -24,6 +24,8 @@ import com.stridelikeaboss.core.network.AppUpdateState
 import com.stridelikeaboss.core.network.SessionException
 import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
+import com.stridelikeaboss.core.network.live.LiveChannel
+import com.stridelikeaboss.core.network.live.LiveLifecycle
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -52,6 +54,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -66,8 +69,9 @@ import org.robolectric.annotation.GraphicsMode
  * reads signed out): a 426 the injected client receives switches the
  * running app to Update required, so the client and the app root share one
  * update state; a refused refresh wipes the injected cache; the cache runs
- * while every one of the client's threads is busy; and the client's
- * dispatcher is a limited view beside Dispatchers.IO.
+ * while every one of the client's threads is busy; the client's
+ * dispatcher is a limited view beside Dispatchers.IO; and the live
+ * lifecycle the shell drives is the graph's one live channel.
  */
 @HiltAndroidTest
 @UninstallModules(AuthModule::class)
@@ -94,6 +98,12 @@ class AppGraphTest {
     @Inject
     lateinit var cache: Cache
 
+    @Inject
+    lateinit var live: LiveChannel
+
+    @Inject
+    lateinit var liveLifecycle: LiveLifecycle
+
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Before
@@ -106,6 +116,11 @@ class AppGraphTest {
     @After
     fun stop() {
         server.close()
+    }
+
+    @Test
+    fun `the live lifecycle the graph gives is its one live channel`() {
+        assertSame(live, liveLifecycle)
     }
 
     @Test

@@ -854,6 +854,16 @@ EOF],
       assert android_review(ctx) == nil
     end
 
+    test "passes over a later entry with no time that names the read tool (W2835)", ctx do
+      write_transcript(ctx, [
+        claim(ctx, -200),
+        board_read(ctx, -150, %{"path" => "project/AndroidReview.dc.html"}),
+        %{"type" => "data-flow-records", "tools" => ["mcp__claude-artifacts__read_file"]}
+      ])
+
+      assert android_review(ctx) == nil
+    end
+
     test "asks for no board when the branch's Kotlin draws nothing", ctx do
       File.rm!(ctx.kotlin)
       network = Path.join(ctx.root, "mobile/android/core/network/src/main/kotlin/Client.kt")

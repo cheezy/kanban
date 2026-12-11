@@ -44,5 +44,8 @@ dependencies {
     // strideJson is a kotlinx.serialization Json, and the generated models it
     // reads are @Serializable, so kotlinx.serialization is part of the API too.
     api(libs.kotlinx.serialization.json)
+    // LiveChannel's socket. Only PhoenixSocket.kt names it, so it stays out of
+    // the API; it brings OkHttp 4 and Gson, and the catalog's OkHttp 5 wins.
+    implementation(libs.javaphoenixclient)
     testImplementation(libs.okhttp.mockwebserver)
 }

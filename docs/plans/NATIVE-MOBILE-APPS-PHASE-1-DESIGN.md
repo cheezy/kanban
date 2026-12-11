@@ -1109,7 +1109,7 @@ The view models depend on protocols, so previews and tests run against the share
 | Sign-in | AppAuth for Android with Custom Tabs and PKCE |
 | Tokens | encrypted with an AES key in the Android Keystore, stored with DataStore |
 | Approval key | an EC P-256 key in the Keystore with `setUserAuthenticationRequired(true)` and, from Android 11, `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`; on Android 9 and 10, which can ask at every use only for a biometric, the key takes a strong biometric alone and a device with none cannot sign in (W2829); signed through `BiometricPrompt.CryptoObject` |
-| Live updates | JavaPhoenixClient, or a small OkHttp WebSocket client speaking the Phoenix protocol |
+| Live updates | JavaPhoenixClient (pinned at 1.3.1), one socket, `me:inbox` and `me:agents`, its own reconnect and rejoin turned off (W2835, [Android Live Channel](../android-live-channel.md)) |
 | Cache | Room |
 | Push | FCM; one notification channel per event type, created at first launch; the `POST_NOTIFICATIONS` permission asked on Android 13 and later from §6.2 |
 | Widget | Glance, small and medium; updated from the cache and on push |

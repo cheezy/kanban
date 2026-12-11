@@ -441,6 +441,38 @@ defmodule Kanban.Mobile.AndroidProjectTest do
     end
   end
 
+  describe "the live channel's socket library (W2835)" do
+    @phoenix_socket "core/network/src/main/kotlin/com/stridelikeaboss/core/network/live/PhoenixSocket.kt"
+
+    test "only PhoenixSocket names JavaPhoenixClient" do
+      naming =
+        for path <- kotlin_sources(),
+            read(path) =~ ~r/\borg\.phoenixframework\b/,
+            do: path
+
+      assert naming == [@phoenix_socket]
+    end
+
+    test "only core:network takes JavaPhoenixClient" do
+      taking =
+        for path <- gradle_scripts(),
+            read(path) =~ ~r/\blibs\.javaphoenixclient\b/,
+            do: path
+
+      assert taking == ["core/network/build.gradle.kts"]
+    end
+
+    test "core:network takes JavaPhoenixClient as an implementation dependency" do
+      assert read("core/network/build.gradle.kts") =~
+               ~r/^\s*implementation\(libs\.javaphoenixclient\)/m
+    end
+
+    test "core:network puts JavaPhoenixClient in no API configuration" do
+      refute read("core/network/build.gradle.kts") =~
+               ~r/\b(api|compileOnlyApi)\(libs\.javaphoenixclient\)/
+    end
+  end
+
   # The anchors (Core<Name>.kt in a core module's src/main) that still say they
   # wait for the module's first real types while another main source sits
   # beside them. `modules` maps each core module's folder name to its main

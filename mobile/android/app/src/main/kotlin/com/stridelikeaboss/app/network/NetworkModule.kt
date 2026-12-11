@@ -9,6 +9,9 @@ import com.stridelikeaboss.core.network.AppUpdateState
 import com.stridelikeaboss.core.network.AppVersion
 import com.stridelikeaboss.core.network.SessionCleanup
 import com.stridelikeaboss.core.network.StrideApi
+import com.stridelikeaboss.core.network.live.LiveChannel
+import com.stridelikeaboss.core.network.live.LiveLifecycle
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -30,8 +33,10 @@ import kotlinx.coroutines.Dispatchers
 internal annotation class IoDispatcher
 
 /**
- * The process's one API client: one client means one refresh at a time, and
- * the server revokes a device whose refresh token is used twice (design §7.1).
+ * The process's one API client and one live channel: one client means one
+ * refresh at a time, and the server revokes a device whose refresh token is
+ * used twice (design §7.1); one channel means one socket carrying both live
+ * topics, which the shell drives through [LiveLifecycle].
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -43,6 +48,10 @@ internal abstract class NetworkModule {
      */
     @Multibinds
     abstract fun sessionCleanups(): Set<SessionCleanup>
+
+    /** The one live channel, which the shell starts and stops through this. */
+    @Binds
+    abstract fun liveLifecycle(channel: LiveChannel): LiveLifecycle
 
     companion object {
         @Provides
@@ -73,6 +82,15 @@ internal abstract class NetworkModule {
             cleanups = cleanups,
             io = io
         )
+
+        /**
+         * The process's one live socket, asking [api] for each connect's token.
+         * It is no SessionCleanup, since the client it asks would then need
+         * it: a refused refresh reaches it as a refused socket token instead.
+         */
+        @Provides
+        @Singleton
+        fun liveChannel(api: StrideApi, server: ServerConfig): LiveChannel = LiveChannel.create(api, server.origin)
 
         /**
          * Dispatchers.IO's own default: the generated client calls OkHttp's

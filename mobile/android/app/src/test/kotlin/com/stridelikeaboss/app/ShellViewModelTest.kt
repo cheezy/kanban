@@ -4,6 +4,7 @@ import com.stridelikeaboss.app.signin.SignInPhase
 import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.core.auth.ApprovalUnlock
 import com.stridelikeaboss.core.network.ShellSummary
+import com.stridelikeaboss.core.network.live.LiveLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -19,11 +20,13 @@ class ShellViewModelTest {
     // One scheduler for Main and the test body, so runTest drives the view model's scope.
     private val main = StandardTestDispatcher()
     private var loads = 0
+    private val live = RecordingLive()
     private val viewModel = ShellViewModel(
         AppRouter {
             loads += 1
             ShellSummary(name = "Alex Example", waiting = loads)
-        }
+        },
+        live
     )
     private val app = MutableStateFlow<AppUiState>(AppUiState.UpToDate)
     private val signIn = MutableStateFlow(signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED)))
@@ -143,7 +146,100 @@ class ShellViewModelTest {
         assertEquals(RootScreen.UpdateRequired(LINK), viewModel.screen.value)
     }
 
+    @Test
+    fun `the live channel resumes when the shell starts showing`() = runTest(main) {
+        viewModel.follow(app, signIn)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("resume"), live.calls)
+    }
+
+    @Test
+    fun `the live channel stays stopped when the shell starts showing while the app is away`() = runTest(main) {
+        signIn.value = signIn(SignInPhase.Starting)
+        viewModel.follow(app, signIn)
+        testScheduler.advanceUntilIdle()
+        viewModel.onBackground()
+
+        signIn.value = signIn(SignInPhase.SignedIn(SignInPhase.Access.UNLOCKED))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("stop", "stop"), live.calls)
+    }
+
+    @Test
+    fun `the live channel stops in the background and resumes back in front`() = runTest(main) {
+        viewModel.follow(app, signIn)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onBackground()
+        viewModel.onForeground()
+
+        assertEquals(listOf("resume", "stop", "resume"), live.calls)
+    }
+
+    @Test
+    fun `the live channel does not resume back in front while another screen shows`() = runTest(main) {
+        signIn.value = signIn(SignInPhase.SignedOut())
+        viewModel.follow(app, signIn)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onBackground()
+        viewModel.onForeground()
+
+        assertEquals(listOf("forget", "stop"), live.calls)
+    }
+
+    @Test
+    fun `the start a new configuration brings does not resume the live channel again`() = runTest(main) {
+        viewModel.follow(app, signIn)
+        testScheduler.advanceUntilIdle()
+
+        viewModel.onForeground()
+
+        assertEquals(listOf("resume"), live.calls)
+    }
+
+    @Test
+    fun `a sign-out forgets the live channel's last states`() = runTest(main) {
+        viewModel.follow(app, signIn)
+        testScheduler.advanceUntilIdle()
+
+        signIn.value = signIn(SignInPhase.SignedOut())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("resume", "forget"), live.calls)
+    }
+
+    @Test
+    fun `update required stops the live channel`() = runTest(main) {
+        viewModel.follow(app, signIn)
+        testScheduler.advanceUntilIdle()
+
+        app.value = AppUiState.UpdateRequired(LINK)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf("resume", "stop"), live.calls)
+    }
+
     private fun signIn(phase: SignInPhase) = SignInUiState(phase, ApprovalUnlock.DEVICE_CREDENTIAL)
+
+    /** The live channel, keeping each call the shell makes, in order. */
+    private class RecordingLive : LiveLifecycle {
+        val calls = mutableListOf<String>()
+
+        override fun resume() {
+            calls += "resume"
+        }
+
+        override fun stop() {
+            calls += "stop"
+        }
+
+        override fun forget() {
+            calls += "forget"
+        }
+    }
 
     private companion object {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"

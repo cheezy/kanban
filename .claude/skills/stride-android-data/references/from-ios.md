@@ -13,7 +13,7 @@ references.
 | Sign-in screen and callback | `OAuthAttempt`, `OAuthFlow`, `OAuthRedirect`, `SignInModel` | [docs/ios-sign-in.md](../../../../docs/ios-sign-in.md) |
 | Approval key and signing | `StrideKit/Approval/` (`ApprovalSigner`, `ApprovalPayload`) | [docs/ios-approval-signer.md](../../../../docs/ios-approval-signer.md) |
 | Room cache | `StrideKit/Cache/` (`Cache`, `CacheKind`) | [docs/ios-cache.md](../../../../docs/ios-cache.md) |
-| Live updates | `StrideKit/Live/` (`LiveChannel`, `PhoenixConnection`) | [docs/ios-live-channel.md](../../../../docs/ios-live-channel.md) |
+| Live updates (core:network's `LiveChannel`, built in W2835) | `StrideKit/Live/` (`LiveChannel`, `PhoenixConnection`) | [docs/ios-live-channel.md](../../../../docs/ios-live-channel.md), [docs/android-live-channel.md](../../../../docs/android-live-channel.md) |
 | FCM registration | `StrideKit/Push/` (`PushRegistration`, `PushTokenMemory`) | [docs/ios-push-registration.md](../../../../docs/ios-push-registration.md) |
 | Settings and sign-out | `SettingsModel`, `DeviceSignOut` | [docs/ios-settings.md](../../../../docs/ios-settings.md) |
 | Glance widget | `Stride/Widget/` (`DecisionsWidgetContent`) | [docs/ios-widget.md](../../../../docs/ios-widget.md) |

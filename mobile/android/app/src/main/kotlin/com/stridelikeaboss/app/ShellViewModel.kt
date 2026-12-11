@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.stridelikeaboss.app.signin.SignInUiState
 import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
+import com.stridelikeaboss.core.network.live.LiveLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Optional
 import javax.inject.Inject
@@ -22,13 +23,19 @@ import kotlinx.coroutines.launch
 /**
  * Holds the app root's screen and the shell's [AppRouter] for the activity,
  * so the back stacks and an open sheet outlive a new configuration: a
- * rotation, a fold or a window resized beside another app.
+ * rotation, a fold or a window resized beside another app. The live channel
+ * runs only while the shell shows in front: a sign-out forgets its last
+ * states, and any other screen or a trip to the background stops it.
  */
 @HiltViewModel
-internal class ShellViewModel(private val router: AppRouter) : ViewModel() {
+internal class ShellViewModel(private val router: AppRouter, private val live: LiveLifecycle) : ViewModel() {
     @Inject
-    constructor(app: Provider<ShellSummarySource>, stub: Optional<StubShellSource>, launch: SavedStateHandle) :
-        this(AppRouter(stub.getOrNull()?.summary(launch.get<String>(SignInViewModel.STUB_EXTRA)) ?: app.get()))
+    constructor(
+        app: Provider<ShellSummarySource>,
+        stub: Optional<StubShellSource>,
+        launch: SavedStateHandle,
+        live: LiveLifecycle
+    ) : this(AppRouter(stub.getOrNull()?.summary(launch.get<String>(SignInViewModel.STUB_EXTRA)) ?: app.get()), live)
 
     private val root = MutableStateFlow<RootScreen>(RootScreen.Blank)
     private var following: Job? = null
@@ -53,25 +60,44 @@ internal class ShellViewModel(private val router: AppRouter) : ViewModel() {
         following = viewModelScope.launch {
             combine(app, signIn) { update, person -> RootScreen.of(update, person.phase) }
                 .distinctUntilChanged()
-                .collect { screen ->
-                    root.value = screen
-                    if (router.follow(screen)) refresh()
-                }
+                .collect(::show)
         }
     }
 
-    /** Notes that the app left the front, so the next return loads the summary again. */
+    /**
+     * Notes that the app left the front, so the next return loads the summary
+     * again, and stops the live channel.
+     */
     fun onBackground() {
         away = true
+        live.stop()
     }
 
     /**
-     * Loads the summary again when the app comes back to the front with the
-     * shell showing; the start a new configuration brings is no return.
+     * Loads the summary again and resumes the live channel when the app comes
+     * back to the front with the shell showing; the start a new configuration
+     * brings is no return.
      */
     fun onForeground() {
-        if (away && router.showsShell) refresh()
+        if (away && router.showsShell) {
+            refresh()
+            live.resume()
+        }
         away = false
+    }
+
+    private fun show(screen: RootScreen) {
+        root.value = screen
+        when {
+            router.follow(screen) -> {
+                refresh()
+                if (!away) live.resume()
+            }
+
+            screen == RootScreen.SignIn -> live.forget()
+
+            screen != RootScreen.Shell -> live.stop()
+        }
     }
 
     private fun refresh() {
