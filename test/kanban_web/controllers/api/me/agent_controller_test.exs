@@ -167,6 +167,48 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert entry["id"] == goal.id
     end
 
+    test "GET /api/me/agents returns current_tasks and via", ctx do
+      doing =
+        ctx.cols["Doing"]
+        |> task_fixture(%{title: "Build it"})
+        |> claim_task_fixture("Claude (stride:task-runner)", ctx.user)
+
+      review =
+        ctx.cols["Review"]
+        |> task_fixture(%{title: "Check it"})
+        |> claim_task_fixture("Claude", ctx.user)
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"name" => "Claude", "via" => ["stride:task-runner"]} = agent
+      # current_task stays for the apps that read one task.
+      assert agent["current_task"] == %{"identifier" => doing.identifier, "title" => "Build it"}
+
+      assert [
+               %{"identifier" => doing_id, "column" => "doing", "title" => "Build it"} = first,
+               %{"identifier" => review_id, "column" => "review", "title" => "Check it"} = second
+             ] = agent["current_tasks"]
+
+      assert {doing_id, review_id} == {doing.identifier, review.identifier}
+
+      for {item, task} <- [{first, doing}, {second, review}] do
+        assert Map.keys(item) |> Enum.sort() == ~w(claimed_at column identifier title)
+        assert {:ok, at, 0} = DateTime.from_iso8601(item["claimed_at"])
+        assert at == task.claimed_at
+      end
+    end
+
+    test "an idle agent has empty current_tasks and via", ctx do
+      agent_task(ctx.cols["Done"], %{}) |> complete!()
+
+      assert %{"data" => %{"agents" => [agent]}} =
+               ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert %{"status" => "idle", "current_task" => nil, "current_tasks" => [], "via" => []} =
+               agent
+    end
+
     test "an archived task left in Doing makes its agent neither working nor stuck", ctx do
       ctx.cols["Doing"] |> agent_task(%{title: "Archived"}) |> stale!() |> archive!()
 
@@ -466,6 +508,10 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
         parent_id: goal.id
       })
 
+      # A claimed task, so current_tasks carries a claimed_at string as well
+      # as the null of the unclaimed Doing task above.
+      ctx.cols["Review"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+
       agent_task(ctx.cols["Done"], %{created_by_agent: "Codex"}) |> complete!()
       spec = KanbanWeb.API.OpenApiSpec.path() |> File.read!() |> Jason.decode!()
 
@@ -480,7 +526,14 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
 
         if agent["current_task"],
           do: assert_schema(spec, agent["current_task"], "MeAgentCurrentTask")
+
+        for held <- agent["current_tasks"], do: assert_schema(spec, held, "MeAgentHeldTask")
       end
+
+      assert [%{"claimed_at" => nil}, %{"claimed_at" => claimed_at}] =
+               Enum.find(overview["data"]["agents"], &(&1["name"] == "Claude"))["current_tasks"]
+
+      assert is_binary(claimed_at)
 
       assert [entry] = overview["data"]["goals"]
       assert_schema(spec, entry, "MeAgentGoal")

@@ -10,6 +10,9 @@ defmodule KanbanWeb.API.Me.AgentJSON do
   `test/kanban_web/controllers/api/open_api_contract_test.exs` checks they
   agree.
 
+  `current_tasks` (W3173) lists every task the agent holds in Doing or Review;
+  `current_task` stays for the apps that read only one.
+
   An agent's owner is named by id and name only, never by email. A goal's
   after_goal attempt carries no output: no web page shows it (decision 9).
   """
@@ -36,6 +39,7 @@ defmodule KanbanWeb.API.Me.AgentJSON do
       dormant: agent.dormant,
       last_active_at: utc(agent.last_active_at),
       current_task: current_task(agent.current_task),
+      current_tasks: Enum.map(agent.current_tasks, &held_task/1),
       today: agent.today,
       last_7d: agent.last_7d,
       via: agent.via
@@ -77,6 +81,11 @@ defmodule KanbanWeb.API.Me.AgentJSON do
     do: %{identifier: identifier, title: title}
 
   defp current_task(_task), do: nil
+
+  # Only these four keys leave: no description or other task content (W3173).
+  # `claimed_at` is already a UTC DateTime, or nil for an unclaimed task.
+  defp held_task(%{identifier: identifier, title: title, column: column, claimed_at: at}),
+    do: %{identifier: identifier, title: title, column: column, claimed_at: at}
 
   # The roster's times are naive UTC; the app gets them with their zone.
   defp utc(%NaiveDateTime{} = at), do: DateTime.from_naive!(at, "Etc/UTC")

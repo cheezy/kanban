@@ -47,6 +47,14 @@ are enforced, a person whose plan does not include the Stride app gets the
         "dormant": false,
         "last_active_at": "2026-11-20T09:14:02Z",
         "current_task": {"identifier": "W2711", "title": "Add the member table"},
+        "current_tasks": [
+          {
+            "identifier": "W2711",
+            "title": "Add the member table",
+            "column": "doing",
+            "claimed_at": "2026-11-20T08:40:00Z"
+          }
+        ],
         "today": 3,
         "last_7d": 14,
         "via": ["stride:task-runner"]
@@ -87,8 +95,8 @@ as `Bot ()` or `Claude (Opus) 5.5`, is an agent of its own.
   by the same person, so a task its parent created and it claimed counts
   once, and a parent and its subagent count as one working agent.
 - The parent gets an entry even when only its subagent did any work.
-- The parent's status, `stuck`, `current_task` and counts read its own tasks
-  and its subagents' together.
+- The parent's status, `stuck`, `current_task`, `current_tasks` and counts
+  read its own tasks and its subagents' together.
 
 Dormant agents (no activity for 14 days) are left out
 (`Kanban.Agents.displayed_roster/1`). Their tasks still count everywhere
@@ -106,6 +114,12 @@ still in `goals`.
   `dormant` is always `false` here. The field stays so older apps still
   decode the list.
 - `current_task` is its task in Doing, or `null`.
+- `current_tasks` lists every task the agent holds in Doing or Review, Doing
+  first and newest activity first within each, or `[]` when it is idle. Each
+  item carries only `identifier`, `title`, `column` (`doing` or `review`) and
+  `claimed_at`, the ISO 8601 UTC time of the claim, or `null` for a task its
+  creator holds without a claim. `current_task` stays for apps that read one
+  task.
 - `today` and `last_7d` count the tasks it completed today and in the last 7
   days, in the device's time zone (as registered with
   [the device](me_devices.md)), else UTC.
@@ -113,10 +127,10 @@ still in `goals`.
   as `["stride:task-runner"]` on the entry for `Claude Opus 5.5`, or `[]`
   when there are none.
 
-By rule, `status`, `stuck` and `current_task` read only the agent's tasks
-that are not archived. An archived task is no current work, even when it was archived
+By rule, `status`, `stuck`, `current_task` and `current_tasks` read only the
+agent's tasks that are not archived. An archived task is no current work, even when it was archived
 while still in Doing or Review: it never makes an agent `working`, `waiting`
-or `stuck`, and it is never the `current_task`. It is still work the agent
+or `stuck`, and it is never the `current_task` or in `current_tasks`. It is still work the agent
 did, so `today`, `last_7d` and `last_active_at` count it, and so does
 `dormant`. An agent whose only tasks are archived stays in the list as
 `idle`.

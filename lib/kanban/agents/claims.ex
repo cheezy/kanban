@@ -120,10 +120,16 @@ defmodule Kanban.Agents.Claims do
 
   @doc """
   The tasks an agent holds, as the `current_tasks` list: unarchived Doing and
-  Review tasks, Doing first, newest activity first within each column.
+  Review tasks, Doing first, newest activity first within each column. Each
+  carries its `claimed_at`, nil for a task its creator holds without a claim.
   """
   @spec current_tasks([map()]) :: [
-          %{identifier: String.t(), title: String.t(), column: :doing | :review}
+          %{
+            identifier: String.t(),
+            title: String.t(),
+            column: :doing | :review,
+            claimed_at: DateTime.t() | nil
+          }
         ]
   def current_tasks(held_tasks) do
     held_tasks
@@ -141,7 +147,15 @@ defmodule Kanban.Agents.Claims do
       column ->
         recency = task |> Agents.task_recency() |> to_unix()
         rank = if column == :doing, do: 0, else: 1
-        [{rank, recency, %{identifier: task.identifier, title: task.title, column: column}}]
+
+        ref = %{
+          identifier: task.identifier,
+          title: task.title,
+          column: column,
+          claimed_at: task.claimed_at
+        }
+
+        [{rank, recency, ref}]
     end
   end
 

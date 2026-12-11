@@ -126,6 +126,18 @@ defmodule Kanban.Agents.ClaimsTest do
              ]
     end
 
+    test "carries each task's claimed_at, nil for an unclaimed task" do
+      claimed = task(%{identifier: "W1", claimed_at: ~U[2026-01-01 10:00:00Z]})
+      unclaimed = task(%{identifier: "W2", claimed_at: nil})
+
+      assert [claimed, unclaimed]
+             |> Claims.current_tasks()
+             |> Map.new(&{&1.identifier, &1.claimed_at}) == %{
+               "W1" => ~U[2026-01-01 10:00:00Z],
+               "W2" => nil
+             }
+    end
+
     test "is empty for no tasks" do
       assert Claims.current_tasks([]) == []
     end

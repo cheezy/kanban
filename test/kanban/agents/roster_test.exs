@@ -79,7 +79,12 @@ defmodule Kanban.Agents.RosterTest do
       assert runner.current_task == %{identifier: task.identifier, title: task.title}
 
       assert runner.current_tasks == [
-               %{identifier: task.identifier, title: task.title, column: :doing}
+               %{
+                 identifier: task.identifier,
+                 title: task.title,
+                 column: :doing,
+                 claimed_at: task.claimed_at
+               }
              ]
 
       assert runner.owner == %{id: ctx.user.id, name: ctx.user.name, email: ctx.user.email}
@@ -94,8 +99,9 @@ defmodule Kanban.Agents.RosterTest do
 
       assert [%Agent{name: "Writer", status: :working} = writer] = roster(ctx.scope)
 
+      # No claim, so no claim time.
       assert writer.current_tasks == [
-               %{identifier: task.identifier, title: task.title, column: :doing}
+               %{identifier: task.identifier, title: task.title, column: :doing, claimed_at: nil}
              ]
     end
 
@@ -153,8 +159,18 @@ defmodule Kanban.Agents.RosterTest do
       runner = ctx.scope |> roster() |> agent("Runner")
 
       assert runner.current_tasks == [
-               %{identifier: doing_task.identifier, title: doing_task.title, column: :doing},
-               %{identifier: review_task.identifier, title: review_task.title, column: :review}
+               %{
+                 identifier: doing_task.identifier,
+                 title: doing_task.title,
+                 column: :doing,
+                 claimed_at: doing_task.claimed_at
+               },
+               %{
+                 identifier: review_task.identifier,
+                 title: review_task.title,
+                 column: :review,
+                 claimed_at: review_task.claimed_at
+               }
              ]
     end
 
@@ -253,7 +269,12 @@ defmodule Kanban.Agents.RosterTest do
       assert parent.owner_key == Integer.to_string(ctx.user.id)
 
       assert parent.current_tasks == [
-               %{identifier: task.identifier, title: task.title, column: :doing}
+               %{
+                 identifier: task.identifier,
+                 title: task.title,
+                 column: :doing,
+                 claimed_at: task.claimed_at
+               }
              ]
 
       # A task P created and its subagent completed counts once, not twice.

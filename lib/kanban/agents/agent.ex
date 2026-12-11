@@ -11,7 +11,8 @@ defmodule Kanban.Agents.Agent do
   `current_task` and `current_tasks` read the tasks the agent holds, its live
   claims in Doing and Review, falling back to the tasks it created or
   completed only when a task has no claimer (`Kanban.Agents.Claims`).
-  `current_tasks` lists every held Doing and Review task, Doing first;
+  `current_tasks` lists every held Doing and Review task, Doing first, each
+  with its `claimed_at` (nil when its creator holds it without a claim);
   `current_task` is the first Doing one, or nil.
 
   Identity is the composite of `name` and `owner_key` (W1244): two agents that
@@ -50,7 +51,12 @@ defmodule Kanban.Agents.Agent do
           dormant: boolean(),
           current_task: %{identifier: String.t(), title: String.t()} | nil,
           current_tasks: [
-            %{identifier: String.t(), title: String.t(), column: :doing | :review}
+            %{
+              identifier: String.t(),
+              title: String.t(),
+              column: :doing | :review,
+              claimed_at: DateTime.t() | nil
+            }
           ],
           capabilities: [String.t()],
           today: non_neg_integer(),

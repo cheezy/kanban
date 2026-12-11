@@ -39,6 +39,7 @@ guards=(
   test/kanban/ios_release_fastfile_test.exs
   test/kanban/ios_release_scripts_test.exs
   test/kanban/ios_release_test.exs
+  test/kanban/me_agents_docs_test.exs
   test/kanban/mobile_api_docs_test.exs
   test/kanban/repository_layout_test.exs
   test/kanban/stride_hooks_contract_test.exs

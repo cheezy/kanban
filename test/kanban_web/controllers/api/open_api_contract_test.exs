@@ -1771,8 +1771,12 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         dormant: false,
         last_active_at: ~N[2026-11-20 09:00:00],
         current_task: %{identifier: "W1", title: "T"},
+        current_tasks: [
+          %{identifier: "W1", title: "T", column: :doing, claimed_at: ~U[2026-11-20 09:00:00Z]}
+        ],
         today: 1,
-        last_7d: 2
+        last_7d: 2,
+        via: ["stride:task-runner"]
       }
 
       goal = %Task{
@@ -1809,6 +1813,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
         {agent, "MeAgent"},
         {agent.owner, "MeAgentOwner"},
         {agent.current_task, "MeAgentCurrentTask"},
+        {hd(agent.current_tasks), "MeAgentHeldTask"},
         {goal, "MeAgentGoal"},
         {goal.counts, "MeAgentGoalCounts"},
         {after_goal, "MeAfterGoalResponse"},
@@ -1831,6 +1836,7 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       schemas = spec["components"]["schemas"]
 
       assert schemas["MeAgent"]["properties"]["status"]["enum"] == ~w(working waiting idle)
+      assert schemas["MeAgentHeldTask"]["properties"]["column"]["enum"] == ~w(doing review)
       assert schemas["MeAgentGoal"]["properties"]["status"]["enum"] == ecto_enum(:status)
 
       assert schemas["MeAfterGoalAttempt"]["properties"]["status"]["enum"] ==
