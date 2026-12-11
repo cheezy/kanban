@@ -22,10 +22,11 @@ Both routes are plan-gated with the `mobile_app` feature. While paid plans
 are enforced, a person whose plan does not include the Stride app gets the
 [`plan_required` body](me_reviews.md#plans). There is no board check on these
 routes: only boards the person can access and that the plan unlocks contribute
-items, so a board outside the plan never appears as an item. Two counts look
-wider: `summary.agents_working`, and the idle-agent check behind a
-`ready_empty` item, read every board the person can access, including boards
-outside the plan; neither names a board or a task from one. A person removed
+items, so a board outside the plan never appears as an item. One check looks
+wider: the idle-agent check behind a `ready_empty` item reads every board the
+person can access, including boards outside the plan, and never names a board
+or a task from one. `summary.agents_working` reads only the boards the plan
+unlocks, as the Agents tab does. A person removed
 from a board stops seeing its items on the next request.
 
 ## GET /api/me/decisions
@@ -120,8 +121,12 @@ then by `id`, with every `ready_empty` item last. At most 100 items come back.
 - `waiting` counts every item waiting on the person, counted before the cap,
   so it is the Now badge.
 - `held_up` counts the distinct tasks held up across every item.
-- `agents_working` counts the agents holding a task in Doing on a board the
-  person can access.
+- `agents_working` counts the distinct agents holding a task in Doing by
+  claim on a board the person can access and the plan unlocks. A parent agent
+  and its subagents count once, and dormant agents are left out. It is the
+  same number as the working agents in the
+  [Agents tab](me_agents.md) (`GET /api/me/agents`), because both are counted
+  by one function over the same boards.
 
 An empty inbox returns `{"data": {"items": [], "summary": {"waiting": 0,
 "held_up": 0, "agents_working": 0}}}`, with `agents_working` still counting

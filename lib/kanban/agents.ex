@@ -115,6 +115,19 @@ defmodule Kanban.Agents do
   defdelegate list_agents_for_app(scope, opts \\ []), to: AppAgents, as: :overview
 
   @doc """
+  The working agents on the app's Agents tab, which the decisions summary's
+  `agents_working` reports. See `Kanban.Agents.AppAgents.working_count/2`.
+  """
+  defdelegate working_count_for_app(scope, opts \\ []), to: AppAgents, as: :working_count
+
+  @doc """
+  The one count of working agents: the live roster entries holding a task in
+  Doing by claim, a parent and its subagents once in a rolled-up roster. See
+  `Kanban.Agents.Metrics.working_count_from/1`.
+  """
+  defdelegate working_count_from(agents), to: Metrics
+
+  @doc """
   Returns a chronological list of derived activity events.
 
   Events are synthesized from Task timestamps and returned in descending

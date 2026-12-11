@@ -10396,7 +10396,7 @@
           "agents_working": {
             "type": "integer",
             "minimum": 0,
-            "description": "Agents holding a task in Doing on a board the person can access."
+            "description": "Distinct agents holding a task in Doing by claim on a board the person can access and the plan unlocks. A parent agent and its subagents count once. The same number as the working agents of GET /api/me/agents."
           }
         }
       },

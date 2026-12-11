@@ -83,10 +83,11 @@ defmodule Kanban.Decisions do
       before the cap and without the per-item cap of 50, so a task two items
       hold up counts once and an item holding up more than 50 counts them all
       (still to a depth of 5)
-    * `:agents_working` - agents holding a task in Doing on a board the person
-      can access (`Kanban.Agents.fleet_health/1`), dormant agents left out.
-      Like the `:ready_empty` idle check, this reads every board the person
-      can access, including boards outside the plan.
+    * `:agents_working` - agents holding a task in Doing by claim on a board
+      the person can access and the plan unlocks, a parent and its subagents
+      counted once and dormant agents left out
+      (`Kanban.Agents.working_count_for_app/2`). It is the same number as the
+      working agents on the app's Agents tab.
 
   ## Options
 
@@ -356,7 +357,7 @@ defmodule Kanban.Decisions do
     %{
       waiting: length(ranked),
       held_up: held_up,
-      agents_working: Agents.fleet_health(scope: scope).working
+      agents_working: Agents.working_count_for_app(scope)
     }
   end
 

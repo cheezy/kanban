@@ -900,6 +900,25 @@ defmodule Kanban.DecisionsTest do
              }
     end
 
+    test "agents_working matches the Agents tab, a parent once for its subagents (W3172)",
+         ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.owner)
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude (helper)", ctx.owner)
+
+      tab_working =
+        Enum.count(Kanban.Agents.list_agents_for_app(ctx.scope).agents, &(&1.status == :working))
+
+      assert Decisions.build_with_summary(ctx.scope).summary.agents_working == 1
+      assert tab_working == 1
+    end
+
+    test "agents_working ignores boards the plan does not unlock (W3172)", ctx do
+      enforce_plans()
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.owner)
+
+      assert Decisions.build_with_summary(ctx.scope).summary.agents_working == 0
+    end
+
     test "a hidden board's dependents never count toward holds_up", ctx do
       review = pending_task!(ctx.cols["Review"])
 

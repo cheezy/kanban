@@ -1283,6 +1283,58 @@ defmodule Kanban.AgentsTest do
     end
   end
 
+  describe "working_count_from/1 (W3172)" do
+    setup %{user: user, board: board} do
+      %{
+        scope: Scope.for_user(user),
+        doing: column_fixture(board, %{name: "Doing"}),
+        review: column_fixture(board, %{name: "Review"})
+      }
+    end
+
+    defp rolled_up_roster(scope) do
+      [scope: scope]
+      |> Agents.fetch_tasks()
+      |> Agents.list_rolled_up_agents_from("Etc/UTC")
+      |> Agents.displayed_roster()
+    end
+
+    test "Working count counts distinct agents holding a Doing claim", ctx do
+      ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Alpha", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Beta", ctx.user)
+      ctx.review |> task_fixture() |> claim_task_fixture("Gamma", ctx.user)
+
+      assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 2
+    end
+
+    test "Working count counts a parent once for its subagents", ctx do
+      ctx.doing |> task_fixture() |> claim_task_fixture("Parent", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Parent (a)", ctx.user)
+      ctx.doing |> task_fixture() |> claim_task_fixture("Parent (b)", ctx.user)
+
+      assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 1
+    end
+
+    test "Working count is zero with no claims", ctx do
+      assert Agents.working_count_from([]) == 0
+
+      ctx.review |> task_fixture() |> claim_task_fixture("Reviewer", ctx.user)
+      assert ctx.scope |> rolled_up_roster() |> Agents.working_count_from() == 0
+    end
+
+    test "leaves dormant agents out and agrees with fleet_health_from/1" do
+      agents = [
+        %Agent{name: "A", status: :working, dormant: false},
+        %Agent{name: "B", status: :working, dormant: true},
+        %Agent{name: "C", status: :idle, dormant: false}
+      ]
+
+      assert Agents.working_count_from(agents) == 1
+      assert Agents.fleet_health_from(agents).working == 1
+    end
+  end
+
   describe "Agent struct" do
     test "defaults owner to nil" do
       assert %Agent{}.owner == nil

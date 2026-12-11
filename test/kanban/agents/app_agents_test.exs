@@ -13,6 +13,7 @@ defmodule Kanban.Agents.AppAgentsTest do
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
   alias Kanban.Columns
+  alias Kanban.Decisions
   alias Kanban.Tasks
 
   setup do
@@ -170,6 +171,76 @@ defmodule Kanban.Agents.AppAgentsTest do
     ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
 
     assert %{agents: [_agent], goals: [_goal]} = Agents.list_agents_for_app(ctx.scope)
+  end
+
+  describe "working_count (W3172)" do
+    defp working_on_tab(scope),
+      do: Enum.count(Agents.list_agents_for_app(scope).agents, &(&1.status == :working))
+
+    defp agents_working(scope), do: Decisions.build_with_summary(scope).summary.agents_working
+
+    test "agents_working equals the Agents tab's working count for the same user", ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude (a)", ctx.user)
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude (b)", ctx.user)
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Codex", ctx.user)
+      ctx.cols["Review"] |> task_fixture() |> claim_task_fixture("Gemini", ctx.user)
+
+      assert Agents.working_count_for_app(ctx.scope) == 2
+      assert working_on_tab(ctx.scope) == 2
+      assert agents_working(ctx.scope) == 2
+    end
+
+    test "A claim on a second board raises both app counts together", ctx do
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+      assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {1, 1}
+
+      second = ai_optimized_board_fixture(ctx.user)
+      columns(second)["Doing"] |> task_fixture() |> claim_task_fixture("Codex", ctx.user)
+
+      assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {2, 2}
+    end
+
+    test "agents_working ignores boards the plan does not unlock", ctx do
+      enforce_plans()
+      ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
+
+      assert Agents.working_count_for_app(ctx.scope) == 0
+      assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {0, 0}
+
+      organization = organization_fixture()
+      organization_member_fixture(organization, ctx.user)
+      workspace = org_workspace_fixture(organization)
+      workspace_member_fixture(workspace, ctx.user)
+      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
+
+      assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {1, 1}
+    end
+
+    test "counts a claim the capped task fetch drops, as /agents does", ctx do
+      old = DateTime.utc_now(:second) |> DateTime.add(-30, :day) |> DateTime.to_naive()
+
+      ctx.cols["Doing"]
+      |> task_fixture()
+      |> claim_task_fixture("Claude", ctx.user)
+      |> Ecto.Changeset.change(updated_at: old)
+      |> Repo.update!()
+
+      # A newer task fills the one-row fetch, so only the claims read finds Claude's.
+      agent_task(ctx.cols["Done"], %{created_by_agent: "Codex"})
+
+      assert Agents.working_count_for_app(ctx.scope, max_tasks: 1) == 1
+
+      assert Enum.count(
+               Agents.list_agents_for_app(ctx.scope, max_tasks: 1).agents,
+               &(&1.status == :working)
+             ) == 1
+    end
+
+    test "A user with no boards, or no person, counts zero" do
+      assert user_fixture() |> Scope.for_user() |> Agents.working_count_for_app() == 0
+      assert Agents.working_count_for_app(nil) == 0
+      assert Agents.working_count_for_app(%Scope{user: nil}) == 0
+    end
   end
 
   test "counts today's work in the given time zone, else UTC", ctx do

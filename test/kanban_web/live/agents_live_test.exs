@@ -13,6 +13,8 @@ defmodule KanbanWeb.AgentsLiveTest do
   import Kanban.TargetsFixtures
   import Kanban.TasksFixtures
 
+  alias Kanban.Accounts.Scope
+  alias Kanban.Agents
   alias Kanban.Boards
   alias Kanban.Repo
   alias Kanban.Tasks
@@ -1424,6 +1426,31 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute has_element?(view, ~s{[data-agent-name="Claude (a)"]})
       assert has_element?(view, ~s([data-agent-name="Claude"] [data-agent-via]), "via a, b")
       assert fleet_count(html, "working") == 1
+    end
+
+    test "/agents header count equals the roster's working agents (W3172)",
+         %{conn: conn, user: user} do
+      board = board_fixture(user)
+      doing = column_fixture(board, %{name: "Doing"})
+
+      doing |> task_fixture() |> claim_task_fixture("Claude (a)", user)
+      doing |> task_fixture() |> claim_task_fixture("Claude (b)", user)
+      doing |> task_fixture() |> claim_task_fixture("Codex", user)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      working_cards =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query(~s([data-agent-roster-card] [data-agent-status="working"]))
+        |> Enum.count()
+
+      assert working_cards == 2
+      assert fleet_count(html, "working") == working_cards
+
+      assert fleet_count(html, "working") ==
+               user |> Scope.for_user() |> Agents.working_count_for_app()
     end
 
     test "fleet health counts a parent and its subagent once", %{conn: conn, user: user} do

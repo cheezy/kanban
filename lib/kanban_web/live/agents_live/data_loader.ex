@@ -237,6 +237,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   defp metric_assigns(tasks, throughput_tasks, agents, timezone, time_range) do
     %{
       stats: Agents.header_stats_from(tasks, timezone),
+      # Its :working is Agents.working_count_from/1 over the selected boards'
+      # displayed roster: the same count the app's surfaces use (W3172).
       fleet_health: Agents.fleet_health_from(agents),
       throughput_and_success: Agents.throughput_and_success_from(throughput_tasks, timezone),
       throughput_trends:

@@ -8,7 +8,9 @@ defmodule Kanban.Agents.AppAgents do
 
     * `agents` — the roster `/agents` shows by default: `Kanban.Agents.Roster`
       over the same task set (`Kanban.Agents.fetch_tasks/1`, the person's
-      boards, every time range), less the tasks on boards the plan does not
+      boards, every time range) with the live claims merged in as `/agents`
+      merges them (`Kanban.Agents.merge_current_claims/2`), less the tasks
+      on boards the plan does not
       unlock (`Kanban.Plans.unlocked_board_ids/1`), as the app's other
       cross-board lists leave them out (design §7.10, "Plans on cross-board
       lists"). Like `/agents`, it rolls each subagent up under its parent
@@ -65,7 +67,10 @@ defmodule Kanban.Agents.AppAgents do
   @doc """
   The person's agents and the open goals they work on, as `t:t/0`. Options:
   `:timezone` (default `"Etc/UTC"`), the zone the roster's "today" and "last
-  7 days" counts are taken in, as `/agents` takes them in the viewer's.
+  7 days" counts are taken in, as `/agents` takes them in the viewer's, and
+  `:max_tasks`, the cap on the task fetch (`Kanban.Agents.fetch_tasks/1`'s
+  default when absent). A live claim the capped fetch leaves out still counts:
+  the claims are read separately and merged in.
 
   A scope with no user sees no agents: the task fetch is only ever made for a
   person.
@@ -74,15 +79,48 @@ defmodule Kanban.Agents.AppAgents do
   def overview(scope, opts \\ [])
 
   def overview(%Scope{user: %User{}} = scope, opts) do
-    timezone = Keyword.get(opts, :timezone) || "Etc/UTC"
-    tasks = [scope: scope, timezone: timezone] |> Agents.fetch_tasks() |> on_unlocked_boards()
-
-    agents = tasks |> Agents.list_rolled_up_agents_from(timezone) |> Agents.displayed_roster()
+    {tasks, agents} = roster(scope, opts)
 
     %{agents: agents, goals: goals(tasks)}
   end
 
   def overview(_scope, _opts), do: %{agents: [], goals: []}
+
+  @doc """
+  The number of working agents on the app's Agents tab: the roster
+  `overview/2` returns, counted by `Kanban.Agents.working_count_from/1`. An
+  agent works while it holds a task in Doing by claim, a parent and its
+  subagents count once, and a board the plan does not unlock counts nowhere.
+  The decisions summary's `agents_working` is this number. Takes the same
+  options as `overview/2`; a scope with no user counts 0.
+  """
+  @spec working_count(Scope.t() | nil, keyword()) :: non_neg_integer()
+  def working_count(scope, opts \\ [])
+
+  def working_count(%Scope{user: %User{}} = scope, opts) do
+    {_tasks, agents} = roster(scope, opts)
+    Agents.working_count_from(agents)
+  end
+
+  def working_count(_scope, _opts), do: 0
+
+  # The one task set and roster both app surfaces read: the person's tasks,
+  # with the live claims merged as `/agents` merges them, less every task on a
+  # board the plan does not unlock. Claims are merged before the plan filter,
+  # so a claim on a locked board is dropped with the rest of that board.
+  defp roster(scope, opts) do
+    timezone = Keyword.get(opts, :timezone) || "Etc/UTC"
+    claims = Agents.fetch_current_claims(scope: scope)
+
+    tasks =
+      [scope: scope, timezone: timezone]
+      |> Keyword.merge(Keyword.take(opts, [:max_tasks]))
+      |> Agents.fetch_tasks()
+      |> Agents.merge_current_claims(claims)
+      |> on_unlocked_boards()
+
+    {tasks, tasks |> Agents.list_rolled_up_agents_from(timezone) |> Agents.displayed_roster()}
+  end
 
   defp on_unlocked_boards([]), do: []
 

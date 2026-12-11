@@ -122,12 +122,26 @@ defmodule Kanban.Agents.Metrics do
     by_status = Enum.frequencies_by(live_agents, & &1.status)
 
     %{
-      working: Map.get(by_status, :working, 0),
+      working: working_count_from(live_agents),
       waiting: Map.get(by_status, :waiting, 0),
       idle: Map.get(by_status, :idle, 0),
       stuck: Enum.count(live_agents, & &1.stuck)
     }
   end
+
+  @doc """
+  The number of working agents in an already-built roster: the live (not
+  dormant) entries whose status is `:working`, which an agent has while it
+  holds a task in Doing by claim. This is the one count of working agents:
+  `fleet_health_from/1` takes its `:working` from it, and so do the `/agents`
+  header, the app's Agents tab and the decisions summary's `agents_working`.
+
+  Given a rolled-up roster (`Kanban.Agents.list_rolled_up_agents_from/2`), a
+  parent and its subagents are one entry and so count once.
+  """
+  @spec working_count_from([Agents.Agent.t()]) :: non_neg_integer()
+  def working_count_from(agents),
+    do: Enum.count(agents, &(not &1.dormant and &1.status == :working))
 
   @doc """
   Returns fleet-wide throughput counts and an overall success rate.
