@@ -4581,6 +4581,39 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       refute has_element?(view, "#archive-period-#{task.id}")
     end
   end
+
+  describe "goal grouping in the Doing and Review columns" do
+    setup [:register_and_log_in_user]
+
+    for column_name <- ["Doing", "Review"] do
+      test "#{column_name} shows each goal with its child under it", %{conn: conn, user: user} do
+        board = board_fixture(user)
+        column = column_fixture(board, %{name: unquote(column_name)})
+
+        # Created in this order, so position order alone would put both
+        # goals first and both children after them.
+        goal_a = task_fixture(column, %{type: :goal, title: "Goal A"})
+        goal_b = task_fixture(column, %{type: :goal, title: "Goal B"})
+        child_a = task_fixture(column, %{parent_id: goal_a.id, title: "Child A"})
+        child_b = task_fixture(column, %{parent_id: goal_b.id, title: "Child B"})
+
+        {:ok, view, _html} = live(conn, ~p"/boards/#{board}")
+
+        column_html = view |> element("#tasks-#{column.id}") |> render()
+
+        card_order =
+          [goal_a, goal_b, child_a, child_b]
+          |> Enum.sort_by(fn task ->
+            {pos, _} = :binary.match(column_html, ~s(id="task-#{task.id}"))
+            pos
+          end)
+          |> Enum.map(& &1.id)
+
+        assert card_order == [goal_a.id, child_a.id, goal_b.id, child_b.id]
+        assert has_element?(view, ~s(#tasks-#{column.id}[data-server-sorted="true"]))
+      end
+    end
+  end
 end
 
 defmodule KanbanWeb.BoardLive.ApiTokensCrashReportTest do
