@@ -836,11 +836,25 @@ EOF],
       File.rm!(ctx.kotlin)
       shell = Path.join(ctx.root, "mobile/android/app/src/main/kotlin/AppShell.kt")
       shell |> Path.dirname() |> File.mkdir_p!()
-      File.write!(shell, "class AppShell\n")
+      File.write!(shell, "@Composable\nfun AppShell() {}\n")
       write_transcript(ctx, [claim(ctx, -200)])
 
       reason = denied!(android_review(ctx))
       assert reason =~ "since the task claim: project/AndroidReview.dc.html."
+    end
+
+    test "asks for no board when :app's Kotlin names no Compose (W2835)", ctx do
+      File.rm!(ctx.kotlin)
+
+      for name <- ~w(ShellViewModel NetworkModule) do
+        file = Path.join(ctx.root, "mobile/android/app/src/main/kotlin/#{name}.kt")
+        file |> Path.dirname() |> File.mkdir_p!()
+        File.write!(file, "class #{name}\n")
+      end
+
+      write_transcript(ctx, [claim(ctx, -200)])
+
+      assert android_review(ctx, "review, round 1 of 6") == nil
     end
 
     test "takes one board among the paths of a read after the claim", ctx do

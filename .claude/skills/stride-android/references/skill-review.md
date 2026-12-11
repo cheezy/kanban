@@ -344,8 +344,6 @@ W2834 (the Room cache and connectivity), fixed in the task:
   under and just past it, its value written out in the test.
 - A Room fallback's argument (`dropAllTables = true`) gets a test that reads
   `sqlite_master` for a table the older schema did not have.
-- A KDoc on a module, a test class or a test name says every rule it holds,
-  every binding a test replaces included.
 
 W2833 (the app shell), fixed in the task:
 
@@ -362,7 +360,6 @@ W2833 (the app shell), fixed in the task:
 - A KDoc that states a value (a padding, a colour, a size) matches the code.
   A value the tokens or type slots lack is added in the task, never named as a
   departure: the follow-up below added `--scrim` and the 12 sp label.
-- A debug module's KDoc names every binding it provides.
 - Each branch in the changed `src/main` lines is broken on its own, not only
   through the tests written for it: a return to the front after a stop, a
   second start with no stop, and `isChangingConfigurations` each got a test
@@ -393,8 +390,7 @@ W2833's follow-up (the shell drawn as its boards do), fixed in the change:
 - A generated file's header names every source of what it holds: a type slot's
   size, weight, line height and letter spacing come from `android_roles.ex`.
 - A test name, a test class's KDoc and a `@doc` claim only what the tests
-  assert, and a fix that widens what a test checks renames it; a KDoc that
-  says "each answer the contract names" has a test for each (W2835).
+  assert, and a fix that widens what a test checks renames it.
 
 W2835 (the live channel), fixed in the task:
 
@@ -411,6 +407,12 @@ W2835 (the live channel), fixed in the task:
   that no `api` configuration names it.
 - A KDoc says what the code does, never what a later task will do with it
   ("for a screen that says so", "the screens listen").
-- A KDoc that says on which thread code runs names every callback the
-  library makes on its own threads and what each reads there before handing
-  its work on (the task reviewer and round 5).
+- A KDoc on a module, a class or a test class gives its purpose and its one
+  rule in a sentence or two. It never lists its cases, bindings, answers or
+  callbacks, and never says "each" or "every" over them: the test names list
+  the cases. Where the rule is meant for every member (every library callback
+  hands its work to the lane), change the code until it holds with no
+  exception rather than listing the exceptions. This replaces four lines from
+  W2833 to W2835 that asked a KDoc to name every rule, binding, answer or
+  callback: each rewording drew the next completeness finding, and they cost
+  5 of W2835's 7 reviewer runs.

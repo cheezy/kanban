@@ -233,8 +233,9 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   twice, and those rounds went on the records it had listed (W2828). A branch
   of iOS or Phoenix tests only never gets this check.
 - **The design boards, before the Android review.** When the branch changes
-  Kotlin that draws (under `app`, `core/designsystem`, a `feature/` module or
-  `widget`, in `src/main`), a `stride-android-reviewer` dispatch is refused
+  Kotlin that draws (any under `core/designsystem`, a `feature/` module or
+  `widget`, and one under `app` that names `@Composable` or
+  `androidx.compose`, in `src/main`), a `stride-android-reviewer` dispatch is refused
   until its prompt names each board the branch builds as
   `project/Android<Name>.dc.html`, and until the dispatching agent's own
   transcript has an `mcp__claude-artifacts__read_file` call for each named
@@ -244,7 +245,8 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   code, and 13 of its 26 round-1 findings were artboard mismatches (W2832);
   W2833 read the shared Main and Capture boards, never `AndroidMain` or
   `AndroidCapture`, and rounds 2 to 5 each found one more value from the
-  board it had not read (W2833).
+  board it had not read (W2833). W2835 changed only a view model and a Hilt
+  module in `app`, which draw nothing, and was asked for a board (W2835).
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the

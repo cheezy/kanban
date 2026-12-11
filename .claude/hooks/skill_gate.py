@@ -864,7 +864,7 @@ def before_android_review(root, data, tool_input):
             f"{problem}. Prove and key every test the branch adds or changes, including those the last "
             "round's fixes added or moved (rekey any test an edit shifted)"
         )
-    problem = boards_unread(files, data, tool_input)
+    problem = boards_unread(root, files, data, tool_input)
     if problem:
         problems.append(problem)
     if not problems:
@@ -872,20 +872,31 @@ def before_android_review(root, data, tool_input):
     return deny(f"Skill gate, before {ANDROID_REVIEWER}: " + "; and ".join(problems) + ", then dispatch the review.")
 
 
-DRAWN_KOTLIN = re.compile(r"mobile/android/(?:app|core/designsystem|feature/[^/]+|widget)/src/main/.+\.kt\Z")
+DRAWN_KOTLIN = re.compile(r"mobile/android/(?:core/designsystem|feature/[^/]+|widget)/src/main/.+\.kt\Z")
+APP_KOTLIN = re.compile(r"mobile/android/app/src/main/.+\.kt\Z")
+COMPOSE_TEXT = re.compile(r"@Composable|androidx\.compose")
 ANDROID_BOARD = re.compile(r"(?:\A|/)project/(Android[A-Za-z0-9]+)\.dc\.html\Z")
 NAMED_BOARD = re.compile(r"\b(Android[A-Za-z0-9]+)\.dc\.html\b")
 ARTIFACT_READ = b"__read_file"
 
 
-def boards_unread(files, data, tool_input):
+def draws(root, rel):
+    """Whether a changed Kotlin file draws: any in a component, feature or widget module,
+    and one in :app only when it names Compose, as the skill map's compose row does.
+    W2835's ShellViewModel and NetworkModule draw nothing, and the gate asked for a board."""
+    if DRAWN_KOTLIN.match(rel):
+        return True
+    return bool(APP_KOTLIN.match(rel)) and bool(COMPOSE_TEXT.search(read_text(os.path.join(root, rel))))
+
+
+def boards_unread(root, files, data, tool_input):
     """Why the Android review must wait for the design boards, or None: the branch changes
     Kotlin that draws (the app shell, a component, a screen or the widget), and the dispatch
     names no Android<Name>.dc.html board, or names one the dispatching agent has not read
     with the artifact tools since its task claim. Only Android boards count: W2833 read the
     shared Main and Capture boards, never AndroidMain or AndroidCapture, styled its sheet
     from Main, and rounds 2 to 5 each found one more AndroidCapture value."""
-    if not any(DRAWN_KOTLIN.match(f) for f in files):
+    if not any(draws(root, f) for f in files):
         return None
     named = sorted(set(NAMED_BOARD.findall(str((tool_input or {}).get("prompt") or ""))))
     if not named:

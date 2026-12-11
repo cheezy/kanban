@@ -88,7 +88,7 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 - Keep the task inside `mobile/`, `android.yml`, the Android skills and the mobile string files, so the Phoenix half stays on its fast path. A task that adds or changes a generator in `lib/kanban/mobile/` leaves `mobile/`: plan the full Phoenix suite in `after_doing` (about 6.5 minutes in W2826) and report the size change at planning.
 - Push before completing only with the user's word: W2825 pushed its branch early, with permission, so android.yml could run on it.
 - Keep scratch copies and notes in the session scratchpad: `after_doing` commits with `git add -A`.
-- Write Elixir that passes credo the first time (pipes, ABC size under 20), and run `MIX_ENV=test mix credo --strict` on every new or changed test file before the first review (W2971).
+- Write Elixir that passes credo the first time (pipes, ABC size under 20), and run `MIX_ENV=test mix format` with `MIX_ENV=test mix credo --strict` on every new or changed `.ex` and `.exs` file before the first review and again after each later edit to one: `after_doing` checks formatting only after the Gradle checks and the ExUnit tests, about 5 minutes in (W2971, W2835).
 - Run `python3 -I .claude/skills/stride-ios/scripts/check_complete.py <payload.json>` on every completion payload and send only after it prints `payload ok` (W2970).
 - After every completion, check `git log -1` and `git status`; if the commit is missing, run `bash test/android_checks.sh`, commit with the hook's command, then finish `after_goal` (W2797).
 - Give a new `docs/*.md` its `docs/README.md` entry in the same change (W2971).
