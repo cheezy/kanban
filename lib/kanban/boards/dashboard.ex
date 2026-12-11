@@ -39,13 +39,17 @@ defmodule Kanban.Boards.Dashboard do
     * `:pulse_14d` — exactly 14 daily completion counts, oldest first,
       most recent day LAST, zero-filled for days with no completions
     * `:active_agents_14d` — distinct `completed_by_agent` values on
-      tasks completed in the last 14 days. NOTE: the task spec asked for
-      distinct `claimed_by_agent`; the claim writes that column (W3168),
-      but an unclaim or a release clears it, so it does not survive on a
-      completed task's history of who worked it. `completed_by_agent`,
-      stamped at completion time with the same attribution the claim uses,
-      stays the measure: on tasks completed within the window it matches
-      the intent of "agents who did work recently."
+      tasks completed in the last 14 days. NOTE: the claim writes
+      `claimed_by_agent` (W3168) and completion keeps it, but an unclaim
+      or a release clears it, and the Agents page reads it only for live
+      claims in Doing and Review (`Kanban.Agents.Claims`).
+      `completed_by_agent`, stamped at completion time with the same
+      attribution the claim uses, stays the measure: on tasks completed
+      within the window it matches the intent of "agents who did work
+      recently." Names are counted as stored, so a subagent such as
+      `"Claude Opus 5.5 (stride:task-runner)"` counts apart from its
+      parent; the Agents roster's roll-up (`Kanban.Agents.Rollup`) does
+      not apply here.
     * `:last_activity_at` — most recent of `max(claimed_at)` and
       `max(completed_at)` across the board, or `nil` if neither has ever
       been set
@@ -198,10 +202,10 @@ defmodule Kanban.Boards.Dashboard do
   completed within the last 14 days — the same predicate and the same
   window as the per-board `:active_agents_14d`
   count, so the two can never disagree. As noted on
-  `list_boards_with_metrics/2`, no per-claim agent identity is stored
-  anywhere in the schema, so a completion stamp is the closest available
-  proxy. Matching is case-sensitive, mirroring that count's SQL
-  `DISTINCT`.
+  `list_boards_with_metrics/2`, `claimed_by_agent` does not survive an
+  unclaim or a release, so the completion stamp is the measure, and no
+  subagent roll-up applies. Matching is case-sensitive, mirroring that
+  count's SQL `DISTINCT`.
 
   Ordered humans first, then agents, case-insensitively by name within
   each kind (tie-broken by `:user_id`) so the avatar stack's five-visible

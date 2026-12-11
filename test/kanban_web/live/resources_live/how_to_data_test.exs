@@ -3048,6 +3048,19 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert roster =~ "Enum.any?(tasks, &Agents.in_review?/1)"
       assert agents =~ "agents with a task in Review and none in Doing"
 
+      # Subagents roll up under their parent's card (W3171).
+      rollup = File.read!("lib/kanban/agents/rollup.ex")
+      assert rollup =~ "def split("
+      assert rollup =~ "\"Claude Opus 5.5 (stride:task-runner)\""
+      assert agents =~ "its work is rolled up into its parent's card"
+      assert agents =~ "*Claude Opus 5.5 (stride:task-runner)*"
+      assert agents =~ "as in *via stride:task-runner*"
+
+      assert File.read!("lib/kanban_web/components/agent_roster_card.ex") =~
+               ~s|gettext("via %{name}"|
+
+      assert agents =~ "Agents run by different people are never rolled together"
+
       # Stalls explain an at-risk target; only a slipped estimate, or lag when
       # there is no estimate (D495), causes one.
       status = File.read!("lib/kanban/targets/status.ex")

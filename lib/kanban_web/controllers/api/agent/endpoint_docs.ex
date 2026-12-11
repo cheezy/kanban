@@ -140,7 +140,8 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
         %{
           method: "POST",
           path: "/api/tasks/claim",
-          description: "Claim a task - REQUIRES before_doing_result parameter",
+          description:
+            "Claim a task - REQUIRES before_doing_result parameter. Returns claim_id, the id of this claim in the task's claim history; it grants nothing. The claiming agent, not the one that created the task, holds it as current work on the Agents page while it is in Doing or Review, and a subagent named \"Parent (sub)\" counts under its parent agent",
           required_parameters: ["before_doing_result"],
           hook_validation_required: true,
           returns_hooks: ["before_doing"],
@@ -150,7 +151,8 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
         %{
           method: "POST",
           path: "/api/tasks/:id/unclaim",
-          description: "Unclaim a task",
+          description:
+            "Unclaim a task. The task returns to Ready and leaves its claimer's current work on the Agents page",
           returns_hooks: [],
           auth_required: true,
           documentation_url: "#{@docs_base_url}/docs/api/post_tasks_id_unclaim.md"
