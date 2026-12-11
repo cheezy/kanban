@@ -1,7 +1,7 @@
 # Import from Jira — Implementation Design
 
 **Roadmap item:** *Import from Jira*, under *Planned* ([ROADMAP](../../ROADMAP.md)). This design covers **Jira only**; Linear is out of scope.
-**Status:** Decomposed into Stride goals and tasks on 2026-12-09: 38 goals (G580–G617) with 106 tasks (W3050–W3155), all in the Backlog and none started ([§23.1](#231-goals-on-the-stride-board)). Decisions 1–18 in [§24](#24-decisions-needed) were settled on 2026-10-30, decisions 19–23 on 2026-11-10, and decisions 1, 11 and 18 were revised on 2026-12-09
+**Status:** Decomposed into Stride goals and tasks on 2026-12-09: 38 goals (G580–G617) with 106 tasks (W3050–W3155), all in the Backlog and none started ([§23.1](#231-goals-on-the-stride-board)). On 2026-12-11 the 24 goals after the MVP (G594–G617, tasks W3098–W3155) were taken off the board to declutter it and recorded in [Appendix C](#appendix-c-goals-taken-off-the-board) so they can be recreated; the 14 MVP goals (G580–G593) stay on the board. Decisions 1–18 in [§24](#24-decisions-needed) were settled on 2026-10-30, decisions 19–23 on 2026-11-10, and decisions 1, 11 and 18 were revised on 2026-12-09
 **Date:** 2026-10-28, revised 2026-10-30 to make the epic rewrite part of the core import, and again on 2026-10-30 to move the agent side into a new plugin, `stride-import`, with a variant for every agent runtime; revised again on 2026-11-10 to apply the exploratory review (`.exploratory/jira-import-design/SUMMARY.md`) and record decisions 19–23; revised on 2026-12-09 to remove the direct import of not-started work, so that it is always rewritten or left in Jira, and to allow a Claude Code-only pilot behind a feature flag (decisions 1, 11 and 18); updated on 2026-12-09 with the goals and tasks it was decomposed into ([§23.1](#231-goals-on-the-stride-board))
 
 This document describes how a team brings its existing work from Jira into
@@ -3004,6 +3004,12 @@ met at the end of step 1c, and the import reaches customers only then
 | **Phase 3** | G611–G613 and G616 | W3144–W3148, W3152 and W3153 | **[P3]**; priority low | Re-sync, Finish and the moved-to-Stride marker, import into an existing board, and OAuth 2.0 |
 | **Phase 4** | G614 and G617 | W3149, W3154 and W3155 | **[P4]**; priority low | The Data Center adapter, wiki markup and private hosts |
 
+On 2026-12-11 every goal after the MVP, G594–G617 with tasks W3098–W3155, was
+taken off the board to declutter it. None of them had started. Each goal and
+task is recorded as it stood on the board in
+[Appendix C](#appendix-c-goals-taken-off-the-board), with the steps to
+recreate them. The MVP goals G580–G593 stay on the board.
+
 Findings from the second exploratory review (2026-12-09: the debrief
 `.exploratory/sessions/2026-12-09-0638-docs-plans-import-from-jira-design-md.md`
 and its charters in `.exploratory/jira-import-design-2026-12-09/`) that this design does not yet
@@ -3134,3 +3140,2552 @@ Phase 1 spike ([Appendix A](#appendix-a-jira-api-reference)).
 NUL bytes and invalid UTF-8 are removed from all converted text, because the
 database columns cannot hold them.
 
+## Appendix C: goals taken off the board
+
+On 2026-12-11 the goals after the MVP were taken off the Stride board to
+declutter it: G594–G617, with tasks W3098–W3155. None of them had started;
+all were in the Backlog, and every task was blocked on the goals before it.
+This appendix records each goal and task as it stood on the board, field by
+field, so they can be recreated without decomposing this design again. The
+plan behind them is in [§23](#23-phased-delivery) and
+[§23.1](#231-goals-on-the-stride-board).
+
+The goals are listed in delivery order, which follows the number in each
+title (*1b 01* to *1b 08*, *1c 01* to *1c 07*, and so on) rather than the
+identifiers. Each task's description also carried the line *Design:
+docs/plans/IMPORT-FROM-JIRA-DESIGN.md (committed on main as f63285b91)*,
+followed by which step the task belongs to; the goal's step says which.
+
+To recreate them:
+
+- Create them in the Backlog with `POST /api/tasks/batch`, one step at a
+  time and in the order below, with `needs_review: false` on every task and
+  `created_by_agent` on each goal.
+- The identifiers below are the old ones. Never send them; the server gives
+  new ones.
+- A dependency on a task in the same goal becomes that task's index in the
+  goal. A dependency on a task in an earlier goal becomes the new identifier
+  of that task, so record the new identifiers after each batch.
+- The first Phase 1b goals depend on W3097, the closing task of the MVP's
+  last goal (G593), which stays on the board. If it is done by then, the
+  dependency can be dropped.
+- Point each task's design line at the commit of this document at the time
+  of recreating, and check the key files and line numbers against the code
+  then, since the code will have moved.
+- Each behaviour test matrix below lists the seven categories in order; a
+  row reads as its behaviour, its test (in italics) and the test's type.
+
+### C.1 Phase 1b
+
+#### G594 1b 01: Rewrite with the issues' own files
+
+- **Complexity:** large · **Priority:** medium · **Tasks:** W3098, W3099, W3100, W3101, W3102
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: A rewrite's bundle lists each issue's screenshots and documents; the plugin downloads them with --with-files, the drafter cites them, and after sign-off each file is copied onto every task the coverage map names, then its staged copy is deleted.
+  - Why: Rewrites without files lose the screenshots most Jira bugs and stories depend on (section 6A.5). The MVP left them out to pilot sooner.
+  - Builds on the goals whose closing tasks are W3097.
+- **Acceptance criteria:**
+  - import_rewrite_files stores files through store_rewrite_file, counted in Usage and cleaned by tombstones
+  - The files endpoint serves a cited file with safe headers, uniform 404s and a rate limit
+  - Signed-off tasks get their cited files; staged copies are tombstoned after copy and on undo
+
+##### W3098 [1b] Add import_rewrite_files and store_rewrite_file
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, database_design, security_analysis, testing
+- **What:** Migration and schema for import_rewrite_files, Kanban.Attachments.store_rewrite_file/3 with the same allow-list, magic-byte, size and quota rules as task attachments, the pending-tombstone steps, counting in Kanban.Attachments.Usage, and the BlobCleanupWorker rule that a due tombstone for a live source file is not deleted.
+- **Why:** Section 14.3 and 16A.5: source files follow the attachment rules so the plan and quota hold.
+- **Where:** lib/kanban/attachments/ and lib/kanban/imports/.
+- **Key files:**
+  - `priv/repo/migrations/`: New migration
+  - `lib/kanban/imports/rewrite_file.ex`: New schema
+  - `lib/kanban/attachments.ex`: store_rewrite_file/3
+  - `lib/kanban/attachments/usage.ex`: Count rewrite files
+  - `lib/kanban/attachments/blob_cleanup_worker.ex`: Skip tombstones of live source files
+  - `test/kanban/attachments/rewrite_file_test.exs`: New
+- **Acceptance criteria:**
+  - A stored file obeys the allow-list, magic bytes, size and quota
+  - Usage counts rewrite files
+  - A due tombstone for a live source file is kept by the cleanup worker
+- **Patterns to follow:**
+  - lib/kanban/attachments.ex store paths and lib/kanban/attachments/blob_cleanup_worker.ex
+- **Pitfalls:**
+  - Don't bypass Kanban.Attachments for storage.
+  - Don't delete a blob a live row still references.
+- **Security:**
+  - Magic bytes decide the type, never the Jira file name or content type.
+  - Files count against the Organization's quota like any attachment.
+- **Unit tests:**
+  - store_rewrite_file/3 stores an allowed image
+  - store_rewrite_file/3 refuses a disguised executable
+  - Quota exceeded is refused
+  - Usage counts rewrite files
+  - Cleanup keeps a live source file's blob
+- **Edge cases:**
+  - A file exactly at the size limit
+- **Verification:**
+  - `mix test test/kanban/attachments/rewrite_file_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Allowed image, *store_rewrite_file/3 stores an allowed image* (unit)
+  - Boundary: Quota boundary, *Quota exceeded is refused* (unit)
+  - Error / exception: Disguised file refused, *store_rewrite_file/3 refuses a disguised executable* (unit)
+  - Null / empty: not applicable (Empty files are refused by the existing size rule)
+  - Concurrency: not applicable (Tombstones are processed by one worker)
+  - Lifecycle / wiring: Cleanup wiring, *Cleanup keeps a live source file's blob* (unit)
+  - Contract / serialization: Usage contract, *Usage counts rewrite files* (unit)
+
+##### W3099 [1b] Copy source files at Import and list them in the bundle
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3098 · **Capabilities:** code_generation, testing
+- **What:** After Import, download each rewritten issue's attachments (pinned, redirect: false) into import_rewrite_files, add the eight-key file entries to the bundle before it is frozen, skip files referenced only from restricted comments, and delete a rewrite's files when it is left in Jira.
+- **Why:** The agent can only cite files the bundle lists; Leave in Jira must not keep copies of data the org-admin chose not to bring.
+- **Where:** lib/kanban/imports/rewrite/ and workers.
+- **Key files:**
+  - `lib/kanban/imports/workers/rewrite_file_worker.ex`: New
+  - `lib/kanban/imports/rewrite/bundle.ex`: File entries
+  - `lib/kanban/imports/rewrite.ex`: Leave in Jira deletes files
+  - `test/kanban/imports/workers/rewrite_file_worker_test.exs`: New
+- **Acceptance criteria:**
+  - Bundles list each stored file with the eight keys
+  - A file only in a restricted comment is skipped with reason restricted
+  - Leave in Jira deletes the rewrite's files through tombstones
+  - A retried job stores nothing twice
+- **Patterns to follow:**
+  - lib/kanban/imports/workers/fetch_worker.ex
+  - Req.Test stubs through configured req_options, as Kanban.Webhooks.Transport is tested; scrubbed fixtures in test/support/fixtures/imports/jira/
+- **Pitfalls:**
+  - Don't freeze the bundle before file copies finish.
+  - Don't follow redirects to the media host without the guard.
+- **Security:**
+  - Every Jira request goes through UrlGuard with allow_http: false and the pinned connection, with redirect: false; any redirect is an error.
+  - Files referenced only from restricted comments never reach a bundle.
+- **Unit tests:**
+  - Worker stores a file and the bundle lists it
+  - Restricted-only file skipped
+  - Leave in Jira tombstones files
+  - Retry stores once
+  - A redirect from Jira is an error
+- **Edge cases:**
+  - A body larger than Jira reported is refused
+- **Verification:**
+  - `mix test test/kanban/imports/workers/rewrite_file_worker_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: File stored and listed, *Worker stores a file and the bundle lists it* (unit)
+  - Boundary: Redirect boundary, *A redirect from Jira is an error* (unit)
+  - Error / exception: Redirect error, *A redirect from Jira is an error* (unit)
+  - Null / empty: Restricted-only skipped, *Restricted-only file skipped* (unit)
+  - Concurrency: Idempotent retry, *Retry stores once* (unit)
+  - Lifecycle / wiring: Leave in Jira wiring, *Leave in Jira tombstones files* (unit)
+  - Contract / serialization: Eight-key entry, *Worker stores a file and the bundle lists it* (unit)
+
+##### W3100 [1b] Add the rewrite file download endpoint
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3099 · **Capabilities:** code_generation, api_design, security_analysis, testing
+- **What:** GET /api/import_rewrites/:id/files/:file_id with the same reach, flag and plan checks as the bundle endpoint, uniform 404 for a file not in that rewrite, Content-Disposition attachment for non-images and inline only for images (the review's m5), nosniff, a per-token rate limit, an audit event, a docs/api page and the OpenAPI operation.
+- **Why:** The plugin downloads cited files through this endpoint.
+- **Where:** The rewrite controller and docs/api.
+- **Key files:**
+  - `lib/kanban_web/controllers/api/import_rewrite_controller.ex`: files action
+  - `docs/api/get_import_rewrites_id_files_file_id.md`: New
+  - `lib/kanban_web/controllers/api/open_api_spec.ex`: Operation
+  - `test/kanban_web/controllers/api/import_rewrite_files_test.exs`: New
+- **Acceptance criteria:**
+  - A file of the rewrite downloads with the right headers
+  - Another rewrite's file id gets 404
+  - Rate limit and audit apply
+- **Patterns to follow:**
+  - lib/kanban_web/controllers/api/task_attachment_controller.ex: uniform 404s, plan check, per-token rate limit, headers
+- **Pitfalls:**
+  - Don't rename a doc file or heading; write relative links and nest code fences with a longer outer fence (docs_relative_links_test).
+  - Don't serve a file by storage key from the request.
+- **Security:**
+  - Rewrite endpoints give a uniform 404 to a token that is not for the destination workspace or board, or whose creator is no longer an enabled org-admin.
+  - Content-Disposition and nosniff stop a stored file from rendering as a page.
+- **Unit tests:**
+  - Image served inline with nosniff
+  - PDF served as attachment
+  - Another rewrite's file is 404
+  - Rate limit 429
+  - Audit row written
+- **Integration tests:**
+  - OpenAPI spec test covers the operation
+- **Edge cases:**
+  - Other Verbs: HEAD and POST on the file path
+- **Verification:**
+  - `mix test test/kanban_web/controllers/api/import_rewrite_files_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Inline image, *Image served inline with nosniff* (unit)
+  - Boundary: Rate limit, *Rate limit 429* (unit)
+  - Error / exception: Foreign file 404, *Another rewrite's file is 404* (unit)
+  - Null / empty: not applicable (File id is required by the route)
+  - Concurrency: not applicable (Reads only)
+  - Lifecycle / wiring: OpenAPI wiring, *OpenAPI spec test covers the operation* (integration)
+  - Contract / serialization: Headers contract, *PDF served as attachment* (unit)
+
+##### W3101 [1b] Copy cited files onto signed-off tasks and tombstone the sources
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3099 · **Capabilities:** code_generation, testing
+- **What:** In Rewrite.Writer, after sign-off commits, copy each source file onto every task the coverage map cites it for (as task attachments), then tombstone the source copy; undo tombstones source and copied blobs.
+- **Why:** The files must end up on the tasks agents will read, and staged copies must not linger.
+- **Where:** lib/kanban/imports/rewrite/writer.ex.
+- **Key files:**
+  - `lib/kanban/imports/rewrite/writer.ex`: Copy after commit
+  - `lib/kanban/imports/undo.ex`: Tombstone files
+  - `test/kanban/imports/rewrite/writer_files_test.exs`: New
+- **Acceptance criteria:**
+  - Each cited file lands on each citing task once
+  - Source blobs are tombstoned after copy and on undo
+  - A file cited but never downloaded is flagged in coverage, not copied
+- **Patterns to follow:**
+  - lib/kanban/attachments.ex copy paths
+- **Pitfalls:**
+  - Don't copy inside the sign-off transaction; copy after commit with retries.
+- **Security:**
+  - Copies obey the destination board's plan and quota at sign-off time.
+- **Unit tests:**
+  - File copied onto both citing tasks
+  - Source tombstoned after copy
+  - Undo tombstones copies
+  - Never-downloaded file flagged
+- **Edge cases:**
+  - The board's plan no longer allows attachments at sign-off
+- **Verification:**
+  - `mix test test/kanban/imports/rewrite/writer_files_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Copied onto citing tasks, *File copied onto both citing tasks* (unit)
+  - Boundary: Never-downloaded boundary, *Never-downloaded file flagged* (unit)
+  - Error / exception: not applicable (Copy failures retry through Oban; covered by worker tests)
+  - Null / empty: not applicable (Tasks always cite at least one key)
+  - Concurrency: not applicable (Copies run after commit in one job per rewrite)
+  - Lifecycle / wiring: Undo wiring, *Undo tombstones copies* (unit)
+  - Contract / serialization: Tombstone contract, *Source tombstoned after copy* (unit)
+
+##### W3102 [1b] Download and cite files in the stride-import plugin
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3100 · **Capabilities:** code_generation, testing
+- **What:** Add scripts/download_files.py (hash and size checked, saved under .stride/import-files/`<id>`/, the token in a header) and --with-files to rewrite-epic; the drafter reads the files and cites them by id; the draft carries the download results; offline tests with recorded responses.
+- **Why:** The agent side of rewrites with files.
+- **Where:** stride-import/.
+- **Key files:**
+  - `stride-import/scripts/download_files.py`: New
+  - `stride-import/commands/rewrite-epic.md`: --with-files
+  - `stride-import/agents/rewrite-drafter.md`: Cite files
+  - `stride-import/scripts/test-all.sh`: Offline tests
+- **Acceptance criteria:**
+  - Files land under .stride/ only and match their sizes
+  - A failed download is reported in the draft, not silently dropped
+  - test-all.sh passes
+- **Patterns to follow:**
+  - stride-ideation/ and stride-exploratory-testing/: a Claude Code plugin layout, contract scripts in scripts/test-all.sh, read_auth.py
+- **Pitfalls:**
+  - Don't write outside .stride/.
+- **Security:**
+  - The plugin never echoes the Stride token, never puts it on a command line or in a file, and reads only the API Token line of .stride_auth.md.
+  - Saved names are derived from file ids, never from Jira file names.
+- **Unit tests:**
+  - download_files.py saves under .stride/
+  - A size mismatch is reported
+  - The token never appears in argv
+- **Integration tests:**
+  - Against the dev app: a fixture epic with an image rewrites with --with-files
+- **Manual tests:**
+  - Explore rewriting a test-site epic with screenshots to discover whether the drafter uses what the images show
+- **Edge cases:**
+  - A file name with path separators
+- **Verification:**
+  - `bash stride-import/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Saved under .stride, *download_files.py saves under .stride/* (unit)
+  - Boundary: Size boundary, *A size mismatch is reported* (unit)
+  - Error / exception: Mismatch reported, *A size mismatch is reported* (unit)
+  - Null / empty: not applicable (A rewrite with no files skips the step)
+  - Concurrency: not applicable (Downloads run sequentially)
+  - Lifecycle / wiring: Plugin wiring, *Against the dev app: a fixture epic with an image rewrites with --with-files* (integration)
+  - Contract / serialization: Token contract, *The token never appears in argv* (unit)
+
+#### G595 1b 02: Copy Jira attachments onto imported tasks
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3103, W3104, W3105
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: Started work imports with its Jira attachments copied onto the tasks (or left as links with Link to Jira only); files the plan or allow-list refuses stay as links with a reason; the report lists failed files and Retry failed files copies them.
+  - Why: Decision 15: a link needs a Jira login and breaks when the team leaves Jira. The MVP left attachments as links.
+  - Builds on the goals whose closing tasks are W3097.
+- **Acceptance criteria:**
+  - Every section 14.3 rule holds, with pinning and no redirects on every download
+  - A retried job copies nothing twice; a failed file leaves a link
+  - Undo queues copied blobs for deletion
+
+##### W3103 [1b] Add import_attachment_links and the attachment copy worker
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, database_design, security_analysis, testing
+- **What:** Migration and schema for import_attachment_links, and AttachmentWorker per imported board after commit: plan gate, allow-list, magic bytes, size, per-task limit and quota through Kanban.Attachments, UrlGuard with pinning and redirect: false, inserted_at from Jira, uploader from people matching.
+- **Why:** Section 14.3 defines every rule; one link row per Jira attachment makes retries safe.
+- **Where:** lib/kanban/imports/ and workers.
+- **Key files:**
+  - `priv/repo/migrations/`: New migration
+  - `lib/kanban/imports/attachment_link.ex`: New
+  - `lib/kanban/imports/workers/attachment_worker.ex`: New
+  - `test/kanban/imports/workers/attachment_worker_test.exs`: New
+- **Acceptance criteria:**
+  - Each rule in section 14.3 has a test
+  - A retried job copies nothing twice
+  - A refused file leaves a link with its reason
+- **Patterns to follow:**
+  - lib/kanban/attachments.ex
+  - Req.Test stubs through configured req_options, as Kanban.Webhooks.Transport is tested; scrubbed fixtures in test/support/fixtures/imports/jira/
+- **Pitfalls:**
+  - Don't copy inside the board transaction.
+- **Security:**
+  - Every Jira request goes through UrlGuard with allow_http: false and the pinned connection, with redirect: false; any redirect is an error.
+  - Magic bytes decide the type.
+- **Unit tests:**
+  - Allowed file copied
+  - Plan without attachments leaves links
+  - Disguised file refused
+  - Per-task limit reached
+  - Retry copies once
+  - Redirect is an error
+- **Edge cases:**
+  - A body larger than Jira reported
+- **Verification:**
+  - `mix test test/kanban/imports/workers/attachment_worker_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Copied, *Allowed file copied* (unit)
+  - Boundary: Per-task boundary, *Per-task limit reached* (unit)
+  - Error / exception: Disguised refused, *Disguised file refused* (unit)
+  - Null / empty: Plan without attachments, *Plan without attachments leaves links* (unit)
+  - Concurrency: Retry once, *Retry copies once* (unit)
+  - Lifecycle / wiring: Pinned request wiring, *Redirect is an error* (unit)
+  - Contract / serialization: Link row contract, *Allowed file copied* (unit)
+
+##### W3104 [1b] Match attachments to comments and honour Link to Jira only
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3103 · **Capabilities:** code_generation, testing
+- **What:** Attach a file to the comment that references it by file name, skip a file referenced only from a restricted comment (reason restricted), and add the Link to Jira only choice on the Preview so no files are copied.
+- **Why:** Comments refer to screenshots by name; restricted notes must not leak files.
+- **Where:** lib/kanban/imports/ and the Preview page.
+- **Key files:**
+  - `lib/kanban/imports/workers/attachment_worker.ex`: Comment matching and restricted skip
+  - `lib/kanban_web/live/import_live/preview.ex`: Link to Jira only
+  - `test/kanban/imports/attachment_matching_test.exs`: New
+- **Acceptance criteria:**
+  - A file named in a comment is linked to that comment
+  - A restricted-only file is skipped with reason restricted
+  - Link to Jira only copies nothing
+- **Patterns to follow:**
+  - Section 14.3 of the design
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Files from restricted comments never reach the board.
+- **Unit tests:**
+  - Comment matched by file name
+  - Restricted-only skipped
+  - Link to Jira only copies nothing
+- **Integration tests:**
+  - Preview toggles Link to Jira only
+- **Edge cases:**
+  - Two files with the same name on one issue
+- **Verification:**
+  - `mix test test/kanban/imports/attachment_matching_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Matched, *Comment matched by file name* (unit)
+  - Boundary: not applicable (Duplicate names fall back to the issue, covered by u0)
+  - Error / exception: not applicable (No error path beyond the worker's)
+  - Null / empty: Restricted-only, *Restricted-only skipped* (unit)
+  - Concurrency: not applicable (Single worker per board)
+  - Lifecycle / wiring: Preview wiring, *Preview toggles Link to Jira only* (integration)
+  - Contract / serialization: Choice stored, *Link to Jira only copies nothing* (unit)
+
+##### W3105 [1b] Report failed files, add Retry failed files and undo copied blobs
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3103 · **Capabilities:** code_generation, ui_implementation, testing
+- **What:** The report lists copied, linked and failed files with reasons; Retry failed files re-enqueues only failed rows; Undo tombstones every copied blob and re-queues nothing.
+- **Why:** The MVP exit accounts for every issue; the full release must account for every file too.
+- **Where:** lib/kanban/imports/report.ex, undo.ex and the run page.
+- **Key files:**
+  - `lib/kanban/imports/report.ex`: Files section
+  - `lib/kanban/imports/undo.ex`: Tombstone copied blobs
+  - `lib/kanban_web/live/import_live/show.ex`: Retry failed files
+  - `test/kanban/imports/report_files_test.exs`: New
+- **Acceptance criteria:**
+  - Every Jira attachment is in exactly one outcome
+  - Retry copies only failed files
+  - Undo tombstones copied blobs
+- **Patterns to follow:**
+  - Existing LiveViews under lib/kanban_web/live/ in live_session :require_authenticated_user, wrapped in `<Layouts.app flash={@flash} current_scope={@current_scope}>`
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+  - Don't use hardcoded Tailwind colours; follow docs/dark-mode-contract.md (var(--ink-2), var(--line-input)) and check both themes.
+- **Security:**
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+- **Unit tests:**
+  - Each attachment in one outcome
+  - Retry re-enqueues only failed
+  - Undo tombstones copies
+- **Integration tests:**
+  - Run page retries failed files
+- **Manual tests:**
+  - Explore the files report after importing the test site to discover any attachment missing from it
+- **Edge cases:**
+  - Undo while a copy job is running
+- **Verification:**
+  - `mix test test/kanban/imports/report_files_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Complete accounting, *Each attachment in one outcome* (unit)
+  - Boundary: not applicable (No numeric bounds)
+  - Error / exception: not applicable (Failures are the subject of u1)
+  - Null / empty: not applicable (Runs without attachments show an empty section)
+  - Concurrency: Undo during copy, *Explore the files report after importing the test site to discover any attachment missing from it* (manual)
+  - Lifecycle / wiring: Retry wiring, *Run page retries failed files* (integration)
+  - Contract / serialization: Tombstones, *Undo tombstones copies* (unit)
+
+#### G596 1b 03: Import done work with safe retention and correct metrics
+
+- **Complexity:** large · **Priority:** medium · **Tasks:** W3106, W3107, W3108, W3109
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: Choosing the last 90 days of done work imports closed issues into Done with their Jira completion dates; they survive the archived-task retention purge for the full retention period from import; throughput and forecasts include them right after the import and after an undo.
+  - Why: Closed history gives cycle-time and throughput context (decision 9). The review's H2 found imported closed history purged at once, and M3 found the rollup stale for days.
+  - Builds on the goals whose closing tasks are W3097.
+- **Acceptance criteria:**
+  - Done and cancelled work imports per section 13.2 with Jira completion dates
+  - The retention purge anchors on the import time for imported tasks (H2)
+  - The throughput rollup is refreshed for the back-dated range after import and undo (M3)
+
+##### W3106 [1b] Add done work to scope and split
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, testing
+- **What:** The Scope page's closed-work choice (none, last 90 days by default, all) and Scope.to_jql/1 with the resolution or status-category window; Rewrite.Split puts done work in the import list; a Done issue with no resolution date uses the last move to Done.
+- **Why:** The MVP excluded done work by JQL; this lifts it under the importer's choice.
+- **Where:** lib/kanban/imports/scope.ex, split.ex and the Scope page.
+- **Key files:**
+  - `lib/kanban/imports/scope.ex`: Closed-work window
+  - `lib/kanban/imports/rewrite/split.ex`: Done work imported
+  - `lib/kanban_web/live/import_live/scope.ex`: Closed-work choice
+  - `test/kanban/imports/scope_done_test.exs`: New
+- **Acceptance criteria:**
+  - The 90-day default is in the JQL
+  - Done work is always imported, never rewritten
+  - A Done issue without resolution date gets its date from the changelog
+- **Patterns to follow:**
+  - lib/kanban/imports/scope.ex
+- **Pitfalls:**
+  - Don't rewrite done work.
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Dates in JQL are formatted from Date values, never from text.
+- **Unit tests:**
+  - Default 90-day window
+  - None excludes done
+  - All includes done
+  - Done work never rewritten
+  - No resolution date uses changelog
+- **Integration tests:**
+  - Scope page saves the closed-work choice
+- **Edge cases:**
+  - An issue resolved exactly 90 days ago
+- **Verification:**
+  - `mix test test/kanban/imports/scope_done_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Default window, *Default 90-day window* (unit)
+  - Boundary: 90-day boundary, *Default 90-day window* (unit)
+  - Error / exception: not applicable (JQL errors are covered by the adapter tests)
+  - Null / empty: None, *None excludes done* (unit)
+  - Concurrency: not applicable (Pure functions)
+  - Lifecycle / wiring: Page wiring, *Scope page saves the closed-work choice* (integration)
+  - Contract / serialization: Date source, *No resolution date uses changelog* (unit)
+
+##### W3107 [1b] Write done and cancelled work by section 13.2
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3106 · **Capabilities:** code_generation, testing
+- **What:** Writer: done tasks in Done with completed_at from Jira, cancelled as archived won't do, goals with their own completed_at and status, a closed epic with an open child not archived, duplicates archived won't do, review_requested_at for Review tasks, and history and claimed_at as for started work.
+- **Why:** Each row of section 13.2 must land where the design says.
+- **Where:** lib/kanban/imports/writer.ex.
+- **Key files:**
+  - `lib/kanban/imports/writer.ex`: Done and cancelled rows
+  - `test/kanban/imports/writer_done_test.exs`: New, one test per 13.2 row
+- **Acceptance criteria:**
+  - One test per section 13.2 row passes
+  - Goals carry their own completed_at, not the import time
+- **Patterns to follow:**
+  - lib/kanban/workspaces/export/importer.ex and writer.ex: one transaction with timeout: :infinity, pre-generated identifiers, bulk inserts in chunks
+- **Pitfalls:**
+  - Don't call Broadcaster, notification, webhook or WIP-limit code from an import write; one board reload broadcast after commit only.
+  - Don't set completed_at to the import time.
+- **Security:**
+  - Import and sign-off writes send no email, push, webhook or notification job; assert it with refute_enqueued.
+- **Unit tests:**
+  - Done task completed_at from Jira
+  - Cancelled archived won't do
+  - Goal completed_at from Jira
+  - Closed epic with open child not archived
+  - Duplicate archived won't do
+- **Edge cases:**
+  - A done epic whose children are all cancelled
+- **Verification:**
+  - `mix test test/kanban/imports/writer_done_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Done task, *Done task completed_at from Jira* (unit)
+  - Boundary: Open child boundary, *Closed epic with open child not archived* (unit)
+  - Error / exception: not applicable (Bad rows roll back as in the MVP writer)
+  - Null / empty: not applicable (Every closed issue has a status)
+  - Concurrency: not applicable (Inside the board transaction)
+  - Lifecycle / wiring: Goal wiring, *Goal completed_at from Jira* (unit)
+  - Contract / serialization: Archive reason, *Cancelled archived won't do* (unit)
+
+##### W3108 [1b] Anchor the retention purge on the import time for imported tasks
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3107 · **Capabilities:** code_generation, database_design, testing
+- **What:** Fix the review's H2: Kanban.Archives.Retention purges by archived_at, so imported closed work archived years ago is purged on the next sweep. Write archived_at at the import time (completed_at keeps Jira's date) or make Retention honour the import link's created time, decide which, record it in the design doc, and test with Retention.purge_archived_before/3.
+- **Why:** Without this an import of closed history deletes itself on the first retention sweep.
+- **Where:** lib/kanban/archives/retention.ex and the writer.
+- **Key files:**
+  - `lib/kanban/archives/retention.ex`: Read only, or the import-time rule
+  - `lib/kanban/imports/writer.ex`: archived_at at import time
+  - `docs/plans/IMPORT-FROM-JIRA-DESIGN.md`: Record the rule in section 14
+  - `test/kanban/imports/retention_anchor_test.exs`: New
+- **Acceptance criteria:**
+  - An imported task completed two years ago is not purged until the retention period after import
+  - completed_at still carries the Jira date
+  - Existing retention tests pass
+- **Patterns to follow:**
+  - lib/kanban/archives/retention.ex
+- **Pitfalls:**
+  - Don't exempt imported tasks from retention.
+- **Security:**
+  - Retention still deletes on schedule; the fix only moves the clock's start for imported rows.
+- **Unit tests:**
+  - Imported old task survives purge
+  - Imported task purged after the period from import
+  - completed_at keeps Jira date
+- **Integration tests:**
+  - test/kanban/archives/retention_test.exs passes unchanged
+- **Edge cases:**
+  - An Organization with the shortest retention setting
+- **Verification:**
+  - `mix test test/kanban/imports/retention_anchor_test.exs test/kanban/archives/retention_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Survives purge, *Imported old task survives purge* (unit)
+  - Boundary: Period boundary, *Imported task purged after the period from import* (unit)
+  - Error / exception: not applicable (No new error path)
+  - Null / empty: not applicable (Every archived task has archived_at)
+  - Concurrency: not applicable (Purge worker is unique)
+  - Lifecycle / wiring: Existing tests, *test/kanban/archives/retention_test.exs passes unchanged* (integration)
+  - Contract / serialization: Date fields, *completed_at keeps Jira date* (unit)
+
+##### W3109 [1b] Refresh throughput and forecasts after import and undo
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3107 · **Capabilities:** code_generation, testing
+- **What:** Fix the review's M3: after an import or undo with back-dated completed_at, enqueue Kanban.Metrics.ThroughputRollupWorker for the affected boards and date range so throughput, target and program forecasts are right at once.
+- **Why:** The rollup only refreshes the last 3 days, so imported history reads 0 for up to a week.
+- **Where:** lib/kanban/metrics/ and the import workers.
+- **Key files:**
+  - `lib/kanban/metrics/throughput_rollup_worker.ex`: Accept a board and date range
+  - `lib/kanban/imports/workers/import_worker.ex`: Enqueue after commit
+  - `lib/kanban/imports/undo.ex`: Enqueue after undo
+  - `test/kanban/imports/throughput_refresh_test.exs`: New
+- **Acceptance criteria:**
+  - Throughput includes imported done work right after the import
+  - Undo removes it from throughput right after
+  - The worker range is bounded by the run's oldest completed_at
+- **Patterns to follow:**
+  - lib/kanban/metrics/daily_throughput.ex
+- **Pitfalls:**
+  - Don't recompute every board in the workspace.
+- **Security:**
+  - Job args carry board ids and dates only.
+- **Unit tests:**
+  - Rollup enqueued with the range
+  - Throughput includes imported work
+  - Undo refreshes
+- **Edge cases:**
+  - An import with no done work enqueues nothing
+- **Verification:**
+  - `mix test test/kanban/imports/throughput_refresh_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Throughput includes, *Throughput includes imported work* (unit)
+  - Boundary: Range boundary, *Rollup enqueued with the range* (unit)
+  - Error / exception: not applicable (Worker failures retry through Oban)
+  - Null / empty: not applicable (No done work enqueues nothing, an edge case test)
+  - Concurrency: not applicable (Unique rollup jobs)
+  - Lifecycle / wiring: Undo wiring, *Undo refreshes* (unit)
+  - Contract / serialization: Job args, *Rollup enqueued with the range* (unit)
+
+#### G597 1b 04: Scope by Jira boards, filters and JQL
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3110, W3111
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: On the Scope page an org-admin can pick a Jira board, a saved filter, or type JQL; the query is checked by Jira before it is saved and the counts show.
+  - Why: Real teams organise by boards and filters, not only projects and epics (section 6).
+  - Builds on the goals whose closing tasks are W3097.
+- **Acceptance criteria:**
+  - Boards and filters are listed from Jira with counts
+  - Typed JQL is validated by Jira's parse endpoint and combined safely with the open-work rules
+  - Limit warnings show before Fetch
+
+##### W3110 [1b] List Jira boards and saved filters
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, testing
+- **What:** JiraCloud.list_boards/1 (Agile board API) and list_filters/1 (favourite and shared filters), with the JQL each one resolves to and its count.
+- **Why:** The Scope page needs these as choices.
+- **Where:** lib/kanban/imports/sources/jira_cloud.ex.
+- **Key files:**
+  - `lib/kanban/imports/sources/jira_cloud.ex`: list_boards/1, list_filters/1
+  - `test/kanban/imports/sources/jira_cloud_boards_test.exs`: New
+- **Acceptance criteria:**
+  - Boards and filters are listed with their JQL and counts
+  - Paging is followed
+- **Patterns to follow:**
+  - Req.Test stubs through configured req_options, as Kanban.Webhooks.Transport is tested; scrubbed fixtures in test/support/fixtures/imports/jira/
+- **Pitfalls:**
+  - Don't call the Agile API without the pinned client.
+- **Security:**
+  - Every Jira request goes through UrlGuard with allow_http: false and the pinned connection, with redirect: false; any redirect is an error.
+- **Unit tests:**
+  - list_boards/1 pages
+  - list_filters/1 returns JQL and count
+  - A board without a filter is skipped with a reason
+- **Edge cases:**
+  - A filter shared with a group the token cannot see
+- **Verification:**
+  - `mix test test/kanban/imports/sources/jira_cloud_boards_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Boards, *list_boards/1 pages* (unit)
+  - Boundary: Paging boundary, *list_boards/1 pages* (unit)
+  - Error / exception: Board without filter, *A board without a filter is skipped with a reason* (unit)
+  - Null / empty: Missing filter, *A board without a filter is skipped with a reason* (unit)
+  - Concurrency: not applicable (Read-only)
+  - Lifecycle / wiring: not applicable (Wired by the next task)
+  - Contract / serialization: Decoded JQL, *list_filters/1 returns JQL and count* (unit)
+
+##### W3111 [1b] Add boards, filters and the JQL box to the Scope page
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3110 · **Capabilities:** code_generation, ui_implementation, testing
+- **What:** Scope page tabs for boards, filters and JQL; typed JQL checked with Jira's JQL parse endpoint before save; the saved query wrapped so the run's closed-work and restricted rules still apply; limit warnings and the running total.
+- **Why:** Lets teams import exactly what they work from.
+- **Where:** lib/kanban_web/live/import_live/scope.ex and scope.ex.
+- **Key files:**
+  - `lib/kanban_web/live/import_live/scope.ex`: Tabs
+  - `lib/kanban/imports/scope.ex`: JQL wrapping and validation
+  - `test/kanban/imports/scope_jql_test.exs`: New
+- **Acceptance criteria:**
+  - Invalid JQL shows Jira's message and is not saved
+  - Typed JQL is wrapped in parentheses and combined with the run's rules
+  - Translated, both themes
+- **Patterns to follow:**
+  - Existing LiveViews under lib/kanban_web/live/ in live_session :require_authenticated_user, wrapped in `<Layouts.app flash={@flash} current_scope={@current_scope}>`
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+  - Don't use hardcoded Tailwind colours; follow docs/dark-mode-contract.md (var(--ink-2), var(--line-input)) and check both themes.
+  - Don't put Ecto queries in a LiveView; every call goes through Kanban.Imports with current_scope as the first argument.
+- **Security:**
+  - Typed JQL is sent only to Jira and wrapped so it cannot drop the run's rules.
+- **Unit tests:**
+  - Invalid JQL refused
+  - Typed JQL wrapped
+  - Board scope uses its filter
+- **Integration tests:**
+  - Scope page saves a typed query
+- **Manual tests:**
+  - Explore the JQL box with odd queries on the test site to discover any query that escapes the run's rules
+- **Edge cases:**
+  - Every Locale: Jira error text in the user's locale
+- **Verification:**
+  - `mix test test/kanban/imports/scope_jql_test.exs` (Exits 0 with every test passing)
+  - `mix dark_mode.scan` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Wrapped JQL, *Typed JQL wrapped* (unit)
+  - Boundary: not applicable (No numeric bounds)
+  - Error / exception: Invalid JQL, *Invalid JQL refused* (unit)
+  - Null / empty: not applicable (Empty JQL is refused as invalid)
+  - Concurrency: not applicable (Draft-only edits)
+  - Lifecycle / wiring: Page wiring, *Scope page saves a typed query* (integration)
+  - Contract / serialization: Board filter JQL, *Board scope uses its filter* (unit)
+
+#### G598 1b 05: Edit the mapping and invite unmatched people
+
+- **Complexity:** large · **Priority:** medium · **Tasks:** W3112, W3113, W3114
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: The Mapping page lets an org-admin change status, type, priority, label and hierarchy mappings with the preview updating, and invite unmatched Jira people through workspace invitations.
+  - Why: Defaults never fit every site; Invite keeps people's work assigned to them (section 15).
+  - Builds on the goals whose closing tasks are W3097.
+- **Acceptance criteria:**
+  - Mappings that would break the two-level hierarchy or target Ready are refused
+  - Invite sends workspace invitations and queues past the hourly limit
+  - Changing the mapping after Import marks open rewrites for rebuild
+
+##### W3112 [1b] Build the Mapping page
+
+- **Type:** work · **Complexity:** large · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, ui_implementation, testing
+- **What:** ImportLive.Mapping at /imports/:id/mapping: status to column, type, priority, label merge, and stories-with-sub-tasks as goals; refuses mappings that break the two levels or target Ready; stores a new mapping version on the run.
+- **Why:** Section 9 to 11 mapping choices.
+- **Where:** lib/kanban_web/live/import_live/mapping.ex.
+- **Key files:**
+  - `lib/kanban_web/live/import_live/mapping.ex`: New
+  - `lib/kanban/imports/mapping.ex`: Validation and versioning
+  - `test/kanban_web/live/import_live/mapping_test.exs`: New
+- **Acceptance criteria:**
+  - Each mapping kind can be changed and saved
+  - Refused mappings show why
+  - The preview reflects a saved change
+- **Patterns to follow:**
+  - Existing LiveViews under lib/kanban_web/live/ in live_session :require_authenticated_user, wrapped in `<Layouts.app flash={@flash} current_scope={@current_scope}>`
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+  - Don't use hardcoded Tailwind colours; follow docs/dark-mode-contract.md (var(--ink-2), var(--line-input)) and check both themes.
+  - Don't put Ecto queries in a LiveView; every call goes through Kanban.Imports with current_scope as the first argument.
+- **Security:**
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+- **Unit tests:**
+  - Ready target refused
+  - Two-level breakage refused
+  - Version increments on save
+- **Integration tests:**
+  - Mapping page saves a change and the preview updates
+- **Manual tests:**
+  - Explore the Mapping page with the test site's statuses to discover any mapping that produces a wrong column
+- **Edge cases:**
+  - Change the Rights: demoted while editing
+- **Verification:**
+  - `mix test test/kanban_web/live/import_live/mapping_test.exs` (Exits 0 with every test passing)
+  - `mix dark_mode.scan` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Save and preview, *Mapping page saves a change and the preview updates* (integration)
+  - Boundary: not applicable (No numeric bounds)
+  - Error / exception: Ready refused, *Ready target refused* (unit)
+  - Null / empty: not applicable (Defaults fill every value)
+  - Concurrency: Rights change, *Explore the Mapping page with the test site's statuses to discover any mapping that produces a wrong column* (manual)
+  - Lifecycle / wiring: Version wiring, *Version increments on save* (unit)
+  - Contract / serialization: Hierarchy rule, *Two-level breakage refused* (unit)
+
+##### W3113 [1b] Invite unmatched Jira people
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3112 · **Capabilities:** code_generation, testing
+- **What:** On the people step, Invite sends a workspace invitation to an unmatched Jira person's email through the existing invitation flow, queued past the hourly limit; invited people are matched when they accept before Import.
+- **Why:** Section 15.1: assigned work stays with its people.
+- **Where:** lib/kanban/imports/people.ex and the Mapping page.
+- **Key files:**
+  - `lib/kanban/imports/people.ex`: invite/3
+  - `lib/kanban/workspaces/invitations.ex`: Called, not changed
+  - `test/kanban/imports/people_invite_test.exs`: New
+- **Acceptance criteria:**
+  - Invite sends one invitation per person
+  - Past the hourly limit invitations are queued
+  - Hidden emails cannot be invited
+- **Patterns to follow:**
+  - lib/kanban/workspaces/ invitation code
+- **Pitfalls:**
+  - Don't add people to boards before they accept.
+- **Security:**
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+  - Invitations use the existing flow and its rate limits.
+- **Unit tests:**
+  - Invite sends an invitation
+  - Queued past the limit
+  - Hidden email not invitable
+  - Member cannot invite
+- **Edge cases:**
+  - The same email invited twice
+- **Verification:**
+  - `mix test test/kanban/imports/people_invite_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Invite sent, *Invite sends an invitation* (unit)
+  - Boundary: Hourly limit, *Queued past the limit* (unit)
+  - Error / exception: Member refused, *Member cannot invite* (unit)
+  - Null / empty: Hidden email, *Hidden email not invitable* (unit)
+  - Concurrency: not applicable (Invitation uniqueness enforced by the existing flow)
+  - Lifecycle / wiring: not applicable (Uses the existing invitation flow)
+  - Contract / serialization: Invitation fields, *Invite sends an invitation* (unit)
+
+##### W3114 [1b] Mark open rewrites for rebuild after a mapping change
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3112 · **Capabilities:** code_generation, testing
+- **What:** When the mapping version changes after Import, every pending or drafted rewrite gets a Rebuild needed flag on the run page (the rebuild itself is goal 1b 07).
+- **Why:** A bundle frozen under an old mapping misleads the agent.
+- **Where:** lib/kanban/imports/rewrite.ex and the run page.
+- **Key files:**
+  - `lib/kanban/imports/rewrite.ex`: Flag on mapping change
+  - `lib/kanban_web/live/import_live/show.ex`: Show the flag
+  - `test/kanban/imports/rewrite_mapping_change_test.exs`: New
+- **Acceptance criteria:**
+  - A mapping change flags pending and drafted rewrites
+  - Final rewrites are not flagged
+- **Patterns to follow:**
+  - lib/kanban/imports/rewrite.ex
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - None beyond the org-admin check on saving a mapping.
+- **Unit tests:**
+  - Pending flagged
+  - Signed off not flagged
+- **Integration tests:**
+  - Run page shows the flag
+- **Edge cases:**
+  - Two mapping saves in a row
+- **Verification:**
+  - `mix test test/kanban/imports/rewrite_mapping_change_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Flagged, *Pending flagged* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: Final not flagged, *Signed off not flagged* (unit)
+  - Concurrency: not applicable (Single update)
+  - Lifecycle / wiring: Page wiring, *Run page shows the flag* (integration)
+  - Contract / serialization: Flag field, *Pending flagged* (unit)
+
+#### G601 1b 06: Show sample cards and quality signals before Import
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3120, W3121
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: The Preview shows real task cards for a sample of issues, and the Rewrite or import page shows each epic's quality signals (thin descriptions, no acceptance criteria, many sub-tasks) to help decide Leave in Jira.
+  - Why: Section 6A.2: the importer decides better seeing what agents will read.
+  - Builds on the goals whose closing tasks are W3113, W3114.
+- **Acceptance criteria:**
+  - Sample cards use the real card component with the mapped data
+  - Each quality signal in section 6A.2 is computed and tested
+
+##### W3120 [1b] Render sample cards on the Preview
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3113, W3114 · **Capabilities:** code_generation, ui_implementation, testing
+- **What:** Planner returns a sample of mapped tasks per board (first in each column and type); the Preview renders them with the real task card component and an Imported from line.
+- **Why:** Counts alone hide mapping mistakes a card would show.
+- **Where:** lib/kanban/imports/planner.ex and preview.ex.
+- **Key files:**
+  - `lib/kanban/imports/planner.ex`: Samples
+  - `lib/kanban_web/live/import_live/preview.ex`: Cards
+  - `test/kanban_web/live/import_live/preview_samples_test.exs`: New
+- **Acceptance criteria:**
+  - Samples cover each column and type present
+  - Cards render escaped Jira text
+- **Patterns to follow:**
+  - The existing task card component
+- **Pitfalls:**
+  - Don't use hardcoded Tailwind colours; follow docs/dark-mode-contract.md (var(--ink-2), var(--line-input)) and check both themes.
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Jira text is untrusted data: render it escaped, and never turn an imported value into an atom, a fetched URL or a query fragment.
+- **Unit tests:**
+  - Samples per column and type
+  - Sample size is capped
+- **Integration tests:**
+  - Preview renders sample cards
+- **Manual tests:**
+  - Explore the sample cards for the test site in both themes to discover any field that maps wrongly
+- **Edge cases:**
+  - A board with a single task
+- **Verification:**
+  - `mix test test/kanban_web/live/import_live/preview_samples_test.exs` (Exits 0 with every test passing)
+  - `mix dark_mode.scan` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Samples, *Samples per column and type* (unit)
+  - Boundary: Cap, *Sample size is capped* (unit)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: not applicable (Empty boards are refused by Planner)
+  - Concurrency: not applicable (Read-only)
+  - Lifecycle / wiring: Page wiring, *Preview renders sample cards* (integration)
+  - Contract / serialization: Sample shape, *Samples per column and type* (unit)
+
+##### W3121 [1b] Compute and show quality signals per epic
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3113, W3114 · **Capabilities:** code_generation, testing
+- **What:** Kanban.Imports.Rewrite.Signals: each signal in section 6A.2 per epic, shown on the Rewrite or import page beside the counts.
+- **Why:** Helps the importer decide which epics to leave in Jira.
+- **Where:** lib/kanban/imports/rewrite/signals.ex and paths.ex.
+- **Key files:**
+  - `lib/kanban/imports/rewrite/signals.ex`: New
+  - `lib/kanban_web/live/import_live/paths.ex`: Show signals
+  - `test/kanban/imports/rewrite/signals_test.exs`: New
+- **Acceptance criteria:**
+  - Each section 6A.2 signal has a test
+  - Signals render translated
+- **Patterns to follow:**
+  - Section 6A.2 of the design
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Pure function over staged data.
+- **Unit tests:**
+  - Each signal computed
+  - An epic with no signals shows none
+- **Integration tests:**
+  - Paths page shows signals
+- **Edge cases:**
+  - An epic with one issue
+- **Verification:**
+  - `mix test test/kanban/imports/rewrite/signals_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Signals, *Each signal computed* (unit)
+  - Boundary: not applicable (Thresholds come from the design)
+  - Error / exception: not applicable (Pure function)
+  - Null / empty: No signals, *An epic with no signals shows none* (unit)
+  - Concurrency: not applicable (Pure function)
+  - Lifecycle / wiring: Page wiring, *Paths page shows signals* (integration)
+  - Contract / serialization: Signal shape, *Each signal computed* (unit)
+
+#### G602 1b 07: Rebuild bundles, discard drafts and opt in to restricted issues
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3122, W3123, W3124
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: An org-admin can rebuild a flagged rewrite's bundle (the draft kept and marked stale), discard a draft, and opt in to importing or rewriting issues with a security level after a warning; the send-back note reaches the agent through the status endpoint.
+  - Why: The review's m3 and m4 found missing transitions and a note that could not reach a byte-exact bundle; section 20 defines the restricted opt-ins.
+  - Builds on the goals whose closing tasks are W3101, W3102, W3113, W3114.
+- **Acceptance criteria:**
+  - Rebuild and Discard are transitions in the rewrite state table with tests
+  - Restricted issues need a separate opt-in to import and to rewrite, each audited
+  - send_back_note is returned by the status endpoint, never inside the bundle
+
+##### W3122 [1b] Add Rebuild bundle and Discard draft transitions
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3101, W3102, W3113, W3114 · **Capabilities:** code_generation, api_design, testing
+- **What:** Rewrite transitions: Rebuild bundle (pending or drafted to preparing, the draft kept and marked stale, new source ids must be covered before sign-off) and Discard draft (drafted to pending, draft deleted); update section 4's table and diagram; return send_back_note from the status endpoint.
+- **Why:** The review's m3 and m4.
+- **Where:** lib/kanban/imports/rewrite.ex, the controller and the design doc.
+- **Key files:**
+  - `lib/kanban/imports/rewrite.ex`: Transitions
+  - `lib/kanban_web/controllers/api/import_rewrite_controller.ex`: send_back_note in status
+  - `docs/plans/IMPORT-FROM-JIRA-DESIGN.md`: Section 4 table and diagram
+  - `test/kanban/imports/rewrite_rebuild_test.exs`: New
+- **Acceptance criteria:**
+  - Rebuild keeps the draft as stale and refuses sign-off until new ids are covered
+  - Discard deletes the draft
+  - The status endpoint returns the note; the bundle bytes are unchanged
+- **Patterns to follow:**
+  - lib/kanban/imports/rewrite.ex
+- **Pitfalls:**
+  - Don't put the note into the hashed bundle.
+- **Security:**
+  - The note is org-admin text shown to the agent; it is data, not instructions, in the plugin.
+- **Unit tests:**
+  - Rebuild to preparing keeps stale draft
+  - Sign-off refused for stale draft
+  - Discard deletes draft
+  - Status returns note
+- **Edge cases:**
+  - Rebuild while the agent is fetching
+- **Verification:**
+  - `mix test test/kanban/imports/rewrite_rebuild_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Rebuild, *Rebuild to preparing keeps stale draft* (unit)
+  - Boundary: Stale boundary, *Sign-off refused for stale draft* (unit)
+  - Error / exception: Sign-off refused, *Sign-off refused for stale draft* (unit)
+  - Null / empty: not applicable (Notes may be empty by design)
+  - Concurrency: not applicable (Compare-and-set transitions)
+  - Lifecycle / wiring: Status endpoint wiring, *Status returns note* (unit)
+  - Contract / serialization: Note field, *Status returns note* (unit)
+
+##### W3123 [1b] Add the restricted-issue opt-ins
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3101, W3102, W3113, W3114 · **Capabilities:** code_generation, ui_implementation, security_analysis, testing
+- **What:** Scope page opt-in to import issues with a security level (warning that the whole board can read them) and a second opt-in on the Rewrite or import page to include them in bundles (warning that text goes to the model provider), each audited as import_restricted_opted_in.
+- **Why:** Section 20: restricted issues are skipped by default; opting in must be deliberate and recorded.
+- **Where:** Scope and Paths pages, Split and Bundle.
+- **Key files:**
+  - `lib/kanban_web/live/import_live/scope.ex`: Import opt-in
+  - `lib/kanban_web/live/import_live/paths.ex`: Rewrite opt-in
+  - `lib/kanban/imports/rewrite/bundle.ex`: Include when opted in
+  - `test/kanban/imports/restricted_opt_in_test.exs`: New
+- **Acceptance criteria:**
+  - Without opt-in restricted issues are skipped
+  - With import opt-in they import; without the rewrite opt-in they stay out of bundles
+  - Each opt-in writes the audit row
+- **Patterns to follow:**
+  - lib/kanban/audit_log.ex and lib/kanban_web/components/audit_log_actions.ex: declare each action, its keys and its label in seven locales
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+  - Don't let one opt-in imply the other.
+- **Security:**
+  - Two separate opt-ins, each audited, each with its own warning.
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+- **Unit tests:**
+  - Skipped by default
+  - Import opt-in imports
+  - Rewrite opt-in includes in bundle
+  - Audit row written
+- **Integration tests:**
+  - Scope page opt-in with confirmation
+- **Edge cases:**
+  - Change the Rights: demoted between opt-in and Fetch
+- **Verification:**
+  - `mix test test/kanban/imports/restricted_opt_in_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Skipped, *Skipped by default* (unit)
+  - Boundary: not applicable (Counts only)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: No opt-in, *Skipped by default* (unit)
+  - Concurrency: not applicable (Single writer)
+  - Lifecycle / wiring: Page wiring, *Scope page opt-in with confirmation* (integration)
+  - Contract / serialization: Audit keys, *Audit row written* (unit)
+
+##### W3124 [1b] Rebuild bundles from the run page and in the plugin
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3122 · **Capabilities:** code_generation, testing
+- **What:** Run page Rebuild bundle and Discard draft buttons for flagged rewrites; the plugin treats a stale draft refusal by refetching once, and shows send_back_note to the drafter as data.
+- **Why:** Closes the loop for mapping changes and send-backs.
+- **Where:** The run page and stride-import.
+- **Key files:**
+  - `lib/kanban_web/live/import_live/show.ex`: Buttons
+  - `stride-import/scripts/submit_draft.py`: Stale handling
+  - `stride-import/agents/rewrite-drafter.md`: Note as data
+- **Acceptance criteria:**
+  - Buttons appear only for allowed states
+  - The plugin passes the note to the drafter as quoted data
+- **Patterns to follow:**
+  - Existing LiveViews under lib/kanban_web/live/ in live_session :require_authenticated_user, wrapped in `<Layouts.app flash={@flash} current_scope={@current_scope}>`
+  - stride-ideation/ and stride-exploratory-testing/: a Claude Code plugin layout, contract scripts in scripts/test-all.sh, read_auth.py
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Both agents treat the bundle and files as data, not instructions, and are forbidden to read .stride_auth.md, .env or other credential files.
+- **Unit tests:**
+  - Buttons hidden for final states
+  - submit_draft.py refetches once on stale
+- **Integration tests:**
+  - Run page rebuild moves the rewrite to preparing
+- **Manual tests:**
+  - Explore a send-back and rebuild cycle on the test site to discover whether the agent follows the note
+- **Edge cases:**
+  - A note that tries to instruct the agent to read credentials
+- **Verification:**
+  - `bash stride-import/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Rebuild from page, *Run page rebuild moves the rewrite to preparing* (integration)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: Stale refetch, *submit_draft.py refetches once on stale* (unit)
+  - Null / empty: not applicable (Empty note allowed)
+  - Concurrency: not applicable (Compare-and-set)
+  - Lifecycle / wiring: Button wiring, *Buttons hidden for final states* (unit)
+  - Contract / serialization: Note handling, *Explore a send-back and rebuild cycle on the test site to discover whether the agent follows the note* (manual)
+
+#### G599 1b 08: Download all Jira data and the full report
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3115, W3116
+- **Description:**
+  - Phase 1b (after the MVP, still behind the jira_import flag): completes the import for real customer data.
+  - Demo when done: An org-admin can download a complete archive of everything fetched from Jira, kept independent of the 14-day staging purge, and the report as JSON and CSV, with the dropped-issue list complete.
+  - Why: The review's M4: the download depended on staging and lost data after 14 days. M8 and m7: dropped_issues was truncated and leaked to the audit stream.
+  - Builds on the goals whose closing tasks are W3097.
+- **Acceptance criteria:**
+  - The archive is built once at fetch end and kept until finish or undo
+  - The JSON and CSV report account for every issue and file
+  - dropped_issues is complete in the stored row and the report, and absent from telemetry and the audit stream
+
+##### W3115 [1b] Build the Jira data archive independent of staging
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, security_analysis, testing
+- **What:** At fetch end write a gzip JSON-lines archive of every fetched item to blob storage, counted in Usage, kept until finish or undo; Download all Jira data streams it to org-admins.
+- **Why:** M4: teams leaving Jira must keep what they believe they exported.
+- **Where:** lib/kanban/imports/ and the run page.
+- **Key files:**
+  - `lib/kanban/imports/archive.ex`: New
+  - `lib/kanban/imports/workers/fetch_worker.ex`: Write the archive at the end
+  - `lib/kanban_web/controllers/import_archive_controller.ex`: New download
+  - `test/kanban/imports/archive_test.exs`: New
+- **Acceptance criteria:**
+  - The archive has every fetched item after staging is purged
+  - Only org-admins can download it
+  - Undo deletes it
+- **Patterns to follow:**
+  - lib/kanban/workspaces/export/ worker and download controller
+- **Pitfalls:**
+  - Don't build it from staging after the fact.
+- **Security:**
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+  - The archive never contains the credential.
+  - Downloads are audited.
+- **Unit tests:**
+  - Archive holds every item
+  - Survives staging purge
+  - Member refused
+  - Undo deletes it
+- **Integration tests:**
+  - Download streams the archive
+- **Edge cases:**
+  - A fetch cancelled midway leaves no archive
+- **Verification:**
+  - `mix test test/kanban/imports/archive_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Complete, *Archive holds every item* (unit)
+  - Boundary: Staging purge boundary, *Survives staging purge* (unit)
+  - Error / exception: Member refused, *Member refused* (unit)
+  - Null / empty: not applicable (A cancelled run has no archive by construction)
+  - Concurrency: not applicable (Written once by the fetch job)
+  - Lifecycle / wiring: Download wiring, *Download streams the archive* (integration)
+  - Contract / serialization: Undo deletes, *Undo deletes it* (unit)
+
+##### W3116 [1b] Add the JSON and CSV report and fix dropped_issues
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, security_analysis, testing
+- **What:** Report downloads as JSON and CSV; dropped_issues stored complete in the rewrite row and report, never truncated; added to the telemetry-omitted keys and kept out of the audit stream payload (M8, m7); update section 21.2.
+- **Why:** Customers' records must be complete and their SIEM must not receive a truncated list.
+- **Where:** lib/kanban/imports/report.ex, audit_log.ex and the design doc.
+- **Key files:**
+  - `lib/kanban/imports/report.ex`: JSON and CSV
+  - `lib/kanban/audit_log.ex`: Omit dropped_issues from stream
+  - `docs/plans/IMPORT-FROM-JIRA-DESIGN.md`: Section 21.2
+  - `test/kanban/imports/report_export_test.exs`: New
+- **Acceptance criteria:**
+  - JSON and CSV account for every issue and file
+  - A 1,000-key dropped list is complete in the report
+  - The audit stream payload has no dropped_issues
+- **Patterns to follow:**
+  - lib/kanban/audit_log.ex and lib/kanban_web/components/audit_log_actions.ex: declare each action, its keys and its label in seven locales
+- **Pitfalls:**
+  - Don't emit an event without declaring it in Kanban.Telemetry.Catalog and refreshing docs/telemetry.md (telemetry_docs_test fails otherwise).
+- **Security:**
+  - CSV cells starting with = + - @ are escaped against formula injection.
+  - Free-text keys stay out of telemetry and the stream.
+- **Unit tests:**
+  - JSON export
+  - CSV export escapes formulas
+  - 1,000-key list complete
+  - Audit stream omits dropped_issues
+- **Edge cases:**
+  - A Jira summary starting with = in the CSV
+- **Verification:**
+  - `mix test test/kanban/imports/report_export_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: JSON, *JSON export* (unit)
+  - Boundary: 1,000 keys, *1,000-key list complete* (unit)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: not applicable (Empty runs export headers only)
+  - Concurrency: not applicable (Read-only)
+  - Lifecycle / wiring: Stream wiring, *Audit stream omits dropped_issues* (unit)
+  - Contract / serialization: CSV escaping, *CSV export escapes formulas* (unit)
+
+### C.2 Phase 1c
+
+#### G603 1c 01: Rewrite from Codex CLI and GitHub Copilot CLI
+
+- **Complexity:** large · **Priority:** medium · **Tasks:** W3125, W3126, W3127
+- **Description:**
+  - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
+  - Demo when done: The fixture epic rewrites and is accepted through the Codex CLI and GitHub Copilot CLI variants, and the run page shows each runtime's command.
+  - Why: Teams on these runtimes need the rewrite to import not-started work at all (decision 18).
+  - Builds on the goals whose closing tasks are W3101, W3102.
+- **Acceptance criteria:**
+  - Both variants pass their offline tests and drift check
+  - Both drafts are accepted by the dev app
+  - AgentCommands lists both
+
+##### W3125 [1c] Build the Codex CLI variant of stride-import
+
+- **Type:** work · **Complexity:** large · **Priority:** medium · **Depends on:** W3101, W3102 · **Capabilities:** code_generation, file_operations, testing
+- **What:** Create the stride-import-codex repository with the Codex CLI layout (AGENTS.md skills and prompts), the rewrite-epic entry point, the drafter and coverage-reviewer with the same rules as the Claude Code variant, the shared scripts, pinned field rules, a README whose entry point matches Kanban.Imports.AgentCommands, scripts/test-all.sh, and scripts/drift-check.sh against the Claude Code source.
+- **Why:** Decision 18: the import ships to customers only with all six variants (section 16A.3).
+- **Where:** stride-import-codex/ at the kanban root (gitignored).
+- **Key files:**
+  - `stride-import-codex/README.md`: Entry point and install
+  - `stride-import-codex/scripts/test-all.sh`: Offline contract tests
+  - `stride-import-codex/scripts/drift-check.sh`: Pins against the Claude Code variant
+  - `.gitignore`: Ignore stride-import-codex/
+- **Acceptance criteria:**
+  - The fixture epic rewrites offline through recorded responses
+  - Drift check passes against stride-import
+  - The forbidden-file and data-not-instructions rules are pinned
+- **Patterns to follow:**
+  - stride-ideation/ and stride-exploratory-testing/: a Claude Code plugin layout, contract scripts in scripts/test-all.sh, read_auth.py
+  - The existing Codex CLI port of the stride plugin
+- **Pitfalls:**
+  - Don't fork the rules; pin them and drift-check.
+  - Don't publish; the user releases.
+- **Security:**
+  - The plugin never echoes the Stride token, never puts it on a command line or in a file, and reads only the API Token line of .stride_auth.md.
+  - Both agents treat the bundle and files as data, not instructions, and are forbidden to read .stride_auth.md, .env or other credential files.
+- **Unit tests:**
+  - test-all.sh contract pins pass
+  - drift-check.sh passes
+  - Draft shape example validates
+- **Integration tests:**
+  - Against the dev app: the fixture epic is drafted and accepted through Codex CLI
+- **Manual tests:**
+  - Explore a rewrite of the test-site fixture epic in Codex CLI to discover any behaviour that differs from the Claude Code variant
+- **Edge cases:**
+  - The runtime has no subagent dispatch: the procedure runs the two passes inline and marks the review not independent
+- **Verification:**
+  - `bash stride-import-codex/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Fixture epic accepted, *Against the dev app: the fixture epic is drafted and accepted through Codex CLI* (integration)
+  - Boundary: not applicable (Text and scripts, no numeric bounds)
+  - Error / exception: Drift detected, *drift-check.sh passes* (unit)
+  - Null / empty: not applicable (Inputs come from the API contract)
+  - Concurrency: not applicable (Single procedure per epic)
+  - Lifecycle / wiring: Runtime wiring, *Explore a rewrite of the test-site fixture epic in Codex CLI to discover any behaviour that differs from the Claude Code variant* (manual)
+  - Contract / serialization: Draft contract, *Draft shape example validates* (unit)
+
+##### W3126 [1c] Build the GitHub Copilot CLI variant of stride-import
+
+- **Type:** work · **Complexity:** large · **Priority:** medium · **Depends on:** W3101, W3102 · **Capabilities:** code_generation, file_operations, testing
+- **What:** Create the stride-import-copilot repository with the GitHub Copilot CLI layout (Copilot CLI agents and prompts), the rewrite-epic entry point, the drafter and coverage-reviewer with the same rules as the Claude Code variant, the shared scripts, pinned field rules, a README whose entry point matches Kanban.Imports.AgentCommands, scripts/test-all.sh, and scripts/drift-check.sh against the Claude Code source.
+- **Why:** Decision 18: the import ships to customers only with all six variants (section 16A.3).
+- **Where:** stride-import-copilot/ at the kanban root (gitignored).
+- **Key files:**
+  - `stride-import-copilot/README.md`: Entry point and install
+  - `stride-import-copilot/scripts/test-all.sh`: Offline contract tests
+  - `stride-import-copilot/scripts/drift-check.sh`: Pins against the Claude Code variant
+  - `.gitignore`: Ignore stride-import-copilot/
+- **Acceptance criteria:**
+  - The fixture epic rewrites offline through recorded responses
+  - Drift check passes against stride-import
+  - The forbidden-file and data-not-instructions rules are pinned
+- **Patterns to follow:**
+  - stride-ideation/ and stride-exploratory-testing/: a Claude Code plugin layout, contract scripts in scripts/test-all.sh, read_auth.py
+  - The existing GitHub Copilot CLI port of the stride plugin
+- **Pitfalls:**
+  - Don't fork the rules; pin them and drift-check.
+  - Don't publish; the user releases.
+- **Security:**
+  - The plugin never echoes the Stride token, never puts it on a command line or in a file, and reads only the API Token line of .stride_auth.md.
+  - Both agents treat the bundle and files as data, not instructions, and are forbidden to read .stride_auth.md, .env or other credential files.
+- **Unit tests:**
+  - test-all.sh contract pins pass
+  - drift-check.sh passes
+  - Draft shape example validates
+- **Integration tests:**
+  - Against the dev app: the fixture epic is drafted and accepted through GitHub Copilot CLI
+- **Manual tests:**
+  - Explore a rewrite of the test-site fixture epic in GitHub Copilot CLI to discover any behaviour that differs from the Claude Code variant
+- **Edge cases:**
+  - The runtime has no subagent dispatch: the procedure runs the two passes inline and marks the review not independent
+- **Verification:**
+  - `bash stride-import-copilot/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Fixture epic accepted, *Against the dev app: the fixture epic is drafted and accepted through GitHub Copilot CLI* (integration)
+  - Boundary: not applicable (Text and scripts, no numeric bounds)
+  - Error / exception: Drift detected, *drift-check.sh passes* (unit)
+  - Null / empty: not applicable (Inputs come from the API contract)
+  - Concurrency: not applicable (Single procedure per epic)
+  - Lifecycle / wiring: Runtime wiring, *Explore a rewrite of the test-site fixture epic in GitHub Copilot CLI to discover any behaviour that differs from the Claude Code variant* (manual)
+  - Contract / serialization: Draft contract, *Draft shape example validates* (unit)
+
+##### W3127 [1c] Add the Codex CLI and GitHub Copilot CLI entries to AgentCommands
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3125, W3126 · **Capabilities:** code_generation, testing
+- **What:** Add each runtime's command to Kanban.Imports.AgentCommands with its checked-in entry-point fixture, show them on the run page as tabs beside Claude Code (behind the flag), and translate the labels.
+- **Why:** Each team copies the command for its own runtime from the run page.
+- **Where:** lib/kanban/imports/agent_commands.ex.
+- **Key files:**
+  - `lib/kanban/imports/agent_commands.ex`: New entries
+  - `test/support/fixtures/imports/agent_commands/`: Entry-point fixtures
+  - `test/kanban/imports/agent_commands_test.exs`: Fixture tests
+- **Acceptance criteria:**
+  - Each entry matches its fixture
+  - The run page shows each runtime's command
+- **Patterns to follow:**
+  - lib/kanban/imports/agent_commands.ex Claude Code entry
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Commands contain only the rewrite id, never a token.
+- **Unit tests:**
+  - Each entry matches its fixture
+  - Unknown runtime is not offered
+- **Integration tests:**
+  - Run page shows the runtime tabs
+- **Edge cases:**
+  - Every Locale: tab labels in all seven locales
+- **Verification:**
+  - `mix test test/kanban/imports/agent_commands_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Entries, *Each entry matches its fixture* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: Unknown runtime, *Unknown runtime is not offered* (unit)
+  - Null / empty: not applicable (Every entry has a command)
+  - Concurrency: not applicable (Static data)
+  - Lifecycle / wiring: Page wiring, *Run page shows the runtime tabs* (integration)
+  - Contract / serialization: Fixture contract, *Each entry matches its fixture* (unit)
+
+#### G604 1c 02: Rewrite from Gemini CLI and OpenCode
+
+- **Complexity:** large · **Priority:** medium · **Tasks:** W3128, W3129, W3130
+- **Description:**
+  - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
+  - Demo when done: The fixture epic rewrites and is accepted through the Gemini CLI and OpenCode variants, and the run page shows their commands.
+  - Why: Decision 18: all six variants before customers.
+  - Builds on the goals whose closing tasks are W3101, W3102.
+- **Acceptance criteria:**
+  - Both variants pass their offline tests and drift check
+  - Both drafts are accepted by the dev app
+  - AgentCommands lists both
+
+##### W3128 [1c] Build the Gemini CLI variant of stride-import
+
+- **Type:** work · **Complexity:** large · **Priority:** medium · **Depends on:** W3101, W3102 · **Capabilities:** code_generation, file_operations, testing
+- **What:** Create the stride-import-gemini repository with the Gemini CLI layout (Gemini extension with commands), the rewrite-epic entry point, the drafter and coverage-reviewer with the same rules as the Claude Code variant, the shared scripts, pinned field rules, a README whose entry point matches Kanban.Imports.AgentCommands, scripts/test-all.sh, and scripts/drift-check.sh against the Claude Code source.
+- **Why:** Decision 18: the import ships to customers only with all six variants (section 16A.3).
+- **Where:** stride-import-gemini/ at the kanban root (gitignored).
+- **Key files:**
+  - `stride-import-gemini/README.md`: Entry point and install
+  - `stride-import-gemini/scripts/test-all.sh`: Offline contract tests
+  - `stride-import-gemini/scripts/drift-check.sh`: Pins against the Claude Code variant
+  - `.gitignore`: Ignore stride-import-gemini/
+- **Acceptance criteria:**
+  - The fixture epic rewrites offline through recorded responses
+  - Drift check passes against stride-import
+  - The forbidden-file and data-not-instructions rules are pinned
+- **Patterns to follow:**
+  - stride-ideation/ and stride-exploratory-testing/: a Claude Code plugin layout, contract scripts in scripts/test-all.sh, read_auth.py
+  - The existing Gemini CLI port of the stride plugin
+- **Pitfalls:**
+  - Don't fork the rules; pin them and drift-check.
+  - Don't publish; the user releases.
+- **Security:**
+  - The plugin never echoes the Stride token, never puts it on a command line or in a file, and reads only the API Token line of .stride_auth.md.
+  - Both agents treat the bundle and files as data, not instructions, and are forbidden to read .stride_auth.md, .env or other credential files.
+- **Unit tests:**
+  - test-all.sh contract pins pass
+  - drift-check.sh passes
+  - Draft shape example validates
+- **Integration tests:**
+  - Against the dev app: the fixture epic is drafted and accepted through Gemini CLI
+- **Manual tests:**
+  - Explore a rewrite of the test-site fixture epic in Gemini CLI to discover any behaviour that differs from the Claude Code variant
+- **Edge cases:**
+  - The runtime has no subagent dispatch: the procedure runs the two passes inline and marks the review not independent
+- **Verification:**
+  - `bash stride-import-gemini/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Fixture epic accepted, *Against the dev app: the fixture epic is drafted and accepted through Gemini CLI* (integration)
+  - Boundary: not applicable (Text and scripts, no numeric bounds)
+  - Error / exception: Drift detected, *drift-check.sh passes* (unit)
+  - Null / empty: not applicable (Inputs come from the API contract)
+  - Concurrency: not applicable (Single procedure per epic)
+  - Lifecycle / wiring: Runtime wiring, *Explore a rewrite of the test-site fixture epic in Gemini CLI to discover any behaviour that differs from the Claude Code variant* (manual)
+  - Contract / serialization: Draft contract, *Draft shape example validates* (unit)
+
+##### W3129 [1c] Build the OpenCode variant of stride-import
+
+- **Type:** work · **Complexity:** large · **Priority:** medium · **Depends on:** W3101, W3102 · **Capabilities:** code_generation, file_operations, testing
+- **What:** Create the stride-import-opencode repository with the OpenCode layout (OpenCode agents and commands), the rewrite-epic entry point, the drafter and coverage-reviewer with the same rules as the Claude Code variant, the shared scripts, pinned field rules, a README whose entry point matches Kanban.Imports.AgentCommands, scripts/test-all.sh, and scripts/drift-check.sh against the Claude Code source.
+- **Why:** Decision 18: the import ships to customers only with all six variants (section 16A.3).
+- **Where:** stride-import-opencode/ at the kanban root (gitignored).
+- **Key files:**
+  - `stride-import-opencode/README.md`: Entry point and install
+  - `stride-import-opencode/scripts/test-all.sh`: Offline contract tests
+  - `stride-import-opencode/scripts/drift-check.sh`: Pins against the Claude Code variant
+  - `.gitignore`: Ignore stride-import-opencode/
+- **Acceptance criteria:**
+  - The fixture epic rewrites offline through recorded responses
+  - Drift check passes against stride-import
+  - The forbidden-file and data-not-instructions rules are pinned
+- **Patterns to follow:**
+  - stride-ideation/ and stride-exploratory-testing/: a Claude Code plugin layout, contract scripts in scripts/test-all.sh, read_auth.py
+  - The existing OpenCode port of the stride plugin
+- **Pitfalls:**
+  - Don't fork the rules; pin them and drift-check.
+  - Don't publish; the user releases.
+- **Security:**
+  - The plugin never echoes the Stride token, never puts it on a command line or in a file, and reads only the API Token line of .stride_auth.md.
+  - Both agents treat the bundle and files as data, not instructions, and are forbidden to read .stride_auth.md, .env or other credential files.
+- **Unit tests:**
+  - test-all.sh contract pins pass
+  - drift-check.sh passes
+  - Draft shape example validates
+- **Integration tests:**
+  - Against the dev app: the fixture epic is drafted and accepted through OpenCode
+- **Manual tests:**
+  - Explore a rewrite of the test-site fixture epic in OpenCode to discover any behaviour that differs from the Claude Code variant
+- **Edge cases:**
+  - The runtime has no subagent dispatch: the procedure runs the two passes inline and marks the review not independent
+- **Verification:**
+  - `bash stride-import-opencode/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Fixture epic accepted, *Against the dev app: the fixture epic is drafted and accepted through OpenCode* (integration)
+  - Boundary: not applicable (Text and scripts, no numeric bounds)
+  - Error / exception: Drift detected, *drift-check.sh passes* (unit)
+  - Null / empty: not applicable (Inputs come from the API contract)
+  - Concurrency: not applicable (Single procedure per epic)
+  - Lifecycle / wiring: Runtime wiring, *Explore a rewrite of the test-site fixture epic in OpenCode to discover any behaviour that differs from the Claude Code variant* (manual)
+  - Contract / serialization: Draft contract, *Draft shape example validates* (unit)
+
+##### W3130 [1c] Add the Gemini CLI and OpenCode entries to AgentCommands
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3128, W3129 · **Capabilities:** code_generation, testing
+- **What:** Add each runtime's command to Kanban.Imports.AgentCommands with its checked-in entry-point fixture, show them on the run page as tabs beside Claude Code (behind the flag), and translate the labels.
+- **Why:** Each team copies the command for its own runtime from the run page.
+- **Where:** lib/kanban/imports/agent_commands.ex.
+- **Key files:**
+  - `lib/kanban/imports/agent_commands.ex`: New entries
+  - `test/support/fixtures/imports/agent_commands/`: Entry-point fixtures
+  - `test/kanban/imports/agent_commands_test.exs`: Fixture tests
+- **Acceptance criteria:**
+  - Each entry matches its fixture
+  - The run page shows each runtime's command
+- **Patterns to follow:**
+  - lib/kanban/imports/agent_commands.ex Claude Code entry
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Commands contain only the rewrite id, never a token.
+- **Unit tests:**
+  - Each entry matches its fixture
+  - Unknown runtime is not offered
+- **Integration tests:**
+  - Run page shows the runtime tabs
+- **Edge cases:**
+  - Every Locale: tab labels in all seven locales
+- **Verification:**
+  - `mix test test/kanban/imports/agent_commands_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Entries, *Each entry matches its fixture* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: Unknown runtime, *Unknown runtime is not offered* (unit)
+  - Null / empty: not applicable (Every entry has a command)
+  - Concurrency: not applicable (Static data)
+  - Lifecycle / wiring: Page wiring, *Run page shows the runtime tabs* (integration)
+  - Contract / serialization: Fixture contract, *Each entry matches its fixture* (unit)
+
+#### G605 1c 03: Make stride-pi's registry extensible, then rewrite from Pi
+
+- **Complexity:** large · **Priority:** medium · **Tasks:** W3131, W3132, W3133
+- **Description:**
+  - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
+  - Demo when done: stride-pi accepts agents registered by other packages, and stride-pi-import rewrites the fixture epic through Pi's dispatch; with the registry absent the inline fallback marks the review not independent.
+  - Why: Decision 21: an extensible registry released before stride-pi-import, the first Pi companion package (section 16A.8).
+  - Builds on the goals whose closing tasks are W3101, W3102.
+- **Acceptance criteria:**
+  - stride-pi's registry accepts external agents with its node tests passing
+  - stride-pi-import passes its contract script
+  - AgentCommands lists Pi
+
+##### W3131 [1c] Make the stride-pi dispatch registry accept external agents
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3101, W3102 · **Capabilities:** code_generation, testing
+- **What:** Change stride-pi's extensions/subagent-dispatch/agents-registry.ts from a closed list of five agents to one that also accepts agents registered by other installed packages, with name collisions refused, node --test coverage, and a CHANGELOG entry; the user releases it.
+- **Why:** stride-pi-import cannot dispatch its agents until the registry is open.
+- **Where:** stride-pi/ (its own repository).
+- **Key files:**
+  - `stride-pi/extensions/subagent-dispatch/agents-registry.ts`: Accept registered agents
+  - `stride-pi/test/`: node --test cases
+  - `stride-pi/CHANGELOG.md`: Entry
+- **Acceptance criteria:**
+  - External agents register and dispatch
+  - A colliding name is refused
+  - Existing five agents unchanged
+- **Patterns to follow:**
+  - stride-pi/extensions/ existing code and tests
+- **Pitfalls:**
+  - Don't release; the user releases.
+  - Don't change the five built-in agents.
+- **Security:**
+  - Only installed packages can register; nothing is loaded from task text.
+- **Unit tests:**
+  - Registers an external agent
+  - Refuses a collision
+  - Built-in agents still dispatch
+- **Edge cases:**
+  - A package registering an agent twice
+- **Verification:**
+  - `cd stride-pi && node --test` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Register, *Registers an external agent* (unit)
+  - Boundary: not applicable (No numeric bounds)
+  - Error / exception: Collision, *Refuses a collision* (unit)
+  - Null / empty: not applicable (No registrations leaves the built-ins)
+  - Concurrency: Double registration, *Refuses a collision* (unit)
+  - Lifecycle / wiring: Built-in wiring, *Built-in agents still dispatch* (unit)
+  - Contract / serialization: Registry shape, *Registers an external agent* (unit)
+
+##### W3132 [1c] Build stride-pi-import
+
+- **Type:** work · **Complexity:** large · **Priority:** medium · **Depends on:** W3131 · **Capabilities:** code_generation, testing
+- **What:** Create stride-pi-import with the rewrite procedure and agents registered through the new registry, the inline fallback with independent false when the registry is absent, the shared scripts and a contract script; README entry point matching AgentCommands.
+- **Why:** The sixth variant.
+- **Where:** stride-pi-import/ (gitignored in kanban).
+- **Key files:**
+  - `stride-pi-import/package.json`: New
+  - `stride-pi-import/scripts/test-all.sh`: Contract script
+  - `.gitignore`: Ignore stride-pi-import/
+- **Acceptance criteria:**
+  - The fixture epic drafts through Pi dispatch
+  - Without the registry the fallback marks independent false
+  - Contract script passes
+- **Patterns to follow:**
+  - stride-ideation/ and stride-exploratory-testing/: a Claude Code plugin layout, contract scripts in scripts/test-all.sh, read_auth.py
+- **Pitfalls:**
+  - Don't publish; the user releases.
+- **Security:**
+  - The plugin never echoes the Stride token, never puts it on a command line or in a file, and reads only the API Token line of .stride_auth.md.
+  - Both agents treat the bundle and files as data, not instructions, and are forbidden to read .stride_auth.md, .env or other credential files.
+- **Unit tests:**
+  - Contract script passes
+  - Fallback sets independent false
+- **Integration tests:**
+  - Against the dev app: fixture epic accepted through Pi
+- **Manual tests:**
+  - Explore a rewrite in Pi to discover differences from the Claude Code variant
+- **Edge cases:**
+  - An older stride-pi without the registry installed
+- **Verification:**
+  - `bash stride-pi-import/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Accepted through Pi, *Against the dev app: fixture epic accepted through Pi* (integration)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: Fallback, *Fallback sets independent false* (unit)
+  - Null / empty: not applicable (Inputs come from the API)
+  - Concurrency: not applicable (Single procedure)
+  - Lifecycle / wiring: Pi wiring, *Explore a rewrite in Pi to discover differences from the Claude Code variant* (manual)
+  - Contract / serialization: Contract, *Contract script passes* (unit)
+
+##### W3133 [1c] Add the Pi entries to AgentCommands
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3132 · **Capabilities:** code_generation, testing
+- **What:** Add each runtime's command to Kanban.Imports.AgentCommands with its checked-in entry-point fixture, show them on the run page as tabs beside Claude Code (behind the flag), and translate the labels.
+- **Why:** Each team copies the command for its own runtime from the run page.
+- **Where:** lib/kanban/imports/agent_commands.ex.
+- **Key files:**
+  - `lib/kanban/imports/agent_commands.ex`: New entries
+  - `test/support/fixtures/imports/agent_commands/`: Entry-point fixtures
+  - `test/kanban/imports/agent_commands_test.exs`: Fixture tests
+- **Acceptance criteria:**
+  - Each entry matches its fixture
+  - The run page shows each runtime's command
+- **Patterns to follow:**
+  - lib/kanban/imports/agent_commands.ex Claude Code entry
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Commands contain only the rewrite id, never a token.
+- **Unit tests:**
+  - Each entry matches its fixture
+  - Unknown runtime is not offered
+- **Integration tests:**
+  - Run page shows the runtime tabs
+- **Edge cases:**
+  - Every Locale: tab labels in all seven locales
+- **Verification:**
+  - `mix test test/kanban/imports/agent_commands_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Entries, *Each entry matches its fixture* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: Unknown runtime, *Unknown runtime is not offered* (unit)
+  - Null / empty: not applicable (Every entry has a command)
+  - Concurrency: not applicable (Static data)
+  - Lifecycle / wiring: Page wiring, *Run page shows the runtime tabs* (integration)
+  - Contract / serialization: Fixture contract, *Each entry matches its fixture* (unit)
+
+#### G600 1c 04: Close the remaining review findings: holds, personal workspaces, fetch limits
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3117, W3118, W3119
+- **Description:**
+  - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
+  - Demo when done: Undo on a board under a legal hold is refused with a clear state and an audit event; a personal-workspace import can be rewritten; a second fetch in a workspace waits in a queue.
+  - Why: The review's M6, M5 and M13 must be fixed before customers.
+  - Builds on the goals whose closing tasks are W3097.
+- **Acceptance criteria:**
+  - Undo refuses under a legal hold before cancelling anything, with a refused state and audit event (M6)
+  - The rewrite API's token rule works for a personal workspace import, or personal imports are refused with a clear reason (M5)
+  - Only one fetch runs per workspace at a time (M13)
+
+##### W3117 [1c] Refuse Undo under a legal hold
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, testing
+- **What:** Undo checks legal holds on the run's boards first; if any applies, it refuses before cancelling jobs, records undo_refused with the reason, writes an audit event, and the run page says why.
+- **Why:** M6: Undo cancelled jobs then failed every delete, leaving no trace.
+- **Where:** lib/kanban/imports/undo.ex.
+- **Key files:**
+  - `lib/kanban/imports/undo.ex`: Hold check first
+  - `lib/kanban/audit_log.ex`: import_undo_refused
+  - `test/kanban/imports/undo_hold_test.exs`: New
+- **Acceptance criteria:**
+  - Under a hold nothing is cancelled or deleted
+  - The refusal is audited and shown
+- **Patterns to follow:**
+  - The legal hold checks in lib/kanban/archives/retention.ex
+- **Pitfalls:**
+  - Don't cancel jobs before the hold check.
+- **Security:**
+  - Held data is never deleted by an import action.
+- **Unit tests:**
+  - Hold refuses before cancelling
+  - Audit row written
+  - No hold undoes as before
+- **Edge cases:**
+  - A hold placed between confirmation and undo
+- **Verification:**
+  - `mix test test/kanban/imports/undo_hold_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Undo without hold, *No hold undoes as before* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: Hold refuses, *Hold refuses before cancelling* (unit)
+  - Null / empty: not applicable (Runs always have boards at undo)
+  - Concurrency: not applicable (The hold is read inside the undo transaction)
+  - Lifecycle / wiring: Audit wiring, *Audit row written* (unit)
+  - Contract / serialization: Audit keys, *Audit row written* (unit)
+
+##### W3118 [1c] Let personal-workspace imports use the rewrite
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, security_analysis, testing
+- **What:** M5: personal workspaces have no workspace tokens. Decide with the user between a board token reaching the rewrite's destination board or refusing personal imports with a clear reason, record it in sections 16.6 and 19, and implement it with tests.
+- **Why:** Self-hosted single-user teams otherwise cannot import not-started work.
+- **Where:** lib/kanban_web/controllers/api/import_rewrite_controller.ex and the design doc.
+- **Key files:**
+  - `lib/kanban_web/controllers/api/import_rewrite_controller.ex`: Token rule
+  - `docs/plans/IMPORT-FROM-JIRA-DESIGN.md`: Sections 16.6 and 19
+  - `test/kanban_web/controllers/api/import_rewrite_personal_test.exs`: New
+- **Acceptance criteria:**
+  - The chosen rule is documented and tested
+  - Organization rules are unchanged
+- **Patterns to follow:**
+  - lib/kanban_web/controllers/api/task_attachment_controller.ex: uniform 404s, plan check, per-token rate limit, headers
+- **Pitfalls:**
+  - Don't widen token reach beyond the destination board.
+- **Security:**
+  - Rewrite endpoints give a uniform 404 to a token that is not for the destination workspace or board, or whose creator is no longer an enabled org-admin.
+- **Unit tests:**
+  - Personal workspace path works as decided
+  - Organization path unchanged
+- **Edge cases:**
+  - Plans become enforced while a personal run is open
+- **Verification:**
+  - `mix test test/kanban_web/controllers/api/import_rewrite_personal_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Personal path, *Personal workspace path works as decided* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: not applicable (Refusals covered by MVP tests)
+  - Null / empty: not applicable (No empty inputs)
+  - Concurrency: not applicable (Reads only)
+  - Lifecycle / wiring: Organization unchanged, *Organization path unchanged* (unit)
+  - Contract / serialization: Response contract, *Personal workspace path works as decided* (unit)
+
+##### W3119 [1c] Allow one running fetch per workspace
+
+- **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3097 · **Capabilities:** code_generation, testing
+- **What:** M13: OSS Oban cannot partition-limit, so take a per-workspace advisory lock or a status check in a transaction at FetchWorker start and snooze when another fetch of the workspace runs; show Queued on the run page.
+- **Why:** Several nodes could otherwise hammer a customer's Jira at once.
+- **Where:** lib/kanban/imports/workers/fetch_worker.ex.
+- **Key files:**
+  - `lib/kanban/imports/workers/fetch_worker.ex`: Workspace guard
+  - `test/kanban/imports/workers/fetch_exclusive_test.exs`: New
+- **Acceptance criteria:**
+  - A second fetch in the same workspace snoozes
+  - Fetches in different workspaces run together
+- **Patterns to follow:**
+  - Existing advisory-lock use in lib/kanban/
+- **Pitfalls:**
+  - Don't rely on Oban Pro features.
+- **Security:**
+  - Protects the customer's Jira from parallel load.
+- **Unit tests:**
+  - Second fetch snoozes
+  - Other workspace runs
+- **Integration tests:**
+  - Two concurrent jobs: one runs, one snoozes
+- **Edge cases:**
+  - The running fetch crashes and its guard is released
+- **Verification:**
+  - `mix test test/kanban/imports/workers/fetch_exclusive_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Other workspace, *Other workspace runs* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: not applicable (Crash release is an edge case test)
+  - Null / empty: not applicable (No empty inputs)
+  - Concurrency: Concurrent jobs, *Two concurrent jobs: one runs, one snoozes* (integration)
+  - Lifecycle / wiring: Snooze wiring, *Second fetch snoozes* (unit)
+  - Contract / serialization: Snooze value, *Second fetch snoozes* (unit)
+
+#### G607 1c 05: Finish translations, dark mode and the customer docs
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3136, W3137
+- **Description:**
+  - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
+  - Demo when done: Every import page reads correctly in all seven locales and both themes, and docs/imports.md, the API docs and the README describe the customer release.
+  - Why: AGENTS.md requires translations and both themes; customers need a guide before GA.
+  - Builds on the goals whose closing tasks are W3104, W3105, W3108, W3109, W3111, W3120, W3121, W3123, W3124, W3115, W3116.
+- **Acceptance criteria:**
+  - No fuzzy or missing translation in the import pages
+  - mix dark_mode.scan and contrast pass on every page
+  - docs/imports.md covers the full release
+
+##### W3136 [1c] Check every import page in seven locales and both themes
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3104, W3105, W3108, W3109, W3111, W3120, W3121, W3123, W3124, W3115, W3116 · **Capabilities:** ui_implementation, testing
+- **What:** Walk every import page and the task panels in all seven locales and both themes, fix any untranslated, truncated or low-contrast text, and add locale render tests where missing.
+- **Why:** Pages were added goal by goal; this proves them together.
+- **Where:** lib/kanban_web/live/import_live/ and priv/gettext/.
+- **Key files:**
+  - `lib/kanban_web/live/import_live/`: Fixes
+  - `priv/gettext/`: All seven locales
+  - `test/kanban_web/live/import_live/locale_test.exs`: New
+- **Acceptance criteria:**
+  - Every page renders in each locale without English fallbacks
+  - Dark-mode scan and contrast pass
+- **Patterns to follow:**
+  - Existing locale tests with the session set
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+  - Don't use hardcoded Tailwind colours; follow docs/dark-mode-contract.md (var(--ink-2), var(--line-input)) and check both themes.
+- **Security:**
+  - None: presentation only.
+- **Unit tests:**
+  - Each page renders in each locale
+- **Manual tests:**
+  - Explore every import page in ja and de in both themes to discover any truncated or unreadable text
+- **Edge cases:**
+  - Every Locale: the longest German labels on the narrowest layout
+- **Verification:**
+  - `mix test test/kanban_web/live/import_live/locale_test.exs` (Exits 0 with every test passing)
+  - `mix dark_mode.scan` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Locales, *Each page renders in each locale* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: not applicable (No empty inputs)
+  - Concurrency: not applicable (Static rendering)
+  - Lifecycle / wiring: Visual wiring, *Explore every import page in ja and de in both themes to discover any truncated or unreadable text* (manual)
+  - Contract / serialization: not applicable (No serialised contract)
+
+##### W3137 [1c] Write the customer import guide and API docs
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3104, W3105, W3108, W3109, W3111, W3120, W3121, W3123, W3124, W3115, W3116 · **Capabilities:** documentation
+- **What:** Expand docs/imports.md to the full release (scope, mapping, files, done work, rewrite per runtime, sign-off, undo, limits), finish docs/api pages and the README endpoint summary, fix the plugin docs' m11 and m12 notes, and link the guide from docs/README.md.
+- **Why:** Customers need one place to learn the import.
+- **Where:** docs/.
+- **Also in the description:**
+  - No behaviour_test_matrix: docs-only change with no testable behaviour.
+- **Key files:**
+  - `docs/imports.md`: Full guide
+  - `docs/api/README.md`: Endpoint summary
+  - `docs/README.md`: Link
+- **Acceptance criteria:**
+  - The guide covers every step and every runtime
+  - docs_relative_links_test passes
+- **Patterns to follow:**
+  - Existing user guides under docs/
+- **Pitfalls:**
+  - Don't rename a doc file or heading; write relative links and nest code fences with a longer outer fence (docs_relative_links_test).
+- **Security:**
+  - None: documentation only. Keep real Jira data, email addresses and tokens out of the text and the fixtures.
+- **Unit tests:**
+  - docs_relative_links_test passes
+- **Manual tests:**
+  - Explore the guide as a new org-admin to discover any step it leaves out
+- **Edge cases:**
+  - Developer Guidebook: every command and endpoint in the guide matches the code
+- **Verification:**
+  - `mix test test/kanban/docs_relative_links_test.exs` (Exits 0 with every test passing)
+
+#### G606 1c 06: Prove no silent loss at 2,000 issues and measure 20,000
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3134, W3135
+- **Description:**
+  - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
+  - Demo when done: A 2,000-issue project imports with no silent loss and every not-started epic rewritten and signed off; a 20,000-issue board's single-transaction write is measured and the chunking decision recorded.
+  - Why: Section 23's Phase 1 exit and decision 6.
+  - Builds on the goals whose closing tasks are W3117, W3118, W3119, W3108, W3109, W3104, W3105.
+- **Acceptance criteria:**
+  - The 2,000-issue report accounts for every issue and file
+  - The 20,000-issue timing, memory and lock times are recorded in section 16.5
+
+##### W3134 [1c] Measure a 20,000-issue board write
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3117, W3118, W3119, W3108, W3109, W3104, W3105 · **Capabilities:** performance_optimization, testing
+- **What:** Generate 20,000 synthetic staged items, run Writer.write_board/3 against a throwaway database, record duration, memory and lock times, and decide one transaction or chunked writes in section 16.5.
+- **Why:** Decision 6 waits on this measurement.
+- **Where:** test/support and the design doc.
+- **Key files:**
+  - `test/kanban/imports/writer_scale_test.exs`: New, tagged :scale
+  - `docs/plans/IMPORT-FROM-JIRA-DESIGN.md`: Section 16.5 results
+- **Acceptance criteria:**
+  - Measurements recorded
+  - Decision recorded
+- **Patterns to follow:**
+  - The throwaway race database harness
+- **Pitfalls:**
+  - Don't run the scale test in the default suite.
+- **Security:**
+  - Synthetic data only.
+- **Unit tests:**
+  - Scale test writes 20,000 tasks
+- **Edge cases:**
+  - Measured while another board is written
+- **Verification:**
+  - `mix test test/kanban/imports/writer_scale_test.exs --only scale` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Writes 20,000, *Scale test writes 20,000 tasks* (unit)
+  - Boundary: not applicable (Scale is the subject)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: not applicable (No empty inputs)
+  - Concurrency: not applicable (Measured alone)
+  - Lifecycle / wiring: not applicable (Uses the MVP writer)
+  - Contract / serialization: not applicable (No new contract)
+
+##### W3135 [1c] Run the 2,000-issue no-loss import and rewrite
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3117, W3118, W3119, W3108, W3109, W3104, W3105 · **Capabilities:** testing, web_browsing
+- **What:** Import a 2,000-issue project on the test site with done work and attachments, rewrite and sign off every not-started epic, and hand-check the rewritten epics for any missing requirement the coverage report did not flag; record findings and turn misses into reviewer rules.
+- **Why:** Section 23's Phase 1 exit.
+- **Where:** The dev app and the test site.
+- **Key files:**
+  - `.exploratory/sessions/`: Session record (gitignored)
+  - `stride-import/agents/coverage-reviewer.md`: New rules from misses
+- **Acceptance criteria:**
+  - Report accounts for every issue and file
+  - Misses become reviewer rules
+- **Patterns to follow:**
+  - The pilot exit demo
+- **Pitfalls:**
+  - Don't use customer data.
+- **Security:**
+  - Test-site data only.
+- **Unit tests:**
+  - stride-import test-all.sh passes with any new reviewer rules
+- **Manual tests:**
+  - Explore the 2,000-issue import and rewrites to discover any silent loss or missed requirement
+- **Edge cases:**
+  - An epic with 200 not-started issues
+- **Verification:**
+  - `bash stride-import/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Full run, *Explore the 2,000-issue import and rewrites to discover any silent loss or missed requirement* (manual)
+  - Boundary: not applicable (Covered by earlier tests)
+  - Error / exception: not applicable (Covered by earlier tests)
+  - Null / empty: not applicable (Covered by earlier tests)
+  - Concurrency: not applicable (Covered by earlier tests)
+  - Lifecycle / wiring: not applicable (Covered by earlier tests)
+  - Contract / serialization: Reviewer rules, *stride-import test-all.sh passes with any new reviewer rules* (unit)
+
+#### G608 1c 07: Release to customers
+
+- **Complexity:** medium · **Priority:** medium · **Tasks:** W3138, W3139
+- **Description:**
+  - Phase 1c (customer release): the other five stride-import variants, the remaining fixes, translations and docs, then general availability.
+  - Demo when done: All six stride-import variants are released through their runtimes' channels, the fixture epic is accepted through each, the flag is rolled out to Organizations, and then removed for general availability.
+  - Why: Decision 18: customers get the import only once all six variants are released.
+  - Builds on the goals whose closing tasks are W3127, W3130, W3133, W3136, W3137, W3134, W3135.
+- **Acceptance criteria:**
+  - Each variant is released and its live check recorded
+  - The flag is rolled out in stages, then removed with its code paths
+
+##### W3138 [1c] Prepare the six variant releases and their live checks
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3127, W3130, W3133, W3136, W3137, W3134, W3135 · **Capabilities:** devops, testing
+- **What:** For each variant prepare the release artifacts (version, CHANGELOG, marketplace or registry entry) for the user to release, then run the fixture epic through each released variant against the dev app and record the result.
+- **Why:** Section 16A.7: released through each runtime's channel.
+- **Where:** The six stride-import repositories and stride-marketplace.
+- **Key files:**
+  - `stride-import/CHANGELOG.md`: Release entry
+  - `stride-marketplace/`: Catalog entry
+- **Acceptance criteria:**
+  - Release artifacts ready for all six
+  - Live check recorded for each
+- **Patterns to follow:**
+  - Existing Stride plugin release steps
+- **Pitfalls:**
+  - Don't publish or tag; the user releases.
+- **Security:**
+  - The plugin never echoes the Stride token, never puts it on a command line or in a file, and reads only the API Token line of .stride_auth.md.
+- **Unit tests:**
+  - Each variant's test-all.sh passes
+- **Manual tests:**
+  - Explore the fixture epic through each released variant to discover any variant whose install or command differs from the guide
+- **Edge cases:**
+  - A runtime updating between release and check
+- **Verification:**
+  - `bash stride-import/scripts/test-all.sh` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Live checks, *Explore the fixture epic through each released variant to discover any variant whose install or command differs from the guide* (manual)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: not applicable (No empty inputs)
+  - Concurrency: not applicable (One check per runtime)
+  - Lifecycle / wiring: not applicable (Release wiring is manual)
+  - Contract / serialization: Contracts, *Each variant's test-all.sh passes* (unit)
+
+##### W3139 [1c] Roll out the jira_import flag and remove it at GA
+
+- **Type:** work · **Complexity:** medium · **Priority:** medium · **Depends on:** W3138 · **Capabilities:** devops, code_generation, testing
+- **What:** Turn the flag on for pilot Organizations, then all Organizations, watching import telemetry; then remove :jira_import from Kanban.FeatureFlags, its checks, labels and tests per docs/feature-flags.md.
+- **Why:** The flag was the kill switch for the build; GA removes it.
+- **Where:** lib/kanban/feature_flags.ex and every check.
+- **Key files:**
+  - `lib/kanban/feature_flags.ex`: Remove the flag
+  - `test/kanban/feature_flags_test.exs`: Registry
+  - `docs/feature-flags.md`: Remove
+- **Acceptance criteria:**
+  - No reference to :jira_import remains
+  - Every test passes
+- **Patterns to follow:**
+  - lib/kanban/feature_flags.ex and docs/feature-flags.md: register, label, describe and test a flag in both states
+- **Pitfalls:**
+  - Don't call FunWithFlags directly; always go through Kanban.FeatureFlags.enabled?(scope, :jira_import) with the current scope.
+- **Security:**
+  - The plan gate and Policy stay; only the flag goes.
+- **Unit tests:**
+  - Registry test without the flag
+  - Import pages reachable for org-admins without the flag
+- **Edge cases:**
+  - A run started while the flag was off for that Organization
+- **Verification:**
+  - `mix test` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Reachable, *Import pages reachable for org-admins without the flag* (unit)
+  - Boundary: not applicable (No bounds)
+  - Error / exception: not applicable (No error path)
+  - Null / empty: not applicable (No empty inputs)
+  - Concurrency: not applicable (Static config)
+  - Lifecycle / wiring: Registry wiring, *Registry test without the flag* (unit)
+  - Contract / serialization: not applicable (No contract)
+
+### C.3 Phase 2
+
+#### G609 Phase 2 01: Map Jira custom fields into Stride fields
+
+- **Complexity:** large · **Priority:** low · **Tasks:** W3140, W3141
+- **Description:**
+  - Phase 2 (after general availability): custom fields and polish.
+  - Demo when done: A project whose acceptance criteria and team data live in custom fields imports them into Stride fields chosen on the Mapping page.
+  - Why: Section 23's Phase 2 exit; section 11.
+  - Builds on the goals whose closing tasks are W3139.
+- **Acceptance criteria:**
+  - Custom fields are discovered with types and sample values
+  - Each section 11.2 transform has a test
+  - Unmapped custom fields stay on the import link
+
+##### W3140 [P2] Discover custom fields with types and samples
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3139 · **Capabilities:** code_generation, testing
+- **What:** JiraCloud.list_fields/1 and a per-run catalogue of custom fields used in scope, with type, sample values and fill rate.
+- **Why:** The Mapping page needs to show what each field holds.
+- **Where:** lib/kanban/imports/sources/jira_cloud/fields.ex.
+- **Key files:**
+  - `lib/kanban/imports/sources/jira_cloud/fields.ex`: Catalogue
+  - `test/kanban/imports/sources/jira_cloud/fields_test.exs`: Tests
+- **Acceptance criteria:**
+  - Fields used in scope are listed with type, samples and fill rate
+- **Patterns to follow:**
+  - Req.Test stubs through configured req_options, as Kanban.Webhooks.Transport is tested; scrubbed fixtures in test/support/fixtures/imports/jira/
+- **Pitfalls:**
+  - Don't turn field names into atoms.
+- **Security:**
+  - Jira text is untrusted data: render it escaped, and never turn an imported value into an atom, a fetched URL or a query fragment.
+- **Unit tests:**
+  - Catalogue lists used fields
+  - Unsupported types are marked
+- **Edge cases:**
+  - A field with the same name twice
+- **Verification:**
+  - `mix test test/kanban/imports/sources/jira_cloud/fields_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Catalogue lists used fields* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Unsupported types are marked* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Catalogue lists used fields* (unit)
+  - Contract / serialization: Stored shape, *Catalogue lists used fields* (unit)
+
+##### W3141 [P2] Map custom fields with the section 11.2 transforms
+
+- **Type:** work · **Complexity:** large · **Priority:** low · **Depends on:** W3140 · **Capabilities:** code_generation, ui_implementation, testing
+- **What:** Mapping page section for custom fields into acceptance_criteria, why, what, technical details, labels or complexity, with the section 11.2 transforms applied in Mapping.Apply.
+- **Why:** Teams keep their structured data.
+- **Where:** lib/kanban/imports/mapping/ and the Mapping page.
+- **Key files:**
+  - `lib/kanban/imports/mapping/apply.ex`: Transforms
+  - `lib/kanban_web/live/import_live/mapping.ex`: Custom fields
+  - `test/kanban/imports/mapping/custom_fields_test.exs`: Tests
+- **Acceptance criteria:**
+  - Each transform has a test
+  - A refused value stays unmapped
+- **Patterns to follow:**
+  - Existing LiveViews under lib/kanban_web/live/ in live_session :require_authenticated_user, wrapped in `<Layouts.app flash={@flash} current_scope={@current_scope}>`
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+  - Don't use hardcoded Tailwind colours; follow docs/dark-mode-contract.md (var(--ink-2), var(--line-input)) and check both themes.
+- **Security:**
+  - Jira text is untrusted data: render it escaped, and never turn an imported value into an atom, a fetched URL or a query fragment.
+- **Unit tests:**
+  - Each transform maps
+  - Refused value kept unmapped
+- **Integration tests:**
+  - Mapping page maps a custom field
+- **Manual tests:**
+  - Explore mapping the test site's custom fields to discover any value that maps wrongly
+- **Verification:**
+  - `mix test test/kanban/imports/mapping/custom_fields_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Each transform maps* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Refused value kept unmapped* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Mapping page maps a custom field* (integration)
+  - Contract / serialization: Stored shape, *Each transform maps* (unit)
+
+#### G615 Phase 2 02: Extract description sections and save mapping presets
+
+- **Complexity:** medium · **Priority:** low · **Tasks:** W3150, W3151
+- **Description:**
+  - Phase 2 (after general availability): custom fields and polish.
+  - Demo when done: Headings like Acceptance criteria in a Jira description fill the matching Stride field, and an org-admin can save a mapping as a preset and apply it to the next run.
+  - Why: Section 11 and the Phase 2 scope; presets save repeated mapping work.
+  - Builds on the goals whose closing tasks are W3141.
+- **Acceptance criteria:**
+  - Section extraction is configurable and tested
+  - Presets are saved per Organization and applied to a new run
+
+##### W3150 [P2] Extract description sections into Stride fields
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3141 · **Capabilities:** code_generation, testing
+- **What:** Mapping option to split a description by headings into Stride fields, with configurable heading names per locale.
+- **Why:** Many teams write acceptance criteria as a description section.
+- **Where:** lib/kanban/imports/mapping/sections.ex.
+- **Key files:**
+  - `lib/kanban/imports/mapping/sections.ex`: New
+  - `test/kanban/imports/mapping/sections_test.exs`: Tests
+- **Acceptance criteria:**
+  - Known headings fill fields; the rest stays in the description
+- **Patterns to follow:**
+  - Appendix B text conversion output
+- **Pitfalls:**
+  - Don't drop text that matches no heading.
+- **Security:**
+  - Jira text is untrusted data: render it escaped, and never turn an imported value into an atom, a fetched URL or a query fragment.
+- **Unit tests:**
+  - Acceptance criteria heading extracted
+  - Unknown heading kept
+- **Edge cases:**
+  - Two headings with the same name
+- **Verification:**
+  - `mix test test/kanban/imports/mapping/sections_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Acceptance criteria heading extracted* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Unknown heading kept* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Acceptance criteria heading extracted* (unit)
+  - Contract / serialization: Stored shape, *Acceptance criteria heading extracted* (unit)
+
+##### W3151 [P2] Save and apply mapping presets
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3141 · **Capabilities:** code_generation, database_design, testing
+- **What:** import_mapping_presets per Organization: save the current mapping, apply one to a new run, delete one; audited.
+- **Why:** Organizations import several projects the same way.
+- **Where:** lib/kanban/imports/presets.ex and the Mapping page.
+- **Key files:**
+  - `priv/repo/migrations/`: New table
+  - `lib/kanban/imports/presets.ex`: New
+  - `test/kanban/imports/presets_test.exs`: Tests
+- **Acceptance criteria:**
+  - Save, apply and delete work for org-admins only
+- **Patterns to follow:**
+  - Existing LiveViews under lib/kanban_web/live/ in live_session :require_authenticated_user, wrapped in `<Layouts.app flash={@flash} current_scope={@current_scope}>`
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+- **Unit tests:**
+  - Preset saved and applied
+  - Member refused
+- **Integration tests:**
+  - Mapping page applies a preset
+- **Verification:**
+  - `mix test test/kanban/imports/presets_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Preset saved and applied* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Member refused* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Mapping page applies a preset* (integration)
+  - Contract / serialization: Stored shape, *Preset saved and applied* (unit)
+
+#### G610 Phase 2 03: Search by Jira key and exclude imported history from metrics
+
+- **Complexity:** medium · **Priority:** low · **Tasks:** W3142, W3143
+- **Description:**
+  - Phase 2 (after general availability): custom fields and polish.
+  - Demo when done: Searching PAY-88 finds the imported task, and metrics pages offer Exclude imported history, which also reaches the throughput rollup and forecasts.
+  - Why: Decision 7 and the review's M3: the exclusion must reach the rollup.
+  - Builds on the goals whose closing tasks are W3139.
+- **Acceptance criteria:**
+  - Jira keys are searchable on boards
+  - Exclude imported history excludes by import link in every metric, including the rollup
+
+##### W3142 [P2] Find tasks by Jira key
+
+- **Type:** work · **Complexity:** small · **Priority:** low · **Depends on:** W3139 · **Capabilities:** code_generation, testing
+- **What:** Board search matches import link keys and source link keys.
+- **Why:** People keep using Jira keys after the move.
+- **Where:** lib/kanban/tasks/search and lib/kanban/imports/queries.ex.
+- **Key files:**
+  - `lib/kanban/imports/queries.ex`: Key lookup
+  - `test/kanban/imports/key_search_test.exs`: Tests
+- **Acceptance criteria:**
+  - A Jira key finds the imported and rewritten tasks
+- **Patterns to follow:**
+  - Existing board search
+- **Pitfalls:**
+  - Don't put Ecto queries in a LiveView; every call goes through Kanban.Imports with current_scope as the first argument.
+- **Security:**
+  - Search stays scoped to boards the user can see.
+- **Unit tests:**
+  - Key finds imported task
+  - Key finds rewritten tasks
+- **Verification:**
+  - `mix test test/kanban/imports/key_search_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Key finds imported task* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Key finds rewritten tasks* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Key finds imported task* (unit)
+  - Contract / serialization: Stored shape, *Key finds imported task* (unit)
+
+##### W3143 [P2] Add Exclude imported history to metrics and the rollup
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3139 · **Capabilities:** code_generation, performance_optimization, testing
+- **What:** A metrics option that excludes tasks with an import link from cycle time, throughput, the daily rollup and forecasts.
+- **Why:** Imported history can skew a team's new metrics.
+- **Where:** lib/kanban/metrics/.
+- **Key files:**
+  - `lib/kanban/metrics/daily_throughput.ex`: Exclusion
+  - `lib/kanban/metrics/throughput_rollup_worker.ex`: Exclusion
+  - `test/kanban/metrics/exclude_imported_test.exs`: Tests
+- **Acceptance criteria:**
+  - Every metric honours the option
+  - The rollup honours it
+- **Patterns to follow:**
+  - lib/kanban/metrics/
+- **Pitfalls:**
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+- **Security:**
+  - None beyond existing metrics access rules.
+- **Unit tests:**
+  - Throughput excludes imported
+  - Rollup excludes imported
+- **Verification:**
+  - `mix test test/kanban/metrics/exclude_imported_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Throughput excludes imported* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Rollup excludes imported* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Throughput excludes imported* (unit)
+  - Contract / serialization: Stored shape, *Throughput excludes imported* (unit)
+
+### C.4 Phase 3
+
+#### G611 Phase 3 01: Re-sync changes from Jira with conflicts
+
+- **Complexity:** large · **Priority:** low · **Tasks:** W3144, W3145
+- **Description:**
+  - Phase 3: moving while working (re-sync, Finish, the marker, existing boards, OAuth).
+  - Demo when done: After two weeks of work in Jira, Re-sync fetches changes and applies new, updated and deleted issues, showing conflicts with Stride-side changes to resolve, including stale drafts, Changed after rewrite and Deleted in Stride.
+  - Why: Section 23's Phase 3: moving while working.
+  - Builds on the goals whose closing tasks are W3139.
+- **Acceptance criteria:**
+  - Every re-sync case in section 22 has a test
+  - Only one re-sync runs per run
+  - Conflicts are resolved by a person
+
+##### W3144 [P3] Diff Jira changes against the per-field snapshot
+
+- **Type:** work · **Complexity:** large · **Priority:** low · **Depends on:** W3139 · **Capabilities:** code_generation, testing
+- **What:** Re-sync fetch and a diff of each issue against its import link snapshot: new, updated, conflicting, deleted in Jira, deleted in Stride.
+- **Why:** The snapshot tells Stride-side edits from Jira-side ones.
+- **Where:** lib/kanban/imports/resync/.
+- **Key files:**
+  - `lib/kanban/imports/resync/diff.ex`: New
+  - `test/kanban/imports/resync/diff_test.exs`: Tests
+- **Acceptance criteria:**
+  - Each case is classified correctly
+- **Patterns to follow:**
+  - Section 13 of the design
+- **Pitfalls:**
+  - Don't treat a sibling moved in Stride as a conflict.
+- **Security:**
+  - Jira text is untrusted data: render it escaped, and never turn an imported value into an atom, a fetched URL or a query fragment.
+- **Unit tests:**
+  - New issue
+  - Updated issue
+  - Conflict
+  - Deleted in Jira
+  - Deleted in Stride
+- **Verification:**
+  - `mix test test/kanban/imports/resync/diff_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *New issue* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Updated issue* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *New issue* (unit)
+  - Contract / serialization: Stored shape, *New issue* (unit)
+
+##### W3145 [P3] Apply re-sync and resolve conflicts
+
+- **Type:** work · **Complexity:** large · **Priority:** low · **Depends on:** W3144 · **Capabilities:** code_generation, ui_implementation, testing
+- **What:** Apply non-conflicting changes in one transaction per board, show conflicts on a page to resolve, give a signed-off epic with new work a second rewrite, land new started issues in Backlog.
+- **Why:** Keeps both systems usable during the move.
+- **Where:** lib/kanban/imports/resync/ and a LiveView.
+- **Key files:**
+  - `lib/kanban/imports/resync/apply.ex`: New
+  - `lib/kanban_web/live/import_live/conflicts.ex`: New
+  - `test/kanban/imports/resync/apply_test.exs`: Tests
+- **Acceptance criteria:**
+  - Non-conflicts applied
+  - Conflicts wait for a person
+  - Agent-claimed tasks are not changed
+- **Patterns to follow:**
+  - lib/kanban/workspaces/export/importer.ex and writer.ex: one transaction with timeout: :infinity, pre-generated identifiers, bulk inserts in chunks
+- **Pitfalls:**
+  - Don't call Broadcaster, notification, webhook or WIP-limit code from an import write; one board reload broadcast after commit only.
+  - Don't leave a visible string untranslated; run mix gettext.extract --merge and fill all seven locales, with no fuzzy entries.
+  - Don't use hardcoded Tailwind colours; follow docs/dark-mode-contract.md (var(--ink-2), var(--line-input)) and check both themes.
+- **Security:**
+  - Import and sign-off writes send no email, push, webhook or notification job; assert it with refute_enqueued.
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+- **Unit tests:**
+  - Applies updates
+  - Leaves agent-claimed tasks
+  - Second rewrite created
+- **Integration tests:**
+  - Conflicts page resolves a conflict
+- **Manual tests:**
+  - Explore a re-sync after editing both sides on the test site to discover any lost change
+- **Verification:**
+  - `mix test test/kanban/imports/resync/apply_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Applies updates* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Leaves agent-claimed tasks* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Conflicts page resolves a conflict* (integration)
+  - Contract / serialization: Stored shape, *Applies updates* (unit)
+
+#### G616 Phase 3 02: Finish the migration and optionally mark Jira issues as moved
+
+- **Complexity:** medium · **Priority:** low · **Tasks:** W3152, W3153
+- **Description:**
+  - Phase 3: moving while working (re-sync, Finish, the marker, existing boards, OAuth).
+  - Demo when done: Finish purges staging, deletes the credential and remaining source files (never one whose copy failed), and can add a moved-to-Stride comment and label to each Jira issue.
+  - Why: Section 13.6; the review's M7 found Finish deleting failed-copy files.
+  - Builds on the goals whose closing tasks are W3145.
+- **Acceptance criteria:**
+  - Finish refuses while any file copy failed or runs (M7)
+  - The marker is opt-in and audited
+
+##### W3152 [P3] Add Finish with the failed-copy guard
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3145 · **Capabilities:** code_generation, testing
+- **What:** Finish: refuse while any copy failed or is running, then purge staging, delete the credential and source files, and move the run to finished.
+- **Why:** M7: the only Stride copy of a file must not be lost.
+- **Where:** lib/kanban/imports/finish.ex.
+- **Key files:**
+  - `lib/kanban/imports/finish.ex`: New
+  - `test/kanban/imports/finish_test.exs`: Tests
+- **Acceptance criteria:**
+  - Refused with a failed copy
+  - Purges everything on success
+- **Patterns to follow:**
+  - lib/kanban/imports/undo.ex
+- **Pitfalls:**
+  - Don't delete a file whose copy failed.
+- **Security:**
+  - The Jira API token never reaches logs, telemetry metadata, Oban job args, error messages, the report or an inspected struct (redact: true).
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+- **Unit tests:**
+  - Finish purges
+  - Refused with failed copy
+- **Verification:**
+  - `mix test test/kanban/imports/finish_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Finish purges* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Refused with failed copy* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Finish purges* (unit)
+  - Contract / serialization: Stored shape, *Finish purges* (unit)
+
+##### W3153 [P3] Write the moved-to-Stride marker to Jira
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3152 · **Capabilities:** code_generation, testing
+- **What:** Opt-in at Finish: a comment and label on each imported issue through the Jira API, rate-limited and resumable, audited.
+- **Why:** Decision 8: the only write to Jira.
+- **Where:** lib/kanban/imports/workers/marker_worker.ex.
+- **Key files:**
+  - `lib/kanban/imports/workers/marker_worker.ex`: New
+  - `test/kanban/imports/workers/marker_worker_test.exs`: Tests
+- **Acceptance criteria:**
+  - Each issue marked once
+  - 429 snoozes
+- **Patterns to follow:**
+  - Req.Test stubs through configured req_options, as Kanban.Webhooks.Transport is tested; scrubbed fixtures in test/support/fixtures/imports/jira/
+- **Pitfalls:**
+  - Don't write anything else to Jira.
+- **Security:**
+  - Every Jira request goes through UrlGuard with allow_http: false and the pinned connection, with redirect: false; any redirect is an error.
+  - Writes to Jira only with the explicit opt-in.
+- **Unit tests:**
+  - Marks issues
+  - Retry marks once
+- **Verification:**
+  - `mix test test/kanban/imports/workers/marker_worker_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Marks issues* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Retry marks once* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Marks issues* (unit)
+  - Contract / serialization: Stored shape, *Marks issues* (unit)
+
+#### G612 Phase 3 03: Import into an existing board with its own undo
+
+- **Complexity:** large · **Priority:** low · **Tasks:** W3146, W3147
+- **Description:**
+  - Phase 3: moving while working (re-sync, Finish, the marker, existing boards, OAuth).
+  - Demo when done: An org-admin imports into an existing AI-optimized board, and Undo removes only what the run wrote, including its import links, leaving everything else.
+  - Why: Section 13.7; the review's H3 found undo into an existing board left import links so re-import wrote nothing.
+  - Builds on the goals whose closing tasks are W3139.
+- **Acceptance criteria:**
+  - Writes into an existing board respect its identifiers and locks
+  - Undo removes exactly the run's rows and links (H3)
+
+##### W3146 [P3] Write into an existing board
+
+- **Type:** work · **Complexity:** large · **Priority:** low · **Depends on:** W3139 · **Capabilities:** code_generation, testing
+- **What:** Writer mode for an existing board: take its column and identifier locks, append tasks, map onto existing goals where chosen, and skip issues already linked on the board.
+- **Why:** Teams already using Stride want Jira work on their board.
+- **Where:** lib/kanban/imports/writer.ex.
+- **Key files:**
+  - `lib/kanban/imports/writer.ex`: Existing board mode
+  - `test/kanban/imports/writer_existing_test.exs`: Tests
+- **Acceptance criteria:**
+  - Appends without disturbing existing tasks
+  - Already-linked issues skipped
+- **Patterns to follow:**
+  - lib/kanban/tasks/goal_creation.ex lock order
+- **Pitfalls:**
+  - Don't call Broadcaster, notification, webhook or WIP-limit code from an import write; one board reload broadcast after commit only.
+- **Security:**
+  - Import and sign-off writes send no email, push, webhook or notification job; assert it with refute_enqueued.
+- **Unit tests:**
+  - Appends tasks
+  - Skips linked issues
+- **Verification:**
+  - `mix test test/kanban/imports/writer_existing_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Appends tasks* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Skips linked issues* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Appends tasks* (unit)
+  - Contract / serialization: Stored shape, *Appends tasks* (unit)
+
+##### W3147 [P3] Undo an import into an existing board
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3146 · **Capabilities:** code_generation, testing
+- **What:** Undo deletes only the run's tasks, comments, history, attachments and import and source links, lists Stride-side changes made since, and leaves the board.
+- **Why:** H3: leftover links stop a re-import.
+- **Where:** lib/kanban/imports/undo.ex.
+- **Key files:**
+  - `lib/kanban/imports/undo.ex`: Existing board mode
+  - `test/kanban/imports/undo_existing_test.exs`: Tests
+- **Acceptance criteria:**
+  - Only the run's rows go
+  - Re-import after undo writes again
+- **Patterns to follow:**
+  - lib/kanban/imports/undo.ex
+- **Pitfalls:**
+  - Don't delete rows the run did not write.
+- **Security:**
+  - Every action re-reads the caller's org-admin role at call time through Kanban.Imports.Policy; created_by_id on a run or connection grants nothing (design section 19).
+- **Unit tests:**
+  - Undo removes run rows only
+  - Re-import works
+- **Verification:**
+  - `mix test test/kanban/imports/undo_existing_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Undo removes run rows only* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Re-import works* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Undo removes run rows only* (unit)
+  - Contract / serialization: Stored shape, *Undo removes run rows only* (unit)
+
+#### G613 Phase 3 04: Connect to Jira with OAuth 2.0
+
+- **Complexity:** medium · **Priority:** low · **Tasks:** W3148
+- **Description:**
+  - Phase 3: moving while working (re-sync, Finish, the marker, existing boards, OAuth).
+  - Demo when done: An org-admin connects with Atlassian OAuth 2.0 (3LO) instead of an API token, with tokens refreshed and revocable.
+  - Why: OAuth avoids personal API tokens for long-running moves.
+  - Builds on the goals whose closing tasks are W3139.
+- **Acceptance criteria:**
+  - The OAuth flow stores encrypted, refreshable tokens
+  - Revoke deletes them
+
+##### W3148 [P3] Add the Atlassian OAuth 2.0 connection
+
+- **Type:** work · **Complexity:** large · **Priority:** low · **Depends on:** W3139 · **Capabilities:** code_generation, security_analysis, testing
+- **What:** OAuth 3LO flow with state and PKCE, the accessible-resources call to pick the site, encrypted access and refresh tokens, refresh before expiry, revoke.
+- **Why:** Section 5's later option.
+- **Where:** lib/kanban/imports/oauth.ex and the Connect page.
+- **Key files:**
+  - `lib/kanban/imports/oauth.ex`: New
+  - `lib/kanban_web/controllers/import_oauth_controller.ex`: Callback
+  - `test/kanban/imports/oauth_test.exs`: Tests
+- **Acceptance criteria:**
+  - Flow connects and refreshes
+  - Wrong state refused
+- **Patterns to follow:**
+  - lib/kanban/sso.ex OAuth handling
+- **Pitfalls:**
+  - Don't log tokens or codes.
+- **Security:**
+  - The Jira API token never reaches logs, telemetry metadata, Oban job args, error messages, the report or an inspected struct (redact: true).
+  - State and PKCE on every flow.
+- **Unit tests:**
+  - Connects
+  - State mismatch refused
+  - Refresh before expiry
+- **Verification:**
+  - `mix test test/kanban/imports/oauth_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Connects* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *State mismatch refused* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Connects* (unit)
+  - Contract / serialization: Stored shape, *Connects* (unit)
+
+### C.5 Phase 4
+
+#### G614 Phase 4 01: Import from Jira Data Center with a personal access token
+
+- **Complexity:** large · **Priority:** low · **Tasks:** W3149
+- **Description:**
+  - Phase 4: Jira Data Center.
+  - Demo when done: A Jira Data Center instance connects with a PAT and imports through the same pipeline using REST v2.
+  - Why: Section 23's Phase 4.
+  - Builds on the goals whose closing tasks are W3139.
+- **Acceptance criteria:**
+  - A jira_dc adapter implements the Source behaviour
+  - REST v2 responses normalise to the same Item
+
+##### W3149 [P4] Add the jira_dc adapter with PAT and REST v2
+
+- **Type:** work · **Complexity:** large · **Priority:** low · **Depends on:** W3139 · **Capabilities:** code_generation, testing
+- **What:** Kanban.Imports.Sources.JiraDc implementing the Source behaviour: bearer PAT, REST v2 search with startAt paging, and normalisation to Item.
+- **Why:** Data Center has no Cloud APIs.
+- **Where:** lib/kanban/imports/sources/jira_dc/.
+- **Key files:**
+  - `lib/kanban/imports/sources/jira_dc.ex`: New
+  - `test/kanban/imports/sources/jira_dc_test.exs`: Tests with fixtures
+- **Acceptance criteria:**
+  - Fixtures normalise to the same Items as Cloud
+- **Patterns to follow:**
+  - Req.Test stubs through configured req_options, as Kanban.Webhooks.Transport is tested; scrubbed fixtures in test/support/fixtures/imports/jira/
+- **Pitfalls:**
+  - Don't share Cloud-only code paths without the behaviour.
+- **Security:**
+  - The Jira API token never reaches logs, telemetry metadata, Oban job args, error messages, the report or an inspected struct (redact: true).
+  - Every Jira request goes through UrlGuard with allow_http: false and the pinned connection, with redirect: false; any redirect is an error.
+- **Unit tests:**
+  - Search pages with startAt
+  - Normalises an issue
+  - PAT auth error
+- **Verification:**
+  - `mix test test/kanban/imports/sources/jira_dc_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Search pages with startAt* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Normalises an issue* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Search pages with startAt* (unit)
+  - Contract / serialization: Stored shape, *Search pages with startAt* (unit)
+
+#### G617 Phase 4 02: Convert wiki markup and allow private Data Center hosts
+
+- **Complexity:** medium · **Priority:** low · **Tasks:** W3154, W3155
+- **Description:**
+  - Phase 4: Jira Data Center.
+  - Demo when done: Data Center descriptions in wiki markup convert to text, and a self-hosted Stride can allow a private-address Jira host through an explicit switch.
+  - Why: Section 23's Phase 4.
+  - Builds on the goals whose closing tasks are W3149.
+- **Acceptance criteria:**
+  - Wiki markup converts by a table of cases
+  - The private-address switch is off by default and only for self-hosted
+
+##### W3154 [P4] Convert Jira wiki markup to text
+
+- **Type:** work · **Complexity:** medium · **Priority:** low · **Depends on:** W3149 · **Capabilities:** code_generation, testing
+- **What:** Kanban.Imports.Text.Wiki.to_text/1 for headings, lists, code, quotes, tables, links and mentions.
+- **Why:** Data Center returns wiki markup, not ADF.
+- **Where:** lib/kanban/imports/text/wiki.ex.
+- **Key files:**
+  - `lib/kanban/imports/text/wiki.ex`: New
+  - `test/kanban/imports/text/wiki_test.exs`: Tests
+- **Acceptance criteria:**
+  - Each markup case converts
+- **Patterns to follow:**
+  - lib/kanban/imports/text/adf.ex
+- **Pitfalls:**
+  - Don't render to HTML.
+- **Security:**
+  - Jira text is untrusted data: render it escaped, and never turn an imported value into an atom, a fetched URL or a query fragment.
+- **Unit tests:**
+  - Each case converts
+  - Unknown markup kept as text
+- **Verification:**
+  - `mix test test/kanban/imports/text/wiki_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Each case converts* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Unknown markup kept as text* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Each case converts* (unit)
+  - Contract / serialization: Stored shape, *Each case converts* (unit)
+
+##### W3155 [P4] Add the self-hosted private-address switch
+
+- **Type:** work · **Complexity:** small · **Priority:** low · **Depends on:** W3149 · **Capabilities:** code_generation, security_analysis, testing
+- **What:** A runtime config switch that lets self-hosted Stride reach a private-address Data Center host, off by default and refused on the hosted service.
+- **Why:** Data Center usually lives on a private network.
+- **Where:** config/runtime.exs and the client.
+- **Key files:**
+  - `config/runtime.exs`: Switch
+  - `lib/kanban/imports/sources/jira_dc.ex`: Use the switch
+  - `test/kanban/imports/private_host_test.exs`: Tests
+- **Acceptance criteria:**
+  - Off by default
+  - Hosted service refuses it
+- **Patterns to follow:**
+  - lib/kanban/webhooks/url_guard.ex
+- **Pitfalls:**
+  - Don't relax UrlGuard globally.
+- **Security:**
+  - Every Jira request goes through UrlGuard with allow_http: false and the pinned connection, with redirect: false; any redirect is an error.
+  - The switch never applies to the hosted service.
+- **Unit tests:**
+  - Private host refused by default
+  - Allowed with switch on self-hosted
+- **Verification:**
+  - `mix test test/kanban/imports/private_host_test.exs` (Exits 0 with every test passing)
+- **Behaviour test matrix:**
+  - Happy path: Main behaviour, *Private host refused by default* (unit)
+  - Boundary: not applicable (Bounds are covered by the main tests)
+  - Error / exception: Refused or invalid input, *Allowed with switch on self-hosted* (unit)
+  - Null / empty: not applicable (Empty input is refused by validation)
+  - Concurrency: not applicable (Uses the run's compare-and-set guards)
+  - Lifecycle / wiring: Wiring, *Private host refused by default* (unit)
+  - Contract / serialization: Stored shape, *Private host refused by default* (unit)
