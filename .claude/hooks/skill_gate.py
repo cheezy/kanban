@@ -858,14 +858,18 @@ def before_android_review(root, data, tool_input):
     opening a board, and half of W2832's 26 round-1 findings were artboard mismatches."""
     files = changed_files(root)
     problems = []
+    first_round = not reviewer_returned_since_claim(data)
     # The break-its are owed before round 1 and before the task review, not before
     # each later round: W2836 broke 93 tests again between its four rounds.
-    problem = None if reviewer_returned_since_claim(data) else break_its_missing(root, files, tool_input)
+    problem = break_its_missing(root, files, tool_input) if first_round else None
     if problem:
         problems.append(
             f"{problem}. Prove and key every test the branch adds or changes, including those the last "
             "round's fixes added or moved (rekey any test an edit shifted)"
         )
+    problem = size_unreported(root, files, tool_input) if first_round else None
+    if problem:
+        problems.append(problem)
     problem = boards_unread(root, files, data, tool_input)
     if problem:
         problems.append(problem)
@@ -947,15 +951,49 @@ def design_table_missing(root, tool_input, named):
     path = os.path.join(root, record)
     if not task or not os.path.isfile(path):
         return f"the branch changes Kotlin that draws and the design table {record} does not exist. {fix}"
-    rows = design_table_rows(read_text(path))
+    text = read_text(path)
+    rows = design_table_rows(text)
     empty = [name for name in named if rows.get(name, 0) < 2]
-    if not empty:
-        return None
-    return (
-        f"the design table {record} has no section with a table for "
-        + ", ".join(f"project/{name}.dc.html" for name in empty)
-        + f". {fix}"
-    )
+    problems = []
+    if empty:
+        problems.append(
+            f"the design table {record} has no section with a table for "
+            + ", ".join(f"project/{name}.dc.html" for name in empty)
+            + f". {fix}"
+        )
+    departures = unexcused_departures(text)
+    if departures:
+        problems.append(
+            f"the design table {record} has rows marked as a departure, not built or a follow-up that cite neither a "
+            "task criterion (criterion N) nor the user's dated waiver (user, YYYY-MM-DD): "
+            + "; ".join(departures)
+            + ". Build the missing string, token or slot in the task (stride-android-design), or cite the criterion "
+            "or the user's waiver in the row"
+        )
+    return "; and ".join(problems) or None
+
+
+DEPARTURE = re.compile(r"\bdeparture|\bnot built\b|\bfollow-up", re.I)
+DEPARTURE_EXCUSE = re.compile(r"\bcriterion\s+\d+|\buser,\s*\d{4}-\d{2}-\d{2}\b", re.I)
+DESIGN_TABLE_SEPARATOR = re.compile(r"^\s*\|\s*:?-{3,}")
+
+
+def unexcused_departures(text):
+    """The design-table rows that mark a departure, a rule not built or a follow-up and
+    cite neither a task criterion nor the user's dated waiver, each with its line number.
+    A table's header row is not a rule. W2838 shipped "All 4" and the Acc/Tst/Pat/Sec
+    abbreviations as follow-ups when the strings could have been added in the task."""
+    lines = text.splitlines()
+    found = []
+    for number, line in enumerate(lines, 1):
+        if not DESIGN_TABLE_ROW.match(line):
+            continue
+        following = lines[number] if number < len(lines) else ""
+        if DESIGN_TABLE_SEPARATOR.match(following):
+            continue
+        if DEPARTURE.search(line) and not DEPARTURE_EXCUSE.search(line):
+            found.append(f"line {number}: {line.strip()[:160]}")
+    return found
 
 
 def design_table_rows(text):
@@ -1032,6 +1070,86 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
         f"the branch changes {language} files and no {reviewer} run started after the last {language} change "
         f"(dispatch the {reviewer} agent, fix what it finds, then dispatch the task reviewer)"
     )
+
+
+# ---------------------------------------------------------------- the task's size
+#
+# Before the first Android review, a branch that outgrew its task must say so:
+# W2838 was estimated at 3-5 files in feature/review, and its commit changed 53
+# files, screenshots aside, in four modules.
+
+
+ANDROID_MODULE = re.compile(r"mobile/android/(app)/|mobile/android/([^/]+/[^/]+)/")
+FILE_COUNT_BOUND = re.compile(r"\d+")
+
+
+def size_unreported(root, files, tool_input):
+    """Why the first Android review must wait for the size note, or None: the branch's
+    changed files (screenshot PNGs and .stride/ records not counted) are more than twice
+    the upper bound of the task's estimated_files, or span more Android modules than its
+    key_files name, and .stride/.size-<task>.md does not exist. A missing or unparsable
+    task file or field refuses nothing."""
+    task = task_id(root, tool_input)
+    if not task:
+        return None
+    fields = task_fields(root, task)
+    counted = [f for f in files if not f.lower().endswith(".png") and not f.startswith(".stride/")]
+    reasons = []
+    bound = estimate_bound(fields.get("estimated_files"))
+    if bound is not None and len(counted) > 2 * bound:
+        reasons.append(
+            f"it changes {len(counted)} files, more than twice the estimate of {fields['estimated_files']}"
+        )
+    planned = key_file_modules(fields.get("key_files"))
+    modules = sorted({m for m in map(android_module, counted) if m})
+    if planned is not None and len(modules) > len(planned):
+        reasons.append(
+            f"it spans {len(modules)} Android modules ({', '.join(modules)}) where key_files name "
+            f"{len(planned)} ({', '.join(sorted(planned)) or 'none'})"
+        )
+    record = f".stride/.size-{task}.md"
+    if not reasons or os.path.isfile(os.path.join(root, record)):
+        return None
+    return (
+        "the task outgrew its size: " + " and ".join(reasons) + f". Write {record} naming the modules, the file "
+        "count and the new size, and saying the growth was put in the handoff record's summary for the "
+        "coordinator to tell the user (stride-android)"
+    )
+
+
+def task_fields(root, task):
+    """The task's fields from .stride/.task-<task>.json, the claim's data envelope
+    unwrapped, or {} when the file is missing or unparsable."""
+    try:
+        with open(os.path.join(root, ".stride", f".task-{task}.json"), encoding="utf-8") as f:
+            fields = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if isinstance(fields, dict) and isinstance(fields.get("data"), dict) and "estimated_files" not in fields:
+        fields = fields["data"]
+    return fields if isinstance(fields, dict) else {}
+
+
+def estimate_bound(estimate):
+    """The upper bound of an estimated_files string ("3-5" is 5, "5" and "5+" are 5), or None."""
+    numbers = FILE_COUNT_BOUND.findall(estimate) if isinstance(estimate, str) else []
+    return int(numbers[-1]) if numbers else None
+
+
+def android_module(rel):
+    """The Android module a path is in (app, or <a>/<b> under mobile/android/), or None."""
+    m = ANDROID_MODULE.match(rel)
+    return (m.group(1) or m.group(2)) if m else None
+
+
+def key_file_modules(key_files):
+    """The Android modules key_files name, or None when key_files is missing or names no file."""
+    if not isinstance(key_files, list):
+        return None
+    paths = [k.get("file_path") for k in key_files if isinstance(k, dict) and isinstance(k.get("file_path"), str)]
+    if not paths:
+        return None
+    return {m for m in map(android_module, paths) if m}
 
 
 # ---------------------------------------------------------------- the break-it record

@@ -257,7 +257,28 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   table with a header and at least one rule row. W2837 read its boards
   between two compactions, built its sheets from memory, and round 1 found
   five or more medium sheet mismatches; a table on disk outlives a
-  compaction (W2837).
+  compaction (W2837). It is refused too while a row of that table, the
+  header rows aside, says `Departure`, `Not built` or `follow-up` (in any
+  case) and names neither a task criterion (`criterion N`) nor the user's
+  dated waiver (`user, YYYY-MM-DD`). The refusal names each such row and
+  says to build the missing string, token or slot in the task, or to cite
+  the criterion or the waiver. W2838 left "All 4" and the Acc/Tst/Pat/Sec
+  abbreviations as follow-ups when the strings could have been added in
+  the task (W2838).
+- **The task's size, before the first Android review.** A
+  `stride-android-reviewer` dispatch is refused, until a reviewer run
+  dispatched since the claim has returned, when the branch outgrew the
+  task in `.stride/.task-<task>.json`: its changed files, screenshot PNGs
+  and `.stride/` records not counted, are more than twice the upper bound
+  of `estimated_files` (`"3-5"` is 5), or they span more Android modules
+  (`mobile/android/app/` or `mobile/android/<a>/<b>/`) than the
+  `key_files` name. It stays refused until `.stride/.size-<task>.md`
+  exists, naming the modules, the file count and the new size, and saying
+  the growth was put in the handoff record's summary for the coordinator
+  to tell the user. A missing or unparsable task file, `estimated_files`
+  or `key_files` refuses nothing. W2838 was estimated at 3 to 5 files in
+  `feature/review` and its commit changed 53 files, PNGs aside, in four
+  modules (W2838).
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the

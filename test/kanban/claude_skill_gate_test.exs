@@ -863,6 +863,159 @@ EOF],
       assert android_review(ctx) == nil
     end
 
+    test "refuses a departure row that cites neither a criterion nor the user's waiver (W2838)",
+         ctx do
+      design_table(
+        ctx,
+        "W1",
+        @design_table <>
+          "| \"All 4\" verdict | one pill | Departure: needs a string, a follow-up |\n"
+      )
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ "rows marked as a departure, not built or a follow-up"
+      assert reason =~ "line 8: | \"All 4\" verdict | one pill | Departure: needs a string"
+      assert reason =~ "Build the missing string, token or slot in the task"
+      assert reason =~ "cite the criterion or the user's waiver in the row"
+    end
+
+    test "passes a departure row that names a task criterion (W2838)", ctx do
+      design_table(
+        ctx,
+        "W1",
+        @design_table <>
+          "| Old age colour | red when old | Not built: criterion 4 leaves it out |\n"
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "passes a departure row that names the user's dated waiver (W2838)", ctx do
+      design_table(
+        ctx,
+        "W1",
+        @design_table <>
+          "| Abbreviated verdicts | Acc / Tst | follow-up, waived (the User, 2026-12-10) |\n"
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "passes rows that mark no departure, the header's own word not counted (W2838)", ctx do
+      design_table(
+        ctx,
+        "W1",
+        "## project/AndroidReview.dc.html\n\n| Rule | Value | Compose parameter or departure |\n" <>
+          "| --- | --- | --- |\n| .card padding | 16 px | padding(16.dp) |\n"
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "refuses the first review when the branch changes over twice the estimated files (W2838)",
+         ctx do
+      task_file(ctx, "W1", %{
+        "estimated_files" => "1",
+        "key_files" => [%{"file_path" => @review_screen}]
+      })
+
+      add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
+
+      reason = denied!(android_review(ctx))
+
+      assert reason =~
+               "the task outgrew its size: it changes 3 files, more than twice the estimate of 1"
+
+      assert reason =~
+               "Write .stride/.size-W1.md naming the modules, the file count and the new size"
+
+      assert reason =~ "the growth was put in the handoff record's summary"
+    end
+
+    test "passes a branch within twice the estimate, screenshot PNGs not counted (W2838)", ctx do
+      task_file(ctx, "W1", %{
+        "estimated_files" => "1-2",
+        "key_files" => [%{"file_path" => @review_screen}]
+      })
+
+      add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
+
+      screenshots = Path.join(ctx.root, "mobile/android/feature/review/src/test/screenshots")
+      File.mkdir_p!(screenshots)
+
+      for name <- ~w(light dark large) do
+        screenshots |> Path.join("#{name}.png") |> File.write!("png")
+      end
+
+      assert android_review(ctx) == nil
+    end
+
+    test "refuses the first review when the branch spans more modules than key_files (W2838)",
+         ctx do
+      task_file(ctx, "W1", %{
+        "estimated_files" => "3-5",
+        "key_files" => [%{"file_path" => @review_screen}]
+      })
+
+      cache = Path.join(ctx.root, "mobile/android/core/data/src/main/kotlin/ReviewCache.kt")
+      cache |> Path.dirname() |> File.mkdir_p!()
+      File.write!(cache, "class ReviewCache\n")
+
+      reason = denied!(android_review(ctx))
+
+      assert reason =~
+               "it spans 2 Android modules (core/data, feature/review) where key_files name 1 (feature/review)"
+
+      assert reason =~ ".stride/.size-W1.md"
+    end
+
+    test "passes a grown branch once the size note exists (W2838)", ctx do
+      task_file(ctx, "W1", %{
+        "estimated_files" => "1",
+        "key_files" => [%{"file_path" => @review_screen}]
+      })
+
+      add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
+
+      ctx.root
+      |> Path.join(".stride/.size-W1.md")
+      |> File.write!("feature/review, 3 files, now medium; said in the handoff summary\n")
+
+      assert android_review(ctx) == nil
+    end
+
+    test "passes when the task file, its estimate or its key_files are missing or unparsable (W2838)",
+         ctx do
+      add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel ReviewList ReviewHeader))
+      assert android_review(ctx) == nil
+
+      task_file(ctx, "W1", %{"title" => "Build the review queue"})
+      assert android_review(ctx) == nil
+
+      task_file(ctx, "W1", %{"estimated_files" => "a few", "key_files" => "ReviewScreen.kt"})
+      assert android_review(ctx) == nil
+
+      ctx.root |> Path.join(".stride/.task-W1.json") |> File.write!("{not json")
+      assert android_review(ctx) == nil
+    end
+
+    test "asks for no size note after a review round has returned (W2838)", ctx do
+      task_file(ctx, "W1", %{
+        "estimated_files" => "1",
+        "key_files" => [%{"file_path" => @review_screen}]
+      })
+
+      add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
+
+      write_transcript(
+        ctx,
+        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
+          returned_dispatch(ctx, "stride-android-reviewer", -50)
+      )
+
+      assert android_review(ctx) == nil
+    end
+
     test "asks for no design table when the branch's Kotlin draws nothing (W2837)", ctx do
       File.rm!(ctx.kotlin)
       ctx.root |> Path.join(".stride/.design-W1.md") |> File.rm!()
@@ -1792,6 +1945,18 @@ EOF],
     dir = Path.join(ctx.root, ".stride")
     File.mkdir_p!(dir)
     dir |> Path.join(".design-#{task}.md") |> File.write!(text)
+  end
+
+  defp task_file(ctx, task, fields) do
+    dir = Path.join(ctx.root, ".stride")
+    File.mkdir_p!(dir)
+    dir |> Path.join(".task-#{task}.json") |> File.write!(Jason.encode!(fields))
+  end
+
+  # Kotlin files beside the review screen, dated before the reviewer's run.
+  defp add_review_kotlin(ctx, names) do
+    dir = Path.dirname(@review_screen)
+    for name <- names, do: add_test_file(ctx, Path.join(dir, "#{name}.kt"), "class #{name}\n")
   end
 
   defp break_it_record(ctx, task, entries) do

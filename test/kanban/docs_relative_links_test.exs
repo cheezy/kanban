@@ -18,9 +18,6 @@ defmodule Kanban.DocsRelativeLinksTest do
   @root Path.expand("../..", __DIR__)
 
   describe "the repository's docs" do
-    # Resolving every link and anchor in the repository takes about 15 s alone,
-    # and over 60 s when the hook runs the three test partitions at once.
-    @tag timeout: 180_000
     test "all relative links in docs and README resolve" do
       files = DocLinks.markdown_files(@root)
 
