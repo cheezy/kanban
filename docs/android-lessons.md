@@ -21,7 +21,8 @@ It reads the lines of `.kt` and `.gradle.kts` files under `mobile/android` that
 differ from `main`, the lines of `_test.exs` files under `test/kanban/mobile`,
 `test/mix/tasks/mobile` and `test/mix/tasks/android` that differ, and every
 line of an untracked one, so code that was there before is left alone. It never
-reads build output (`build/`, `.gradle/`, `.kotlin/`) or comment lines.
+reads build output (`build/`, `.gradle/`, `.kotlin/`), and reads comment lines
+only for the lessons about doc comments.
 `--base origin/main` compares with another branch. `--all` checks every line of
 every such file, which shows where older code still breaks a lesson. Without
 git, or when git fails, it says the lessons were not checked and passes.
@@ -40,7 +41,15 @@ In an Elixir test the comment is `# lesson-ok: <reason>`.
 A lesson that takes several lines, such as a loop and the assertion inside it,
 is reported at its first line and is checked when the branch adds any line from
 the first to the one that completes it. A changed line between an older loop
-and its first assertion therefore counts as adding the loop.
+and its first assertion therefore counts as adding the loop. The lessons that
+read a whole doc comment or a whole screenshot test report what they find at
+its first line, and only when the branch adds a line of that doc comment, or a
+shot of that state. A doc comment line keeps a lesson with `lesson-ok: <reason>`
+anywhere in it.
+
+The view lessons (`view-sentence-choice`, `view-decision` and
+`view-formatting`) apply only to a file that declares a composable, so a view
+model or a mapper in the same module may decide and format.
 
 ## The lessons
 
@@ -56,6 +65,12 @@ the convention plugins in `build-logic`; and the generators' tests are the
 |---|---|---|
 | `literal-text` | A visible literal in `Text`, `contentDescription`, a snackbar, a toast or a notification | screens, design system |
 | `joined-text` | A sentence built with `joinToString(", ")` or `" "` | screens, design system |
+| `view-sentence-choice` | An `if`, `else` or `when` arm in a composable that names `R.string` or `R.plurals` | screens |
+| `view-decision` | `enabled = ` with a comparison, a negation, `&&`, `\|\|` or a predicate in a composable | screens |
+| `view-formatting` | A string template, `String.format`, `.format(`, a number or date formatter, or `toString() +` in a composable's file; a test tag or list key may build its own | screens |
+| `empty-click` | `onClick = {}` or an empty `clickable {}`: an action not built yet is disabled | screens, design system |
+| `doc-list` | A list item (`-`, `+`, `•`, `1.`) in a doc comment | main code |
+| `doc-length` | A doc comment over eight lines, its `/**` and `*/` included | main code |
 | `hard-coded-colour` | `Color(0x…)`, `Color(red = …)`, a named `Color.Red` or `parseColor` | screens |
 | `dynamic-colour` | `dynamicLightColorScheme` or `dynamicDarkColorScheme` | screens, design system |
 | `font-size-literal` | `fontSize = 14.sp` instead of a theme text style | screens |
@@ -72,6 +87,7 @@ the convention plugins in `build-logic`; and the generators' tests are the
 | `plugin-version` | A version in a build file instead of `gradle/libs.versions.toml` | `.gradle.kts` files |
 | `sleep-in-test` | `Thread.sleep`, `SystemClock.sleep` or `TimeUnit.….sleep` | tests, test fixtures |
 | `roborazzi-options` | A test's own `RoborazziOptions` or `changeThreshold` instead of `StrideRoborazzi.options` | tests |
+| `screenshot-coverage` | A state a Roborazzi test shoots in fewer than its eight forms: light and dark, 100% and 200% font scale, phone and tablet. It reads each `capture(…)` call's `darkTheme` and `fontScale` and the `@Config` qualifiers above it; the call's other arguments name the state | tests |
 | `loop-over-cases` | An assertion looped over cases with `.forEach {` | tests |
 | `exunit-loop-over-cases` | An `assert` or `refute` inside a `for` or an `Enum.each` in an ExUnit test, where a module-level `for` around `test` is not one | generators' tests |
 
@@ -87,7 +103,13 @@ add a rule there in the same task:
 - Add a line that breaks it and a line that keeps it to
   `test/mix/tasks/android/lessons_test.exs`. A lesson that takes several lines
   is a `block_rule`, and its cases go in a test file of their own, as
-  `test/mix/tasks/android/lessons_exunit_loops_test.exs` does.
+  `test/mix/tasks/android/lessons_exunit_loops_test.exs` does. A lesson that
+  reads a whole file is a `file_rule` whose function returns each finding with
+  the lines it covers, as `Mix.Android.ScreenshotCoverage` and
+  `Mix.Android.DocLength` do; their cases are in
+  `test/mix/tasks/android/lessons_review_test.exs`. A line rule can be limited
+  to files whose source matches a pattern (`in_files:`) or check comment lines
+  (`comments: true`).
 - Tag the rule's id as `lesson:<id>` in the "Before you write" checklist of the
   skill named at the start of its `lesson` text, so the lesson is read before
   the code is written as well as checked after.

@@ -18,7 +18,10 @@ defmodule Mix.Android.Lessons do
 
   @behaviour Mix.Lessons
 
-  import Mix.Lessons, only: [block_rule: 5, rule: 5]
+  import Mix.Lessons, only: [block_rule: 5, file_rule: 5, rule: 5, rule: 6]
+
+  alias Mix.Android.DocLength
+  alias Mix.Android.ScreenshotCoverage
 
   @android "mobile/android/"
 
@@ -49,6 +52,28 @@ defmodule Mix.Android.Lessons do
   @build_logic ~r{^build-logic/}
 
   @main [:ui, :design_system, :core]
+
+  # A file that draws: it declares or calls a composable.
+  @composable ~r/@Composable/
+
+  # A branch (`if (…)`, `else`, a `when` arm) that picks a string resource by
+  # name: the model, not the view, decides which sentence a state reads as.
+  @sentence_choice ~r/(?:\bif\s*\(.*\)\s*|\belse\s+|->\s*)(?:(?:plural)?[sS]tringResource\(\s*)?R\.(?:string|plurals)\./
+
+  # `enabled = ` with a comparison, a negation, a logical operator or a
+  # predicate call: the model gives the screen the Boolean.
+  @enabled_decision ~r/\benabled\s*=\s*[^,)\n]*?(?:==|!=|&&|\|\||(?<![\w.!])!(?!=)|\.is[A-Z]\w*\b|\.(?:isNotEmpty|isEmpty|isNotBlank|isBlank|any|none|all)\b|[<>]=?\s*\d)/
+
+  # A string built in the view: a template, a format call or a formatter. A
+  # test tag or a list key may build its own string.
+  @view_formatting ~r/^(?!.*\b(?:testTag|key|contentType)\b).*(?:"[^"]*\$\{?[A-Za-z_]|\bString\.format\(|"\s*\.format\(|\b(?:DecimalFormat|NumberFormat|SimpleDateFormat|DateTimeFormatter|DateFormat|DateUtils)\b|\.toString\(\)\s*\+)/
+
+  # A doc comment line that opens a list item: a doc gives its purpose and one
+  # rule.
+  @doc_list ~r/^\s*\*\s+(?:[-+•]|\d+[.)])\s/u
+
+  # A click handler that does nothing: an action not built yet is disabled.
+  @empty_click ~r/\bon(?:Click|LongClick|DoubleClick)\s*=\s*\{\s*\}|\.(?:clickable|combinedClickable)(?:\([^)]*\))?\s*\{\s*\}/
 
   # A top-level declaration (it starts the line, as ktlint leaves it) whose
   # modifiers, after any annotations on the same line, name no visibility.
@@ -82,7 +107,67 @@ defmodule Mix.Android.Lessons do
   generators, the mix tasks and this check.
   """
   @impl Mix.Lessons
-  def rules, do: text_rules() ++ design_rules() ++ kotlin_rules() ++ build_rules() ++ test_rules()
+  def rules do
+    text_rules() ++
+      view_rules() ++ design_rules() ++ kotlin_rules() ++ build_rules() ++ test_rules()
+  end
+
+  defp view_rules do
+    [
+      rule(
+        "view-sentence-choice",
+        @sentence_choice,
+        [:ui],
+        "Let the model pick the sentence: give the UI state the string resource (or a text " <>
+          "model) for each state, and let the composable only resolve it",
+        "stride-android, Before you write (W2836)",
+        in_files: @composable
+      ),
+      rule(
+        "view-decision",
+        @enabled_decision,
+        [:ui],
+        "Give the UI state the Boolean (`canApprove`) and pass it as it is: " <>
+          "a decision in a composable is business logic",
+        "stride-android, Before you write (W2836)",
+        in_files: @composable
+      ),
+      rule(
+        "view-formatting",
+        @view_formatting,
+        [:ui],
+        "Build the text in the view model or a mapper with a string resource and the " <>
+          "locale's formatter; the composable shows what the UI state gives it",
+        "stride-android, Before you write (W2836)",
+        in_files: @composable
+      ),
+      rule(
+        "empty-click",
+        @empty_click,
+        [:ui, :design_system],
+        "An action that is not built yet is disabled (`enabled = false` from the UI state), " <>
+          "never wired to a handler that does nothing",
+        "stride-android, Before you write (W2836, iOS)"
+      ),
+      rule(
+        "doc-list",
+        @doc_list,
+        @main,
+        "A doc comment gives its purpose and one rule, never a list of cases; where a rule " <>
+          "should hold for every member, make the code hold it",
+        "stride-android, Before you write (W2835, W2836)",
+        comments: true
+      ),
+      file_rule(
+        "doc-length",
+        &DocLength.too_long/1,
+        @main,
+        "Cut the doc comment to its purpose and one rule: a long doc lists what the code " <>
+          "already says, and each listed case is one more thing a review checks",
+        "stride-android, Before you write (W2830, W2835, W2836)"
+      )
+    ]
+  end
 
   defp text_rules do
     [
@@ -241,6 +326,14 @@ defmodule Mix.Android.Lessons do
         [:test],
         "Pass `StrideRoborazzi.options` to `captureRoboImage`: the one tolerance lives in build-logic",
         "stride-android-testing, Before you write (W2825)"
+      ),
+      file_rule(
+        "screenshot-coverage",
+        &ScreenshotCoverage.missing/1,
+        [:test],
+        "Shoot every state in light and dark, each at 100% and 200% font scale, on the phone " <>
+          "and the tablet (design §19.3)",
+        "stride-android-testing, Before you write (W2829, W2836)"
       ),
       rule(
         "loop-over-cases",

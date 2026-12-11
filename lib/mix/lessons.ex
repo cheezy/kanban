@@ -23,26 +23,43 @@ defmodule Mix.Lessons do
   share, and `#` in an Elixir file, where the comment that keeps a line is
   `# lesson-ok: <reason>`.
 
-  A rule matches one line (`rule/5`) or a block of lines (`block_rule/5`). A
-  block is found in the whole file with its comment lines blanked, is reported
-  at its first line, and is checked when any of its lines is one the branch
-  adds.
+  A rule matches one line (`rule/6`), a block of lines (`block_rule/5`) or the
+  whole file (`file_rule/5`). A block is found in the whole file with its
+  comment lines blanked, is reported at its first line, and is checked when any
+  of its lines is one the branch adds. A file rule is a function of the file's
+  source that returns its findings, each with the lines it covers, and a
+  finding is reported when any of those lines is one the branch adds.
+
+  A line rule can be limited to files whose source matches a pattern
+  (`in_files:`, such as a file that declares a composable), and can check the
+  comment lines instead of the code (`comments: true`, for a doc comment rule).
+  A comment line keeps such a rule with `lesson-ok: <reason>` anywhere in it.
   """
 
   alias Mix.Ios
 
   @typedoc """
   A lesson: what it forbids, where, what to do instead, and its source. Its
-  `span` says whether the pattern matches one line or a block of lines.
+  `span` says whether the pattern matches one line or a block of lines, or
+  whether `check` reads the whole file.
   """
   @type rule :: %{
           id: String.t(),
-          pattern: Regex.t(),
+          pattern: Regex.t() | nil,
           scopes: [atom()],
           message: String.t(),
           lesson: String.t(),
-          span: :line | :block
+          span: :line | :block | :file,
+          in_files: Regex.t() | nil,
+          comments: boolean(),
+          check: (String.t() -> [file_finding()]) | nil
         }
+
+  @typedoc """
+  A file rule's finding: the line to report it at, the text to show, and the
+  lines it covers.
+  """
+  @type file_finding :: {pos_integer(), String.t(), Enumerable.t(pos_integer())}
 
   @typedoc "A line that breaks a lesson."
   @type finding :: %{path: String.t(), line: pos_integer(), text: String.t(), rule: rule()}
@@ -74,10 +91,21 @@ defmodule Mix.Lessons do
 
   @optional_callbacks extra_sources: 0
 
-  @doc "Builds a rule whose pattern matches one line."
-  @spec rule(String.t(), Regex.t(), [atom()], String.t(), String.t()) :: rule()
-  def rule(id, pattern, scopes, message, lesson) do
-    %{id: id, pattern: pattern, scopes: scopes, message: message, lesson: lesson, span: :line}
+  @doc """
+  Builds a rule whose pattern matches one line. Options:
+
+    * `:in_files` - check only a file whose source matches this pattern
+    * `:comments` - check the comment lines instead of the code, default `false`
+  """
+  @spec rule(String.t(), Regex.t(), [atom()], String.t(), String.t(), keyword()) :: rule()
+  def rule(id, pattern, scopes, message, lesson, opts \\ []) do
+    id
+    |> new_rule(scopes, message, lesson, :line)
+    |> Map.merge(%{
+      pattern: pattern,
+      in_files: opts[:in_files],
+      comments: Keyword.get(opts, :comments, false)
+    })
   end
 
   @doc """
@@ -87,7 +115,36 @@ defmodule Mix.Lessons do
   """
   @spec block_rule(String.t(), Regex.t(), [atom()], String.t(), String.t()) :: rule()
   def block_rule(id, pattern, scopes, message, lesson) do
-    %{id: id, pattern: pattern, scopes: scopes, message: message, lesson: lesson, span: :block}
+    id |> new_rule(scopes, message, lesson, :block) |> Map.put(:pattern, pattern)
+  end
+
+  @doc """
+  Builds a rule that reads the whole file: `check` takes its source and
+  returns its findings, each with the lines it covers.
+  """
+  @spec file_rule(
+          String.t(),
+          (String.t() -> [file_finding()]),
+          [atom()],
+          String.t(),
+          String.t()
+        ) :: rule()
+  def file_rule(id, check, scopes, message, lesson) do
+    id |> new_rule(scopes, message, lesson, :file) |> Map.put(:check, check)
+  end
+
+  defp new_rule(id, scopes, message, lesson, span) do
+    %{
+      id: id,
+      pattern: nil,
+      scopes: scopes,
+      message: message,
+      lesson: lesson,
+      span: span,
+      in_files: nil,
+      comments: false,
+      check: nil
+    }
   end
 
   @doc """
@@ -102,37 +159,64 @@ defmodule Mix.Lessons do
 
       scopes ->
         texts = String.split(source, "\n")
-        file = %{path: path, texts: texts, lines: lines, language: language(path)}
-        platform.rules() |> Enum.filter(&applies?(&1, scopes)) |> check_rules(file)
+        file = %{path: path, source: source, texts: texts, lines: lines, language: language(path)}
+
+        platform.rules()
+        |> Enum.filter(&(applies?(&1, scopes) and in_file?(&1, source)))
+        |> check_rules(file)
     end
   end
 
+  defp in_file?(%{in_files: nil}, _source), do: true
+  defp in_file?(%{in_files: pattern}, source), do: Regex.match?(pattern, source)
+
   defp check_rules(rules, file) do
-    {line_rules, block_rules} = Enum.split_with(rules, &(&1.span == :line))
-    found = check_lines(file, line_rules) ++ check_blocks(file, block_rules)
+    spans = Enum.group_by(rules, & &1.span)
+
+    found =
+      check_lines(file, Map.get(spans, :line, [])) ++
+        check_blocks(file, Map.get(spans, :block, [])) ++
+        check_whole(file, Map.get(spans, :file, []))
+
     Enum.sort_by(found, & &1.line)
   end
 
   defp check_lines(file, rules) do
+    {comment_rules, code_rules} = Enum.split_with(rules, & &1.comments)
+
     [nil | file.texts]
     |> Enum.zip(Enum.with_index(file.texts, 1))
     |> Enum.filter(fn {_previous, {_text, n}} -> wanted?(n..n, file.lines) end)
-    |> Enum.flat_map(&check_line(file, &1, rules))
+    |> Enum.flat_map(&check_line(file, &1, code_rules, comment_rules))
   end
 
   defp wanted?(_range, :all), do: true
   defp wanted?(range, lines), do: Enum.any?(range, &(&1 in lines))
 
-  defp check_line(file, {previous, {text, n}}, rules) do
-    language = file.language
+  defp check_line(file, {previous, {text, n}}, code_rules, comment_rules) do
+    rules =
+      if comment?(file.language, text),
+        do: comment_line_rules(text, comment_rules),
+        else: code_line_rules(file.language, text, previous, code_rules)
 
-    if comment?(language, text) or allowed?(language, text) or allowed_above?(language, previous) do
-      []
-    else
-      for rule <- rules, Regex.match?(rule.pattern, text) do
-        %{path: file.path, line: n, text: String.trim(text), rule: rule}
-      end
+    for rule <- rules, Regex.match?(rule.pattern, text) do
+      %{path: file.path, line: n, text: String.trim(text), rule: rule}
     end
+  end
+
+  # A comment line keeps its rules with a lesson-ok anywhere in it.
+  defp comment_line_rules(text, rules), do: if(text =~ ~r/lesson-ok:\s*\S/, do: [], else: rules)
+
+  defp code_line_rules(language, text, previous, rules) do
+    if allowed?(language, text) or allowed_above?(language, previous), do: [], else: rules
+  end
+
+  defp check_whole(file, rules) do
+    for rule <- rules,
+        {line, text, covered} <- rule.check.(file.source),
+        wanted?(covered, file.lines),
+        not block_allowed?(file, line),
+        do: %{path: file.path, line: line, text: text, rule: rule}
   end
 
   defp check_blocks(_file, []), do: []

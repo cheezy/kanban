@@ -53,6 +53,12 @@ The rest is split by topic. Load the ones the change needs, alongside this one:
 
 **Kotlin and Compose**
 - A composable renders the screen's `UiState` and sends events back; it takes the state and the callbacks (or a `@Stable` actions interface), never the view model, so it renders in a screenshot test without Hilt (`android-skills:android-dev`).
+- A composable in a screen decides nothing: the view model picks the sentence a state reads as (a string resource or a text model in the `UiState`), never an `if`, `else` or `when` arm in the view naming `R.string` `lesson:view-sentence-choice`
+- Give the `UiState` each Boolean a control needs (`canApprove`) and pass it as it is; `enabled = ` with a comparison, a negation, `&&`, `||` or a predicate is business logic in the view (W2836) `lesson:view-decision`
+- Build a screen's text in the view model or a mapper with a string resource and the locale's formatter; no template, `String.format`, `.format(`, `NumberFormat` or date formatter in a composable's file (W2836) `lesson:view-formatting`
+- An action not built yet is a disabled control from the `UiState`, never `onClick = {}` or an empty `clickable {}` (W2836) `lesson:empty-click`
+- A doc comment gives its purpose and one rule, never a list item and never "each" or "every" over cases; where a rule must hold for every member, make the code hold it (W2830, W2835, W2836) `lesson:doc-list`
+- Keep a doc comment to eight lines, its `/**` and `*/` included: the longer ones here listed what the code already says, and each listed case was one more thing a review checked (W2830, W2835, W2836) `lesson:doc-length`
 - Collect state with `collectAsStateWithLifecycle()`, never `collectAsState()` `lesson:collect-as-state`
 - Refresh on a return to the front from the activity's `onStart`, marking the view model away in `onStop` only when `!isChangingConfigurations`, so a rotation or a window resize loads nothing again; give the start after a stop, a second start with no stop and the configuration change a test each (`ShellViewModel`, `ShellRefreshTest`, W2833).
 - Keep durable state in `UiState` and send one-shot effects (navigate, snackbar) through a `Channel(Channel.BUFFERED).receiveAsFlow()`, collected with `repeatOnLifecycle` (`android-skills:android-dev`).
