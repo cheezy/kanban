@@ -39,6 +39,7 @@ patterns.
 - Give the design's main button `colors = StrideButtonDefaults.mainColors()` (ink with `surface` text; disabled, `surface-sunken` with `ink-3` text, never an opacity), as `UpdateRequiredScreen` does, never its own `ButtonDefaults.buttonColors`. A plain `Button` is the orange accent, which the design keeps for small things (W2830).
 - Add no colour the tokens lack: a diff line or a highlighted span maps onto a status token, and a new token is added in `assets/css/app.css` in both themes, where `DesignTokenTest` holds it to the contrast floors.
 - Use the theme's text styles (`MaterialTheme.typography.bodyMedium`), never a `fontSize = 14.sp` literal in a feature `lesson:font-size-literal`
+- Take a style as the slot or `StrideTextStyles` gives it: a size, weight, line height or letter spacing the board draws that no style has goes into `AndroidRoles` or `StrideTextStyles` through `mix mobile.tokens`, never the nearest slot and never a `.copy(` in a screen (W2833, W2836) `lesson:text-style-copy`
 - Check every screen in light and dark, in a screenshot test of each.
 
 **Fonts**

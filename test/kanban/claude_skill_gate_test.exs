@@ -1066,6 +1066,51 @@ EOF],
       assert reason =~ "ReviewScreenTest.kt:14 approvesTheTask"
     end
 
+    test "lets a later stride-android-reviewer round through once a round has returned since the claim (W2836)",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+
+      write_transcript(
+        ctx,
+        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
+          returned_dispatch(ctx, "stride-android-reviewer", -50)
+      )
+
+      assert android_review(ctx) == nil
+      assert denied!(review(ctx)) =~ "has no proven entry for 2 test(s)"
+    end
+
+    test "counts no returned stride-android-reviewer round from before the claim", ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+
+      write_transcript(
+        ctx,
+        returned_dispatch(ctx, "stride-android-reviewer", -300) ++
+          [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})]
+      )
+
+      assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
+    end
+
+    test "counts no round that was dispatched and has not returned", ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
+    end
+
+    test "refuses an entry on the test's line whose digest is another test's (W2836)", ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      lines = String.split(@kotlin_test, "\n")
+
+      break_it_record(ctx, "W1", [
+        "#{@review_test}:4" |> proven() |> Map.put("digest", digest(lines, 9, 12)),
+        "#{@review_test}:10" |> proven() |> Map.put("digest", digest(lines, 9, 12))
+      ])
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ "has no proven entry for 1 test(s)"
+      assert reason =~ "ReviewScreenTest.kt:4 approvesTheTask"
+    end
+
     test "stays quiet at the stride-android-reviewer dispatch on a branch without tests", ctx do
       assert android_review(ctx) == nil
     end
@@ -1636,6 +1681,14 @@ EOF],
 
   defp dispatch(ctx, type, at),
     do: tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"})
+
+  # An agent dispatch and its result: a run that has returned.
+  defp returned_dispatch(ctx, type, at) do
+    id = "toolu_#{System.unique_integer([:positive])}"
+    call = tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"}, id)
+    item = %{"type" => "tool_result", "tool_use_id" => id, "content" => "findings: none"}
+    [call, tool_result(ctx, at, item, %{})]
+  end
 
   defp tool_call(ctx, at, name, input, id \\ nil) do
     item = %{"type" => "tool_use", "name" => name, "input" => input}

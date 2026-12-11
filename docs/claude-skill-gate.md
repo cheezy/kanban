@@ -224,14 +224,19 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   "failing_line": ..., "failed_when_broken": true,
   "passes_when_restored": true}`. The line can be any line of the test, and
   a `[row]` suffix (`File.kt:42[3]`) names a row of a parameterised test and
-  counts for its line (W2827). An entry for a test that cannot be broken
+  counts for its line (W2827). An entry that carries a `digest` (as
+  `break_it.py` writes) counts only when the digest matches the test's own
+  lines, never by its line alone, which an edit can hand to another test
+  (W2836). An entry for a test that cannot be broken
   gives a `not_broken_reason` instead. The refusal names each test without a
-  proven entry, with its file and line, and the record's path. Every
-  `stride-android-reviewer` dispatch gets the same check and the same refusal,
-  so the tests a round's fixes add or move are proven and rekeyed before the
-  next round. It began as a warning (W2827); W2828 dispatched past the warning
-  twice, and those rounds went on the records it had listed (W2828). A branch
-  of iOS or Phoenix tests only never gets this check.
+  proven entry, with its file and line, and the record's path. A
+  `stride-android-reviewer` dispatch gets the same check and the same refusal
+  until a reviewer run dispatched since the claim has returned. After that,
+  the later rounds go ahead without it, and the task review checks the record
+  again (W2836: breaking 93 tests again between rounds cost about 25 minutes).
+  It began as a warning (W2827); W2828 dispatched past the warning twice, and
+  those rounds went on the records it had listed (W2828). A branch of iOS or
+  Phoenix tests only never gets this check.
 - **The design boards, before the Android review.** When the branch changes
   Kotlin that draws (any under `core/designsystem`, a `feature/` module or
   `widget`, and one under `app` that names `@Composable` or

@@ -1,0 +1,7 @@
+// Added by break_it.py to every ./gradlew run in its scratch copy: the Roborazzi
+// verify runs of W2836's break-its ran out of memory at the build's own heap.
+allprojects {
+    tasks.withType(Test).configureEach {
+        maxHeapSize = "3g"
+    }
+}

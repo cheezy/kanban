@@ -33,10 +33,14 @@ What it does:
   runs are warm. The copy links the project's deps and starts from its
   _build/test.
 - Runs each command once without a break (the baseline) and each break once.
-  A test passes when restored when it passed in the baseline and the restored
-  file is byte for byte the working tree's; a restore that differs stops the run.
+  Gradle commands that differ only in their --tests filters share one baseline
+  with every filter (W2836). A test passes when restored when it passed in the
+  baseline and the restored file is byte for byte the working tree's; a restore
+  that differs stops the run.
 - Adds -Pksp.incremental=false and --console=plain to a ./gradlew command: KSP's
-  snapshot fails every later :app run of a batch otherwise (W2828, W2829).
+  snapshot fails every later :app run of a batch otherwise (W2828, W2829). Adds
+  break_it_heap.gradle as an init script, giving every Test task a 3 GB heap:
+  W2836's screenshot verifies ran out of memory in the copy.
 - Reads Gradle results from the JUnit XML (unit and connected tests) and ExUnit
   results from its output.
 - Refuses a failure outside the test's own lines (a break that fails a helper or
@@ -56,6 +60,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -70,6 +75,8 @@ import skill_gate  # noqa: E402  (the gate's own reading of where a test starts 
 KEY = re.compile(r"\s*(?:\./)?(.+?):(\d+)(?:\s*\[(.*)\])?\s*")
 TEST_PATH = re.compile(r"(?:\A|/)test/|/src/(?:test|androidTest|testFixtures)[^/]*/")
 GRADLE = re.compile(r"(?:\A|\s)\./gradlew(?:\s|\Z)")
+TESTS_FILTER = re.compile(r"\s--tests[ =](?:'[^']*'|\"[^\"]*\"|\S+)")
+HEAP_INIT = os.path.join(HERE, "break_it_heap.gradle")
 ASSERTION = re.compile(r"Assertion|ComparisonFailure|ComposeTimeoutException|MultipleFailures")
 KOTLIN_FRAME = re.compile(r"\(([\w$.-]+\.kt):(\d+)\)")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -267,12 +274,31 @@ def environment():
     return env
 
 
+def baseline_runs(commands):
+    """{command: the baseline run that covers it}. Gradle commands that differ only
+    in their --tests filters share one run with every filter (W2836 ran one baseline
+    per break batch, the same Gradle task each time)."""
+    groups = {}
+    for command in commands:
+        filters = TESTS_FILTER.findall(command) if GRADLE.search(command) else []
+        base = TESTS_FILTER.sub("", command) if filters else command
+        groups.setdefault(base, []).append((command, filters))
+    runs = {}
+    for base, members in groups.items():
+        unfiltered = any(not filters for _, filters in members)
+        joined = "".join(dict.fromkeys(f for _, filters in members for f in filters))
+        for command, _ in members:
+            runs[command] = base if unfiltered else base + joined
+    return runs
+
+
 def run(copy, command, log):
     """(the command as run, its output, the Gradle results or None)."""
     gradle = bool(GRADLE.search(command))
     if gradle:
         command += "" if "ksp.incremental" in command else " -Pksp.incremental=false"
         command += "" if "--console" in command else " --console=plain"
+        command += "" if "--init-script" in command else f" --init-script {shlex.quote(HEAP_INIT)}"
         for pattern in RESULT_GLOBS:
             for stale in glob.glob(os.path.join(copy, pattern), recursive=True):
                 os.remove(stale)
@@ -503,11 +529,11 @@ def main(argv):
     sync(root, copy)
     logs = os.path.join(copy, LOGS)
     os.makedirs(logs, exist_ok=True)
-    baseline = {}
-    for number, command in enumerate(dict.fromkeys(b["command"] for b in breaks)):
-        _, output, results = run(copy, command, os.path.join(logs, f"baseline-{number}.log"))
-        for test in (t for b in breaks if b["command"] == command for t in b["tests"]):
-            baseline[(command, test["key"])] = passed(test, output, results)
+    runs = baseline_runs(dict.fromkeys(b["command"] for b in breaks))
+    outputs = {}
+    for number, command in enumerate(dict.fromkeys(runs.values())):
+        outputs[command] = run(copy, command, os.path.join(logs, f"baseline-{number}.log"))[1:]
+    baseline = {(b["command"], t["key"]): passed(t, *outputs[runs[b["command"]]]) for b in breaks for t in b["tests"]}
     entries, unproven = [], 0
     for brk in breaks:
         try:

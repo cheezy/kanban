@@ -858,7 +858,9 @@ def before_android_review(root, data, tool_input):
     opening a board, and half of W2832's 26 round-1 findings were artboard mismatches."""
     files = changed_files(root)
     problems = []
-    problem = break_its_missing(root, files, tool_input)
+    # The break-its are owed before round 1 and before the task review, not before
+    # each later round: W2836 broke 93 tests again between its four rounds.
+    problem = None if reviewer_returned_since_claim(data) else break_its_missing(root, files, tool_input)
     if problem:
         problems.append(
             f"{problem}. Prove and key every test the branch adds or changes, including those the last "
@@ -1078,12 +1080,15 @@ def entry_hits(entry, rel, start, end, digest=None):
     """Whether the entry's "test" names a line of this test, or names this file with
     the "digest" of this test's own lines: an edit above a test moves its lines and
     leaves its proof standing, and a change to the test's own text asks for a new
-    one (W2834). A "[row]" suffix names a row of a parameterised test and counts for
-    its line (W2827)."""
+    one (W2834): an entry with a digest counts only by it, since its line may now be
+    another test's (W2836). A "[row]" suffix names a row of a parameterised test and
+    counts for its line (W2827)."""
     m = re.fullmatch(r"\s*(?:\./)?(.+?):(\d+)(?:\s*\[[^\]]*\])?\s*", str(entry.get("test") or ""))
     if not m or m.group(1) != rel:
         return False
-    return start <= int(m.group(2)) <= end or (digest is not None and entry.get("digest") == digest)
+    if digest is not None and entry.get("digest"):
+        return entry["digest"] == digest
+    return start <= int(m.group(2)) <= end
 
 
 def test_digest(lines, start, end):
@@ -1305,6 +1310,32 @@ def improvement_missing(root, data):
         "where one can catch it; correct or delete what misled you); load the changed skills again; and "
         f"commit the changes. Write what to do, not what happened: no log. {DOC} explains the gate."
     )
+
+
+def reviewer_returned_since_claim(data):
+    """True when a stride-android-reviewer dispatched after the last claim has returned."""
+    for path in session_transcripts(data):
+        claim = last_claim(path)
+        if claim is None:
+            continue
+        dispatched, returned = set(), set()
+        with open(path, "rb") as f:
+            for raw in f:
+                if ANDROID_REVIEWER.encode() not in raw and b"tool_result" not in raw:
+                    continue
+                entry = parse(raw) or {}
+                if (epoch(entry.get("timestamp")) or 0) < claim:
+                    continue
+                for item in (entry.get("message") or {}).get("content") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    if item.get("type") == "tool_result" and item.get("tool_use_id"):
+                        returned.add(item["tool_use_id"])
+                    elif dispatches({"type": "assistant", "message": {"content": [item]}}, ANDROID_REVIEWER) and item.get("id"):
+                        dispatched.add(item["id"])
+        if dispatched & returned:
+            return True
+    return False
 
 
 def claimed_here(data, identifier):

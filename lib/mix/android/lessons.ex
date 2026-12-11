@@ -56,6 +56,10 @@ defmodule Mix.Android.Lessons do
   # A file that draws: it declares or calls a composable.
   @composable ~r/@Composable/
 
+  # A generated text style changed in place: a size, weight, line height or
+  # letter spacing the board draws belongs in the generated styles.
+  @text_style_copy ~r/\b(?:MaterialTheme\.typography|StrideTextStyles)\.\w+\.copy\([^)]*\b(?:fontSize|fontWeight|letterSpacing|lineHeight)\s*=/
+
   # A branch (`if (…)`, `else`, a `when` arm) that picks a string resource by
   # name: the model, not the view, decides which sentence a state reads as.
   @sentence_choice ~r/(?:\bif\s*\(.*\)\s*|\belse\s+|->\s*)(?:(?:plural)?[sS]tringResource\(\s*)?R\.(?:string|plurals)\./
@@ -192,6 +196,15 @@ defmodule Mix.Android.Lessons do
 
   defp design_rules do
     [
+      rule(
+        "text-style-copy",
+        @text_style_copy,
+        [:ui, :design_system],
+        "Add the size, weight, line height or letter spacing the board draws to the generated " <>
+          "styles (AndroidRoles or StrideTextStyles), never as a `.copy(` of a style in a screen",
+        "stride-android-design, Before you write (W2833, W2836)",
+        in_files: @composable
+      ),
       rule(
         "hard-coded-colour",
         ~r/\bColor\(\s*(0x|\d|red\s*=)|\bColor\.(Red|Blue|Green|Black|White|Gray|LightGray|DarkGray|Yellow|Cyan|Magenta)\b|\bColor\.parseColor\(/,

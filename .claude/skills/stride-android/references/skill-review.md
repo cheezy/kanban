@@ -266,9 +266,10 @@ W2829 (the Sign in screen, AppAuth and the approval key), fixed in the task:
   showing nothing, and keeps one that follows a character it colours.
 - A suspend read goes into a `val` before `state.update { }`, whose lambda
   can run again.
-- A size the type scale lacks (the artboard's 36 px title) is drawn in the
-  nearest generated style, with a comment and a recorded departure; a line
-  height comes from a generated style too.
+- A size, weight, line height or letter spacing the type scale lacks (the
+  artboard's 36 px title, a 13.5 sp segment) is added to the generated styles
+  through `AndroidRoles` or `StrideTextStyles`, never drawn in the nearest
+  slot or with `.copy(` in a screen (W2836).
 - A card on `surfaceContainerLow` has the design's 1 dp `outlineVariant`
   border.
 - Every state of a new screen is shot in light and dark, at 100% and 200%, on

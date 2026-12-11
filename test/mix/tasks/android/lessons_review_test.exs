@@ -48,7 +48,13 @@ defmodule Mix.Tasks.Android.LessonsReviewTest do
     {"view-formatting", ~S|    val time = "%.1f".format(seconds)|},
     {"view-formatting", ~S|    val text = NumberFormat.getInstance().format(count)|},
     {"view-formatting", ~S|    val text = count.toString() + " s"|},
-    {"view-formatting", ~S|    val day = DateTimeFormatter.ofPattern("d MMM").format(date)|}
+    {"view-formatting", ~S|    val day = DateTimeFormatter.ofPattern("d MMM").format(date)|},
+    {"text-style-copy",
+     ~S|    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),|},
+    {"text-style-copy", ~S|    style = StrideTextStyles.segment.copy(fontSize = segmentSize),|},
+    {"text-style-copy",
+     ~S|    style = MaterialTheme.typography.bodySmall.copy(color = ink, lineHeight = 18.sp)|},
+    {"text-style-copy", ~S|    style = StrideTextStyles.label.copy(letterSpacing = 0.4.sp)|}
   ]
 
   for {{id, line}, index} <- Enum.with_index(@broken_in_view) do
@@ -67,7 +73,9 @@ defmodule Mix.Tasks.Android.LessonsReviewTest do
     ~S|    Modifier.testTag("hook-$index")|,
     ~S|    items(state.hooks, key = { "hook-${it.id}" }) { hook -> HookRow(hook) }|,
     ~S|    Text(state.elapsed)|,
-    ~S|    Text(stringResource(R.string.elapsed, state.seconds))|
+    ~S|    Text(stringResource(R.string.elapsed, state.seconds))|,
+    ~S|    style = MaterialTheme.typography.bodySmall.copy(color = ink)|,
+    ~S|    style = StrideTextStyles.label,|
   ]
 
   for {line, index} <- Enum.with_index(@kept_in_view) do
@@ -88,6 +96,12 @@ defmodule Mix.Tasks.Android.LessonsReviewTest do
       line = ~S|        enabled = enabled && !loading,|
       assert ids(@design, in_composable(line)) == []
       assert ids(@core, in_composable(~S|    val s = "${a}/${b}"|)) == []
+    end
+
+    test "text-style-copy holds the design system's composables too" do
+      line = ~S|    style = StrideTextStyles.segment.copy(fontSize = 13.5.sp),|
+      assert ids(@design, in_composable(line)) == ["text-style-copy"]
+      assert ids(@design, "internal object Styles {\n#{line}\n}\n") == []
     end
 
     test "a lesson-ok comment keeps the line" do

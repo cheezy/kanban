@@ -194,6 +194,39 @@ defmodule Kanban.AndroidBreakItTest do
   end
 
   # The emulator tests' XML carries only the trace: no type or message attribute.
+  @tag :tmp_dir
+  test "runs one baseline for Gradle commands that differ only in their --tests filters (W2836)",
+       ctx do
+    logging = String.replace(@gradlew, ~s(echo "$@" > args.txt), ~s(echo "$@" >> calls.txt))
+    put(ctx.repo, "mobile/android/gradlew", logging)
+
+    colour = fn id, new, filter ->
+      %{
+        id: id,
+        file: "mobile/android/app/src/main/kotlin/com/x/Foo.kt",
+        old: "\"red\"",
+        new: new,
+        command: "./gradlew :app:testDebugUnitTest --tests '#{filter}'",
+        tests: [@kotlin_key]
+      }
+    end
+
+    breaks = [
+      colour.("blue", "\"blue\"", "com.x.FooTest"),
+      colour.("green", "\"green\"", "com.x.FooTest.showsTheColour")
+    ]
+
+    {out, status} = run_breaks(ctx, %{breaks: breaks})
+
+    assert status == 0, out
+
+    assert [baseline, _blue, _green] =
+             ctx.copy |> read("mobile/android/calls.txt") |> String.split("\n", trim: true)
+
+    assert baseline =~ "--tests com.x.FooTest --tests com.x.FooTest.showsTheColour"
+    assert baseline =~ ~r{--init-script \S+/break_it_heap\.gradle}
+  end
+
   @emulator_gradlew ~S"""
   #!/bin/bash
   out=app/build/outputs/androidTest-results/connected/debug
