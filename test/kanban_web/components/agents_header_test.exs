@@ -16,8 +16,7 @@ defmodule KanbanWeb.AgentsHeaderTest do
         created_today: 0,
         claimed_today: 0,
         completed_today: 0,
-        approved_today: 0,
-        avg_cycle_minutes: 0.0
+        approved_today: 0
       },
       overrides
     )
@@ -38,8 +37,7 @@ defmodule KanbanWeb.AgentsHeaderTest do
       event_count_24h: event_count_24h,
       fleet_health: fleet_health,
       boards: Map.get(filters, :boards, []),
-      board_id: Map.get(filters, :board_id, nil),
-      time_range: Map.get(filters, :time_range, :all_time)
+      board_id: Map.get(filters, :board_id, nil)
     }
 
     rendered_to_string(~H"""
@@ -49,7 +47,6 @@ defmodule KanbanWeb.AgentsHeaderTest do
       event_count_24h={@event_count_24h}
       boards={@boards}
       board_id={@board_id}
-      time_range={@time_range}
     />
     """)
   end
@@ -72,17 +69,26 @@ defmodule KanbanWeb.AgentsHeaderTest do
   end
 
   describe "header/1 — scope filters (W1383)" do
-    test "renders the board and time-range filter form inside the header" do
+    test "renders the board filter form inside the header" do
       html = render(stats(), 0)
 
-      # The relocated filters live in the header now, preserving the form id and
+      # The board filter lives in the header, preserving the form id and
       # field-name contract AgentsLive.handle_event(\"filter_change\", ...) depends on.
       assert html =~ ~s(id="agents-filter-form")
       assert html =~ ~s(phx-change="filter_change")
       assert html =~ ~s(name="board_id")
-      assert html =~ ~s(name="time_range")
       assert html =~ "All boards"
-      assert html =~ "All time"
+    end
+
+    # W3180: the time-range menu left the page; the board selector stays.
+    test "AgentsHeader header renders no time-range select" do
+      html = render(stats(), 0)
+
+      assert html =~ ~s(id="agents-filter-board")
+      refute html =~ ~s(name="time_range")
+      refute html =~ "agents-filter-days"
+      refute html =~ "All time"
+      refute html =~ ~s(aria-label="Time range")
     end
 
     test "renders an option per board and marks the selected board" do
@@ -94,17 +100,10 @@ defmodule KanbanWeb.AgentsHeaderTest do
       assert html =~ ~r/<option value="2"[^>]*selected[^>]*>\s*Bravo/
     end
 
-    test "marks the selected time range" do
-      html = render(stats(), 0, fleet_health(), %{time_range: :last_7_days})
-
-      assert html =~ ~r/<option value="last_7_days"[^>]*selected[^>]*>/
-    end
-
-    test "the filter selects carry an accessible label" do
+    test "the board select carries an accessible label" do
       html = render(stats(), 0)
 
       assert html =~ ~s(aria-label="Board")
-      assert html =~ ~s(aria-label="Time range")
     end
   end
 
@@ -131,7 +130,7 @@ defmodule KanbanWeb.AgentsHeaderTest do
   end
 
   describe "header/1 — KV stat cards" do
-    test "renders the five KV cards in the configured order" do
+    test "renders the four KV cards in the configured order" do
       html =
         render(
           stats(%{created_today: 8, claimed_today: 3, completed_today: 5, approved_today: 2}),
@@ -142,19 +141,56 @@ defmodule KanbanWeb.AgentsHeaderTest do
       assert html =~ ~s(data-agents-header-kv="claimed-today")
       assert html =~ ~s(data-agents-header-kv="completed-today")
       assert html =~ ~s(data-agents-header-kv="approved-today")
-      assert html =~ ~s(data-agents-header-kv="cycle-time")
 
       # Order matters — created is leftmost, immediately before claimed.
       created_pos = :binary.match(html, "created-today") |> elem(0)
       claimed_pos = :binary.match(html, "claimed-today") |> elem(0)
       completed_pos = :binary.match(html, "completed-today") |> elem(0)
       approved_pos = :binary.match(html, "approved-today") |> elem(0)
-      cycle_pos = :binary.match(html, "cycle-time") |> elem(0)
 
       assert created_pos < claimed_pos
       assert claimed_pos < completed_pos
       assert completed_pos < approved_pos
-      assert approved_pos < cycle_pos
+    end
+
+    # W3180: cycle time moved off /agents (it is on /metrics).
+    test "AgentsHeader header renders no cycle-time card" do
+      html = render(stats(%{completed_today: 3}), 0)
+
+      refute html =~ ~s(data-agents-header-kv="cycle-time")
+      refute html =~ "Cycle time"
+    end
+
+    test "AgentsHeader header renders the agent counts and today's four tiles" do
+      html =
+        render(
+          stats(%{created_today: 8, claimed_today: 3, completed_today: 5, approved_today: 2}),
+          0,
+          fleet_health(%{working: 4, waiting: 1, stuck: 1, idle: 6})
+        )
+
+      for {marker, value} <- [
+            {"created-today", "8"},
+            {"claimed-today", "3"},
+            {"completed-today", "5"},
+            {"approved-today", "2"}
+          ] do
+        assert kv_value(html, marker) == value
+      end
+
+      for status <- ~w(working waiting stuck idle) do
+        assert html =~ ~s(data-agents-fleet-health-stat="#{status}")
+      end
+
+      assert length(Regex.scan(~r/data-agents-header-kv="/, html)) == 4
+    end
+
+    test "AgentsHeader header renders zero tiles for a board with no activity today" do
+      html = render(stats(), 0)
+
+      for marker <- ~w(created-today claimed-today completed-today approved-today) do
+        assert kv_value(html, marker) == "0"
+      end
     end
 
     test "renders the stat values inside the value <dd> cells" do
@@ -165,10 +201,10 @@ defmodule KanbanWeb.AgentsHeaderTest do
       assert html =~ ~r{<dd[^>]*>\s*1\s*</dd>}
     end
 
-    test "renders the stat values at 24px to match the Delivery-trends values" do
+    test "renders the stat values at 24px" do
       html = render(stats(%{claimed_today: 7}), 0)
 
-      # The kv value <dd> uses the 24px size (matching trend_stat/1).
+      # The kv value <dd> uses the 24px size.
       assert html =~ ~r{<dd[^>]*font-size: 24px[^>]*>\s*7\s*</dd>}
       # The h1 and fleet-health values are untouched (still 18px).
       assert html =~ "font-size: 18px"
@@ -195,35 +231,8 @@ defmodule KanbanWeb.AgentsHeaderTest do
       assert html =~ "Claimed today"
       assert html =~ "Completed today"
       assert html =~ "Approved today"
-      assert html =~ "Cycle time · today"
       assert html =~ "text-transform: uppercase"
       assert html =~ "letter-spacing: 0.08em"
-    end
-  end
-
-  describe "header/1 — cycle-time formatting" do
-    test "renders an em-dash when avg_cycle_minutes is nil" do
-      html = render(stats(%{avg_cycle_minutes: nil}), 0)
-
-      assert html =~ ~r/<dd[^>]*>\s*—\s*<\/dd>/u
-    end
-
-    test "renders an em-dash when avg_cycle_minutes is zero" do
-      html = render(stats(%{avg_cycle_minutes: 0}), 0)
-
-      assert html =~ ~r/<dd[^>]*>\s*—\s*<\/dd>/u
-    end
-
-    test "renders minutes only for sub-hour durations" do
-      html = render(stats(%{avg_cycle_minutes: 42.0}), 0)
-
-      assert html =~ "42m"
-    end
-
-    test "renders hours and minutes for durations of 60+ minutes" do
-      html = render(stats(%{avg_cycle_minutes: 95.0}), 0)
-
-      assert html =~ "1h 35m"
     end
   end
 
@@ -275,41 +284,14 @@ defmodule KanbanWeb.AgentsHeaderTest do
     end
   end
 
-  describe "pm_trends/1 — localised bar dates" do
-    defp render_trends(series) do
-      assigns = %{
-        throughput_and_success: %{
-          completed_today: 0,
-          completed_7d: 0,
-          completed_30d: 0,
-          completed_prev_today: 0,
-          completed_prev_7d: 0,
-          completed_prev_30d: 0,
-          success_rate: nil
-        },
-        throughput_trends: %{series: series, avg_cycle_minutes: nil}
-      }
+  # The value <dd> of one header KV card, trimmed.
+  defp kv_value(html, marker) do
+    [_, value] =
+      Regex.run(
+        ~r/data-agents-header-kv="#{marker}".*?<dd[^>]*>\s*([^<]*?)\s*<\/dd>/s,
+        html
+      )
 
-      rendered_to_string(~H"""
-      <AgentsHeader.pm_trends
-        throughput_and_success={@throughput_and_success}
-        throughput_trends={@throughput_trends}
-      />
-      """)
-    end
-
-    test "titles each bar with the localised weekday date, unshifted, and labels the day number" do
-      KanbanWeb.LocalTime.put_timezone("Pacific/Kiritimati")
-      series = [%{date: ~D[2026-11-10], count: 3}]
-
-      en = render_trends(series)
-      assert en =~ ~s(title="Tue, Nov 10: 3 completed")
-      assert en =~ ~s(data-agents-pm-trends-bar="2026-11-10")
-      assert en =~ ~r/>\s*10\s*<\/span>/
-
-      de = Gettext.with_locale(KanbanWeb.Gettext, "de", fn -> render_trends(series) end)
-      assert de =~ "Di., 10. Nov."
-      refute de =~ "Tue, Nov 10"
-    end
+    value
   end
 end

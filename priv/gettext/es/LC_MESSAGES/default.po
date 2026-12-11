@@ -2587,7 +2587,6 @@ msgstr "Tiempo que las tareas esperan revisión después del completado"
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #: lib/kanban_web/live/metrics_live/helpers.ex
 #, elixir-autogen, elixir-format
@@ -4829,13 +4828,11 @@ msgid "Yes"
 msgstr "Sí"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "%{h}h %{m}m"
 msgstr "%{h}h %{m}m"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "%{m}m"
 msgstr "%{m}m"
@@ -6845,41 +6842,10 @@ msgstr "Atascado"
 msgid "Waiting"
 msgstr "Esperando"
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Delivery trends"
-msgstr "Tendencias de entrega"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Completed · 7d"
-msgstr "Completadas · 7 d"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Completed · 30d"
-msgstr "Completadas · 30 d"
-
 #: lib/kanban_web/components/agent_detail_panel.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Success rate"
 msgstr "Tasa de éxito"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "No completed tasks in this window yet."
-msgstr "Aún no hay tareas completadas en este período."
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "%{pct}%"
-msgstr "%{pct} %"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "%{date}: %{count} completed"
-msgstr "%{date}: %{count} completadas"
 
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
@@ -6913,11 +6879,6 @@ msgstr "Actividad reciente"
 msgid "None"
 msgstr "Ninguno"
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "vs the prior period"
-msgstr "frente al período anterior"
-
 #: lib/kanban_web/components/agent_activity_feed.ex
 #, elixir-autogen, elixir-format
 msgid "Yesterday"
@@ -6932,11 +6893,6 @@ msgstr "Completados diarios de los últimos %{days} días"
 #, elixir-autogen, elixir-format
 msgid "No activity yet."
 msgstr "Sin actividad todavía."
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Cycle time · today"
-msgstr "Tiempo de ciclo · hoy"
 
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/metrics_live/workspace.ex
@@ -6984,7 +6940,6 @@ msgstr "Últimos %{count} días"
 msgid "No completions in the last %{count} days."
 msgstr "Sin finalizaciones en los últimos %{count} días."
 
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/metrics_live/workspace.ex
 #, elixir-autogen, elixir-format
 msgid "Time range"
@@ -7486,26 +7441,10 @@ msgstr "Esta tarea cambió archivos, pero no llegó ningún diff: la subida se p
 msgid "This task is no longer available for review."
 msgstr "Esta tarea ya no está disponible para revisión."
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "All time"
-msgstr "Todo el tiempo"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Last 30 days"
-msgstr "Últimos 30 días"
-
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Last 7 days"
 msgstr "Últimos 7 días"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Last 90 days"
-msgstr "Últimos 90 días"
 
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format

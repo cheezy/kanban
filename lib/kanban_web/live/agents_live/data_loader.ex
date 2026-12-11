@@ -5,12 +5,12 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   Fetches the board-scoped task sets and the delivery rollup through
   `Kanban.Agents` / `Kanban.Targets.DeliveryRollup` (no Ecto in the LiveView),
-  derives every task-dependent assign (roster, events, header stats, throughput
-  cards, drill-down, reassignable goal ids) and merges them onto the socket. The
-  zero-DB placeholder used on the disconnected mount runs the same derivation on
-  empty inputs, so both paths emit an identical set of assign keys. Moved
-  unchanged, including the narrow DB-error rescue that keeps last-good data
-  (D125) and the single-fetch wider-window reasoning (W1734).
+  derives every task-dependent assign (roster, events, header stats, fleet
+  health, drill-down, reassignable goal ids) and merges them onto the socket.
+  The zero-DB placeholder used on the disconnected mount runs the same
+  derivation on empty inputs, so both paths emit an identical set of assign
+  keys. Keeps the narrow DB-error rescue that keeps last-good data (D125) and
+  the single task fetch per load (W1734).
 
   The LiveView keeps the mount/event/info callbacks that call into this module,
   and passes `load_agents_data/1` to `KanbanWeb.AgentsLive.Interventions` as
@@ -35,10 +35,6 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
   @recent_activity_limit 200
   @event_window_hours 24
-  # Fixed trailing window (days) for the selector-independent throughput cards.
-  # Must cover the widest card comparison: prev_30d counts the trailing 60 days
-  # (2 x 30), so the window has to be at least 60.
-  @throughput_window_days 60
 
   # Zero-DB stand-in for the heavy load path, used on the disconnected mount so
   # the static first render is instant. Runs the same derivation helpers as the
@@ -47,7 +43,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, {[], [], []}, empty_delivery_rollup(), no_dependencies())
+    assign_agents_data(socket, {[], []}, empty_delivery_rollup(), no_dependencies())
   end
 
   # The dependency assigns with :target_dependencies off: the placeholder uses
@@ -80,7 +76,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     scope = socket.assigns.current_scope
 
     try do
-      {tasks, throughput_tasks, claims} = fetch_task_sets(socket, scope)
+      {tasks, claims} = fetch_task_sets(socket, scope)
       # Build the delivery rollup once (board-scoped, no LiveView Ecto) and reuse
       # it for the delivery-health band, the at-risk explainer, and the roster's
       # target annotation + risk-first ordering (W1589).
@@ -88,7 +84,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
       socket
       |> assign_agents_data(
-        {tasks, throughput_tasks, claims},
+        {tasks, claims},
         delivery_rollup,
         dependency_assigns(scope, delivery_rollup)
       )
@@ -121,15 +117,15 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # of assign keys.
   defp assign_agents_data(
          socket,
-         {tasks, throughput_tasks, claims},
+         {tasks, claims},
          delivery_rollup,
          dependencies
        ) do
     timezone = socket.assigns.timezone
-    # The roster and the drill-down read the selector-window tasks plus every
-    # live claim (W3170), so an agent working a task last updated before the
-    # selected range still shows as working. Events, header stats and trends
-    # stay on the selector window.
+    # The roster and the drill-down read the fetched tasks plus every live
+    # claim (W3170), so an agent working a task outside the fetched set (past
+    # the max_tasks cap) still shows as working. Events and header stats stay
+    # on the fetched tasks.
     roster_tasks = Agents.merge_current_claims(tasks, claims)
     # Only the agents the page shows: subagents are rolled up under their
     # parent (W3171) and dormant agents left out before the fleet health and
@@ -140,8 +136,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     events = Agents.recent_activity_from(tasks, @recent_activity_limit)
 
-    metrics =
-      metric_assigns(tasks, throughput_tasks, agents, timezone, socket.assigns.time_range)
+    metrics = metric_assigns(tasks, agents, timezone)
 
     assigns =
       socket
@@ -153,49 +148,20 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     assign(socket, assigns)
   end
 
-  # The two board-scoped task sets every derivation shares: the selector-filtered
-  # set that drives the roster, events, and header stats, and a fixed
-  # @throughput_window_days set that feeds the selector-independent throughput
-  # cards (so a "30D" card always means 30 trailing days regardless of the
-  # selector). W1242 already fetched each set ONCE per render; W1734 fetches the
-  # two sets from a SINGLE query: since both windows share the same updated_at
-  # ordering and row cap and the narrower window is the recent sub-range of the
-  # wider, one fetch over the WIDER window plus an in-memory boundary filter for
-  # the narrower yields exactly what two separate fetches did (the max_tasks cap
-  # test in agents_test.exs pins the cap-boundary reasoning). This halves the
-  # query volume on the hottest path — every load and every 250ms-debounced agent
-  # event — on top of the W1733 projection. The boundary math lives in
-  # Kanban.Agents (within_time_range/within_fixed_window) so the memory-side and
-  # query-side filters can never drift. The third set is the live claims
-  # (W3170), read once with no time window and no window cap, so a claim on an
-  # old task still reaches the roster.
+  # The two board-scoped reads every derivation shares, one query each (W1734):
+  # the tasks, fetched unbounded in time and capped at max_tasks by
+  # Agents.fetch_tasks/1, which drive the roster, events and header stats; and
+  # the live claims (W3170), read with no time window and their own cap, so a
+  # claim on an old task still reaches the roster. Only the board id reaches the fetch,
+  # scoped through the current scope.
   defp fetch_task_sets(socket, scope) do
-    timezone = socket.assigns.timezone
-    time_range = socket.assigns.time_range
+    board_id = socket.assigns.board_id
 
-    base_opts = [scope: scope, board_id: socket.assigns.board_id, timezone: timezone]
-    fetched = base_opts |> wider_window_opts(time_range) |> Agents.fetch_tasks()
+    tasks = Agents.fetch_tasks(scope: scope, board_id: board_id)
 
-    tasks = Agents.within_time_range(fetched, time_range, timezone)
-    throughput_tasks = Agents.within_fixed_window(fetched, @throughput_window_days, timezone)
-    claims = Agents.fetch_current_claims(scope: scope, board_id: socket.assigns.board_id)
+    claims = Agents.fetch_current_claims(scope: scope, board_id: board_id)
 
-    {tasks, throughput_tasks, claims}
-  end
-
-  # Fetch opts for the WIDER of the selector window and the fixed throughput
-  # window. When the selector is unbounded (:all_time) or reaches at least as far
-  # back as the throughput window, the selector window is wider — fetch it;
-  # otherwise the @throughput_window_days window is wider, so fetch that. Either
-  # way the narrower set is derived from the result in memory.
-  defp wider_window_opts(base_opts, time_range) do
-    selector_days = Agents.time_range_days_back(time_range)
-
-    if is_nil(selector_days) or selector_days >= @throughput_window_days do
-      Keyword.put(base_opts, :time_range, time_range)
-    else
-      Keyword.put(base_opts, :window_days, @throughput_window_days)
-    end
+    {tasks, claims}
   end
 
   # The roster, event, and drill-down assigns derived from the shared task fetch.
@@ -225,20 +191,12 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # The fleet-level aggregate rollups, derived from the single shared task fetch
   # (and the roster built from it), grouped so load_agents_data/1 stays under the
   # complexity budget.
-  # `throughput_tasks` is the fixed-window, selector-independent set; the
-  # throughput/success cards derive from it so a "30D" card always means 30 days.
-  # Everything else (today header stats, trends-chart span) stays on the
-  # selector-scoped `tasks`. `success_rate` rides the throughput block, so it is
-  # now the fixed-window rate too — intentionally consistent with the cards.
-  defp metric_assigns(tasks, throughput_tasks, agents, timezone, time_range) do
+  defp metric_assigns(tasks, agents, timezone) do
     %{
       stats: Agents.header_stats_from(tasks, timezone),
       # Its :working is Agents.working_count_from/1 over the selected boards'
       # displayed roster: the same count the app's surfaces use (W3172).
-      fleet_health: Agents.fleet_health_from(agents),
-      throughput_and_success: Agents.throughput_and_success_from(throughput_tasks, timezone),
-      throughput_trends:
-        Agents.throughput_trends_from(tasks, trend_days_for(time_range), timezone)
+      fleet_health: Agents.fleet_health_from(agents)
     }
   end
 
@@ -258,16 +216,6 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     |> Map.get({agent.name, agent.owner_key}, [])
     |> Enum.any?(&(&1.status == :at_risk))
   end
-
-  # Map the selected window to the throughput-trends day span so the chart's
-  # width tracks the days selector instead of a fixed window (which would leave
-  # empty tail buckets for windows narrower than the default). :all_time keeps
-  # the historic default span.
-  defp trend_days_for(:today), do: 1
-  defp trend_days_for(:last_7_days), do: 7
-  defp trend_days_for(:last_30_days), do: 30
-  defp trend_days_for(:last_90_days), do: 90
-  defp trend_days_for(_all_time), do: Agents.default_trend_days()
 
   # The drill-down for the selected agent, or nil when no agent is selected.
   # Reads from the shared task list already fetched in load_agents_data/1 (no

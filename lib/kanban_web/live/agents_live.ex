@@ -114,7 +114,6 @@ defmodule KanbanWeb.AgentsLive do
       apps_view: nil,
       connected_count: connected_count(socket),
       board_id: nil,
-      time_range: :all_time,
       reassign: nil,
       reprioritize: nil,
       undo: nil,
@@ -140,7 +139,6 @@ defmodule KanbanWeb.AgentsLive do
     {:noreply,
      socket
      |> assign(:board_id, Filters.parse_board_id(params["board_id"]))
-     |> assign(:time_range, Filters.parse_time_range(params["time_range"]))
      |> DataLoader.load_agents_data()}
   end
 
@@ -259,7 +257,6 @@ defmodule KanbanWeb.AgentsLive do
           event_count_24h={@event_count_24h}
           boards={@boards}
           board_id={@board_id}
-          time_range={@time_range}
         />
 
         <div data-agents-delivery-tier>
@@ -277,11 +274,6 @@ defmodule KanbanWeb.AgentsLive do
 
         <div data-agents-second-tier class="flex-1 min-h-0 flex flex-col">
           <LiveIndicator.live_indicator connected_count={@connected_count} />
-
-          <AgentsHeader.pm_trends
-            throughput_and_success={@throughput_and_success}
-            throughput_trends={@throughput_trends}
-          />
 
           <div data-agents-panes class="flex-1 min-h-0 flex flex-col md:flex-row">
             <Roster.roster

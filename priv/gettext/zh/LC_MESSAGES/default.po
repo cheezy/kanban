@@ -2585,7 +2585,6 @@ msgstr "任务完成后等待人工审查的时间"
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/agent_roster_card.ex
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/metrics_live/components/filters.ex
 #: lib/kanban_web/live/metrics_live/helpers.ex
 #, elixir-autogen, elixir-format
@@ -4821,13 +4820,11 @@ msgid "Yes"
 msgstr "是"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "%{h}h %{m}m"
 msgstr "%{h}小时 %{m}分"
 
 #: lib/kanban_web/components/agent_activity_feed.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "%{m}m"
 msgstr "%{m}分"
@@ -6798,41 +6795,10 @@ msgstr "卡住"
 msgid "Waiting"
 msgstr "等待中"
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Delivery trends"
-msgstr "交付趋势"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Completed · 7d"
-msgstr "已完成 · 7天"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Completed · 30d"
-msgstr "已完成 · 30天"
-
 #: lib/kanban_web/components/agent_detail_panel.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Success rate"
 msgstr "成功率"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "No completed tasks in this window yet."
-msgstr "此时间段内还没有已完成的任务。"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "%{pct}%"
-msgstr "%{pct}%"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "%{date}: %{count} completed"
-msgstr "%{date}：完成 %{count} 个"
 
 #: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
@@ -6866,11 +6832,6 @@ msgstr "最近活动"
 msgid "None"
 msgstr "无"
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "vs the prior period"
-msgstr "与上一周期相比"
-
 #: lib/kanban_web/components/agent_activity_feed.ex
 #, elixir-autogen, elixir-format
 msgid "Yesterday"
@@ -6885,11 +6846,6 @@ msgstr "过去 %{days} 天的每日完成数"
 #, elixir-autogen, elixir-format
 msgid "No activity yet."
 msgstr "暂无活动。"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Cycle time · today"
-msgstr "周期时间 · 今天"
 
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/metrics_live/workspace.ex
@@ -6937,7 +6893,6 @@ msgstr "最近 %{count} 天"
 msgid "No completions in the last %{count} days."
 msgstr "最近 %{count} 天没有完成项。"
 
-#: lib/kanban_web/components/agents_header.ex
 #: lib/kanban_web/live/metrics_live/workspace.ex
 #, elixir-autogen, elixir-format
 msgid "Time range"
@@ -7432,26 +7387,10 @@ msgstr "此任务更改了文件，但没有收到差异——上传在传输过
 msgid "This task is no longer available for review."
 msgstr "此任务不再可供审查。"
 
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "All time"
-msgstr "所有时间"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Last 30 days"
-msgstr "最近30天"
-
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
-#: lib/kanban_web/components/agents_header.ex
 #, elixir-autogen, elixir-format
 msgid "Last 7 days"
 msgstr "最近7天"
-
-#: lib/kanban_web/components/agents_header.ex
-#, elixir-autogen, elixir-format
-msgid "Last 90 days"
-msgstr "最近90天"
 
 #: lib/kanban_web/live/board_live/show.html.heex
 #, elixir-autogen, elixir-format

@@ -22,8 +22,8 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
       controls hit the 44px touch target below 768px (W1387).
     * `[data-review-stats-strip]` — review stats strip drops its right-column
       divider in the 2-up mobile layout (W1395).
-    * `.agents-header-band` / `.agents-trends-band` / `.agents-health-band` /
-      `.agents-risk-band` / `.agents-trends-series` — the /agents header chrome
+    * `.agents-header-band` / `.agents-health-band` / `.agents-risk-band` —
+      the /agents header chrome
       compresses on short viewports so the pinned two-pane layout stays usable
       (W1716). These are height-tier primitives, not width ones.
 
@@ -51,10 +51,8 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
     "[data-settings-panel]",
     "[data-review-stats-strip]",
     ".agents-header-band",
-    ".agents-trends-band",
     ".agents-health-band",
-    ".agents-risk-band",
-    ".agents-trends-series"
+    ".agents-risk-band"
   ]
 
   test "every documented responsive primitive is still present in app.css" do

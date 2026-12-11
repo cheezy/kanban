@@ -5,11 +5,9 @@ defmodule Kanban.Agents.Queries do
 
   This module owns the three board-scoped, goal-excluded projected reads —
   `fetch_tasks/1` (the shared roster/events/header set),
-  `fetch_current_claims/1` (the tasks agents hold now, independent of any
-  time window) and `fetch_target_bridged_tasks/1` (the delivery-rollup bridge
-  set) — along with
-  the window/cap/board query helpers and the in-memory window twins the Agents
-  LiveView uses to derive subsets from a single wider fetch (W1734).
+  `fetch_current_claims/1` (the tasks agents hold now, independent of the
+  row cap) and `fetch_target_bridged_tasks/1` (the delivery-rollup bridge
+  set) — along with the cap and board query helpers.
 
   `Kanban.Agents` re-exports these via thin delegates, so callers keep using the
   `Kanban.Agents` public API unchanged. Both fetches return lightweight projected
@@ -24,12 +22,10 @@ defmodule Kanban.Agents.Queries do
   alias Kanban.Queries.BoardScope
   alias Kanban.Repo
   alias Kanban.Tasks.Task
-  alias Kanban.Timezone
 
-  # Hard ceiling on the roster/events/header task fetch. Even the `:all_time`
-  # window (a no-op time filter) is bounded to this many most-recently-updated
-  # rows so the /agents load can never issue an unbounded full-history
-  # `Repo.all` (the D122 statement-timeout failure mode, which D122 fixed only
+  # Hard ceiling on the roster/events/header task fetch. The fetch has no time
+  # filter, so it is bounded to this many most-recently-updated rows so the
+  # /agents load can never issue an unbounded full-history `Repo.all` (the D122 statement-timeout failure mode, which D122 fixed only
   # for the DeliveryRollup path — not this roster fetch). 5000 is generous
   # enough that no realistic single-workspace live/today aggregate is truncated
   # (the roster's dormant-agent tail is already collapsed into a separate
@@ -37,11 +33,6 @@ defmodule Kanban.Agents.Queries do
   # statement timeout. Overridable via the `:max_tasks` opt (used by tests to
   # exercise the cap without seeding thousands of rows).
   @default_task_cap 5000
-
-  # Trailing-window lengths (days back from "today", inclusive) for the optional
-  # time-range filter. Mirrors `Kanban.Metrics`' board time-range options so the
-  # /agents days selector and the metrics board share the same window semantics.
-  @time_range_days %{today: 0, last_7_days: 6, last_30_days: 29, last_90_days: 89}
 
   @doc false
   # Exposed (not part of the documented API) so the derivation sibling modules
@@ -65,19 +56,13 @@ defmodule Kanban.Agents.Queries do
   #   * `:scope`      - `Kanban.Accounts.Scope` for board-membership scoping (as before)
   #   * `:board_id`   - integer board id to restrict the fetch to one board, or
   #                     `nil` (default) for every board the scope allows
-  #   * `:time_range` - one of `:today`, `:last_7_days`, `:last_30_days`,
-  #                     `:last_90_days`, `:all_time`/`nil` (default) for no window
-  #   * `:window_days` - a fixed trailing window in days that takes precedence over
-  #                     `:time_range`; for callers (e.g. the Agents throughput
-  #                     cards) that need a board-scoped set independent of the page
-  #                     time-range selector. Still bounded, so it never reintroduces
-  #                     an unbounded per-render fetch.
-  #   * `:timezone`   - IANA zone used to anchor the time window (default "Etc/UTC")
+  #   * `:max_tasks`  - the row cap (default 5000; tests lower it)
+  # There is no time window: the set is the most recently updated rows up to
+  # the cap (W3180 removed the /agents time-range menu and its options).
   def fetch_tasks(opts) do
     opts
     |> scoped_task_query()
     |> filter_by_board(Keyword.get(opts, :board_id))
-    |> apply_window(opts)
     |> apply_cap(opts)
     |> select_projection()
     |> Repo.all()
@@ -93,9 +78,9 @@ defmodule Kanban.Agents.Queries do
   @doc false
   # The tasks an agent holds right now: unarchived, non-goal tasks in a Doing
   # or Review column with a non-nil `claimed_by_agent`, in the same projected
-  # shape as `fetch_tasks/1`. It applies NO time window and does not share the
-  # window cap, so an agent working a task last updated before the page's
-  # time range still shows as working (W3170). Scoped like `fetch_tasks/1`
+  # shape as `fetch_tasks/1`. It does not share the row cap of `fetch_tasks/1`,
+  # so an agent working a task last updated before the capped set's oldest row
+  # still shows as working (W3170). Scoped like `fetch_tasks/1`
   # (`:scope` through `BoardScope`, optional `:board_id`), in ONE query.
   def fetch_current_claims(opts) do
     opts
@@ -274,9 +259,7 @@ defmodule Kanban.Agents.Queries do
 
   # Bound the fetch to at most `:max_tasks` (default `@default_task_cap`) rows,
   # ordered by `updated_at` descending so the most-recent activity is always
-  # retained. This applies on EVERY path — including the `:all_time`/`nil`
-  # window that is otherwise a no-op — so the roster fetch can never scan the
-  # entire board history. Ordering by `updated_at` keeps the cap
+  # retained, so the roster fetch can never scan the entire board history. Ordering by `updated_at` keeps the cap
   # activity-relevant (dropping only the oldest dormant tail) and is served by
   # the `tasks(updated_at)` index. Consumers (`Roster`, `Events`, `Metrics`)
   # re-sort in Elixir, so the DB ordering does not constrain their output shape.
@@ -287,83 +270,4 @@ defmodule Kanban.Agents.Queries do
     |> order_by([t], desc: t.updated_at)
     |> limit(^cap)
   end
-
-  # Apply the trailing-window filter. A fixed `:window_days` takes precedence over
-  # the page `:time_range` selector so selector-independent callers (the Agents
-  # throughput cards) get a stable, bounded window; absent it, fall back to the
-  # selector-driven `:time_range` filter.
-  defp apply_window(query, opts) do
-    timezone = Keyword.get(opts, :timezone, "Etc/UTC")
-
-    case Keyword.get(opts, :window_days) do
-      days when is_integer(days) and days >= 0 ->
-        filter_by_fixed_window(query, days, timezone)
-
-      _ ->
-        filter_by_time_range(query, Keyword.get(opts, :time_range), timezone)
-    end
-  end
-
-  # Bound the fetch to tasks last touched within the trailing window. `updated_at`
-  # is the activity proxy (claim/complete/review all bump it); `:all_time`/`nil`
-  # is a true no-op that preserves the historic unbounded behavior.
-  defp filter_by_time_range(query, range, _timezone) when range in [nil, :all_time], do: query
-
-  defp filter_by_time_range(query, range, timezone) do
-    days_back = Map.get(@time_range_days, range, 29)
-    where(query, [t], t.updated_at >= ^window_start_naive(days_back, timezone))
-  end
-
-  # A fixed `days_back`-day trailing window, anchored to the local day the same way
-  # as the `:time_range` filter, so the two paths share identical boundary math.
-  defp filter_by_fixed_window(query, days_back, timezone) do
-    where(query, [t], t.updated_at >= ^window_start_naive(days_back, timezone))
-  end
-
-  @doc false
-  # The local-day start of a `days_back`-day trailing window as a `NaiveDateTime`,
-  # to compare against the naive `updated_at` column. Public (@doc false) so the
-  # in-memory window filters below and the LiveView derive their boundary from the
-  # SAME computation the query path uses — the two can never drift (W1734).
-  def window_start_naive(days_back, timezone) do
-    timezone
-    |> Timezone.local_today()
-    |> Date.add(-days_back)
-    |> Timezone.start_of_local_day(timezone)
-    |> DateTime.to_naive()
-  end
-
-  @doc false
-  # The trailing-window length (days back from local "today") for a selector time
-  # range, or nil for the unbounded `:all_time`/`nil` selector. Lets a caller
-  # compare the selector window against a fixed window to pick the wider one
-  # before fetching (W1734).
-  def time_range_days_back(range) when range in [nil, :all_time], do: nil
-  def time_range_days_back(range), do: Map.get(@time_range_days, range, 29)
-
-  @doc false
-  # In-memory twin of the query-side `filter_by_fixed_window`: keeps the tasks
-  # whose `updated_at` falls within the trailing `days_back`-day window, using the
-  # exact same local-day boundary. Used to derive the fixed-window (throughput)
-  # subset from a wider single fetch (W1734).
-  def within_fixed_window(tasks, days_back, timezone) do
-    boundary = window_start_naive(days_back, timezone)
-    Enum.filter(tasks, &updated_on_or_after?(&1, boundary))
-  end
-
-  @doc false
-  # In-memory twin of the query-side `filter_by_time_range`: keeps the tasks
-  # within the selector window; `:all_time`/`nil` is a no-op (keeps everything),
-  # matching the query path. Used to derive the selector subset from a wider
-  # single fetch (W1734).
-  def within_time_range(tasks, range, _timezone) when range in [nil, :all_time], do: tasks
-
-  def within_time_range(tasks, range, timezone) do
-    within_fixed_window(tasks, Map.get(@time_range_days, range, 29), timezone)
-  end
-
-  defp updated_on_or_after?(%{updated_at: %NaiveDateTime{} = at}, boundary),
-    do: NaiveDateTime.compare(at, boundary) != :lt
-
-  defp updated_on_or_after?(_, _), do: false
 end

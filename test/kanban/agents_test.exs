@@ -12,6 +12,7 @@ defmodule Kanban.AgentsTest do
   alias Kanban.Agents
   alias Kanban.Agents.Agent
   alias Kanban.Agents.Event
+  alias Kanban.Agents.Metrics
   alias Kanban.Tasks
 
   setup do
@@ -21,12 +22,12 @@ defmodule Kanban.AgentsTest do
     %{user: user, board: board, column: column}
   end
 
-  describe "fetch_tasks/1 board and time-range filtering" do
+  describe "fetch_tasks/1 board filtering and cap" do
     setup %{user: user} do
       %{scope: Scope.for_user(user)}
     end
 
-    test "without board_id or time_range returns the scope-only set (back-compat)",
+    test "without board_id returns the scope-only set",
          %{column: column, scope: scope} do
       task_fixture(column)
       assert length(Agents.fetch_tasks(scope: scope)) == 1
@@ -58,63 +59,21 @@ defmodule Kanban.AgentsTest do
       assert Agents.fetch_tasks(scope: scope, board_id: foreign_board.id) == []
     end
 
-    test "time_range :today keeps today's task and drops an earlier one",
+    test "applies no time window (all rows under the cap)",
          %{column: column, scope: scope} do
-      today_task = task_fixture(column)
-      earlier = task_fixture(column)
-      backdate_updated_at(earlier, ~N[2020-01-01 00:00:00])
-
-      ids = scope |> then(&Agents.fetch_tasks(scope: &1, time_range: :today)) |> Enum.map(& &1.id)
-      assert today_task.id in ids
-      refute earlier.id in ids
-    end
-
-    test "board_id and time_range compose to in-board, in-window tasks only", %{
-      user: user,
-      board: board,
-      column: column,
-      scope: scope
-    } do
-      out_of_board = user |> board_fixture() |> column_fixture()
-      kept = task_fixture(column)
-      in_board_old = task_fixture(column)
-      backdate_updated_at(in_board_old, ~N[2020-01-01 00:00:00])
-      _out_of_board_recent = task_fixture(out_of_board)
-
-      result = Agents.fetch_tasks(scope: scope, board_id: board.id, time_range: :last_7_days)
-      assert Enum.map(result, & &1.id) == [kept.id]
-    end
-
-    test "time_range excludes tasks updated before the window", %{column: column, scope: scope} do
-      recent = task_fixture(column)
-      old = task_fixture(column)
-      backdate_updated_at(old, ~N[2020-01-01 00:00:00])
-
-      ids =
-        scope
-        |> then(&Agents.fetch_tasks(scope: &1, time_range: :last_7_days))
-        |> Enum.map(& &1.id)
-
-      assert recent.id in ids
-      refute old.id in ids
-    end
-
-    test "all_time and nil time_range apply no time window (all rows under the cap)",
-         %{column: column, scope: scope} do
-      # :all_time/nil no longer filter by time — but the fetch is still bounded
-      # by the row cap (see the cap tests below). With one row, well under the
-      # cap, both return it regardless of how old it is.
+      # There is no time filter (W3180 removed the /agents time-range menu) —
+      # but the fetch is still bounded by the row cap (see the cap tests
+      # below). With one row, well under the cap, it returns however old it is.
       column |> task_fixture() |> backdate_updated_at(~N[2020-01-01 00:00:00])
 
-      assert length(Agents.fetch_tasks(scope: scope, time_range: :all_time)) == 1
-      assert length(Agents.fetch_tasks(scope: scope, time_range: nil)) == 1
+      assert length(Agents.fetch_tasks(scope: scope)) == 1
     end
 
-    test "the :all_time fetch is bounded by :max_tasks and returns the most recent (D125)",
+    test "the fetch is bounded by :max_tasks and returns the most recent (D125)",
          %{column: column, scope: scope} do
-      # Root cause 1: :all_time hit the no-op window branch and issued an
-      # unbounded full-history Repo.all. It is now capped and ordered by
-      # updated_at desc, so even :all_time can never scan the whole history.
+      # Root cause 1: the unwindowed fetch issued an unbounded full-history
+      # Repo.all. It is now capped and ordered by updated_at desc, so it can
+      # never scan the whole history.
       newest = task_fixture(column)
       middle = task_fixture(column)
       oldest = task_fixture(column)
@@ -124,7 +83,7 @@ defmodule Kanban.AgentsTest do
 
       ids =
         scope
-        |> then(&Agents.fetch_tasks(scope: &1, time_range: :all_time, max_tasks: 2))
+        |> then(&Agents.fetch_tasks(scope: &1, max_tasks: 2))
         |> Enum.map(& &1.id)
 
       # Only the 2 most-recently-updated tasks survive the cap, newest first.
@@ -144,68 +103,10 @@ defmodule Kanban.AgentsTest do
 
       ids =
         scope
-        |> then(&Agents.fetch_tasks(scope: &1, time_range: :all_time))
+        |> then(&Agents.fetch_tasks(scope: &1))
         |> Enum.map(& &1.id)
 
       assert ids == [newer.id, older.id]
-    end
-
-    test "window_days keeps tasks within the fixed window and drops older ones",
-         %{column: column, scope: scope} do
-      recent = task_fixture(column)
-      old = task_fixture(column)
-      backdate_updated_at(old, days_ago_naive(45))
-
-      ids = scope |> then(&Agents.fetch_tasks(scope: &1, window_days: 30)) |> Enum.map(& &1.id)
-      assert recent.id in ids
-      refute old.id in ids
-    end
-
-    test "window_days takes precedence over a narrower time_range selector",
-         %{column: column, scope: scope} do
-      # Updated 20 days ago: outside a 7-day selector window, inside a 60-day
-      # fixed window. The fixed window must win so the throughput cards stay
-      # independent of the page time-range selector.
-      task = task_fixture(column)
-      backdate_updated_at(task, days_ago_naive(20))
-
-      selector_only =
-        scope
-        |> then(&Agents.fetch_tasks(scope: &1, time_range: :last_7_days))
-        |> Enum.map(& &1.id)
-
-      with_window =
-        scope
-        |> then(&Agents.fetch_tasks(scope: &1, time_range: :last_7_days, window_days: 60))
-        |> Enum.map(& &1.id)
-
-      refute task.id in selector_only
-      assert task.id in with_window
-    end
-
-    test "window_days of 60 still covers the prev_30d band (days 30-60)",
-         %{column: column, scope: scope} do
-      # prev_30d counts completions in the trailing 60 days; a 45-day-old task
-      # falls in that band and must survive the bounded throughput fetch.
-      task = task_fixture(column)
-      backdate_updated_at(task, days_ago_naive(45))
-
-      ids = scope |> then(&Agents.fetch_tasks(scope: &1, window_days: 60)) |> Enum.map(& &1.id)
-      assert task.id in ids
-    end
-
-    test "window_days still honors board scoping", %{
-      user: user,
-      board: board,
-      column: column,
-      scope: scope
-    } do
-      out_of_board = user |> board_fixture() |> column_fixture()
-      kept = task_fixture(column)
-      _dropped = task_fixture(out_of_board)
-
-      result = Agents.fetch_tasks(scope: scope, board_id: board.id, window_days: 60)
-      assert Enum.map(result, & &1.id) == [kept.id]
     end
 
     defp days_ago_naive(days) do
@@ -321,98 +222,6 @@ defmodule Kanban.AgentsTest do
 
       :counters.get(ref, 1)
     end
-  end
-
-  describe "single-fetch window derivation (W1734)" do
-    setup %{column: column, user: user} do
-      # Tasks spread across the trailing windows by updated_at.
-      for days <- [3, 20, 50, 80] do
-        column |> task_fixture() |> backdate_updated_at(days_ago_naive(days))
-      end
-
-      %{scope: Scope.for_user(user)}
-    end
-
-    test "within_time_range on a wider fetch equals a direct narrow fetch for each selector",
-         %{scope: scope} do
-      wider = Agents.fetch_tasks(scope: scope, time_range: :all_time)
-
-      for range <- [:today, :last_7_days, :last_30_days, :last_90_days] do
-        assert sorted_ids(Agents.within_time_range(wider, range, "Etc/UTC")) ==
-                 sorted_ids(Agents.fetch_tasks(scope: scope, time_range: range)),
-               "in-memory #{range} filter must equal the query-side fetch"
-      end
-    end
-
-    test "within_fixed_window derives the fixed throughput window from a wider fetch",
-         %{scope: scope} do
-      wider = Agents.fetch_tasks(scope: scope, time_range: :all_time)
-
-      assert sorted_ids(Agents.within_fixed_window(wider, 60, "Etc/UTC")) ==
-               sorted_ids(Agents.fetch_tasks(scope: scope, window_days: 60))
-    end
-
-    test ":all_time / nil is a no-op that keeps every fetched task", %{scope: scope} do
-      wider = Agents.fetch_tasks(scope: scope, time_range: :all_time)
-
-      assert Agents.within_time_range(wider, :all_time, "Etc/UTC") == wider
-      assert Agents.within_time_range(wider, nil, "Etc/UTC") == wider
-    end
-
-    test "with a small max_tasks cap, deriving the narrow set from the wider fetch matches a direct narrow fetch",
-         %{column: column, scope: scope} do
-      # Four tasks inside the 7-day window (more recent than the setup's tasks),
-      # so a cap smaller than that count bites INSIDE the narrow window. Because
-      # the narrow window is the most-recent sub-range, the wider fetch's capped
-      # top rows are exactly the narrow window's most-recent rows — so deriving
-      # the narrow set from the wider fetch equals a direct narrow fetch.
-      #
-      # The offsets deliberately skip 3 to avoid colliding with the setup block's
-      # 3-days-ago task: `days_ago_naive/1` truncates to the second and setup runs
-      # milliseconds earlier, so a shared offset yields an exact `updated_at` tie.
-      # `apply_cap/2` orders by `updated_at` alone, so a tie straddling the cap
-      # boundary lets the two fetches keep different rows and this assertion flakes.
-      for days <- [1, 2, 4, 5] do
-        column |> task_fixture() |> backdate_updated_at(days_ago_naive(days))
-      end
-
-      cap = 3
-      wider = Agents.fetch_tasks(scope: scope, time_range: :all_time, max_tasks: cap)
-      derived = Agents.within_time_range(wider, :last_7_days, "Etc/UTC")
-      direct = Agents.fetch_tasks(scope: scope, time_range: :last_7_days, max_tasks: cap)
-
-      assert sorted_ids(derived) == sorted_ids(direct)
-      assert length(direct) == cap
-    end
-
-    test "the in-memory filters anchor to the viewer's local day, not UTC (non-UTC timezone)",
-         %{column: column, scope: scope} do
-      tz = "America/New_York"
-      # Two hours before the NY-anchored 7-day boundary: a task the local-day
-      # window excludes, but a UTC-naive comparison (whose boundary sits hours
-      # earlier) would wrongly include — the exact drift pitfall #1 forbids.
-      straddler_at = Agents.window_start_naive(6, tz) |> NaiveDateTime.add(-2 * 3600, :second)
-      task = column |> task_fixture() |> backdate_updated_at(straddler_at)
-
-      wider = Agents.fetch_tasks(scope: scope, time_range: :all_time)
-      assert task.id in sorted_ids(wider)
-
-      # The in-memory NY filter must equal the query-side NY fetch (both exclude
-      # the straddler); a UTC-naive within_time_range would include it and break
-      # this equality.
-      assert sorted_ids(Agents.within_time_range(wider, :last_7_days, tz)) ==
-               sorted_ids(
-                 Agents.fetch_tasks(scope: scope, time_range: :last_7_days, timezone: tz)
-               )
-
-      refute task.id in sorted_ids(Agents.within_time_range(wider, :last_7_days, tz))
-
-      # The fixed-window twin agrees with a direct fixed-window fetch for the zone.
-      assert sorted_ids(Agents.within_fixed_window(wider, 7, tz)) ==
-               sorted_ids(Agents.fetch_tasks(scope: scope, window_days: 7, timezone: tz))
-    end
-
-    defp sorted_ids(tasks), do: tasks |> Enum.map(& &1.id) |> Enum.sort()
   end
 
   describe "claimer projection and fetch_current_claims/1 (W3170)" do
@@ -1061,8 +870,7 @@ defmodule Kanban.AgentsTest do
                created_today: 0,
                claimed_today: 0,
                completed_today: 0,
-               approved_today: 0,
-               avg_cycle_minutes: 0.0
+               approved_today: 0
              }
     end
 
@@ -1102,34 +910,6 @@ defmodule Kanban.AgentsTest do
       assert Agents.header_stats().approved_today == 0
     end
 
-    test "computes avg_cycle_minutes from time_spent_minutes on completed tasks",
-         %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{completed_at: now, time_spent_minutes: 30})
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{completed_at: now, time_spent_minutes: 90})
-
-      assert Agents.header_stats().avg_cycle_minutes == 60.0
-    end
-
-    test "excludes completed tasks with nil time_spent_minutes from avg_cycle", %{column: column} do
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{completed_at: now, time_spent_minutes: nil})
-
-      assert Agents.header_stats().avg_cycle_minutes == 0.0
-    end
-
     test "counts a completion under the user's local today even when its UTC instant is the next UTC day",
          %{column: column} do
       tz = "America/New_York"
@@ -1147,41 +927,21 @@ defmodule Kanban.AgentsTest do
 
       stats = Agents.header_stats_from([task], tz)
       assert stats.completed_today == 1
-      assert stats.avg_cycle_minutes == 45.0
     end
 
-    test "avg_cycle_minutes averages only completions on the local today", %{column: column} do
+    # W3180: the cycle-time card left /agents, so the header map no longer
+    # carries a cycle time.
+    test "header stats carry no cycle time", %{column: column} do
       now = DateTime.utc_now() |> DateTime.truncate(:second)
-      three_days_ago = DateTime.add(now, -3, :day)
-
-      {:ok, today_task} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{completed_at: now, time_spent_minutes: 45})
-
-      {:ok, old_task} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{completed_at: three_days_ago, time_spent_minutes: 90})
-
-      stats = Agents.header_stats_from([today_task, old_task], "Etc/UTC")
-      # Only today's 45-minute completion is averaged; the 3-day-old 90 is excluded.
-      assert stats.avg_cycle_minutes == 45.0
-      assert stats.completed_today == 1
-    end
-
-    test "no completions on the local today yields a 0.0 cycle time with no error",
-         %{column: column} do
-      two_days_ago = DateTime.add(DateTime.utc_now(), -2, :day) |> DateTime.truncate(:second)
 
       {:ok, task} =
         column
         |> task_fixture()
-        |> Tasks.update_task(%{completed_at: two_days_ago, time_spent_minutes: 60})
+        |> Tasks.update_task(%{completed_at: now, time_spent_minutes: 45})
 
-      stats = Agents.header_stats_from([task], "Etc/UTC")
-      assert stats.avg_cycle_minutes == 0.0
-      assert stats.completed_today == 0
+      refute [task]
+             |> Agents.header_stats_from("Etc/UTC")
+             |> Map.has_key?(:avg_cycle_minutes)
     end
 
     test "an unknown timezone falls back to UTC", %{column: column} do
@@ -1219,16 +979,14 @@ defmodule Kanban.AgentsTest do
                created_today: 1,
                claimed_today: 1,
                completed_today: 1,
-               approved_today: 1,
-               avg_cycle_minutes: 0.0
+               approved_today: 1
              }
 
       assert Agents.header_stats(scope: Scope.for_user(user_fixture())) == %{
                created_today: 0,
                claimed_today: 0,
                completed_today: 0,
-               approved_today: 0,
-               avg_cycle_minutes: 0.0
+               approved_today: 0
              }
     end
 
@@ -1557,267 +1315,6 @@ defmodule Kanban.AgentsTest do
     end
   end
 
-  describe "throughput_and_success/1" do
-    test "returns all zeros for empty data" do
-      assert Agents.throughput_and_success() == %{
-               completed_today: 0,
-               completed_7d: 0,
-               completed_30d: 0,
-               completed_prev_today: 0,
-               completed_prev_7d: 0,
-               completed_prev_30d: 0,
-               success_rate: 0.0
-             }
-    end
-
-    test "counts throughput over the today, 7-day, and 30-day windows", %{
-      column: column,
-      user: user
-    } do
-      complete_at(column, user, days_ago(0), :approved)
-      complete_at(column, user, days_ago(3), :approved)
-      complete_at(column, user, days_ago(20), :approved)
-      complete_at(column, user, days_ago(40), :approved)
-
-      assert Agents.throughput_and_success() == %{
-               completed_today: 1,
-               completed_7d: 2,
-               completed_30d: 3,
-               completed_prev_today: 0,
-               completed_prev_7d: 0,
-               completed_prev_30d: 1,
-               success_rate: 1.0
-             }
-    end
-
-    test "computes the overall success rate from approved and rejected tasks", %{
-      column: column,
-      user: user
-    } do
-      complete_at(column, user, days_ago(0), :approved)
-      complete_at(column, user, days_ago(0), :approved)
-      complete_at(column, user, days_ago(0), :approved)
-      complete_at(column, user, days_ago(0), :rejected)
-
-      assert Agents.throughput_and_success() == %{
-               completed_today: 4,
-               completed_7d: 4,
-               completed_30d: 4,
-               completed_prev_today: 0,
-               completed_prev_7d: 0,
-               completed_prev_30d: 0,
-               success_rate: 0.75
-             }
-    end
-
-    test "returns zero throughput and zero success rate when no task is completed", %{
-      column: column
-    } do
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{created_by_agent: "Claude", status: :in_progress})
-
-      assert Agents.throughput_and_success() == %{
-               completed_today: 0,
-               completed_7d: 0,
-               completed_30d: 0,
-               completed_prev_today: 0,
-               completed_prev_7d: 0,
-               completed_prev_30d: 0,
-               success_rate: 0.0
-             }
-    end
-
-    test "reports a 0.0 success rate when every reviewed task failed", %{
-      column: column,
-      user: user
-    } do
-      complete_at(column, user, days_ago(0), :rejected)
-      complete_at(column, user, days_ago(0), :rejected)
-
-      assert Agents.throughput_and_success() == %{
-               completed_today: 2,
-               completed_7d: 2,
-               completed_30d: 2,
-               completed_prev_today: 0,
-               completed_prev_7d: 0,
-               completed_prev_30d: 0,
-               success_rate: 0.0
-             }
-    end
-
-    test "counts a task touched by two agents once, with no double-count", %{
-      column: column,
-      user: user
-    } do
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Creator",
-          completed_by_agent: "Worker",
-          status: :completed,
-          completed_at: days_ago(0),
-          review_status: :approved,
-          reviewed_at: days_ago(0),
-          reviewed_by_id: user.id
-        })
-
-      assert Agents.throughput_and_success() == %{
-               completed_today: 1,
-               completed_7d: 1,
-               completed_30d: 1,
-               completed_prev_today: 0,
-               completed_prev_7d: 0,
-               completed_prev_30d: 0,
-               success_rate: 1.0
-             }
-    end
-
-    test "respects :scope board filtering", %{column: column, user: user} do
-      complete_at(column, user, days_ago(0), :approved)
-
-      other_scope = Scope.for_user(user_fixture())
-
-      assert Agents.throughput_and_success(scope: other_scope) == %{
-               completed_today: 0,
-               completed_7d: 0,
-               completed_30d: 0,
-               completed_prev_today: 0,
-               completed_prev_7d: 0,
-               completed_prev_30d: 0,
-               success_rate: 0.0
-             }
-    end
-
-    test "counts prior-period completions for the today/7d/30d windows", %{
-      column: column,
-      user: user
-    } do
-      complete_at(column, user, days_ago(0), :approved)
-      complete_at(column, user, days_ago(0), :approved)
-      # Yesterday -> prior-today window.
-      complete_at(column, user, days_ago(1), :approved)
-      # 10 days ago -> prior-7d window (the 7 days before the current 7).
-      complete_at(column, user, days_ago(10), :approved)
-      # 40 days ago -> prior-30d window (the 30 days before the current 30).
-      complete_at(column, user, days_ago(40), :approved)
-
-      result = Agents.throughput_and_success()
-
-      assert result.completed_today == 2
-      assert result.completed_7d == 3
-      assert result.completed_30d == 4
-      assert result.completed_prev_today == 1
-      assert result.completed_prev_7d == 1
-      assert result.completed_prev_30d == 1
-    end
-
-    defp complete_at(column, user, completed_at, review_status) do
-      {:ok, task} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: completed_at,
-          review_status: review_status,
-          reviewed_at: completed_at,
-          reviewed_by_id: user.id
-        })
-
-      task
-    end
-
-    defp days_ago(days) do
-      DateTime.utc_now()
-      |> DateTime.add(-days * 86_400, :second)
-      |> DateTime.truncate(:second)
-    end
-  end
-
-  describe "throughput_and_success_from/2 local-today parity" do
-    test "header and Delivery-trends completed_today are equal for the same task set and timezone",
-         %{column: column, user: user} do
-      tasks = [
-        complete_at(column, user, days_ago(0), :approved),
-        complete_at(column, user, days_ago(0), :rejected),
-        complete_at(column, user, days_ago(3), :approved)
-      ]
-
-      tz = "America/Los_Angeles"
-
-      assert Agents.header_stats_from(tasks, tz).completed_today ==
-               Agents.throughput_and_success_from(tasks, tz).completed_today
-    end
-
-    test "both count a completion under the user's local today even when its UTC instant is the next UTC day",
-         %{column: column} do
-      tz = "America/New_York"
-      {:ok, local_now} = DateTime.now(tz)
-      local_today = DateTime.to_date(local_now)
-      # 23:30 local today in a west zone lands on the NEXT UTC day — a UTC-date
-      # comparison would mislabel it; both stats must use the local date.
-      {:ok, local_dt} = DateTime.new(local_today, ~T[23:30:00], tz)
-      utc_completed = local_dt |> DateTime.shift_zone!("Etc/UTC") |> DateTime.truncate(:second)
-
-      {:ok, task} =
-        column |> task_fixture() |> Tasks.update_task(%{completed_at: utc_completed})
-
-      header = Agents.header_stats_from([task], tz)
-      trends = Agents.throughput_and_success_from([task], tz)
-
-      assert trends.completed_today == 1
-      assert header.completed_today == trends.completed_today
-    end
-
-    test "an unknown timezone falls back to UTC and the two stats still agree",
-         %{column: column, user: user} do
-      tasks = [complete_at(column, user, days_ago(0), :approved)]
-
-      header = Agents.header_stats_from(tasks, "Mars/Phobos")
-      trends = Agents.throughput_and_success_from(tasks, "Mars/Phobos")
-
-      assert trends.completed_today == 1
-      assert header.completed_today == trends.completed_today
-    end
-
-    test "completed_prev_today counts the user's local yesterday, not the UTC yesterday",
-         %{column: column} do
-      tz = "America/New_York"
-      {:ok, local_now} = DateTime.now(tz)
-      local_yesterday = local_now |> DateTime.to_date() |> Date.add(-1)
-      # 23:30 on local yesterday rolls into the current UTC day; a UTC basis
-      # would bucket it as "today", the local basis as "prev today".
-      {:ok, local_dt} = DateTime.new(local_yesterday, ~T[23:30:00], tz)
-      utc_completed = local_dt |> DateTime.shift_zone!("Etc/UTC") |> DateTime.truncate(:second)
-
-      {:ok, task} =
-        column |> task_fixture() |> Tasks.update_task(%{completed_at: utc_completed})
-
-      trends = Agents.throughput_and_success_from([task], tz)
-
-      assert trends.completed_prev_today == 1
-      assert trends.completed_today == 0
-    end
-
-    test "completed_7d counts a completion on the user's local today even when its UTC instant is the next UTC day",
-         %{column: column} do
-      tz = "America/New_York"
-      {:ok, local_now} = DateTime.now(tz)
-      local_today = DateTime.to_date(local_now)
-      {:ok, local_dt} = DateTime.new(local_today, ~T[23:30:00], tz)
-      utc_completed = local_dt |> DateTime.shift_zone!("Etc/UTC") |> DateTime.truncate(:second)
-
-      {:ok, task} =
-        column |> task_fixture() |> Tasks.update_task(%{completed_at: utc_completed})
-
-      assert Agents.throughput_and_success_from([task], tz).completed_7d == 1
-    end
-  end
-
   describe "unarchived?/1 and current_task/1" do
     test "unarchived? is true without an archived_at and false with one" do
       assert Agents.unarchived?(%{archived_at: nil})
@@ -1932,7 +1429,9 @@ defmodule Kanban.AgentsTest do
     end
   end
 
-  describe "throughput_trends/1" do
+  # The keyword throughput_trends/1 left with the /agents trends band (W3180);
+  # the detail panel computes the same map from a fetched set.
+  describe "Metrics.throughput_trends_from/3 over a fetched set" do
     test "buckets throughput per day across the window, oldest first", %{
       column: column,
       user: user
@@ -1943,7 +1442,7 @@ defmodule Kanban.AgentsTest do
 
       today = Date.utc_today()
 
-      assert Agents.throughput_trends(days: 3).series == [
+      assert trends_over_fetch(days: 3).series == [
                %{date: Date.add(today, -2), count: 0},
                %{date: Date.add(today, -1), count: 1},
                %{date: today, count: 2}
@@ -1960,13 +1459,13 @@ defmodule Kanban.AgentsTest do
       # A completed task with no recorded time is excluded from the average.
       complete_at(column, user, days_ago(0), :approved)
 
-      assert Agents.throughput_trends().avg_cycle_minutes == 30.0
+      assert trends_over_fetch().avg_cycle_minutes == 30.0
     end
 
     test "returns a zero-filled series and zero cycle time for an empty window" do
       today = Date.utc_today()
 
-      assert Agents.throughput_trends(days: 3) == %{
+      assert trends_over_fetch(days: 3) == %{
                series: [
                  %{date: Date.add(today, -2), count: 0},
                  %{date: Date.add(today, -1), count: 0},
@@ -1979,13 +1478,13 @@ defmodule Kanban.AgentsTest do
     test "returns a single bucket for a one-day window", %{column: column, user: user} do
       complete_with_cycle(column, user, days_ago(0), 15)
 
-      assert Agents.throughput_trends(days: 1).series == [
+      assert trends_over_fetch(days: 1).series == [
                %{date: Date.utc_today(), count: 1}
              ]
     end
 
     test "returns an empty series for a non-positive window" do
-      assert Agents.throughput_trends(days: 0).series == []
+      assert trends_over_fetch(days: 0).series == []
     end
 
     test "respects :scope board filtering", %{column: column, user: user} do
@@ -1994,13 +1493,20 @@ defmodule Kanban.AgentsTest do
       other_scope = Scope.for_user(user_fixture())
       today = Date.utc_today()
 
-      assert Agents.throughput_trends(days: 2, scope: other_scope) == %{
+      assert trends_over_fetch(days: 2, scope: other_scope) == %{
                series: [
                  %{date: Date.add(today, -1), count: 0},
                  %{date: today, count: 0}
                ],
                avg_cycle_minutes: 0.0
              }
+    end
+
+    defp trends_over_fetch(opts \\ []) do
+      opts
+      |> Keyword.delete(:days)
+      |> Agents.fetch_tasks()
+      |> Metrics.throughput_trends_from(Keyword.get(opts, :days, Metrics.default_trend_days()))
     end
 
     defp complete_with_cycle(column, user, completed_at, minutes) do
@@ -2036,7 +1542,7 @@ defmodule Kanban.AgentsTest do
       {:ok, task} =
         column |> task_fixture() |> Tasks.update_task(%{completed_at: utc_completed})
 
-      series = Agents.throughput_trends_from([task], 2, tz).series
+      series = Metrics.throughput_trends_from([task], 2, tz).series
 
       assert series == [
                %{date: Date.add(local_today, -1), count: 0},
@@ -2054,16 +1560,16 @@ defmodule Kanban.AgentsTest do
 
       tz = "America/Los_Angeles"
 
-      last_bucket = List.last(Agents.throughput_trends_from(tasks, 7, tz).series)
+      last_bucket = List.last(Metrics.throughput_trends_from(tasks, 7, tz).series)
 
-      assert last_bucket.count == Agents.throughput_and_success_from(tasks, tz).completed_today
+      assert last_bucket.count == Agents.header_stats_from(tasks, tz).completed_today
     end
 
     test "an unknown timezone falls back to UTC bucketing without raising",
          %{column: column, user: user} do
       task = complete_at(column, user, days_ago(0), :approved)
 
-      series = Agents.throughput_trends_from([task], 2, "Mars/Phobos").series
+      series = Metrics.throughput_trends_from([task], 2, "Mars/Phobos").series
 
       assert series == [
                %{date: Date.add(Date.utc_today(), -1), count: 0},
@@ -2076,7 +1582,7 @@ defmodule Kanban.AgentsTest do
       {:ok, local_now} = DateTime.now(tz)
       local_today = DateTime.to_date(local_now)
 
-      assert Agents.throughput_trends_from([], 3, tz).series == [
+      assert Metrics.throughput_trends_from([], 3, tz).series == [
                %{date: Date.add(local_today, -2), count: 0},
                %{date: Date.add(local_today, -1), count: 0},
                %{date: local_today, count: 0}
@@ -2084,8 +1590,9 @@ defmodule Kanban.AgentsTest do
     end
 
     test "default_trend_days/0 is the default window and yields that many buckets" do
-      assert Agents.default_trend_days() == 14
-      assert length(Agents.throughput_trends_from([], Agents.default_trend_days()).series) == 14
+      assert Metrics.default_trend_days() == 14
+
+      assert length(Metrics.throughput_trends_from([], Metrics.default_trend_days()).series) == 14
     end
   end
 
@@ -2467,14 +1974,6 @@ defmodule Kanban.AgentsTest do
       assert Agents.list_agents_from(tasks) == Agents.list_agents(scope: scope)
       assert Agents.header_stats_from(tasks) == Agents.header_stats(scope: scope)
 
-      assert Agents.throughput_and_success_from(tasks) ==
-               Agents.throughput_and_success(scope: scope)
-
-      assert Agents.throughput_trends_from(tasks) == Agents.throughput_trends(scope: scope)
-
-      assert Agents.throughput_trends_from(tasks, 3) ==
-               Agents.throughput_trends(days: 3, scope: scope)
-
       agents = Agents.list_agents_from(tasks)
       assert Agents.fleet_health_from(agents) == Agents.fleet_health(scope: scope)
 
@@ -2608,5 +2107,30 @@ defmodule Kanban.AgentsTest do
       assert detail_a.name == "Claude"
       assert length(detail_a.claims) == 1
     end
+  end
+
+  # A completed (and reviewed) task finished at `completed_at`, shared by the
+  # throughput-trends and roster tests.
+  defp complete_at(column, user, completed_at, review_status) do
+    {:ok, task} =
+      column
+      |> task_fixture()
+      |> Tasks.update_task(%{
+        created_by_agent: "Claude",
+        completed_by_agent: "Claude",
+        status: :completed,
+        completed_at: completed_at,
+        review_status: review_status,
+        reviewed_at: completed_at,
+        reviewed_by_id: user.id
+      })
+
+    task
+  end
+
+  defp days_ago(days) do
+    DateTime.utc_now()
+    |> DateTime.add(-days * 86_400, :second)
+    |> DateTime.truncate(:second)
   end
 end

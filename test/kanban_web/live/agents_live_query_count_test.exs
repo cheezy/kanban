@@ -1,7 +1,7 @@
 defmodule KanbanWeb.AgentsLiveQueryCountTest do
   @moduledoc """
   Regression guard for D120: the heavy board-scoped `/agents` data load
-  (`fetch_task_sets/2` — two `Agents.fetch_tasks/1` sets — plus
+  (`fetch_task_sets/2` — one `Agents.fetch_tasks/1` set — plus
   `DeliveryRollup.build/2`) runs ONLY on the connected mount. The disconnected
   (static) first render must not issue those reads, so it stays instant and the
   per-load query volume is not doubled by an unconditional load running on both
@@ -210,5 +210,32 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     expanded = reload.()
 
     assert expanded > collapsed
+  end
+
+  # W3180: the delivery trends band and the time-range menu left the page, and
+  # the page still fetches its tasks in one query (W1734), so a load and a live
+  # refresh must issue no more queries than they did before the removal. The baselines were measured
+  # at bc777ea2, before the change.
+  @load_baseline 19
+  @refresh_baseline 11
+
+  test "/agents query count is no higher than before on load and on a live refresh",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+
+    load = count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    refresh =
+      count_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+
+    assert load <= @load_baseline,
+           "loading /agents issued #{load} queries vs #{@load_baseline} before the removal"
+
+    assert refresh <= @refresh_baseline,
+           "a live refresh issued #{refresh} queries vs #{@refresh_baseline} before the removal"
   end
 end

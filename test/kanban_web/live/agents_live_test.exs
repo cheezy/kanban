@@ -20,7 +20,7 @@ defmodule KanbanWeb.AgentsLiveTest do
   alias Kanban.Tasks
   alias Kanban.Tasks.AgentWorkflow
 
-  describe "board and time-range filter" do
+  describe "board filter" do
     setup [:register_and_log_in_user]
 
     defp agent_on(column, name) do
@@ -28,28 +28,26 @@ defmodule KanbanWeb.AgentsLiveTest do
       :ok
     end
 
-    test "renders the board selector and the time-range selector", %{conn: conn, user: user} do
+    defp backdate_updated_at(%{id: id}, at) do
+      from(t in Tasks.Task, where: t.id == ^id)
+      |> Repo.update_all(set: [updated_at: at])
+    end
+
+    test "renders the board selector inside the header and no time-range selector",
+         %{conn: conn, user: user} do
       board = board_fixture(user)
       board |> column_fixture() |> agent_on("Claude")
 
-      {:ok, _view, html} = live(conn, ~p"/agents")
+      {:ok, view, html} = live(conn, ~p"/agents")
 
-      assert html =~ ~s(id="agents-filter-form")
-      assert html =~ ~s(name="board_id")
-      assert html =~ ~s(name="time_range")
+      assert has_element?(view, "[data-agents-header] #agents-filter-form select[name=board_id]")
       assert html =~ "All boards"
-      assert html =~ "All time"
       assert html =~ board.name
 
-      # W1383: the filters now live in the header (top-right), not in a separate
-      # band below the PM-trends section. Lock the placement by asserting the form
-      # renders inside the header element and ahead of the PM-trends section.
-      assert html =~ "data-agents-header"
-
-      header_pos = :binary.match(html, "data-agents-header") |> elem(0)
-      form_pos = :binary.match(html, ~s(id="agents-filter-form")) |> elem(0)
-      pm_trends_pos = :binary.match(html, "data-agents-pm-trends") |> elem(0)
-      assert header_pos < form_pos and form_pos < pm_trends_pos
+      # W3180: the time-range menu left the page.
+      refute has_element?(view, "select[name=time_range]")
+      refute has_element?(view, "#agents-filter-days")
+      refute html =~ "All time"
     end
 
     test "selecting a board narrows the roster to that board's agents",
@@ -62,86 +60,53 @@ defmodule KanbanWeb.AgentsLiveTest do
       {:ok, view, html} = live(conn, ~p"/agents")
       assert html =~ "Alpha"
       assert html =~ "Bravo"
+      # Each board's task was created today, so the tile counts both.
+      assert marked_value(html, ~s(data-agents-header-kv="created-today")) == "2"
 
       filtered =
         view |> form("#agents-filter-form", %{"board_id" => board_a.id}) |> render_change()
 
       assert filtered =~ "Alpha"
       refute filtered =~ "Bravo"
+      # Today's tiles narrow to the selected board too.
+      assert marked_value(filtered, ~s(data-agents-header-kv="created-today")) == "1"
 
       # Selecting "All boards" (value "") restores the full cross-board view.
       restored = view |> form("#agents-filter-form", %{"board_id" => ""}) |> render_change()
       assert restored =~ "Alpha"
       assert restored =~ "Bravo"
+      assert marked_value(restored, ~s(data-agents-header-kv="created-today")) == "2"
     end
 
-    test "selecting a narrow time window drops activity outside it",
+    # W3180: an old bookmark carrying ?time_range= still loads and the parameter
+    # is ignored — the roster is the default (All time) roster.
+    test "/agents with a time_range parameter loads and shows the default roster",
          %{conn: conn, user: user} do
       column = user |> board_fixture() |> column_fixture()
       agent_on(column, "Recent")
       {:ok, stale} = column |> task_fixture() |> Tasks.update_task(%{created_by_agent: "Stale"})
       backdate_updated_at(stale, ~N[2020-01-01 00:00:00])
 
-      {:ok, view, html} = live(conn, ~p"/agents")
+      {:ok, view, html} = live(conn, ~p"/agents?time_range=today")
+
       assert html =~ "Recent"
       assert html =~ "Stale"
-
-      filtered =
-        view |> form("#agents-filter-form", %{"time_range" => "last_7_days"}) |> render_change()
-
-      assert filtered =~ "Recent"
-      refute filtered =~ "Stale"
-
-      # "All time" restores the unbounded view.
-      restored =
-        view |> form("#agents-filter-form", %{"time_range" => "all_time"}) |> render_change()
-
-      assert restored =~ "Recent"
-      assert restored =~ "Stale"
+      assert has_element?(view, ~s([data-agent-roster-card][data-agent-name="Stale"]))
+      refute has_element?(view, "select[name=time_range]")
     end
 
-    test "board and days selectors compose", %{conn: conn, user: user} do
-      board_a = board_fixture(user)
-      col_a = column_fixture(board_a)
-      agent_on(col_a, "InWindow")
-      {:ok, old} = col_a |> task_fixture() |> Tasks.update_task(%{created_by_agent: "OldOnA"})
-      backdate_updated_at(old, ~N[2020-01-01 00:00:00])
-      board_b = board_fixture(user)
-      board_b |> column_fixture() |> agent_on("OnBoardB")
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      filtered =
-        view
-        |> form("#agents-filter-form", %{"board_id" => board_a.id, "time_range" => "last_7_days"})
-        |> render_change()
-
-      assert filtered =~ "InWindow"
-      refute filtered =~ "OldOnA"
-      refute filtered =~ "OnBoardB"
-    end
-
-    defp backdate_updated_at(%{id: id}, at) do
-      from(t in Tasks.Task, where: t.id == ^id)
-      |> Repo.update_all(set: [updated_at: at])
-    end
-
-    test "every allow-listed time-range value narrows the window", %{conn: conn, user: user} do
+    test "a time_range field in a filter change is ignored", %{conn: conn, user: user} do
       column = user |> board_fixture() |> column_fixture()
       agent_on(column, "Recent")
       {:ok, stale} = column |> task_fixture() |> Tasks.update_task(%{created_by_agent: "Stale"})
       backdate_updated_at(stale, ~N[2020-01-01 00:00:00])
 
-      {:ok, view, html} = live(conn, ~p"/agents")
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      html = render_change(view, "filter_change", %{"board_id" => "", "time_range" => "today"})
+
+      assert html =~ "Recent"
       assert html =~ "Stale"
-
-      for range <- ["today", "last_30_days", "last_90_days"] do
-        filtered =
-          view |> form("#agents-filter-form", %{"time_range" => range}) |> render_change()
-
-        assert filtered =~ "Recent", "expected Recent to survive range #{range}"
-        refute filtered =~ "Stale", "expected Stale to drop out of range #{range}"
-      end
     end
 
     test "an unparseable board_id falls back to all boards", %{conn: conn, user: user} do
@@ -365,18 +330,6 @@ defmodule KanbanWeb.AgentsLiveTest do
            html
          ) do
       [_, n] -> String.to_integer(n)
-      _ -> nil
-    end
-  end
-
-  # Pulls the rendered value (count, percent, or cycle-time string) from a
-  # PM-trends stat card for a given marker (throughput-today, success-rate, …).
-  defp pm_trends_value(html, marker) do
-    case Regex.run(
-           ~r/data-agents-pm-trends-stat="#{marker}".*?<dd[^>]*>\s*(.*?)\s*<\/dd>/s,
-           html
-         ) do
-      [_, v] -> v
       _ -> nil
     end
   end
@@ -1161,154 +1114,33 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
-  describe "PM trends section" do
+  # W3180: the page answers what the agents are doing now. The delivery
+  # trends band, the success rate, the cycle-time card and the time-range menu
+  # left it; the header keeps today's four tiles.
+  describe "header without the delivery trends band (W3180)" do
     setup [:register_and_log_in_user]
 
-    test "renders throughput counters, success rate, and cycle time",
+    test "/agents renders no delivery trends band or success rate",
          %{conn: conn, user: user} do
       board = board_fixture(user)
-      column = column_fixture(board)
       now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      # Three completions today: two approved, one rejected (success 67%),
-      # with cycle times 10/20/30 (avg 20m).
-      for {minutes, status} <- [{10, :approved}, {20, :approved}, {30, :rejected}] do
-        {:ok, _} =
-          column
-          |> task_fixture()
-          |> Tasks.update_task(%{
-            created_by_agent: "Claude",
-            completed_by_agent: "Claude",
-            status: :completed,
-            completed_at: now,
-            time_spent_minutes: minutes,
-            review_status: status,
-            reviewed_at: now,
-            reviewed_by_id: user.id
-          })
-      end
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-agents-pm-trends"
-      assert pm_trends_value(html, "throughput-today") == "3"
-      assert pm_trends_value(html, "throughput-7d") == "3"
-      assert pm_trends_value(html, "throughput-30d") == "3"
-      assert pm_trends_value(html, "success-rate") == "67%"
-    end
-
-    test "shows a prior-period delta with an arrow on the Completed values",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      column = column_fixture(board)
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      # Two completions today, none in the prior windows -> a +2 upward delta.
-      for _ <- 1..2 do
-        {:ok, _} =
-          column
-          |> task_fixture()
-          |> Tasks.update_task(%{
-            created_by_agent: "Claude",
-            completed_by_agent: "Claude",
-            status: :completed,
-            completed_at: now
-          })
-      end
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-agents-pm-trends-delta"
-      assert html =~ "hero-arrow-up"
-      assert html =~ "+2"
-    end
-
-    test "renders the per-day throughput time-series as a bar strip",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      column = column_fixture(board)
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      # A single completed task (the "single data point" edge case) still
-      # renders the full zero-filled 14-day window.
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: now
-        })
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-agents-pm-trends-series"
-      refute html =~ "data-agents-pm-trends-empty"
-      # Default 14-day window -> 14 day buckets.
-      assert length(Regex.scan(~r/data-agents-pm-trends-bar=/, html)) == 14
-      # Bars use the design-system completion token, not a hardcoded color.
-      assert html =~ "var(--st-done)"
-      # The strip's taller readable height now comes from .agents-trends-series
-      # rather than an inline declaration, so a compression pass can target it
-      # from a media query.
-      assert html =~ ~s(class="agents-trends-series")
-      refute html =~ "height: 128px"
-      # The band around it carries its padding class for the same reason.
-      assert html =~ ~s(class="stride-screen agents-trends-band")
-    end
-
-    test "the trend strip spans the days the selector names",
-         %{conn: conn, user: user} do
-      column = user |> board_fixture() |> column_fixture()
-      now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-      {:ok, _} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: now
-        })
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      for {range, days} <- [
-            {"today", 1},
-            {"last_7_days", 7},
-            {"last_30_days", 30},
-            {"last_90_days", 90},
-            {"all_time", 14}
-          ] do
-        html =
-          view |> form("#agents-filter-form", %{"time_range" => range}) |> render_change()
-
-        assert length(Regex.scan(~r/data-agents-pm-trends-bar=/, html)) == days,
-               "expected #{days} day buckets for #{range}"
-      end
-    end
-
-    test "shows the empty hint and zeroed stats when nothing has completed",
-         %{conn: conn} do
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-agents-pm-trends"
-      assert html =~ "data-agents-pm-trends-empty"
-      refute html =~ "data-agents-pm-trends-series"
-      assert pm_trends_value(html, "throughput-today") == "0"
-      assert pm_trends_value(html, "success-rate") == "0%"
-    end
-
-    test "refreshes the PM trends on an agent_event broadcast",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      column = column_fixture(board)
+      seed_completed_at(board, "Claude", now)
 
       {:ok, view, html} = live(conn, ~p"/agents")
-      assert pm_trends_value(html, "throughput-today") == "0"
 
+      refute has_element?(view, "[data-agents-pm-trends]")
+      refute has_element?(view, ~s([data-agents-header-kv="cycle-time"]))
+      refute html =~ "agents-trends-band"
+      refute html =~ "Delivery trends"
+      refute html =~ "Success rate"
+      refute html =~ "Cycle time"
+      # The tiles the page keeps still render.
+      assert has_element?(view, ~s([data-agents-header-kv="completed-today"]))
+    end
+
+    test "/agents renders today's tiles with today's counts", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      column = column_fixture(board, %{name: "Doing"})
       now = DateTime.utc_now() |> DateTime.truncate(:second)
 
       {:ok, _} =
@@ -1318,56 +1150,38 @@ defmodule KanbanWeb.AgentsLiveTest do
           created_by_agent: "Claude",
           completed_by_agent: "Claude",
           status: :completed,
-          completed_at: now
-        })
-
-      send(view.pid, :refresh_agents_data)
-
-      assert pm_trends_value(render(view), "throughput-today") == "1"
-    end
-
-    test "the 30D throughput card is independent of the page time-range selector",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      column = column_fixture(board)
-
-      # Completed 20 days ago and not touched since: inside the trailing 30 days
-      # but outside a 7-day selector window. updated_at is backdated too, since
-      # the selector-filtered page fetch keys off updated_at — that is exactly the
-      # case the bug clamped (the 30D card dropped to 0 under a 7-day selection).
-      completed_at =
-        DateTime.utc_now() |> DateTime.add(-20 * 86_400, :second) |> DateTime.truncate(:second)
-
-      {:ok, task} =
-        column
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Claude",
-          completed_by_agent: "Claude",
-          status: :completed,
-          completed_at: completed_at,
+          claimed_at: now,
+          completed_at: now,
           review_status: :approved,
-          reviewed_at: completed_at,
+          reviewed_at: now,
           reviewed_by_id: user.id
         })
 
-      backdate_updated_at(
-        task,
-        NaiveDateTime.utc_now()
-        |> NaiveDateTime.add(-20 * 86_400, :second)
-        |> NaiveDateTime.truncate(:second)
-      )
+      {:ok, _view, html} = live(conn, ~p"/agents")
+
+      for marker <- ~w(created-today claimed-today completed-today approved-today) do
+        assert marked_value(html, ~s(data-agents-header-kv="#{marker}")) == "1",
+               "expected the #{marker} tile to count today's task"
+      end
+    end
+
+    test "A live claim refreshes today's tiles on an open /agents", %{conn: conn, user: user} do
+      board = board_fixture(user)
+      ready = column_fixture(board, %{name: "Ready"})
+      _doing = column_fixture(board, %{name: "Doing"})
+      task = task_fixture(ready, %{created_by_agent: "Writer"})
 
       {:ok, view, html} = live(conn, ~p"/agents")
-      # Default :all_time selector already shows the 20-day-old completion in 30D.
-      assert pm_trends_value(html, "throughput-30d") == "1"
+      assert marked_value(html, ~s(data-agents-header-kv="claimed-today")) == "0"
 
-      # Narrowing the page selector to 7 days must NOT change the 30D card: the
-      # throughput cards read from a fixed 60-day window, not the selector set.
-      filtered =
-        view |> form("#agents-filter-form", %{"time_range" => "last_7_days"}) |> render_change()
+      {:ok, _claimed, _hook} =
+        Tasks.claim_next_task([], user, board.id, task.identifier, "Runner")
 
-      assert pm_trends_value(filtered, "throughput-30d") == "1"
+      # The claim broadcasts on the board's agent topic; the view debounces
+      # the reload by 250 ms.
+      Process.sleep(400)
+
+      assert marked_value(render(view), ~s(data-agents-header-kv="claimed-today")) == "1"
     end
   end
 
@@ -1725,16 +1539,6 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert html =~ "data-agent-feed-date-header"
     end
 
-    test "the header cycle-time stat is labeled today-scoped", %{conn: conn, user: user} do
-      board = board_fixture(user)
-      seed_working_agent(board, "Claude")
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "Cycle time · today"
-      refute html =~ "Cycle time · avg"
-    end
-
     test "a connect-param timezone threads into the header counters without error",
          %{conn: conn, user: user} do
       board = board_fixture(user)
@@ -1743,10 +1547,9 @@ defmodule KanbanWeb.AgentsLiveTest do
       conn = put_connect_params(conn, %{"timezone" => "America/New_York"})
       {:ok, _view, html} = live(conn, ~p"/agents")
 
-      # The header renders its today counters and today-scoped cycle stat under
-      # the supplied zone (the boundary math is covered by the context tests).
+      # The header renders its today counters under the supplied zone (the
+      # boundary math is covered by the context tests).
       assert html =~ "Approved today"
-      assert html =~ "Cycle time · today"
     end
 
     test "a connect-param timezone renders feed times in that zone",
@@ -1776,50 +1579,6 @@ defmodule KanbanWeb.AgentsLiveTest do
 
       assert html =~ "data-agent-feed"
       assert html =~ ">6:30 PM</time>"
-    end
-
-    test "the header and Delivery-trends Completed-today values agree under a connect-param timezone",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      tz = "America/New_York"
-      {:ok, local_now} = DateTime.now(tz)
-      local_today = DateTime.to_date(local_now)
-      # Local noon today is unambiguously the user's local today (never near a
-      # day boundary) regardless of when the suite runs, so both stats count it.
-      {:ok, noon_local} = DateTime.new(local_today, ~T[12:00:00], tz)
-      completed_at = noon_local |> DateTime.shift_zone!("Etc/UTC") |> DateTime.truncate(:second)
-      seed_completed_at(board, "Claude", completed_at)
-
-      conn = put_connect_params(conn, %{"timezone" => tz})
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      header_today = marked_value(html, ~s(data-agents-header-kv="completed-today"))
-      trends_today = marked_value(html, ~s(data-agents-pm-trends-stat="throughput-today"))
-
-      assert header_today == "1"
-      assert header_today == trends_today
-    end
-
-    test "the chart's most-recent bar agrees with the local Completed-today value under a connect-param timezone",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      tz = "America/New_York"
-      {:ok, local_now} = DateTime.now(tz)
-      local_today = DateTime.to_date(local_now)
-      # Local noon today is unambiguously the user's local today regardless of
-      # when the suite runs, so the most-recent bar must show this completion.
-      {:ok, noon_local} = DateTime.new(local_today, ~T[12:00:00], tz)
-      completed_at = noon_local |> DateTime.shift_zone!("Etc/UTC") |> DateTime.truncate(:second)
-      seed_completed_at(board, "Claude", completed_at)
-
-      conn = put_connect_params(conn, %{"timezone" => tz})
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      trends_today = marked_value(html, ~s(data-agents-pm-trends-stat="throughput-today"))
-      most_recent_bar = bar_count(html, Date.to_iso8601(local_today))
-
-      assert most_recent_bar == "1"
-      assert most_recent_bar == trends_today
     end
   end
 
@@ -1855,8 +1614,7 @@ defmodule KanbanWeb.AgentsLiveTest do
   end
 
   # Seeds a single completed task for `name` at a fixed UTC instant so the
-  # header and Delivery-trends "Completed today" stats have a deterministic
-  # completion to count.
+  # header's "Completed today" stat has a deterministic completion to count.
   defp seed_completed_at(board, name, %DateTime{} = at) do
     doing = column_fixture(board, %{name: "Doing"})
 
@@ -1881,19 +1639,6 @@ defmodule KanbanWeb.AgentsLiveTest do
 
     dd_inner
     |> String.split("</dd>", parts: 2)
-    |> hd()
-    |> String.trim()
-  end
-
-  # Reads the count text of the throughput chart bar for a given ISO date — the
-  # first `<span>` inside that bar holds the bucket count.
-  defp bar_count(html, iso_date) do
-    [_, after_bar] = String.split(html, ~s(data-agents-pm-trends-bar="#{iso_date}"), parts: 2)
-    [_, after_span_open] = String.split(after_bar, "<span", parts: 2)
-    [_, span_inner] = String.split(after_span_open, ">", parts: 2)
-
-    span_inner
-    |> String.split("</span>", parts: 2)
     |> hd()
     |> String.trim()
   end
@@ -2228,7 +1973,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       assert delivery_pos < band_pos and band_pos < roster_pos
     end
 
-    test "keeps the second-tier components (roster, pm-trends, feed) present",
+    test "keeps the second-tier components (roster, feed) present",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
@@ -2237,7 +1982,6 @@ defmodule KanbanWeb.AgentsLiveTest do
       {:ok, _view, html} = live(conn, ~p"/agents")
 
       assert html =~ "data-agents-roster"
-      assert html =~ "data-agents-pm-trends"
       assert html =~ "data-agent-feed"
     end
 
@@ -3324,7 +3068,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute card_task(view, "Writer", task.identifier)
     end
 
-    test "/agents shows an agent working on a task older than the selected range", ctx do
+    test "/agents shows an agent working on a task last updated long ago", ctx do
       task = ctx.doing |> task_fixture() |> claim_task_fixture("Runner", ctx.user)
       old = NaiveDateTime.utc_now() |> NaiveDateTime.add(-10, :day)
 
@@ -3332,7 +3076,6 @@ defmodule KanbanWeb.AgentsLiveTest do
       |> Repo.update_all(set: [updated_at: old])
 
       {:ok, view, _html} = live(ctx.conn, ~p"/agents")
-      view |> form("#agents-filter-form", %{"time_range" => "today"}) |> render_change()
 
       assert card_status(view, "Runner", "working")
       assert card_task(view, "Runner", task.identifier)

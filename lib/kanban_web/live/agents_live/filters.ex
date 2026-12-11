@@ -25,15 +25,6 @@ defmodule KanbanWeb.AgentsLive.Filters do
 
   def parse_board_id(_id), do: nil
 
-  # Explicit allow-list mapping (no String.to_atom on user input); anything
-  # unrecognized falls back to :all_time, the unfiltered default.
-  @doc false
-  def parse_time_range("today"), do: :today
-  def parse_time_range("last_7_days"), do: :last_7_days
-  def parse_time_range("last_30_days"), do: :last_30_days
-  def parse_time_range("last_90_days"), do: :last_90_days
-  def parse_time_range(_range), do: :all_time
-
   @doc false
   def parse_filter("all"), do: :all
   def parse_filter("claims"), do: :claims

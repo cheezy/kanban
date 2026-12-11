@@ -70,8 +70,6 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     Agents.recent_activity(scope: scope, limit: 200)
     Agents.header_stats(scope: scope)
     Agents.fleet_health(scope: scope)
-    Agents.throughput_and_success(scope: scope)
-    Agents.throughput_trends(scope: scope)
     Agents.agent_detail("Claude", scope: scope)
   end
 
@@ -82,8 +80,6 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     Agents.recent_activity_from(tasks, 200)
     Agents.header_stats_from(tasks)
     Agents.fleet_health_from(agents)
-    Agents.throughput_and_success_from(tasks)
-    Agents.throughput_trends_from(tasks)
     Agents.agent_detail_from(tasks, "Claude")
   end
 
@@ -95,11 +91,11 @@ defmodule Kanban.Agents.SharedFetchQueryCountTest do
     keyword_queries = count_queries(fn -> keyword_path(scope) end)
     shared_queries = count_queries(fn -> shared_path(scope) end)
 
-    # The old path re-fetches the task set for each of the 7 consumers. Since the
+    # The old path re-fetches the task set for each of the 5 consumers. Since the
     # W1733 projection each fetch is now a SINGLE joined SELECT (no main-SELECT +
     # 3 preload batches), so the per-metric path issues about one query per
     # consumer instead of ~4 — still far more than the shared path.
-    assert keyword_queries >= 7
+    assert keyword_queries >= 5
 
     # The new path fetches once (one projected SELECT) and every derivation reuses
     # that in-memory list with no further queries.

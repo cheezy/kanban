@@ -157,8 +157,7 @@ defmodule Kanban.Agents do
           created_today: non_neg_integer(),
           claimed_today: non_neg_integer(),
           completed_today: non_neg_integer(),
-          approved_today: non_neg_integer(),
-          avg_cycle_minutes: number()
+          approved_today: non_neg_integer()
         }
   def header_stats(opts \\ []), do: Metrics.header_stats(opts)
 
@@ -167,15 +166,14 @@ defmodule Kanban.Agents do
   `header_stats/1`; lets the Agents view share one fetch across metrics.
 
   `timezone` is the viewer's IANA zone — the "today" boundary for the counters
-  and the today-scoped cycle time are derived in it (defaulting to `"Etc/UTC"`,
+  is derived in it (defaulting to `"Etc/UTC"`,
   with a UTC fallback for an unknown zone).
   """
   @spec header_stats_from([Task.t()], String.t()) :: %{
           created_today: non_neg_integer(),
           claimed_today: non_neg_integer(),
           completed_today: non_neg_integer(),
-          approved_today: non_neg_integer(),
-          avg_cycle_minutes: number()
+          approved_today: non_neg_integer()
         }
   def header_stats_from(tasks, timezone \\ "Etc/UTC"),
     do: Metrics.header_stats_from(tasks, timezone)
@@ -205,75 +203,6 @@ defmodule Kanban.Agents do
           stuck: non_neg_integer()
         }
   def fleet_health_from(agents), do: Metrics.fleet_health_from(agents)
-
-  @doc """
-  Returns fleet-wide throughput counts and an overall success rate.
-
-  Delegates to `Kanban.Agents.Metrics.throughput_and_success/1`; see there for
-  the returned map shape.
-  """
-  @spec throughput_and_success(keyword()) :: %{
-          completed_today: non_neg_integer(),
-          completed_7d: non_neg_integer(),
-          completed_30d: non_neg_integer(),
-          completed_prev_today: non_neg_integer(),
-          completed_prev_7d: non_neg_integer(),
-          completed_prev_30d: non_neg_integer(),
-          success_rate: float()
-        }
-  def throughput_and_success(opts \\ []), do: Metrics.throughput_and_success(opts)
-
-  @doc """
-  Throughput counts and success rate computed from an already-fetched task
-  list. Same shape as `throughput_and_success/1`. Pass the viewer's `timezone`
-  so `completed_today`/`completed_prev_today` are counted on the local day and
-  agree with the header's `completed_today`; omitted, it falls back to UTC.
-  """
-  @spec throughput_and_success_from([Task.t()], String.t()) :: %{
-          completed_today: non_neg_integer(),
-          completed_7d: non_neg_integer(),
-          completed_30d: non_neg_integer(),
-          completed_prev_today: non_neg_integer(),
-          completed_prev_7d: non_neg_integer(),
-          completed_prev_30d: non_neg_integer(),
-          success_rate: float()
-        }
-  def throughput_and_success_from(tasks, timezone \\ "Etc/UTC"),
-    do: Metrics.throughput_and_success_from(tasks, timezone)
-
-  @doc """
-  Returns a per-day throughput time-series and an aggregate cycle-time metric.
-
-  Delegates to `Kanban.Agents.Metrics.throughput_trends/1`; see there for the
-  returned map shape and the `:days` window option.
-  """
-  @spec throughput_trends(keyword()) :: %{
-          series: [%{date: Date.t(), count: non_neg_integer()}],
-          avg_cycle_minutes: number()
-        }
-  def throughput_trends(opts \\ []), do: Metrics.throughput_trends(opts)
-
-  @doc """
-  Per-day throughput series and cycle-time metric computed from an
-  already-fetched task list over a `days`-day window. Same shape as
-  `throughput_trends/1`. Pass the viewer's `timezone` to bucket each day on the
-  local calendar (so the most-recent bar agrees with the local "Completed
-  today" stat); omitted, it falls back to UTC bucketing.
-  """
-  @spec throughput_trends_from([Task.t()], integer(), String.t()) :: %{
-          series: [%{date: Date.t(), count: non_neg_integer()}],
-          avg_cycle_minutes: number()
-        }
-  def throughput_trends_from(tasks, days \\ Metrics.default_trend_days(), timezone \\ "Etc/UTC"),
-    do: Metrics.throughput_trends_from(tasks, days, timezone)
-
-  @doc """
-  The default throughput-trends window (in days). Delegates to
-  `Kanban.Agents.Metrics.default_trend_days/0` so callers (e.g. the Agents
-  LiveView) can request the default window while passing a viewer timezone.
-  """
-  @spec default_trend_days() :: pos_integer()
-  defdelegate default_trend_days(), to: Metrics
 
   @doc """
   Returns a per-agent drill-down for the named agent, or `nil` if unknown.
@@ -347,7 +276,7 @@ defmodule Kanban.Agents do
     do: Detail.from_tasks(tasks, name_or_identity)
 
   # --- Query (delegated to Kanban.Agents.Queries) ----------------------------
-  # The scoped task fetch/projection and window/cap helpers were extracted into
+  # The scoped task fetch/projection and cap helpers were extracted into
   # `Kanban.Agents.Queries` (W1738). These delegates keep the `Kanban.Agents`
   # public API — the entry points the derivation modules, the LiveView, and the
   # DeliveryRollup bridge call — unchanged.
@@ -363,18 +292,6 @@ defmodule Kanban.Agents do
 
   @doc false
   defdelegate fetch_target_bridged_tasks(opts), to: Queries
-
-  @doc false
-  defdelegate window_start_naive(days_back, timezone), to: Queries
-
-  @doc false
-  defdelegate time_range_days_back(range), to: Queries
-
-  @doc false
-  defdelegate within_fixed_window(tasks, days_back, timezone), to: Queries
-
-  @doc false
-  defdelegate within_time_range(tasks, range, timezone), to: Queries
 
   # --- Shared identity primitives --------------------------------------------
   # Owner/identity resolution reused by the Roster, Events, and Detail modules,
