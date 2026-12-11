@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,7 +31,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -152,19 +149,15 @@ private fun ShellMain(state: ShellState, actions: ShellActions) {
 }
 
 /**
- * The design's `.m3-navbar`: Material's 80 dp bar with the board's 24 dp
- * below its destinations, above the system's navigation bar inset,
- * [systemInsets].
+ * The design's `.m3-navbar`: Material's 80 dp bar above the system's
+ * navigation bar inset. The board's 24 px below the destinations is that
+ * inset, the height of Android's `.safe-bottom`, so the bar adds no padding
+ * of its own.
  */
 @Composable
-internal fun ShellNavigationBar(
-    state: ShellState,
-    actions: ShellActions,
-    readings: Map<Destination, String?>,
-    systemInsets: WindowInsets = NavigationBarDefaults.windowInsets
-) {
+private fun ShellNavigationBar(state: ShellState, actions: ShellActions, readings: Map<Destination, String?>) {
     val itemColors = destinationColors()
-    NavigationBar(windowInsets = systemInsets.add(WindowInsets(bottom = BAR_BOTTOM))) {
+    NavigationBar {
         for (destination in Destination.entries) {
             val selected = destination == state.selected
             NavigationBarItem(
@@ -365,7 +358,6 @@ private fun NewTaskButton(onClick: () -> Unit) {
     }
 }
 
-private val BAR_BOTTOM = 24.dp
 private val RAIL_WIDTH = 88.dp
 private val RAIL_PADDING = 24.dp
 private val RAIL_SPACING = 12.dp

@@ -370,10 +370,11 @@ W2833 (the app shell), fixed in the task:
 
 W2833's follow-up (the shell drawn as its boards do), fixed in the change:
 
-- Robolectric's insets are 0, so a test of padding "plus the system inset"
-  dispatches one (`ViewCompat.dispatchApplyWindowInsets` with
-  `WindowInsetsCompat`) and asserts the sum; without it, dropping the inset
-  passes every test.
+- Robolectric's insets are 0, so a test of the system inset dispatches one
+  to the shown screen (`ViewCompat.dispatchApplyWindowInsets` with
+  `WindowInsetsCompat`), never passes it as an argument the screen does not
+  use, and asserts what sits below; without it, dropping the inset passes
+  every test.
 - A guard whose branch changes nothing a test can see (`if (!onBar)` around
   items a `NavigationSuiteType.None` suite never draws) is removed.
 - A Material component that stands in for a board's element takes every value

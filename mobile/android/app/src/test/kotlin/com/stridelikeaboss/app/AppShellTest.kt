@@ -3,16 +3,11 @@ package com.stridelikeaboss.app
 import android.content.Context
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.R as MaterialR
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -31,6 +26,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -60,11 +56,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * What the shell shows for each state the router gives it, what TalkBack
- * reads, and which action each control sends. The router's own decisions are
- * in [AppRouterTest].
+ * reads, and which action each control sends; and that it draws the bar, the
+ * rail and the New task sheet at the sizes, colours and insets the
+ * AndroidMain, AndroidTabletReview and AndroidCapture boards give, each test's
+ * name saying which value it holds. The router's own decisions are in
+ * [AppRouterTest].
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -306,6 +306,26 @@ class AppShellTest {
     }
 
     @Test
+    fun `the New task sheet's Cancel sits directly on the system's navigation bar`() {
+        show(ShellState(sheet = ShellSheet.NEW_TASK))
+        compose.runOnUiThread {
+            val view = ShadowDialog.getLatestDialog().window!!.decorView
+            val px = (SYSTEM_BAR.value * compose.activity.resources.displayMetrics.density).roundToInt()
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, px))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
+        }
+
+        val sheetRoot = compose.onAllNodes(isRoot()).fetchSemanticsNodes().last().boundsInRoot
+        val cancel =
+            compose.onNode(hasText(string(DesignR.string.capture_cancel)) and hasClickAction())
+                .getUnclippedBoundsInRoot()
+        val below = with(compose.density) { (sheetRoot.bottom - cancel.bottom.toPx()).toDp() }
+        assertEquals(SYSTEM_BAR.value.roundToInt(), below.value.roundToInt())
+    }
+
+    @Test
     fun `the New task sheet's title is the design's 22 sp line at a line height of 1_45`() {
         show(ShellState(sheet = ShellSheet.NEW_TASK))
 
@@ -315,23 +335,20 @@ class AppShellTest {
     }
 
     @Test
-    fun `the bar keeps the design's 24 dp below its destinations above the system's navigation bar`() {
-        compose.setContent {
-            StrideTheme {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    ShellNavigationBar(
-                        ShellState(),
-                        actions,
-                        Destination.entries.associateWith { null },
-                        systemInsets = WindowInsets(bottom = SYSTEM_BAR)
-                    )
-                }
-            }
+    fun `the bar's destinations sit directly on the system's navigation bar`() {
+        show(ShellState())
+        compose.runOnUiThread {
+            val view = compose.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            val px = (SYSTEM_BAR.value * compose.activity.resources.displayMetrics.density).roundToInt()
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, px))
+                .build()
+            ViewCompat.dispatchApplyWindowInsets(view, insets)
         }
 
         val bottom = compose.onRoot().getUnclippedBoundsInRoot().bottom
         val now = destination(Destination.NOW).getUnclippedBoundsInRoot()
-        assertEquals((SYSTEM_BAR + 24.dp).value.roundToInt(), (bottom - now.bottom).value.roundToInt())
+        assertEquals(SYSTEM_BAR.value.roundToInt(), (bottom - now.bottom).value.roundToInt())
     }
 
     @Test
@@ -477,13 +494,13 @@ class AppShellTest {
     }
 
     @Test
-    fun `the bar is the design's 104 dp, its destinations 80 dp with 24 dp below them`() {
+    fun `the bar's destinations are 80 dp with nothing below them but the system's inset`() {
         show(ShellState())
 
         val bottom = compose.onRoot().getUnclippedBoundsInRoot().bottom
         val now = destination(Destination.NOW).getUnclippedBoundsInRoot()
         assertEquals(
-            listOf(104f, 24f),
+            listOf(80f, 0f),
             listOf(bottom - now.top, bottom - now.bottom).map { it.value.roundToInt().toFloat() }
         )
     }

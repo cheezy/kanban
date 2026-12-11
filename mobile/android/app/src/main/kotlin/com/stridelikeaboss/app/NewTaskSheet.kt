@@ -33,7 +33,9 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
  * The New task sheet, a placeholder until the capture task fills it, as the
  * AndroidCapture board draws its `.sheet`: `--surface`, which is the sheet's
  * default container, `surfaceContainerLow`; its content padded 16 dp at each
- * side and 24 dp below, 14 dp apart; a 32 by 4 dp `.grabber` in
+ * side, 14 dp apart, and below it only the sheet's default system inset: the
+ * board's 24 px below is Android's `.safe-bottom`, the system's navigation
+ * bar, as the shell's bar reads it; a 32 by 4 dp `.grabber` in
  * `--line-strong` with 18 dp above it and 18 dp below it to the title; the
  * title alone on its row; Cancel, the board's label before a save, in an
  * end-aligned row of its own at the bottom, drawn as the board's Android
@@ -64,7 +66,7 @@ internal fun NewTaskSheet(onClose: () -> Unit) {
             modifier = Modifier
                 .underHandle((HANDLE_PADDING - GRABBER_ABOVE) + (HANDLE_PADDING - GRABBER_BELOW))
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(

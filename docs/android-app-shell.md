@@ -30,9 +30,9 @@ app decides. Only the shell shows what the server said about the person.
 `AppShell` draws the top app bar, the selected destination's screen and the
 navigation Material's `NavigationSuiteScaffoldLayout` places for the window:
 on a phone, a navigation bar of Now, Review, Boards and Agents with its pill
-indicator, 24 dp of padding below the destinations above the system's
-navigation bar; on a wider window, the AndroidTabletReview board's 88 dp rail
-on surface-2, with the New task button, its icon alone, at its top. On Now's
+indicator, its destinations directly above the system's navigation bar,
+whose inset is the board's 24 dp; on a wider window, the
+AndroidTabletReview board's 88 dp rail on surface-2, with the New task button, its icon alone, at its top. On Now's
 first screen the top bar shows the person's avatar, which opens Settings, and
 on a phone the New task button floats above the bar; another destination, or
 a screen pushed on Now, shows neither, while the rail keeps its New task
@@ -40,7 +40,8 @@ button on every destination. A pushed screen shows a back arrow labelled Back.
 
 The New task sheet is the AndroidCapture board's: a 48 dp drag handle whose
 grabber has 18 dp above and below it, and the `--scrim` token behind it in
-both themes.
+both themes. Below Cancel it pads only the system's navigation bar, whose
+inset is the board's 24 dp, as the bar does.
 
 Each destination's screen is a blank placeholder until the task that builds it
 replaces it.
