@@ -149,7 +149,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           "Group goals from any of your boards under a dated target, follow its progress and status, and archive it when it's done.",
         tags: ["planning", "workflow"],
         content_type: "guide",
-        reading_time: 6,
+        reading_time: 7,
         created_at: ~D[2026-10-24],
         steps: [
           %{
@@ -194,6 +194,18 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
             title: "Progress and Status",
             content:
               "Progress counts the tasks under the target's goals. An archived task counts only if it was completed.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the estimated completion is after the date. The estimate comes from how long tasks have been taking on those boards, so an estimate on or before the date reads **On-track** even when the work started slowly. Only when there's no estimate does Stride fall back to the calendar: the target is at risk when the share of work done trails the share of time gone by more than 15 points.\n- **On-track**: anything else, including a target with no goals.\n\nThe Agents page shows the same statuses, as [Watching Your Agents](/resources/watching-your-agents) explains.",
+            image: nil
+          },
+          %{
+            title: "Why This Target Is at Risk",
+            content:
+              "When a target is **At-risk**, its page shows **Why this target is at risk** under the header, with each reason that applies:\n\n- The estimate is after the date: finishing at the current pace would land after the target date. Reduce the remaining work or move the date.\n- It waits on another target: when the estimate is after the date because the target waits on another one, it also names the target it waits on and when that one is estimated to finish, since this target's own work is counted from that date. If you can't see that target, it's called another target. Dependencies between targets aren't turned on for everyone yet, so you may not see this reason.\n- There's no forecast yet: with no estimate, the target's completed work trails the time gone by since it was created by more than 15 points. Finish more of its work or move the date.\n- A goal has stalled: each stalled goal is listed with the agents holding it up, marked **Stuck** or **Dormant**.\n\nOnly goals you can see are listed. A target that isn't at risk, an archived target, or one with no goal you can see shows no section.",
+            image: nil
+          },
+          %{
+            title: "Stepping In From the Target Page",
+            content:
+              "Next to each stalled goal, **Reassign** and **Reprioritize** let you get it moving again, without leaving the target page. They appear only for:\n\n- the target's owner, if they also belong to the goal's board, with any access, or\n- the board's owner. An org-admin counts as the owner of their Organization's boards.\n\nEveryone else who can open the page reads the reasons but sees no buttons, and Stride checks again when you confirm. The dialogs and **Undo** work as they do on the Agents page, as [Watching Your Agents](/resources/watching-your-agents) explains, and the section reloads after each change.",
             image: nil
           },
           %{

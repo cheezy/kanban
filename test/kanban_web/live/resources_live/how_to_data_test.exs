@@ -3246,6 +3246,45 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert planning =~ "Members of the board can open it."
       refute planning =~ ~r/publicly|shared board/i
     end
+
+    test "the target page's at-risk section agrees with the code and target-dependencies.md" do
+      planning = agents_and_planning_content(["planning-with-targets"])
+      explainer = File.read!("lib/kanban_web/components/target_risk_explainer.ex")
+      show = File.read!("lib/kanban_web/live/target_live/show.html.heex")
+      interventions = File.read!("lib/kanban/tasks/interventions.ex")
+      dependencies = File.read!("docs/target-dependencies.md")
+
+      # The section is the explainer with the :target heading, on the target page.
+      assert explainer =~ ~s|defp heading(:target), do: gettext("Why this target is at risk")|
+      assert show =~ "heading={:target}"
+      assert planning =~ "its page shows **Why this target is at risk**"
+
+      # The predecessor reason shows only beside a slip, never on its own, and
+      # states when the predecessor is estimated to finish.
+      assert explainer =~ "defp predecessor_late(true, %{estimate: %Date{}} = waiting_on)"
+      assert explainer =~ "estimated to finish %{estimate}, so its own work is counted"
+      assert planning =~ "when the estimate is after the date because the target waits on"
+      assert planning =~ "since this target's own work is counted from that date"
+      refute planning =~ "estimated to finish late"
+
+      # The developer guide names the target page wherever it names /agents.
+      assert dependencies =~ "for a slipped target adds that\n  it waits on the predecessor"
+      assert dependencies =~ "- **in Why this target is at risk on the target page**"
+
+      assert dependencies =~
+               "risk explainer and in Why this\n  target is at risk on the target page;"
+
+      # Reassign and Reprioritize follow can_intervene?/2: the target's owner or
+      # the board's owner, on a board the viewer can access.
+      assert interventions =~
+               "Targets.owner?(target, user) or Boards.owner?(goal.column.board, user)"
+
+      assert interventions =~ "owner?(goal, user) and accessible?(scope, goal)"
+      assert planning =~ "the target's owner, if they also belong to the goal's board"
+
+      assert planning =~
+               "Everyone else who can open the page reads the reasons but sees no buttons"
+    end
   end
 
   describe "task details guides" do
