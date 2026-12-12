@@ -6,7 +6,6 @@ defmodule KanbanWeb.API.Me.ReviewFileTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.DevicesFixtures
-  import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
 
@@ -192,17 +191,14 @@ defmodule KanbanWeb.API.Me.ReviewFileTest do
                ctx.phone |> get_file(task.id, 1) |> json_response(200) |> Map.fetch!("data")
     end
 
-    test "answers plan_required on a free board when plans are enforced", ctx do
+    test "still serves a free board when plans are enforced, the app being open to all", ctx do
       task = pending_task!(ctx.review, reviewed_attrs())
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
 
       assert ctx.phone |> get_file(task.id, 0) |> json_response(200)
 
       enforce_plans()
 
-      assert %{"error" => "plan_required", "feature" => "mobile_app"} =
-               ctx.phone |> get_file(task.id, 0) |> json_response(403)
+      assert ctx.phone |> get_file(task.id, 0) |> json_response(200)
     end
 
     test "matches the documented response schema", ctx do

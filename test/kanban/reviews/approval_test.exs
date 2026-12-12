@@ -212,30 +212,17 @@ defmodule Kanban.Reviews.ApprovalTest do
       small = pending_task!(ctx.review)
       no_signature = %{"review_requested_at" => @requested_param}
 
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
-      enforce_plans()
-
       # 1. Access beats every later check.
       assert {:error, :not_found} =
                Approval.approve(ctx.scope, ctx.phone, read_only.id, no_signature)
 
-      # 2. The plan beats the body, the state, the guard and the signature.
-      for params <- [no_signature, %{}, %{"review_requested_at" => "yesterday"}] do
-        assert {:error, {:plan_required, :mobile_app}} =
-                 Approval.approve(ctx.scope, ctx.phone, decided.id, params)
-      end
-
-      workspace = org_workspace_fixture(organization)
-      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
-
-      # 3. A missing or malformed review_requested_at beats the state.
+      # 2. A missing or malformed review_requested_at beats the state.
       for bad <- [%{}, %{"review_requested_at" => "yesterday"}, %{"review_requested_at" => 5}] do
         assert {:error, {:bad_request, _message}} =
                  Approval.approve(ctx.scope, ctx.phone, decided.id, bad)
       end
 
-      # 4. State beats the guard and the signature.
+      # 3. State beats the guard and the signature.
       assert {:error, {:conflict, :already_decided, %{id: id}}} =
                Approval.approve(ctx.scope, ctx.phone, decided.id, no_signature)
 
@@ -246,7 +233,7 @@ defmodule Kanban.Reviews.ApprovalTest do
                  "review_requested_at" => "2026-11-18T09:31:00Z"
                })
 
-      # 5. The guard beats the signature.
+      # 4. The guard beats the signature.
       assert {:error, {:too_large_for_phone, %{files: 11}}} =
                Approval.approve(ctx.scope, ctx.phone, large.id, no_signature)
 
@@ -259,10 +246,10 @@ defmodule Kanban.Reviews.ApprovalTest do
       assert [%{metadata: %{"reason" => "missing"}}] = rejected_rows()
     end
 
-    test "a challenge runs checks 1 to 5 and binds the task's own stamp", ctx do
+    test "a challenge runs checks 1 to 4 and binds the task's own stamp", ctx do
       large = pending_task!(ctx.review, large_change())
 
-      # 3. A missing or malformed fingerprint is a bad request before the
+      # 2. A missing or malformed fingerprint is a bad request before the
       # state and the guard.
       for bad <- [%{}, %{"review_fingerprint" => "nope"}] do
         assert {:error, {:bad_request, _message}} =
@@ -546,15 +533,14 @@ defmodule Kanban.Reviews.ApprovalTest do
   end
 
   # Grants the person and ctx.board the :mobile_app plan with plans enforced.
-  # Returns the membership, the board's own (personal) workspace id and the
-  # Organization workspace id it was moved to.
+  # Returns the membership.
   defp paid!(ctx) do
     organization = organization_fixture()
     member = organization_member_fixture(organization, ctx.user)
     enforce_plans()
     paid_id = org_workspace_fixture(organization).id
     move_board!(ctx.board, paid_id)
-    %{member: member, personal_id: ctx.board.workspace_id, paid_id: paid_id}
+    %{member: member}
   end
 
   defp move_board!(board, workspace_id),
@@ -599,76 +585,19 @@ defmodule Kanban.Reviews.ApprovalTest do
       assert id == other.id
     end
 
-    test "refuses when the person's plan is gone after the checks", ctx do
-      %{member: member} = paid!(ctx)
-      task = pending_task!(ctx.review)
-      scope = snapshot_scope(ctx, member)
-      challenge = challenge!(%{ctx | scope: scope}, task)
-
-      # Committed after the request was admitted: the scope still carries the
-      # membership, so only the check under the lock reads it from the database.
-      Repo.delete!(member)
-
-      assert {:error, {:plan_required, :mobile_app}} =
-               approve_with(%{ctx | scope: scope}, task, challenge)
-
-      assert still_pending?(task)
-      assert Repo.get!(ApprovalChallenge, challenge.id).used_at == nil
-    end
-
-    test "refuses when only the board plan is gone", ctx do
-      %{personal_id: personal_id} = paid!(ctx)
-      task = pending_task!(ctx.review)
-
-      {:ok, pending, requested} =
-        DecisionChecks.decidable(
-          ctx.scope,
-          task.id,
-          %{"review_requested_at" => @requested_param},
-          :required
-        )
-
-      # The board moves to a workspace without the plan between the checks and
-      # the lock; the person keeps theirs.
-      move_board!(ctx.board, personal_id)
-      assert :ok = Kanban.Plans.check_user(ctx.scope, :mobile_app, surface: :controller)
-
-      assert {:error, {:plan_required, :mobile_app}} =
-               recheck_in_transaction(ctx.scope, ctx.phone, pending, requested)
-
-      assert still_pending?(task)
-    end
-
-    test "refuses a board with no plan", ctx do
+    test "approves a free person on a free board, the app being open to every plan", ctx do
       organization = organization_fixture()
       member = organization_member_fixture(organization, ctx.user)
       enforce_plans()
       # ctx.board stays in the person's personal workspace, which has no plan.
       task = pending_task!(ctx.review)
 
-      assert {:error, {:plan_required, :mobile_app}} =
+      assert {:ok, %{id: id}} =
                recheck_in_transaction(snapshot_scope(ctx, member), ctx.phone, task, @requested_at)
 
+      assert id == task.id
       assert still_pending?(task)
-    end
-
-    test "replay still checks the plan", ctx do
-      %{member: member, personal_id: personal_id, paid_id: paid_id} = paid!(ctx)
-      task = pending_task!(ctx.review)
-
       assert :ok = DecisionChecks.replayable(ctx.scope, task.id)
-
-      move_board!(ctx.board, personal_id)
-
-      assert {:error, {:plan_required, :mobile_app}} =
-               DecisionChecks.replayable(ctx.scope, task.id)
-
-      move_board!(ctx.board, paid_id)
-      assert :ok = DecisionChecks.replayable(ctx.scope, task.id)
-      Repo.delete!(member)
-
-      assert {:error, {:plan_required, :mobile_app}} =
-               DecisionChecks.replayable(ctx.scope, task.id)
     end
   end
 

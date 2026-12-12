@@ -15,11 +15,6 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
   alias Kanban.ApiTokens
 
   @path "/api/me/notification_settings"
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
 
   setup do
     user = user_fixture()
@@ -190,26 +185,27 @@ defmodule KanbanWeb.API.Me.NotificationSettingsControllerTest do
   end
 
   describe "plan gating" do
-    test "plan_required when the person has no paid access", ctx do
+    test "the settings are open to a person with no paid access, the app being open to all",
+         ctx do
       enforce_plans()
 
-      assert show(ctx.phone) |> json_response(403) == @plan_required
+      assert show(ctx.phone) |> json_response(200)
 
-      assert ctx.phone |> put_settings(%{"mode" => "every"}) |> json_response(403) ==
-               @plan_required
+      assert ctx.phone |> put_settings(%{"mode" => "every"}) |> json_response(200)
 
-      refute Kanban.Repo.get(Kanban.Notifications.PushSettings, ctx.user.id).mode == :every
+      assert Kanban.Repo.get(Kanban.Notifications.PushSettings, ctx.user.id).mode == :every
     end
 
-    test "the context refuses a crafted change from a user without paid access", ctx do
+    test "the context accepts a change from a user without paid access for :mobile_app", ctx do
       enforce_plans()
 
-      assert Kanban.Notifications.update_push_settings(ctx.scope, %{"mode" => "every"},
-               via: :ios,
-               feature: :mobile_app
-             ) == {:error, {:plan_required, :mobile_app}}
+      assert {:ok, _settings} =
+               Kanban.Notifications.update_push_settings(ctx.scope, %{"mode" => "every"},
+                 via: :ios,
+                 feature: :mobile_app
+               )
 
-      assert Kanban.Repo.get(Kanban.Notifications.PushSettings, ctx.user.id).mode == :decisions
+      assert Kanban.Repo.get(Kanban.Notifications.PushSettings, ctx.user.id).mode == :every
     end
   end
 

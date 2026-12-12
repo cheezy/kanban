@@ -296,7 +296,7 @@ defmodule Kanban.Targets.AppTargets do
   end
 
   defp unlocked(goals) do
-    goals |> Enum.map(&board_id/1) |> Enum.uniq() |> Plans.unlocked_board_ids()
+    goals |> Enum.map(&board_id/1) |> Enum.uniq() |> Plans.unlocked_board_ids(:mobile_app)
   end
 
   defp on_unlocked?(goal, unlocked), do: MapSet.member?(unlocked, board_id(goal))

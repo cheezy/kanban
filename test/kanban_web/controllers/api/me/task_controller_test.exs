@@ -25,11 +25,6 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
   alias Kanban.Tasks.Task
   alias Kanban.Tasks.TaskHistory
 
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
   @forbidden %{"error" => "Forbidden", "message" => "This needs write access to the board."}
   @not_found %{"error" => "Not Found"}
   @locales ~w(de en es fr ja pt zh)
@@ -725,36 +720,14 @@ defmodule KanbanWeb.API.Me.TaskControllerTest do
   end
 
   describe "plans" do
-    test "board outside the plan answers plan_required", ctx do
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
+    test "a board outside the plan is served, the app being open to every plan", ctx do
       task = task_fixture(ctx.cols["Ready"])
       enforce_plans()
 
-      for conn <- [
-            api_get(ctx.phone, "/api/me/tasks/#{task.id}"),
-            comment(ctx.phone, task.id, %{content: "hi"}),
-            move(ctx.phone, task.id),
-            capture(ctx.phone, capture_body(ctx.board))
-          ] do
-        assert json_response(conn, 403) == @plan_required
-      end
-
-      assert Tasks.list_comments(task) == []
-      assert Repo.reload!(task).column_id == ctx.cols["Ready"].id
-    end
-
-    test "a person outside an Organization is refused before any lookup", ctx do
-      enforce_plans()
-
-      for conn <- [
-            api_get(ctx.phone, "/api/me/tasks/123456"),
-            comment(ctx.phone, 123_456, %{}),
-            move(ctx.phone, 123_456),
-            capture(ctx.phone, %{})
-          ] do
-        assert json_response(conn, 403) == @plan_required
-      end
+      assert ctx.phone |> api_get("/api/me/tasks/#{task.id}") |> json_response(200)
+      assert ctx.phone |> comment(task.id, %{content: "hi"}) |> json_response(201)
+      assert ctx.phone |> move(task.id) |> json_response(200)
+      assert ctx.phone |> capture(capture_body(ctx.board)) |> json_response(201)
     end
 
     test "under enforcement, a task in the person's Organization is served", ctx do

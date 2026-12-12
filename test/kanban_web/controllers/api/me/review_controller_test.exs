@@ -165,7 +165,7 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       assert api_ids(ctx.phone) == web_ids(ctx.user)
     end
 
-    test "under enforcement the app leaves out plan-locked boards and keeps the web order", ctx do
+    test "under enforcement the app keeps plan-locked boards and the web order", ctx do
       org_board = ctx.user |> board_fixture() |> then(&into_org_workspace!(ctx.user, &1))
       org_review = column_fixture(org_board, %{name: "Review"})
 
@@ -177,7 +177,7 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
 
       web = web_ids(ctx.user)
       assert web == [locked.id, first.id, second.id]
-      assert api_ids(ctx.phone) == Enum.reject(web, &(&1 == locked.id))
+      assert api_ids(ctx.phone) == web
     end
   end
 
@@ -335,20 +335,14 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       end
     end
 
-    test "answers plan_required on a free board when plans are enforced", ctx do
+    test "still serves a free board when plans are enforced, the app being open to all", ctx do
       task = pending_task!(ctx.review)
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
 
       assert ctx.phone |> get_review(task.id) |> json_response(200)
 
       enforce_plans()
 
-      assert ctx.phone |> get_review(task.id) |> json_response(403) == %{
-               "error" => "plan_required",
-               "feature" => "mobile_app",
-               "message" => "The Stride app is available to boards in an Organization."
-             }
+      assert ctx.phone |> get_review(task.id) |> json_response(200)
     end
 
     test "under enforcement, a board in the person's Organization is served", ctx do
@@ -362,12 +356,11 @@ defmodule KanbanWeb.API.Me.ReviewControllerTest do
       assert id == task.id
     end
 
-    test "under enforcement, a person outside an Organization is refused before any lookup",
+    test "under enforcement, a person outside an Organization is looked up like any other",
          ctx do
       enforce_plans()
 
-      assert %{"error" => "plan_required"} =
-               ctx.phone |> get_review(123_456) |> json_response(403)
+      assert %{"error" => "Not Found"} = ctx.phone |> get_review(123_456) |> json_response(404)
     end
 
     test "an agent API token and a made-up token are refused", ctx do

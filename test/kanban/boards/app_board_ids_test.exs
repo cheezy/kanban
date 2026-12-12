@@ -38,7 +38,7 @@ defmodule Kanban.Boards.AppBoardIdsTest do
     assert Boards.list_app_board_ids(ctx.scope) == [board.id]
   end
 
-  test "leaves out the boards the plan does not unlock", ctx do
+  test "keeps the boards the plan does not unlock, the app being open to every plan", ctx do
     free = ai_optimized_board_fixture(ctx.user)
     organization = organization_fixture()
     organization_member_fixture(organization, ctx.user)
@@ -53,7 +53,7 @@ defmodule Kanban.Boards.AppBoardIdsTest do
     assert Boards.list_app_board_ids(ctx.scope) == Enum.sort([free.id, paid.id])
 
     enforce_plans()
-    assert Boards.list_app_board_ids(ctx.scope) == [paid.id]
+    assert Boards.list_app_board_ids(ctx.scope) == Enum.sort([free.id, paid.id])
   end
 
   test "a person with no boards, or a scope with no user, gets none", ctx do

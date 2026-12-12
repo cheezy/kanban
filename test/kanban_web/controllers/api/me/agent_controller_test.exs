@@ -20,11 +20,6 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
   alias Kanban.Repo
   alias Kanban.Tasks
 
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
   @not_found %{"error" => "Not Found"}
 
   setup do
@@ -308,23 +303,25 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
                ctx.phone |> api_get("/api/me/agents") |> json_response(200)
     end
 
-    test "a free person gets plan_required while plans are enforced", ctx do
+    test "a free person is served while plans are enforced, the app being open to all", ctx do
       enforce_plans()
       conn = api_get(ctx.phone, "/api/me/agents")
 
-      assert json_response(conn, 403) == @plan_required
+      assert json_response(conn, 200)
       assert get_resp_header(conn, "cache-control") == ["private, no-store"]
     end
 
-    test "boards outside the plan are left out", ctx do
+    test "boards outside the plan are listed too", ctx do
       enforce_plans()
       org_board = ai_optimized_board_fixture(ctx.user)
       into_org_workspace!(ctx.user, org_board)
       agent_task(columns(org_board)["Doing"], %{})
       agent_task(ctx.cols["Doing"], %{created_by_agent: "Codex"})
 
-      assert %{"data" => %{"agents" => [%{"name" => "Claude"}]}} =
+      assert %{"data" => %{"agents" => agents}} =
                ctx.phone |> api_get("/api/me/agents") |> json_response(200)
+
+      assert agents |> Enum.map(& &1["name"]) |> Enum.sort() == ["Claude", "Codex"]
     end
 
     test "counts today's work in the device's time zone", ctx do
@@ -469,19 +466,13 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       end
     end
 
-    test "checks the person's plan, then the goal, then the board's plan", ctx do
+    test "serves a goal on a free board while plans are enforced, the app being open to all",
+         ctx do
       enforce_plans()
       goal = failed_goal!(ctx.cols["Backlog"])
 
-      # A free person: plan_required, whatever the id.
-      assert ctx.phone |> api_get("/api/me/goals/#{goal.id}/after_goal") |> json_response(403) ==
-               @plan_required
-
-      # In an Organization, a board outside it is plan_required only once seen.
-      workspace = into_org_workspace!(ctx.user, ai_optimized_board_fixture(ctx.user))
-
-      assert ctx.phone |> api_get("/api/me/goals/#{goal.id}/after_goal") |> json_response(403) ==
-               @plan_required
+      assert %{"data" => %{"failed" => true}} =
+               ctx.phone |> api_get("/api/me/goals/#{goal.id}/after_goal") |> json_response(200)
 
       stranger = user_fixture()
       foreign_goal = failed_goal!(columns(ai_optimized_board_fixture(stranger))["Backlog"])
@@ -489,11 +480,6 @@ defmodule KanbanWeb.API.Me.AgentControllerTest do
       assert ctx.phone
              |> api_get("/api/me/goals/#{foreign_goal.id}/after_goal")
              |> json_response(404) == @not_found
-
-      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
-
-      assert %{"data" => %{"failed" => true}} =
-               ctx.phone |> api_get("/api/me/goals/#{goal.id}/after_goal") |> json_response(200)
     end
   end
 

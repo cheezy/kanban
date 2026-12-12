@@ -104,6 +104,10 @@ defmodule Kanban.Plans do
 
   @surfaces [:live_view, :controller, :rest, :mcp, :oban, :context, :channel]
 
+  # Features every plan has, so no check refuses them: the iOS app opened to
+  # everyone for its App Store launch (W2824).
+  @open_features [:mobile_app]
+
   # The task fields only a paid board stores, in the order warnings name them.
   @locked_task_fields ["telemetry_event", "metrics_to_track"]
   @locked_task_keys ["telemetry_event", :telemetry_event, "metrics_to_track", :metrics_to_track]
@@ -184,6 +188,13 @@ defmodule Kanban.Plans do
   """
   @spec board_unlocked?(Board.t() | integer()) :: boolean()
   def board_unlocked?(board), do: not enforced?() or paid_board?(board)
+
+  @doc """
+  Returns true when `feature` is open on every plan, else as `board_unlocked?/1`.
+  """
+  @spec board_unlocked?(Board.t() | integer(), feature()) :: boolean()
+  def board_unlocked?(_board, feature) when feature in @open_features, do: true
+  def board_unlocked?(board, _feature), do: board_unlocked?(board)
 
   @doc """
   Returns true when enforcement is off or the user has paid access.
@@ -298,7 +309,7 @@ defmodule Kanban.Plans do
           :ok | {:error, {:plan_required, feature()}}
   def check_board(board, feature, opts) do
     surface = validate!(feature, opts)
-    if board_unlocked?(board), do: :ok, else: refuse(feature, surface)
+    if board_unlocked?(board, feature), do: :ok, else: refuse(feature, surface)
   end
 
   @doc """
@@ -312,7 +323,10 @@ defmodule Kanban.Plans do
           :ok | {:error, {:plan_required, feature()}}
   def check_user(user_or_scope, feature, opts) do
     surface = validate!(feature, opts)
-    if user_unlocked?(user_or_scope), do: :ok, else: refuse(feature, surface)
+
+    if feature in @open_features or user_unlocked?(user_or_scope),
+      do: :ok,
+      else: refuse(feature, surface)
   end
 
   @doc """
@@ -386,6 +400,16 @@ defmodule Kanban.Plans do
   def unlocked_board_ids(board_ids) when is_list(board_ids) do
     if enforced?(), do: paid_ids_among(board_ids), else: MapSet.new(board_ids)
   end
+
+  @doc """
+  Returns every id in `board_ids` when `feature` is open on every plan, else
+  as `unlocked_board_ids/1`.
+  """
+  @spec unlocked_board_ids([integer()], feature()) :: MapSet.t(integer())
+  def unlocked_board_ids(board_ids, feature) when feature in @open_features,
+    do: MapSet.new(board_ids)
+
+  def unlocked_board_ids(board_ids, _feature), do: unlocked_board_ids(board_ids)
 
   @doc """
   Returns a query selecting the id of every user who belongs to an

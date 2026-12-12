@@ -32,11 +32,6 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
   alias Kanban.Repo
   alias Kanban.Tasks
 
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
   @not_found %{"error" => "Not Found"}
   @statuses ~w(on_track at_risk missed complete)
 
@@ -234,7 +229,7 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
       assert far_status == Atom.to_string(far.status)
     end
 
-    test "member targets on boards outside the plan are left out", ctx do
+    test "member targets on boards outside the plan are counted too", ctx do
       enforce_plans()
       org_board = ai_optimized_board_fixture(ctx.user)
       into_org_workspace!(ctx.user, org_board)
@@ -250,22 +245,21 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
       task_fixture(org_cols["Doing"], %{parent_id: paid_goal.id})
       task_fixture(ctx.cols["Doing"], %{parent_id: free_goal.id})
 
-      {_free_only, _target} = program_with_goal!(ctx.user, ctx.cols["Doing"])
-
       assert %{"data" => %{"programs" => [row]}} =
                ctx.phone |> api_get("/api/me/programs") |> json_response(200)
 
-      # The target count leaves the free board out; the task counts stay the web's.
-      assert %{"name" => "Split", "target_count" => 1, "completed" => 0, "total" => 2} = row
+      # The free board's target counts as the paid one's does.
+      assert %{"name" => "Split", "target_count" => 2, "completed" => 0, "total" => 2} = row
 
       assert %{
                "data" => %{
-                 "program" => %{"target_count" => 1, "total" => 2},
-                 "targets" => [%{"id" => target_id, "goal_count" => 1}]
+                 "program" => %{"target_count" => 2, "total" => 2},
+                 "targets" => targets
                }
              } = ctx.phone |> api_get("/api/me/programs/#{split.id}") |> json_response(200)
 
-      assert target_id == paid.id
+      assert targets |> Enum.map(& &1["id"]) |> Enum.sort() == Enum.sort([paid.id, free.id])
+      assert Enum.all?(targets, &(&1["goal_count"] == 1))
     end
 
     test "is sent private, no-store", ctx do
@@ -378,13 +372,15 @@ defmodule KanbanWeb.API.Me.ProgramControllerTest do
   end
 
   describe "plans" do
-    test "both routes refuse without the plan", ctx do
+    test "both routes serve a free person, the app being open to every plan", ctx do
       enforce_plans()
       program = program_fixture(ctx.user)
 
-      for path <- ["/api/me/programs", "/api/me/programs/#{program.id}", "/api/me/programs/0"] do
-        assert ctx.phone |> api_get(path) |> json_response(403) == @plan_required
+      for path <- ["/api/me/programs", "/api/me/programs/#{program.id}"] do
+        assert ctx.phone |> api_get(path) |> json_response(200)
       end
+
+      assert ctx.phone |> api_get("/api/me/programs/0") |> json_response(404) == @not_found
     end
   end
 

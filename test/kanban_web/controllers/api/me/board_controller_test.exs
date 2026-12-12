@@ -23,11 +23,6 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
   alias Kanban.Repo
   alias Kanban.Tasks
 
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
   @forbidden %{"error" => "Forbidden", "message" => "This needs write access to the board."}
 
   setup do
@@ -580,34 +575,20 @@ defmodule KanbanWeb.API.Me.BoardControllerTest do
   end
 
   describe "plans" do
-    test "board outside the plan answers plan_required", ctx do
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
+    test "a board outside the plan is served, the app being open to every plan", ctx do
       task = task_fixture(ctx.cols["Backlog"])
       enforce_plans()
 
       assert ctx.phone
              |> api_get("/api/me/boards/#{ctx.board.id}/columns/Backlog")
-             |> json_response(403) == @plan_required
+             |> json_response(200)
 
-      assert ctx.phone |> promote(ctx.board.id, %{task_ids: [task.id]}) |> json_response(403) ==
-               @plan_required
+      assert ctx.phone |> promote(ctx.board.id, %{task_ids: [task.id]}) |> json_response(200)
 
-      # The list leaves the locked board out.
-      assert %{"data" => []} = ctx.phone |> api_get("/api/me/boards") |> json_response(200)
-      assert Repo.reload!(task).column_id == ctx.cols["Backlog"].id
-    end
+      assert %{"data" => [%{"id" => id}]} =
+               ctx.phone |> api_get("/api/me/boards") |> json_response(200)
 
-    test "a person outside an Organization is refused before any lookup", ctx do
-      enforce_plans()
-
-      for conn <- [
-            api_get(ctx.phone, "/api/me/boards"),
-            api_get(ctx.phone, "/api/me/boards/123456/columns/Backlog"),
-            promote(ctx.phone, 123_456, %{task_ids: []})
-          ] do
-        assert json_response(conn, 403) == @plan_required
-      end
+      assert id == ctx.board.id
     end
 
     test "under enforcement, a board in the person's Organization is served", ctx do

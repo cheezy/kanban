@@ -9,8 +9,7 @@ defmodule KanbanWeb.API.Me.IdempotentTest do
   identical retry replays the first 200, and a resend with other signature
   bytes, or none, runs as a new request and is refused.
   """
-  # async: false - one test switches the global :plans_enforced application
-  # env on, and one approves from two processes at once.
+  # async: false - one test approves from two processes at once.
   use KanbanWeb.ConnCase, async: false
 
   import Ecto.Query
@@ -18,8 +17,6 @@ defmodule KanbanWeb.API.Me.IdempotentTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.DevicesFixtures
-  import Kanban.OrganizationsFixtures
-  import Kanban.PlansHelpers
   import Kanban.TasksFixtures
 
   alias Kanban.Accounts.Scope
@@ -235,16 +232,8 @@ defmodule KanbanWeb.API.Me.IdempotentTest do
       signed = signed_approval(ctx)
       assert ctx |> approve(body(signed), @key) |> json_response(200)
 
-      # An identical retry is a replay, and the replay re-checks the plan: a
-      # person whose Organization no longer includes the app is refused.
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
-      enforce_plans()
-
-      assert %{"error" => "plan_required"} =
-               ctx |> approve(body(signed), @key) |> json_response(403)
-
-      # And access: a task archived since is not found.
+      # An identical retry is a replay, and the replay re-checks access: a
+      # task archived since is not found.
       from(t in Task, where: t.id == ^ctx.task.id)
       |> Repo.update_all(set: [archived_at: DateTime.utc_now(:second)])
 

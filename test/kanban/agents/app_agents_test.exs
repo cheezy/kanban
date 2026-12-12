@@ -5,10 +5,8 @@ defmodule Kanban.Agents.AppAgentsTest do
 
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
-  import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
-  import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
@@ -174,18 +172,11 @@ defmodule Kanban.Agents.AppAgentsTest do
     assert Agents.list_agents_for_app(%Scope{user: nil}) == %{agents: [], goals: []}
   end
 
-  test "boards outside the plan are left out while plans are enforced", ctx do
+  test "boards outside the plan are kept while plans are enforced, the app being open to all",
+       ctx do
     enforce_plans()
     goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
     agent_task(ctx.cols["Doing"], %{parent_id: goal.id})
-
-    assert Agents.list_agents_for_app(ctx.scope) == %{agents: [], goals: []}
-
-    organization = organization_fixture()
-    organization_member_fixture(organization, ctx.user)
-    workspace = org_workspace_fixture(organization)
-    workspace_member_fixture(workspace, ctx.user)
-    ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
 
     assert %{agents: [_agent], goals: [_goal]} = Agents.list_agents_for_app(ctx.scope)
   end
@@ -217,19 +208,11 @@ defmodule Kanban.Agents.AppAgentsTest do
       assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {2, 2}
     end
 
-    test "agents_working ignores boards the plan does not unlock", ctx do
+    test "agents_working counts boards the plan does not unlock", ctx do
       enforce_plans()
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.user)
 
-      assert Agents.working_count_for_app(ctx.scope) == 0
-      assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {0, 0}
-
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
-      workspace = org_workspace_fixture(organization)
-      workspace_member_fixture(workspace, ctx.user)
-      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
-
+      assert Agents.working_count_for_app(ctx.scope) == 1
       assert {working_on_tab(ctx.scope), agents_working(ctx.scope)} == {1, 1}
     end
 

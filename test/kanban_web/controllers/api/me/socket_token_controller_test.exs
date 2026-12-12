@@ -16,12 +16,6 @@ defmodule KanbanWeb.API.Me.SocketTokenControllerTest do
   alias Kanban.Devices
   alias KanbanWeb.SocketToken
 
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
-
   setup do
     user = user_fixture()
     scope = user_scope_fixture(user)
@@ -70,9 +64,9 @@ defmodule KanbanWeb.API.Me.SocketTokenControllerTest do
     assert ctx.phone |> issue() |> json_response(401) == %{"error" => "Invalid access token"}
   end
 
-  test "answers 403 plan_required for a free user while plans are enforced", ctx do
+  test "issues a token to a free user while plans are enforced, the app being open to all", ctx do
     enforce_plans()
 
-    assert ctx.phone |> issue() |> json_response(403) == @plan_required
+    assert %{"token" => _token} = ctx.phone |> issue() |> json_response(201) |> Map.fetch!("data")
   end
 end

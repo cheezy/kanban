@@ -135,25 +135,23 @@ defmodule Kanban.Decisions.ActedOn do
   `Kanban.Reviews.ReviewCommit` has just read under its row lock, with its
   column preloaded. The count waits for the review's commit through
   `Kanban.Telemetry.AfterCommit`, so a review that rolls back counts
-  nothing. A board the plan locks counts nothing. Returns `:ok`.
+  nothing. Every plan counts, since the app is open to every plan. Returns
+  `:ok`.
   """
   @spec reviewed(Task.t(), :approved | :changes_requested, via()) :: :ok
   def reviewed(%Task{column: %{board_id: board_id}} = task, status, via) do
     validate_via!(via)
 
-    if Plans.board_unlocked?(board_id) do
-      decision = %{
-        id: "review:task:#{task.id}",
-        kind: :review,
-        since: usec(Reviews.waiting_since(task)),
-        task_id: task.id,
-        board_id: board_id,
-        action: review_action(status)
-      }
+    decision = %{
+      id: "review:task:#{task.id}",
+      kind: :review,
+      since: usec(Reviews.waiting_since(task)),
+      task_id: task.id,
+      board_id: board_id,
+      action: review_action(status)
+    }
 
-      AfterCommit.defer(fn -> finish([decision], via) end)
-    end
-
+    AfterCommit.defer(fn -> finish([decision], via) end)
     :ok
   end
 
@@ -264,7 +262,7 @@ defmodule Kanban.Decisions.ActedOn do
     with {:ok, board_id} <- board_id(act),
          {:ok, %{user_access: access} = board} when not is_nil(access) <-
            Boards.get_board(board_id, user),
-         true <- Plans.board_unlocked?(board) do
+         true <- Plans.board_unlocked?(board, :mobile_app) do
       {:ok, board}
     else
       _not_a_decision -> :error

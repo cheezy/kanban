@@ -106,9 +106,10 @@ defmodule Kanban.Boards.AppBoardsTest do
     assert [%{idle_agents: 1}] = Boards.list_boards_for_app(ctx.scope)
   end
 
-  test "leaves out boards the plan does not unlock", ctx do
+  test "keeps boards the plan does not unlock, the app being open to every plan", ctx do
     enforce_plans()
-    assert Boards.list_boards_for_app(ctx.scope) == []
+    assert [%{board: %{id: id}}] = Boards.list_boards_for_app(ctx.scope)
+    assert id == ctx.board.id
   end
 
   test "a person with no boards gets an empty list" do

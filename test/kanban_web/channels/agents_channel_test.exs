@@ -285,11 +285,11 @@ defmodule KanbanWeb.AgentsChannelTest do
       refute payload == expected(ctx.scope, nil)
     end
 
-    test "join refused without paid access", ctx do
+    test "join is allowed without paid access, the app being open to every plan", ctx do
       enforce_plans()
 
-      assert {:error, %{reason: "plan_required"}} = join_result(ctx.device)
-      refute_push "agents", _payload, 50
+      assert {:ok, _reply, _socket} = join_result(ctx.device)
+      assert_push "agents", _payload
     end
   end
 
@@ -365,21 +365,6 @@ defmodule KanbanWeb.AgentsChannelTest do
       assert board_topics(socket) == ["board:#{ctx.board.id}"]
       refute "agents:#{lost.id}" in agents_topics(socket)
       assert Process.alive?(socket.channel_pid)
-    end
-
-    test "losing every board stops the channel", ctx do
-      {organization, lost} = derived_org_board(ctx.user)
-      enforce_plans()
-      socket = join!(ctx.device)
-      assert_push "agents", payload
-      assert "Gemini" in agent_names(payload)
-      assert agents_topics(socket) == ["agents:#{lost.id}"]
-      ref = Process.monitor(socket.channel_pid)
-
-      remove_org_admin!(organization, ctx.user)
-
-      assert_receive {:DOWN, ^ref, :process, _pid, :normal}, 1_000
-      refute_push "agents", _payload, 50
     end
   end
 

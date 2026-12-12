@@ -23,11 +23,6 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
   alias Kanban.Tasks
   alias Kanban.Tasks.Task
 
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
   @not_found %{"error" => "Not Found"}
   @groups ~w(backlog ready doing review done)
 
@@ -236,23 +231,24 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
       assert id == mine.id
     end
 
-    test "a free person gets plan_required while plans are enforced", ctx do
+    test "a free person is served while plans are enforced, the app being open to all", ctx do
       enforce_plans()
 
-      assert ctx.phone |> api_get("/api/me/goals") |> json_response(403) == @plan_required
+      assert ctx.phone |> api_get("/api/me/goals") |> json_response(200)
     end
 
-    test "boards outside the plan are left out", ctx do
+    test "boards outside the plan are listed too", ctx do
       enforce_plans()
       org_board = ai_optimized_board_fixture(ctx.user)
       into_org_workspace!(ctx.user, org_board)
       org_goal = task_fixture(columns(org_board)["Backlog"], %{type: :goal})
-      task_fixture(ctx.cols["Backlog"], %{type: :goal})
+      free_goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
 
-      assert %{"data" => %{"goals" => [%{"id" => id}], "filters" => %{"open" => 1}}} =
+      assert %{"data" => %{"goals" => goals, "filters" => %{"open" => 2}}} =
                ctx.phone |> api_get("/api/me/goals") |> json_response(200)
 
-      assert id == org_goal.id
+      assert org_goal.id in Enum.map(goals, & &1["id"])
+      assert free_goal.id in Enum.map(goals, & &1["id"])
     end
 
     test "is sent private, no-store", ctx do
@@ -363,17 +359,15 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
       end
     end
 
-    test "checks the person's plan, then the goal, then the board's plan", ctx do
+    test "serves a goal on a free board while plans are enforced, the app being open to all",
+         ctx do
       enforce_plans()
       goal = task_fixture(ctx.cols["Backlog"], %{type: :goal})
 
-      assert ctx.phone |> api_get("/api/me/goals/#{goal.id}") |> json_response(403) ==
-               @plan_required
+      assert %{"data" => %{"goal" => %{"id" => id}}} =
+               ctx.phone |> api_get("/api/me/goals/#{goal.id}") |> json_response(200)
 
-      workspace = into_org_workspace!(ctx.user, ai_optimized_board_fixture(ctx.user))
-
-      assert ctx.phone |> api_get("/api/me/goals/#{goal.id}") |> json_response(403) ==
-               @plan_required
+      assert id == goal.id
 
       foreign_goal =
         task_fixture(columns(ai_optimized_board_fixture(user_fixture()))["Backlog"], %{
@@ -382,13 +376,6 @@ defmodule KanbanWeb.API.Me.GoalControllerTest do
 
       assert ctx.phone |> api_get("/api/me/goals/#{foreign_goal.id}") |> json_response(404) ==
                @not_found
-
-      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
-
-      assert %{"data" => %{"goal" => %{"id" => id}}} =
-               ctx.phone |> api_get("/api/me/goals/#{goal.id}") |> json_response(200)
-
-      assert id == goal.id
     end
 
     test "is sent private, no-store", ctx do

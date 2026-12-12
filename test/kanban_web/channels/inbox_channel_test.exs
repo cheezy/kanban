@@ -163,17 +163,15 @@ defmodule KanbanWeb.InboxChannelTest do
       refute "board:#{stranger_board.id}" in topics(socket)
     end
 
-    test "join refused without paid access", ctx do
+    test "join is allowed without paid access, the app being open to every plan", ctx do
       enforce_plans()
       attach_telemetry([:kanban, :plan, :feature_refused], any_process: true)
 
-      assert {:error, %{reason: "plan_required"}} =
+      assert {:ok, _reply, _socket} =
                ctx.device |> connect!() |> subscribe_and_join(InboxChannel, "me:inbox")
 
-      assert_receive {:telemetry_event, [:kanban, :plan, :feature_refused], %{count: 1},
-                      %{feature: :mobile_app, surface: :channel}}
-
-      refute_push "decisions", _payload, 50
+      assert_push "decisions", _payload
+      refute_receive {:telemetry_event, [:kanban, :plan, :feature_refused], _, _}, 50
     end
 
     test "a device revoked after connecting cannot join", ctx do
@@ -184,7 +182,7 @@ defmodule KanbanWeb.InboxChannelTest do
                subscribe_and_join(socket, InboxChannel, "me:inbox")
     end
 
-    test "boards outside the plan are never subscribed", ctx do
+    test "boards outside the plan are subscribed too, the app being open to all", ctx do
       organization = organization_fixture()
       organization_member_fixture(organization, ctx.user)
       workspace = org_workspace_fixture(organization)
@@ -202,9 +200,12 @@ defmodule KanbanWeb.InboxChannelTest do
       socket = join!(ctx.device)
 
       assert_push "decisions", payload
-      assert item_ids(payload) == ["review:task:#{paid_review.id}"]
-      refute "review:task:#{free_review.id}" in item_ids(payload)
-      assert board_topics(socket) == ["board:#{paid.id}"]
+
+      assert payload |> item_ids() |> Enum.sort() ==
+               Enum.sort(["review:task:#{paid_review.id}", "review:task:#{free_review.id}"])
+
+      assert socket |> board_topics() |> Enum.sort() ==
+               Enum.sort(["board:#{ctx.board.id}", "board:#{paid.id}"])
     end
   end
 
@@ -215,18 +216,6 @@ defmodule KanbanWeb.InboxChannelTest do
       ref = Process.monitor(socket.channel_pid)
 
       ctx.user |> Ecto.Changeset.change(disabled_at: now()) |> Repo.update!()
-      send(socket.channel_pid, {Kanban.Tasks, :task_updated, pending_task!(ctx.cols["Review"])})
-
-      assert_receive {:DOWN, ^ref, :process, _pid, :normal}, 1_000
-      refute_push "decisions", _payload, 50
-    end
-
-    test "a person whose plan no longer includes the app gets no further push", ctx do
-      socket = join!(ctx.device)
-      assert_push "decisions", _payload
-      ref = Process.monitor(socket.channel_pid)
-
-      enforce_plans()
       send(socket.channel_pid, {Kanban.Tasks, :task_updated, pending_task!(ctx.cols["Review"])})
 
       assert_receive {:DOWN, ^ref, :process, _pid, :normal}, 1_000

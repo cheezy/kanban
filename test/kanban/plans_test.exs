@@ -497,12 +497,66 @@ defmodule Kanban.PlansTest do
     test "accepts every feature and every surface", ctx do
       enforce_plans()
 
-      for feature <- @features, surface <- @surfaces do
+      for feature <- @features -- [:mobile_app], surface <- @surfaces do
         assert Plans.check_board(ctx.free_board, feature, surface: surface) ==
                  {:error, {:plan_required, feature}}
 
         assert_received {:telemetry_event, @refused, %{count: 1}, metadata}
         assert metadata == %{feature: feature, surface: surface}
+      end
+    end
+
+    test "is :ok for :mobile_app on a free board when enforcement is on, and emits nothing",
+         ctx do
+      enforce_plans()
+
+      for surface <- @surfaces do
+        assert Plans.check_board(ctx.free_board, :mobile_app, surface: surface) == :ok
+        assert Plans.check_board(ctx.free_board.id, :mobile_app, surface: surface) == :ok
+        assert Plans.check_board(%Board{workspace: nil}, :mobile_app, surface: surface) == :ok
+      end
+
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+  end
+
+  describe "board_unlocked?/2 and unlocked_board_ids/2" do
+    setup do
+      %{
+        paid_board: org_board(organization_fixture()),
+        free_board: board_fixture(user_fixture())
+      }
+    end
+
+    test "treat :mobile_app as open to every board when enforcement is on", ctx do
+      enforce_plans()
+
+      assert Plans.board_unlocked?(ctx.free_board, :mobile_app)
+      assert Plans.board_unlocked?(ctx.free_board.id, :mobile_app)
+      assert Plans.board_unlocked?(ctx.paid_board, :mobile_app)
+
+      ids = [ctx.free_board.id, ctx.paid_board.id]
+      assert Plans.unlocked_board_ids(ids, :mobile_app) == MapSet.new(ids)
+    end
+
+    test "still follow the plan for any other feature when enforcement is on", ctx do
+      enforce_plans()
+
+      refute Plans.board_unlocked?(ctx.free_board, :audit)
+      assert Plans.board_unlocked?(ctx.paid_board, :audit)
+
+      ids = [ctx.free_board.id, ctx.paid_board.id]
+      assert Plans.unlocked_board_ids(ids, :audit) == MapSet.new([ctx.paid_board.id])
+    end
+
+    test "unlock everything for every feature when enforcement is off", ctx do
+      Application.put_env(:kanban, :plans_enforced, false)
+
+      ids = [ctx.free_board.id, ctx.paid_board.id]
+
+      for feature <- [:mobile_app, :audit] do
+        assert Plans.board_unlocked?(ctx.free_board, feature)
+        assert Plans.unlocked_board_ids(ids, feature) == MapSet.new(ids)
       end
     end
   end
@@ -551,7 +605,8 @@ defmodule Kanban.PlansTest do
       end
     end
 
-    test "mobile_app is a paid feature and unlocked when enforcement is off", ctx do
+    test "mobile_app is open to every plan, while a paid feature still refuses a free user",
+         ctx do
       assert :mobile_app in Plans.features()
       assert Plans.parse_feature("mobile_app") == :mobile_app
       assert Plans.parse_feature("Mobile_app") == :error
@@ -566,11 +621,17 @@ defmodule Kanban.PlansTest do
       enforce_plans()
       assert Plans.check_user(ctx.member, :mobile_app, surface: :rest) == :ok
 
-      assert Plans.check_user(ctx.free, :mobile_app, surface: :rest) ==
-               {:error, {:plan_required, :mobile_app}}
+      for subject <- [ctx.free, free_scope, %Scope{}, nil] do
+        assert Plans.check_user(subject, :mobile_app, surface: :rest) == :ok
+      end
+
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+
+      assert Plans.check_user(ctx.free, :audit, surface: :rest) ==
+               {:error, {:plan_required, :audit}}
 
       assert_received {:telemetry_event, @refused, %{count: 1},
-                       %{feature: :mobile_app, surface: :rest}}
+                       %{feature: :audit, surface: :rest}}
 
       refute Plans.user_unlocked?(free_scope)
     end

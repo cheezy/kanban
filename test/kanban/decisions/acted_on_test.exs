@@ -213,13 +213,15 @@ defmodule Kanban.Decisions.ActedOnTest do
       assert rows() == 0
     end
 
-    test "a review on a board the plan locks emits nothing", ctx do
+    test "a review on a board the plan does not unlock still emits, the app being open to all",
+         ctx do
       enforce_plans()
       task = pending_task!(ctx.cols["Review"])
 
       Reviews.approve_review(ctx.scope, task, via: :web)
 
-      refute_receive {:telemetry_event, @event, _, _}
+      assert_receive {:telemetry_event, @event, _, %{action: :approve, task_id: task_id}}
+      assert task_id == task.id
     end
   end
 
@@ -437,7 +439,9 @@ defmodule Kanban.Decisions.ActedOnTest do
       refute_receive {:telemetry_event, @event, _, _}
     end
 
-    test "a board the plan locks counts nothing", ctx do
+    # A release is a notification, and notifications stay a paid feature, so a
+    # free board has none to count even though the app itself is open to all.
+    test "a release on a board the plan does not unlock counts nothing", ctx do
       task = released!(ctx.cols, ctx.owner)
       enforce_plans()
 
@@ -462,18 +466,10 @@ defmodule Kanban.Decisions.ActedOnTest do
       assert_receive {:telemetry_event, @event, _, %{kind: :hook_failed, action: :reply}}
     end
 
-    # The failed-goal source does not read the plan, so only the plan check
-    # keeps a locked board's goal from counting.
-    test "a failed goal on a board the plan locks counts nothing", ctx do
+    test "a failed goal on a board the plan does not unlock still counts", ctx do
       goal = failed_goal!(ctx.cols["Doing"])
       act = [action: :reply, via: :web, task_id: goal.id]
       enforce_plans()
-
-      assert {:ok, :done} = Decisions.acted_on(ctx.scope, act, fn -> {:ok, :done} end)
-      refute_receive {:telemetry_event, @event, _, _}
-      assert rows() == 0
-
-      Application.put_env(:kanban, :plans_enforced, false)
 
       assert {:ok, :done} = Decisions.acted_on(ctx.scope, act, fn -> {:ok, :done} end)
       assert_receive {:telemetry_event, @event, _, %{kind: :hook_failed, action: :reply}}

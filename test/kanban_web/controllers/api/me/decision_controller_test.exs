@@ -23,11 +23,6 @@ defmodule KanbanWeb.API.Me.DecisionControllerTest do
   alias Kanban.Tasks
 
   @empty_summary %{"waiting" => 0, "held_up" => 0, "agents_working" => 0}
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
 
   setup do
     user = user_fixture()
@@ -310,16 +305,16 @@ defmodule KanbanWeb.API.Me.DecisionControllerTest do
   end
 
   describe "plan gating" do
-    test "plan_required when the person has no paid access", ctx do
+    test "a person with no paid access is served, the app being open to every plan", ctx do
       pending_task!(ctx.cols["Review"])
       enforce_plans()
 
       for path <- ["/api/me/decisions", "/api/me/reviews"] do
-        assert ctx.phone |> api_get(path) |> json_response(403) == @plan_required
+        assert ctx.phone |> api_get(path) |> json_response(200)
       end
     end
 
-    test "boards outside the plan never appear", ctx do
+    test "boards outside the plan appear too", ctx do
       free = pending_task!(ctx.cols["Review"])
 
       org_board =
@@ -330,10 +325,10 @@ defmodule KanbanWeb.API.Me.DecisionControllerTest do
       enforce_plans()
 
       assert %{"data" => %{"items" => items, "summary" => summary}} = decisions(ctx.phone)
-      assert ids(items) == ["review:task:#{paid.id}"]
-      assert summary["waiting"] == 1
-      assert ids(reviews(ctx.phone)["data"]) == ["review:task:#{paid.id}"]
-      refute "review:task:#{free.id}" in ids(items)
+      both = Enum.sort(["review:task:#{paid.id}", "review:task:#{free.id}"])
+      assert items |> ids() |> Enum.sort() == both
+      assert summary["waiting"] == 2
+      assert ctx.phone |> reviews() |> Map.fetch!("data") |> ids() |> Enum.sort() == both
     end
   end
 

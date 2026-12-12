@@ -32,11 +32,6 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
   alias Kanban.Targets.DeliveryTarget
   alias Kanban.Tasks
 
-  @plan_required %{
-    "error" => "plan_required",
-    "feature" => "mobile_app",
-    "message" => "The Stride app is available to boards in an Organization."
-  }
   @not_found %{"error" => "Not Found"}
   @statuses ~w(on_track at_risk missed complete)
 
@@ -277,13 +272,13 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       assert far_status == Atom.to_string(far.status)
     end
 
-    test "a free person gets plan_required while plans are enforced", ctx do
+    test "a free person is served while plans are enforced, the app being open to all", ctx do
       enforce_plans()
 
-      assert ctx.phone |> api_get("/api/me/targets") |> json_response(403) == @plan_required
+      assert ctx.phone |> api_get("/api/me/targets") |> json_response(200)
     end
 
-    test "goals on boards outside the plan are left out", ctx do
+    test "goals on boards outside the plan are counted too", ctx do
       enforce_plans()
       org_board = ai_optimized_board_fixture(ctx.user)
       into_org_workspace!(ctx.user, org_board)
@@ -298,16 +293,19 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       free_only = delivery_target_fixture(ctx.user, %{name: "Free only"})
       goal_on_target(ctx.cols["Doing"], free_only)
 
-      assert %{"data" => %{"targets" => [row]}} =
+      assert %{"data" => %{"targets" => targets}} =
                ctx.phone |> api_get("/api/me/targets") |> json_response(200)
 
-      # The goal count leaves the free board out; the task counts stay the web's.
-      assert %{"name" => "Split", "goal_count" => 1, "completed" => 0, "total" => 2} = row
+      # The free board's goals count as the paid one's do.
+      assert targets |> Enum.map(& &1["name"]) |> Enum.sort() == ["Free only", "Split"]
+      row = Enum.find(targets, &(&1["name"] == "Split"))
+      assert %{"goal_count" => 2, "completed" => 0, "total" => 2} = row
 
-      assert %{"data" => %{"goals" => [%{"id" => goal_id}], "target" => %{"goal_count" => 1}}} =
+      assert %{"data" => %{"goals" => goals, "target" => %{"goal_count" => 2}}} =
                ctx.phone |> api_get("/api/me/targets/#{split.id}") |> json_response(200)
 
-      assert goal_id == org_goal.id
+      assert goals |> Enum.map(& &1["id"]) |> Enum.sort() ==
+               Enum.sort([org_goal.id, free_goal.id])
     end
 
     test "is sent private, no-store", ctx do
@@ -413,14 +411,13 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       end
     end
 
-    test "a viewer without the plan gets 403 plan_required first", ctx do
+    test "a viewer without the plan is served, the app being open to every plan", ctx do
       owner = user_fixture()
       target = delivery_target_fixture(owner)
       goal_on_target(shared_column(owner, ctx.user), target)
       enforce_plans()
 
-      assert ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(403) ==
-               @plan_required
+      assert ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
     end
 
     test "an on-track target has no risk", ctx do
@@ -469,13 +466,12 @@ defmodule KanbanWeb.API.Me.TargetControllerTest do
       assert {:ok, ^archived_at, 0} = DateTime.from_iso8601(stamp)
     end
 
-    test "a free person gets plan_required before the target is looked up", ctx do
+    test "a free person is served the target, and a missing one is 404", ctx do
       enforce_plans()
       target = delivery_target_fixture(ctx.user)
 
-      for path <- ["/api/me/targets/#{target.id}", "/api/me/targets/0"] do
-        assert ctx.phone |> api_get(path) |> json_response(403) == @plan_required
-      end
+      assert ctx.phone |> api_get("/api/me/targets/#{target.id}") |> json_response(200)
+      assert ctx.phone |> api_get("/api/me/targets/0") |> json_response(404) == @not_found
     end
 
     test "is sent private, no-store", ctx do

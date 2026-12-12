@@ -253,38 +253,14 @@ defmodule Kanban.Reviews.RequestChangesTest do
   end
 
   describe "the :mobile_app plan under the lock" do
-    test "refuses after a plan downgrade", ctx do
+    test "a plan downgrade does not stop the request, the app being open to every plan", ctx do
       {scope, member} = paid_scope!(ctx)
       task = pending_task!(ctx.review)
-      key = key(ctx.phone, task)
 
-      # Committed after the request was admitted, so only the check under the
-      # lock sees it.
       Repo.delete!(member)
 
-      assert {:error, {:plan_required, :mobile_app}} =
-               RequestChanges.request_changes(scope, ctx.phone, task.id, @params,
-                 idempotency: key
-               )
-
-      assert Nonces.find_replay(key) == :none
-      assert rows() == []
-      assert Repo.get!(Task, task.id).review_status in [nil, :pending]
-    end
-
-    test "plan refusal shape", ctx do
-      {scope, member} = paid_scope!(ctx)
-      task = pending_task!(ctx.review)
-      Repo.delete!(member)
-
-      # The same refusal before the lock (a scope with no membership) and under
-      # it (a scope still carrying the removed one).
-      before_lock = RequestChanges.request_changes(ctx.scope, ctx.phone, task.id, @params)
-      under_lock = RequestChanges.request_changes(scope, ctx.phone, task.id, @params)
-
-      assert before_lock == {:error, {:plan_required, :mobile_app}}
-      assert under_lock == before_lock
-      assert Repo.get!(Task, task.id).review_status in [nil, :pending]
+      assert {:ok, %Task{review_status: :changes_requested}} =
+               RequestChanges.request_changes(scope, ctx.phone, task.id, @params)
     end
 
     test "a current plan still requests changes", ctx do

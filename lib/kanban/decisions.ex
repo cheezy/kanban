@@ -263,7 +263,7 @@ defmodule Kanban.Decisions do
 
   defp unlocked_boards(user) do
     boards = Policy.list_accessible_boards(user)
-    unlocked = boards |> Enum.map(& &1.id) |> Plans.unlocked_board_ids()
+    unlocked = boards |> Enum.map(& &1.id) |> Plans.unlocked_board_ids(:mobile_app)
     Enum.filter(boards, &MapSet.member?(unlocked, &1.id))
   end
 

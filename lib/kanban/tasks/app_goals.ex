@@ -217,7 +217,7 @@ defmodule Kanban.Tasks.AppGoals do
   defp unlocked_board_ids(%User{id: user_id}) do
     from(a in subquery(Policy.accessible_board_ids(user_id)), select: a.board_id)
     |> Repo.all()
-    |> Plans.unlocked_board_ids()
+    |> Plans.unlocked_board_ids(:mobile_app)
     |> MapSet.to_list()
   end
 

@@ -105,21 +105,22 @@ defmodule KanbanWeb.AgentsLive.AppsViewTest do
                :no_entry
     end
 
-    test "AppsView returns plan_locked without the mobile_app feature", ctx do
+    test "AppsView loads for a free person while plans are enforced, the app being open to all",
+         ctx do
       agent_task(ctx.cols["Doing"], %{})
       enforce_plans()
 
-      assert AppsView.load(ctx.scope, {"Claude", "none"}) == :plan_locked
+      assert {:ok, %{entry: %{name: "Claude"}}} = AppsView.load(ctx.scope, {"Claude", "none"})
     end
 
-    test "the plan changing while the section is open is read on the next load", ctx do
+    test "the plan changing while the section is open does not lock it", ctx do
       agent_task(ctx.cols["Doing"], %{})
 
       assert {:ok, _view} = AppsView.load(ctx.scope, {"Claude", "none"})
 
       enforce_plans()
 
-      assert AppsView.load(ctx.scope, {"Claude", "none"}) == :plan_locked
+      assert {:ok, _view} = AppsView.load(ctx.scope, {"Claude", "none"})
     end
 
     test "a scope with no person gets no entry, as the API's empty roster" do
@@ -137,7 +138,7 @@ defmodule KanbanWeb.AgentsLive.AppsViewTest do
       assert AppsView.load(ctx.scope, {"Ghost", "none"}) == :no_entry
     end
 
-    test "an agent only on boards the plan does not unlock gets no_entry", ctx do
+    test "an agent only on boards the plan does not unlock still gets an entry", ctx do
       enforce_plans()
       org_board = ai_optimized_board_fixture(ctx.user)
       into_org_workspace!(ctx.user, org_board)
@@ -145,7 +146,7 @@ defmodule KanbanWeb.AgentsLive.AppsViewTest do
       agent_task(ctx.cols["Doing"], %{created_by_agent: "Codex"})
 
       assert {:ok, %{entry: %{name: "Claude"}}} = AppsView.load(ctx.scope, {"Claude", "none"})
-      assert AppsView.load(ctx.scope, {"Codex", "none"}) == :no_entry
+      assert {:ok, %{entry: %{name: "Codex"}}} = AppsView.load(ctx.scope, {"Codex", "none"})
     end
 
     test "an agent the viewer cannot see gets no_entry", ctx do
@@ -226,11 +227,10 @@ defmodule KanbanWeb.AgentsLive.AppsViewTest do
       assert Kanban.Agents.AppAgents.check_plan(ctx.scope, surface: :live_view) == :ok
     end
 
-    test "refuses a free person while plans are enforced", ctx do
+    test "is :ok for a free person while plans are enforced, the app being open to all", ctx do
       enforce_plans()
 
-      assert Kanban.Agents.AppAgents.check_plan(ctx.scope, surface: :live_view) ==
-               {:error, {:plan_required, :mobile_app}}
+      assert Kanban.Agents.AppAgents.check_plan(ctx.scope, surface: :live_view) == :ok
     end
   end
 end

@@ -8,11 +8,9 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.DevicesFixtures
-  import Kanban.OrganizationsFixtures
   import Kanban.PlansHelpers
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
-  import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
   alias Kanban.AuditLog
@@ -373,26 +371,18 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
       assert undecided?(hidden)
     end
 
-    test "plan_required on a free board", ctx do
+    test "a free board is served while plans are enforced, the app being open to all", ctx do
       task = pending_task!(ctx.review)
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
       enforce_plans()
 
-      assert ctx.phone |> request_changes(task.id, body()) |> json_response(403) == %{
-               "error" => "plan_required",
-               "feature" => "mobile_app",
-               "message" => "The Stride app is available to boards in an Organization."
-             }
-
-      assert undecided?(task)
+      assert ctx.phone |> request_changes(task.id, body()) |> json_response(200)
+      refute undecided?(task)
     end
 
-    test "one order on all three routes: 404, 403, 400, 409, 422", ctx do
+    test "one order on all three routes: 404, 400, 409, 422", ctx do
       task = pending_task!(ctx.review)
       decided = pending_task!(ctx.review, %{review_status: :approved})
       hidden = pending_task!(column_fixture(board_fixture(user_fixture()), %{name: "Review"}))
-      enforce_plans()
 
       routes = [
         &request_changes(ctx.phone, &1, &2),
@@ -403,24 +393,9 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
       for route <- routes do
         # 404 for a task the person cannot see, whatever the body.
         assert route.(hidden.id, %{}) |> json_response(404) == %{"error" => "Not Found"}
-
-        # A person whose plan does not include the app: 403 for a task they
-        # can see, before a malformed body, a decided review or blank notes.
-        for {id, sent} <- [
-              {task.id, %{}},
-              {task.id, %{"review_requested_at" => 5}},
-              {decided.id, body("")}
-            ] do
-          assert %{"error" => "plan_required"} = route.(id, sent) |> json_response(403)
-        end
       end
 
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
-      workspace = org_workspace_fixture(organization)
-      ctx.board |> Ecto.Changeset.change(workspace_id: workspace.id) |> Repo.update!()
-
-      # With the plan: 400 for a malformed body before 409, 409 before 422.
+      # 400 for a malformed body before 409, 409 before 422.
       assert %{"error" => "Bad Request"} =
                ctx.phone
                |> request_changes(decided.id, %{"review_requested_at" => 5, "notes" => ""})
@@ -567,16 +542,9 @@ defmodule KanbanWeb.API.Me.ReviewRequestChangesTest do
       assert [_one] = rows(:review_changes_requested)
     end
 
-    test "a stored result is not replayed to a person who lost access or the plan", ctx do
+    test "a stored result is not replayed to a person who lost access", ctx do
       task = pending_task!(ctx.review)
       ctx.phone |> request_changes(task.id, body(), @key) |> json_response(200)
-
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
-      enforce_plans()
-
-      assert %{"error" => "plan_required"} =
-               ctx.phone |> request_changes(task.id, body(), @key) |> json_response(403)
 
       from(t in Task, where: t.id == ^task.id)
       |> Repo.update_all(set: [archived_at: DateTime.utc_now(:second)])

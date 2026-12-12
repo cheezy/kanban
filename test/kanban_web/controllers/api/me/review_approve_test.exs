@@ -585,24 +585,12 @@ defmodule KanbanWeb.API.Me.ReviewApproveTest do
       assert Repo.get!(Task, task.id).review_status in [nil, :pending]
     end
 
-    test "plan_required on a free board", ctx do
+    test "under enforcement, a free board approves, the app being open to every plan", ctx do
       task = pending_task!(ctx.review)
-      organization = organization_fixture()
-      organization_member_fixture(organization, ctx.user)
       enforce_plans()
 
-      for response <- [
-            challenge(ctx.phone, task.id),
-            approve(ctx.phone, task.id, %{"review_requested_at" => "2026-11-18T09:30:00Z"})
-          ] do
-        assert json_response(response, 403) == %{
-                 "error" => "plan_required",
-                 "feature" => "mobile_app",
-                 "message" => "The Stride app is available to boards in an Organization."
-               }
-      end
-
-      assert Repo.aggregate(ApprovalChallenge, :count) == 0
+      data = challenge!(ctx.phone, task.id)
+      assert ctx.phone |> approve(task.id, signed(ctx.phone, data)) |> json_response(200)
     end
 
     test "under enforcement, a board in the person's Organization approves", ctx do

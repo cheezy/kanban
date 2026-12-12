@@ -811,7 +811,7 @@ defmodule Kanban.DecisionsTest do
       assert Decisions.build(nil) == []
     end
 
-    test "boards outside the plan and boards the person can't see are left out", ctx do
+    test "boards the person can't see are left out, whatever their plan", ctx do
       other = user_fixture()
       org = organization_fixture()
       organization_member_fixture(org, ctx.owner)
@@ -825,18 +825,23 @@ defmodule Kanban.DecisionsTest do
       paid_task = pending_task!(columns(paid)["Review"])
       shared_task = pending_task!(columns(shared)["Review"])
       pending_task!(columns(hidden)["Review"])
-      pending_task!(ctx.cols["Review"])
+      free_task = pending_task!(ctx.cols["Review"])
 
       enforce_plans()
 
       ids = ctx.scope |> Decisions.build() |> Enum.map(& &1.id) |> Enum.sort()
-      assert ids == Enum.sort(["review:task:#{paid_task.id}", "review:task:#{shared_task.id}"])
+
+      assert ids ==
+               Enum.sort([
+                 "review:task:#{paid_task.id}",
+                 "review:task:#{shared_task.id}",
+                 "review:task:#{free_task.id}"
+               ])
 
       {:ok, _} = Boards.remove_user_from_board(shared, ctx.owner, other)
 
-      assert ctx.scope |> Decisions.build() |> Enum.map(& &1.id) == [
-               "review:task:#{paid_task.id}"
-             ]
+      assert ctx.scope |> Decisions.build() |> Enum.map(& &1.id) |> Enum.sort() ==
+               Enum.sort(["review:task:#{paid_task.id}", "review:task:#{free_task.id}"])
     end
 
     test "item ids are stable across builds", ctx do
@@ -912,11 +917,11 @@ defmodule Kanban.DecisionsTest do
       assert tab_working == 1
     end
 
-    test "agents_working ignores boards the plan does not unlock (W3172)", ctx do
+    test "agents_working counts boards the plan does not unlock (W3172)", ctx do
       enforce_plans()
       ctx.cols["Doing"] |> task_fixture() |> claim_task_fixture("Claude", ctx.owner)
 
-      assert Decisions.build_with_summary(ctx.scope).summary.agents_working == 0
+      assert Decisions.build_with_summary(ctx.scope).summary.agents_working == 1
     end
 
     test "a hidden board's dependents never count toward holds_up", ctx do

@@ -136,7 +136,7 @@ defmodule Kanban.Agents.AppAgents do
   defp on_unlocked_boards([]), do: []
 
   defp on_unlocked_boards(tasks) do
-    unlocked = tasks |> Enum.map(& &1.board_id) |> Enum.uniq() |> Plans.unlocked_board_ids()
+    unlocked = tasks |> Enum.map(& &1.board_id) |> Enum.uniq() |> Plans.unlocked_board_ids(:mobile_app)
     Enum.filter(tasks, &MapSet.member?(unlocked, &1.board_id))
   end
 

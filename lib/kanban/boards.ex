@@ -137,7 +137,7 @@ defmodule Kanban.Boards do
       )
       |> Repo.all()
 
-    unlocked = Plans.unlocked_board_ids(ids)
+    unlocked = Plans.unlocked_board_ids(ids, :mobile_app)
 
     ids |> Enum.filter(&MapSet.member?(unlocked, &1)) |> Enum.sort()
   end
