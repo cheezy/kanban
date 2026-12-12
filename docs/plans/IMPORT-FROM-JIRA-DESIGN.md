@@ -279,9 +279,9 @@ tasks (and, in Phase 3, re-sync).
 
 | | Phase 1 | Phase 3 |
 |---|---|---|
-| Method | Site URL + account email + API token (HTTP basic auth) | OAuth 2.0 (3LO) app ("Stride Import") |
+| Method | Site URL + account email + classic (unscoped) API token (HTTP basic auth); scoped API tokens are refused in Phase 1, see below | OAuth 2.0 (3LO) app ("Stride Import") |
 | Site | `https://<name>.atlassian.net`, typed by the importer. Any other host is refused: the name must be a single label under `atlassian.net`, which also means the email addresses Jira returns come from Atlassian ([§15.1](#151-matching)) | Chosen from `accessible-resources` after consent |
-| Scopes needed | The token has the user's own access | `read:jira-work`, `read:jira-user`, `offline_access` (plus `write:jira-work` only for the optional marker in [§13.6](#136-cutover-and-the-optional-moved-to-stride-marker)) |
+| Scopes needed | None: a classic token has the user's own access | `read:jira-work`, `read:jira-user`, `offline_access` (plus `write:jira-work` only for the optional marker in [§13.6](#136-cutover-and-the-optional-moved-to-stride-marker)) |
 | What the importer sees | Every project and board their Jira account can browse | same |
 
 **Test connection** calls `GET /rest/api/3/myself` and `GET /rest/api/3/serverInfo`
@@ -293,6 +293,15 @@ The connection page links to Atlassian's own page for creating an API token
 and says plainly that the token has the same access as the account that
 created it, so the importer should use an account that can see everything
 they want to move and nothing more.
+
+**Checked 2026-12-11:** a scoped API token gets `401` at
+`https://<name>.atlassian.net`. It works only through
+`https://api.atlassian.com/ex/jira/<cloudId>/rest/api/3/...`, a host the
+single-label host rule ([§20](#20-security-and-privacy)) refuses, and even
+with `read:jira-work` and `read:jira-user` it is refused on
+`/priority/search`. Phase 1 therefore accepts classic API tokens only: the
+connection page says so, and when **Test connection** gets `401` it suggests a
+classic token. The gateway host comes with OAuth in Phase 3, which uses it too.
 
 ### 5.2 Jira Data Center (Phase 4)
 
@@ -946,7 +955,7 @@ mapping page.
 | Resolution *Duplicate* on a resolved issue | archived `:duplicate` + `duplicate_of_id`, or `:wontdo` | One rule, in [§13.2](#132-what-happens-to-each-kind-of-item). A *duplicates* link on an open issue is a relation ([§10.7](#107-dependencies-and-other-relations)) |
 | `comment` | task comments | [§14.2](#142-comments) |
 | `created` | `inserted_at` | Kept, so ages stay true. No changeset casts `inserted_at`, so it is set on the struct before the changeset ([§14.6](#146-how-jira-times-are-written)) |
-| `resolutiondate` | `completed_at` | Required when status is completed (existing rule). When Jira has none, which happens when an issue reaches Done with no resolution, the time of the last changelog move into a *Done*-category status is used, then `updated`, and the task is listed under *repaired* |
+| `resolutiondate` | `completed_at` | Required when status is completed (existing rule). When Jira has none, which can happen only in a custom workflow whose Done transition sets no resolution (the default workflows always set one, checked 2026-12-11), the time of the last changelog move into a *Done*-category status is used, then `updated`, and the task is listed under *repaired* |
 | Changelog: the first move into an *In Progress*-category status | `claimed_at` | On done, in-review and in-progress tasks, so imported work counts in the AI board's cycle and wait times. None when the issue never moved into *In Progress* ([§14.4](#144-history)) |
 | `updated` | stored on the import link | Used by re-sync; the task's own `updated_at` is the import time |
 | Browse URL | import link | Shown as **Imported from** |
@@ -1086,7 +1095,9 @@ the table above.
 
 Jira sites can rename and add priorities, so the list is built from the
 site's priority list ([Appendix A](#appendix-a-jira-api-reference)) and every
-value found is listed for mapping, in the site's own order.
+value found is listed for mapping, in the site's own (global) order. A
+per-project priority scheme only filters that list; it does not reorder it
+(checked 2026-12-11, [Appendix A](#appendix-a-jira-api-reference)).
 
 ### 10.5 Complexity
 
@@ -1116,7 +1127,8 @@ thresholds are wrong.
   labels its tasks use.
 - Names longer than 40 characters are shortened. Stride trims label names
   and keeps them unique per board ignoring case, while Jira can hold
-  `Backend` and `backend` apart. So labels are merged on the trimmed,
+  `Backend` and `backend` apart (checked 2026-12-11: they are two labels,
+  although JQL label matching ignores case). So labels are merged on the trimmed,
   lowercased and shortened name, the first spelling seen is kept, and every
   merge is listed under *repaired*. Without this, the unique index would roll
   back the whole board.
@@ -1381,9 +1393,11 @@ ready to switch.
    the stored credential. `last_fetched_at` is the time the last fetch
    **started**, so an issue updated during a long fetch is not missed. Jira
    reads a JQL date to the minute, in the time zone of the account's profile
-   (to be checked, [Appendix A](#appendix-a-jira-api-reference)), so the
+   (checked 2026-12-11, [Appendix A](#appendix-a-jira-api-reference)), so the
    clause is written in that time zone (from `GET /rest/api/3/myself`), one
-   day earlier than `last_fetched_at`. An issue whose `updated` equals the
+   day earlier than `last_fetched_at`. The literal is written as
+   `yyyy-MM-dd HH:mm`, never with seconds: Jira accepts a literal with seconds
+   but it matches nothing. An issue whose `updated` equals the
    import link's `source_updated_at` is skipped.
 2. For each fetched issue:
    - **New in Jira, started or done**, or a not-started sub-task of a started
@@ -1617,20 +1631,27 @@ the progress, and **Finish migration** waits until copying is done.
 
 **Files embedded in descriptions and comments.** Jira attachments belong to the
 issue, and descriptions and comments embed them as media nodes. A media node is
-matched to an issue attachment by file name, where that name is unique on the
-issue. A matched file embedded in exactly one comment is attached to that
+matched to an issue attachment by its `alt` (below), which equals the file
+name, where that name is unique on the issue. A matched file embedded in exactly one comment is attached to that
 comment (`comment_id`); every other file is attached to the task, except a
 file whose only references are in skipped comments, which is not copied. The text line
 becomes *[image: screenshot.png] (attached)*, and keeps the Jira URL only when
 the file was not copied ([§14.1](#141-descriptions)).
 
-Media nodes may carry a Media Services id and no file name at all. If Jira
-returns them that way, name matching has nothing to match. So how Jira links a
-media node to an attachment is a Phase 1 spike that must be answered before
-the matching is built ([Appendix A](#appendix-a-jira-api-reference)). Until
-then the fallbacks are: the file name, then the node's `alt` text, and
-otherwise the line *[image] (attached)* with the file attached to the task.
-Unmatched nodes are counted in the report.
+Media nodes carry a Media Services id, not a file name (checked 2026-12-11,
+[Appendix A](#appendix-a-jira-api-reference)). A node the Jira editor makes,
+for an image pasted or a file uploaded into a description or a comment, is a
+`media` node of type `file` whose `id` is the Media Services file id, whose
+`collection` is empty, and whose `alt` is the attachment's file name exactly,
+Unicode spaces included; each such insert also adds an issue attachment. So a
+media node is matched to the attachment whose file name equals its `alt`,
+where that name is unique on the issue. The same id also appears in the path
+of the redirect that the attachment's content URL answers without
+`redirect=false`, but the adapter does not read redirects
+([§20](#20-security-and-privacy)), so it does not match on it. A node whose
+`alt` is missing, edited or shared by two attachments becomes the line
+*[image] (attached)* with the file attached to the task. Unmatched nodes are
+counted in the report.
 
 **Linked pull requests.** Linked branches and pull requests from Jira's
 development panel, where the site exposes them, are not files. They are listed
@@ -1912,7 +1933,9 @@ returns epics, and `fetch_page` returns already-normalised items.
 
 - builds one JQL query from the scope ([§6.1](#61-containers-epics-and-filters)),
   then pages through `/rest/api/3/search/jql` with `nextPageToken`, then
-  comments and changelog for each issue whose embedded lists were cut short,
+  comments and changelog for each issue whose embedded lists were cut short
+  (an embedded list's `total` is greater than the number it holds; in
+  `/search/jql` that is past 20 comments or 40 changelog entries),
 - writes each issue to `import_staged_items` as normalised JSON, upserting on
   `(run_id, external_id)` so a retried page never duplicates, with the item's
   `byte_size`, and checks the run's total against the staging limit in the
@@ -1920,8 +1943,9 @@ returns epics, and `fetch_page` returns already-normalised items.
 - stores the page token on the run after every page, so a crashed or retried
   job resumes where it stopped,
 - records `last_fetched_at` as the time the fetch started,
-- honours `429` and `Retry-After` by snoozing the job (`{:snooze, seconds}`),
-  never by sleeping in the worker,
+- honours `429` by snoozing the job (`{:snooze, seconds}`) for `Retry-After`
+  seconds; without `Retry-After` it snoozes until `X-RateLimit-Reset`, or 60
+  seconds when that is missing too; it never sleeps in the worker,
 - updates `import_runs.progress` (`fetched`, `total`) for the progress bar,
   broadcast on `"import_run:#{id}"`.
 
@@ -2709,7 +2733,7 @@ cannot tell an org-admin from a member.
 | Page | What is on it |
 |---|---|
 | **Imports** `/imports` | Runs in this workspace: Jira site, scope summary, status, boards, who ran it, when. **New import**. Every import page is for the Organization's org-admins; a workspace member sees only a note that imports are run by an org-admin, with the org-admins' names. In a workspace outside an Organization, with plans enforced, the LockedFeature prompt for *Import* instead, and the sidebar entry shows the lock |
-| **Connect** `/imports/new` | Site URL (an `*.atlassian.net` address), email, API token, a short "where to create an API token" help with a link to Atlassian's page, **Test connection**, the result. Or pick a connection already saved in this workspace, with the runs that use it. A notice before the first fetch: not-started work comes across only through a rewrite in the team's own agent with the import plugin, the supported runtimes, and that without one only started and done work can be imported ([§6A.8](#6a8-constraints-and-risks)) |
+| **Connect** `/imports/new` | Site URL (an `*.atlassian.net` address), email, classic API token (a scoped token is refused, with a hint when **Test connection** gets `401`), a short "where to create an API token" help with a link to Atlassian's page, **Test connection**, the result. Or pick a connection already saved in this workspace, with the runs that use it. A notice before the first fetch: not-started work comes across only through a rewrite in the team's own agent with the import plugin, the supported runtimes, and that without one only started and done work can be imported ([§6A.8](#6a8-constraints-and-risks)) |
 | **Scope** `/imports/:id/scope` | [§6](#6-choosing-what-to-import): projects or boards with counts, epics with counts, filters, the JQL box, closed-work choice, running total, limit warnings, restricted-issue count and opt-in. **Fetch** |
 | **Fetching** (on `/imports/:id`) | Progress bar by phase (issues, comments, changelog), live; **Cancel** |
 | **Rewrite or import** `/imports/:id/paths` | [§6A.2](#6a2-the-choice-and-the-recommendation): one row per epic and per no-epic group, with not-started / started / done counts, file counts, the quality signals and what will happen to each; **Leave in Jira** with a reason, **Rewrite without files**; the sentence that not-started work is always rewritten, the supported runtimes, and the note that rewritten text and files go to the team's agent and its model provider |
@@ -2938,8 +2962,8 @@ Kept as `import_runs.report` and downloadable as JSON and CSV:
 
 | Layer | What | How |
 |---|---|---|
-| Jira adapter | Every endpoint in Appendix A, `nextPageToken` paging, `429` with `Retry-After`, auth failure, a site that is not Cloud, a host that is not `*.atlassian.net`, a JQL error, lists cut short on an issue (comments, changelog) | `Req.Test` stubs through configured `req_options`, as `Webhooks.Transport` is tested, fed by recorded fixtures (scrubbed of real data) in `test/support/fixtures/imports/jira/` |
-| Text conversion | Every Atlassian document node type in Appendix B, a code block holding a run of backticks, a media node with no file name | Table-driven unit tests, plus property tests that output is valid UTF-8 without NUL bytes |
+| Jira adapter | Every endpoint in Appendix A, `nextPageToken` paging, `429` with `Retry-After`, without it (snooze to `X-RateLimit-Reset`) and with neither (60 seconds), auth failure, a site that is not Cloud, a host that is not `*.atlassian.net`, a JQL error, lists cut short on an issue (comments, changelog) | `Req.Test` stubs through configured `req_options`, as `Webhooks.Transport` is tested, fed by recorded fixtures (scrubbed of real data) in `test/support/fixtures/imports/jira/` |
+| Text conversion | Every Atlassian document node type in Appendix B, a code block holding a run of backticks, a media node whose `alt` is missing, edited or shared by two attachments, an `alt` holding a narrow no-break space | Table-driven unit tests, plus property tests that output is valid UTF-8 without NUL bytes |
 | Mapping | Every default in §9–§10, every transform in §11.2, section extraction, sub-task flattening, story-points field detection; the Review name rule only on *In Progress* statuses; complexity at 6, 7 and 2.5 points; *Major* and an unlisted priority; labels differing only by case or spaces merged; type mappings that would break the two levels refused; a value the changeset refuses kept as unmapped data | Unit tests on `Mapping.Apply` with hand-built `Item` structs |
 | Dependency graph | A cycle broken the same way in the preview and the write; blocked status set on open tasks with incomplete dependencies; a duplicate whose original is on another board archived `:wontdo` | Unit tests on `Mapping.Graph` |
 | Status edge cases | Each row of [§13.2](#132-what-happens-to-each-kind-of-item); a Done issue with no resolution date; a closed epic with an open child not archived; `claimed_at` from the first *In Progress* move and none when there was none, `claim_expires_at` always empty; the assignee completing and unclaiming an imported Doing task; an imported Review task in the review queue with `review_requested_at` at the import time | One test per row, asserting column, status, claim fields, archive reason and note |
@@ -2947,10 +2971,10 @@ Kept as `import_runs.report` and downloadable as JSON and CSV:
 | Writer | One transaction per board; a bad row rolls back that board only; identifiers sequential; dependencies and duplicates resolved in the second pass; goals written with their own `completed_at` and status, not the import time; history rows with no actor, and priority changes that map to one Stride priority not written; no broadcast, notification, webhook or Oban notification job; board and column telemetry only after commit; every membership through `lock_and_check/3`, and a person removed from the Organization after mapping not added | `Kanban.DataCase`; telemetry attached with `Kanban.TelemetryHelpers.attach_telemetry/2`; `refute_enqueued` for notification and webhook workers |
 | Idempotency | Retried import job, including one whose transaction already committed (no second board); retried fetch page; retried file copy (one attachment per task) | Run the worker twice, assert counts unchanged |
 | Exclusivity | A second re-sync, a retry during the import, and undo during a file copy are refused or wait | DataCase with Oban testing |
-| Re-sync (Phase 3) | New, updated, conflicting, agent-claimed, deleted-in-Jira and deleted-in-Stride issues; a sibling moved in Stride raises no conflict; a label changed in Stride is kept; a key-only check that does not report aged-out issues; a signed-off epic gets a second rewrite; new started issues land in Backlog, and new not-started issues get a `pending` rewrite | DataCase, one test per case |
+| Re-sync (Phase 3) | The `updated` JQL literal written as `yyyy-MM-dd HH:mm` in the profile time zone, never with seconds; new, updated, conflicting, agent-claimed, deleted-in-Jira and deleted-in-Stride issues; a sibling moved in Stride raises no conflict; a label changed in Stride is kept; a key-only check that does not report aged-out issues; a signed-off epic gets a second rewrite; new started issues land in Backlog, and new not-started issues get a `pending` rewrite | DataCase, one test per case |
 | Lock order | Sign-off while a task is created on the same board finishes without a deadlock | DataCase, two processes |
 | Undo | Boards created by the run deleted; nothing else touched; copied attachments' blobs queued for deletion; the confirmation lists Stride-side changes; an org-admin who does not own the board can undo; (Phase 3) an existing board keeps everything the run did not write | DataCase |
-| Attachments | Each rule of [§14.3](#143-attachments): plan gate, allow-list, magic bytes, size, the per-task limit, quota; a body larger than Jira reported; `redirect: false`, a redirect treated as an error, and `UrlGuard` with pinning on every download; uploader from people matching; comment matching by file name; a file referenced only from a restricted comment skipped; a retried job copies nothing twice; a failed file leaves a link | DataCase with `Req.Test` Jira stubs and the local storage adapter in `tmp/test_attachments` |
+| Attachments | Each rule of [§14.3](#143-attachments): plan gate, allow-list, magic bytes, size, the per-task limit, quota; a body larger than Jira reported; `redirect: false`, a redirect treated as an error, and `UrlGuard` with pinning on every download; uploader from people matching; comment matching by the media node's `alt`, compared exactly with the attachment's file name; a file referenced only from a restricted comment skipped; a retried job copies nothing twice; a failed file leaves a link | DataCase with `Req.Test` Jira stubs and the local storage adapter in `tmp/test_attachments` |
 | Rewrite files | Copied into `import_rewrite_files` with the same rules and the pending-tombstone steps; counted in `Usage`; a due tombstone for a live source file not deleted by the cleanup worker; the eight-key bundle entries; the file download endpoint's headers, 404s and rate limit; copied onto every task the coverage map names after sign-off; blobs tombstoned after copy, at finish and on undo | DataCase, ConnCase |
 | Rewrite split | Each row of [§6A.2](#6a2-the-choice-and-the-recommendation) and [§6A.3](#6a3-epics-already-in-progress), each quality signal, every epic and group with not-started work rewritten unless left in Jira, no field-by-field path for a not-started issue, **Leave in Jira** refused without a reason and refused after sign-off | Unit tests on `Rewrite.Split` with hand-built items |
 | Bundle | Rewritten and context-only items, restricted issues left out, credential-shaped issues listed as held out, the 64 KB cap, the stored bytes hashing to the stored hash, `409 not_ready` while `preparing`, **Rebuild bundle** after a mapping change (back to `preparing`, the draft kept and marked stale), and **Leave in Jira** clearing the bundle, draft and source files | Unit tests on `Rewrite.Bundle` |
@@ -2981,7 +3005,7 @@ Each phase ships on its own and is useful on its own.
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **1. Core Jira Cloud import** | Task Attachments (G488–G491) shipped in Stride 3.1.0, so nothing waits on it. Connections (API token, `EncryptedBinary`, `*.atlassian.net` only), runs and their state table, staging with its byte limit, the adapter behaviour, the Jira Cloud adapter with the shared pinned-request helper, document-format conversion, epics and sub-task flattening, default mapping, status/type/priority/complexity/people/label mapping tables, `claimed_at` and the other Jira times, restricted issues and comments, preview, writer with the non-broadcasting board builder in `Kanban.Boards.Creation`, `import_run_boards`, attachment copying, report, **Imported from** panel, undo, the org-admin permission checks, Invite through workspace invitations, `lock_and_check/3` on every membership, the credential-expiry job in `CleanupWorker`, the Atlassian token shapes in `CredentialShapes`, telemetry, audit. **The rewrite** ([§6A](#6a-rewrite-or-import-epic-by-epic)): the **Rewrite or import** page with its quality signals and **Leave in Jira**, split epics, bundles (stored as exact bytes, with content-derived source ids for lines and paragraphs) and source files (with `store_rewrite_file`, the cleanup-worker and `Usage` changes), the rewrite API with its refusals, drafts, the coverage report with its computed warnings and the per-issue tick, sign-off, the **Written from** panel, and the new `stride-import` plugin in all six variants: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode and Pi ([§16A](#16a-the-agent-side-plugin-stride-import)). Before `stride-pi-import`: the `stride-pi` task that makes its dispatch registry extensible, released first ([§16A.8](#16a8-pi-the-first-companion-package)). A Phase 1 spike first answers the Jira questions in [Appendix A](#appendix-a-jira-api-reference) | A Jira project of ~2,000 issues with epics, sub-tasks and comments imports with no silent loss; the report accounts for every issue and every file. A 20,000-issue board is measured ([§16.5](#165-long-transactions)). Every not-started epic in it can be rewritten and signed off, and a hand check of the rewritten epics finds no requirement missing that the coverage report did not flag. The fixture epic rewrites and is accepted through every one of the six variants, each released through its runtime's distribution channel ([§16A.7](#16a7-testing-and-release)) |
+| **1. Core Jira Cloud import** | Task Attachments (G488–G491) shipped in Stride 3.1.0, so nothing waits on it. Connections (classic API token, `EncryptedBinary`, `*.atlassian.net` only), runs and their state table, staging with its byte limit, the adapter behaviour, the Jira Cloud adapter with the shared pinned-request helper, document-format conversion, epics and sub-task flattening, default mapping, status/type/priority/complexity/people/label mapping tables, `claimed_at` and the other Jira times, restricted issues and comments, preview, writer with the non-broadcasting board builder in `Kanban.Boards.Creation`, `import_run_boards`, attachment copying, report, **Imported from** panel, undo, the org-admin permission checks, Invite through workspace invitations, `lock_and_check/3` on every membership, the credential-expiry job in `CleanupWorker`, the Atlassian token shapes in `CredentialShapes`, telemetry, audit. **The rewrite** ([§6A](#6a-rewrite-or-import-epic-by-epic)): the **Rewrite or import** page with its quality signals and **Leave in Jira**, split epics, bundles (stored as exact bytes, with content-derived source ids for lines and paragraphs) and source files (with `store_rewrite_file`, the cleanup-worker and `Usage` changes), the rewrite API with its refusals, drafts, the coverage report with its computed warnings and the per-issue tick, sign-off, the **Written from** panel, and the new `stride-import` plugin in all six variants: Claude Code, Codex CLI, GitHub Copilot CLI, Gemini CLI, OpenCode and Pi ([§16A](#16a-the-agent-side-plugin-stride-import)). Before `stride-pi-import`: the `stride-pi` task that makes its dispatch registry extensible, released first ([§16A.8](#16a8-pi-the-first-companion-package)). A Phase 1 spike first answers the Jira questions in [Appendix A](#appendix-a-jira-api-reference) | A Jira project of ~2,000 issues with epics, sub-tasks and comments imports with no silent loss; the report accounts for every issue and every file. A 20,000-issue board is measured ([§16.5](#165-long-transactions)). Every not-started epic in it can be rewritten and signed off, and a hand check of the rewritten epics finds no requirement missing that the coverage report did not flag. The fixture epic rewrites and is accepted through every one of the six variants, each released through its runtime's distribution channel ([§16A.7](#16a7-testing-and-release)) |
 | **2. Custom fields and polish** | Custom field discovery and mapping ([§11](#11-mapping-additional-fields)), section extraction, mapping presets, Jira-key search, *Exclude imported history* on metrics, which excludes by the task's import link ([§14.4](#144-history)) | A project whose acceptance criteria and team data live in custom fields imports them into Stride fields |
 | **3. Moving while working** | Re-sync with the per-field snapshot and conflicts (including stale drafts, **Changed after rewrite** and **Deleted in Stride**), Finish migration, the optional "moved to Stride" marker, import into an existing board with its own undo ([§13.7](#137-undo)), OAuth 2.0 (3LO) | A team can import, keep working in Jira for two weeks, re-sync, and finish with no lost changes |
 | **4. Jira Data Center** | `jira_dc` adapter, PAT auth, REST v2, wiki markup, self-hosted private-address switch | A Data Center instance imports through the same pipeline |
@@ -3072,33 +3096,64 @@ starts.
 | Boards and their layout | `GET /rest/agile/1.0/board`, `GET /rest/agile/1.0/board/{id}/configuration` (columns → statuses, filter id) |
 | Board filter | `GET /rest/api/3/filter/{id}` (the board's JQL) |
 | Field catalogue | `GET /rest/api/3/field` |
-| Priorities, statuses, issue types, link types | `GET /rest/api/3/priority` (or `GET /rest/api/3/priority/search`, see below), `GET /rest/api/3/status`, `GET /rest/api/3/issuetype`, `GET /rest/api/3/issueLinkType` |
-| Counts | `POST /rest/api/3/search/approximate-count` |
+| Priorities, statuses, issue types, link types | `GET /rest/api/3/priority/search` (paged; `GET /rest/api/3/priority` is deprecated, see below), `GET /rest/api/3/status`, `GET /rest/api/3/issuetype`, `GET /rest/api/3/issueLinkType` |
+| Time tracking | `GET /rest/api/3/configuration/timetracking/options` (`workingHoursPerDay`, `workingDaysPerWeek`) |
+| Counts | `POST /rest/api/3/search/approximate-count` with body `{"jql": ...}`, returning `{"count": N}` (`GET` is `405`) |
 | Issues | `POST /rest/api/3/search/jql` with `nextPageToken` pagination, `fields=*all`, `expand=changelog` |
-| Comments (when the embedded list is cut short) | `GET /rest/api/3/issue/{id}/comment` (paged) |
+| Comments (when the embedded list is cut short) | `GET /rest/api/3/issue/{id}/comment` (paged, at most 100 per page) |
 | Attachment files | Listed in each issue's `attachment` field; content from `GET /rest/api/3/attachment/content/{id}?redirect=false`, so the file comes from the site itself rather than a redirect to another host |
-| Changelog (when the embedded list is cut short) | `GET /rest/api/3/issue/{id}/changelog` (paged) |
+| Changelog (when the embedded list is cut short) | `GET /rest/api/3/issue/{id}/changelog` (paged, at most 100 per page) |
 | Sprints | Read from the sprint custom field on each issue; `GET /rest/agile/1.0/board/{id}/sprint` for sprint states |
 | Write-back marker (Phase 3, opt-in) | `POST /rest/api/3/issue/{id}/comment`, `PUT /rest/api/3/issue/{id}` (labels) |
 
 The older `GET /rest/api/3/search` endpoint is being retired by Atlassian in
 favour of `/search/jql`, so the adapter uses `/search/jql` only.
 
-**To check against Jira before Phase 1.** No part of this design was checked
-against a live Jira site. The design is written so that each of these works
-either way, but the Phase 1 spike answers them before the code that depends on
-them is built:
+**Checked against Jira on 2026-12-11.** These questions were answered on
+[the test site](jira-import-test-site.md), a Jira Cloud Standard trial whose
+account's profile time zone is UTC-5 (not UTC). The design was written to work either
+way; where an answer changed it, the section it links to now says so. An
+answer marked *Not known* was not observed, and the "If the answer is no"
+path still applies.
 
-| Question | Where it matters | If the answer is no |
-|---|---|---|
-| How does an ADF media node name its attachment? It may carry only a Media Services id and collection, with no file name | [§14.3](#143-attachments), Appendix B | Fall back to the `alt` text, then to *[image] (attached)* with the file on the task, and count the unmatched nodes |
-| Does an issue that reaches Done with no resolution have a null `resolutiondate`? | [§9.1](#91-standard-jira-fields) | The fallback chain is harmless when Jira always sets it |
-| Are JQL date literals read to the minute, in the account's profile time zone? | [§13.5](#135-re-sync-when-the-team-keeps-working-in-jira) | The one-day overlap still covers a UTC reading |
-| Is `GET /rest/api/3/priority` deprecated in favour of `/priority/search`, and does a per-project priority scheme change "the site's own order"? | [§10.4](#104-priority) | Use the endpoint that still works, and order by the first scheme that lists the value |
-| When is `emailAddress` returned? | [§15.1](#151-matching) | Manual matching is already the main path |
-| Are labels case-sensitive in Jira? | [§10.6](#106-labels-and-colours) | Merging ignoring case is then a no-op |
-| Does `attachment/content/{id}?redirect=false` always return the bytes from the site itself? | [§14.3](#143-attachments) | Any redirect is already an error, so the file stays a link |
-| What does the site's time-tracking setting say a day is? | [§10.5](#105-complexity) | 8 hours |
+| Question | Where it matters | If the answer is no | Answer |
+|---|---|---|---|
+| How does an ADF media node name its attachment? It may carry only a Media Services id and collection, with no file name | [§14.3](#143-attachments), Appendix B | Fall back to the `alt` text, then to *[image] (attached)* with the file on the task, and count the unmatched nodes | **Checked 2026-12-11:** it carries only the Media Services id, but its `alt` is the file name. An image pasted into a description, a file uploaded into a description, and an image pasted into a comment each gave a `media` node of type `file` with the Media Services file `id`, an empty `collection`, and `alt` equal to the new attachment's file name exactly (a macOS screenshot name's narrow no-break space included). The `id` matches the file id in the path of the attachment content URL's redirect to `api.media.atlassian.com`. Matching is on `alt` ([§14.3](#143-attachments)). **Not known as of 2026-12-11:** the node for an attachment already on the issue and inserted again, and one whose `alt` a user edited |
+| Does an issue that reaches Done with no resolution have a null `resolutiondate`? | [§9.1](#91-standard-jira-fields) | The fallback chain is harmless when Jira always sets it | **Checked 2026-12-11:** on both default workflows (company-managed Scrum and team-managed Kanban) every move to Done set the resolution to Done and set `resolutiondate`, and the API refuses to clear it (`resolution: null` is `400`; the Done transition has no screen). **Not known as of 2026-12-11:** whether a custom workflow's Done with no resolution leaves `resolutiondate` null. The fallback chain stays |
+| Are JQL date literals read to the minute, in the account's profile time zone? | [§13.5](#135-re-sync-when-the-team-keeps-working-in-jira) | The one-day overlap still covers a UTC reading | **Checked 2026-12-11:** yes. `created >= "2026-12-11 19:03"` matched an issue created at 19:03:16 -05:00, `19:04` did not, and the same instant written in UTC did not. A literal with seconds returns `200` and matches nothing, so seconds are never sent ([§13.5](#135-re-sync-when-the-team-keeps-working-in-jira)) |
+| Is `GET /rest/api/3/priority` deprecated in favour of `/priority/search`, and does a per-project priority scheme change "the site's own order"? | [§10.4](#104-priority) | Use the endpoint that still works, and order by the first scheme that lists the value | **Checked 2026-12-11:** yes. Atlassian's published OpenAPI spec for the v3 API (`https://dac-static.atlassian.com/cloud/jira/platform/swagger-v3.v3.json`, `info.version` 1001.0.0-SNAPSHOT-3a6bfb9a, read 2026-12-11) marks `GET /rest/api/3/priority` `deprecated` ("Use Search priorities instead") and `/priority/search` not; neither response carries a `Deprecation` or `Sunset` header, and both list the same priorities in the same order. The adapter uses `/priority/search`. A project's priority scheme narrows `priority/search?projectId=` and createmeta to its subset but keeps the site's order, so the site order is used ([§10.4](#104-priority)). Attaching a smaller scheme forces a mapping of existing issues' priorities |
+| When is `emailAddress` returned? | [§15.1](#151-matching) | Manual matching is already the main path | **Checked 2026-12-11:** for the site's only user, returned by `/myself`, `/user?accountId=` and on assignee, reporter and comment authors; `GET /rest/api/3/user/email` is `400` for a user token (apps only). **Not known as of 2026-12-11:** other users with hidden emails, as the site has none |
+| Are labels case-sensitive in Jira? | [§10.6](#106-labels-and-colours) | Merging ignoring case is then a no-op | **Checked 2026-12-11:** yes. `Backend` and `backend` are separate labels and can sit on one issue, while JQL `labels = backend` matches both. Merging ignoring case is needed ([§10.6](#106-labels-and-colours)) |
+| Does `attachment/content/{id}?redirect=false` always return the bytes from the site itself? | [§14.3](#143-attachments) | Any redirect is already an error, so the file stays a link | **Checked 2026-12-11:** yes: `200` with the bytes from the site's own host, a 0-byte file included, for a classic token and for a scoped token through the gateway. Without `redirect=false` it is a `303` to `api.media.atlassian.com` |
+| What does the site's time-tracking setting say a day is? | [§10.5](#105-complexity) | 8 hours | **Checked 2026-12-11:** `GET /rest/api/3/configuration/timetracking/options` gave `workingHoursPerDay` 8.0 and `workingDaysPerWeek` 5.0, and an estimate of `3d` is stored as 86,400 seconds |
+
+**Observed limits, checked 2026-12-11.**
+
+- **Tokens.** A classic API token works with basic auth (`email:token`) at
+  `https://<site>.atlassian.net/rest/api/3/...`. A scoped token (classic
+  scopes `read:jira-work`, `read:jira-user`) gets `401` there and works only at
+  `https://api.atlassian.com/ex/jira/<cloudId>/rest/api/3/...`, with the cloud
+  id from `https://<site>.atlassian.net/_edge/tenant_info`. There it read
+  myself, serverInfo, search, comments, changelog, projects, fields, labels and
+  attachment content, and got `401` "scope does not match" on
+  `/priority/search` and on writing a comment. Phase 1 takes classic tokens
+  only ([§5.1](#51-jira-cloud)).
+- **Rate-limit headers** on every response: `RateLimit-Policy:
+  "jira-burst-based";q=100;w=1`, `RateLimit: "jira-burst-based";r=<remaining>;t=1`,
+  `X-RateLimit-Limit: 100` and `X-RateLimit-Remaining`. 160 requests, 40 at a
+  time, gave 100 `200`s and 60 `429`s.
+- **A `429`** carries `Retry-After: 1`, `X-RateLimit-Reset` (a UTC minute such
+  as `2026-12-12T00:20Z`), `RateLimit-Reason: jira-burst-based` and
+  `X-RateLimit-Remaining: 0`, with the body `{"errorMessages":["The request
+  has been rate-limited. Please try again later."],"errors":{},"status":429}`.
+  **Not known as of 2026-12-11:** whether a `429` ever comes without
+  `Retry-After`; [§16.3](#163-pipeline) covers that case.
+- **Paging.** `/search/jql` returns `nextPageToken` and `isLast`, and the
+  token fetches the next page. Embedded lists are cut short: in `/search/jql`
+  an issue's comment field held 20 of 60 and its changelog 40 of 106; in
+  `GET /issue/{key}` it held all 60 comments but only 100 of 106 changelog
+  entries. The paged comment and changelog endpoints return at most 100 per
+  page. Cut-short detection compares `total` with the count held.
 
 ---
 
@@ -3146,9 +3201,11 @@ On 2026-12-11 the goals after the MVP were taken off the Stride board to
 declutter it: G594–G617, with tasks W3098–W3155. None of them had started;
 all were in the Backlog, and every task was blocked on the goals before it.
 This appendix records each goal and task as it stood on the board, field by
-field, so they can be recreated without decomposing this design again. The
-plan behind them is in [§23](#23-phased-delivery) and
-[§23.1](#231-goals-on-the-stride-board).
+field, so they can be recreated without decomposing this design again. Three
+tasks were changed after they left the board: W3099, W3104 and W3148 carry the
+Appendix A answers checked on 2026-12-11 (W3051), so recreate them from this
+appendix, not from an older copy. The plan behind them is in
+[§23](#23-phased-delivery) and [§23.1](#231-goals-on-the-stride-board).
 
 The goals are listed in delivery order, which follows the number in each
 title (*1b 01* to *1b 08*, *1c 01* to *1c 07*, and so on) rather than the
@@ -3255,7 +3312,7 @@ To recreate them:
   - Req.Test stubs through configured req_options, as Kanban.Webhooks.Transport is tested; scrubbed fixtures in test/support/fixtures/imports/jira/
 - **Pitfalls:**
   - Don't freeze the bundle before file copies finish.
-  - Don't follow redirects to the media host without the guard.
+  - Always send `?redirect=false`; without it Jira answers `303` to `api.media.atlassian.com`, which is never followed (any redirect is an error).
 - **Security:**
   - Every Jira request goes through UrlGuard with allow_http: false and the pinned connection, with redirect: false; any redirect is an error.
   - Files referenced only from restricted comments never reach a bundle.
@@ -3462,7 +3519,7 @@ To recreate them:
 ##### W3104 [1b] Match attachments to comments and honour Link to Jira only
 
 - **Type:** work · **Complexity:** small · **Priority:** medium · **Depends on:** W3103 · **Capabilities:** code_generation, testing
-- **What:** Attach a file to the comment that references it by file name, skip a file referenced only from a restricted comment (reason restricted), and add the Link to Jira only choice on the Preview so no files are copied.
+- **What:** Attach a file to the comment whose media node's `alt` names it, skip a file referenced only from a restricted comment (reason restricted), and add the Link to Jira only choice on the Preview so no files are copied.
 - **Why:** Comments refer to screenshots by name; restricted notes must not leak files.
 - **Where:** lib/kanban/imports/ and the Preview page.
 - **Key files:**
@@ -3470,7 +3527,7 @@ To recreate them:
   - `lib/kanban_web/live/import_live/preview.ex`: Link to Jira only
   - `test/kanban/imports/attachment_matching_test.exs`: New
 - **Acceptance criteria:**
-  - A file named in a comment is linked to that comment
+  - A file whose name a comment's media node carries as `alt` is linked to that comment
   - A restricted-only file is skipped with reason restricted
   - Link to Jira only copies nothing
 - **Patterns to follow:**
@@ -3480,7 +3537,7 @@ To recreate them:
 - **Security:**
   - Files from restricted comments never reach the board.
 - **Unit tests:**
-  - Comment matched by file name
+  - Comment matched by the media node's `alt`
   - Restricted-only skipped
   - Link to Jira only copies nothing
 - **Integration tests:**
@@ -3490,7 +3547,7 @@ To recreate them:
 - **Verification:**
   - `mix test test/kanban/imports/attachment_matching_test.exs` (Exits 0 with every test passing)
 - **Behaviour test matrix:**
-  - Happy path: Matched, *Comment matched by file name* (unit)
+  - Happy path: Matched, *Comment matched by the media node's `alt`* (unit)
   - Boundary: not applicable (Duplicate names fall back to the issue, covered by u0)
   - Error / exception: not applicable (No error path beyond the worker's)
   - Null / empty: Restricted-only, *Restricted-only skipped* (unit)
@@ -5548,6 +5605,7 @@ To recreate them:
   - lib/kanban/sso.ex OAuth handling
 - **Pitfalls:**
   - Don't log tokens or codes.
+  - OAuth calls go through `https://api.atlassian.com/ex/jira/<cloudId>`, which the single-label `*.atlassian.net` host rule refuses; allow that host for OAuth connections only. A scoped API token with `read:jira-work` and `read:jira-user` was refused on `/priority/search` (checked 2026-12-11), so check which granted scope that endpoint needs.
 - **Security:**
   - The Jira API token never reaches logs, telemetry metadata, Oban job args, error messages, the report or an inspected struct (redact: true).
   - State and PKCE on every flow.

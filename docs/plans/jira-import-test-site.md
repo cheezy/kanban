@@ -46,6 +46,7 @@ cloud id comes from `https://<test-site>.atlassian.net/_edge/tenant_info`.
 
 | Setting | Value | Why it matters |
 |---|---|---|
+| Account profile time zone | UTC-5, not UTC | JQL date literals are read in it (Appendix A question 3, design §13.5) |
 | Time tracking | On; 8 hours a day, 5 days a week; an original estimate of `3d` is stored as 86,400 seconds | Appendix A question 8 and complexity from estimates (design §10.5) |
 | Attachments | On | Attachment copy (design §14.3) |
 | Comment visibility | Project roles only; group visibility is turned off on this site | Restricted comments (design §14.2) |
@@ -113,12 +114,12 @@ To Do is not started, In Progress is started, Done is done.
 |---|---|
 | STRA-9 | A string shaped like an Atlassian API token (it starts `ATATT3x` and is about 200 characters long; it is made up and spells out that it is not real) in the description, in a comment and in the second `Notes` field. The string is not copied here so that secret scanners don't flag this file |
 | STRA-13 | A description using about half the ADF nodes in the design's Appendix B (the rest are under Not covered yet): headings, strong, em, code, strike and link marks, a bare issue key in the text, nested bullet and ordered lists, a task list, a code block containing a backtick run, a blockquote, a warning panel, a table with a merged cell, a mention, an emoji, a status lozenge, a date, an inline card to another issue, a block card, an expand, a decision list, and sections headed "Acceptance criteria" and "Steps to reproduce" |
-| STRA-16 | A bug with an environment, affects-version 1.0, nobody assigned while In Progress, and a priority change from Low to Lowest in its history |
+| STRA-16 | A bug with an environment, affects-version 1.0, nobody assigned while In Progress, and a priority change from Low to Lowest in its history (a priority scheme tried and removed for W3051 added the history entries Lowest to Low and Low to Lowest) |
 | STRA-17 | All the custom fields, a due date, a reviewer, four comments (one with a mention, one of about 10,500 characters, one restricted to the Administrators project role), two worklogs, a 3d original estimate, and 12 attachments (see below) |
 | STRA-25, STRA-26 | No epic; STRA-25 has a description under 100 characters; the two block each other (a cycle); STRA-26 is In Progress and was assigned then unassigned |
 | STRA-27 | A Done bug with no epic and an environment |
 | STRA-28 | Meant to be Done with no resolution; Jira set the resolution to Done (see Found while building) |
-| STRA-29 | No description at all |
+| STRA-29 | No description at all; 60 comments and over 100 history entries (summary edits), added for W3051, so both embedded lists are cut short in `search/jql` (20 comments, 40 histories) and the changelog is cut short in a single-issue GET (100) |
 | STRA-30, STRA-31 | A story with the `Restricted` security level and its sub-task, which took the same level |
 | STRA-32 | Labels `Backend` and `backend`, and one label longer than 40 characters; an open issue that duplicates STRB-6 in the other project |
 | STRB-8 | A team-managed bug, In Progress, no epic and nobody assigned; STRA-16 blocks it from the other project |
@@ -210,8 +211,8 @@ that needs them starts, and update the tables above.
   filter spans both projects, and no component on a not-started issue with
   no epic (design §6A.4 per-component grouping).
 - **Limits.** No issue with more than 20 attachments, more than 500 comments,
-  or a file over 25 MiB; no changelog long enough to be cut short; the
-  2,000-issue run is a later task. With about 40 issues, a second page of
+  or a file over 25 MiB (STRA-29 covers cut-short comments and changelog);
+  the 2,000-issue run is a later task. With about 40 issues, a second page of
   `search/jql` results only appears with a small `maxResults`.
 - **Cases this site can't record.** A site that is not Cloud, a host outside
   `*.atlassian.net` and an attachment redirect can't be produced here; the
