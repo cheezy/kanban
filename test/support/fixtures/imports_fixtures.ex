@@ -32,4 +32,16 @@ defmodule Kanban.ImportsFixtures do
     |> Connection.changeset(connection_attrs(overrides))
     |> Repo.insert!()
   end
+
+  @doc """
+  The Jira client's host resolver in tests: the recorded fixtures' site is
+  public, one site resolves to a private address, two public hosts that are
+  not single-label `*.atlassian.net` names exercise the client's own host
+  rule, and every other host is unknown.
+  """
+  def resolve("example-site.atlassian.net"), do: {:ok, [{93, 184, 216, 34}]}
+  def resolve("foreign-site.example"), do: {:ok, [{93, 184, 216, 36}]}
+  def resolve("nested.example-site.atlassian.net"), do: {:ok, [{93, 184, 216, 37}]}
+  def resolve("internal-site.atlassian.net"), do: {:ok, [{10, 0, 0, 1}]}
+  def resolve(_host), do: {:error, :nxdomain}
 end

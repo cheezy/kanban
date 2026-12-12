@@ -212,6 +212,13 @@ config :kanban, Kanban.SSO.OIDC, req_options: [plug: {Req.Test, Kanban.SSO.OIDC}
 config :kanban, Kanban.SSO, resolver: {Kanban.SSOFixtures, :resolve}
 config :kanban, Kanban.SSO.DomainVerification, resolver: Kanban.SSOFixtures.TxtResolver
 
+# Jira import client (W3059): every request goes to a Req.Test stub and Jira
+# hosts resolve from a fixed table, so no test touches the network or DNS.
+# The client forces retry: false itself, so a 429 never waits.
+config :kanban, Kanban.Imports.Sources.JiraCloud.Client,
+  req_options: [plug: {Req.Test, Kanban.Imports.Sources.JiraCloud.Client}],
+  resolver: {Kanban.ImportsFixtures, :resolve}
+
 # Kanban.PinnedHttp keeps a caller's :plug only when this is set (D502), so
 # tests can stub with Req.Test; no other environment sets it, because a
 # function plug can send to an address the URL check did not approve.
