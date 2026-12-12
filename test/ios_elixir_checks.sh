@@ -105,6 +105,7 @@ doc_guards=(
   test/kanban_web/self_hosted_fonts_test.exs
   test/kanban_web/seo_noindex_test.exs
   test/mix/tasks/kanban/og_images_test.exs
+  test/support/jira_fixtures_test.exs
 )
 
 # The Elixir files among the string and guard test changes, for the format
