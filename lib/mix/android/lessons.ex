@@ -22,6 +22,7 @@ defmodule Mix.Android.Lessons do
 
   alias Mix.Android.DocLength
   alias Mix.Android.ScreenshotCoverage
+  alias Mix.Android.UnusedImport
 
   @android "mobile/android/"
 
@@ -113,7 +114,8 @@ defmodule Mix.Android.Lessons do
   @impl Mix.Lessons
   def rules do
     text_rules() ++
-      view_rules() ++ design_rules() ++ kotlin_rules() ++ build_rules() ++ test_rules()
+      view_rules() ++
+      design_rules() ++ kotlin_rules() ++ import_rules() ++ build_rules() ++ test_rules()
   end
 
   defp view_rules do
@@ -300,6 +302,19 @@ defmodule Mix.Android.Lessons do
           "uses it, and Kotlin's default is public. Every other module compiles in explicit " <>
           "API mode, which refuses a declaration with no visibility",
         "stride-android, Before you write; from android-skills:modularization (W2966, W2834)"
+      )
+    ]
+  end
+
+  defp import_rules do
+    [
+      file_rule(
+        "unused-import",
+        &UnusedImport.unused/1,
+        [:ui, :design_system, :core, :build_logic, :gradle, :test, :test_fixtures],
+        "Remove the import, or run `./gradlew ktlintFormat`: ktlint refuses an unused import " <>
+          "and the review should not be the first to see it",
+        "stride-android, Before you write (W2966, W2839)"
       )
     ]
   end

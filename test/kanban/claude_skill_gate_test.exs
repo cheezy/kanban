@@ -790,6 +790,20 @@ EOF],
     |---|---|---|
     | .card padding | 16 px | padding(16.dp) |
     """
+    @android_board """
+    <div style="width: 390px"><dc-import name="Review" platform="android" theme="{{theme}}"></dc-import></div>
+    """
+    @imported_board """
+    <div class="dcard"><button class="btn btn-primary">Approve</button><span class="faceid"></span></div>
+    <div class="seg"><a class="on">All</a></div>
+    """
+    @stylesheet """
+    .btn { height: 44px }
+    [data-platform="android"] .btn { height: 40px }
+    [data-platform="android"] .dcard { border-radius: 12px }
+    [data-platform="android"] .tcard, [data-platform="android"] .toast { padding: 8px }
+    [data-platform="android"] .missing .on { color: red }
+    """
     @test_skills @screen_skills ++
                    ~w(android-skills:android-testing stride-development-guidelines
                       elixir-phoenix-guide:elixir-essentials elixir-phoenix-guide:testing-essentials)
@@ -969,18 +983,143 @@ EOF],
       assert reason =~ ".stride/.size-W1.md"
     end
 
-    test "passes a grown branch once the size note exists (W2838)", ctx do
+    test "refuses a grown branch whose size note the user has not been told of (W2839)", ctx do
+      grown_branch(ctx)
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ ".stride/.size-W1.md says so, and the user has not been told"
+      assert reason =~ "hand back to the coordinator with the size record"
+      assert reason =~ "`size ok (told the user, YYYY-MM-DD)` in .stride/.review-cap-W1"
+
+      review_cap(ctx, "size ok, the coordinator thinks so\n")
+      assert denied!(android_review(ctx)) =~ "the user has not been told"
+    end
+
+    test "passes a grown branch once the user was told of the size note (W2839)", ctx do
+      grown_branch(ctx)
+      review_cap(ctx, "size ok (told the user, 2026-12-11)\n")
+      assert android_review(ctx) == nil
+    end
+
+    test "refuses a third round once two have returned since the claim (W2839)", ctx do
+      write_transcript(
+        ctx,
+        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
+          returned_dispatch(ctx, "stride-android-reviewer", -60) ++
+          returned_dispatch(ctx, "stride-android-reviewer", -30)
+      )
+
+      reason = denied!(android_review(ctx))
+      assert reason =~ "2 rounds have returned since the claim and the cap is 2"
+      assert reason =~ "hand back to the coordinator with the open findings"
+      assert reason =~ "`cap: N (user, YYYY-MM-DD)` line in .stride/.review-cap-W1"
+
+      review_cap(ctx, "cap: 3, I think it will converge\n")
+      assert denied!(android_review(ctx)) =~ "the cap is 2"
+    end
+
+    test "lets a round through under the cap the user raised (W2839)", ctx do
+      write_transcript(
+        ctx,
+        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
+          returned_dispatch(ctx, "stride-android-reviewer", -60) ++
+          returned_dispatch(ctx, "stride-android-reviewer", -30)
+      )
+
+      review_cap(ctx, "cap: 3 (user, 2026-12-11)\n")
+      assert android_review(ctx) == nil
+    end
+
+    test "counts no round from before the claim toward the cap (W2839)", ctx do
+      write_transcript(
+        ctx,
+        returned_dispatch(ctx, "stride-android-reviewer", -300) ++
+          returned_dispatch(ctx, "stride-android-reviewer", -250) ++
+          [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})]
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "refuses until the table has a row per class the imported board uses and Android restyles (W2839)",
+         ctx do
+      write_transcript(ctx, [claim(ctx, -200) | design_reads(ctx)])
+
+      reason = denied!(android_review(ctx))
+
+      assert reason =~
+               "has no row for these classes the boards use and stride-mobile.css restyles on Android: .btn, .dcard."
+
+      refute reason =~ ".faceid"
+      refute reason =~ ".on"
+
+      design_table(ctx, "W1", @design_table <> "| .btn height | 40 dp | height(40.dp) |\n")
+      assert denied!(android_review(ctx)) =~ "restyles on Android: .dcard."
+
+      design_table(
+        ctx,
+        "W1",
+        @design_table <>
+          "| .btn height | 40 dp | height(40.dp) |\n| .dcard radius | 12 dp | RoundedCornerShape(12.dp) |\n"
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "names an imported board not read since the claim (W2839)", ctx do
+      [_board, _board_result, _imported, _imported_result | css] = design_reads(ctx)
+
+      write_transcript(
+        ctx,
+        [claim(ctx, -200)] ++
+          board_read_text(ctx, -120, "project/AndroidReview.dc.html", @android_board) ++ css
+      )
+
+      reason = denied!(android_review(ctx))
+
+      assert reason =~
+               "import boards not read with mcp__claude-artifacts__read_file since the task claim: project/Review.dc.html."
+    end
+
+    test "counts no board text read before the claim (W2839)", ctx do
+      write_transcript(
+        ctx,
+        design_reads(ctx, -300) ++
+          [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})]
+      )
+
+      assert android_review(ctx) == nil
+    end
+
+    test "refuses a departure excused by a criterion that asks for the board (W2839)", ctx do
       task_file(ctx, "W1", %{
-        "estimated_files" => "1",
-        "key_files" => [%{"file_path" => @review_screen}]
+        "acceptance_criteria" =>
+          "The screen matches AndroidReview.dc.html\nOld age shows no colour"
       })
 
-      add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
+      design_table(ctx, "W1", @design_table <> "| Old age red | red | Departure: criterion 1 |\n")
 
-      ctx.root
-      |> Path.join(".stride/.size-W1.md")
-      |> File.write!("feature/review, 3 files, now medium; said in the handoff summary\n")
+      assert denied!(android_review(ctx)) =~
+               "line 8: | Old age red | red | Departure: criterion 1 |"
 
+      design_table(ctx, "W1", @design_table <> "| Old age red | red | Departure: criterion 2 |\n")
+      assert android_review(ctx) == nil
+
+      design_table(ctx, "W1", @design_table <> "| Old age red | red | Departure: criterion 3 |\n")
+
+      assert denied!(android_review(ctx)) =~
+               "a criterion asking for the board cannot excuse leaving it"
+    end
+
+    test "reads acceptance criteria given as a list (W2839)", ctx do
+      task_file(ctx, "W1", %{
+        "acceptance_criteria" => ["The Review artboard is matched", "Old age shows no colour"]
+      })
+
+      design_table(ctx, "W1", @design_table <> "| Old age red | red | Departure: criterion 1 |\n")
+      assert denied!(android_review(ctx)) =~ "Departure: criterion 1"
+
+      design_table(ctx, "W1", @design_table <> "| Old age red | red | Departure: criterion 2 |\n")
       assert android_review(ctx) == nil
     end
 
@@ -1939,6 +2078,56 @@ EOF],
     full |> Path.dirname() |> File.mkdir_p!()
     File.write!(full, content)
     File.touch!(full, unix(ctx, -100))
+  end
+
+  defp review_cap(ctx, text) do
+    dir = Path.join(ctx.root, ".stride")
+    File.mkdir_p!(dir)
+    dir |> Path.join(".review-cap-W1") |> File.write!(text)
+  end
+
+  # A branch of 3 files where the task estimated 1, with its size note written.
+  defp grown_branch(ctx) do
+    task_file(ctx, "W1", %{
+      "estimated_files" => "1",
+      "key_files" => [%{"file_path" => @review_screen}]
+    })
+
+    add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
+
+    ctx.root
+    |> Path.join(".stride/.size-W1.md")
+    |> File.write!("feature/review, 3 files, now medium; said in the handoff summary\n")
+  end
+
+  # The Android board, the board it imports and the stylesheet, each read with its text.
+  defp design_reads(ctx, at \\ -120) do
+    board_read_text(ctx, at, "project/AndroidReview.dc.html", @android_board) ++
+      board_read_text(ctx, at, "project/Review.dc.html", @imported_board) ++
+      board_read_text(ctx, at, "project/stride-mobile.css", @stylesheet)
+  end
+
+  defp board_read_text(ctx, at, path, text) do
+    id = "toolu_#{System.unique_integer([:positive])}"
+
+    call =
+      tool_call(
+        ctx,
+        at,
+        "mcp__claude-artifacts__read_file",
+        %{"slug" => "092b31aa-ce81-4c06-b13b-50b421ad1bbf", "path" => path},
+        id
+      )
+
+    item = %{
+      "type" => "tool_result",
+      "tool_use_id" => id,
+      "content" => [
+        %{"type" => "text", "text" => "<untrusted-document-1>#{text}</untrusted-document-1>"}
+      ]
+    }
+
+    [call, tool_result(ctx, at, item, %{})]
   end
 
   defp design_table(ctx, task, text) do

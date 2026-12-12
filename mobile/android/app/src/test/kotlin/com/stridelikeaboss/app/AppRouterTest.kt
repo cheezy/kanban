@@ -2,7 +2,6 @@ package com.stridelikeaboss.app
 
 import com.stridelikeaboss.app.signin.SignInPhase
 import com.stridelikeaboss.core.network.ShellSummary
-import com.stridelikeaboss.core.network.ShellSummarySource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent

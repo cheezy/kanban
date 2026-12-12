@@ -264,7 +264,26 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   says to build the missing string, token or slot in the task, or to cite
   the criterion or the waiver. W2838 left "All 4" and the Acc/Tst/Pat/Sec
   abbreviations as follow-ups when the strings could have been added in
-  the task (W2838).
+  the task (W2838). A cited criterion counts only when its text in
+  `.stride/.task-<task>.json` names no board (`.dc.html`, a board or an
+  artboard): W2839 excused two departures from AndroidReview with
+  criterion 1, which asks for the screen to match AndroidReview (W2839).
+  With the table in place, the dispatch is refused while a class used in
+  the markup of a named board, or of the board its `dc-import` names, and
+  restyled by `stride-mobile.css` under `[data-platform="android"]` (the
+  first class of each such selector) has no `.<class>` in the table, or
+  while an imported board was not read since the claim. Only the text the
+  artifact tools returned since the claim counts, so with no stylesheet
+  read the check passes. The Android boards only place a shared board, and
+  W2839's rounds found values of classes its table never named (W2839).
+- **The review cap.** A `stride-android-reviewer` dispatch is refused once
+  as many reviewer runs dispatched since the claim have returned as the
+  cap allows: 2, or the highest `cap: N (user, YYYY-MM-DD)` line in
+  `.stride/.review-cap-<task>`. The refusal says to hand back to the
+  coordinator with the open findings and the size record; only the user
+  raises the cap. W2839's dispatch asked for one or two rounds, and rounds
+  3 to 6 ran before the coordinator's "round 3 is the last" reached the
+  runner (W2839).
 - **The task's size, before the first Android review.** A
   `stride-android-reviewer` dispatch is refused, until a reviewer run
   dispatched since the claim has returned, when the branch outgrew the
@@ -275,7 +294,10 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   `key_files` name. It stays refused until `.stride/.size-<task>.md`
   exists, naming the modules, the file count and the new size, and saying
   the growth was put in the handoff record's summary for the coordinator
-  to tell the user. A missing or unparsable task file, `estimated_files`
+  to tell the user, and then until `.stride/.review-cap-<task>` has a
+  `size ok (told the user, YYYY-MM-DD)` line, which the coordinator writes
+  after telling the user: W2839 grew to about 83 files and the user heard
+  after three hours (W2839). A missing or unparsable task file, `estimated_files`
   or `key_files` refuses nothing. W2838 was estimated at 3 to 5 files in
   `feature/review` and its commit changed 53 files, PNGs aside, in four
   modules (W2838).

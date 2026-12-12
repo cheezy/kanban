@@ -164,7 +164,7 @@ defmodule Mix.Tasks.Android.LessonsTest do
     {@core, ~S|@Suppress("unused") private val cache = mutableMapOf<String, String>()|},
     {@core, ~S|    fun refresh() {|},
     {@core, ~S|package com.stridelikeaboss.core.network|},
-    {@core, ~S|import kotlinx.coroutines.flow.Flow|},
+    {@core, ~S|import androidx.compose.runtime.getValue|},
     {@core, ~S|@file:JvmName("Api")|},
     {@core, ~S|class ApiClient { // lesson-ok: the app module injects it|},
     {@core, ~S|value = 3|},
@@ -320,6 +320,63 @@ defmodule Mix.Tasks.Android.LessonsTest do
         assert String.starts_with?(rule.lesson, skill <> ","),
                "#{rule.id}'s source names #{skill}"
       end
+    end
+  end
+
+  describe "unused-import" do
+    test "names an import whose name appears nowhere else in the file" do
+      source = """
+      import kotlinx.coroutines.flow.Flow
+      import kotlinx.coroutines.flow.StateFlow
+
+      internal val state: StateFlow<Int> = TODO()
+      """
+
+      assert [finding] = Lessons.check_file(@ui, source, :all)
+      assert finding.line == 1
+      assert finding.rule.id == "unused-import"
+    end
+
+    test "names an alias that is not used, though the imported name is" do
+      source = """
+      import com.stridelikeaboss.core.designsystem.R as DesignR
+
+      internal val id = R.string.review_approve
+      """
+
+      assert ids(@ui, source) == ["unused-import"]
+    end
+
+    test "is reported when any line of the file changed, not only the import" do
+      source = """
+      import kotlinx.coroutines.flow.Flow
+
+      internal val count = 1
+      """
+
+      assert lines(@core, source, [3]) == [1]
+    end
+
+    test "keeps a used name, a used alias, a star import and an operator import" do
+      source = """
+      import kotlinx.coroutines.flow.Flow
+      import com.stridelikeaboss.core.designsystem.R as DesignR
+      import kotlinx.coroutines.flow.*
+      import androidx.compose.runtime.getValue
+      import androidx.compose.runtime.setValue
+      import com.stridelikeaboss.core.data.component1
+
+      internal fun texts(flow: Flow<Int>) = DesignR.string.review_approve
+      """
+
+      assert ids(@ui, source) == []
+    end
+
+    test "checks tests and Gradle files too" do
+      source = "import org.junit.Test\nimport org.junit.Before\n\n@Test fun a() {}\n"
+
+      assert lines(@test, source, :all) == [2]
+      assert ids(@gradle, "import java.util.Properties\n") == ["unused-import"]
     end
   end
 

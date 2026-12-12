@@ -858,7 +858,11 @@ def before_android_review(root, data, tool_input):
     opening a board, and half of W2832's 26 round-1 findings were artboard mismatches."""
     files = changed_files(root)
     problems = []
-    first_round = not reviewer_returned_since_claim(data)
+    rounds = reviewer_rounds_since_claim(data)
+    first_round = rounds == 0
+    problem = over_review_cap(root, tool_input, rounds)
+    if problem:
+        return deny(f"Skill gate, before {ANDROID_REVIEWER}: {problem}.")
     # The break-its are owed before round 1 and before the task review, not before
     # each later round: W2836 broke 93 tests again between its four rounds.
     problem = break_its_missing(root, files, tool_input) if first_round else None
@@ -925,7 +929,89 @@ def boards_unread(root, files, data, tool_input):
     problem = design_table_missing(root, tool_input, named)
     if problem:
         problems.append(problem)
+    elif path and os.path.isfile(path):
+        problem = design_classes_missing(root, tool_input, named, artifact_texts(path, last_claim(path)))
+        if problem:
+            problems.append(problem)
     return "; and ".join(problems) or None
+
+
+DC_IMPORT = re.compile(r'<dc-import\b[^>]*\bname="([A-Za-z0-9]+)"')
+CLASS_ATTR = re.compile(r'\bclass="([^"]+)"')
+ANDROID_RULE = re.compile(r'([^{}]*\[data-platform="android"\][^{}]*)\{')
+FIRST_CLASS = re.compile(r'\[data-platform="android"\][^.,]*\.([A-Za-z][\w-]*)')
+
+
+def design_classes_missing(root, tool_input, named, texts):
+    """Why the Android review must wait for design-table rows, or None: a class used in the
+    markup of a named board, or of the board it imports, that stride-mobile.css restyles under
+    [data-platform="android"] has no `.class` in the design table, or an imported board was not
+    read. W2839's Android boards import Review.dc.html, and its rounds found values of classes
+    the table never named. Only what the artifact tools returned since the claim counts."""
+    css = "".join(text for name, text in texts.items() if name == "stride-mobile.css")
+    android = {m for rule in ANDROID_RULE.findall(css) for m in FIRST_CLASS.findall(rule)}
+    if not android:
+        return None
+    used, unread = set(), []
+    for name in named:
+        markup = texts.get(f"{name}.dc.html", "")
+        for imported in DC_IMPORT.findall(markup):
+            if f"{imported}.dc.html" in texts:
+                markup += texts[f"{imported}.dc.html"]
+            elif f"project/{imported}.dc.html" not in unread:
+                unread.append(f"project/{imported}.dc.html")
+        used.update(c for attr in CLASS_ATTR.findall(markup) for c in attr.split())
+    task = task_id(root, tool_input)
+    record = f".stride/.design-{task or '<task>'}.md"
+    table = read_text(os.path.join(root, record))
+    missing = sorted(c for c in used & android if not re.search(r"(?<![\w-])\.%s(?![\w-])" % re.escape(c), table))
+    problems = []
+    if unread:
+        problems.append(
+            "the Android boards import boards not read with mcp__claude-artifacts__read_file since the task claim: "
+            + ", ".join(unread)
+            + ". Read each: the Android board only places it, and its markup holds the classes"
+        )
+    if missing:
+        problems.append(
+            f"the design table {record} has no row for these classes the boards use and stride-mobile.css restyles "
+            "on Android: " + ", ".join(f".{c}" for c in missing) + ". Add a row per class naming its "
+            "[data-platform=\"android\"] values and the Compose parameter that carries each, and check the Kotlin"
+        )
+    return "; and ".join(problems) or None
+
+
+def artifact_texts(path, claim):
+    """{file name: text} of every artifact read_file result at or after claim, the parts of a
+    file read in pieces joined; a result too large to inline, or with no time, counts as unread."""
+    wanted, texts = {}, {}
+    with open(path, "rb") as f:
+        for raw in f:
+            if b"__read_file" not in raw and b"tool_result" not in raw:
+                continue
+            entry = parse(raw) or {}
+            when = epoch(entry.get("timestamp"))
+            if when is None or (claim is not None and when < claim):
+                continue
+            for item in (entry.get("message") or {}).get("content") or []:
+                if not isinstance(item, dict):
+                    continue
+                if item.get("type") == "tool_use" and str(item.get("name", "")).endswith("__read_file"):
+                    served = (item.get("input") or {}).get("path")
+                    if isinstance(served, str) and item.get("id"):
+                        wanted[item["id"]] = os.path.basename(served)
+                elif item.get("type") == "tool_result" and item.get("tool_use_id") in wanted:
+                    name = wanted[item["tool_use_id"]]
+                    texts[name] = texts.get(name, "") + result_text(item.get("content"))
+    return texts
+
+
+def result_text(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(c.get("text", "") for c in content if isinstance(c, dict) and isinstance(c.get("text"), str))
+    return ""
 
 
 DESIGN_TABLE_ROW = re.compile(r"^\s*\|(?!\s*:?-{3,})")
@@ -961,24 +1047,45 @@ def design_table_missing(root, tool_input, named):
             + ", ".join(f"project/{name}.dc.html" for name in empty)
             + f". {fix}"
         )
-    departures = unexcused_departures(text)
+    departures = unexcused_departures(text, criteria(task_fields(root, task)))
     if departures:
         problems.append(
             f"the design table {record} has rows marked as a departure, not built or a follow-up that cite neither a "
-            "task criterion (criterion N) nor the user's dated waiver (user, YYYY-MM-DD): "
+            "task criterion that names no board (criterion N) nor the user's dated waiver (user, YYYY-MM-DD): "
             + "; ".join(departures)
             + ". Build the missing string, token or slot in the task (stride-android-design), or cite the criterion "
-            "or the user's waiver in the row"
+            "or the user's waiver in the row; a criterion asking for the board cannot excuse leaving it"
         )
     return "; and ".join(problems) or None
 
 
 DEPARTURE = re.compile(r"\bdeparture|\bnot built\b|\bfollow-up", re.I)
-DEPARTURE_EXCUSE = re.compile(r"\bcriterion\s+\d+|\buser,\s*\d{4}-\d{2}-\d{2}\b", re.I)
+USER_WAIVER = re.compile(r"\buser,\s*\d{4}-\d{2}-\d{2}\b", re.I)
+CRITERION = re.compile(r"\bcriterion\s+(\d+)", re.I)
+NAMES_A_BOARD = re.compile(r"\.dc\.html\b|\bartboards?\b|\bboards?\b", re.I)
 DESIGN_TABLE_SEPARATOR = re.compile(r"^\s*\|\s*:?-{3,}")
 
 
-def unexcused_departures(text):
+def criteria(fields):
+    """The task's acceptance criteria, one per line or list item, blank ones dropped."""
+    value = fields.get("acceptance_criteria")
+    items = value if isinstance(value, list) else str(value or "").splitlines()
+    return [str(item).strip() for item in items if str(item).strip()]
+
+
+def excused(line, criteria):
+    """Whether a departure row cites the user's dated waiver, or a criterion that names no
+    board: W2839 excused two departures from AndroidReview with criterion 1, which asks for
+    the screen to match AndroidReview. With no criteria to read, any cited criterion counts."""
+    if USER_WAIVER.search(line):
+        return True
+    cited = [int(n) for n in CRITERION.findall(line)]
+    if not criteria:
+        return bool(cited)
+    return any(0 < n <= len(criteria) and not NAMES_A_BOARD.search(criteria[n - 1]) for n in cited)
+
+
+def unexcused_departures(text, criteria=()):
     """The design-table rows that mark a departure, a rule not built or a follow-up and
     cite neither a task criterion nor the user's dated waiver, each with its line number.
     A table's header row is not a rule. W2838 shipped "All 4" and the Acc/Tst/Pat/Sec
@@ -991,7 +1098,7 @@ def unexcused_departures(text):
         following = lines[number] if number < len(lines) else ""
         if DESIGN_TABLE_SEPARATOR.match(following):
             continue
-        if DEPARTURE.search(line) and not DEPARTURE_EXCUSE.search(line):
+        if DEPARTURE.search(line) and not excused(line, criteria):
             found.append(f"line {number}: {line.strip()[:160]}")
     return found
 
@@ -1108,12 +1215,54 @@ def size_unreported(root, files, tool_input):
             f"{len(planned)} ({', '.join(sorted(planned)) or 'none'})"
         )
     record = f".stride/.size-{task}.md"
-    if not reasons or os.path.isfile(os.path.join(root, record)):
+    if not reasons:
+        return None
+    if not os.path.isfile(os.path.join(root, record)):
+        return (
+            "the task outgrew its size: " + " and ".join(reasons) + f". Write {record} naming the modules, the file "
+            "count and the new size, and saying the growth was put in the handoff record's summary for the "
+            "coordinator to tell the user (stride-android)"
+        )
+    if review_cap(root, task)[1]:
         return None
     return (
-        "the task outgrew its size: " + " and ".join(reasons) + f". Write {record} naming the modules, the file "
-        "count and the new size, and saying the growth was put in the handoff record's summary for the "
-        "coordinator to tell the user (stride-android)"
+        "the task outgrew its size: " + " and ".join(reasons) + f". {record} says so, and the user has not been told: "
+        f"hand back to the coordinator with the size record; the coordinator tells the user and writes "
+        f"`size ok (told the user, YYYY-MM-DD)` in .stride/.review-cap-{task} (stride-android). W2839 grew from "
+        "3-5 files to about 83 and the user heard after 3 hours"
+    )
+
+
+# ---------------------------------------------------------------- the review cap
+#
+# The user expects one or two stride-android-reviewer rounds. W2839's dispatch carried
+# that and rounds 3 to 6 still ran, and the coordinator's "round 3 is the last" reached
+# the runner after round 6 had started.
+
+REVIEW_CAP = 2
+CAP_LINE = re.compile(r"^\s*cap\s*:?\s*(\d+)\b.*\buser,\s*\d{4}-\d{2}-\d{2}\b", re.I | re.M)
+SIZE_OK = re.compile(r"^\s*size ok\b.*\buser,\s*\d{4}-\d{2}-\d{2}\b", re.I | re.M)
+
+
+def review_cap(root, task):
+    """(rounds allowed, size told) from .stride/.review-cap-<task>: a `cap: N` line and a
+    `size ok` line count only with the user's date (user, YYYY-MM-DD); 2 rounds without one."""
+    text = read_text(os.path.join(root, ".stride", f".review-cap-{task}")) if task else ""
+    caps = [int(n) for n in CAP_LINE.findall(text)]
+    return max(caps, default=REVIEW_CAP), bool(SIZE_OK.search(text))
+
+
+def over_review_cap(root, tool_input, rounds):
+    """Why another stride-android-reviewer round must wait for the user, or None."""
+    task = task_id(root, tool_input)
+    cap = review_cap(root, task)[0]
+    if rounds < cap:
+        return None
+    record = f".stride/.review-cap-{task or '<task>'}"
+    return (
+        f"{rounds} rounds have returned since the claim and the cap is {cap}. Do not dispatch another round: hand "
+        "back to the coordinator with the open findings, why the rounds did not converge and the size record. "
+        f"Only the user raises the cap, as a `cap: N (user, YYYY-MM-DD)` line in {record} (stride-android, Review)"
     )
 
 
@@ -1484,6 +1633,12 @@ def improvement_missing(root, data):
 
 def reviewer_returned_since_claim(data):
     """True when a stride-android-reviewer dispatched after the last claim has returned."""
+    return reviewer_rounds_since_claim(data) > 0
+
+
+def reviewer_rounds_since_claim(data):
+    """How many stride-android-reviewer runs dispatched after the last claim have returned."""
+    rounds = set()
     for path in session_transcripts(data):
         claim = last_claim(path)
         if claim is None:
@@ -1503,9 +1658,8 @@ def reviewer_returned_since_claim(data):
                         returned.add(item["tool_use_id"])
                     elif dispatches({"type": "assistant", "message": {"content": [item]}}, ANDROID_REVIEWER) and item.get("id"):
                         dispatched.add(item["id"])
-        if dispatched & returned:
-            return True
-    return False
+        rounds |= dispatched & returned
+    return len(rounds)
 
 
 def claimed_here(data, identifier):
