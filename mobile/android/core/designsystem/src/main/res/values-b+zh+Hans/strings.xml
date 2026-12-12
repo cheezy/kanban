@@ -105,6 +105,7 @@
     <string name="capture_title">标题</string>
     <string name="capture_type">类型</string>
     <string name="capture_work">工作</string>
+    <string name="decision_age_long">%1$s，已等待较久</string>
     <plurals name="decision_holds_up">
         <item quantity="other">阻塞 %1$d 项</item>
     </plurals>
@@ -325,6 +326,13 @@
         <item quantity="other">%2$d 项中通过 %1$s 项</item>
     </plurals>
     <string name="review_project_checks">项目检查</string>
+    <plurals name="review_queue_all_passed">
+        <item quantity="other">全部%1$d项</item>
+    </plurals>
+    <plurals name="review_queue_all_passed_reading">
+        <item quantity="other">全部%1$d项均通过</item>
+    </plurals>
+    <string name="review_queue_approve_here">请在此批准，而非在手机上</string>
     <string name="review_queue_empty">没有等待你处理的审查。</string>
     <plurals name="review_queue_files">
         <item quantity="other">%1$d 个文件</item>
@@ -476,8 +484,14 @@
     <string name="verdict_passed">%1$s：通过</string>
     <string name="verdict_section_acceptance_criteria">验收</string>
     <string name="verdict_section_patterns">模式</string>
+    <string name="verdict_section_pill_testing_strategy">测试</string>
     <string name="verdict_section_pitfalls">陷阱</string>
     <string name="verdict_section_security_considerations">安全</string>
+    <string name="verdict_section_short_acceptance_criteria">验收</string>
+    <string name="verdict_section_short_patterns">模式</string>
+    <string name="verdict_section_short_pitfalls">陷阱</string>
+    <string name="verdict_section_short_security_considerations">安全</string>
+    <string name="verdict_section_short_testing_strategy">测试</string>
     <string name="verdict_section_testing_strategy">测试</string>
     <string name="widget_counts">%1$s · %2$s</string>
     <string name="widget_gallery_description">查看等待你处理的事项并打开。</string>

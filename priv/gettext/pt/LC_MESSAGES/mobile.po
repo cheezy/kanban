@@ -2584,3 +2584,67 @@ msgstr "%{first} · %{second}"
 msgctxt "review_tile_label"
 msgid "%{section} %{criteria}"
 msgstr "%{section} %{criteria}"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "decision_age_long"
+msgid "%{age}, a long wait"
+msgstr "%{age}, uma espera longa"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_queue_all_passed"
+msgid "All %{count}"
+msgid_plural "All %{count}"
+msgstr[0] "As %{count}"
+msgstr[1] "As %{count}"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_queue_all_passed_reading"
+msgid "%{count} section passed"
+msgid_plural "All %{count} sections passed"
+msgstr[0] "%{count} seção aprovada"
+msgstr[1] "As %{count} seções aprovadas"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_queue_approve_here"
+msgid "Approve here, not on a phone"
+msgstr "Aprove aqui, não em um telefone"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_acceptance_criteria"
+msgid "Acc"
+msgstr "Ace"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_patterns"
+msgid "Pat"
+msgstr "Pad"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_pitfalls"
+msgid "Pit"
+msgstr "Arm"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_security_considerations"
+msgid "Sec"
+msgstr "Seg"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_testing_strategy"
+msgid "Tst"
+msgstr "Tst"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_pill_testing_strategy"
+msgid "Tests"
+msgstr "Testes"

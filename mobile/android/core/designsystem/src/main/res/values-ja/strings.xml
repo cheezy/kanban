@@ -105,6 +105,7 @@
     <string name="capture_title">タイトル</string>
     <string name="capture_type">種別</string>
     <string name="capture_work">作業</string>
+    <string name="decision_age_long">%1$s、長く待機中</string>
     <plurals name="decision_holds_up">
         <item quantity="other">%1$d 件を足止め</item>
     </plurals>
@@ -325,6 +326,13 @@
         <item quantity="other">%2$d件中%1$s件合格</item>
     </plurals>
     <string name="review_project_checks">プロジェクトのチェック</string>
+    <plurals name="review_queue_all_passed">
+        <item quantity="other">全%1$d件</item>
+    </plurals>
+    <plurals name="review_queue_all_passed_reading">
+        <item quantity="other">全%1$d項目が合格</item>
+    </plurals>
+    <string name="review_queue_approve_here">スマートフォンではなくここで承認</string>
     <string name="review_queue_empty">あなたを待っているレビューはありません。</string>
     <plurals name="review_queue_files">
         <item quantity="other">%1$d件のファイル</item>
@@ -476,8 +484,14 @@
     <string name="verdict_passed">%1$s：合格</string>
     <string name="verdict_section_acceptance_criteria">受け入れ</string>
     <string name="verdict_section_patterns">パターン</string>
+    <string name="verdict_section_pill_testing_strategy">テスト</string>
     <string name="verdict_section_pitfalls">落とし穴</string>
     <string name="verdict_section_security_considerations">セキュリティ</string>
+    <string name="verdict_section_short_acceptance_criteria">受入</string>
+    <string name="verdict_section_short_patterns">型</string>
+    <string name="verdict_section_short_pitfalls">落穴</string>
+    <string name="verdict_section_short_security_considerations">安全</string>
+    <string name="verdict_section_short_testing_strategy">テスト</string>
     <string name="verdict_section_testing_strategy">テスト</string>
     <string name="widget_counts">%1$s · %2$s</string>
     <string name="widget_gallery_description">あなた待ちの項目を確認して開けます。</string>

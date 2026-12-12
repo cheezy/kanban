@@ -22,7 +22,8 @@ public object StrideFonts {
     public val GeistMono: FontFamily =
         FontFamily(
             geist(R.font.geist_mono_variable, FontWeight.Normal),
-            geist(R.font.geist_mono_variable, FontWeight.Medium)
+            geist(R.font.geist_mono_variable, FontWeight.Medium),
+            geist(R.font.geist_mono_variable, FontWeight.SemiBold)
         )
 
     private fun geist(resource: Int, weight: FontWeight): Font = Font(

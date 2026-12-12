@@ -47,12 +47,12 @@ run_gradle_checks() {
 }
 
 # The clean tasks (" :app:clean :core:network:clean") of the modules whose
-# kspDebugKotlin failed on a stale snapshot in the log file $1; empty for any
-# other failure.
+# kspDebugKotlin or kspDebugUnitTestKotlin failed on a stale snapshot in the
+# log file $1; empty for any other failure.
 stale_ksp_clean_tasks() {
   grep -q 'Number of loaded files in snapshots differs' "$1" || return 0
   tasks=""
-  for module in $(sed -n "s/^Execution failed for task '\(:[A-Za-z0-9_:-]*\):kspDebugKotlin'.*/\1/p" "$1"); do
+  for module in $(sed -n "s/^Execution failed for task '\(:[A-Za-z0-9_:-]*\):kspDebug\(UnitTest\)\{0,1\}Kotlin'.*/\1/p" "$1"); do
     case "$tasks " in
       *" $module:clean "*) ;;
       *) tasks="$tasks $module:clean" ;;
@@ -92,7 +92,8 @@ if [ -f mobile/android/settings.gradle.kts ]; then
   gradle_status=$?
   # KSP's incremental snapshot can go stale ("Number of loaded files in
   # snapshots differs"), and a plain rerun fails the same way: clean each
-  # module whose kspDebugKotlin failed, then run the checks once more (W2826).
+  # module whose kspDebugKotlin or kspDebugUnitTestKotlin failed, then run the
+  # checks once more (W2826, W2838).
   clean_tasks=$(stale_ksp_clean_tasks "$gradle_log")
   if [ "$gradle_status" -ne 0 ] && [ -n "$clean_tasks" ]; then
     echo "== KSP's snapshot is stale; running$clean_tasks, then the Gradle checks once more"

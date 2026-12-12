@@ -2542,3 +2542,65 @@ msgstr "%{first} · %{second}"
 msgctxt "review_tile_label"
 msgid "%{section} %{criteria}"
 msgstr "%{section} %{criteria}"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "decision_age_long"
+msgid "%{age}, a long wait"
+msgstr "%{age}、長く待機中"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_queue_all_passed"
+msgid "All %{count}"
+msgid_plural "All %{count}"
+msgstr[0] "全%{count}件"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_queue_all_passed_reading"
+msgid "%{count} section passed"
+msgid_plural "All %{count} sections passed"
+msgstr[0] "全%{count}項目が合格"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_queue_approve_here"
+msgid "Approve here, not on a phone"
+msgstr "スマートフォンではなくここで承認"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_acceptance_criteria"
+msgid "Acc"
+msgstr "受入"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_patterns"
+msgid "Pat"
+msgstr "型"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_pitfalls"
+msgid "Pit"
+msgstr "落穴"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_security_considerations"
+msgid "Sec"
+msgstr "安全"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_short_testing_strategy"
+msgid "Tst"
+msgstr "テスト"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "verdict_section_pill_testing_strategy"
+msgid "Tests"
+msgstr "テスト"

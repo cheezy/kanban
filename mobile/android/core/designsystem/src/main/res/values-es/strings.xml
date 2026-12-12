@@ -115,6 +115,7 @@
     <string name="capture_title">Título</string>
     <string name="capture_type">Tipo</string>
     <string name="capture_work">Trabajo</string>
+    <string name="decision_age_long">%1$s, una espera larga</string>
     <plurals name="decision_holds_up">
         <item quantity="one">frena %1$d</item>
         <item quantity="other">frena %1$d</item>
@@ -361,6 +362,15 @@
         <item quantity="other">%1$s de %2$d aprobados</item>
     </plurals>
     <string name="review_project_checks">Comprobaciones del proyecto</string>
+    <plurals name="review_queue_all_passed">
+        <item quantity="one">Las %1$d</item>
+        <item quantity="other">Las %1$d</item>
+    </plurals>
+    <plurals name="review_queue_all_passed_reading">
+        <item quantity="one">%1$d sección aprobada</item>
+        <item quantity="other">Las %1$d secciones aprobadas</item>
+    </plurals>
+    <string name="review_queue_approve_here">Apruébalo aquí, no en un teléfono</string>
     <string name="review_queue_empty">No hay revisiones esperándote.</string>
     <plurals name="review_queue_files">
         <item quantity="one">%1$d archivo</item>
@@ -516,8 +526,14 @@
     <string name="verdict_passed">%1$s: aprobado</string>
     <string name="verdict_section_acceptance_criteria">Aceptación</string>
     <string name="verdict_section_patterns">Patrones</string>
+    <string name="verdict_section_pill_testing_strategy">Pruebas</string>
     <string name="verdict_section_pitfalls">Errores comunes</string>
     <string name="verdict_section_security_considerations">Seguridad</string>
+    <string name="verdict_section_short_acceptance_criteria">Acep</string>
+    <string name="verdict_section_short_patterns">Pat</string>
+    <string name="verdict_section_short_pitfalls">Err</string>
+    <string name="verdict_section_short_security_considerations">Seg</string>
+    <string name="verdict_section_short_testing_strategy">Pru</string>
     <string name="verdict_section_testing_strategy">Pruebas</string>
     <string name="widget_counts">%1$s · %2$s</string>
     <string name="widget_gallery_description">Mira lo que te espera y ábrelo.</string>

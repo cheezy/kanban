@@ -78,6 +78,15 @@ defmodule Kanban.AndroidHookScriptsTest do
       assert output =~ "STUB_SUITE_RAN"
     end
 
+    test "cleans a module whose unit-test KSP snapshot went stale", %{repo: repo} do
+      write!(repo, "lib/x.ex")
+
+      env = [{"STUB_GRADLE_KSP", "once"}, {"STUB_GRADLE_KSP_TASK", "kspDebugUnitTestKotlin"}]
+      assert {output, 0} = run_checks(repo, env)
+      assert output =~ "gradlew[mobile/android] :app:clean :core:network:clean --console=plain\n"
+      assert output =~ "STUB_SUITE_RAN"
+    end
+
     test "fails after one clean when the KSP snapshot error comes back", %{repo: repo} do
       assert {output, 1} = run_checks(repo, [{"STUB_GRADLE_KSP", "always"}])
       assert length(Regex.scan(~r/gradlew\[mobile\/android\] :app:clean/, output)) == 1
@@ -211,7 +220,8 @@ defmodule Kanban.AndroidHookScriptsTest do
   # and its arguments, and the SDK folder it was given, and exits $STUB_GRADLE_EXIT, plus a gradle on the PATH
   # that the script must never run. With $STUB_GRADLE_KSP set, the checks fail
   # with KSP's stale snapshot error in two modules: until a clean when "once",
-  # every time when "always". The clean's marker sits in the ignored bin/.
+  # every time when "always", from $STUB_GRADLE_KSP_TASK (kspDebugKotlin unless
+  # set). The clean's marker sits in the ignored bin/.
   defp gradle_project!(repo) do
     stub!(repo, "gradle", "echo PATH_GRADLE_RAN\n")
 
@@ -223,7 +233,7 @@ defmodule Kanban.AndroidHookScriptsTest do
     if [ "${STUB_GRADLE_KSP:-}" = always ] || { [ "${STUB_GRADLE_KSP:-}" = once ] && [ ! -f "$cleaned" ]; }; then
       for module in :app :core:network :app; do
         echo "* What went wrong:"
-        echo "Execution failed for task '$module:kspDebugKotlin' (registered by plugin 'com.android.internal.library')."
+        echo "Execution failed for task '$module:${STUB_GRADLE_KSP_TASK:-kspDebugKotlin}' (registered by plugin 'com.android.internal.library')."
         echo "> Number of loaded files in snapshots differs. Reported changed files: [/u/.gradle/caches/9.9.3/transforms/a1/transformed/output.bin]"
         echo "  Current snapshot data files: [/u/.gradle/caches/9.9.3/transforms/b2/transformed/output.bin]"
       done

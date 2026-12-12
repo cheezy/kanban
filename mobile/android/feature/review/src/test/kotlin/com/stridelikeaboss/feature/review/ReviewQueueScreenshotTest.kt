@@ -188,14 +188,17 @@ class ReviewQueueScreenshotTest {
     @Config(qualifiers = GERMAN_TALL_TABLET)
     fun nothingSavedTabletDarkLargestText() = capture(darkTheme = true, state = NOTHING_SAVED, fontScale = LARGEST)
 
-    /** The tablet's window is wide enough for the rail, so the queue draws as its column there, as the shell asks. */
-    private fun capture(darkTheme: Boolean, state: ReviewQueueUiState, fontScale: Float = 1f) {
+    /**
+     * The tablet's window is wide enough for the rail, so the queue draws as its column there, as the shell
+     * asks, from the queue the server sends a tablet.
+     */
+    private fun capture(darkTheme: Boolean, state: (tablet: Boolean) -> ReviewQueueUiState, fontScale: Float = 1f) {
         RuntimeEnvironment.setFontScale(fontScale)
         compose.setContent {
             StrideTheme(darkTheme = darkTheme) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                     val wide = LocalConfiguration.current.screenWidthDp >= RAIL_WIDTH_DP
-                    ReviewQueueScreen(state = state, wide = wide, onRefresh = {}, timeZone = UTC)
+                    ReviewQueueScreen(state = state(wide), wide = wide, onRefresh = {}, timeZone = UTC)
                 }
             }
         }
@@ -212,14 +215,20 @@ class ReviewQueueScreenshotTest {
         const val RAIL_WIDTH_DP = 600
 
         val UTC: TimeZone = TimeZone.getTimeZone("UTC")
-        val ROWS = ReviewQueueUiState(
-            rows = QueuedReviews.all.map { review -> ReviewQueueRow.of(review, NOW) },
+        val ROWS: (Boolean) -> ReviewQueueUiState = { tablet -> rows(tablet) }
+        val OFFLINE: (Boolean) -> ReviewQueueUiState = { tablet ->
+            rows(tablet).copy(fetchedAt = NOW.minus(Duration.ofHours(2)), online = false)
+        }
+        val EMPTY: (Boolean) -> ReviewQueueUiState = { ReviewQueueUiState(fetchedAt = NOW, hasAnswer = true) }
+        val LOADING: (Boolean) -> ReviewQueueUiState = { ReviewQueueUiState() }
+        val NOTHING_SAVED: (Boolean) -> ReviewQueueUiState = { ReviewQueueUiState(online = false) }
+
+        fun rows(tablet: Boolean): ReviewQueueUiState = ReviewQueueUiState(
+            rows = (if (tablet) QueuedReviews.onTablet else QueuedReviews.all).map { review ->
+                ReviewQueueRow.of(review, NOW)
+            },
             fetchedAt = NOW,
             hasAnswer = true
         )
-        val OFFLINE = ROWS.copy(fetchedAt = NOW.minus(Duration.ofHours(2)), online = false)
-        val EMPTY = ReviewQueueUiState(fetchedAt = NOW, hasAnswer = true)
-        val LOADING = ReviewQueueUiState()
-        val NOTHING_SAVED = ReviewQueueUiState(online = false)
     }
 }

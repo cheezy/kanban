@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -22,21 +23,19 @@ import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 
 /**
- * A section's verdict: the section's name in capitals beside a dot, in the
- * state's colour, which TalkBack reads as a sentence ("Patterns failed"). The
- * design's mono 10.5 px at 600 is drawn in the label style, 11 sp at 500:
- * there is no smaller style, and Geist Mono declares no 600, which Compose
- * would draw as a faux bold.
+ * A section's verdict: the section's pill name in capitals beside a dot, in the
+ * state's colour, which TalkBack reads as a sentence with the section's full
+ * name ("Patterns failed").
  *
- * [text] replaces the section's name on screen (a review row that already
- * names its section shows "Passed"); TalkBack still reads the sentence.
+ * [text] replaces the pill name on screen (a review row that already names
+ * its section shows "Passed"); TalkBack still reads the sentence.
  */
 @Composable
 public fun VerdictPill(verdict: Verdict, modifier: Modifier = Modifier, text: String? = null) {
     val colors = StrideTheme.colors
     val section = stringResource(verdict.section.label)
     VerdictCapsule(
-        text = text ?: section,
+        text = text ?: stringResource(verdict.section.pill),
         reading = stringResource(verdict.state.reading, section),
         ink = verdict.state.ink(colors),
         fill = verdict.state.fill(colors),
@@ -44,14 +43,13 @@ public fun VerdictPill(verdict: Verdict, modifier: Modifier = Modifier, text: St
     )
 }
 
-/** One pill for a review whose every section passed: the tablet queue's "All passed". */
+/** The tablet queue's one pass pill for [count] sections that all passed: "All 4", read as a sentence. */
 @Composable
-internal fun AllPassedPill(modifier: Modifier = Modifier) {
+internal fun AllPassedPill(count: Int, modifier: Modifier = Modifier) {
     val colors = StrideTheme.colors
-    val text = stringResource(R.string.review_all_passed)
     VerdictCapsule(
-        text = text,
-        reading = text,
+        text = pluralStringResource(R.plurals.review_queue_all_passed, count, count),
+        reading = pluralStringResource(R.plurals.review_queue_all_passed_reading, count, count),
         ink = VerdictState.Passed.ink(colors),
         fill = VerdictState.Passed.fill(colors),
         modifier = modifier
@@ -75,7 +73,7 @@ private fun VerdictCapsule(text: String, reading: String, ink: Color, fill: Colo
         Text(
             text = text.uppercase(locale),
             color = ink,
-            style = StrideTextStyles.label.wrapping()
+            style = StrideTextStyles.verdict.wrapping()
         )
     }
 }

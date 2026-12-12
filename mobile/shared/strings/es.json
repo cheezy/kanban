@@ -146,6 +146,14 @@
       "one": "{passed} de {count} aprobado",
       "other": "{passed} de {count} aprobados"
     },
+    "review_queue_all_passed": {
+      "one": "Las {count}",
+      "other": "Las {count}"
+    },
+    "review_queue_all_passed_reading": {
+      "one": "{count} sección aprobada",
+      "other": "Las {count} secciones aprobadas"
+    },
     "review_queue_files": {
       "one": "{count} archivo",
       "other": "{count} archivos"
@@ -245,6 +253,7 @@
     "capture_title": "Título",
     "capture_type": "Tipo",
     "capture_work": "Trabajo",
+    "decision_age_long": "{age}, una espera larga",
     "decision_kind_claim_expired": "Reserva caducada",
     "decision_kind_hook_failed": "Falló el hook del objetivo",
     "decision_kind_ready_empty": "Listo está vacío",
@@ -389,6 +398,7 @@
     "review_no_findings": "Sin hallazgos",
     "review_parts": "{first} · {second}",
     "review_project_checks": "Comprobaciones del proyecto",
+    "review_queue_approve_here": "Apruébalo aquí, no en un teléfono",
     "review_queue_empty": "No hay revisiones esperándote.",
     "review_queue_large": "Cambio grande",
     "review_queue_loading": "Cargando las revisiones",
@@ -535,8 +545,14 @@
     "verdict_passed": "{section}: aprobado",
     "verdict_section_acceptance_criteria": "Aceptación",
     "verdict_section_patterns": "Patrones",
+    "verdict_section_pill_testing_strategy": "Pruebas",
     "verdict_section_pitfalls": "Errores comunes",
     "verdict_section_security_considerations": "Seguridad",
+    "verdict_section_short_acceptance_criteria": "Acep",
+    "verdict_section_short_patterns": "Pat",
+    "verdict_section_short_pitfalls": "Err",
+    "verdict_section_short_security_considerations": "Seg",
+    "verdict_section_short_testing_strategy": "Pru",
     "verdict_section_testing_strategy": "Pruebas",
     "widget_counts": "{reviews} · {problems}",
     "widget_gallery_description": "Mira lo que te espera y ábrelo.",

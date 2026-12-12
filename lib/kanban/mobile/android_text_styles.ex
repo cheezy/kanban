@@ -23,7 +23,7 @@ defmodule Kanban.Mobile.AndroidTextStyles do
   # weight as the nearest one made bold by the renderer, not as the font's own.
   @font_weights %{
     "StrideFonts.Geist" => [400, 500, 600, 700],
-    "StrideFonts.GeistMono" => [400, 500]
+    "StrideFonts.GeistMono" => [400, 500, 600]
   }
   @weights %{
     400 => "FontWeight.Normal",

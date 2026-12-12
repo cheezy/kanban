@@ -10,13 +10,31 @@ import com.stridelikeaboss.core.designsystem.StrideColors
 @Immutable
 public data class Verdict(val section: VerdictSection, val state: VerdictState)
 
-/** The task sections a reviewer gives a verdict on, by their short names. */
-public enum class VerdictSection(@param:StringRes internal val label: Int) {
-    AcceptanceCriteria(R.string.verdict_section_acceptance_criteria),
-    TestingStrategy(R.string.verdict_section_testing_strategy),
-    Patterns(R.string.verdict_section_patterns),
-    Pitfalls(R.string.verdict_section_pitfalls),
-    SecurityConsiderations(R.string.verdict_section_security_considerations)
+/**
+ * The task sections a reviewer gives a verdict on, by their names ("Patterns"),
+ * the name a verdict pill draws ([pill], "Tests" where the name is "Testing")
+ * and the short forms the tablet queue's row draws ("Pat").
+ */
+public enum class VerdictSection(
+    @param:StringRes internal val label: Int,
+    @param:StringRes internal val short: Int,
+    @param:StringRes internal val pill: Int = label
+) {
+    AcceptanceCriteria(
+        R.string.verdict_section_acceptance_criteria,
+        R.string.verdict_section_short_acceptance_criteria
+    ),
+    TestingStrategy(
+        R.string.verdict_section_testing_strategy,
+        R.string.verdict_section_short_testing_strategy,
+        R.string.verdict_section_pill_testing_strategy
+    ),
+    Patterns(R.string.verdict_section_patterns, R.string.verdict_section_short_patterns),
+    Pitfalls(R.string.verdict_section_pitfalls, R.string.verdict_section_short_pitfalls),
+    SecurityConsiderations(
+        R.string.verdict_section_security_considerations,
+        R.string.verdict_section_short_security_considerations
+    )
 }
 
 /**

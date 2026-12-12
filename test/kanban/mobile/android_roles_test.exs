@@ -210,7 +210,8 @@ defmodule Kanban.Mobile.AndroidRolesTest do
              {"rowNote", "footnote", %{"size" => 12}},
              {"noticeTitle", "subheadline", %{"weight" => 600}},
              {"flagChip", "footnote", %{"size" => 11, "weight" => 600}},
-             {"pill", "footnote", %{"size" => 11.5, "weight" => 600}}
+             {"pill", "footnote", %{"size" => 11.5, "weight" => 600}},
+             {"verdict", "label", %{"size" => 10.5, "weight" => 600}}
            ]
   end
 

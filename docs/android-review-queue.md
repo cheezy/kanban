@@ -56,9 +56,26 @@ Pull to refresh fetches again. A refresh that fails keeps the rows on screen.
 On a phone the shell's top bar titles the screen. Beside the rail, as the
 AndroidTabletReview board draws it, the queue is a 300 dp column with its own
 "Review" title and the waiting count beside it (under it when the title would
-not fit), compact `ReviewQueueRow`s divided by lines instead of cards, with one
-"All passed" pill for a review whose every section passed and the size label
-as a note under the pills, then a divider and the review
+not fit), compact `ReviewQueueRow`s divided by lines instead of cards. A row's verdict
+pills use the sections' short names, "Acc", "Tst", "Pat", "Sec" and "Pit",
+which TalkBack reads with the full name and the verdict ("Patterns failed").
+A review whose every section passed, when it has two or more, shows one
+"All 4" pill instead, read as "All 4 sections passed". A large change that
+the tablet may approve has the note "Approve here, not on a phone" beside
+the pills; one that offers neither Approve nor Request changes has no note,
+and the phone card marks it "Large change". A review that has waited an hour or more shows its age in the
+blocked colour, read as "1 hour, a long wait". The hour is Stride's own
+threshold for a stuck agent (`Kanban.Agents.Roster`), and it falls between
+the board's 40-minute age in ink and its 2-hour age in red. The phone
+card keeps every age in ink, as the AndroidReviewQueue board draws it. The
+view model's mapper (`ReviewQueueRow.of`) chooses the note and the tone,
+the card's content (`ReviewQueueCardContent.allPassed`) counts the pill, and
+the row only draws them. Every verdict pill draws the board's mono 10.5 sp
+capitals at 600 (`StrideTextStyles.verdict`). On the phone card the testing
+section's pill reads "Tests", as the board draws it (`VerdictSection.pill`),
+while the Review screen's tile keeps "Testing" and TalkBack reads "Testing
+failed". After the rows come a
+divider and the review
 workspace, which says "Pick a review to see its spec beside its diff." (a
 queue row does not open the [review screen](android-review.md) yet), or the
 empty sentence when nothing waits. The shell hides its top

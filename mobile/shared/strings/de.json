@@ -146,6 +146,14 @@
       "one": "{passed} von {count} bestanden",
       "other": "{passed} von {count} bestanden"
     },
+    "review_queue_all_passed": {
+      "one": "Alle {count}",
+      "other": "Alle {count}"
+    },
+    "review_queue_all_passed_reading": {
+      "one": "{count} Bereich bestanden",
+      "other": "Alle {count} Bereiche bestanden"
+    },
     "review_queue_files": {
       "one": "{count} Datei",
       "other": "{count} Dateien"
@@ -245,6 +253,7 @@
     "capture_title": "Titel",
     "capture_type": "Typ",
     "capture_work": "Arbeit",
+    "decision_age_long": "{age}, lange Wartezeit",
     "decision_kind_claim_expired": "Übernahme abgelaufen",
     "decision_kind_hook_failed": "Ziel-Hook fehlgeschlagen",
     "decision_kind_ready_empty": "Bereit ist leer",
@@ -389,6 +398,7 @@
     "review_no_findings": "Keine Befunde",
     "review_parts": "{first} · {second}",
     "review_project_checks": "Projektprüfungen",
+    "review_queue_approve_here": "Hier genehmigen, nicht auf einem Telefon",
     "review_queue_empty": "Keine Überprüfungen warten auf Sie.",
     "review_queue_large": "Große Änderung",
     "review_queue_loading": "Lädt die Überprüfungen",
@@ -535,8 +545,14 @@
     "verdict_passed": "{section} bestanden",
     "verdict_section_acceptance_criteria": "Akzeptanz",
     "verdict_section_patterns": "Muster",
+    "verdict_section_pill_testing_strategy": "Tests",
     "verdict_section_pitfalls": "Fallstricke",
     "verdict_section_security_considerations": "Sicherheit",
+    "verdict_section_short_acceptance_criteria": "Akz",
+    "verdict_section_short_patterns": "Mus",
+    "verdict_section_short_pitfalls": "Fal",
+    "verdict_section_short_security_considerations": "Sich",
+    "verdict_section_short_testing_strategy": "Tst",
     "verdict_section_testing_strategy": "Tests",
     "widget_counts": "{reviews} · {problems}",
     "widget_gallery_description": "Sehen Sie, was auf Sie wartet, und öffnen Sie es.",

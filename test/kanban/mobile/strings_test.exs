@@ -50,8 +50,15 @@ defmodule Kanban.Mobile.StringsTest do
   # The Android app's Sign in screen names a fingerprint, a face and the
   # screen lock (W2829).
   # The Android shell's back arrow and its label, Back to Now (W2833).
+  # The tablet review queue's short section names, its "All 4" pill and its
+  # reading, its note on a large change and the reading of a long wait (W2838).
   @app_only ~w(
     shell_back shell_back_to_now
+    verdict_section_short_acceptance_criteria verdict_section_short_testing_strategy
+    verdict_section_short_patterns verdict_section_short_pitfalls
+    verdict_section_short_security_considerations verdict_section_pill_testing_strategy
+    review_queue_all_passed
+    review_queue_all_passed_reading review_queue_approve_here decision_age_long
     notify_action_open notify_action_open_review
     sign_in_action sign_in_create_account sign_in_failed sign_in_locked_action
     sign_in_locked_message sign_in_locked_title sign_in_network_error sign_in_note
@@ -247,8 +254,8 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 373
-      assert length(pot_keys(:plural)) == 42
+      assert length(pot_keys(:string)) == 381
+      assert length(pot_keys(:plural)) == 44
 
       lacking_a_string =
         for {locale, strings} <- built,

@@ -50,6 +50,7 @@ import com.stridelikeaboss.core.designsystem.component.Verdict
 import com.stridelikeaboss.core.designsystem.component.VerdictPill
 import com.stridelikeaboss.core.designsystem.component.VerdictSection
 import com.stridelikeaboss.core.designsystem.component.VerdictState
+import com.stridelikeaboss.core.designsystem.component.WaitTone
 import java.time.Duration
 import java.time.Instant
 import java.util.TimeZone
@@ -123,7 +124,7 @@ internal object SharedComponentSamples {
             files = 14
         )
 
-    /** A queued review whose every section passed, too large to approve on a phone. */
+    /** A queued review whose every section passed, waiting long, too large to approve on a phone. */
     val queuedLarge =
         ReviewQueueCardContent(
             identifier = "W2694",
@@ -131,6 +132,7 @@ internal object SharedComponentSamples {
             priority = Priority.Medium,
             verdicts = verdicts.take(4).map { verdict -> verdict.copy(state = VerdictState.Passed) },
             waited = Duration.ofHours(2),
+            waitTone = WaitTone.Long,
             files = 31,
             size = ReviewSizeLabel.TooLargeForPhone
         )

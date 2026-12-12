@@ -146,6 +146,14 @@
       "one": "{passed} sur {count} réussi",
       "other": "{passed} sur {count} réussis"
     },
+    "review_queue_all_passed": {
+      "one": "Les {count}",
+      "other": "Les {count}"
+    },
+    "review_queue_all_passed_reading": {
+      "one": "{count} section réussie",
+      "other": "Les {count} sections sont réussies"
+    },
     "review_queue_files": {
       "one": "{count} fichier",
       "other": "{count} fichiers"
@@ -245,6 +253,7 @@
     "capture_title": "Titre",
     "capture_type": "Type",
     "capture_work": "Travail",
+    "decision_age_long": "{age}, une longue attente",
     "decision_kind_claim_expired": "Prise en charge expirée",
     "decision_kind_hook_failed": "Échec du hook de l’objectif",
     "decision_kind_ready_empty": "Prêt est vide",
@@ -389,6 +398,7 @@
     "review_no_findings": "Aucun constat",
     "review_parts": "{first} · {second}",
     "review_project_checks": "Vérifications du projet",
+    "review_queue_approve_here": "Approuvez ici, pas sur un téléphone",
     "review_queue_empty": "Aucune révision ne vous attend.",
     "review_queue_large": "Modification importante",
     "review_queue_loading": "Chargement des révisions",
@@ -535,8 +545,14 @@
     "verdict_passed": "{section} : réussi",
     "verdict_section_acceptance_criteria": "Acceptation",
     "verdict_section_patterns": "Modèles",
+    "verdict_section_pill_testing_strategy": "Tests",
     "verdict_section_pitfalls": "Pièges",
     "verdict_section_security_considerations": "Sécurité",
+    "verdict_section_short_acceptance_criteria": "Acc",
+    "verdict_section_short_patterns": "Mod",
+    "verdict_section_short_pitfalls": "Piè",
+    "verdict_section_short_security_considerations": "Séc",
+    "verdict_section_short_testing_strategy": "Tst",
     "verdict_section_testing_strategy": "Tests",
     "widget_counts": "{reviews} · {problems}",
     "widget_gallery_description": "Voyez ce qui vous attend et ouvrez-le.",

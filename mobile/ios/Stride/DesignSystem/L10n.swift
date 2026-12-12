@@ -97,6 +97,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("capture_saved", defaultValue: "Saved in \(board) Backlog. Add acceptance criteria and key files on the web before you move it to Ready.", table: "Localizable", bundle: .main)
     }
 
+    /// "{age}, a long wait"
+    static func decisionAgeLong(age: String) -> LocalizedStringResource {
+        LocalizedStringResource("decision_age_long", defaultValue: "\(age), a long wait", table: "Localizable", bundle: .main)
+    }
+
     /// "holds up {count}"
     static func decisionHoldsUp(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("decision_holds_up", defaultValue: "holds up \(count, specifier: "%lld")", table: "Localizable", bundle: .main)
@@ -385,6 +390,16 @@ extension LocalizedStringResource {
     /// "{passed} of {count} passed"
     static func reviewPassed(passed: String, count: Int) -> LocalizedStringResource {
         LocalizedStringResource("review_passed", defaultValue: "\(passed) of \(count, specifier: "%lld") passed", table: "Localizable", bundle: .main)
+    }
+
+    /// "All {count}"
+    static func reviewQueueAllPassed(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("review_queue_all_passed", defaultValue: "All \(count, specifier: "%lld")", table: "Localizable", bundle: .main)
+    }
+
+    /// "All {count} sections passed"
+    static func reviewQueueAllPassedReading(count: Int) -> LocalizedStringResource {
+        LocalizedStringResource("review_queue_all_passed_reading", defaultValue: "All \(count, specifier: "%lld") sections passed", table: "Localizable", bundle: .main)
     }
 
     /// "{count} files"

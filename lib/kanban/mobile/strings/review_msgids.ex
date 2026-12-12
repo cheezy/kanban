@@ -16,6 +16,7 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
   def msgids do
     Enum.concat([
       review_queue_msgids(),
+      review_queue_row_msgids(),
       review_section_msgids(),
       review_check_msgids(),
       review_file_msgids(),
@@ -37,6 +38,30 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
       dpgettext_noop("mobile", "review_queue_large", "Large change"),
       dpgettext_noop("mobile", "review_queue_too_large_phone", "Too large to approve on a phone"),
       dpngettext_noop("mobile", "review_queue_files", "%{count} file", "%{count} files")
+    ]
+  end
+
+  # The queue's verdict pills: the testing section's pill name on the phone card
+  # (AndroidReviewQueue), and on the tablet row (AndroidTabletReview) the
+  # sections' short names, the one pill of a review that passed them all, its
+  # reading, the note on a large change and the reading of a long wait.
+  defp review_queue_row_msgids do
+    [
+      dpgettext_noop("mobile", "verdict_section_pill_testing_strategy", "Tests"),
+      dpgettext_noop("mobile", "verdict_section_short_acceptance_criteria", "Acc"),
+      dpgettext_noop("mobile", "verdict_section_short_testing_strategy", "Tst"),
+      dpgettext_noop("mobile", "verdict_section_short_patterns", "Pat"),
+      dpgettext_noop("mobile", "verdict_section_short_security_considerations", "Sec"),
+      dpgettext_noop("mobile", "verdict_section_short_pitfalls", "Pit"),
+      dpngettext_noop("mobile", "review_queue_all_passed", "All %{count}", "All %{count}"),
+      dpngettext_noop(
+        "mobile",
+        "review_queue_all_passed_reading",
+        "%{count} section passed",
+        "All %{count} sections passed"
+      ),
+      dpgettext_noop("mobile", "review_queue_approve_here", "Approve here, not on a phone"),
+      dpgettext_noop("mobile", "decision_age_long", "%{age}, a long wait")
     ]
   end
 

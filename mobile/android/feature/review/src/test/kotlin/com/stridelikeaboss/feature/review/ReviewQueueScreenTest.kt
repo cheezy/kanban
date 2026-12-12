@@ -64,17 +64,67 @@ class ReviewQueueScreenTest {
 
     @Test
     @Config(qualifiers = "w1280dp-h900dp-xhdpi")
-    fun `the tablet column's rows read as one each, with one All passed pill for a review that passed every section`() {
-        show(ROWS, wide = true)
+    fun `the tablet column's rows read as one each, with one All 4 pill for a review that passed every section`() {
+        show(TABLET_ROWS, wide = true)
 
-        compose.onAllNodes(hasContentDescription("All passed")).assertCountEquals(1)
+        compose.onAllNodes(hasContentDescription("All 4 sections passed")).assertCountEquals(1)
+        compose.onNode(hasText("W2694", substring = true) and hasContentDescription("All 4 sections passed"))
+            .assertIsDisplayed()
+        compose.onNodeWithText("ALL 4", useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodes(hasText("ALL 4", substring = true)).assertCountEquals(0)
         compose.onAllNodes(hasContentDescription("Acceptance", substring = true)).assertCountEquals(2)
-        compose.onNode(hasText("W2694", substring = true) and hasContentDescription("All passed")).assertIsDisplayed()
         compose.onNode(hasText("W2694", substring = true) and hasText("14 files", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h900dp-xhdpi")
+    fun `the tablet rows draw each section's short name, and TalkBack reads its full name and verdict`() {
+        show(TABLET_ROWS, wide = true)
+
+        compose.onAllNodesWithText("ACC", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText("TST", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText("PAT", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText("SEC", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodes(hasText("PAT", substring = true)).assertCountEquals(0)
+        compose.onNode(hasText("W2701", substring = true) and hasContentDescription("Patterns failed"))
+            .assertIsDisplayed()
+        compose.onNode(hasText("W2701", substring = true) and hasContentDescription("Acceptance passed"))
+            .assertIsDisplayed()
+        compose.onNode(hasText("W2690", substring = true) and hasContentDescription("Testing not assessed"))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h900dp-xhdpi")
+    fun `a large change on the tablet says to approve it there, not on a phone`() {
+        show(TABLET_ROWS, wide = true)
+
         compose.onNode(
-            hasText("W2694", substring = true) and hasText("Too large to approve on a phone", substring = true)
+            hasText("W2694", substring = true) and hasText("Approve here, not on a phone", substring = true)
         )
             .assertIsDisplayed()
+        compose.onAllNodes(hasText("Large change", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h900dp-xhdpi")
+    fun `the tablet row reads an hour's wait as a long wait, and a shorter one as its age alone`() {
+        show(TABLET_ROWS, wide = true)
+
+        compose.onNode(hasText("W2690", substring = true) and hasContentDescription("1 hour, a long wait"))
+            .assertIsDisplayed()
+        compose.onNode(hasText("W2694", substring = true) and hasContentDescription("25 minutes"))
+            .assertIsDisplayed()
+        compose.onAllNodes(hasContentDescription("a long wait", substring = true)).assertCountEquals(1)
+    }
+
+    @Test
+    fun `the phone cards keep the full verdicts and read no wait as long, as the phone board draws them`() {
+        show(ROWS)
+
+        compose.onAllNodes(hasContentDescription("a long wait", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription("All 4 sections passed")).assertCountEquals(0)
+        compose.onAllNodesWithText("PATTERNS", useUnmergedTree = true).assertCountEquals(3)
     }
 
     @Test
@@ -153,5 +203,6 @@ class ReviewQueueScreenTest {
             fetchedAt = NOW,
             hasAnswer = true
         )
+        val TABLET_ROWS = ROWS.copy(rows = QueuedReviews.onTablet.map { review -> ReviewQueueRow.of(review, NOW) })
     }
 }

@@ -111,16 +111,18 @@ private fun DecisionKindLabel(kind: DecisionKind) {
     }
 }
 
+/** A decision's age, drawn short ("2h") and read in full; [tone] colours a long wait and says so. */
 @Composable
-internal fun DecisionAge(waited: java.time.Duration) {
+internal fun DecisionAge(waited: java.time.Duration, tone: WaitTone = WaitTone.Recent) {
     val locale = currentLocale()
     val spoken = remember(waited, locale) { ElapsedTime.text(waited, locale, MeasureFormat.FormatWidth.WIDE) }
     val shown = remember(waited, locale) { ElapsedTime.text(waited, locale, MeasureFormat.FormatWidth.NARROW) }
+    val reading = tone.reading?.let { resource -> stringResource(resource, spoken) } ?: spoken
     Text(
         text = shown,
-        color = StrideTheme.colors.ink3,
+        color = tone.ink(StrideTheme.colors),
         style = StrideTextStyles.code,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }
+        modifier = Modifier.clearAndSetSemantics { contentDescription = reading }
     )
 }
 

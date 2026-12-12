@@ -115,6 +115,7 @@
     <string name="capture_title">Titel</string>
     <string name="capture_type">Typ</string>
     <string name="capture_work">Arbeit</string>
+    <string name="decision_age_long">%1$s, lange Wartezeit</string>
     <plurals name="decision_holds_up">
         <item quantity="one">hält %1$d auf</item>
         <item quantity="other">hält %1$d auf</item>
@@ -361,6 +362,15 @@
         <item quantity="other">%1$s von %2$d bestanden</item>
     </plurals>
     <string name="review_project_checks">Projektprüfungen</string>
+    <plurals name="review_queue_all_passed">
+        <item quantity="one">Alle %1$d</item>
+        <item quantity="other">Alle %1$d</item>
+    </plurals>
+    <plurals name="review_queue_all_passed_reading">
+        <item quantity="one">%1$d Bereich bestanden</item>
+        <item quantity="other">Alle %1$d Bereiche bestanden</item>
+    </plurals>
+    <string name="review_queue_approve_here">Hier genehmigen, nicht auf einem Telefon</string>
     <string name="review_queue_empty">Keine Überprüfungen warten auf Sie.</string>
     <plurals name="review_queue_files">
         <item quantity="one">%1$d Datei</item>
@@ -516,8 +526,14 @@
     <string name="verdict_passed">%1$s bestanden</string>
     <string name="verdict_section_acceptance_criteria">Akzeptanz</string>
     <string name="verdict_section_patterns">Muster</string>
+    <string name="verdict_section_pill_testing_strategy">Tests</string>
     <string name="verdict_section_pitfalls">Fallstricke</string>
     <string name="verdict_section_security_considerations">Sicherheit</string>
+    <string name="verdict_section_short_acceptance_criteria">Akz</string>
+    <string name="verdict_section_short_patterns">Mus</string>
+    <string name="verdict_section_short_pitfalls">Fal</string>
+    <string name="verdict_section_short_security_considerations">Sich</string>
+    <string name="verdict_section_short_testing_strategy">Tst</string>
     <string name="verdict_section_testing_strategy">Tests</string>
     <string name="widget_counts">%1$s · %2$s</string>
     <string name="widget_gallery_description">Sehen Sie, was auf Sie wartet, und öffnen Sie es.</string>

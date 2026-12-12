@@ -15,6 +15,7 @@ import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.component.Priority
 import com.stridelikeaboss.core.designsystem.component.ReviewSizeLabel
 import com.stridelikeaboss.core.designsystem.component.VerdictState
+import com.stridelikeaboss.core.designsystem.component.WaitTone
 import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.fixtures.FixtureStrideApi
 import com.stridelikeaboss.core.network.generated.models.ReviewQueueResponse
@@ -217,6 +218,44 @@ class ReviewQueueViewModelTest {
                 }
             )
         }
+
+    @Test
+    fun `a large change that offers neither action names no place to approve it`() {
+        val review = QueuedReviews.billingExport.copy(
+            decision = QueuedReviews.billingExport.decision.copy(actions = emptyList())
+        )
+
+        assertEquals(ReviewSizeLabel.LargeWithoutActions, ReviewQueueRow.of(review, NOW).content.size)
+    }
+
+    @Test
+    fun `a review that has waited an hour or more draws its age as a long wait`() = runTest(main) {
+        viewModel.start()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(
+            listOf(WaitTone.Recent, WaitTone.Recent, WaitTone.Long),
+            state.rows.map { row -> row.content.waitTone }
+        )
+    }
+
+    @Test
+    fun `a review one minute short of an hour is not yet a long wait`() {
+        val review = QueuedReviews.auditLog.copy(
+            decision = QueuedReviews.auditLog.decision.copy(since = NOW.minus(Duration.ofMinutes(59)))
+        )
+
+        assertEquals(WaitTone.Recent, ReviewQueueRow.of(review, NOW).content.waitTone)
+    }
+
+    @Test
+    fun `a review with no time it waited since has no age and no long wait`() {
+        val review = QueuedReviews.auditLog.copy(decision = QueuedReviews.auditLog.decision.copy(since = null))
+
+        val content = ReviewQueueRow.of(review, NOW).content
+        assertNull(content.waited)
+        assertEquals(WaitTone.Recent, content.waitTone)
+    }
 
     @Test
     fun `no file count when files_unknown is true`() = runTest(main) {

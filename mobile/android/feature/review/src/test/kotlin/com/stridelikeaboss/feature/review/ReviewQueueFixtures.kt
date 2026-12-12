@@ -39,19 +39,10 @@ internal object QueuedReviews {
         size = ReviewChangeSize(files = 4, large = false)
     )
 
-    val billingExport = review(
-        taskId = 2694,
-        identifier = "W2694",
-        title = "Export invoices as CSV from the billing page",
-        priority = "high",
-        agent = "Codex",
-        holdsUp = 0,
-        waited = Duration.ofMinutes(25),
-        verdicts = listOf(true, true, true, true),
-        note = null,
-        size = ReviewChangeSize(files = 14, large = true),
-        approvable = false
-    )
+    val billingExport = billing(approvable = false)
+
+    /** The same large change as the server sends it to a tablet, which may still approve it. */
+    val billingExportOnTablet = billing(approvable = true)
 
     val auditLog = review(
         taskId = 2690,
@@ -68,7 +59,24 @@ internal object QueuedReviews {
 
     val all: List<QueuedReview> = listOf(seatCount, billingExport, auditLog)
 
+    /** The board's rows as the server sends them to a tablet, which keeps Approve on a large change. */
+    val onTablet: List<QueuedReview> = listOf(seatCount, billingExportOnTablet, auditLog)
+
     fun queue(reviews: List<QueuedReview> = all): ReviewQueue = ReviewQueue(reviews)
+
+    private fun billing(approvable: Boolean): QueuedReview = review(
+        taskId = 2694,
+        identifier = "W2694",
+        title = "Export invoices as CSV from the billing page",
+        priority = "high",
+        agent = "Codex",
+        holdsUp = 0,
+        waited = Duration.ofMinutes(25),
+        verdicts = listOf(true, true, true, true),
+        note = null,
+        size = ReviewChangeSize(files = 14, large = true),
+        approvable = approvable
+    )
 
     fun review(
         taskId: Int,

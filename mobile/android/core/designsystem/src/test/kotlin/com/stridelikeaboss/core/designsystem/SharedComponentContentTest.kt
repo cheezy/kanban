@@ -27,6 +27,7 @@ import com.stridelikeaboss.core.designsystem.component.TargetStatus
 import com.stridelikeaboss.core.designsystem.component.Verdict
 import com.stridelikeaboss.core.designsystem.component.VerdictSection
 import com.stridelikeaboss.core.designsystem.component.VerdictState
+import com.stridelikeaboss.core.designsystem.component.WaitTone
 import com.stridelikeaboss.core.designsystem.component.progressFraction
 import java.time.Duration
 import java.util.Locale
@@ -328,12 +329,78 @@ class SharedComponentContentTest {
     }
 
     @Test
-    fun `a queue row shows one All passed pill only when it has verdicts and every one passed`() {
-        val passed = Verdict(VerdictSection.AcceptanceCriteria, VerdictState.Passed)
-        val failed = Verdict(VerdictSection.Patterns, VerdictState.Failed)
-        assertFalse(ReviewQueueCardContent("W1", "Title").allPassed)
-        assertTrue(ReviewQueueCardContent("W1", "Title", verdicts = listOf(passed, passed)).allPassed)
-        assertFalse(ReviewQueueCardContent("W1", "Title", verdicts = listOf(passed, failed)).allPassed)
+    fun `each verdict section has a short name of its own for the tablet row`() {
+        val shorts = VerdictSection.entries.map { section -> section.short }
+
+        assertEquals(shorts.distinct(), shorts)
+        assertTrue(VerdictSection.entries.none { section -> section.short == section.label })
+    }
+
+    @Test
+    fun `the testing section's pill reads Tests while its name stays Testing`() {
+        assertEquals(R.string.verdict_section_pill_testing_strategy, VerdictSection.TestingStrategy.pill)
+        assertEquals(R.string.verdict_section_testing_strategy, VerdictSection.TestingStrategy.label)
+    }
+
+    @Test
+    fun `every other section's pill reads its name`() {
+        val others = VerdictSection.entries - VerdictSection.TestingStrategy
+
+        assertEquals(others.map { section -> section.label }, others.map { section -> section.pill })
+    }
+
+    @Test
+    fun `a large change's tablet note says where it can be approved`() {
+        assertEquals(R.string.review_queue_approve_here, ReviewSizeLabel.Large.note)
+        assertEquals(R.string.review_queue_too_large_phone, ReviewSizeLabel.TooLargeForPhone.note)
+    }
+
+    @Test
+    fun `a large change that offers no action is marked large with no note on the tablet`() {
+        assertEquals(R.string.review_queue_large, ReviewSizeLabel.LargeWithoutActions.label)
+        assertNull(ReviewSizeLabel.LargeWithoutActions.note)
+    }
+
+    @Test
+    fun `only a long wait is read out as one`() {
+        assertNull(WaitTone.Recent.reading)
+        assertEquals(R.string.decision_age_long, WaitTone.Long.reading)
+    }
+
+    @Test
+    fun `a long wait is drawn in the blocked colour and a recent one in ink-3`() {
+        assertEquals(StrideColors.Light.stBlocked, WaitTone.Long.ink(StrideColors.Light))
+        assertEquals(StrideColors.Light.ink3, WaitTone.Recent.ink(StrideColors.Light))
+    }
+
+    @Test
+    fun `a review whose every section passed gives its one pill the count of sections`() {
+        val passed = Verdict(VerdictSection.Patterns, VerdictState.Passed)
+        val content = ReviewQueueCardContent(
+            "W1",
+            "Title",
+            verdicts = listOf(passed, passed.copy(section = VerdictSection.TestingStrategy))
+        )
+
+        assertEquals(2, content.allPassed)
+    }
+
+    @Test
+    fun `a review with one section that did not pass has no one pass pill`() {
+        val passed = Verdict(VerdictSection.Patterns, VerdictState.Passed)
+        val failed = Verdict(VerdictSection.TestingStrategy, VerdictState.Failed)
+        val unassessed = Verdict(VerdictSection.TestingStrategy, VerdictState.NotAssessed)
+
+        assertNull(ReviewQueueCardContent("W1", "Title", verdicts = listOf(passed, failed)).allPassed)
+        assertNull(ReviewQueueCardContent("W1", "Title", verdicts = listOf(passed, unassessed)).allPassed)
+    }
+
+    @Test
+    fun `a single passed section keeps its own pill rather than an All 1 pill`() {
+        val passed = Verdict(VerdictSection.Patterns, VerdictState.Passed)
+
+        assertNull(ReviewQueueCardContent("W1", "Title", verdicts = listOf(passed)).allPassed)
+        assertNull(ReviewQueueCardContent("W1", "Title").allPassed)
     }
 
     @Test

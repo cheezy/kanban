@@ -149,6 +149,7 @@ defmodule Kanban.Mobile.AndroidRoles do
   # The Review screen's (W2839): a `.notice` title at 600, the files list's
   # 11 px `.flagchip` at 600 and the header's `.pill` at 600, which the
   # shared TonePill now draws for a feature too.
+  # A `.verdict` pill's 10.5 px mono capitals at 600 (W2838).
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -169,7 +170,8 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"rowNote", "footnote", %{"size" => 12}},
     {"noticeTitle", "subheadline", %{"weight" => 600}},
     {"flagChip", "footnote", %{"size" => 11, "weight" => 600}},
-    {"pill", "footnote", %{"size" => 11.5, "weight" => 600}}
+    {"pill", "footnote", %{"size" => 11.5, "weight" => 600}},
+    {"verdict", "label", %{"size" => 10.5, "weight" => 600}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

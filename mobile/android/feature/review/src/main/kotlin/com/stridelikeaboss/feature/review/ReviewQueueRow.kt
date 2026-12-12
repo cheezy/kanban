@@ -15,6 +15,7 @@ import com.stridelikeaboss.core.designsystem.component.ReviewSizeLabel
 import com.stridelikeaboss.core.designsystem.component.Verdict
 import com.stridelikeaboss.core.designsystem.component.VerdictSection
 import com.stridelikeaboss.core.designsystem.component.VerdictState
+import com.stridelikeaboss.core.designsystem.component.WaitTone
 import java.time.Duration
 import java.time.Instant
 
@@ -26,6 +27,7 @@ internal data class ReviewQueueRow(val id: String, val taskId: Int, val content:
         fun of(review: QueuedReview, now: Instant): ReviewQueueRow {
             val decision = review.decision
             val detail = decision.detail as? DecisionDetail.Review
+            val waited = decision.since?.let { since -> Duration.between(since, now) }
             return ReviewQueueRow(
                 id = decision.id,
                 taskId = review.taskId,
@@ -37,7 +39,8 @@ internal data class ReviewQueueRow(val id: String, val taskId: Int, val content:
                     agent = decision.agent?.let { name -> AgentAvatarContent(name) },
                     issue = detail?.firstFailedNote,
                     verdicts = detail?.verdicts.orEmpty().map(::verdictOf),
-                    waited = decision.since?.let { since -> Duration.between(since, now) },
+                    waited = waited,
+                    waitTone = if (waited != null && waited >= LONG_WAIT) WaitTone.Long else WaitTone.Recent,
                     files = review.size?.files,
                     size = sizeLabel(review.size, decision)
                 )
@@ -45,15 +48,23 @@ internal data class ReviewQueueRow(val id: String, val taskId: Int, val content:
         }
 
         /**
-         * A large change says so. The server leaves Approve out of a large change's actions
-         * on a phone but still offers Request changes, so a row offering the one without the
-         * other says where to approve it.
+         * A review waiting this long is drawn as a long wait; the hour follows Stride's stuck
+         * threshold, `@stuck_threshold_minutes` in lib/kanban/agents/roster.ex.
+         */
+        private val LONG_WAIT: Duration = Duration.ofHours(1)
+
+        /**
+         * A large change says so, and names where it may be approved by the action it offers:
+         * the server leaves Approve out of a large change's actions on a phone.
          */
         private fun sizeLabel(size: ReviewChangeSize?, decision: Decision): ReviewSizeLabel? {
             if (size?.large != true) return null
             val offered = decision.actions
-            val phoneOnlyRejects = DecisionAction.REQUEST_CHANGES in offered && DecisionAction.APPROVE !in offered
-            return if (phoneOnlyRejects) ReviewSizeLabel.TooLargeForPhone else ReviewSizeLabel.Large
+            return when {
+                DecisionAction.APPROVE in offered -> ReviewSizeLabel.Large
+                DecisionAction.REQUEST_CHANGES in offered -> ReviewSizeLabel.TooLargeForPhone
+                else -> ReviewSizeLabel.LargeWithoutActions
+            }
         }
 
         private fun verdictOf(verdict: DecisionVerdict): Verdict = Verdict(

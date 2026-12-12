@@ -312,6 +312,7 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
                  public val noticeTitle: TextStyle = subheadline.copy(fontWeight = FontWeight.SemiBold)
                  public val flagChip: TextStyle = footnote.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                  public val pill: TextStyle = footnote.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                 public val verdict: TextStyle = label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
 
                  /** The styles shown in capitals: upper-case their text in the reader's locale. */
              """
@@ -488,10 +489,10 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
     end
 
     test "a mono text style with a weight Geist Mono does not declare" do
-      styles = styles("code", %{"weight" => 600})
+      styles = styles("code", %{"weight" => 700})
 
       assert_raise ArgumentError,
-                   "mobile.tokens: text style code has weight 600, not 400 or 500",
+                   "mobile.tokens: text style code has weight 700, not 400, 500 or 600",
                    fn -> render!(%{}, %{}, text_style: styles) end
     end
 
@@ -553,8 +554,8 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
 
     test "a component style with a weight its text style's family does not declare" do
       assert_raise ArgumentError,
-                   "mobile.tokens: the component style detailMono has weight 600, not 400 or 500",
-                   fn -> kotlin_with([{"detailMono", "code", %{"weight" => 600}}]) end
+                   "mobile.tokens: the component style detailMono has weight 700, not 400, 500 or 600",
+                   fn -> kotlin_with([{"detailMono", "code", %{"weight" => 700}}]) end
     end
 
     test "a radius whose Kotlin name is a keyword" do

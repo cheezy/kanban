@@ -110,6 +110,12 @@
     "review_passed": {
       "other": "{count}件中{passed}件合格"
     },
+    "review_queue_all_passed": {
+      "other": "全{count}件"
+    },
+    "review_queue_all_passed_reading": {
+      "other": "全{count}項目が合格"
+    },
     "review_queue_files": {
       "other": "{count}件のファイル"
     },
@@ -203,6 +209,7 @@
     "capture_title": "タイトル",
     "capture_type": "種別",
     "capture_work": "作業",
+    "decision_age_long": "{age}、長く待機中",
     "decision_kind_claim_expired": "担当の期限切れ",
     "decision_kind_hook_failed": "ゴールのフックが失敗",
     "decision_kind_ready_empty": "準備完了が空です",
@@ -347,6 +354,7 @@
     "review_no_findings": "指摘なし",
     "review_parts": "{first} · {second}",
     "review_project_checks": "プロジェクトのチェック",
+    "review_queue_approve_here": "スマートフォンではなくここで承認",
     "review_queue_empty": "あなたを待っているレビューはありません。",
     "review_queue_large": "大きな変更",
     "review_queue_loading": "レビューを読み込み中",
@@ -493,8 +501,14 @@
     "verdict_passed": "{section}：合格",
     "verdict_section_acceptance_criteria": "受け入れ",
     "verdict_section_patterns": "パターン",
+    "verdict_section_pill_testing_strategy": "テスト",
     "verdict_section_pitfalls": "落とし穴",
     "verdict_section_security_considerations": "セキュリティ",
+    "verdict_section_short_acceptance_criteria": "受入",
+    "verdict_section_short_patterns": "型",
+    "verdict_section_short_pitfalls": "落穴",
+    "verdict_section_short_security_considerations": "安全",
+    "verdict_section_short_testing_strategy": "テスト",
     "verdict_section_testing_strategy": "テスト",
     "widget_counts": "{reviews} · {problems}",
     "widget_gallery_description": "あなた待ちの項目を確認して開けます。",

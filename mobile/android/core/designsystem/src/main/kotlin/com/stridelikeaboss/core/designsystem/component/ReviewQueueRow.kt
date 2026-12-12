@@ -29,9 +29,10 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
 
 /**
  * The tablet Review queue's row, the board's `.rq`: the task and its age, its
- * title, then its verdicts (one "All passed" pill when every section passed),
- * its file count, what it holds up and how large it is, on the list's own
- * background above a line. Given [onClick], the row opens the review.
+ * title, then its verdicts by their short names (one "All 4" pill when the
+ * content gives [ReviewQueueCardContent.allPassed]), its file count, what it
+ * holds up and where a large change may be approved, above a line. Given
+ * [onClick], the row opens the review.
  */
 @Composable
 public fun ReviewQueueRow(
@@ -56,7 +57,7 @@ public fun ReviewQueueRow(
             Text(text = content.identifier, color = StrideTheme.colors.ink3, style = StrideTextStyles.code)
             content.priority?.let { priority -> PriorityDot(priority) }
             Spacer(Modifier.weight(1f))
-            content.waited?.let { waited -> DecisionAge(waited) }
+            content.waited?.let { waited -> DecisionAge(waited, content.waitTone) }
         }
         Text(
             text = content.title,
@@ -77,19 +78,22 @@ private fun RowPills(content: ReviewQueueCardContent) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        if (content.allPassed) {
-            AllPassedPill()
+        val allPassed = content.allPassed
+        if (allPassed != null) {
+            AllPassedPill(allPassed)
         } else {
-            content.verdicts.forEach { verdict -> VerdictPill(verdict) }
+            content.verdicts.forEach { verdict ->
+                VerdictPill(verdict, text = stringResource(verdict.section.short))
+            }
         }
         content.files?.let { files -> FileChip(pluralStringResource(R.plurals.review_queue_files, files, files)) }
         Spacer(Modifier.weight(1f))
         content.holdsUpPill?.let { count ->
             TonePill(text = pluralStringResource(R.plurals.decision_holds_up, count, count), tone = StatusTone.Blocked)
         }
-        content.size?.let { size ->
+        content.size?.note?.let { note ->
             Text(
-                text = stringResource(size.label),
+                text = stringResource(note),
                 color = StrideTheme.colors.ink3,
                 style = StrideTextStyles.rowNote.wrapping()
             )
