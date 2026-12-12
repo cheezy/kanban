@@ -1,5 +1,7 @@
 defmodule Kanban.PinnedHttpTest do
-  use ExUnit.Case, async: true
+  # Not async: "drops plug unless the test config allows it" turns off the
+  # test-only allow_plug config, which every Req.Test request here relies on.
+  use ExUnit.Case, async: false
 
   alias Kanban.PinnedHttp
 
@@ -272,8 +274,7 @@ defmodule Kanban.PinnedHttpTest do
           params: [startAt: 50],
           auth: {:basic, "user:token"},
           retry: false,
-          into: into,
-          plug: {Req.Test, PinnedHttp}
+          into: into
         )
 
       assert options[:method] == :get
@@ -281,7 +282,6 @@ defmodule Kanban.PinnedHttpTest do
       assert options[:auth] == {:basic, "user:token"}
       assert options[:retry] == false
       assert options[:into] == into
-      assert options[:plug] == {Req.Test, PinnedHttp}
     end
 
     test "keeps only the safe connect_options and always the pinned host name", %{
@@ -298,8 +298,227 @@ defmodule Kanban.PinnedHttpTest do
           ]
         )
 
-      assert Enum.sort(options[:connect_options]) ==
+      assert options[:connect_options] |> Keyword.delete(:transport_opts) |> Enum.sort() ==
                Enum.sort(timeout: 5_000, protocols: [:http1], hostname: "jira.example.com")
+    end
+
+    test "keeps an allow-listed transport option", %{pinned: pinned} do
+      options =
+        PinnedHttp.request_options(pinned,
+          connect_options: [transport_opts: [timeout: 2_000, nodelay: true, keepalive: true]]
+        )
+
+      transport_opts = options[:connect_options][:transport_opts]
+      assert transport_opts[:timeout] == 2_000
+      assert transport_opts[:nodelay] == true
+      assert transport_opts[:keepalive] == true
+    end
+
+    test "drops TLS-weakening transport options", %{pinned: pinned} do
+      options =
+        PinnedHttp.request_options(pinned,
+          connect_options: [
+            transport_opts: [
+              verify: :verify_none,
+              verify_fun: {fn _cert, _event, state -> {:valid, state} end, []},
+              server_name_indication: ~c"internal.example.com",
+              cacerts: [<<1, 2, 3>>],
+              cacertfile: "/tmp/self-signed.pem",
+              customize_hostname_check: [match_fun: fn _reference, _presented -> true end],
+              partial_chain: fn _certs -> :unknown_ca end,
+              versions: [:tlsv1],
+              ciphers: [],
+              depth: 100
+            ]
+          ]
+        )
+
+      transport_opts = options[:connect_options][:transport_opts]
+
+      for key <- [:verify_fun, :cacerts, :cacertfile, :partial_chain, :versions, :ciphers, :depth] do
+        refute Keyword.has_key?(transport_opts, key), "#{key} was kept"
+      end
+
+      assert_pinned_tls(transport_opts, "jira.example.com")
+    end
+
+    test "drops transport-replacing socket options", %{pinned: pinned} do
+      options =
+        PinnedHttp.request_options(pinned,
+          connect_options: [
+            transport_opts: [
+              cb_info: {:gen_tcp, :tcp, :tcp_closed, :tcp_error},
+              tcp_module: :some_tcp_module,
+              fd: 3,
+              netns: "/var/run/netns/other",
+              bind_to_device: "eth1",
+              hostname: ~c"internal.example.com",
+              timeout: 1_000
+            ]
+          ]
+        )
+
+      transport_opts = options[:connect_options][:transport_opts]
+
+      for key <- [:cb_info, :tcp_module, :fd, :netns, :bind_to_device, :hostname] do
+        refute Keyword.has_key?(transport_opts, key), "#{key} was kept"
+      end
+
+      assert transport_opts[:timeout] == 1_000
+    end
+
+    test "forces the pinned TLS options", %{pinned: pinned} do
+      # With no caller transport_opts, and over a caller's attempt to change them.
+      for connect_options <- [
+            [],
+            [
+              transport_opts: [
+                verify: :verify_none,
+                server_name_indication: :disable,
+                customize_hostname_check: []
+              ]
+            ]
+          ] do
+        options = PinnedHttp.request_options(pinned, connect_options: connect_options)
+
+        assert options[:connect_options][:hostname] == "jira.example.com"
+        assert_pinned_tls(options[:connect_options][:transport_opts], "jira.example.com")
+      end
+    end
+
+    test "handles empty or map transport options", %{pinned: pinned} do
+      for req_options <- [
+            [],
+            [connect_options: nil],
+            [connect_options: [timeout: 5_000]],
+            [connect_options: [transport_opts: nil]],
+            [connect_options: [transport_opts: []]],
+            [connect_options: [transport_opts: %{}]],
+            [connect_options: [transport_opts: :not_a_list]],
+            [connect_options: [transport_opts: [:not_a_pair, {"verify", :verify_none}]]],
+            [connect_options: %{transport_opts: %{verify: :verify_none}}]
+          ] do
+        options = PinnedHttp.request_options(pinned, req_options)
+        transport_opts = options[:connect_options][:transport_opts]
+
+        assert transport_opts |> Keyword.keys() |> Enum.sort() ==
+                 [:customize_hostname_check, :server_name_indication, :verify],
+               "unexpected transport_opts for #{inspect(req_options)}"
+
+        assert_pinned_tls(transport_opts, "jira.example.com")
+      end
+
+      options =
+        PinnedHttp.request_options(pinned,
+          connect_options: [transport_opts: %{timeout: 3_000, verify: :verify_none, fd: 3}]
+        )
+
+      transport_opts = options[:connect_options][:transport_opts]
+      assert transport_opts[:timeout] == 3_000
+      refute Keyword.has_key?(transport_opts, :fd)
+      assert_pinned_tls(transport_opts, "jira.example.com")
+    end
+
+    test "drops plug unless the test config allows it", %{pinned: pinned} do
+      plug = {Req.Test, PinnedHttp}
+
+      # config/test.exs turns the allowance on.
+      assert PinnedHttp.request_options(pinned, plug: plug)[:plug] == plug
+
+      previous = Application.get_env(:kanban, PinnedHttp)
+      on_exit(fn -> Application.put_env(:kanban, PinnedHttp, previous) end)
+
+      for config <- [[], [allow_plug: false], [allow_plug: "true"]] do
+        Application.put_env(:kanban, PinnedHttp, config)
+
+        refute pinned |> PinnedHttp.request_options(plug: plug) |> Keyword.has_key?(:plug),
+               "plug was kept with #{inspect(config)}"
+      end
+
+      Application.delete_env(:kanban, PinnedHttp)
+      refute pinned |> PinnedHttp.request_options(plug: plug) |> Keyword.has_key?(:plug)
+    end
+
+    test "returns only allow-listed keys", %{pinned: pinned} do
+      # Every key a caller passes, including one no allow-list names, so an
+      # option added to Req or Mint later must be allow-listed on purpose.
+      request_keys = [
+        :method,
+        :headers,
+        :body,
+        :json,
+        :form,
+        :form_multipart,
+        :params,
+        :auth,
+        :receive_timeout,
+        :pool_timeout,
+        :retry,
+        :retry_delay,
+        :retry_log_level,
+        :max_retries,
+        :decode_body,
+        :decode_json,
+        :compressed,
+        :raw,
+        :into,
+        :plug,
+        :url,
+        :redirect,
+        :connect_options
+      ]
+
+      connect_keys = [:timeout, :protocols, :transport_opts, :client_settings, :hostname]
+
+      transport_keys = [
+        :timeout,
+        :inet4,
+        :inet6,
+        :nodelay,
+        :keepalive,
+        :send_timeout,
+        :send_timeout_close,
+        :verify,
+        :server_name_indication,
+        :customize_hostname_check
+      ]
+
+      unknown = :an_option_nobody_has_allow_listed
+
+      caller_transport_opts =
+        Enum.map(transport_keys ++ [unknown, :cacerts, :cb_info, :fd], &{&1, :caller})
+
+      caller_connect_options =
+        Enum.map(connect_keys ++ [unknown, :proxy, :proxy_headers], &{&1, :caller}) ++
+          [transport_opts: caller_transport_opts]
+
+      caller_options =
+        Enum.map(
+          (request_keys -- [:headers, :connect_options]) ++
+            [unknown, :adapter, :finch, :base_url],
+          &{&1, :caller}
+        ) ++ [headers: [], connect_options: caller_connect_options]
+
+      options = PinnedHttp.request_options(pinned, caller_options)
+
+      assert Keyword.keys(options) -- request_keys == []
+      assert Keyword.keys(options[:connect_options]) -- connect_keys == []
+      assert Keyword.keys(options[:connect_options][:transport_opts]) -- transport_keys == []
+      assert_pinned_tls(options[:connect_options][:transport_opts], "jira.example.com")
+    end
+  end
+
+  defp assert_pinned_tls(transport_opts, host) do
+    assert transport_opts[:verify] == :verify_peer
+    assert transport_opts[:server_name_indication] == String.to_charlist(host)
+    # The HTTPS host name check itself, not merely some 2-arity fun: a fun
+    # that always matches would turn host name verification off.
+    assert transport_opts[:customize_hostname_check] == [
+             match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+           ]
+
+    for key <- [:verify, :server_name_indication, :customize_hostname_check] do
+      assert Keyword.get_values(transport_opts, key) |> length() == 1, "#{key} appears twice"
     end
   end
 end

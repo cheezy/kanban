@@ -212,6 +212,11 @@ config :kanban, Kanban.SSO.OIDC, req_options: [plug: {Req.Test, Kanban.SSO.OIDC}
 config :kanban, Kanban.SSO, resolver: {Kanban.SSOFixtures, :resolve}
 config :kanban, Kanban.SSO.DomainVerification, resolver: Kanban.SSOFixtures.TxtResolver
 
+# Kanban.PinnedHttp keeps a caller's :plug only when this is set (D502), so
+# tests can stub with Req.Test; no other environment sets it, because a
+# function plug can send to an address the URL check did not approve.
+config :kanban, Kanban.PinnedHttp, allow_plug: true
+
 # Speed up the after_goal grace window for tests so timing assertions
 # can run synchronously via Oban.drain_queue(with_scheduled: true).
 config :kanban, :after_goal_grace_window_ms, 1
