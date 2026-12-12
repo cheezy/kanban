@@ -36,6 +36,15 @@ defmodule Kanban.FeatureFlags do
   the estimates on the target, program, board strip, `/agents` and API
   surfaces, until the whole target dependencies goal ships.
 
+  `:jira_import` hides the Jira import
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`): its pages, events, workers and
+  rewrite endpoints refuse while it is off for the caller. Code with no
+  signed-in user, an Oban worker or the rewrite API, checks it for the
+  import run's creator, with `Scope.for_user(creator)`, never with a `nil`
+  scope, which sees only the everyone gate; the pilot is turned on per
+  org-admin. It only hides: the plan gate and `Kanban.Imports.Policy` still
+  run when it is on.
+
   ## Gates
 
     * A **user gate** turns a flag on for one user. `enable_for_user/2` writes
@@ -97,7 +106,8 @@ defmodule Kanban.FeatureFlags do
     :google_ads_conversion,
     :meta_pixel_conversion,
     :comparison_pages,
-    :target_dependencies
+    :target_dependencies,
+    :jira_import
   ]
   @topic "feature_flags"
 
@@ -116,6 +126,7 @@ defmodule Kanban.FeatureFlags do
           | :meta_pixel_conversion
           | :comparison_pages
           | :target_dependencies
+          | :jira_import
   @type state :: :off | :everyone | {:users, [pos_integer()]}
   @type overview :: %{
           flag: flag(),

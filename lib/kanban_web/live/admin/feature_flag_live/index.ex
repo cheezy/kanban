@@ -240,6 +240,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
   defp flag_label(:meta_pixel_conversion), do: gettext("Meta Pixel conversion tracking")
   defp flag_label(:comparison_pages), do: gettext("Comparison pages")
   defp flag_label(:target_dependencies), do: gettext("Target dependencies")
+  defp flag_label(:jira_import), do: gettext("Jira import")
 
   defp flag_description(:mobile_app_preview),
     do:
@@ -269,6 +270,12 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
     do:
       gettext(
         "Lets a target depend on other targets and shows how those dependencies change its estimates on the target, program, board strip, agents and API surfaces. Stays off until the whole target dependencies goal ships."
+      )
+
+  defp flag_description(:jira_import),
+    do:
+      gettext(
+        "Shows the Jira import to Organization admins: the Imports page, its sidebar entry, import runs and the rewrite API. Import jobs check the flag for the admin who started the run. Stays off until the import pilot starts."
       )
 
   defp state_label(%{everyone?: true}), do: gettext("On for everyone")

@@ -18798,3 +18798,13 @@ msgstr "您的套餐不包含 Stride 应用，因此应用不会显示此智能�
 #, elixir-autogen, elixir-format
 msgid "Why this target is at risk"
 msgstr "此目标存在风险的原因"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Jira import"
+msgstr "Jira 导入"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Shows the Jira import to Organization admins: the Imports page, its sidebar entry, import runs and the rewrite API. Import jobs check the flag for the admin who started the run. Stays off until the import pilot starts."
+msgstr "向组织管理员显示 Jira 导入：导入页面、侧边栏入口、导入运行和改写 API。导入任务会针对发起该运行的管理员检查此开关。在导入试点开始之前保持关闭。"

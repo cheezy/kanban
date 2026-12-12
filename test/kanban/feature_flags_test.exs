@@ -23,13 +23,14 @@ defmodule Kanban.FeatureFlagsTest do
 
   defp on_for?(user), do: user |> Scope.for_user() |> FeatureFlags.enabled?(@flag)
 
-  test "flags/0 registers :mobile_app_preview, :google_ads_conversion, :meta_pixel_conversion, :comparison_pages and :target_dependencies, all off by default" do
+  test "flags/0 registers :mobile_app_preview, :google_ads_conversion, :meta_pixel_conversion, :comparison_pages, :target_dependencies and :jira_import, all off by default" do
     assert FeatureFlags.flags() == [
              :mobile_app_preview,
              :google_ads_conversion,
              :meta_pixel_conversion,
              :comparison_pages,
-             :target_dependencies
+             :target_dependencies,
+             :jira_import
            ]
 
     assert FeatureFlags.state(:comparison_pages) == :off
@@ -72,6 +73,42 @@ defmodule Kanban.FeatureFlagsTest do
       assert user |> Scope.for_user() |> FeatureFlags.enabled?(:target_dependencies)
       refute other |> Scope.for_user() |> FeatureFlags.enabled?(:target_dependencies)
       refute FeatureFlags.enabled?(nil, :target_dependencies)
+    end
+  end
+
+  describe ":jira_import" do
+    test "feature_flags_test pins :jira_import in the registry" do
+      assert :jira_import in FeatureFlags.flags()
+      assert FeatureFlags.state(:jira_import) == :off
+    end
+
+    test "enabled?/2 is false by default for :jira_import" do
+      refute FeatureFlags.enabled?(nil, :jira_import)
+      refute FeatureFlags.enabled?(user_scope_fixture(), :jira_import)
+    end
+
+    test "enabled?/2 is true once enabled for the actor, and only for that actor" do
+      user = user_fixture()
+      other = user_fixture()
+
+      assert FeatureFlags.enable_for_user(:jira_import, user) == :ok
+
+      assert user |> Scope.for_user() |> FeatureFlags.enabled?(:jira_import)
+      refute other |> Scope.for_user() |> FeatureFlags.enabled?(:jira_import)
+    end
+
+    # Workers and the rewrite API have no signed-in user, so they check the
+    # flag for the run's creator. A nil scope sees only the everyone gate and
+    # would stay off for a pilot org-admin (docs/feature-flags.md).
+    test "a worker with no user checks the run's creator, not a nil scope" do
+      creator = user_fixture()
+      assert FeatureFlags.enable_for_user(:jira_import, creator) == :ok
+
+      refute FeatureFlags.enabled?(nil, :jira_import)
+      assert creator |> Scope.for_user() |> FeatureFlags.enabled?(:jira_import)
+
+      assert FeatureFlags.enable_for_everyone(:jira_import) == :ok
+      assert FeatureFlags.enabled?(nil, :jira_import)
     end
   end
 

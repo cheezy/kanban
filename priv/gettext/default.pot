@@ -18823,3 +18823,13 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Why this target is at risk"
 msgstr ""
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Jira import"
+msgstr ""
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Shows the Jira import to Organization admins: the Imports page, its sidebar entry, import runs and the rewrite API. Import jobs check the flag for the admin who started the run. Stays off until the import pilot starts."
+msgstr ""

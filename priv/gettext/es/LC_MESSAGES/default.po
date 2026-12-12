@@ -18907,3 +18907,13 @@ msgstr "Tu plan no incluye las apps de Stride, así que no muestran nada de este
 #, elixir-autogen, elixir-format
 msgid "Why this target is at risk"
 msgstr "Por qué esta meta está en riesgo"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Jira import"
+msgstr "Importación de Jira"
+
+#: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Shows the Jira import to Organization admins: the Imports page, its sidebar entry, import runs and the rewrite API. Import jobs check the flag for the admin who started the run. Stays off until the import pilot starts."
+msgstr "Muestra la importación de Jira a los administradores de la Organización: la página Importaciones, su entrada en la barra lateral, las ejecuciones de importación y la API de reescritura. Los trabajos de importación comprueban el indicador para el administrador que inició la ejecución. Permanece desactivado hasta que empiece el piloto de importación."
