@@ -858,7 +858,7 @@ def before_android_review(root, data, tool_input):
     opening a board, and half of W2832's 26 round-1 findings were artboard mismatches."""
     files = changed_files(root)
     problems = []
-    rounds = reviewer_rounds_since_claim(data)
+    rounds = reviewer_rounds_since_claim(data, task_id(root, tool_input))
     first_round = rounds == 0
     problem = over_review_cap(root, tool_input, rounds)
     if problem:
@@ -1631,18 +1631,17 @@ def improvement_missing(root, data):
     )
 
 
-def reviewer_returned_since_claim(data):
-    """True when a stride-android-reviewer dispatched after the last claim has returned."""
-    return reviewer_rounds_since_claim(data) > 0
-
-
-def reviewer_rounds_since_claim(data):
-    """How many stride-android-reviewer runs dispatched after the last claim have returned."""
+def reviewer_rounds_since_claim(data, task=None):
+    """How many stride-android-reviewer runs dispatched after the session's latest claim,
+    in any of its transcripts, have returned, counting with a task only dispatches naming
+    it. W2839's runner keeps its claim and six rounds in its own transcript, and they must
+    not count against a later task's review, or a fix to an earlier task's work."""
+    paths = session_transcripts(data)
+    claim = max((t for t in map(last_claim, paths) if t is not None), default=None)
+    if claim is None:
+        return 0
     rounds = set()
-    for path in session_transcripts(data):
-        claim = last_claim(path)
-        if claim is None:
-            continue
+    for path in paths:
         dispatched, returned = set(), set()
         with open(path, "rb") as f:
             for raw in f:
@@ -1656,10 +1655,19 @@ def reviewer_rounds_since_claim(data):
                         continue
                     if item.get("type") == "tool_result" and item.get("tool_use_id"):
                         returned.add(item["tool_use_id"])
-                    elif dispatches({"type": "assistant", "message": {"content": [item]}}, ANDROID_REVIEWER) and item.get("id"):
+                    elif reviews_task(item, task):
                         dispatched.add(item["id"])
         rounds |= dispatched & returned
     return len(rounds)
+
+
+def reviews_task(item, task):
+    """Whether a tool call dispatches stride-android-reviewer, naming task when one is given."""
+    if not (item.get("id") and dispatches({"type": "assistant", "message": {"content": [item]}}, ANDROID_REVIEWER)):
+        return False
+    tool_input = item.get("input") or {}
+    said = " ".join(str(tool_input.get(k) or "") for k in ("description", "prompt"))
+    return task is None or re.search(r"\b%s\b" % re.escape(task), said) is not None
 
 
 def claimed_here(data, identifier):

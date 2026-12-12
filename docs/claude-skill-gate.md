@@ -277,8 +277,11 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   read the check passes. The Android boards only place a shared board, and
   W2839's rounds found values of classes its table never named (W2839).
 - **The review cap.** A `stride-android-reviewer` dispatch is refused once
-  as many reviewer runs dispatched since the claim have returned as the
-  cap allows: 2, or the highest `cap: N (user, YYYY-MM-DD)` line in
+  as many reviewer runs have returned as the cap allows, counting runs
+  dispatched after the session's latest claim, in the main transcript or
+  a subagent's, whose dispatch names the task under review (a runner's
+  old claim and rounds count for nothing once a later claim is made). The
+  cap is 2, or the highest `cap: N (user, YYYY-MM-DD)` line in
   `.stride/.review-cap-<task>`. The refusal says to hand back to the
   coordinator with the open findings and the size record; only the user
   raises the cap. W2839's dispatch asked for one or two rounds, and rounds

@@ -1041,6 +1041,57 @@ EOF],
       assert android_review(ctx) == nil
     end
 
+    test "counts no round that names another task toward the cap (W2839)", ctx do
+      write_transcript(
+        ctx,
+        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
+          returned_dispatch(ctx, "stride-android-reviewer", -60, "review W2, round 1 of 6") ++
+          returned_dispatch(ctx, "stride-android-reviewer", -30, "review W2, round 2 of 6")
+      )
+
+      assert android_review(ctx, "review W1, round 1 of 6: board project/AndroidReview.dc.html") ==
+               nil
+    end
+
+    test "counts no round from before the session's latest claim, in any transcript (W2839)",
+         ctx do
+      ctx
+      |> subagent_transcript("runner")
+      |> File.write!(
+        encode(
+          [claim(ctx, -400)] ++
+            returned_dispatch(ctx, "stride-android-reviewer", -350) ++
+            returned_dispatch(ctx, "stride-android-reviewer", -300)
+        )
+      )
+
+      write_transcript(ctx, [
+        claim(ctx, -200),
+        board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})
+      ])
+
+      assert android_review(ctx) == nil
+    end
+
+    test "counts a subagent's rounds after the session's latest claim (W2839)", ctx do
+      ctx
+      |> subagent_transcript("runner")
+      |> File.write!(
+        encode(
+          returned_dispatch(ctx, "stride-android-reviewer", -60) ++
+            returned_dispatch(ctx, "stride-android-reviewer", -30)
+        )
+      )
+
+      write_transcript(ctx, [
+        claim(ctx, -200),
+        board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})
+      ])
+
+      assert denied!(android_review(ctx)) =~
+               "2 rounds have returned since the claim and the cap is 2"
+    end
+
     test "refuses until the table has a row per class the imported board uses and Android restyles (W2839)",
          ctx do
       write_transcript(ctx, [claim(ctx, -200) | design_reads(ctx)])
@@ -2046,9 +2097,9 @@ EOF],
     do: tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"})
 
   # An agent dispatch and its result: a run that has returned.
-  defp returned_dispatch(ctx, type, at) do
+  defp returned_dispatch(ctx, type, at, prompt \\ "review W1") do
     id = "toolu_#{System.unique_integer([:positive])}"
-    call = tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"}, id)
+    call = tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => prompt}, id)
     item = %{"type" => "tool_result", "tool_use_id" => id, "content" => "findings: none"}
     [call, tool_result(ctx, at, item, %{})]
   end
