@@ -156,7 +156,9 @@ defmodule Kanban.Programs.AppPrograms do
   end
 
   defp on_unlocked_boards(rows) do
-    unlocked = rows |> Enum.map(&elem(&1, 2)) |> Enum.uniq() |> Plans.unlocked_board_ids(:mobile_app)
+    unlocked =
+      rows |> Enum.map(&elem(&1, 2)) |> Enum.uniq() |> Plans.unlocked_board_ids(:mobile_app)
+
     Enum.filter(rows, fn {_program_id, _target_id, board_id} -> board_id in unlocked end)
   end
 

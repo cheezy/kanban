@@ -21,6 +21,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Run
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Organizations
   alias Kanban.Plans
@@ -44,6 +45,20 @@ defmodule Kanban.Imports do
           | :workspace_unreachable
           | :connection_not_found
           | {:source, term()}
+
+  @typedoc """
+  Why a run action did not happen: a refusal (`authorize/4` and `reload/2`),
+  an archived destination workspace, a move not in
+  `Kanban.Imports.Run.transitions/0`, or a run that another caller has
+  already moved (`:stale`).
+  """
+  @type run_error ::
+          Policy.refusal()
+          | :user_unavailable
+          | :workspace_unreachable
+          | :workspace_archived
+          | :invalid_transition
+          | :stale
 
   @doc """
   Whether the `:jira_import` flag is on for the scope (`Kanban.FeatureFlags`).
@@ -227,13 +242,78 @@ defmodule Kanban.Imports do
           :ok | {:error, connection_error()}
   def delete_connection(scope, connection_id, opts \\ []) when is_integer(connection_id) do
     with_connection_rights(scope, opts, fn actor, workspace ->
-      # No import run refers to a connection yet. When runs arrive, a
-      # connection a run still uses keeps its row and loses only the token.
+      # Deleting the row nilifies connection_id on the runs that used it.
+      # Keeping the row of a connection a run still uses and deleting only
+      # its token (design section 5.3) is left to the credential-deletion work.
       with {:ok, :deleted} <-
              in_transaction(fn -> delete_and_audit(actor, workspace, connection_id) end) do
         :ok
       end
     end)
+  end
+
+  @doc """
+  Starts a `draft` run in the scope's destination workspace, reading from
+  the connection `attrs` names (`connection_id`) with the run's `scope` and
+  `options` maps.
+
+  The caller's org-admin role is read again first (`reload/2`, then
+  `authorize/4` with `:start_run`). The run records the caller as its
+  creator, which grants nothing. Returns `{:ok, run}`, `{:error, changeset}`
+  (a connection that is not the workspace's, or invalid attrs),
+  `{:error, :workspace_archived}`, or a refusal (`t:run_error/0`). Options:
+  `:surface` for the plan gate's telemetry (default `:context`).
+  """
+  @spec create_run(Scope.t() | nil, map(), keyword()) ::
+          {:ok, Run.t()} | {:error, Changeset.t() | run_error()}
+  def create_run(scope, attrs, opts \\ []) when is_map(attrs) do
+    with_rights(reload_destination(scope), :start_run, opts, fn actor, workspace ->
+      Queries.insert_run(workspace, actor, attrs)
+    end)
+  end
+
+  @doc """
+  The run `run_id` of the scope's destination workspace. `{:error,
+  :not_found}` when there is no such run, or for anyone who cannot import
+  into the workspace (`can_import?/2`), so a refused caller cannot tell
+  whether a run exists. Writes nothing.
+  """
+  @spec get_run(Scope.t() | nil, integer()) :: {:ok, Run.t()} | {:error, :not_found}
+  def get_run(scope, run_id) when is_integer(run_id) do
+    with %Workspace{} = workspace <- destination_workspace(scope),
+         true <- can_import?(scope, workspace),
+         %Run{} = run <- Queries.get_run(workspace, run_id) do
+      {:ok, run}
+    else
+      _none -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Moves `run` from the status it holds to `to`, with a compare-and-set update
+  (`Kanban.Imports.Queries.transition_run/2`): of two callers holding the
+  same run, exactly one wins and the other gets `{:error, :stale}`.
+
+  A move not in `Kanban.Imports.Run.transitions/0` is refused with
+  `{:error, :invalid_transition}` before anything is read. Otherwise the
+  caller's role is read again for the run's workspace and checked as the
+  move's action (`Kanban.Imports.Run.edge/2`), with the run's id on any
+  refusal's audit row. A move that advances a run in an archived workspace
+  is refused with `{:error, :workspace_archived}`; failing or cancelling it
+  is not. Options: `:surface` (default `:context`).
+  """
+  @spec transition_run(Scope.t() | nil, Run.t(), Run.status(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error()}
+  def transition_run(scope, %Run{} = run, to, opts \\ []) do
+    case Run.edge(run.status, to) do
+      {:ok, action} ->
+        with_rights(reload(scope, run.workspace_id), action, [run_id: run.id] ++ opts, fn _, _ ->
+          Queries.transition_run(run, to)
+        end)
+
+      :error ->
+        {:error, :invalid_transition}
+    end
   end
 
   defp delete_and_audit(actor, workspace, connection_id) do
@@ -256,9 +336,19 @@ defmodule Kanban.Imports do
   # for :manage_connection, before running `fun` with the fresh actor and
   # workspace. The workspace id comes from the caller's scope; the reloaded
   # scope carries none.
-  defp with_connection_rights(scope, opts, fun) do
-    with {:ok, fresh_scope, workspace} <- reload_destination(scope),
-         :ok <- authorize(fresh_scope, workspace, :manage_connection, surface: surface(opts)) do
+  defp with_connection_rights(scope, opts, fun),
+    do: with_rights(reload_destination(scope), :manage_connection, opts, fun)
+
+  # Checks the role for `action` on the freshly reloaded actor and workspace,
+  # then runs `fun` with them. `:run_id` in `opts` goes on a refusal's audit
+  # row.
+  defp with_rights(reloaded, action, opts, fun) do
+    with {:ok, fresh_scope, workspace} <- reloaded,
+         :ok <-
+           authorize(fresh_scope, workspace, action,
+             surface: surface(opts),
+             run_id: Keyword.get(opts, :run_id)
+           ) do
       fun.(fresh_scope.user, workspace)
     end
   end

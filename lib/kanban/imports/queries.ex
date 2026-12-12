@@ -1,7 +1,10 @@
 defmodule Kanban.Imports.Queries do
   @moduledoc """
-  The import's connection queries and writes
-  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 5.3 and 16.1).
+  The import's connection and run queries and writes
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 4, 5.3, 16.1 and 16.3).
+
+  A run's status changes only through `transition_run/2`, a compare-and-set
+  update on the status the caller expects, never a read followed by a write.
 
   This is the only module that loads a connection's `api_token`.
   `list_connections/2` selects named columns, so the token never leaves the
@@ -19,6 +22,7 @@ defmodule Kanban.Imports.Queries do
 
   alias Kanban.Accounts.User
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Run
   alias Kanban.Repo
   alias Kanban.Workspaces.Workspace
 
@@ -114,6 +118,114 @@ defmodule Kanban.Imports.Queries do
       |> Repo.delete_all()
 
     count
+  end
+
+  @doc """
+  Inserts a `draft` run into the workspace from `attrs` (the chosen
+  connection, scope and options), recording `creator` as its creator.
+
+  In one transaction it first takes a share lock on the workspace row,
+  provided it is not archived, so an archive that is committing in parallel
+  either finishes first (and the run is refused) or waits for the insert.
+  The connection must belong to the workspace.
+
+  Returns `{:ok, run}`, `{:error, changeset}`, or
+  `{:error, :workspace_archived}`.
+  """
+  @spec insert_run(Workspace.t(), User.t() | nil, map()) ::
+          {:ok, Run.t()} | {:error, Ecto.Changeset.t() | :workspace_archived}
+  def insert_run(%Workspace{id: workspace_id}, creator, attrs) when is_map(attrs) do
+    Repo.transact(fn ->
+      with :ok <- lock_live_workspace(workspace_id) do
+        %Run{workspace_id: workspace_id, created_by_id: creator_id(creator)}
+        |> Run.create_changeset(attrs)
+        |> validate_workspace_connection(workspace_id)
+        |> Repo.insert()
+      end
+    end)
+  end
+
+  @doc "The workspace's run `run_id`, or nil."
+  @spec get_run(Workspace.t(), integer()) :: Run.t() | nil
+  def get_run(%Workspace{id: workspace_id}, run_id) when is_integer(run_id) do
+    Run
+    |> where([r], r.workspace_id == ^workspace_id and r.id == ^run_id)
+    |> Repo.one()
+  end
+
+  @doc """
+  Moves `run` to `to` with one compare-and-set update: the row changes only
+  if it is still in `run.status` and still in the workspace `run` names, so
+  of two callers holding the same run, exactly one wins.
+
+  A move that advances a run first takes a share lock on the workspace row,
+  provided it is not archived, in the same transaction. A move that settles a
+  run (`Kanban.Imports.Run.settling?/1`) skips that check, so a run in an
+  archived workspace can still fail or be cancelled. Entering `fetching`
+  stamps `last_fetched_at`.
+
+  Returns `{:ok, run}`, `{:error, :invalid_transition}` for a move not in
+  `Kanban.Imports.Run.transitions/0`, `{:error, :workspace_archived}`, or
+  `{:error, :stale}` when the run has already moved (or is gone).
+  """
+  @spec transition_run(Run.t(), Run.status()) ::
+          {:ok, Run.t()} | {:error, :invalid_transition | :workspace_archived | :stale}
+  def transition_run(%Run{status: from} = run, to) do
+    if Run.allowed?(from, to),
+      do: Repo.transact(fn -> compare_and_set(run, to) end),
+      else: {:error, :invalid_transition}
+  end
+
+  defp compare_and_set(%Run{id: id, workspace_id: workspace_id, status: from}, to) do
+    with :ok <- check_workspace_for(workspace_id, to) do
+      now = DateTime.utc_now(:second)
+
+      from(r in Run,
+        where: r.id == ^id and r.workspace_id == ^workspace_id and r.status == ^from,
+        select: r
+      )
+      |> Repo.update_all(set: [status: to, updated_at: now] ++ stamp(to, now))
+      |> case do
+        {1, [moved]} -> {:ok, moved}
+        {0, _rows} -> {:error, :stale}
+      end
+    end
+  end
+
+  defp check_workspace_for(workspace_id, to) do
+    if Run.settling?(to), do: :ok, else: lock_live_workspace(workspace_id)
+  end
+
+  defp stamp(:fetching, now), do: [last_fetched_at: now]
+  defp stamp(_to, _now), do: []
+
+  # FOR SHARE conflicts with the FOR UPDATE that archiving takes on the
+  # workspace row, so the two run one after the other.
+  defp lock_live_workspace(workspace_id) do
+    from(w in Workspace,
+      where: w.id == ^workspace_id and is_nil(w.archived_at),
+      lock: "FOR SHARE",
+      select: w.id
+    )
+    |> Repo.one()
+    |> case do
+      nil -> {:error, :workspace_archived}
+      _id -> :ok
+    end
+  end
+
+  defp validate_workspace_connection(changeset, workspace_id) do
+    Ecto.Changeset.validate_change(changeset, :connection_id, fn :connection_id, id ->
+      if workspace_connection?(workspace_id, id),
+        do: [],
+        else: [connection_id: {"does not exist", [validation: :foreign]}]
+    end)
+  end
+
+  defp workspace_connection?(workspace_id, connection_id) do
+    Connection
+    |> where([c], c.workspace_id == ^workspace_id and c.id == ^connection_id)
+    |> Repo.exists?()
   end
 
   defp creator_id(%User{id: id}), do: id

@@ -1,11 +1,13 @@
 defmodule Kanban.ImportsFixtures do
   @moduledoc """
   Test helpers for `Kanban.Imports`: Jira connections inserted straight
-  through `Repo` with `Kanban.Imports.Connection.changeset/2`, so they write
-  no audit row and make no request to Jira.
+  through `Repo` with `Kanban.Imports.Connection.changeset/2`, and runs
+  inserted in any status, so they write no audit row and make no request to
+  Jira.
   """
 
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Run
   alias Kanban.Repo
 
   @doc """
@@ -30,6 +32,18 @@ defmodule Kanban.ImportsFixtures do
   def connection_fixture(workspace, creator \\ nil, overrides \\ %{}) do
     %Connection{workspace_id: workspace.id, created_by_id: creator && creator.id}
     |> Connection.changeset(connection_attrs(overrides))
+    |> Repo.insert!()
+  end
+
+  @doc """
+  Inserts a run for `workspace` straight through `Repo`, in any `status`
+  (default `:draft`), so a test can start a run anywhere in its state
+  machine. Writes no audit row. `overrides` may set `status`,
+  `connection_id`, `created_by_id`, `scope` and `options`.
+  """
+  def run_fixture(workspace, overrides \\ %{}) do
+    %Run{workspace_id: workspace.id}
+    |> struct!(Map.new(overrides))
     |> Repo.insert!()
   end
 
