@@ -123,16 +123,17 @@ defmodule KanbanWeb.UserLive.Confirmation do
           </div>
 
           <div style="margin-top: 24px; width: 100%;">
-            <.primary_full_button>
-              <%!-- Match the button's label token (var(--surface)) so the link stays
-                    legible on the inverted ink button in both light and dark. --%>
-              <.link
-                navigate={~p"/users/log-in"}
-                style="color: var(--surface); text-decoration: none;"
-              >
-                {gettext("Sign in")} <span aria-hidden="true">→</span>
-              </.link>
-            </.primary_full_button>
+            <%!-- One link drawn as the ink primary button, so the whole button
+                  is the target: a link inside a <button> only answered taps on
+                  its words. The label token (var(--surface)) keeps it legible
+                  on the inverted ink background in both light and dark. --%>
+            <.link
+              id="confirmation-sign-in"
+              navigate={~p"/users/log-in"}
+              style="height: 40px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 13.5px; font-weight: 500; letter-spacing: -0.005em; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 1px 3px rgba(0, 0, 0, 0.2); width: 100%; text-decoration: none;"
+            >
+              {gettext("Sign in")} <span aria-hidden="true">→</span>
+            </.link>
           </div>
         <% else %>
           <h1 style="margin: 22px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance;">

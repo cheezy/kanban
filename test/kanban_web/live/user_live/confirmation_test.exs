@@ -31,6 +31,11 @@ defmodule KanbanWeb.UserLive.ConfirmationTest do
       assert html =~ "Generate an API token"
       assert html =~ "Add your team"
       refute html =~ "Account confirmed"
+
+      # The whole button is the link: a link inside a <button> only answered
+      # taps on its words.
+      assert has_element?(lv, ~s|a#confirmation-sign-in[href="/users/log-in"]|, "Sign in")
+      refute has_element?(lv, ~s|button a[href="/users/log-in"]|)
     end
 
     test "presents a copyable agent onboarding prompt as the first step", %{
