@@ -71,15 +71,22 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
   """
   @spec get(Connection.t(), String.t(), keyword()) :: {:ok, map() | list()} | {:error, error()}
   def get(%Connection{} = conn, path, opts \\ []) when is_binary(path) do
-    check_path!(path)
+    request(conn, path, method: :get, params: Keyword.get(opts, :params, []))
+  end
 
-    with {:ok, site} <- site(conn),
-         {:ok, auth} <- basic_auth(conn) do
-      site
-      |> Kernel.<>(path)
-      |> PinnedHttp.request(request_options(auth, opts), resolver: resolver())
-      |> handle()
-    end
+  @doc """
+  Sends `POST path` with `body` encoded as JSON, and decodes the JSON answer.
+
+  For the Jira calls that only accept a body, `/rest/api/3/search/jql` and
+  `/rest/api/3/search/approximate-count` (whose `GET` is `405`). `path` is
+  checked as in `get/3`, the same guards apply before anything is sent, and
+  the result and errors are those of `get/3`. A `400`, such as Jira refusing
+  a JQL query, is `{:http_status, 400}`: Jira's message is in the body,
+  which never comes back.
+  """
+  @spec post(Connection.t(), String.t(), map()) :: {:ok, map() | list()} | {:error, error()}
+  def post(%Connection{} = conn, path, body) when is_binary(path) and is_map(body) do
+    request(conn, path, method: :post, json: body)
   end
 
   @doc """
@@ -122,16 +129,29 @@ defmodule Kanban.Imports.Sources.JiraCloud.Client do
 
   defp basic_auth(%Connection{}), do: {:error, :token_missing}
 
+  defp request(conn, path, forced) do
+    check_path!(path)
+
+    with {:ok, site} <- site(conn),
+         {:ok, auth} <- basic_auth(conn) do
+      site
+      |> Kernel.<>(path)
+      |> PinnedHttp.request(request_options(auth, forced), resolver: resolver())
+      |> handle()
+    end
+  end
+
   # The configured options (a Req.Test plug in tests) cannot turn retries or
-  # body decoding back on, or replace the auth: those are put last.
-  defp request_options(auth, opts) do
+  # body decoding back on, or replace the method, body or auth: those are put
+  # last.
+  defp request_options(auth, forced) do
     [
       headers: [{"accept", "application/json"}],
-      params: Keyword.get(opts, :params, []),
       receive_timeout: @receive_timeout
     ]
     |> Keyword.merge(configured(:req_options, []))
-    |> Keyword.merge(method: :get, auth: auth, retry: false, decode_body: false)
+    |> Keyword.merge(forced)
+    |> Keyword.merge(auth: auth, retry: false, decode_body: false)
   end
 
   defp resolver do
