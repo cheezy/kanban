@@ -1326,8 +1326,49 @@ BREAK_IT_SHAPE = (
 BREAK_IT_LIST_LIMIT = 40
 
 
+# A small fix changes only what Robolectric's screenshot and Compose tests and the
+# reviewer already check: screens and components, the mobile strings and their
+# generated copies, the design roles, their tests, docs and skills. It adds no
+# src/main Kotlin file, the start of a new screen or component. It needs no
+# break-its: W2838's board fix spent about 40 of its 185 minutes on them, and
+# they found nothing the screenshots had not (the user, 2026-12-11).
+SMALL_FIX = re.compile(
+    r"\A(?:mobile/android/core/designsystem/src/.+"
+    r"|mobile/android/feature/[^/]+/src/.+"
+    r"|lib/kanban/mobile/strings/[^/]+\.ex"
+    r"|lib/kanban/mobile/android_roles\.ex"
+    r"|priv/gettext/(?:[^/]+/LC_MESSAGES/)?mobile\.pot?"
+    r"|mobile/shared/strings/[^/]+\.json"
+    r"|mobile/ios/Stride/DesignSystem/L10n\.swift"
+    r"|mobile/ios/Stride/Resources/Localizable\.xcstrings"
+    r"|test/kanban/mobile/.+\.exs"
+    r"|docs/.+\.md"
+    r"|\.claude/skills/.+"
+    r"|\.stride/.+)\Z"
+)
+MAIN_KOTLIN = re.compile(r"\Amobile/android/.+/src/main/.+\.kt\Z")
+
+
+def added_files(root):
+    """The files the branch adds: committed since main, staged as new or untracked."""
+    added = (git(root, "diff", "--name-only", "--diff-filter=A", "main...HEAD") or "").split()
+    for line in (git(root, "status", "--porcelain", "--untracked-files=all") or "").splitlines():
+        if line.startswith("??") or line.startswith("A"):
+            added.append(line[3:].strip().strip('"'))
+    return added
+
+
+def small_fix(root, files):
+    """Whether the branch is a small fix, which needs no break-it record."""
+    if not files or not all(SMALL_FIX.match(f) and not f.endswith("AndroidManifest.xml") for f in files):
+        return False
+    return not any(MAIN_KOTLIN.match(f) for f in added_files(root))
+
+
 def break_its_missing(root, files, tool_input):
     """Why the review must wait for the break-it record, or None."""
+    if small_fix(root, files):
+        return None
     android = any(f.startswith("mobile/android/") and f.endswith((".kt", ".kts")) for f in files)
     if not android and not (any(MOBILE_EXUNIT.match(f) for f in files) and android_hook_set(root)):
         return None

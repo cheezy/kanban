@@ -1356,6 +1356,8 @@ EOF],
          ctx do
       File.rm!(ctx.kotlin)
       add_test_file(ctx, @strings_test, @exunit_test)
+      # A generator change keeps the branch from being a small fix, which needs no break-its.
+      add_test_file(ctx, "lib/kanban/mobile/android_strings.ex", "defmodule Gen do\nend\n")
       assert review(ctx) == nil
 
       ctx.root
@@ -1455,6 +1457,36 @@ EOF],
 
       break_it_record(ctx, "W1", [proven("#{@review_test}:4"), proven("#{@review_test}:9")])
       assert android_review(ctx) == nil
+    end
+
+    test "asks no break-its of a small fix that changes a screen and its tests (the user, 2026-12-11)",
+         ctx do
+      small_fix_branch(ctx)
+      assert android_review(ctx) == nil
+    end
+
+    test "asks break-its once a small fix also changes core:auth's code", ctx do
+      small_fix_branch(ctx)
+      add_test_file(ctx, "mobile/android/core/auth/src/main/kotlin/Tokens.kt", "class Tokens\n")
+      assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
+    end
+
+    test "asks break-its once a small fix adds a src/main Kotlin file", ctx do
+      small_fix_branch(ctx)
+      add_test_file(ctx, "mobile/android/feature/review/src/main/kotlin/New.kt", "class New\n")
+      assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
+    end
+
+    test "asks break-its once a small fix changes a manifest", ctx do
+      small_fix_branch(ctx)
+
+      add_test_file(
+        ctx,
+        "mobile/android/feature/review/src/test/AndroidManifest.xml",
+        "<manifest/>\n"
+      )
+
+      assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
     end
 
     test "refuses the stride-android-reviewer dispatch when an edit above a test moved its line",
@@ -2124,6 +2156,15 @@ EOF],
   # ------------------------------------------------------------ files
 
   # Writes a test file dated before the reviewer's run, so only the break-its are missing.
+  # The screen exists on main and the branch changes it and adds its test: a small fix.
+  defp small_fix_branch(ctx) do
+    git!(ctx.root, ["checkout", "--quiet", "main"])
+    commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "screen")
+    git!(ctx.root, ["checkout", "--quiet", "-B", "W1"])
+    add_test_file(ctx, @review_screen, "class ReviewScreen {\n    val tone = 1\n}\n")
+    add_test_file(ctx, @review_test, @kotlin_test)
+  end
+
   defp add_test_file(ctx, path, content) do
     full = Path.join(ctx.root, path)
     full |> Path.dirname() |> File.mkdir_p!()
