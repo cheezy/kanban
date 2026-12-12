@@ -147,6 +147,8 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "An org-admin started an export of a legal hold's data: one workspace export for each workspace the hold covers, limited to its boards, recorded once per request. user_id is the org-admin; workspace_ids are those workspaces and board_ids the boards the hold covered when it was requested. The matter name and reason are never recorded."},
     {:legal_hold_custodian_removed, [:organization_id, :removed_user_id],
      "An account was deleted while an Organization it belonged to, by membership or as its managing Organization, had an active legal hold; one event per such Organization, written inside the deleting transaction before the user row went. removed_user_id is the deleted account; there is no actor. Its name and email are in the audit row only, never in telemetry or the log line."},
+    {:import_action_refused, [:user_id, :organization_id, :workspace_id, :run_id, :action],
+     "A Jira import action was refused because the person is not, or is no longer, an enabled org-admin of the destination workspace's Organization. user_id is who tried; action is the fixed name of the action from Kanban.Imports.Policy.actions/0; run_id is set when the action was on a run. No free text is recorded."},
     {:retention_purge,
      [
        :organization_counts,

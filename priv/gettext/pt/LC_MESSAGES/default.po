@@ -18900,3 +18900,9 @@ msgstr "Mostra a importação do Jira aos administradores da Organização: a p�
 #, elixir-autogen, elixir-format
 msgid "Imports"
 msgstr "Importações"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Import action refused"
+msgstr "Ação de importação recusada"

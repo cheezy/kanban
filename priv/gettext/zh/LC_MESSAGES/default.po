@@ -18813,3 +18813,9 @@ msgstr "向组织管理员显示 Jira 导入：导入页面、侧边栏入口、
 #, elixir-autogen, elixir-format
 msgid "Imports"
 msgstr "导入"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Import action refused"
+msgstr "导入操作被拒绝"

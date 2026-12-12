@@ -147,7 +147,7 @@ nothing else.
 | **Coverage map** | For each task in a draft, the Jira keys, the source ids and the source files it covers |
 | **Source id** | The id the bundle gives each acceptance-criteria line, checklist item, description paragraph and comment paragraph of an issue. It is derived from the content (a hash of the normalised text), so it does not move when other lines are added or removed ([§6A.5](#6a5-how-a-rewrite-runs)) |
 | **Org-admin** | An enabled org-admin of the Organization that owns the destination workspace. Only org-admins run imports in an Organization workspace ([§19](#19-permissions-and-plans)) |
-| **Importer** | The person running an import. In an Organization workspace this is always an org-admin; in a personal workspace (only while plans are not enforced), its owner |
+| **Importer** | The person running an import. In an Organization workspace this is always an org-admin; in a personal workspace (only while plans are not enforced), its owner, except in the MVP, which imports into Organization workspaces only ([§19](#19-permissions-and-plans)) |
 | **Source link** | The permanent record joining a rewritten task to the Jira issues it was written from |
 | **Import plugin** | `stride-import` and its runtime variants: the agent-side plugin that fetches a bundle, drafts the tasks, reviews them and submits the draft ([§16A](#16a-the-agent-side-plugin-stride-import)) |
 | **Variant** | One build of the import plugin for one agent runtime, such as `stride-copilot-import` for GitHub Copilot CLI |
@@ -2750,7 +2750,7 @@ cannot tell an org-admin from a member.
 | Action | Who |
 |---|---|
 | Create or delete a connection, start an import, leave epics in Jira, re-sync, retry a board, undo or finish, in an Organization workspace | The Organization's **enabled org-admins** (`Kanban.Workspaces.Policy.can_manage_workspace?/2`). Members ask an org-admin |
-| The same, in a personal workspace | Nobody when plans are enforced. While they are not, the workspace's owner, as for every paid feature |
+| The same, in a personal workspace | Nobody when plans are enforced. While they are not, the workspace's owner, as for every paid feature. **Not in the MVP:** the MVP imports into Organization workspaces only, so `Kanban.Imports.Policy` (W3055) refuses every personal workspace; this row applies once a later phase opens personal workspaces |
 | See a run, its report, its staged data and **Download all Jira data** | The Organization's enabled org-admins (in a personal workspace, its owner) |
 | Use a stored connection | The Organization's enabled org-admins. Creating it gives no right of its own |
 | Leave an epic in Jira, send back, sign off a rewrite | The Organization's enabled org-admins |
@@ -2916,7 +2916,7 @@ acted, or no user for the automatic credential expiry.
 | `import_bundle_fetched` | `user_id`, `run_id`, `rewrite_id`, `token_id` | A bundle is served |
 | `import_draft_submitted` | `user_id`, `run_id`, `rewrite_id`, `token_id`, `task_count` | A draft is accepted |
 | `import_rewrite_signed_off`, `import_rewrite_sent_back`, `import_rewrite_left_in_jira` | `user_id`, `run_id`, `rewrite_id`, `dropped_count`, `dropped_issues` (and `left_in_jira_reason` for `import_rewrite_left_in_jira`) | The person's decision on a rewrite. An epic left in Jira on the **Rewrite or import** page writes its `import_rewrite_left_in_jira` row when **Import** creates the rewrite, with the user who chose it |
-| `import_action_refused` | `user_id`, `run_id`, `reason` | An import action refused because the person is not, or is no longer, an org-admin |
+| `import_action_refused` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `action` | An import action refused because the person is not, or is no longer, an org-admin; `action` is the fixed name from `Kanban.Imports.Policy.actions/0` |
 
 **Jira keys never reach telemetry.** `AuditLog.event/2` also emits every event
 as `[:kanban, :audit, action]` with its declared keys. So the Jira keys of the

@@ -18810,3 +18810,9 @@ msgstr "組織の管理者に Jira インポートを表示します。対象は
 #, elixir-autogen, elixir-format
 msgid "Imports"
 msgstr "インポート"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Import action refused"
+msgstr "インポート操作の拒否"
