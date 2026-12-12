@@ -26,7 +26,7 @@ defmodule KanbanWeb.API.Me.MeController do
       user: scope.user,
       membership: membership,
       workspaces: workspaces,
-      app_unlocked: Plans.membership_unlocked?(membership),
+      app_unlocked: Plans.membership_unlocked?(membership, :mobile_app),
       min_versions: AppPolicy.min_versions(),
       limits: AppPolicy.phone_limits(),
       device: device

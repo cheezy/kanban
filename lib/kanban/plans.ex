@@ -239,6 +239,15 @@ defmodule Kanban.Plans do
     do: not enforced?() or match?(%OrganizationMember{}, membership)
 
   @doc """
+  Returns true when `feature` is open to every plan, otherwise as
+  `membership_unlocked?/1`. `GET /api/me` answers the app's `app_unlocked`
+  with it, so the app is not shown its locked screen once `:mobile_app` is open.
+  """
+  @spec membership_unlocked?(OrganizationMember.t() | nil, atom()) :: boolean()
+  def membership_unlocked?(_membership, feature) when feature in @open_features, do: true
+  def membership_unlocked?(membership, _feature), do: membership_unlocked?(membership)
+
+  @doc """
   Returns the most human members a free board holds while plans are enforced.
   """
   @spec free_board_member_cap() :: pos_integer()

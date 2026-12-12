@@ -315,6 +315,22 @@ defmodule Kanban.PlansTest do
     end
   end
 
+  describe "membership_unlocked?/2" do
+    test "the open :mobile_app feature is unlocked with no membership under enforcement" do
+      enforce_plans()
+
+      assert {true, 0} = count_queries(fn -> Plans.membership_unlocked?(nil, :mobile_app) end)
+    end
+
+    test "a gated feature still needs a membership under enforcement" do
+      enforce_plans()
+      membership = organization_member_fixture(organization_fixture(), user_fixture())
+
+      refute Plans.membership_unlocked?(nil, :audit)
+      assert Plans.membership_unlocked?(membership, :audit)
+    end
+  end
+
   describe "paid status follows the board, not the user" do
     test "an Organization member's personal board stays free while their org board is paid" do
       organization = organization_fixture()

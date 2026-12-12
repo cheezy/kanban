@@ -104,12 +104,13 @@ defmodule KanbanWeb.API.Me.MeControllerTest do
       assert ctx.user.id != user.id
     end
 
-    test "app_unlocked is false for a free user when plans are enforced", ctx do
+    test "app_unlocked is true for a free user when plans are enforced, since the app is open to every plan",
+         ctx do
       enforce_plans()
 
       data = ctx.access_token |> get_me() |> json_response(200) |> Map.fetch!("data")
 
-      assert data["app_unlocked"] == false
+      assert data["app_unlocked"] == true
       assert data["organization"] == nil
       assert data["workspaces"] == []
     end
@@ -140,7 +141,7 @@ defmodule KanbanWeb.API.Me.MeControllerTest do
 
       assert data["organization"] == nil
       assert data["workspaces"] == []
-      assert data["app_unlocked"] == false
+      assert data["app_unlocked"] == true
     end
 
     test "two parallel requests both update last_seen_at without error", ctx do
