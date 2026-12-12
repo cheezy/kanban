@@ -150,6 +150,9 @@ defmodule Kanban.Mobile.AndroidRoles do
   # 11 px `.flagchip` at 600 and the header's `.pill` at 600, which the
   # shared TonePill now draws for a feature too.
   # A `.verdict` pill's 10.5 px mono capitals at 600 (W2838).
+  # The diff screen's (W2840): its top bar's 18 px mono `.ttl` at 500, which
+  # inherits `.app`'s 1.45 line height, and a `.ln.note`'s 13 px sans at line
+  # height 1.4, as its notes, empty text and capped notice draw it.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -171,7 +174,9 @@ defmodule Kanban.Mobile.AndroidRoles do
     {"noticeTitle", "subheadline", %{"weight" => 600}},
     {"flagChip", "footnote", %{"size" => 11, "weight" => 600}},
     {"pill", "footnote", %{"size" => 11.5, "weight" => 600}},
-    {"verdict", "label", %{"size" => 10.5, "weight" => 600}}
+    {"verdict", "label", %{"size" => 10.5, "weight" => 600}},
+    {"fileTitle", "code", %{"size" => 18, "weight" => 500, "line_height" => 1.45}},
+    {"diffNote", "footnote", %{"line_height" => 1.4}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

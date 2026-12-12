@@ -1,5 +1,7 @@
 package com.stridelikeaboss.app
 
+import com.stridelikeaboss.core.designsystem.R as DesignR
+
 /**
  * What the shell shows: the selected destination, every destination's back
  * stack (each starts at its [ShellRoute.Home]), whether Settings is pushed
@@ -11,7 +13,8 @@ internal data class ShellState(
     val settingsOpen: Boolean = false,
     val sheet: ShellSheet? = null,
     val waiting: Int = 0,
-    val person: String? = null
+    val person: String? = null,
+    val fileName: String? = null
 ) {
     /** The selected destination's back stack. */
     val stack: List<ShellRoute> get() = stacks.getValue(selected)
@@ -24,6 +27,17 @@ internal data class ShellState(
 
     /** The top bar's title: Review over a pushed review or file, else the destination's. */
     val title: Int get() = if (onReview) Destination.REVIEW.label else selected.label
+
+    /** The file's name, which titles the top bar in place of [title] while a review's file is on top and has one. */
+    val fileTitle: String? get() = fileName?.takeIf { stack.last() is ShellRoute.ReviewFile }
+
+    /** The top bar's back arrow's name: back to the review over one of its files, else plain Back. */
+    val backLabel: Int
+        get() = if (stack.last() is ShellRoute.ReviewFile) {
+            DesignR.string.shell_back_to_review
+        } else {
+            DesignR.string.shell_back
+        }
 
     /** Whether the navigation bar shows: not under a review, whose decision bar takes the bottom edge. */
     val showsNavigationBar: Boolean get() = !onReview

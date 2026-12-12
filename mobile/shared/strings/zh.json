@@ -426,6 +426,7 @@
     "settings_zone_unknown": "Stride 无法识别该时区，因此未保存。",
     "shell_back": "返回",
     "shell_back_to_now": "返回现在",
+    "shell_back_to_review": "返回审查",
     "shell_close": "关闭",
     "shell_new_task": "新任务",
     "shell_settings": "设置",

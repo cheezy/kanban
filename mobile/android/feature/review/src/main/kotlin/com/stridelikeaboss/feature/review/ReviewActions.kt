@@ -140,7 +140,7 @@ private fun RequestChangesButton(
             colors = outlinedColors(),
             border = if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
             contentPadding = size.padding,
-            modifier = modifier.pill(enabled, size).testTag(ReviewTags.REQUEST_CHANGES)
+            modifier = modifier.pill(enabled, size.minHeight).testTag(ReviewTags.REQUEST_CHANGES)
         ) {
             ButtonLabel(size.returnIcon, stringResource(DesignR.string.review_request_changes))
         }
@@ -162,7 +162,7 @@ private fun ApproveButton(
             shape = CircleShape,
             colors = StrideButtonDefaults.mainColors(),
             contentPadding = size.padding,
-            modifier = modifier.pill(enabled, size).testTag(ReviewTags.APPROVE)
+            modifier = modifier.pill(enabled, size.minHeight).testTag(ReviewTags.APPROVE)
         ) {
             ButtonLabel(R.drawable.ic_review_fingerprint, stringResource(DesignR.string.review_approve))
         }
@@ -171,17 +171,17 @@ private fun ApproveButton(
 
 /** A disabled button takes no touch, so it keeps no touch area wider than its pill and its dashed edge. */
 @Composable
-private fun DisabledLook(enabled: Boolean, content: @Composable () -> Unit) {
+internal fun DisabledLook(enabled: Boolean, content: @Composable () -> Unit) {
     val touchArea = if (enabled) LocalMinimumInteractiveComponentSize.current else Dp.Unspecified
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides touchArea, content = content)
 }
 
 /** The `.btn`'s height, and when disabled its dashed `line-input` edge, rounded as the pill is. */
 @Composable
-private fun Modifier.pill(enabled: Boolean, size: ButtonSize): Modifier {
+internal fun Modifier.pill(enabled: Boolean, minHeight: Dp): Modifier {
     val edge = StrideTheme.colors.lineInput
-    return heightIn(min = size.minHeight)
-        .then(if (enabled) Modifier else Modifier.dashedBorder(edge, size.minHeight / 2))
+    return heightIn(min = minHeight)
+        .then(if (enabled) Modifier else Modifier.dashedBorder(edge, minHeight / 2))
 }
 
 @Composable

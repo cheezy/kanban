@@ -1,6 +1,7 @@
 package com.stridelikeaboss.app
 
 import com.stridelikeaboss.app.signin.SignInPhase
+import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.network.ShellSummary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -284,6 +285,31 @@ class AppRouterTest {
     }
 
     @Test
+    fun `the file's name titles the top bar only while the file is on top`() {
+        router.openReview(TASK_ID)
+        router.showFileName(FILE_NAME)
+        assertNull(router.uiState.value.fileTitle)
+
+        router.openReviewFile(TASK_ID, FILE_INDEX)
+        assertEquals(FILE_NAME, router.uiState.value.fileTitle)
+
+        router.back()
+        assertNull(router.uiState.value.fileTitle)
+    }
+
+    @Test
+    fun `the back arrow names the review only while one of its files is on top`() {
+        router.openReview(TASK_ID)
+        assertEquals(DesignR.string.shell_back, router.uiState.value.backLabel)
+
+        router.openReviewFile(TASK_ID, FILE_INDEX)
+        assertEquals(DesignR.string.shell_back_to_review, router.uiState.value.backLabel)
+
+        router.back()
+        assertEquals(DesignR.string.shell_back, router.uiState.value.backLabel)
+    }
+
+    @Test
     fun `the navigation bar hides under a review and its file and shows again on the way back`() {
         assertTrue(router.uiState.value.showsNavigationBar)
 
@@ -324,6 +350,7 @@ class AppRouterTest {
         const val OTHER_BOARD_ID = 9L
         const val TASK_ID = 2701
         const val FILE_INDEX = 2
+        const val FILE_NAME = "admin.html.heex"
         val BOARD = ShellRoute.Board(BOARD_ID, BoardColumn.READY)
     }
 }

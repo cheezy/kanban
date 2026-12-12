@@ -21,6 +21,8 @@ import com.stridelikeaboss.feature.now.NowDestination
 import com.stridelikeaboss.feature.now.NowNavigator
 import com.stridelikeaboss.feature.now.NowRoute
 import com.stridelikeaboss.feature.now.NowViewModel
+import com.stridelikeaboss.feature.review.DiffRoute
+import com.stridelikeaboss.feature.review.DiffViewModel
 import com.stridelikeaboss.feature.review.ReviewDecisionRequest
 import com.stridelikeaboss.feature.review.ReviewQueueRoute
 import com.stridelikeaboss.feature.review.ReviewQueueViewModel
@@ -45,6 +47,7 @@ internal class MainActivity : ComponentActivity() {
     private val now: NowViewModel by viewModels()
     private val review: ReviewQueueViewModel by viewModels()
     private val reviewDetail: ReviewViewModel by viewModels()
+    private val diff: DiffViewModel by viewModels()
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -73,12 +76,16 @@ internal class MainActivity : ComponentActivity() {
                     review = { wide -> ReviewQueueRoute(review, wide) },
                     reviewDetail = { taskId ->
                         ReviewRoute(reviewDetail, taskId, onOpenFile = shell::openReviewFile, onDecide = ::decide)
-                    }
+                    },
+                    reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) }
                 )
             }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { signIn.effects.collect { effect -> run(effect) } }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { diff.title.collect(shell::showFileName) }
         }
     }
 

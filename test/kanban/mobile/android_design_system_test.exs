@@ -313,6 +313,8 @@ defmodule Kanban.Mobile.AndroidDesignSystemTest do
                  public val flagChip: TextStyle = footnote.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                  public val pill: TextStyle = footnote.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                  public val verdict: TextStyle = label.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                 public val fileTitle: TextStyle = code.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium, lineHeight = 1.45.em)
+                 public val diffNote: TextStyle = footnote.copy(lineHeight = 1.4.em)
 
                  /** The styles shown in capitals: upper-case their text in the reader's locale. */
              """

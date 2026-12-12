@@ -47,7 +47,8 @@ otherwise. A file with no `index` has no stored diff: it shows no counts and
 does not open. A row that opens is a 48 dp touch target and sends
 `ReviewEffect.OpenFile` with the task and the file's index, which the app's
 `ShellViewModel.openReviewFile` pushes as `ShellRoute.ReviewFile`; the bar
-title stays Review over the review and its file.
+title stays Review over the review, and the file screen
+([Android Diff](android-diff.md)) titles it with the file's name.
 
 At 200% font scale the action bar scrolls with the content instead of staying
 pinned, so the list keeps room to read (`LARGEST_SCALE`, 1.5).

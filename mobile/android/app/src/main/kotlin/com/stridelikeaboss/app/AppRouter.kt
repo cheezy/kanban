@@ -106,6 +106,11 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
         }
     }
 
+    /** Keeps the name of the file the file screen shows, for the top bar's title. */
+    fun showFileName(name: String?) {
+        state.update { shell -> shell.copy(fileName = name) }
+    }
+
     /** Opens [boardId] on the Boards destination, on its Backlog column. */
     fun openBacklog(boardId: Long) {
         val board = ShellRoute.Board(boardId, BoardColumn.BACKLOG)

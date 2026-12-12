@@ -2604,3 +2604,9 @@ msgstr "测试"
 msgctxt "verdict_section_pill_testing_strategy"
 msgid "Tests"
 msgstr "测试"
+
+#: lib/kanban/mobile/strings/msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "shell_back_to_review"
+msgid "Back to the review"
+msgstr "返回审查"

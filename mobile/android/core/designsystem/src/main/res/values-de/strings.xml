@@ -444,6 +444,7 @@
     <string name="settings_zone_unknown">Stride kennt diese Zeitzone nicht, daher wurde sie nicht gespeichert.</string>
     <string name="shell_back">Zurück</string>
     <string name="shell_back_to_now">Zurück zu Jetzt</string>
+    <string name="shell_back_to_review">Zurück zur Überprüfung</string>
     <string name="shell_close">Schließen</string>
     <string name="shell_new_task">Neue Aufgabe</string>
     <string name="shell_settings">Einstellungen</string>

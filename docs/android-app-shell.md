@@ -37,7 +37,8 @@ AndroidTabletReview board's 88 dp rail on surface-2, with the New task button, i
 first screen the top bar shows the person's avatar, which opens Settings, and
 on a phone the New task button floats above the bar; another destination, or
 a screen pushed on Now, shows neither, while the rail keeps its New task
-button on every destination. A pushed screen shows a back arrow labelled Back.
+button on every destination. A pushed screen shows a back arrow labelled Back, or Back to the review over
+a review's file.
 
 The New task sheet is the AndroidCapture board's: a 48 dp drag handle whose
 grabber has 18 dp above and below it, and the `--scrim` token behind it in
@@ -46,8 +47,8 @@ inset is the board's 24 dp, as the bar does.
 
 Now's first screen is the Now screen ([Android Now](android-now.md)), which
 `MainActivity` hands the shell as a slot; a Review card opens its review on
-Now's stack ([Android Review](android-review.md)), titled Review, as the file it
-opens is. Review's first screen is the Review
+Now's stack ([Android Review](android-review.md)), titled Review; the file it opens is titled with
+the file's name ([Android Diff](android-diff.md)). Review's first screen is the Review
 queue ([Android Review queue](android-review-queue.md)), which `MainActivity`
 hands the shell as a slot too. Boards and Agents are blank placeholders until
 the tasks that build them replace them.

@@ -83,8 +83,7 @@ import com.stridelikeaboss.core.designsystem.component.CountBadge
  * AndroidTabletReview and AndroidCapture artboards draw it: the top app bar,
  * the selected destination's screen and the navigation bar or rail, with
  * Settings pushed over it and the New task sheet held over every
- * destination. Now's first screen is [now], Review's is [review], told
- * whether the rail shows, and a pushed review is [reviewDetail].
+ * destination. Only Review's queue, [review], is told whether the rail shows.
  */
 @Composable
 internal fun AppShell(
@@ -93,7 +92,8 @@ internal fun AppShell(
     modifier: Modifier = Modifier,
     now: @Composable () -> Unit = {},
     review: @Composable (wide: Boolean) -> Unit = {},
-    reviewDetail: @Composable (taskId: Int) -> Unit = {}
+    reviewDetail: @Composable (taskId: Int) -> Unit = {},
+    reviewFile: @Composable (taskId: Int, index: Int) -> Unit = { _, _ -> }
 ) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
@@ -101,11 +101,12 @@ internal fun AppShell(
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
     val latestDetail by rememberUpdatedState(reviewDetail)
+    val latestFile by rememberUpdatedState(reviewFile)
     val screens = if (state.settingsOpen) listOf(ShellScreen.MAIN, ShellScreen.SETTINGS) else listOf(ShellScreen.MAIN)
     NavDisplay(backStack = screens, modifier = modifier, onBack = { actions.back() }) { screen ->
         NavEntry(screen) {
             when (screen) {
-                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow, latestReview, latestDetail)
+                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow, latestReview, latestDetail, latestFile)
                 ShellScreen.SETTINGS -> SettingsPlaceholder(onBack = { actions.back() })
             }
         }
@@ -132,11 +133,13 @@ private fun ShellMain(
     actions: ShellActions,
     now: @Composable () -> Unit,
     review: @Composable (wide: Boolean) -> Unit,
-    reviewDetail: @Composable (taskId: Int) -> Unit
+    reviewDetail: @Composable (taskId: Int) -> Unit,
+    reviewFile: @Composable (taskId: Int, index: Int) -> Unit
 ) {
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
     val latestDetail by rememberUpdatedState(reviewDetail)
+    val latestFile by rememberUpdatedState(reviewFile)
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
     val suiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val onBar = suiteType == NavigationSuiteType.NavigationBar
@@ -170,6 +173,7 @@ private fun ShellMain(
                                 NOW_HOME -> latestNow()
                                 REVIEW_HOME -> latestReview(!onBar)
                                 is ShellRoute.Review -> latestDetail(route.taskId)
+                                is ShellRoute.ReviewFile -> latestFile(route.taskId, route.index)
                                 else -> Unit
                             }
                         }
@@ -354,9 +358,12 @@ private fun DestinationIcon(destination: Destination, count: Int?) {
 @Composable
 private fun ShellTopBar(state: ShellState, actions: ShellActions) {
     TopAppBar(
-        title = { BarTitle(stringResource(state.title), afterBack = !state.atRoot) },
+        title = {
+            val file = state.fileTitle
+            if (file != null) FileTitle(file) else BarTitle(stringResource(state.title), afterBack = !state.atRoot)
+        },
         navigationIcon = {
-            if (!state.atRoot) BackButton(stringResource(DesignR.string.shell_back), onClick = { actions.back() })
+            if (!state.atRoot) BackButton(stringResource(state.backLabel), onClick = { actions.back() })
         },
         actions = {
             if (state.showsNowActions) {

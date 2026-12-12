@@ -1,0 +1,232 @@
+package com.stridelikeaboss.feature.review
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.stridelikeaboss.core.data.Review
+import com.stridelikeaboss.core.data.ReviewFileLoad
+import com.stridelikeaboss.core.data.ReviewFileMove
+import com.stridelikeaboss.core.data.ReviewFileSource
+import com.stridelikeaboss.core.data.ReviewFileTarget
+import com.stridelikeaboss.core.data.ReviewLoad
+import com.stridelikeaboss.core.data.ReviewSource
+import com.stridelikeaboss.core.data.ReviewedFile
+import com.stridelikeaboss.core.data.ShownReviewFile
+import dagger.Lazy
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Holds the files the file screen pages through: the review's file list from
+ * the cache or the server, and each page's diff from the server, else the
+ * copy the cache kept. Only a page's latest request shows, and none from
+ * before the screen last closed.
+ */
+@HiltViewModel
+public class DiffViewModel @Inject internal constructor(
+    private val files: Lazy<ReviewFileSource>,
+    private val reviews: Lazy<ReviewSource>
+) : ViewModel() {
+    private val state = MutableStateFlow(DiffUiState())
+    internal val uiState: StateFlow<DiffUiState> = state.asStateFlow()
+
+    /** The shown file's name, for the shell's top bar. */
+    public val title: StateFlow<String?> =
+        state.map { shown -> shown.title }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Bumped by each request; [latest] keeps the newest one for each file, so only its answer shows. */
+    private var request = 0
+    private val latest = mutableMapOf<Int, Int>()
+
+    /** The files being fetched, so a page that settles again asks for nothing twice. */
+    private val loading = mutableSetOf<Int>()
+
+    /** Bumped by [leave], so an answer that set out for a closed screen is dropped. */
+    private var session = 0
+    private var following: Job? = null
+
+    /** The file the screen opened on, which the screen shows once the review's files come. */
+    private var opened = 0
+
+    /** Shows file [index] of [taskId]'s review; the file already open keeps what it shows. */
+    internal fun open(taskId: Int, index: Int) {
+        if (following != null && state.value.taskId == taskId) return
+        forget()
+        state.value = DiffUiState(taskId = taskId)
+        opened = index
+        val asked = session
+        following = viewModelScope.launch { follow(asked) }
+        viewModelScope.launch { start(asked, taskId) }
+    }
+
+    /** The screen went: it forgets the files unless a new configuration brings the screen straight back. */
+    internal fun leave(changingConfigurations: Boolean) {
+        if (!changingConfigurations) forget()
+    }
+
+    /** Shows the next file, the first after the last. */
+    internal fun next() {
+        if (state.value.canPage) showPage(state.value.nextPage)
+    }
+
+    /** Shows the previous file, the last before the first. */
+    internal fun previous() {
+        if (state.value.canPage) showPage(state.value.previousPage)
+    }
+
+    /** Shows page [place], as a swipe settles on it, and fetches its file unless it shows already. */
+    internal fun showPage(place: Int) {
+        val shown = state.value
+        if (place !in 0 until shown.pageCount) return
+        state.update { current -> current.copy(page = place) }
+        val index = shown.openable[place].index ?: return
+        val page = shown.pages[index]
+        val wanted = page?.gone != true && (page?.content == null || !page.isCurrent(shown.online))
+        if (wanted && index !in loading) {
+            val asked = session
+            viewModelScope.launch { load(asked, place) }
+        }
+    }
+
+    private fun forget() {
+        session += 1
+        request += 1
+        latest.clear()
+        loading.clear()
+        following?.cancel()
+        following = null
+        state.value = DiffUiState()
+    }
+
+    /** Reads the review's files, the cache's copy first, then fetches the file opened. */
+    private suspend fun start(asked: Int, taskId: Int) {
+        val saved = reviews.get().cached(taskId)
+        val review = saved?.review ?: fetchReview(asked, taskId) ?: return
+        if (asked != session) return
+        showFiles(review.files, review.filesVersion)
+        showOpened()
+    }
+
+    /** Shows the file the screen opened on; one the review no longer has is gone. */
+    private fun showOpened() {
+        val place = state.value.openable.indexOfFirst { file -> file.index == opened }
+        if (place < 0) {
+            state.update { shown -> shown.copy(reviewGone = true) }
+        } else {
+            showPage(place)
+        }
+    }
+
+    private suspend fun fetchReview(asked: Int, taskId: Int): Review? {
+        var fetched: Review? = null
+        val result = reviews.get().load(taskId) { review, _ ->
+            fetched = review
+            asked == session
+        }
+        if (asked != session) return null
+        when (result) {
+            ReviewLoad.Loaded -> Unit
+            ReviewLoad.Gone -> state.update { shown -> shown.copy(reviewGone = true) }
+            is ReviewLoad.Failed -> state.update { shown -> shown.copy(reviewFailed = true) }
+        }
+        return fetched
+    }
+
+    private suspend fun load(asked: Int, place: Int) {
+        val target = state.value.target(place) ?: return
+        request += 1
+        val started = request
+        latest[target.index] = started
+        loading += target.index
+        val current = { asked == session && latest[target.index] == started }
+        val result = files.get().load(target, current) { file ->
+            val now = current()
+            if (now) show(file)
+            now
+        }
+        if (!current()) return
+        loading -= target.index
+        when (result) {
+            ReviewFileLoad.Loaded -> Unit
+
+            ReviewFileLoad.Gone -> mark(target.index) { page -> page.copy(gone = true) }
+
+            is ReviewFileLoad.Failed -> {
+                result.moved?.let(::move)
+                fail(asked, result.moved?.target ?: target)
+            }
+        }
+    }
+
+    /** A failure keeps what the page shows; with nothing shown, the cache's copy shows, marked offline. */
+    private suspend fun fail(asked: Int, target: ReviewFileTarget) {
+        mark(target.index) { page -> page.copy(lastLoadFailed = true) }
+        if (state.value.pages[target.index]?.content != null) return
+        val saved = files.get().cached(target) ?: return
+        if (asked != session || state.value.filesVersion != target.filesVersion) return
+        keep(saved.diff.index, DiffPage(DiffContent(saved.diff), saved.fetchedAt, lastLoadFailed = true))
+    }
+
+    private suspend fun follow(asked: Int) {
+        files.get().online().collect { online ->
+            if (asked != session) return@collect
+            val cameBack = online && !state.value.online
+            state.update { shown -> shown.copy(online = online) }
+            if (cameBack) reload(asked)
+        }
+    }
+
+    /** The network came back: the review's files if they never came, else the page shown. */
+    private suspend fun reload(asked: Int) {
+        val shown = state.value
+        val taskId = shown.taskId ?: return
+        if (shown.files.isEmpty() && shown.reviewFailed) {
+            state.update { current -> current.copy(reviewFailed = false) }
+            val review = fetchReview(asked, taskId) ?: return
+            showFiles(review.files, review.filesVersion)
+            showOpened()
+        } else if (shown.pageCount > 0) {
+            load(asked, shown.page)
+        }
+    }
+
+    private fun show(file: ShownReviewFile) {
+        file.moved?.let(::move)
+        keep(file.diff.index, DiffPage(DiffContent(file.diff), file.fetchedAt))
+    }
+
+    /** A 409 moved the file: the reloaded review's files replace the older version's, and the page follows the file. */
+    private fun move(moved: ReviewFileMove) {
+        showFiles(moved.files, moved.target.filesVersion)
+        val place = state.value.openable.indexOfFirst { file -> file.index == moved.target.index }
+        if (place >= 0) state.update { shown -> shown.copy(page = place) }
+    }
+
+    private fun showFiles(files: List<ReviewedFile>, filesVersion: String) {
+        state.update { shown ->
+            val changed = shown.filesVersion != filesVersion
+            shown.copy(
+                files = files.sortedBy { file -> !file.flagged },
+                filesVersion = filesVersion,
+                pages = if (changed) emptyMap() else shown.pages,
+                reviewFailed = false
+            )
+        }
+    }
+
+    private fun keep(index: Int, page: DiffPage) {
+        state.update { shown -> shown.copy(pages = shown.pages + (index to page)) }
+    }
+
+    private fun mark(index: Int, change: (DiffPage) -> DiffPage) {
+        state.update { shown -> shown.copy(pages = shown.pages + (index to change(shown.pages[index] ?: DiffPage()))) }
+    }
+}

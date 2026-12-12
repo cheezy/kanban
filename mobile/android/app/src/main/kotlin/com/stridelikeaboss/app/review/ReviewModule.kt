@@ -5,6 +5,8 @@ import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.data.Cache
 import com.stridelikeaboss.core.data.Connectivity
+import com.stridelikeaboss.core.data.ReviewFileRepository
+import com.stridelikeaboss.core.data.ReviewFileSource
 import com.stridelikeaboss.core.data.ReviewQueueRepository
 import com.stridelikeaboss.core.data.ReviewQueueSource
 import com.stridelikeaboss.core.data.ReviewRepository
@@ -36,8 +38,14 @@ internal fun interface StubReviewSource {
     fun review(mode: String?): ReviewSource?
 }
 
+/** A debug build's stub of a review's files, from the same fixtures. A release build binds none. */
+internal fun interface StubReviewFileSource {
+    /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
+    fun reviewFile(mode: String?): ReviewFileSource?
+}
+
 /**
- * What the Review queue and a review read: through the one API client, cache and live
+ * What the Review queue, a review and its files read: through the one API client, cache and live
  * channel, or a debug build's stub when the launch names one. The clock is
  * NowModule's, which the same component already provides.
  */
@@ -51,6 +59,10 @@ internal abstract class ReviewModule {
     /** Bound only by a debug build, in its own source set. */
     @BindsOptionalOf
     abstract fun stubReview(): StubReviewSource
+
+    /** Bound only by a debug build, in its own source set. */
+    @BindsOptionalOf
+    abstract fun stubReviewFile(): StubReviewFileSource
 
     companion object {
         @Provides
@@ -83,5 +95,17 @@ internal abstract class ReviewModule {
             clock: Clock
         ): ReviewSource = stub.getOrNull()?.review(launch.get<String>(SignInViewModel.STUB_EXTRA))
             ?: ReviewRepository.create(api.get(), cache.get(), connectivity.get(), clock)
+
+        @Provides
+        fun reviewFile(
+            stub: Optional<StubReviewFileSource>,
+            launch: SavedStateHandle,
+            api: Provider<StrideApi>,
+            cache: Provider<Cache>,
+            connectivity: Provider<Connectivity>,
+            review: Provider<ReviewSource>,
+            clock: Clock
+        ): ReviewFileSource = stub.getOrNull()?.reviewFile(launch.get<String>(SignInViewModel.STUB_EXTRA))
+            ?: ReviewFileRepository.create(api.get(), cache.get(), connectivity.get(), review.get(), clock)
     }
 }

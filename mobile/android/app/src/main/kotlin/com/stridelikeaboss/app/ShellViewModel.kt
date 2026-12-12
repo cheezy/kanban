@@ -127,6 +127,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
         router.openReviewFile(file.taskId, file.index)
     }
 
+    /** Titles the top bar with [name] while a review's file is on top. */
+    fun showFileName(name: String?) {
+        router.showFileName(name)
+    }
+
     /** Opens [boardId] on the Boards destination, on its Backlog column. */
     fun openBacklog(boardId: Int) {
         router.openBacklog(boardId.toLong())

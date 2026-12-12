@@ -3,6 +3,7 @@ package com.stridelikeaboss.app.signin
 import com.stridelikeaboss.app.StubShellSource
 import com.stridelikeaboss.app.now.StubDecisionSource
 import com.stridelikeaboss.app.now.StubTaskActionSource
+import com.stridelikeaboss.app.review.StubReviewFileSource
 import com.stridelikeaboss.app.review.StubReviewQueueSource
 import com.stridelikeaboss.app.review.StubReviewSource
 import com.stridelikeaboss.core.auth.ServerConfig
@@ -35,6 +36,9 @@ internal object DebugSignInModule {
 
     @Provides
     fun stubReview(): StubReviewSource = StubReviewSource { mode -> StubSignIn.named(mode)?.review() }
+
+    @Provides
+    fun stubReviewFile(): StubReviewFileSource = StubReviewFileSource { mode -> StubSignIn.named(mode)?.reviewFile() }
 
     @Provides
     fun stubTaskActions(): StubTaskActionSource = StubTaskActionSource { mode -> StubSignIn.named(mode)?.taskActions() }

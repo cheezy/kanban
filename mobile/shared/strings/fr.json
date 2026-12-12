@@ -470,6 +470,7 @@
     "settings_zone_unknown": "Stride ne connaît pas ce fuseau horaire, donc il n’a pas été enregistré.",
     "shell_back": "Retour",
     "shell_back_to_now": "Retour à Maintenant",
+    "shell_back_to_review": "Retour à la révision",
     "shell_close": "Fermer",
     "shell_new_task": "Nouvelle tâche",
     "shell_settings": "Paramètres",
