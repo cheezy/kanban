@@ -4440,6 +4440,7 @@ msgstr "关闭"
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/import_live/new.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
@@ -7499,6 +7500,7 @@ msgstr "向此账户再发送一封确认邮件？"
 
 #: lib/kanban_web/live/admin/organization_live/form.ex
 #: lib/kanban_web/live/admin/user_live/index.ex
+#: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.ex
 #: lib/kanban_web/live/org_live/sso.ex
 #, elixir-autogen, elixir-format
@@ -18839,6 +18841,7 @@ msgid "Import runs"
 msgstr "导入运行"
 
 #: lib/kanban_web/live/import_live/index.ex
+#: lib/kanban_web/live/import_live/new.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are not available."
 msgstr "导入不可用。"
@@ -18873,12 +18876,6 @@ msgstr "只有组织管理员可以在此启动导入。"
 msgid "Runs"
 msgstr "运行"
 
-#: lib/kanban_web/live/import_live/index.ex
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
-msgid "Starting an import arrives in a later release."
-msgstr "启动导入将在后续版本中提供。"
-
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid ", "
@@ -18888,3 +18885,212 @@ msgstr "、"
 #, elixir-autogen, elixir-format
 msgid "must be a Jira Cloud address such as https://your-site.atlassian.net"
 msgstr "必须是 https://your-site.atlassian.net 这样的 Jira Cloud 地址"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "A token is saved."
+msgstr "已保存令牌。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "API token"
+msgstr "API 令牌"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Account email"
+msgstr "账户邮箱"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Added on"
+msgstr "添加于"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to Imports"
+msgstr "返回导入"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Before you import"
+msgstr "导入之前"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect a Jira Cloud site to bring its open work into this workspace."
+msgstr "连接 Jira Cloud 站点，将其未完成的工作导入此工作区。"
+
+#: lib/kanban_web/live/import_live/new.ex
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect to Jira"
+msgstr "连接到 Jira"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Connected to %{site} as %{account}."
+msgstr "已以 %{account} 身份连接到 %{site}。"
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "Connection saved."
+msgstr "连接已保存。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Create a classic API token on Atlassian's API tokens page. Scoped API tokens are not supported yet. The token has the same access as the account that created it, so use an account that can see the work to import and nothing more. It is stored encrypted and never shown again."
+msgstr "请在 Atlassian 的 API 令牌页面创建经典 API 令牌。暂不支持有范围限制的 API 令牌。令牌拥有与创建它的账户相同的访问权限，因此请使用一个能看到要导入的工作、且没有更多权限的账户。令牌会加密存储，且不会再次显示。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete stored credential"
+msgstr "删除已保存的凭据"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored credential for this connection?"
+msgstr "要删除此连接已保存的凭据吗？"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira answered with an unexpected status (%{status})."
+msgstr "Jira 返回了意外的状态（%{status}）。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira did not accept this email and API token. Check both, and use a classic API token: scoped API tokens are not supported yet."
+msgstr "Jira 未接受此邮箱和 API 令牌。请检查两者，并使用经典 API 令牌：暂不支持有范围限制的 API 令牌。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira is limiting requests. Try again in %{count} second."
+msgid_plural "Jira is limiting requests. Try again in %{count} seconds."
+msgstr[0] "Jira 正在限制请求。请在 %{count} 秒后重试。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira refused access for this account. Use an account that can browse the work to import."
+msgstr "Jira 拒绝了此账户的访问。请使用能够浏览要导入工作的账户。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Jira site"
+msgstr "Jira 站点"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "New connection"
+msgstr "新建连接"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "No Jira Cloud site answered at this address. Check the site URL."
+msgstr "此地址没有 Jira Cloud 站点响应。请检查站点 URL。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "No connections are saved in this workspace yet."
+msgstr "此工作区尚未保存任何连接。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "No runs use this connection yet."
+msgstr "尚无运行使用此连接。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "No token is saved."
+msgstr "未保存令牌。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "No usable API token is saved for this connection. Delete its stored credential and connect again."
+msgstr "此连接没有保存可用的 API 令牌。请删除其已保存的凭据，然后重新连接。"
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can connect Jira."
+msgstr "只有组织管理员可以连接 Jira。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Open Atlassian's API tokens page"
+msgstr "打开 Atlassian 的 API 令牌页面"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Saved connections"
+msgstr "已保存的连接"
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "Stored credential deleted."
+msgstr "已删除保存的凭据。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Test connection"
+msgstr "测试连接"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Testing the connection…"
+msgstr "正在测试连接…"
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "That connection no longer exists."
+msgstr "该连接已不存在。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The answer did not come from Jira. Check the site URL."
+msgstr "该响应并非来自 Jira。请检查站点 URL。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The connection could not be tested. Please try again."
+msgstr "无法测试连接。请重试。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The site answered with a redirect, which is not followed. Check the site URL."
+msgstr "该站点返回了重定向，系统不会跟随重定向。请检查站点 URL。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The site could not be reached. Check the site URL and try again."
+msgstr "无法访问该站点。请检查站点 URL 后重试。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This address cannot be reached safely. Check the site URL."
+msgstr "无法安全地访问此地址。请检查站点 URL。"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This is not a Jira Cloud site. Jira Data Center is not supported yet."
+msgstr "这不是 Jira Cloud 站点。暂不支持 Jira Data Center。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Without one, only started and done work can be imported."
+msgstr "没有这样的智能体时，只能导入已开始和已完成的工作。"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. In this release that agent is Claude Code."
+msgstr "在 Jira 中尚未开始的工作，只能通过团队自己的智能体使用 Stride 导入插件重写后导入。在此版本中，该智能体是 Claude Code。"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira connection deleted"
+msgstr "Jira 连接已删除"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira connection saved"
+msgstr "Jira 连接已保存"

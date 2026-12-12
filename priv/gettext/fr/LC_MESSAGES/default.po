@@ -4448,6 +4448,7 @@ msgstr "Fermer"
 #: lib/kanban_web/live/board_live/labels_manager_component.ex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/import_live/new.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
@@ -7508,6 +7509,7 @@ msgstr "Envoyer un autre e-mail de confirmation à ce compte ?"
 
 #: lib/kanban_web/live/admin/organization_live/form.ex
 #: lib/kanban_web/live/admin/user_live/index.ex
+#: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.ex
 #: lib/kanban_web/live/org_live/sso.ex
 #, elixir-autogen, elixir-format
@@ -18903,6 +18905,7 @@ msgid "Import runs"
 msgstr "Exécutions d'import"
 
 #: lib/kanban_web/live/import_live/index.ex
+#: lib/kanban_web/live/import_live/new.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are not available."
 msgstr "Les imports ne sont pas disponibles."
@@ -18937,12 +18940,6 @@ msgstr "Seul un admin d'organisation peut lancer un import ici."
 msgid "Runs"
 msgstr "Exécutions"
 
-#: lib/kanban_web/live/import_live/index.ex
-#: lib/kanban_web/live/import_live/index.html.heex
-#, elixir-autogen, elixir-format
-msgid "Starting an import arrives in a later release."
-msgstr "Le lancement d'un import arrivera dans une prochaine version."
-
 #: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid ", "
@@ -18952,3 +18949,213 @@ msgstr ", "
 #, elixir-autogen, elixir-format
 msgid "must be a Jira Cloud address such as https://your-site.atlassian.net"
 msgstr "doit être une adresse Jira Cloud comme https://your-site.atlassian.net"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "A token is saved."
+msgstr "Un jeton est enregistré."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "API token"
+msgstr "Jeton d'API"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Account email"
+msgstr "E-mail du compte"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Added on"
+msgstr "Ajoutée le"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to Imports"
+msgstr "Retour aux importations"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Before you import"
+msgstr "Avant d'importer"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect a Jira Cloud site to bring its open work into this workspace."
+msgstr "Connectez un site Jira Cloud pour importer son travail ouvert dans cet espace de travail."
+
+#: lib/kanban_web/live/import_live/new.ex
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Connect to Jira"
+msgstr "Se connecter à Jira"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Connected to %{site} as %{account}."
+msgstr "Connecté à %{site} en tant que %{account}."
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "Connection saved."
+msgstr "Connexion enregistrée."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Create a classic API token on Atlassian's API tokens page. Scoped API tokens are not supported yet. The token has the same access as the account that created it, so use an account that can see the work to import and nothing more. It is stored encrypted and never shown again."
+msgstr "Créez un jeton d'API classique sur la page des jetons d'API d'Atlassian. Les jetons d'API à portée limitée ne sont pas encore pris en charge. Le jeton a les mêmes accès que le compte qui l'a créé : utilisez un compte qui voit le travail à importer, et rien de plus. Il est stocké chiffré et n'est plus jamais affiché."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete stored credential"
+msgstr "Supprimer l'identifiant enregistré"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Delete the stored credential for this connection?"
+msgstr "Supprimer l'identifiant enregistré de cette connexion ?"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira answered with an unexpected status (%{status})."
+msgstr "Jira a répondu avec un statut inattendu (%{status})."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira did not accept this email and API token. Check both, and use a classic API token: scoped API tokens are not supported yet."
+msgstr "Jira n'a pas accepté cet e-mail et ce jeton d'API. Vérifiez les deux et utilisez un jeton d'API classique : les jetons d'API à portée limitée ne sont pas encore pris en charge."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira is limiting requests. Try again in %{count} second."
+msgid_plural "Jira is limiting requests. Try again in %{count} seconds."
+msgstr[0] "Jira limite les requêtes. Réessayez dans %{count} seconde."
+msgstr[1] "Jira limite les requêtes. Réessayez dans %{count} secondes."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Jira refused access for this account. Use an account that can browse the work to import."
+msgstr "Jira a refusé l'accès à ce compte. Utilisez un compte qui peut parcourir le travail à importer."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Jira site"
+msgstr "Site Jira"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "New connection"
+msgstr "Nouvelle connexion"
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "No Jira Cloud site answered at this address. Check the site URL."
+msgstr "Aucun site Jira Cloud n'a répondu à cette adresse. Vérifiez l'URL du site."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "No connections are saved in this workspace yet."
+msgstr "Aucune connexion n'est encore enregistrée dans cet espace de travail."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "No runs use this connection yet."
+msgstr "Aucune exécution n'utilise encore cette connexion."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "No token is saved."
+msgstr "Aucun jeton n'est enregistré."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "No usable API token is saved for this connection. Delete its stored credential and connect again."
+msgstr "Aucun jeton d'API utilisable n'est enregistré pour cette connexion. Supprimez son identifiant enregistré et reconnectez-vous."
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can connect Jira."
+msgstr "Seul un administrateur de l'organisation peut connecter Jira."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Open Atlassian's API tokens page"
+msgstr "Ouvrir la page des jetons d'API d'Atlassian"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Saved connections"
+msgstr "Connexions enregistrées"
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "Stored credential deleted."
+msgstr "Identifiant enregistré supprimé."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Test connection"
+msgstr "Tester la connexion"
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Testing the connection…"
+msgstr "Test de la connexion…"
+
+#: lib/kanban_web/live/import_live/new.ex
+#, elixir-autogen, elixir-format
+msgid "That connection no longer exists."
+msgstr "Cette connexion n'existe plus."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The answer did not come from Jira. Check the site URL."
+msgstr "La réponse ne vient pas de Jira. Vérifiez l'URL du site."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The connection could not be tested. Please try again."
+msgstr "La connexion n'a pas pu être testée. Veuillez réessayer."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The site answered with a redirect, which is not followed. Check the site URL."
+msgstr "Le site a répondu par une redirection, qui n'est pas suivie. Vérifiez l'URL du site."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The site could not be reached. Check the site URL and try again."
+msgstr "Le site est injoignable. Vérifiez l'URL du site et réessayez."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This address cannot be reached safely. Check the site URL."
+msgstr "Cette adresse ne peut pas être jointe en toute sécurité. Vérifiez l'URL du site."
+
+#: lib/kanban_web/live/import_live/connection_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This is not a Jira Cloud site. Jira Data Center is not supported yet."
+msgstr "Ce n'est pas un site Jira Cloud. Jira Data Center n'est pas encore pris en charge."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Without one, only started and done work can be imported."
+msgstr "Sans agent, seul le travail commencé ou terminé peut être importé."
+
+#: lib/kanban_web/live/import_live/new.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. In this release that agent is Claude Code."
+msgstr "Le travail non commencé dans Jira n'est repris que par une réécriture dans l'agent de votre équipe, avec le plugin d'importation Stride. Dans cette version, cet agent est Claude Code."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira connection deleted"
+msgstr "Connexion Jira supprimée"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira connection saved"
+msgstr "Connexion Jira enregistrée"

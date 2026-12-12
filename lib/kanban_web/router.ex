@@ -757,8 +757,10 @@ defmodule KanbanWeb.Router do
       live "/workspace/settings", WorkspaceLive.Settings, :index
       # Jira import (MVP, behind the :jira_import flag); the LiveView refuses
       # with the flag off and re-checks flag, plan and role on every event
-      # through Kanban.Imports.
+      # through Kanban.Imports. The Connect page (W3060) redirects anyone but
+      # an org-admin, and Kanban.Imports re-checks the role on every action.
       live "/imports", ImportLive.Index, :index
+      live "/imports/new", ImportLive.New, :new
       live "/boards/:id/edit", BoardLive.Form, :edit
 
       live "/boards/:id", BoardLive.Show, :show

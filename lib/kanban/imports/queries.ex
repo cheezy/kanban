@@ -1,7 +1,7 @@
 defmodule Kanban.Imports.Queries do
   @moduledoc """
-  The import's connection queries (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`,
-  sections 5.3 and 16.1).
+  The import's connection queries and writes
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 5.3 and 16.1).
 
   This is the only module that loads a connection's `api_token`.
   `list_connections/2` selects named columns, so the token never leaves the
@@ -17,6 +17,7 @@ defmodule Kanban.Imports.Queries do
 
   import Ecto.Query, warn: false
 
+  alias Kanban.Accounts.User
   alias Kanban.Imports.Connection
   alias Kanban.Repo
   alias Kanban.Workspaces.Workspace
@@ -71,6 +72,36 @@ defmodule Kanban.Imports.Queries do
   end
 
   @doc """
+  Inserts a connection for the workspace from the Connect page's `attrs`
+  (source, site, email and token), recording `creator` as its creator.
+  `workspace_id` and `created_by_id` are set here, never cast.
+  """
+  @spec insert_connection(Workspace.t(), User.t() | nil, map()) ::
+          {:ok, Connection.t()} | {:error, Ecto.Changeset.t()}
+  def insert_connection(%Workspace{id: workspace_id}, creator, attrs) when is_map(attrs) do
+    %Connection{workspace_id: workspace_id, created_by_id: creator_id(creator)}
+    |> Connection.changeset(attrs)
+    |> Repo.insert()
+  end
+
+  @doc """
+  Deletes the workspace's connection `connection_id`, its token with it.
+  Returns `:ok`, or `{:error, :not_found}` when the workspace has no such
+  connection (another tab deleted it first).
+  """
+  @spec delete_connection(Workspace.t(), integer()) :: :ok | {:error, :not_found}
+  def delete_connection(%Workspace{id: workspace_id}, connection_id)
+      when is_integer(connection_id) do
+    Connection
+    |> where([c], c.workspace_id == ^workspace_id and c.id == ^connection_id)
+    |> Repo.delete_all()
+    |> case do
+      {0, _rows} -> {:error, :not_found}
+      {_count, _rows} -> :ok
+    end
+  end
+
+  @doc """
   Deletes every connection of the workspace, tokens included, and returns how
   many it deleted. Archiving a workspace calls it in the archive's own
   transaction (`Kanban.Organizations.OrgWorkspaces.archive_workspace/2`).
@@ -84,6 +115,9 @@ defmodule Kanban.Imports.Queries do
 
     count
   end
+
+  defp creator_id(%User{id: id}), do: id
+  defp creator_id(nil), do: nil
 
   defp filter_source(query, nil), do: query
   defp filter_source(query, source), do: where(query, [c], c.source == ^source)

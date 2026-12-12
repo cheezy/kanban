@@ -149,6 +149,11 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "An account was deleted while an Organization it belonged to, by membership or as its managing Organization, had an active legal hold; one event per such Organization, written inside the deleting transaction before the user row went. removed_user_id is the deleted account; there is no actor. Its name and email are in the audit row only, never in telemetry or the log line."},
     {:import_action_refused, [:user_id, :organization_id, :workspace_id, :run_id, :action],
      "A Jira import action was refused because the person is not, or is no longer, an enabled org-admin of the destination workspace's Organization. user_id is who tried; action is the fixed name of the action from Kanban.Imports.Policy.actions/0; run_id is set when the action was on a run. No free text is recorded."},
+    {:import_connection_created, [:user_id, :organization_id, :workspace_id, :connection_id],
+     "An org-admin saved a Jira connection for a workspace on the Connect page. user_id is the org-admin; connection_id is the saved connection. The site, the account email and the API token are never recorded."},
+    {:import_connection_deleted,
+     [:user_id, :organization_id, :workspace_id, :connection_id, :reason],
+     "An org-admin deleted a Jira connection and its stored credential on the Connect page. user_id is the org-admin; reason is by_user, the only reason emitted so far (archiving a workspace deletes its connections without this event). The site, the account email and the API token are never recorded."},
     {:retention_purge,
      [
        :organization_counts,
