@@ -15,6 +15,7 @@ defmodule Kanban.Agents.RosterTest do
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.Roster
 
   setup do
     user = user_fixture()
@@ -248,6 +249,41 @@ defmodule Kanban.Agents.RosterTest do
       })
 
       assert %Agent{stuck: false} = ctx.scope |> roster() |> agent("Writer")
+    end
+  end
+
+  describe "stuck_task?/2" do
+    # The fetched projection, the shape the roster and the delivery rollup read.
+    defp fetched(%{id: id}, scope),
+      do: [scope: scope] |> Agents.fetch_tasks() |> Enum.find(&(&1.id == id))
+
+    defp claimed(column, ctx, minutes) do
+      column
+      |> task_fixture()
+      |> claim_task_fixture("Runner", ctx.user, %{
+        claimed_at: minutes_ago(minutes),
+        last_signal_at: minutes_ago(minutes)
+      })
+    end
+
+    test "a Doing task with no activity for over 60 minutes is stuck", ctx do
+      assert ctx.doing |> claimed(ctx, 90) |> fetched(ctx.scope) |> Roster.stuck_task?()
+    end
+
+    test "a Doing task with recent activity is not stuck", ctx do
+      refute ctx.doing |> claimed(ctx, 5) |> fetched(ctx.scope) |> Roster.stuck_task?()
+    end
+
+    test "a Review task is never stuck, however old", ctx do
+      refute ctx.review |> claimed(ctx, 300) |> fetched(ctx.scope) |> Roster.stuck_task?()
+    end
+
+    test "now decides the cutoff", ctx do
+      task = ctx.doing |> claimed(ctx, 90) |> fetched(ctx.scope)
+      an_hour_after_claim = task |> Agents.task_recency() |> NaiveDateTime.add(59 * 60)
+
+      refute Roster.stuck_task?(task, an_hour_after_claim)
+      assert Roster.stuck_task?(task, NaiveDateTime.add(an_hour_after_claim, 2 * 60))
     end
   end
 

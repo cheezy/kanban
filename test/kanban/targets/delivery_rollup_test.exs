@@ -210,7 +210,30 @@ defmodule Kanban.Targets.DeliveryRollupTest do
       assert entry.stalled_details == []
     end
 
-    test "a dormant agent counts as stalled", %{scope: scope, board: board} do
+    test "a dormant agent still holding live work stalls its goal", %{scope: scope, board: board} do
+      review = column_fixture(board, %{name: "Review"})
+      target = delivery_target_fixture(scope.user)
+      goal = goal_on_target(review, target)
+
+      # In Review, so never stuck; claimed weeks ago, so its agent is dormant.
+      agent_task(review, %{
+        created_by_agent: "Sleepy",
+        parent_id: goal.id,
+        claimed_at: ago(30 * 24 * 60)
+      })
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Sleepy", dormant: true}] = entry.stalled_agents
+
+      assert [%{goal: %{id: goal_id}, agents: [%Agent{stuck: false, dormant: true}]}] =
+               entry.stalled_details
+
+      assert goal_id == goal.id
+    end
+
+    test "a dormant agent whose work on the goal is done does not stall it",
+         %{scope: scope, board: board} do
       done = column_fixture(board, %{name: "Done"})
       target = delivery_target_fixture(scope.user)
       goal = goal_on_target(done, target)
@@ -225,11 +248,64 @@ defmodule Kanban.Targets.DeliveryRollupTest do
 
       backdate_updated_at(task, ~N[2026-01-01 00:00:00])
 
-      rollup = DeliveryRollup.build(scope)
-      [entry] = rollup.targets
+      [entry] = DeliveryRollup.build(scope).targets
 
-      assert [%Agent{name: "Sleepy", dormant: true}] = entry.stalled_agents
-      assert Enum.map(entry.stalled_goals, & &1.id) == [goal.id]
+      assert [%Agent{name: "Sleepy", dormant: true}] = entry.agents
+      assert entry.stalled_agents == []
+      assert entry.stalled_goals == []
+      assert entry.stalled_details == []
+    end
+
+    test "one stuck task stalls only its own goal, not every goal its agent worked on",
+         %{scope: scope, board: board, doing: doing} do
+      done = column_fixture(board, %{name: "Done"})
+      target = delivery_target_fixture(scope.user)
+      stuck_goal = goal_on_target(doing, target)
+      finished_goal = goal_on_target(done, target)
+      untouched_goal = goal_on_target(doing, target)
+
+      # The same agent identity: stuck on one goal, finished on another, and the
+      # creator of a goal no one has started.
+      agent_task(doing, %{created_by_agent: "Opus", parent_id: stuck_goal.id, claimed_at: ago(90)})
+
+      agent_task(done, %{
+        created_by_agent: "Opus",
+        parent_id: finished_goal.id,
+        status: :completed,
+        completed_at: ago(30)
+      })
+
+      backlog = column_fixture(board, %{name: "Backlog"})
+
+      agent_task(backlog, %{created_by_agent: "Opus", parent_id: untouched_goal.id, status: :open})
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert [%Agent{name: "Opus", stuck: true}] = entry.stalled_agents
+      assert Enum.map(entry.stalled_goals, & &1.id) == [stuck_goal.id]
+
+      assert [%{goal: %{id: goal_id}, agents: [%Agent{name: "Opus", stuck: true}]}] =
+               entry.stalled_details
+
+      assert goal_id == stuck_goal.id
+    end
+
+    test "an agent stuck on another goal's task is not named Stuck on a goal it is moving",
+         %{scope: scope, doing: doing} do
+      target = delivery_target_fixture(scope.user)
+      stuck_goal = goal_on_target(doing, target)
+      moving_goal = goal_on_target(doing, target)
+
+      agent_task(doing, %{created_by_agent: "Opus", parent_id: stuck_goal.id, claimed_at: ago(90)})
+
+      agent_task(doing, %{created_by_agent: "Opus", parent_id: moving_goal.id, claimed_at: ago(5)})
+
+      [entry] = DeliveryRollup.build(scope).targets
+
+      assert Enum.map(entry.stalled_goals, & &1.id) == [stuck_goal.id]
+
+      assert DeliveryRollup.build_target(scope, target).stalled_goals |> Enum.map(& &1.id) ==
+               [stuck_goal.id]
     end
 
     test "a healthy agent does not stall its goal", %{scope: scope, doing: doing} do
@@ -565,7 +641,7 @@ defmodule Kanban.Targets.DeliveryRollupTest do
     test "a long-dormant agent still attributed to a target is not dropped by the bound",
          %{scope: scope, board: board} do
       # The bound is by relevance, not time, so an agent whose only activity is
-      # far in the past is still fetched and still attributed/stalled — unlike a
+      # far in the past is still fetched and still attributed — unlike a
       # trailing time window, which would silently drop it.
       done = column_fixture(board, %{name: "Done"})
       target = delivery_target_fixture(scope.user)
@@ -583,8 +659,9 @@ defmodule Kanban.Targets.DeliveryRollupTest do
 
       [entry] = DeliveryRollup.build(scope).targets
 
-      assert [%Agent{name: "Ancient", dormant: true}] = entry.stalled_agents
-      assert Enum.map(entry.stalled_goals, & &1.id) == [goal.id]
+      # Still attributed, but its work is done, so it stalls nothing.
+      assert [%Agent{name: "Ancient", dormant: true}] = entry.agents
+      assert entry.stalled_goals == []
     end
 
     test "a mixed-work agent's dormancy is scoped to its target work, not all work",
@@ -618,8 +695,9 @@ defmodule Kanban.Targets.DeliveryRollupTest do
 
       [entry] = DeliveryRollup.build(scope).targets
 
-      assert [%Agent{name: "Split", dormant: true}] = entry.stalled_agents
-      assert Enum.map(entry.stalled_goals, & &1.id) == [goal.id]
+      assert [%Agent{name: "Split", dormant: true}] = entry.agents
+      # Its target work is done, so its dormancy stalls no goal.
+      assert entry.stalled_goals == []
     end
   end
 

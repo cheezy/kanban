@@ -311,10 +311,17 @@ defmodule Kanban.Agents.Roster do
   # @stuck_threshold_minutes — it has stalled mid-work. A Review task is never
   # stuck: the agent is waiting on a human review, not stalled (W3170).
   defp stuck?(tasks, now) do
-    Enum.any?(tasks, &task_stuck?(&1, now))
+    Enum.any?(tasks, &stuck_task?(&1, now))
   end
 
-  defp task_stuck?(task, now) do
+  @doc """
+  Whether one task is stuck: it is in Doing and its most recent activity is
+  older than the stuck threshold (60 minutes) before `now`, a UTC
+  `NaiveDateTime` that defaults to the wall clock. The rule that sets an
+  agent's `stuck` flag, for a reader that needs it task by task.
+  """
+  @spec stuck_task?(map(), NaiveDateTime.t()) :: boolean()
+  def stuck_task?(task, now \\ now_naive()) do
     Agents.doing?(task) and stale?(task, now)
   end
 

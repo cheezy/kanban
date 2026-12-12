@@ -242,12 +242,16 @@ no field for it yet, so such a target answers `risk: null`:
 - `slipped` is the estimate and the target date when the estimate is past the
   target date, else `null`. Its `estimate` is always the same date as the
   target's `estimated_completion_date`;
-- `stalled` lists each member goal a stalled agent is active on, by `id`,
-  `identifier` and `title`, with its stalled agents by name and their
-  `reasons`: `stuck` (holding an unarchived active task past the stuck
-  threshold) and/or `dormant` (no activity past the dormancy threshold), in
-  that order. An archived task left in Doing or Review never makes an agent
-  `stuck`, as on [GET /api/me/agents](me_agents.md#agents);
+- `stalled` lists each member goal that has stalled, by `id`, `identifier`
+  and `title`, with the agents stalling it by name and their `reasons`. A goal
+  is judged by its own live tasks, its unarchived tasks in Doing or Review: an
+  agent holding one of them stalls it when that task is `stuck` (in Doing with
+  no activity past the stuck threshold) and/or when the agent is `dormant` (no
+  activity past the dormancy threshold), in that order. An agent stuck on
+  another goal's task is not `stuck` here, and a goal whose tasks are all done,
+  archived or not started never stalls. An archived task left in Doing or
+  Review never makes an agent `stuck`, as on
+  [GET /api/me/agents](me_agents.md#agents);
 - `waiting_on` is the incomplete direct predecessor the target's estimate
   waits on, the one with the latest estimate, as `target_id`, `name` and
   `estimate` (its estimated completion date, or `null` when it has none).

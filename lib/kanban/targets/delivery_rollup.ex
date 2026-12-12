@@ -33,16 +33,22 @@ defmodule Kanban.Targets.DeliveryRollup do
 
   ## Stalled goals and agents
 
-  "Stalled" reuses the agent roster's classification wholesale: an agent is
-  stalled when it is `stuck` (holding an active task past the stuck threshold)
-  OR `dormant` (no activity past the dormancy threshold). A member goal is
-  stalled when at least one stalled agent is active on it. The rollup never
-  re-implements stuck/dormant detection — it reads the flags
-  `Kanban.Agents.Roster` already derived. So an archived task never makes an
-  agent stuck, and never makes its goal or target stalled: the roster takes
-  the stuck flag from unarchived tasks only (its "Archived tasks" section).
-  An archived task still bridges its agent to the target and still counts
-  toward the agent's last activity, so `dormant` is unchanged by archiving.
+  "Stalled" is judged goal by goal, from the goal's own live tasks: its
+  unarchived tasks in Doing or Review. A member goal is stalled when an agent
+  holding one of them (`Kanban.Agents.Claims.holds?/2`) is stuck on it, because
+  that task is itself stuck (`Kanban.Agents.Roster.stuck_task?/2`, the rule
+  behind the roster's `stuck` flag), or is `dormant` (no activity past the
+  dormancy threshold, the roster's flag) while still holding it.
+
+  An agent's history on a goal never stalls it: a goal whose tasks are all
+  done, archived or not started has no live task, so it is never stalled,
+  whatever its agents are doing elsewhere. Agents are identified by name and
+  owner, so many short sessions of one model under one person are one roster
+  agent; judging each goal by its own tasks keeps one stale task from marking
+  every goal that agent ever touched. Each stalled detail's agent has its
+  `stuck` flag narrowed to that goal, so an agent stuck on another goal's task
+  is listed only as `dormant` here, or not at all. `stalled_agents` keeps the
+  roster's own structs.
 
   ## Scoping / security
 
@@ -71,6 +77,7 @@ defmodule Kanban.Targets.DeliveryRollup do
   alias Kanban.Accounts.Scope
   alias Kanban.Agents
   alias Kanban.Agents.Agent
+  alias Kanban.Agents.Claims
   alias Kanban.Agents.Roster
   alias Kanban.Targets
   alias Kanban.Targets.DeliveryTarget
@@ -169,7 +176,7 @@ defmodule Kanban.Targets.DeliveryRollup do
     tasks = fetch_bridged_tasks(scope)
     agents = Roster.from_tasks(tasks, timezone)
     bridges = agent_bridges(agents, tasks)
-    target_rollups = build_target_rollups(scope, now, agents, bridges)
+    target_rollups = build_target_rollups(scope, now, agents, bridges, live_tasks_by_goal(tasks))
 
     %{
       targets: target_rollups,
@@ -216,7 +223,7 @@ defmodule Kanban.Targets.DeliveryRollup do
 
     summary
     |> Map.put(:goals, goals)
-    |> target_rollup(agents, agent_bridges(agents, tasks))
+    |> target_rollup(agents, agent_bridges(agents, tasks), live_tasks_by_goal(tasks))
   end
 
   # The board-scoped task set the in-memory bridge needs. Each projected task
@@ -250,16 +257,20 @@ defmodule Kanban.Targets.DeliveryRollup do
   # the projected date alongside the target date to explain a slip-driven
   # :at_risk. It is the same value the status was derived from, passed through
   # rather than recomputed.
-  defp build_target_rollups(scope, now, agents, bridges) do
+  defp build_target_rollups(scope, now, agents, bridges, live_by_goal) do
     scope
     |> Targets.list_targets_with_status_and_goals(now)
-    |> Enum.map(&target_rollup(&1, agents, bridges))
+    |> Enum.map(&target_rollup(&1, agents, bridges, live_by_goal))
   end
 
-  defp target_rollup(%{target: target, status: status, goals: goals} = summary, agents, bridges) do
+  defp target_rollup(
+         %{target: target, status: status, goals: goals} = summary,
+         agents,
+         bridges,
+         live_by_goal
+       ) do
     target_agents = Enum.filter(agents, &active_on_target?(&1, target.id, bridges))
-    stalled_agents = Enum.filter(target_agents, &stalled?/1)
-    stalled_goals = stalled_goals(goals, stalled_agents, target.id, bridges)
+    stalled_details = stalled_details(goals, target_agents, live_by_goal)
 
     summary
     |> summary_fields()
@@ -268,10 +279,17 @@ defmodule Kanban.Targets.DeliveryRollup do
       status: status,
       goals: goals,
       agents: target_agents,
-      stalled_goals: stalled_goals,
-      stalled_agents: stalled_agents,
-      stalled_details: stalled_details(stalled_goals, stalled_agents, target.id, bridges)
+      stalled_goals: Enum.map(stalled_details, & &1.goal),
+      stalled_agents: stalled_agents(target_agents, stalled_details),
+      stalled_details: stalled_details
     })
+  end
+
+  # The target's agents named in any stalled detail, as the roster's own
+  # structs rather than the per-goal copies with a narrowed `stuck` flag.
+  defp stalled_agents(target_agents, stalled_details) do
+    named = for d <- stalled_details, a <- d.agents, into: MapSet.new(), do: identity(a)
+    Enum.filter(target_agents, &MapSet.member?(named, identity(&1)))
   end
 
   # The summary's estimate and task counts, passed through rather than
@@ -285,34 +303,45 @@ defmodule Kanban.Targets.DeliveryRollup do
     }
   end
 
-  # The member goals of `target_id` that a stalled agent is active on.
-  defp stalled_goals(goals, stalled_agents, target_id, bridges) do
-    ids = stalled_goal_ids(stalled_agents, target_id, bridges)
-    Enum.filter(goals, &MapSet.member?(ids, &1.id))
+  # Each stalled member goal paired with the agents stalling it, in goal order
+  # — the per-goal breakdown the at-risk explainer renders. A goal with no
+  # stalled agent is left out.
+  defp stalled_details(goals, target_agents, live_by_goal) do
+    for goal <- goals,
+        live = Map.get(live_by_goal, goal.id, []),
+        live != [],
+        agents = stalled_on_goal(target_agents, live),
+        agents != [],
+        do: %{goal: goal, agents: agents}
   end
 
-  # Each stalled goal paired with the stalled agents active on that goal — the
-  # per-goal breakdown the at-risk explainer renders.
-  defp stalled_details(stalled_goals, stalled_agents, target_id, bridges) do
-    Enum.map(stalled_goals, fn goal ->
-      %{
-        goal: goal,
-        agents: Enum.filter(stalled_agents, &on_goal?(&1, goal.id, target_id, bridges))
-      }
+  # The agents stalling one goal, judged only by the goal's own live tasks: an
+  # agent stalls it when a task it holds there is stuck, or when it is dormant
+  # and still holds one there. Each agent's `stuck` and `dormant` flags are
+  # narrowed to this goal, so an agent stuck on another goal's task is not
+  # named Stuck here.
+  defp stalled_on_goal(target_agents, live) do
+    Enum.flat_map(target_agents, fn agent ->
+      held = Enum.filter(live, &Claims.holds?(&1, identity(agent)))
+      stuck = Enum.any?(held, &Roster.stuck_task?/1)
+
+      if held != [] and (stuck or agent.dormant), do: [%{agent | stuck: stuck}], else: []
     end)
   end
 
-  defp on_goal?(agent, goal_id, target_id, bridges) do
-    # `bridges` maps every agent identity to its list of `{goal_id, target_id}`
-    # pairs (`[]` when it bridges to nothing). Use `Map.get/3` with an empty-list
-    # default rather than `Map.fetch!/2`: a missing key means "no bridges", which
-    # is the correct no-op for every consumer here — and it prevents a stray
-    # identity divergence (e.g. an association that failed to preload under a DB
-    # timeout) from raising a `KeyError` and crashing the whole /agents LiveView.
-    bridges
-    |> Map.get(identity(agent), [])
-    |> Enum.any?(fn {gid, tid} -> gid == goal_id and tid == target_id end)
+  # Member-goal id -> the goal's live tasks: unarchived and in Doing or Review.
+  # Only live work can stall a goal; done, archived and not-yet-started tasks
+  # never do.
+  defp live_tasks_by_goal(tasks) do
+    tasks
+    |> Enum.filter(&live_task?/1)
+    |> Enum.group_by(& &1.parent.id)
   end
+
+  defp live_task?(%{parent: %{id: _, target_id: target_id}} = task) when not is_nil(target_id),
+    do: Agents.unarchived?(task) and (Agents.doing?(task) or Agents.in_review?(task))
+
+  defp live_task?(_task), do: false
 
   # Agents with no bridge at all — every task lacks a parent goal or the parent
   # goal has no target — are returned outside the target rollup.
@@ -397,18 +426,6 @@ defmodule Kanban.Targets.DeliveryRollup do
     |> Map.get(identity(agent), [])
     |> Enum.any?(fn {_goal_id, tid} -> tid == target_id end)
   end
-
-  # The member goal ids of `target_id` that a stalled agent is active on.
-  defp stalled_goal_ids(stalled_agents, target_id, bridges) do
-    for agent <- stalled_agents,
-        {goal_id, tid} <- Map.get(bridges, identity(agent), []),
-        tid == target_id,
-        into: MapSet.new(),
-        do: goal_id
-  end
-
-  # An agent is stalled when the roster flagged it stuck or dormant.
-  defp stalled?(%Agent{stuck: stuck, dormant: dormant}), do: stuck or dormant
 
   defp identity(%Agent{name: name, owner_key: owner_key}), do: {name, owner_key}
 end
