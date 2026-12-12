@@ -38,6 +38,7 @@ defmodule Kanban.Organizations.OrgWorkspaces do
   alias Kanban.Accounts.User
   alias Kanban.ApiTokens
   alias Kanban.Boards.Board
+  alias Kanban.Imports.Queries
   alias Kanban.Organizations
   alias Kanban.Organizations.OrganizationMember
   alias Kanban.Organizations.OrganizationTelemetry
@@ -143,10 +144,11 @@ defmodule Kanban.Organizations.OrgWorkspaces do
   counted, so a board cannot be moved into it between the check and the
   archive.
 
-  Archiving revokes the workspace's API tokens and its open invitations in the
-  same transaction: an archived workspace holds no boards and cannot be
-  unarchived, so its tokens could never be used again, and its invitations
-  could never be accepted, resent or revoked.
+  Archiving revokes the workspace's API tokens and its open invitations, and
+  deletes its Jira import connections with their tokens, in the same
+  transaction: an archived workspace holds no boards and cannot be
+  unarchived, so its tokens and connections could never be used again, and
+  its invitations could never be accepted, resent or revoked.
 
   ## Examples
 
@@ -189,10 +191,12 @@ defmodule Kanban.Organizations.OrgWorkspaces do
     end
   end
 
-  # An archived workspace's tokens and open invitations can never be used
-  # again, so both are revoked. Returns the workspace.
+  # An archived workspace's tokens, open invitations and import connections
+  # can never be used again, so the first two are revoked and the connections,
+  # with their Jira tokens, deleted. Returns the workspace.
   defp revoke_access(archived, invitations) do
     ApiTokens.revoke_workspace_tokens(archived.id)
+    Queries.delete_workspace_connections(archived.id)
     InvitationRevocation.revoke(invitations)
     archived
   end

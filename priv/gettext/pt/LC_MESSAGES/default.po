@@ -18970,3 +18970,8 @@ msgstr "Iniciar uma importação chega em uma versão futura."
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr ", "
+
+#: lib/kanban/imports/connection.ex
+#, elixir-autogen, elixir-format
+msgid "must be a Jira Cloud address such as https://your-site.atlassian.net"
+msgstr "deve ser um endereço do Jira Cloud como https://your-site.atlassian.net"

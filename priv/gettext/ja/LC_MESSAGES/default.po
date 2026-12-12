@@ -18880,3 +18880,8 @@ msgstr "インポートの開始は今後のリリースで対応します。"
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr "、"
+
+#: lib/kanban/imports/connection.ex
+#, elixir-autogen, elixir-format
+msgid "must be a Jira Cloud address such as https://your-site.atlassian.net"
+msgstr "https://your-site.atlassian.net のような Jira Cloud のアドレスである必要があります"

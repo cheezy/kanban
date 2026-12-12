@@ -18883,3 +18883,8 @@ msgstr "启动导入将在后续版本中提供。"
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr "、"
+
+#: lib/kanban/imports/connection.ex
+#, elixir-autogen, elixir-format
+msgid "must be a Jira Cloud address such as https://your-site.atlassian.net"
+msgstr "必须是 https://your-site.atlassian.net 这样的 Jira Cloud 地址"
