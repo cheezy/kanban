@@ -12718,8 +12718,8 @@ msgstr "Observa a cada agente mientras trabaja, ve lo que te toca en todos los t
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
-msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from this page, with 8 seconds to undo."
-msgstr "Cuando una meta de un objetivo de entrega en riesgo se estanca, el propietario del objetivo o del tablero puede reasignarla o cambiar su prioridad desde esta página, con 8 segundos para deshacerlo."
+msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from the target's page, with 8 seconds to undo."
+msgstr "Cuando una meta de un objetivo de entrega en riesgo se estanca, el propietario del objetivo o del tablero puede reasignarla o cambiar su prioridad desde la página del objetivo, con 8 segundos para deshacerlo."
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format

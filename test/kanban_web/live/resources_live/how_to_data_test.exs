@@ -2914,12 +2914,15 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
     test "the agents and planning guides exist with their tags and steps" do
       expected = [
-        # The Delivery Health step left with the band in W3183.
-        {"watching-your-agents", "Watching Your Agents", ["ai-agents", "monitoring"], 8,
+        # The Delivery Health step left with the band in W3183; the four
+        # intervention steps left with the interventions (W3184).
+        {"watching-your-agents", "Watching Your Agents", ["ai-agents", "monitoring"], 4,
          ~D[2026-10-24]},
         {"your-work-across-boards", "Your Work Across Boards", ["planning", "workflow"], 5,
          ~D[2026-10-24]},
-        {"planning-with-targets", "Planning With Targets", ["planning", "workflow"], 9,
+        # Planning With Targets gained Reassigning or Reprioritizing a Goal
+        # and Undo from Watching Your Agents (W3184).
+        {"planning-with-targets", "Planning With Targets", ["planning", "workflow"], 13,
          ~D[2026-10-24]},
         {"planning-with-programs", "Planning With Programs", ["planning", "workflow"], 10,
          ~D[2026-12-01]}
@@ -2978,7 +2981,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
     end
 
     test "the intervention facts match the code" do
-      agents = agents_and_planning_content(["watching-your-agents"])
+      # The interventions are described on Planning With Targets alone since W3184.
+      agents = agents_and_planning_content(["planning-with-targets"])
       interventions = File.read!("lib/kanban/tasks/interventions.ex")
       transactions = File.read!("lib/kanban/tasks/intervention_transactions.ex")
       live_interventions = File.read!("lib/kanban_web/live/agents_live/interventions.ex")
@@ -3023,7 +3027,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~
                "one notification, for the goal, unless the goal was already theirs or you picked yourself"
 
-      assert agents =~ "Other members don't see them"
+      assert agents =~ "Everyone else who can open the page reads the reasons but sees no buttons"
       refute agents =~ "Members with modify or read-only access don't see them"
       assert agents =~ "notifications only come from paid boards"
 
@@ -3072,10 +3076,13 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert status =~ "slipped?(estimate, target.target_date) -> :at_risk"
       assert length(Regex.scan(~r/-> :at_risk$/m, status)) == 2
 
-      assert agents =~
-               "A target turns **At-risk** when its estimate slips past its date, or, when it has no estimate, when its work falls behind"
-
-      refute agents =~ "because a goal has stalled"
+      # Target status is explained on Planning With Targets, not on the Agents
+      # page guide (W3184).
+      planning = agents_and_planning_content(["planning-with-targets"])
+      assert planning =~ "- **At-risk**: the estimated completion is after the date."
+      assert planning =~ "Only when there's no estimate does Stride fall back to the calendar"
+      refute planning =~ "because a goal has stalled"
+      refute agents =~ "**At-risk**"
       assert roster =~ "@dormant_threshold_days 14"
       assert agents =~ "no activity for 14 days"
 
@@ -3085,6 +3092,132 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert agents =~ "the latest 200 events"
       assert File.read!("lib/kanban/agents/detail.ex") =~ "@agent_detail_activity_limit 20"
       assert agents =~ "its last 20 events"
+    end
+
+    # The page about agents (W3184): the delivery band, the at-risk explainer
+    # and the interventions left /agents, so the guide no longer describes them.
+    test "how_to_data pins Watching Your Agents without the delivery steps" do
+      {:ok, watching} = HowToData.get_how_to("watching-your-agents")
+
+      assert Enum.map(watching.steps, & &1.title) == [
+               "Opening the Agents Page",
+               "The Header",
+               "The Roster and the Feed",
+               "Looking at One Agent"
+             ]
+
+      agents = agents_and_planning_content(["watching-your-agents"])
+
+      for gone <- [
+            "time-range",
+            "Delivery trends",
+            "Delivery health",
+            "Delivery Health",
+            "Why targets are at risk",
+            "Reassign",
+            "Reprioritize",
+            "Undo",
+            "Goal reassigned"
+          ] do
+        refute agents =~ gone, "Watching Your Agents still describes #{gone}"
+      end
+
+      refute watching.description =~ "Reassign"
+      refute watching.description =~ "at-risk"
+
+      # The header keeps the board menu, the counts and today's tiles.
+      assert agents =~ "one board or **All boards**"
+      assert agents =~ "count what was created, claimed, completed and approved today"
+      assert agents =~ "Completions over time and cycle time are on **Metrics**"
+    end
+
+    test "how_to_data pins the live order text in The Roster and the Feed" do
+      agents = agents_and_planning_content(["watching-your-agents"])
+      roster = File.read!("lib/kanban/agents/roster.ex")
+      card = File.read!("lib/kanban_web/components/agent_roster_card.ex")
+      live_roster = File.read!("lib/kanban_web/live/agents_live/components/roster.ex")
+
+      # Stuck, Working longest on its task, Waiting, Idle, then Dormant.
+      assert roster =~ "5. **Dormant** agents, most recently active first."
+
+      assert agents =~
+               "stuck agents, then working agents, the one longest on its current task first, then agents waiting for review, then idle agents, the most recently active first"
+
+      assert agents =~ "folds into a Dormant group at the bottom"
+
+      # The card's target line: target and goal, with no status, only for a
+      # target the viewer can see.
+      assert card =~ ~s|aria-label={gettext("Advancing delivery target and goal")}|
+      assert card =~ "{@annotation.target.name}"
+      assert card =~ "{@annotation.goal.title}"
+
+      assert live_roster =~
+               "defp annotation(goal_targets, %{current_task: %{parent_id: goal_id}})"
+
+      assert agents =~
+               "When an agent's current task is under a goal in a delivery target you can see, its card names the target and the goal"
+
+      assert agents =~ "The name carries no status"
+      assert agents =~ "[Planning With Targets](/resources/planning-with-targets)"
+      refute agents =~ ~r/at-risk agents? (first|move)/i
+    end
+
+    test "how_to_data pins Planning With Targets without the Agents page status sentence" do
+      planning = agents_and_planning_content(["planning-with-targets"])
+
+      refute planning =~ "The Agents page shows the same statuses"
+      refute planning =~ "as they do on the Agents page"
+      refute planning =~ "the strip and the Agents page"
+      refute planning =~ "/resources/watching-your-agents"
+
+      {:ok, targets} = HowToData.get_how_to("planning-with-targets")
+      titles = Enum.map(targets.steps, & &1.title)
+
+      # The intervention steps moved here unrenamed, after Stepping In.
+      assert Enum.drop_while(titles, &(&1 != "Stepping In From the Target Page")) |> Enum.take(3) ==
+               [
+                 "Stepping In From the Target Page",
+                 "Reassigning or Reprioritizing a Goal",
+                 "Undo"
+               ]
+    end
+
+    test "how_to_data finds no link to a removed step" do
+      content =
+        for guide <- HowToData.all_how_tos(), step <- guide.steps, into: "" do
+          step.content <> "\n"
+        end
+
+      # Steps have no anchors, so a link to a step is a fragment on the guide.
+      refute content =~ ~r{/resources/watching-your-agents#}
+
+      for removed <- ["Why Targets Are at Risk", "Who Can Step In"] do
+        refute content =~ removed, "a guide still names the removed step #{removed}"
+      end
+
+      # Only the Agents page guide itself mentions the Agents page's delivery
+      # features as somewhere to go; none points back for interventions.
+      refute content =~ ~r/as they do on the Agents page|Agents page shows the same statuses/
+    end
+
+    test "how_to_data finds a translation for each changed string in every locale" do
+      msgid =
+        "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from the target's page, with 8 seconds to undo."
+
+      assert File.read!("lib/kanban_web/controllers/page_html/product.html.heex") =~ msgid
+      assert File.read!("priv/gettext/default.pot") =~ ~s|msgid "#{msgid}"|
+
+      for locale <- ~w(de es fr ja pt zh) do
+        po = File.read!("priv/gettext/#{locale}/LC_MESSAGES/default.po")
+
+        [entry | _] =
+          Regex.run(~r/(#[^\n]*\n)*msgid "#{Regex.escape(msgid)}"\nmsgstr "([^"]+)"/, po)
+
+        refute entry =~ "fuzzy", "#{locale} has a fuzzy translation"
+        refute entry =~ ~s|msgstr ""|, "#{locale} has no translation"
+      end
+
+      assert File.read!("priv/gettext/en/LC_MESSAGES/default.po") =~ ~s|msgid "#{msgid}"|
     end
 
     test "the My Work facts match the code" do

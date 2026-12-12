@@ -12723,8 +12723,8 @@ msgstr "Beobachten Sie jeden Agenten bei der Arbeit, sehen Sie, was Ihnen über 
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
-msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from this page, with 8 seconds to undo."
-msgstr "Wenn ein Ziel unter einer gefährdeten Zielvorgabe stockt, kann der Eigentümer der Zielvorgabe oder des Boards es auf dieser Seite neu zuweisen oder neu priorisieren, mit 8 Sekunden zum Rückgängigmachen."
+msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from the target's page, with 8 seconds to undo."
+msgstr "Wenn ein Ziel unter einer gefährdeten Zielvorgabe stockt, kann der Eigentümer der Zielvorgabe oder des Boards es auf der Seite der Zielvorgabe neu zuweisen oder neu priorisieren, mit 8 Sekunden zum Rückgängigmachen."
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format

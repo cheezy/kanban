@@ -12651,8 +12651,8 @@ msgstr "各エージェントの作業を見守り、ボードをまたいで自
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
-msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from this page, with 8 seconds to undo."
-msgstr "リスクのあるデリバリーターゲットのゴールが停滞したとき、ターゲットのオーナーまたはボードのオーナーは、このページから再割り当てや優先度の変更ができ、8秒以内なら元に戻せます。"
+msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from the target's page, with 8 seconds to undo."
+msgstr "リスクのあるデリバリーターゲットのゴールが停滞したとき、ターゲットのオーナーまたはボードのオーナーは、ターゲットのページから再割り当てや優先度の変更ができ、8秒以内なら元に戻せます。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format

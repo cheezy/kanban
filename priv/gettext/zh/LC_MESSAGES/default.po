@@ -12654,8 +12654,8 @@ msgstr "观察每个代理的工作，跨看板查看属于你的任务，朝着
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
-msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from this page, with 8 seconds to undo."
-msgstr "当有风险的交付目标下的某个目标停滞时，交付目标的所有者或看板所有者可以在此页面重新分配它或调整其优先级，并有 8 秒时间撤销。"
+msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from the target's page, with 8 seconds to undo."
+msgstr "当有风险的交付目标下的某个目标停滞时，交付目标的所有者或看板所有者可以在交付目标的页面上重新分配它或调整其优先级，并有 8 秒时间撤销。"
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format

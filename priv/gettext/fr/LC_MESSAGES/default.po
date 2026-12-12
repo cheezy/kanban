@@ -12673,8 +12673,8 @@ msgstr "Observez chaque agent au travail, voyez ce qui vous revient sur tous les
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format
-msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from this page, with 8 seconds to undo."
-msgstr "Quand un objectif d'une cible de livraison à risque est bloqué, le propriétaire de la cible ou du tableau peut le réassigner ou changer sa priorité depuis cette page, avec 8 secondes pour annuler."
+msgid "When a goal under an at-risk delivery target stalls, the target's owner or the board's owner can reassign or reprioritize it from the target's page, with 8 seconds to undo."
+msgstr "Quand un objectif d'une cible de livraison à risque est bloqué, le propriétaire de la cible ou du tableau peut le réassigner ou changer sa priorité depuis la page de la cible, avec 8 secondes pour annuler."
 
 #: lib/kanban_web/controllers/page_html/product.html.heex
 #, elixir-autogen, elixir-format

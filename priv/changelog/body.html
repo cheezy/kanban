@@ -226,6 +226,28 @@
               <code>docs/api/post_tasks_claim.md</code> and
               <code>docs/api/me_agents.md</code>.
             </li>
+            <li>
+              <strong>The Agents page is about agents.</strong> The Agents
+              page (<code>/agents</code>) no longer shows delivery. The
+              delivery trends, the header's average cycle time and its
+              time-range menu are gone: completions over time and cycle time
+              are on the Metrics page (<code>/metrics</code>), and the
+              success rate is dropped, not moved. The delivery health counts
+              are gone too, since each target shows its own status on its
+              page and in the <strong>Targets</strong> strip.
+              <strong>Why targets are at risk</strong>, with
+              <strong>Reassign</strong>, <strong>Reprioritize</strong> and
+              their <strong>Undo</strong>, is on each at-risk target's page
+              (<code>/targets/:id</code>) as
+              <strong>Why this target is at risk</strong>. A roster card still
+              names the delivery target and goal its agent's task is
+              advancing, and the roster now puts stuck agents first, then
+              working agents, the one longest on its task first, then agents
+              waiting for review, then idle agents, then dormant ones. The
+              Resources guides <em>Watching Your Agents</em> and
+              <em>Planning With Targets</em> describe the pages as they are
+              now.
+            </li>
           </ul>
         </div>
       </section>

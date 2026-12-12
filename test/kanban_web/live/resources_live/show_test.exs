@@ -44,6 +44,8 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
         assert html =~ "via stride:task-runner", locale
         assert html =~ "is the work of the agent that claimed it", locale
         assert html =~ "A task waiting in Review is never Stuck", locale
+        assert html =~ "its card names the target and the goal", locale
+        refute html =~ "Why Targets Are at Risk", locale
       end
     end
   end
@@ -669,7 +671,9 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
 
       {:ok, _view, agents} = live(conn, ~p"/resources/watching-your-agents")
       assert agents =~ ~s(href="/resources/planning-with-targets")
-      assert agents =~ ~s(href="/resources/using-stride-with-a-team")
+      # The goal-owner link moved to Planning With Targets with the
+      # interventions (W3184).
+      refute agents =~ ~s(href="/resources/using-stride-with-a-team")
 
       {:ok, _view, my_work} = live(conn, ~p"/resources/your-work-across-boards")
       assert my_work =~ ~s(href="/resources/planning-with-targets")

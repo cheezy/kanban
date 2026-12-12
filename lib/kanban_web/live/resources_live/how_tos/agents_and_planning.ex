@@ -28,10 +28,10 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
         id: "watching-your-agents",
         title: "Watching Your Agents",
         description:
-          "See what every agent is doing across your boards, spot stuck work and at-risk targets, and step in with Reassign or Reprioritize.",
+          "See what every agent is doing across your boards, spot stuck work, and see which delivery target each agent is advancing.",
         tags: ["ai-agents", "monitoring"],
         content_type: "guide",
-        reading_time: 6,
+        reading_time: 4,
         created_at: ~D[2026-10-24],
         steps: [
           %{
@@ -51,7 +51,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "The Roster and the Feed",
             content:
-              "On the left, a card for each agent shows whether it is **Working**, **Waiting for review** or **Idle**, with its tasks **Today**, its **Success** rate and its **Claims**. The agents that need attention come first: stuck agents, then working agents, the one longest on its current task first, then agents waiting for review, then idle agents, the most recently active first. An agent with no activity for 14 days folds into a Dormant group at the bottom.\n\nA subagent is named after the agent that started it, with its own name in brackets, as in *Claude Opus 5.5 (stride:task-runner)*. It has no card of its own: its work is rolled up into its parent's card, which names it under the agent's name, as in *via stride:task-runner*. The card shows the busiest status of the agent and its subagents, a task they both worked on counts once, and the card's details include the subagents' work. Agents run by different people are never rolled together.\n\nOn the right, the feed lists the latest 200 events, grouped under **Today**, **Yesterday** and earlier dates. Use **All**, **Claims**, **Reviewed** and **Completions** to filter it. Newly created tasks appear only under **All**. The page updates by itself as agents work.\n\nWhile an agent is **Waiting for review**, its task in Review can hold a diff of the code the agent changed, if the agent sent one. Stride keeps a diff only for a task that needs review, deletes it once the review is decided and never puts it in a workspace export, and an Organization can refuse diffs altogether. [Reading a Task's Details](/resources/reading-a-tasks-details) shows where to read the diff.",
+              "On the left, a card for each agent shows whether it is **Working**, **Waiting for review** or **Idle**, with its tasks **Today**, its **Success** rate and its **Claims**. The agents that need attention come first: stuck agents, then working agents, the one longest on its current task first, then agents waiting for review, then idle agents, the most recently active first. An agent with no activity for 14 days folds into a Dormant group at the bottom.\n\nWhen an agent's current task is under a goal in a delivery target you can see, its card names the target and the goal, as in *Spring release · Billing export*. The name carries no status: a target's status, why it's at risk and the buttons to step in are on the target's page, as [Planning With Targets](/resources/planning-with-targets) explains. The feed shows the same target and goal on each event whose task is under such a goal.\n\nA subagent is named after the agent that started it, with its own name in brackets, as in *Claude Opus 5.5 (stride:task-runner)*. It has no card of its own: its work is rolled up into its parent's card, which names it under the agent's name, as in *via stride:task-runner*. The card shows the busiest status of the agent and its subagents, a task they both worked on counts once, and the card's details include the subagents' work. Agents run by different people are never rolled together.\n\nOn the right, the feed lists the latest 200 events, grouped under **Today**, **Yesterday** and earlier dates. Use **All**, **Claims**, **Reviewed** and **Completions** to filter it. Newly created tasks appear only under **All**. The page updates by itself as agents work.\n\nWhile an agent is **Waiting for review**, its task in Review can hold a diff of the code the agent changed, if the agent sent one. Stride keeps a diff only for a task that needs review, deletes it once the review is decided and never puts it in a workspace export, and an Organization can refuse diffs altogether. [Reading a Task's Details](/resources/reading-a-tasks-details) shows where to read the diff.",
             image: "/images/resources/guides/watching-your-agents-step-4.png",
             image_width: 1194,
             image_height: 426
@@ -63,30 +63,6 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
             image: "/images/resources/guides/watching-your-agents-step-5.png",
             image_width: 1184,
             image_height: 518
-          },
-          %{
-            title: "Why Targets Are at Risk",
-            content:
-              "A target turns **At-risk** when its estimate slips past its date, or, when it has no estimate, when its work falls behind, as [Planning With Targets](/resources/planning-with-targets) explains. When a target is at risk, **Why targets are at risk** appears on the page and gives the reason. It lists each stalled goal with the agents holding it up, says when the estimate is after the target date, and says when there is no estimate yet and the work has fallen behind. A goal has stalled when an agent working on it is **Stuck** or **Dormant**.",
-            image: nil
-          },
-          %{
-            title: "Who Can Step In",
-            content:
-              "Next to a stalled goal, **Reassign** and **Reprioritize** let you get it moving again. They appear only for:\n\n- the target's owner, if they also belong to the goal's board, with any access, or\n- the board's owner. An org-admin counts as the owner of their Organization's boards.\n\nOther members don't see them, and Stride checks again when you confirm. No paid plan is needed.",
-            image: nil
-          },
-          %{
-            title: "Reassigning or Reprioritizing a Goal",
-            content:
-              "The dialog lists the goal and the tasks under it that haven't started yet and that no one has claimed. Tasks in Doing, Review or Done are never changed.\n\n- **Reassign**: pick someone in **New owner**. Only the board's owner, members with modify access and org-admins are offered.\n- **Reprioritize**: pick a **New priority**: **Low**, **Medium**, **High** or **Critical**.\n\nClick **Reassign** or **Reprioritize** to apply it, or **Cancel**. A task that has moved on by the time you confirm is left alone, and the message names any task it skipped as already claimed.\n\nThe new owner gets one notification, for the goal, unless the goal was already theirs or you picked yourself. Reprioritizing sends none. While plans are on, notifications only come from paid boards, as [Free and Paid Boards](/resources/free-and-paid-boards) explains. Each changed task records the change in its history.\n\nThis is narrower than changing the goal's owner on its edit form, which moves all of its unfinished tasks. [Using Stride With a Team](/resources/using-stride-with-a-team) covers that.",
-            image: nil
-          },
-          %{
-            title: "Undo",
-            content:
-              "After a change, a message at the bottom of the page says **Goal reassigned.** or **Goal reprioritized.** and offers **Undo** for 8 seconds. Undo puts each task back the way it was, except a task that has been claimed or has moved on since.\n\nYou can't undo a change once the 8 seconds are up, after you make another change, or after you reload or leave the page. If you've lost the right to step in, Stride says **You are no longer allowed to undo this change.**",
-            image: nil
           }
         ]
       },
@@ -185,7 +161,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Progress and Status",
             content:
-              "Progress counts the tasks under the target's goals. An archived task counts only if it was completed.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the estimated completion is after the date. The estimate comes from how long tasks have been taking on those boards, so an estimate on or before the date reads **On-track** even when the work started slowly. Only when there's no estimate does Stride fall back to the calendar: the target is at risk when the share of work done trails the share of time gone by more than 15 points.\n- **On-track**: anything else, including a target with no goals.\n\nThe Agents page shows the same statuses, as [Watching Your Agents](/resources/watching-your-agents) explains.",
+              "Progress counts the tasks under the target's goals. An archived task counts only if it was completed.\n\n- **Complete**: every goal is done.\n- **Missed**: the date has passed.\n- **At-risk**: the estimated completion is after the date. The estimate comes from how long tasks have been taking on those boards, so an estimate on or before the date reads **On-track** even when the work started slowly. Only when there's no estimate does Stride fall back to the calendar: the target is at risk when the share of work done trails the share of time gone by more than 15 points.\n- **On-track**: anything else, including a target with no goals.",
             image: nil
           },
           %{
@@ -197,13 +173,25 @@ defmodule KanbanWeb.ResourcesLive.HowTos.AgentsAndPlanning do
           %{
             title: "Stepping In From the Target Page",
             content:
-              "Next to each stalled goal, **Reassign** and **Reprioritize** let you get it moving again, without leaving the target page. They appear only for:\n\n- the target's owner, if they also belong to the goal's board, with any access, or\n- the board's owner. An org-admin counts as the owner of their Organization's boards.\n\nEveryone else who can open the page reads the reasons but sees no buttons, and Stride checks again when you confirm. The dialogs and **Undo** work as they do on the Agents page, as [Watching Your Agents](/resources/watching-your-agents) explains, and the section reloads after each change.",
+              "Next to each stalled goal, **Reassign** and **Reprioritize** let you get it moving again, without leaving the target page. They appear only for:\n\n- the target's owner, if they also belong to the goal's board, with any access, or\n- the board's owner. An org-admin counts as the owner of their Organization's boards.\n\nEveryone else who can open the page reads the reasons but sees no buttons, and Stride checks again when you confirm. No paid plan is needed. The section reloads after each change.",
+            image: nil
+          },
+          %{
+            title: "Reassigning or Reprioritizing a Goal",
+            content:
+              "The dialog lists the goal and the tasks under it that haven't started yet and that no one has claimed. Tasks in Doing, Review or Done are never changed.\n\n- **Reassign**: pick someone in **New owner**. Only the board's owner, members with modify access and org-admins are offered.\n- **Reprioritize**: pick a **New priority**: **Low**, **Medium**, **High** or **Critical**.\n\nClick **Reassign** or **Reprioritize** to apply it, or **Cancel**. A task that has moved on by the time you confirm is left alone, and the message names any task it skipped as already claimed.\n\nThe new owner gets one notification, for the goal, unless the goal was already theirs or you picked yourself. Reprioritizing sends none. While plans are on, notifications only come from paid boards, as [Free and Paid Boards](/resources/free-and-paid-boards) explains. Each changed task records the change in its history.\n\nThis is narrower than changing the goal's owner on its edit form, which moves all of its unfinished tasks. [Using Stride With a Team](/resources/using-stride-with-a-team) covers that.",
+            image: nil
+          },
+          %{
+            title: "Undo",
+            content:
+              "After a change, a message at the bottom of the page says **Goal reassigned.** or **Goal reprioritized.** and offers **Undo** for 8 seconds. Undo puts each task back the way it was, except a task that has been claimed or has moved on since.\n\nYou can't undo a change once the 8 seconds are up, after you make another change, or after you reload or leave the page. If you've lost the right to step in, Stride says **You are no longer allowed to undo this change.**",
             image: nil
           },
           %{
             title: "Archiving a Finished Target",
             content:
-              "Once a target is **Complete**, its owner sees **Archive target** on its page. Confirm, and the target leaves the strip and the Agents page. Only a complete target can be archived, so a target with no goals never can.",
+              "Once a target is **Complete**, its owner sees **Archive target** on its page. Confirm, and the target leaves the strip. Only a complete target can be archived, so a target with no goals never can.",
             image: nil
           },
           %{
