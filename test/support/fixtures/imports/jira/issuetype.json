@@ -1,0 +1,294 @@
+[
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10011",
+    "id": "10011",
+    "description": "A small piece of work that's part of a larger task.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+    "name": "Sub-task",
+    "untranslatedName": "Sub-task",
+    "subtask": true,
+    "avatarId": 10316,
+    "hierarchyLevel": -1
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10002",
+    "id": "10002",
+    "description": "Subtasks track small pieces of work that are part of a larger task.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+    "name": "Subtask",
+    "untranslatedName": "Subtask",
+    "subtask": true,
+    "avatarId": 10316,
+    "hierarchyLevel": -1,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10000"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10007",
+    "id": "10007",
+    "description": "Subtasks track small pieces of work that are part of a larger task.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+    "name": "Subtask",
+    "untranslatedName": "Subtask",
+    "subtask": true,
+    "avatarId": 10316,
+    "hierarchyLevel": -1,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10001"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10014",
+    "id": "10014",
+    "description": "Subtasks track small pieces of work that are part of a larger task.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+    "name": "Subtask",
+    "untranslatedName": "Subtask",
+    "subtask": true,
+    "avatarId": 10316,
+    "hierarchyLevel": -1,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10003"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10015",
+    "id": "10015",
+    "description": "",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+    "name": "Task",
+    "untranslatedName": "Task",
+    "subtask": false,
+    "avatarId": 10318,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10003"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10003",
+    "id": "10003",
+    "description": "Tasks track small, distinct pieces of work.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+    "name": "Task",
+    "untranslatedName": "Task",
+    "subtask": false,
+    "avatarId": 10318,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10000"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10004",
+    "id": "10004",
+    "description": "Stories track functionality or features expressed as user goals.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+    "name": "Story",
+    "untranslatedName": "Story",
+    "subtask": false,
+    "avatarId": 10315,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10000"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10005",
+    "id": "10005",
+    "description": "Stories track functionality or features expressed as user goals.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10300?size=medium",
+    "name": "Story",
+    "untranslatedName": "Story",
+    "subtask": false,
+    "avatarId": 10300,
+    "hierarchyLevel": 0
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10012",
+    "id": "10012",
+    "description": "A problem or error.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+    "name": "Bug",
+    "untranslatedName": "Bug",
+    "subtask": false,
+    "avatarId": 10303,
+    "hierarchyLevel": 0
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10016",
+    "id": "10016",
+    "description": "",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+    "name": "Story",
+    "untranslatedName": "Story",
+    "subtask": false,
+    "avatarId": 10315,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10003"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10017",
+    "id": "10017",
+    "description": "",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10314?size=medium",
+    "name": "Feature",
+    "untranslatedName": "Feature",
+    "subtask": false,
+    "avatarId": 10314,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10003"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10018",
+    "id": "10018",
+    "description": "",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+    "name": "Bug",
+    "untranslatedName": "Bug",
+    "subtask": false,
+    "avatarId": 10303,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10003"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10008",
+    "id": "10008",
+    "description": "Tasks track small, distinct pieces of work.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+    "name": "Task",
+    "untranslatedName": "Task",
+    "subtask": false,
+    "avatarId": 10318,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10001"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10009",
+    "id": "10009",
+    "description": "Stories track functionality or features expressed as user goals.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+    "name": "Story",
+    "untranslatedName": "Story",
+    "subtask": false,
+    "avatarId": 10315,
+    "hierarchyLevel": 0,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10001"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10010",
+    "id": "10010",
+    "description": "A small, distinct piece of work.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+    "name": "Task",
+    "untranslatedName": "Task",
+    "subtask": false,
+    "avatarId": 10318,
+    "hierarchyLevel": 0
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10006",
+    "id": "10006",
+    "description": "Epics track collections of related bugs, stories, and tasks.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+    "name": "Epic",
+    "untranslatedName": "Epic",
+    "subtask": false,
+    "avatarId": 10307,
+    "hierarchyLevel": 1,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10001"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10013",
+    "id": "10013",
+    "description": "Epics track collections of related bugs, stories, and tasks.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+    "name": "Epic",
+    "untranslatedName": "Epic",
+    "subtask": false,
+    "avatarId": 10307,
+    "hierarchyLevel": 1,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10003"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10001",
+    "id": "10001",
+    "description": "Epics track collections of related bugs, stories, and tasks.",
+    "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+    "name": "Epic",
+    "untranslatedName": "Epic",
+    "subtask": false,
+    "avatarId": 10307,
+    "hierarchyLevel": 1,
+    "scope": {
+      "type": "PROJECT",
+      "project": {
+        "id": "10000"
+      }
+    }
+  },
+  {
+    "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10000",
+    "id": "10000",
+    "description": "A big user story that needs to be broken down. Created by Jira Software - do not edit or delete.",
+    "iconUrl": "https://example-site.atlassian.net/images/icons/issuetypes/epic.svg",
+    "name": "Epic",
+    "untranslatedName": "Epic",
+    "subtask": false,
+    "hierarchyLevel": 1
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "workingHoursPerDay": 8.0,
+  "workingDaysPerWeek": 5.0,
+  "timeFormat": "pretty",
+  "defaultUnit": "minute"
+}

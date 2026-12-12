@@ -1,0 +1,189 @@
+{
+  "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-29/changelog?maxResults=100&startAt=100",
+  "maxResults": 100,
+  "startAt": 100,
+  "total": 106,
+  "isLast": true,
+  "values": [
+    {
+      "id": "10289",
+      "author": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "emailAddress": "importer@example.com",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true,
+        "timeZone": "Etc/GMT+5",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-11T19:22:28.636-0500",
+      "items": [
+        {
+          "field": "summary",
+          "fieldtype": "jira",
+          "fieldId": "summary",
+          "from": null,
+          "fromString": "Task with an empty description (edit 100)",
+          "to": null,
+          "toString": "Task with an empty description (edit 101)"
+        }
+      ]
+    },
+    {
+      "id": "10290",
+      "author": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "emailAddress": "importer@example.com",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true,
+        "timeZone": "Etc/GMT+5",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-11T19:22:29.327-0500",
+      "items": [
+        {
+          "field": "summary",
+          "fieldtype": "jira",
+          "fieldId": "summary",
+          "from": null,
+          "fromString": "Task with an empty description (edit 101)",
+          "to": null,
+          "toString": "Task with an empty description (edit 102)"
+        }
+      ]
+    },
+    {
+      "id": "10291",
+      "author": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "emailAddress": "importer@example.com",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true,
+        "timeZone": "Etc/GMT+5",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-11T19:22:29.994-0500",
+      "items": [
+        {
+          "field": "summary",
+          "fieldtype": "jira",
+          "fieldId": "summary",
+          "from": null,
+          "fromString": "Task with an empty description (edit 102)",
+          "to": null,
+          "toString": "Task with an empty description (edit 103)"
+        }
+      ]
+    },
+    {
+      "id": "10292",
+      "author": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "emailAddress": "importer@example.com",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true,
+        "timeZone": "Etc/GMT+5",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-11T19:22:30.752-0500",
+      "items": [
+        {
+          "field": "summary",
+          "fieldtype": "jira",
+          "fieldId": "summary",
+          "from": null,
+          "fromString": "Task with an empty description (edit 103)",
+          "to": null,
+          "toString": "Task with an empty description (edit 104)"
+        }
+      ]
+    },
+    {
+      "id": "10293",
+      "author": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "emailAddress": "importer@example.com",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true,
+        "timeZone": "Etc/GMT+5",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-11T19:22:31.296-0500",
+      "items": [
+        {
+          "field": "summary",
+          "fieldtype": "jira",
+          "fieldId": "summary",
+          "from": null,
+          "fromString": "Task with an empty description (edit 104)",
+          "to": null,
+          "toString": "Task with an empty description (edit 105)"
+        }
+      ]
+    },
+    {
+      "id": "10294",
+      "author": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "emailAddress": "importer@example.com",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true,
+        "timeZone": "Etc/GMT+5",
+        "accountType": "atlassian"
+      },
+      "created": "2026-12-11T19:22:31.980-0500",
+      "items": [
+        {
+          "field": "summary",
+          "fieldtype": "jira",
+          "fieldId": "summary",
+          "from": null,
+          "fromString": "Task with an empty description (edit 105)",
+          "to": null,
+          "toString": "Task with an empty description"
+        }
+      ]
+    }
+  ]
+}

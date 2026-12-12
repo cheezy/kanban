@@ -1,0 +1,1520 @@
+{
+  "issues": [
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations,customfield_10010.requestTypePractice",
+      "id": "10017",
+      "self": "https://example-site.atlassian.net/rest/api/3/issue/10017",
+      "key": "STRA-5",
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 5,
+        "total": 5,
+        "histories": [
+          {
+            "id": "10188",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:06:34.145-0500",
+            "items": [
+              {
+                "field": "Link",
+                "fieldtype": "jira",
+                "from": null,
+                "fromString": null,
+                "to": "STRA-3",
+                "toString": "This work item is blocked by STRA-3"
+              }
+            ]
+          },
+          {
+            "id": "10185",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:06:33.341-0500",
+            "items": [
+              {
+                "field": "Link",
+                "fieldtype": "jira",
+                "from": "STRA-3",
+                "fromString": "This work item blocks STRA-3",
+                "to": null,
+                "toString": null
+              }
+            ]
+          },
+          {
+            "id": "10146",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:17.421-0500",
+            "items": [
+              {
+                "field": "Link",
+                "fieldtype": "jira",
+                "from": null,
+                "fromString": null,
+                "to": "STRA-3",
+                "toString": "This work item blocks STRA-3"
+              }
+            ]
+          },
+          {
+            "id": "10069",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:03:07.449-0500",
+            "items": [
+              {
+                "field": "Story",
+                "fieldtype": "jira",
+                "fieldId": "child",
+                "from": null,
+                "fromString": null,
+                "to": "10035",
+                "toString": "STRA-23"
+              }
+            ]
+          },
+          {
+            "id": "10067",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:03:06.345-0500",
+            "items": [
+              {
+                "field": "Story",
+                "fieldtype": "jira",
+                "fieldId": "child",
+                "from": null,
+                "fromString": null,
+                "to": "10034",
+                "toString": "STRA-22"
+              }
+            ]
+          }
+        ]
+      },
+      "fields": {
+        "statuscategorychangedate": "2026-12-11T19:02:46.811-0500",
+        "issuetype": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10000",
+          "id": "10000",
+          "description": "A big user story that needs to be broken down. Created by Jira Software - do not edit or delete.",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/issuetypes/epic.svg",
+          "name": "Epic",
+          "subtask": false,
+          "hierarchyLevel": 1
+        },
+        "timespent": null,
+        "customfield_10030": null,
+        "project": {
+          "self": "https://example-site.atlassian.net/rest/api/3/project/10002",
+          "id": "10002",
+          "key": "STRA",
+          "name": "Stride Import A (company-managed Scrum)",
+          "projectTypeKey": "software",
+          "simplified": false,
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          }
+        },
+        "customfield_10031": null,
+        "customfield_10032": null,
+        "fixVersions": [],
+        "customfield_10033": null,
+        "aggregatetimespent": null,
+        "customfield_10034": null,
+        "statusCategory": {
+          "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+          "id": 2,
+          "key": "new",
+          "colorName": "blue-gray",
+          "name": "To Do"
+        },
+        "resolution": null,
+        "customfield_10035": null,
+        "customfield_10036": null,
+        "customfield_10037": null,
+        "customfield_10027": null,
+        "customfield_10028": null,
+        "customfield_10029": null,
+        "resolutiondate": null,
+        "workratio": -1,
+        "watches": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-5/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "lastViewed": null,
+        "created": "2026-12-11T19:02:46.475-0500",
+        "customfield_10020": null,
+        "customfield_10021": null,
+        "customfield_10022": null,
+        "customfield_10023": null,
+        "priority": {
+          "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+          "name": "Medium",
+          "id": "3"
+        },
+        "customfield_10024": null,
+        "customfield_10025": null,
+        "labels": [],
+        "customfield_10026": null,
+        "customfield_10016": null,
+        "customfield_10017": "dark_blue",
+        "customfield_10019": "0|i0003o:",
+        "timeestimate": null,
+        "aggregatetimeoriginalestimate": null,
+        "versions": [],
+        "issuelinks": [
+          {
+            "id": "10016",
+            "self": "https://example-site.atlassian.net/rest/api/3/issueLink/10016",
+            "type": {
+              "id": "10000",
+              "name": "Blocks",
+              "inward": "is blocked by",
+              "outward": "blocks",
+              "self": "https://example-site.atlassian.net/rest/api/3/issueLinkType/10000"
+            },
+            "inwardIssue": {
+              "id": "10015",
+              "key": "STRA-3",
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10015",
+              "fields": {
+                "summary": "Onboarding emails (started)",
+                "status": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/status/3",
+                  "description": "This work item is being actively worked on at the moment by the assignee.",
+                  "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/inprogress.png",
+                  "name": "In Progress",
+                  "id": "3",
+                  "statusCategory": {
+                    "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/4",
+                    "id": 4,
+                    "key": "indeterminate",
+                    "colorName": "yellow",
+                    "name": "In Progress"
+                  }
+                },
+                "priority": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+                  "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+                  "name": "Medium",
+                  "id": "3"
+                },
+                "issuetype": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10000",
+                  "id": "10000",
+                  "description": "A big user story that needs to be broken down. Created by Jira Software - do not edit or delete.",
+                  "iconUrl": "https://example-site.atlassian.net/images/icons/issuetypes/epic.svg",
+                  "name": "Epic",
+                  "subtask": false,
+                  "hierarchyLevel": 1
+                }
+              }
+            }
+          }
+        ],
+        "assignee": null,
+        "updated": "2026-12-11T19:06:34.145-0500",
+        "status": {
+          "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+          "name": "To Do",
+          "id": "10006",
+          "statusCategory": {
+            "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "blue-gray",
+            "name": "To Do"
+          }
+        },
+        "components": [],
+        "customfield_10050": null,
+        "customfield_10051": null,
+        "timeoriginalestimate": null,
+        "customfield_10052": null,
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Not started; the run leaves this epic in Jira."
+                }
+              ]
+            }
+          ]
+        },
+        "customfield_10010": null,
+        "customfield_10011": null,
+        "customfield_10012": {
+          "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10016",
+          "value": "To Do",
+          "id": "10016"
+        },
+        "customfield_10013": "ghx-label-4",
+        "customfield_10014": null,
+        "timetracking": {},
+        "customfield_10015": null,
+        "customfield_10005": null,
+        "customfield_10049": null,
+        "customfield_10006": null,
+        "customfield_10007": null,
+        "security": null,
+        "customfield_10008": null,
+        "attachment": [],
+        "aggregatetimeestimate": null,
+        "customfield_10009": null,
+        "summary": "Billing reports (leave in Jira)",
+        "creator": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "subtasks": [],
+        "customfield_10040": [],
+        "customfield_10042": null,
+        "reporter": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "customfield_10043": null,
+        "aggregateprogress": {
+          "progress": 0,
+          "total": 0
+        },
+        "customfield_10044": null,
+        "customfield_10045": null,
+        "customfield_10001": null,
+        "customfield_10002": [],
+        "customfield_10046": null,
+        "customfield_10003": null,
+        "customfield_10047": null,
+        "customfield_10004": null,
+        "customfield_10048": null,
+        "customfield_10038": null,
+        "environment": null,
+        "duedate": null,
+        "progress": {
+          "progress": 0,
+          "total": 0
+        },
+        "votes": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-5/votes",
+          "votes": 0,
+          "hasVoted": false
+        },
+        "comment": {
+          "comments": [],
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10017/comment",
+          "maxResults": 0,
+          "total": 0,
+          "startAt": 0
+        },
+        "worklog": {
+          "startAt": 0,
+          "maxResults": 20,
+          "total": 0,
+          "worklogs": []
+        }
+      }
+    },
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations,customfield_10010.requestTypePractice",
+      "id": "10018",
+      "self": "https://example-site.atlassian.net/rest/api/3/issue/10018",
+      "key": "STRA-6",
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 2,
+        "total": 2,
+        "histories": [
+          {
+            "id": "10129",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:04:15.919-0500",
+            "items": [
+              {
+                "field": "resolution",
+                "fieldtype": "jira",
+                "fieldId": "resolution",
+                "from": null,
+                "fromString": null,
+                "to": "10000",
+                "toString": "Done"
+              },
+              {
+                "field": "status",
+                "fieldtype": "jira",
+                "fieldId": "status",
+                "from": "10006",
+                "fromString": "To Do",
+                "to": "10007",
+                "toString": "Done"
+              }
+            ]
+          },
+          {
+            "id": "10071",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:03:08.446-0500",
+            "items": [
+              {
+                "field": "Task",
+                "fieldtype": "jira",
+                "fieldId": "child",
+                "from": null,
+                "fromString": null,
+                "to": "10036",
+                "toString": "STRA-24"
+              }
+            ]
+          }
+        ]
+      },
+      "fields": {
+        "statuscategorychangedate": "2026-12-11T19:04:15.919-0500",
+        "issuetype": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10000",
+          "id": "10000",
+          "description": "A big user story that needs to be broken down. Created by Jira Software - do not edit or delete.",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/issuetypes/epic.svg",
+          "name": "Epic",
+          "subtask": false,
+          "hierarchyLevel": 1
+        },
+        "timespent": null,
+        "customfield_10030": null,
+        "project": {
+          "self": "https://example-site.atlassian.net/rest/api/3/project/10002",
+          "id": "10002",
+          "key": "STRA",
+          "name": "Stride Import A (company-managed Scrum)",
+          "projectTypeKey": "software",
+          "simplified": false,
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          }
+        },
+        "customfield_10031": null,
+        "customfield_10032": null,
+        "fixVersions": [],
+        "customfield_10033": null,
+        "aggregatetimespent": null,
+        "customfield_10034": null,
+        "statusCategory": {
+          "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/3",
+          "id": 3,
+          "key": "done",
+          "colorName": "green",
+          "name": "Done"
+        },
+        "resolution": {
+          "self": "https://example-site.atlassian.net/rest/api/3/resolution/10000",
+          "id": "10000",
+          "description": "",
+          "name": "Done"
+        },
+        "customfield_10035": null,
+        "customfield_10036": null,
+        "customfield_10037": null,
+        "customfield_10027": null,
+        "customfield_10028": null,
+        "customfield_10029": "10007_*:*_1_*:*_0_*|*_10006_*:*_1_*:*_88713",
+        "resolutiondate": "2026-12-11T19:04:15.880-0500",
+        "workratio": -1,
+        "watches": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-6/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "lastViewed": null,
+        "created": "2026-12-11T19:02:47.206-0500",
+        "customfield_10020": null,
+        "customfield_10021": null,
+        "customfield_10022": null,
+        "customfield_10023": null,
+        "priority": {
+          "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+          "name": "Medium",
+          "id": "3"
+        },
+        "customfield_10024": null,
+        "customfield_10025": null,
+        "labels": [],
+        "customfield_10026": null,
+        "customfield_10016": null,
+        "customfield_10017": "blue",
+        "customfield_10019": "0|i0003q:",
+        "timeestimate": null,
+        "aggregatetimeoriginalestimate": null,
+        "versions": [],
+        "issuelinks": [],
+        "assignee": null,
+        "updated": "2026-12-11T19:04:15.919-0500",
+        "status": {
+          "self": "https://example-site.atlassian.net/rest/api/3/status/10007",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+          "name": "Done",
+          "id": "10007",
+          "statusCategory": {
+            "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/3",
+            "id": 3,
+            "key": "done",
+            "colorName": "green",
+            "name": "Done"
+          }
+        },
+        "components": [],
+        "customfield_10050": null,
+        "customfield_10051": null,
+        "timeoriginalestimate": null,
+        "customfield_10052": null,
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The epic is Done but one child is still To Do."
+                }
+              ]
+            }
+          ]
+        },
+        "customfield_10010": null,
+        "customfield_10011": null,
+        "customfield_10012": {
+          "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10016",
+          "value": "To Do",
+          "id": "10016"
+        },
+        "customfield_10013": "ghx-label-10",
+        "customfield_10014": null,
+        "timetracking": {},
+        "customfield_10015": null,
+        "customfield_10005": null,
+        "customfield_10049": null,
+        "customfield_10006": null,
+        "customfield_10007": null,
+        "security": null,
+        "customfield_10008": null,
+        "attachment": [],
+        "aggregatetimeestimate": null,
+        "customfield_10009": null,
+        "summary": "Audit log (closed epic with an open child)",
+        "creator": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "subtasks": [],
+        "customfield_10040": [],
+        "customfield_10042": null,
+        "reporter": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "customfield_10043": null,
+        "aggregateprogress": {
+          "progress": 0,
+          "total": 0
+        },
+        "customfield_10000": "{}",
+        "customfield_10044": null,
+        "customfield_10045": null,
+        "customfield_10001": null,
+        "customfield_10002": [],
+        "customfield_10046": null,
+        "customfield_10003": null,
+        "customfield_10047": null,
+        "customfield_10004": null,
+        "customfield_10048": null,
+        "customfield_10038": null,
+        "environment": null,
+        "duedate": null,
+        "progress": {
+          "progress": 0,
+          "total": 0
+        },
+        "votes": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-6/votes",
+          "votes": 0,
+          "hasVoted": false
+        },
+        "comment": {
+          "comments": [],
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10018/comment",
+          "maxResults": 0,
+          "total": 0,
+          "startAt": 0
+        },
+        "worklog": {
+          "startAt": 0,
+          "maxResults": 20,
+          "total": 0,
+          "worklogs": []
+        }
+      }
+    },
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations,customfield_10010.requestTypePractice",
+      "id": "10019",
+      "self": "https://example-site.atlassian.net/rest/api/3/issue/10019",
+      "key": "STRA-7",
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 4,
+        "total": 4,
+        "histories": [
+          {
+            "id": "10160",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:27.271-0500",
+            "items": [
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10015",
+                "toString": "screenshot.png"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10016",
+                "toString": "spec.pdf"
+              }
+            ]
+          },
+          {
+            "id": "10155",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:20.189-0500",
+            "items": [
+              {
+                "field": "Link",
+                "fieldtype": "jira",
+                "from": null,
+                "fromString": null,
+                "to": "STRA-17",
+                "toString": "This work item relates to STRA-17"
+              }
+            ]
+          },
+          {
+            "id": "10116",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:04:03.645-0500",
+            "items": [
+              {
+                "field": "Sprint",
+                "fieldtype": "custom",
+                "fieldId": "customfield_10020",
+                "from": "",
+                "fromString": "",
+                "to": "4",
+                "toString": "STRA Sprint 3"
+              }
+            ]
+          },
+          {
+            "id": "10039",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:02:49.395-0500",
+            "items": [
+              {
+                "field": "Sub-task",
+                "fieldtype": "jira",
+                "fieldId": "subtask",
+                "from": null,
+                "fromString": null,
+                "to": "10020",
+                "toString": "STRA-8"
+              }
+            ]
+          }
+        ]
+      },
+      "fields": {
+        "statuscategorychangedate": "2026-12-11T19:02:48.730-0500",
+        "issuetype": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10005",
+          "id": "10005",
+          "description": "Stories track functionality or features expressed as user goals.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10300?size=medium",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10300,
+          "hierarchyLevel": 0
+        },
+        "parent": {
+          "id": "10013",
+          "key": "STRA-1",
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10013",
+          "fields": {
+            "summary": "Card vault (not started)",
+            "status": {
+              "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+              "description": "",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+              "name": "To Do",
+              "id": "10006",
+              "statusCategory": {
+                "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+                "id": 2,
+                "key": "new",
+                "colorName": "blue-gray",
+                "name": "To Do"
+              }
+            },
+            "priority": {
+              "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "issuetype": {
+              "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10000",
+              "id": "10000",
+              "description": "A big user story that needs to be broken down. Created by Jira Software - do not edit or delete.",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/issuetypes/epic.svg",
+              "name": "Epic",
+              "subtask": false,
+              "hierarchyLevel": 1
+            }
+          }
+        },
+        "timespent": null,
+        "customfield_10030": null,
+        "project": {
+          "self": "https://example-site.atlassian.net/rest/api/3/project/10002",
+          "id": "10002",
+          "key": "STRA",
+          "name": "Stride Import A (company-managed Scrum)",
+          "projectTypeKey": "software",
+          "simplified": false,
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          }
+        },
+        "customfield_10031": null,
+        "customfield_10032": null,
+        "fixVersions": [
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/version/10001",
+            "id": "10001",
+            "name": "1.1",
+            "archived": false,
+            "released": false,
+            "releaseDate": "2027-01-15"
+          }
+        ],
+        "customfield_10033": null,
+        "aggregatetimespent": null,
+        "customfield_10034": null,
+        "statusCategory": {
+          "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+          "id": 2,
+          "key": "new",
+          "colorName": "blue-gray",
+          "name": "To Do"
+        },
+        "resolution": null,
+        "customfield_10035": null,
+        "customfield_10036": 6.0,
+        "customfield_10037": null,
+        "customfield_10027": null,
+        "customfield_10028": null,
+        "customfield_10029": null,
+        "resolutiondate": null,
+        "workratio": -1,
+        "watches": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-7/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "lastViewed": null,
+        "created": "2026-12-11T19:02:48.165-0500",
+        "customfield_10020": [
+          {
+            "id": 4,
+            "name": "STRA Sprint 3",
+            "state": "future",
+            "boardId": 3,
+            "goal": "Future sprint"
+          }
+        ],
+        "customfield_10021": null,
+        "customfield_10022": null,
+        "customfield_10023": null,
+        "priority": {
+          "self": "https://example-site.atlassian.net/rest/api/3/priority/2",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/high_new.svg",
+          "name": "High",
+          "id": "2"
+        },
+        "customfield_10024": null,
+        "customfield_10025": null,
+        "labels": [
+          "Backend"
+        ],
+        "customfield_10026": null,
+        "customfield_10016": null,
+        "customfield_10017": null,
+        "customfield_10019": "0|i0003z:",
+        "timeestimate": null,
+        "aggregatetimeoriginalestimate": null,
+        "versions": [],
+        "issuelinks": [
+          {
+            "id": "10008",
+            "self": "https://example-site.atlassian.net/rest/api/3/issueLink/10008",
+            "type": {
+              "id": "10003",
+              "name": "Relates",
+              "inward": "relates to",
+              "outward": "relates to",
+              "self": "https://example-site.atlassian.net/rest/api/3/issueLinkType/10003"
+            },
+            "inwardIssue": {
+              "id": "10029",
+              "key": "STRA-17",
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029",
+              "fields": {
+                "summary": "Send the welcome email",
+                "status": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/status/3",
+                  "description": "This work item is being actively worked on at the moment by the assignee.",
+                  "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/inprogress.png",
+                  "name": "In Progress",
+                  "id": "3",
+                  "statusCategory": {
+                    "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/4",
+                    "id": 4,
+                    "key": "indeterminate",
+                    "colorName": "yellow",
+                    "name": "In Progress"
+                  }
+                },
+                "priority": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+                  "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+                  "name": "Medium",
+                  "id": "3"
+                },
+                "issuetype": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10005",
+                  "id": "10005",
+                  "description": "Stories track functionality or features expressed as user goals.",
+                  "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10300?size=medium",
+                  "name": "Story",
+                  "subtask": false,
+                  "avatarId": 10300,
+                  "hierarchyLevel": 0
+                }
+              }
+            }
+          }
+        ],
+        "assignee": null,
+        "updated": "2026-12-11T19:05:27.271-0500",
+        "status": {
+          "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+          "name": "To Do",
+          "id": "10006",
+          "statusCategory": {
+            "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "blue-gray",
+            "name": "To Do"
+          }
+        },
+        "components": [
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/component/10000",
+            "id": "10000",
+            "name": "API",
+            "description": "test"
+          }
+        ],
+        "customfield_10050": null,
+        "customfield_10051": null,
+        "timeoriginalestimate": null,
+        "customfield_10052": null,
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Customers can save a card once and reuse it. The vault keeps a token and the last four digits, never the card number. Customers can save a card once and reuse it. The vault keeps a token and the last four digits, never the card number. "
+                }
+              ]
+            }
+          ]
+        },
+        "customfield_10010": null,
+        "customfield_10014": "STRA-1",
+        "timetracking": {},
+        "customfield_10015": null,
+        "customfield_10005": null,
+        "customfield_10049": null,
+        "customfield_10006": null,
+        "customfield_10007": null,
+        "security": null,
+        "customfield_10008": null,
+        "attachment": [
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10015",
+            "id": "10015",
+            "filename": "screenshot.png",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:26.679-0500",
+            "size": 69,
+            "mimeType": "image/png",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10015",
+            "thumbnail": "https://example-site.atlassian.net/rest/api/3/attachment/thumbnail/10015"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10016",
+            "id": "10016",
+            "filename": "spec.pdf",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:26.980-0500",
+            "size": 193,
+            "mimeType": "application/pdf",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10016"
+          }
+        ],
+        "aggregatetimeestimate": null,
+        "customfield_10009": null,
+        "summary": "Store card tokens in the vault",
+        "creator": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "subtasks": [
+          {
+            "id": "10020",
+            "key": "STRA-8",
+            "self": "https://example-site.atlassian.net/rest/api/3/issue/10020",
+            "fields": {
+              "summary": "Add the vault table migration",
+              "status": {
+                "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+                "description": "",
+                "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+                "name": "To Do",
+                "id": "10006",
+                "statusCategory": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+                  "id": 2,
+                  "key": "new",
+                  "colorName": "blue-gray",
+                  "name": "To Do"
+                }
+              },
+              "priority": {
+                "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+                "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+                "name": "Medium",
+                "id": "3"
+              },
+              "issuetype": {
+                "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10011",
+                "id": "10011",
+                "description": "A small piece of work that's part of a larger task.",
+                "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+                "name": "Sub-task",
+                "subtask": true,
+                "avatarId": 10316,
+                "hierarchyLevel": -1
+              }
+            }
+          }
+        ],
+        "customfield_10040": [],
+        "customfield_10042": null,
+        "reporter": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "customfield_10043": null,
+        "aggregateprogress": {
+          "progress": 0,
+          "total": 0
+        },
+        "customfield_10044": null,
+        "customfield_10045": null,
+        "customfield_10001": null,
+        "customfield_10002": [],
+        "customfield_10046": null,
+        "customfield_10003": null,
+        "customfield_10047": null,
+        "customfield_10004": null,
+        "customfield_10048": null,
+        "customfield_10038": null,
+        "environment": null,
+        "duedate": null,
+        "progress": {
+          "progress": 0,
+          "total": 0
+        },
+        "votes": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-7/votes",
+          "votes": 0,
+          "hasVoted": false
+        },
+        "comment": {
+          "comments": [],
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10019/comment",
+          "maxResults": 0,
+          "total": 0,
+          "startAt": 0
+        },
+        "worklog": {
+          "startAt": 0,
+          "maxResults": 20,
+          "total": 0,
+          "worklogs": []
+        }
+      }
+    },
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations,customfield_10010.requestTypePractice",
+      "id": "10020",
+      "self": "https://example-site.atlassian.net/rest/api/3/issue/10020",
+      "key": "STRA-8",
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 0,
+        "total": 0,
+        "histories": []
+      },
+      "fields": {
+        "statuscategorychangedate": "2026-12-11T19:02:49.918-0500",
+        "issuetype": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10011",
+          "id": "10011",
+          "description": "A small piece of work that's part of a larger task.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+          "name": "Sub-task",
+          "subtask": true,
+          "avatarId": 10316,
+          "hierarchyLevel": -1
+        },
+        "parent": {
+          "id": "10019",
+          "key": "STRA-7",
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10019",
+          "fields": {
+            "summary": "Store card tokens in the vault",
+            "status": {
+              "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+              "description": "",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+              "name": "To Do",
+              "id": "10006",
+              "statusCategory": {
+                "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+                "id": 2,
+                "key": "new",
+                "colorName": "blue-gray",
+                "name": "To Do"
+              }
+            },
+            "priority": {
+              "self": "https://example-site.atlassian.net/rest/api/3/priority/2",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/high_new.svg",
+              "name": "High",
+              "id": "2"
+            },
+            "issuetype": {
+              "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10005",
+              "id": "10005",
+              "description": "Stories track functionality or features expressed as user goals.",
+              "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10300?size=medium",
+              "name": "Story",
+              "subtask": false,
+              "avatarId": 10300,
+              "hierarchyLevel": 0
+            }
+          }
+        },
+        "timespent": null,
+        "customfield_10030": null,
+        "project": {
+          "self": "https://example-site.atlassian.net/rest/api/3/project/10002",
+          "id": "10002",
+          "key": "STRA",
+          "name": "Stride Import A (company-managed Scrum)",
+          "projectTypeKey": "software",
+          "simplified": false,
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          }
+        },
+        "customfield_10031": null,
+        "customfield_10032": null,
+        "fixVersions": [],
+        "customfield_10033": null,
+        "aggregatetimespent": null,
+        "customfield_10034": null,
+        "statusCategory": {
+          "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+          "id": 2,
+          "key": "new",
+          "colorName": "blue-gray",
+          "name": "To Do"
+        },
+        "resolution": null,
+        "customfield_10035": null,
+        "customfield_10036": null,
+        "customfield_10037": null,
+        "customfield_10027": null,
+        "customfield_10028": null,
+        "customfield_10029": null,
+        "resolutiondate": null,
+        "workratio": -1,
+        "watches": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-8/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "lastViewed": null,
+        "created": "2026-12-11T19:02:49.346-0500",
+        "customfield_10020": [
+          {
+            "id": 4,
+            "name": "STRA Sprint 3",
+            "state": "future",
+            "boardId": 3,
+            "goal": "Future sprint"
+          }
+        ],
+        "customfield_10021": null,
+        "customfield_10022": null,
+        "customfield_10023": null,
+        "priority": {
+          "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+          "name": "Medium",
+          "id": "3"
+        },
+        "customfield_10024": null,
+        "customfield_10025": null,
+        "labels": [],
+        "customfield_10026": null,
+        "customfield_10016": null,
+        "customfield_10017": null,
+        "customfield_10019": "0|i00040:",
+        "timeestimate": null,
+        "aggregatetimeoriginalestimate": null,
+        "versions": [],
+        "issuelinks": [],
+        "assignee": null,
+        "updated": "2026-12-11T19:02:49.495-0500",
+        "status": {
+          "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+          "name": "To Do",
+          "id": "10006",
+          "statusCategory": {
+            "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "blue-gray",
+            "name": "To Do"
+          }
+        },
+        "components": [],
+        "customfield_10050": null,
+        "customfield_10051": null,
+        "timeoriginalestimate": null,
+        "customfield_10052": null,
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Schema for card tokens."
+                }
+              ]
+            }
+          ]
+        },
+        "customfield_10010": null,
+        "customfield_10014": null,
+        "timetracking": {},
+        "customfield_10015": null,
+        "customfield_10005": null,
+        "customfield_10049": null,
+        "customfield_10006": null,
+        "customfield_10007": null,
+        "security": null,
+        "customfield_10008": null,
+        "attachment": [],
+        "aggregatetimeestimate": null,
+        "customfield_10009": null,
+        "summary": "Add the vault table migration",
+        "creator": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "subtasks": [],
+        "customfield_10040": [],
+        "customfield_10042": null,
+        "reporter": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "customfield_10043": null,
+        "aggregateprogress": {
+          "progress": 0,
+          "total": 0
+        },
+        "customfield_10044": null,
+        "customfield_10045": null,
+        "customfield_10001": null,
+        "customfield_10002": [],
+        "customfield_10046": null,
+        "customfield_10003": null,
+        "customfield_10047": null,
+        "customfield_10004": null,
+        "customfield_10048": null,
+        "customfield_10038": null,
+        "environment": null,
+        "duedate": null,
+        "progress": {
+          "progress": 0,
+          "total": 0
+        },
+        "votes": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-8/votes",
+          "votes": 0,
+          "hasVoted": false
+        },
+        "comment": {
+          "comments": [],
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10020/comment",
+          "maxResults": 0,
+          "total": 0,
+          "startAt": 0
+        },
+        "worklog": {
+          "startAt": 0,
+          "maxResults": 20,
+          "total": 0,
+          "worklogs": []
+        }
+      }
+    }
+  ],
+  "nextPageToken": "EAgYpd3nvaY0Ijpwcm9qZWN0IGluIChTVFJBLCBTVFJCKSBBTkQga2V5ICE9IFNUUkEtOSBPUkRFUiBCWSBrZXkgQVNDKgJbXTIXVEVOQU5UX05PVF9CT09UU1RSQVBQRUQ=",
+  "isLast": false
+}

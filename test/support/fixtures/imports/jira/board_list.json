@@ -1,0 +1,24 @@
+{
+  "maxResults": 50,
+  "startAt": 0,
+  "total": 1,
+  "isLast": true,
+  "values": [
+    {
+      "id": 3,
+      "self": "https://example-site.atlassian.net/rest/agile/1.0/board/3",
+      "name": "STRA board",
+      "type": "scrum",
+      "location": {
+        "projectId": 10002,
+        "displayName": "Stride Import A (company-managed Scrum) (STRA)",
+        "projectName": "Stride Import A (company-managed Scrum)",
+        "projectKey": "STRA",
+        "projectTypeKey": "software",
+        "avatarURI": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/project/avatar/10401?size=small",
+        "name": "Stride Import A (company-managed Scrum) (STRA)"
+      },
+      "isPrivate": false
+    }
+  ]
+}

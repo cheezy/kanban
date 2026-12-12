@@ -1,0 +1,190 @@
+{
+  "self": "https://example-site.atlassian.net/rest/api/3/project/search?expand=description,lead,issueTypes&keys=STRA&keys=STRB&maxResults=50&startAt=0",
+  "maxResults": 50,
+  "startAt": 0,
+  "total": 2,
+  "isLast": true,
+  "values": [
+    {
+      "expand": "description,lead,issueTypes,url,projectKeys,permissions,insight",
+      "self": "https://example-site.atlassian.net/rest/api/3/project/10002",
+      "id": "10002",
+      "key": "STRA",
+      "description": "Company-managed Scrum test project for the Stride Jira import.",
+      "lead": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000:00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "accountType": "atlassian",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true
+      },
+      "issueTypes": [
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10010",
+          "id": "10010",
+          "description": "A small, distinct piece of work.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+          "name": "Task",
+          "subtask": false,
+          "avatarId": 10318,
+          "hierarchyLevel": 0
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10011",
+          "id": "10011",
+          "description": "A small piece of work that's part of a larger task.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+          "name": "Sub-task",
+          "subtask": true,
+          "avatarId": 10316,
+          "hierarchyLevel": -1
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10005",
+          "id": "10005",
+          "description": "Stories track functionality or features expressed as user goals.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10300?size=medium",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10300,
+          "hierarchyLevel": 0
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10012",
+          "id": "10012",
+          "description": "A problem or error.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+          "name": "Bug",
+          "subtask": false,
+          "avatarId": 10303,
+          "hierarchyLevel": 0
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10000",
+          "id": "10000",
+          "description": "A big user story that needs to be broken down. Created by Jira Software - do not edit or delete.",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/issuetypes/epic.svg",
+          "name": "Epic",
+          "subtask": false,
+          "hierarchyLevel": 1
+        }
+      ],
+      "name": "Stride Import A (company-managed Scrum)",
+      "avatarUrls": {
+        "48x48": "https://avatar.example/48x48.png",
+        "24x24": "https://avatar.example/24x24.png",
+        "16x16": "https://avatar.example/16x16.png",
+        "32x32": "https://avatar.example/32x32.png"
+      },
+      "projectTypeKey": "software",
+      "simplified": false,
+      "style": "classic",
+      "isPrivate": false,
+      "properties": {},
+      "entityId": "b2cd50e2-4d33-472b-849b-9b1b031b1f88",
+      "uuid": "b2cd50e2-4d33-472b-849b-9b1b031b1f88"
+    },
+    {
+      "expand": "description,lead,issueTypes,url,projectKeys,permissions,insight",
+      "self": "https://example-site.atlassian.net/rest/api/3/project/10003",
+      "id": "10003",
+      "key": "STRB",
+      "description": "Team-managed Kanban test project for the Stride Jira import.",
+      "lead": {
+        "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000:00000000-0000-0000-0000-000000000001",
+        "accountId": "000000:00000000-0000-0000-0000-000000000001",
+        "accountType": "atlassian",
+        "avatarUrls": {
+          "48x48": "https://avatar.example/48x48.png",
+          "24x24": "https://avatar.example/24x24.png",
+          "16x16": "https://avatar.example/16x16.png",
+          "32x32": "https://avatar.example/32x32.png"
+        },
+        "displayName": "Test Importer",
+        "active": true
+      },
+      "issueTypes": [
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10013",
+          "id": "10013",
+          "description": "Epics track collections of related bugs, stories, and tasks.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+          "name": "Epic",
+          "subtask": false,
+          "avatarId": 10307,
+          "hierarchyLevel": 1
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10014",
+          "id": "10014",
+          "description": "Subtasks track small pieces of work that are part of a larger task.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+          "name": "Subtask",
+          "subtask": true,
+          "avatarId": 10316,
+          "hierarchyLevel": -1
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10015",
+          "id": "10015",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+          "name": "Task",
+          "subtask": false,
+          "avatarId": 10318,
+          "hierarchyLevel": 0
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10016",
+          "id": "10016",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10315,
+          "hierarchyLevel": 0
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10017",
+          "id": "10017",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10314?size=medium",
+          "name": "Feature",
+          "subtask": false,
+          "avatarId": 10314,
+          "hierarchyLevel": 0
+        },
+        {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10018",
+          "id": "10018",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10303?size=medium",
+          "name": "Bug",
+          "subtask": false,
+          "avatarId": 10303,
+          "hierarchyLevel": 0
+        }
+      ],
+      "name": "Stride Import B (team-managed Kanban)",
+      "avatarUrls": {
+        "48x48": "https://avatar.example/48x48.png",
+        "24x24": "https://avatar.example/24x24.png",
+        "16x16": "https://avatar.example/16x16.png",
+        "32x32": "https://avatar.example/32x32.png"
+      },
+      "projectTypeKey": "software",
+      "simplified": true,
+      "style": "next-gen",
+      "isPrivate": false,
+      "properties": {},
+      "entityId": "8e654459-2068-4ea3-a11b-47f0ca534368",
+      "uuid": "8e654459-2068-4ea3-a11b-47f0ca534368"
+    }
+  ]
+}

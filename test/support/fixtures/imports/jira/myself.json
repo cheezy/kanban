@@ -1,0 +1,25 @@
+{
+  "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000:00000000-0000-0000-0000-000000000001",
+  "accountId": "000000:00000000-0000-0000-0000-000000000001",
+  "accountType": "atlassian",
+  "emailAddress": "importer@example.com",
+  "avatarUrls": {
+    "48x48": "https://avatar.example/48x48.png",
+    "24x24": "https://avatar.example/24x24.png",
+    "16x16": "https://avatar.example/16x16.png",
+    "32x32": "https://avatar.example/32x32.png"
+  },
+  "displayName": "Test Importer",
+  "active": true,
+  "timeZone": "Etc/GMT+5",
+  "locale": "en_US",
+  "groups": {
+    "size": 6,
+    "items": []
+  },
+  "applicationRoles": {
+    "size": 1,
+    "items": []
+  },
+  "expand": "groups,applicationRoles"
+}

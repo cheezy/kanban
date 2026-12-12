@@ -1,0 +1,59 @@
+{
+  "id": 3,
+  "name": "STRA board",
+  "type": "scrum",
+  "self": "https://example-site.atlassian.net/rest/agile/1.0/board/3/configuration",
+  "location": {
+    "type": "project",
+    "key": "STRA",
+    "id": "10002",
+    "self": "https://example-site.atlassian.net/rest/api/2/project/10002",
+    "name": "Stride Import A (company-managed Scrum)"
+  },
+  "filter": {
+    "id": "10002",
+    "self": "https://example-site.atlassian.net/rest/api/2/filter/10002"
+  },
+  "columnConfig": {
+    "columns": [
+      {
+        "name": "To Do",
+        "statuses": [
+          {
+            "id": "10006",
+            "self": "https://example-site.atlassian.net/rest/api/2/status/10006"
+          }
+        ]
+      },
+      {
+        "name": "In Progress",
+        "statuses": [
+          {
+            "id": "3",
+            "self": "https://example-site.atlassian.net/rest/api/2/status/3"
+          }
+        ]
+      },
+      {
+        "name": "Done",
+        "statuses": [
+          {
+            "id": "10007",
+            "self": "https://example-site.atlassian.net/rest/api/2/status/10007"
+          }
+        ]
+      }
+    ],
+    "constraintType": "none"
+  },
+  "estimation": {
+    "type": "field",
+    "field": {
+      "fieldId": "customfield_10036",
+      "displayName": "Story Points"
+    }
+  },
+  "ranking": {
+    "rankCustomFieldId": 10019
+  }
+}

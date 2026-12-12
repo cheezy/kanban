@@ -1,0 +1,48 @@
+{
+  "maxResults": 50,
+  "startAt": 0,
+  "total": 4,
+  "isLast": true,
+  "values": [
+    {
+      "id": 2,
+      "self": "https://example-site.atlassian.net/rest/agile/1.0/sprint/2",
+      "state": "closed",
+      "name": "STRA Sprint 1",
+      "startDate": "2026-11-21T00:03:47.000Z",
+      "endDate": "2026-12-05T00:03:47.000Z",
+      "completeDate": "2026-12-12T00:04:01.371Z",
+      "createdDate": "2026-12-12T00:01:27.051Z",
+      "originBoardId": 3,
+      "goal": "Closed sprint for the import test"
+    },
+    {
+      "id": 3,
+      "self": "https://example-site.atlassian.net/rest/agile/1.0/sprint/3",
+      "state": "active",
+      "name": "STRA Sprint 2",
+      "startDate": "2026-12-06T00:03:47.000Z",
+      "endDate": "2026-12-20T00:03:47.000Z",
+      "createdDate": "2026-12-12T00:01:27.328Z",
+      "originBoardId": 3,
+      "goal": "Active sprint"
+    },
+    {
+      "id": 1,
+      "self": "https://example-site.atlassian.net/rest/agile/1.0/sprint/1",
+      "state": "future",
+      "name": "STRA Sprint 1",
+      "createdDate": "2026-12-11T23:59:44.404Z",
+      "originBoardId": 3
+    },
+    {
+      "id": 4,
+      "self": "https://example-site.atlassian.net/rest/agile/1.0/sprint/4",
+      "state": "future",
+      "name": "STRA Sprint 3",
+      "createdDate": "2026-12-12T00:01:27.563Z",
+      "originBoardId": 3,
+      "goal": "Future sprint"
+    }
+  ]
+}

@@ -1,0 +1,4217 @@
+{
+  "issues": [
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations,customfield_10010.requestTypePractice",
+      "id": "10029",
+      "self": "https://example-site.atlassian.net/rest/api/3/issue/10029",
+      "key": "STRA-17",
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 14,
+        "total": 14,
+        "histories": [
+          {
+            "id": "10302",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:39:21.757-0500",
+            "items": [
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10019",
+                "toString": "Screenshot 2026-12-11 at 7.39.16 PM.png"
+              }
+            ]
+          },
+          {
+            "id": "10300",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:38:31.715-0500",
+            "items": [
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10018",
+                "toString": "photo.jpeg"
+              }
+            ]
+          },
+          {
+            "id": "10301",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:38:31.605-0500",
+            "items": [
+              {
+                "field": "description",
+                "fieldtype": "jira",
+                "fieldId": "description",
+                "from": null,
+                "fromString": "In progress story with comments, worklogs and attachments. In progress story with comments, worklogs and attachments. \n\n!Screenshot 2026-12-11 at 7.37.14 PM.png|width=633,alt=\"Screenshot 2026-12-11 at 7.37.14 PM.png\"!",
+                "to": null,
+                "toString": "In progress story with comments, worklogs and attachments. In progress story with comments, worklogs and attachments. \n\n!photo.jpeg|width=633,alt=\"photo.jpeg\"!\n\n!Screenshot 2026-12-11 at 7.37.14 PM.png|width=633,alt=\"Screenshot 2026-12-11 at 7.37.14 PM.png\"!"
+              }
+            ]
+          },
+          {
+            "id": "10298",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:37:21.202-0500",
+            "items": [
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10017",
+                "toString": "Screenshot 2026-12-11 at 7.37.14 PM.png"
+              }
+            ]
+          },
+          {
+            "id": "10299",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:37:21.094-0500",
+            "items": [
+              {
+                "field": "description",
+                "fieldtype": "jira",
+                "fieldId": "description",
+                "from": null,
+                "fromString": "In progress story with comments, worklogs and attachments. In progress story with comments, worklogs and attachments. ",
+                "to": null,
+                "toString": "In progress story with comments, worklogs and attachments. In progress story with comments, worklogs and attachments. \n\n!Screenshot 2026-12-11 at 7.37.14 PM.png|width=633,alt=\"Screenshot 2026-12-11 at 7.37.14 PM.png\"!"
+              }
+            ]
+          },
+          {
+            "id": "10297",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:37:07.407-0500",
+            "items": [
+              {
+                "field": "description",
+                "fieldtype": "jira",
+                "fieldId": "description",
+                "from": null,
+                "fromString": "In progress story with comments, worklogs and attachments. In progress story with comments, worklogs and attachments. ",
+                "to": null,
+                "toString": "In progress story with comments, worklogs and attachments. In progress story with comments, worklogs and attachments. "
+              }
+            ]
+          },
+          {
+            "id": "10159",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:25.756-0500",
+            "items": [
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10003",
+                "toString": "README.md"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10008",
+                "toString": "not-really-an-image.png"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10005",
+                "toString": "data.csv"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10007",
+                "toString": "logo.svg"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10010",
+                "toString": "payload.json"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10009",
+                "toString": "notes.txt"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10012",
+                "toString": "résumé (final) #2.txt"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10004",
+                "toString": "bundle.zip"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10013",
+                "toString": "screenshot.png"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10011",
+                "toString": "restricted-only.txt"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10006",
+                "toString": "empty.txt"
+              },
+              {
+                "field": "Attachment",
+                "fieldtype": "jira",
+                "fieldId": "attachment",
+                "from": null,
+                "fromString": null,
+                "to": "10014",
+                "toString": "spec.pdf"
+              }
+            ]
+          },
+          {
+            "id": "10154",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:20.155-0500",
+            "items": [
+              {
+                "field": "Link",
+                "fieldtype": "jira",
+                "from": null,
+                "fromString": null,
+                "to": "STRA-7",
+                "toString": "This work item relates to STRA-7"
+              }
+            ]
+          },
+          {
+            "id": "10136",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:12.815-0500",
+            "items": [
+              {
+                "field": "WorklogId",
+                "fieldtype": "jira",
+                "from": null,
+                "fromString": null,
+                "to": "10001",
+                "toString": "10001"
+              },
+              {
+                "field": "timespent",
+                "fieldtype": "jira",
+                "fieldId": "timespent",
+                "from": "10800",
+                "fromString": "10800",
+                "to": "16200",
+                "toString": "16200"
+              },
+              {
+                "field": "timeestimate",
+                "fieldtype": "jira",
+                "fieldId": "timeestimate",
+                "from": "75600",
+                "fromString": "75600",
+                "to": "70200",
+                "toString": "70200"
+              }
+            ]
+          },
+          {
+            "id": "10135",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:11.919-0500",
+            "items": [
+              {
+                "field": "timespent",
+                "fieldtype": "jira",
+                "fieldId": "timespent",
+                "from": null,
+                "fromString": null,
+                "to": "10800",
+                "toString": "10800"
+              },
+              {
+                "field": "WorklogId",
+                "fieldtype": "jira",
+                "from": null,
+                "fromString": null,
+                "to": "10000",
+                "toString": "10000"
+              },
+              {
+                "field": "timeestimate",
+                "fieldtype": "jira",
+                "fieldId": "timeestimate",
+                "from": "86400",
+                "fromString": "86400",
+                "to": "75600",
+                "toString": "75600"
+              }
+            ]
+          },
+          {
+            "id": "10123",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:04:10.979-0500",
+            "items": [
+              {
+                "field": "status",
+                "fieldtype": "jira",
+                "fieldId": "status",
+                "from": "10006",
+                "fromString": "To Do",
+                "to": "3",
+                "toString": "In Progress"
+              }
+            ]
+          },
+          {
+            "id": "10113",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:04:02.603-0500",
+            "items": [
+              {
+                "field": "Sprint",
+                "fieldtype": "custom",
+                "fieldId": "customfield_10020",
+                "from": "",
+                "fromString": "",
+                "to": "3",
+                "toString": "STRA Sprint 2"
+              }
+            ]
+          },
+          {
+            "id": "10099",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:03:51.029-0500",
+            "items": [
+              {
+                "field": "status",
+                "fieldtype": "jira",
+                "fieldId": "status",
+                "from": "3",
+                "fromString": "In Progress",
+                "to": "10006",
+                "toString": "To Do"
+              }
+            ]
+          },
+          {
+            "id": "10098",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:03:50.232-0500",
+            "items": [
+              {
+                "field": "status",
+                "fieldtype": "jira",
+                "fieldId": "status",
+                "from": "10006",
+                "fromString": "To Do",
+                "to": "3",
+                "toString": "In Progress"
+              }
+            ]
+          }
+        ]
+      },
+      "fields": {
+        "statuscategorychangedate": "2026-12-11T19:04:10.979-0500",
+        "issuetype": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10005",
+          "id": "10005",
+          "description": "Stories track functionality or features expressed as user goals.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10300?size=medium",
+          "name": "Story",
+          "subtask": false,
+          "avatarId": 10300,
+          "hierarchyLevel": 0
+        },
+        "parent": {
+          "id": "10015",
+          "key": "STRA-3",
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10015",
+          "fields": {
+            "summary": "Onboarding emails (started)",
+            "status": {
+              "self": "https://example-site.atlassian.net/rest/api/3/status/3",
+              "description": "This work item is being actively worked on at the moment by the assignee.",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/inprogress.png",
+              "name": "In Progress",
+              "id": "3",
+              "statusCategory": {
+                "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/4",
+                "id": 4,
+                "key": "indeterminate",
+                "colorName": "yellow",
+                "name": "In Progress"
+              }
+            },
+            "priority": {
+              "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "issuetype": {
+              "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10000",
+              "id": "10000",
+              "description": "A big user story that needs to be broken down. Created by Jira Software - do not edit or delete.",
+              "iconUrl": "https://example-site.atlassian.net/images/icons/issuetypes/epic.svg",
+              "name": "Epic",
+              "subtask": false,
+              "hierarchyLevel": 1
+            }
+          }
+        },
+        "timespent": 16200,
+        "customfield_10030": null,
+        "project": {
+          "self": "https://example-site.atlassian.net/rest/api/3/project/10002",
+          "id": "10002",
+          "key": "STRA",
+          "name": "Stride Import A (company-managed Scrum)",
+          "projectTypeKey": "software",
+          "simplified": false,
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          }
+        },
+        "customfield_10031": null,
+        "customfield_10032": null,
+        "fixVersions": [],
+        "customfield_10033": null,
+        "aggregatetimespent": 16200,
+        "customfield_10034": null,
+        "statusCategory": {
+          "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/4",
+          "id": 4,
+          "key": "indeterminate",
+          "colorName": "yellow",
+          "name": "In Progress"
+        },
+        "resolution": null,
+        "customfield_10035": null,
+        "customfield_10036": 6.0,
+        "customfield_10037": null,
+        "customfield_10027": null,
+        "customfield_10028": null,
+        "customfield_10029": null,
+        "resolutiondate": null,
+        "workratio": 18,
+        "watches": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-17/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "lastViewed": "2026-12-11T19:35:57.074-0500",
+        "created": "2026-12-11T19:03:00.688-0500",
+        "customfield_10020": [
+          {
+            "id": 3,
+            "name": "STRA Sprint 2",
+            "state": "active",
+            "boardId": 3,
+            "goal": "Active sprint",
+            "startDate": "2026-12-06T00:03:47.000Z",
+            "endDate": "2026-12-20T00:03:47.000Z"
+          }
+        ],
+        "customfield_10021": null,
+        "customfield_10022": null,
+        "customfield_10023": null,
+        "priority": {
+          "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+          "name": "Medium",
+          "id": "3"
+        },
+        "customfield_10024": null,
+        "customfield_10025": null,
+        "labels": [],
+        "customfield_10026": null,
+        "customfield_10016": null,
+        "customfield_10017": null,
+        "customfield_10019": "0|i0006c:",
+        "timeestimate": 70200,
+        "aggregatetimeoriginalestimate": 86400,
+        "versions": [],
+        "issuelinks": [
+          {
+            "id": "10008",
+            "self": "https://example-site.atlassian.net/rest/api/3/issueLink/10008",
+            "type": {
+              "id": "10003",
+              "name": "Relates",
+              "inward": "relates to",
+              "outward": "relates to",
+              "self": "https://example-site.atlassian.net/rest/api/3/issueLinkType/10003"
+            },
+            "outwardIssue": {
+              "id": "10019",
+              "key": "STRA-7",
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10019",
+              "fields": {
+                "summary": "Store card tokens in the vault",
+                "status": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+                  "description": "",
+                  "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+                  "name": "To Do",
+                  "id": "10006",
+                  "statusCategory": {
+                    "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+                    "id": 2,
+                    "key": "new",
+                    "colorName": "blue-gray",
+                    "name": "To Do"
+                  }
+                },
+                "priority": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/priority/2",
+                  "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/high_new.svg",
+                  "name": "High",
+                  "id": "2"
+                },
+                "issuetype": {
+                  "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10005",
+                  "id": "10005",
+                  "description": "Stories track functionality or features expressed as user goals.",
+                  "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10300?size=medium",
+                  "name": "Story",
+                  "subtask": false,
+                  "avatarId": 10300,
+                  "hierarchyLevel": 0
+                }
+              }
+            }
+          }
+        ],
+        "assignee": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "updated": "2026-12-11T19:39:21.820-0500",
+        "status": {
+          "self": "https://example-site.atlassian.net/rest/api/3/status/3",
+          "description": "This work item is being actively worked on at the moment by the assignee.",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/inprogress.png",
+          "name": "In Progress",
+          "id": "3",
+          "statusCategory": {
+            "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/4",
+            "id": 4,
+            "key": "indeterminate",
+            "colorName": "yellow",
+            "name": "In Progress"
+          }
+        },
+        "components": [],
+        "customfield_10050": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "customfield_10051": "https://example.com/docs/welcome",
+        "timeoriginalestimate": 86400,
+        "customfield_10052": [
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10027",
+            "value": "Customer-facing",
+            "id": "10027"
+          }
+        ],
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "In progress story with comments, worklogs and attachments. In progress story with comments, worklogs and attachments. "
+                }
+              ],
+              "attrs": {
+                "localId": "489f19e1f902"
+              }
+            },
+            {
+              "type": "mediaSingle",
+              "attrs": {
+                "width": 633,
+                "widthType": "pixel",
+                "localId": "72b2f6857983",
+                "layout": "align-start"
+              },
+              "content": [
+                {
+                  "type": "media",
+                  "attrs": {
+                    "type": "file",
+                    "id": "2f828524-c20d-4c79-9fe6-29ba9fdf985b",
+                    "alt": "photo.jpeg",
+                    "collection": "",
+                    "localId": "317aa9752082",
+                    "height": 5712,
+                    "width": 4284
+                  }
+                }
+              ]
+            },
+            {
+              "type": "mediaSingle",
+              "attrs": {
+                "width": 633,
+                "widthType": "pixel",
+                "localId": "3f45bc841f20",
+                "layout": "align-start"
+              },
+              "content": [
+                {
+                  "type": "media",
+                  "attrs": {
+                    "type": "file",
+                    "id": "d73ee348-2d79-4df6-afb7-96d50291a064",
+                    "alt": "Screenshot 2026-12-11 at 7.37.14 PM.png",
+                    "collection": "",
+                    "localId": "cb81211a2bf7",
+                    "height": 101,
+                    "width": 724
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "customfield_10010": null,
+        "customfield_10014": "STRA-3",
+        "timetracking": {
+          "originalEstimate": "3d",
+          "remainingEstimate": "2d 3h 30m",
+          "timeSpent": "4h 30m",
+          "originalEstimateSeconds": 86400,
+          "remainingEstimateSeconds": 70200,
+          "timeSpentSeconds": 16200
+        },
+        "customfield_10015": null,
+        "customfield_10005": null,
+        "customfield_10049": {
+          "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10028",
+          "value": "Americas",
+          "id": "10028",
+          "child": {
+            "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10030",
+            "value": "Canada",
+            "id": "10030"
+          }
+        },
+        "customfield_10006": null,
+        "customfield_10007": null,
+        "security": null,
+        "customfield_10008": null,
+        "attachment": [
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10004",
+            "id": "10004",
+            "filename": "bundle.zip",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:22.358-0500",
+            "size": 114,
+            "mimeType": "application/zip",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10004"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10005",
+            "id": "10005",
+            "filename": "data.csv",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:22.655-0500",
+            "size": 23,
+            "mimeType": "text/csv",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10005"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10006",
+            "id": "10006",
+            "filename": "empty.txt",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:22.994-0500",
+            "size": 0,
+            "mimeType": "text/plain",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10006"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10018",
+            "id": "10018",
+            "filename": "photo.jpeg",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:38:31.610-0500",
+            "size": 4432615,
+            "mimeType": "image/jpeg",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10018",
+            "thumbnail": "https://example-site.atlassian.net/rest/api/3/attachment/thumbnail/10018"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10007",
+            "id": "10007",
+            "filename": "logo.svg",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:23.300-0500",
+            "size": 62,
+            "mimeType": "image/svg+xml",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10007"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10009",
+            "id": "10009",
+            "filename": "notes.txt",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:23.878-0500",
+            "size": 43,
+            "mimeType": "text/plain",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10009"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10008",
+            "id": "10008",
+            "filename": "not-really-an-image.png",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:23.582-0500",
+            "size": 47,
+            "mimeType": "image/png",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10008"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10010",
+            "id": "10010",
+            "filename": "payload.json",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:24.172-0500",
+            "size": 15,
+            "mimeType": "application/json",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10010"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10003",
+            "id": "10003",
+            "filename": "README.md",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:22.034-0500",
+            "size": 33,
+            "mimeType": "text/markdown",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10003"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10011",
+            "id": "10011",
+            "filename": "restricted-only.txt",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:24.459-0500",
+            "size": 53,
+            "mimeType": "text/plain",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10011"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10012",
+            "id": "10012",
+            "filename": "résumé (final) #2.txt",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:24.798-0500",
+            "size": 15,
+            "mimeType": "text/plain",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10012"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10013",
+            "id": "10013",
+            "filename": "screenshot.png",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:25.123-0500",
+            "size": 69,
+            "mimeType": "image/png",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10013",
+            "thumbnail": "https://example-site.atlassian.net/rest/api/3/attachment/thumbnail/10013"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10017",
+            "id": "10017",
+            "filename": "Screenshot 2026-12-11 at 7.37.14 PM.png",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:37:21.099-0500",
+            "size": 35532,
+            "mimeType": "image/png",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10017",
+            "thumbnail": "https://example-site.atlassian.net/rest/api/3/attachment/thumbnail/10017"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10019",
+            "id": "10019",
+            "filename": "Screenshot 2026-12-11 at 7.39.16 PM.png",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:39:21.659-0500",
+            "size": 121692,
+            "mimeType": "image/png",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10019",
+            "thumbnail": "https://example-site.atlassian.net/rest/api/3/attachment/thumbnail/10019"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/attachment/10014",
+            "id": "10014",
+            "filename": "spec.pdf",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:05:25.430-0500",
+            "size": 193,
+            "mimeType": "application/pdf",
+            "content": "https://example-site.atlassian.net/rest/api/3/attachment/content/10014"
+          }
+        ],
+        "aggregatetimeestimate": 70200,
+        "customfield_10009": null,
+        "summary": "Send the welcome email",
+        "creator": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "subtasks": [],
+        "customfield_10040": [],
+        "customfield_10042": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The email is sent within a minute of sign-up"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It links to the getting-started guide"
+                }
+              ]
+            }
+          ]
+        },
+        "reporter": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "customfield_10043": {
+          "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10020",
+          "value": "Gold",
+          "id": "10020"
+        },
+        "aggregateprogress": {
+          "progress": 16200,
+          "total": 86400,
+          "percent": 18
+        },
+        "customfield_10000": "{}",
+        "customfield_10044": [
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10023",
+            "value": "Web",
+            "id": "10023"
+          },
+          {
+            "self": "https://example-site.atlassian.net/rest/api/3/customFieldOption/10024",
+            "value": "iOS",
+            "id": "10024"
+          }
+        ],
+        "customfield_10045": "2027-01-20",
+        "customfield_10001": null,
+        "customfield_10002": [],
+        "customfield_10046": 4.5,
+        "customfield_10003": null,
+        "customfield_10047": "Short text note",
+        "customfield_10004": null,
+        "customfield_10048": null,
+        "customfield_10038": null,
+        "environment": null,
+        "duedate": "2027-01-31",
+        "progress": {
+          "progress": 16200,
+          "total": 86400,
+          "percent": 18
+        },
+        "votes": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-17/votes",
+          "votes": 0,
+          "hasVoted": false
+        },
+        "comment": {
+          "comments": [
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/comment/10000",
+              "id": "10000",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "First comment: the welcome email copy is approved."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:05:09.268-0500",
+              "updated": "2026-12-11T19:05:09.268-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/comment/10001",
+              "id": "10001",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Mentioning "
+                      },
+                      {
+                        "type": "mention",
+                        "attrs": {
+                          "id": "000000:00000000-0000-0000-0000-000000000001",
+                          "text": "@Test Importer",
+                          "accessLevel": ""
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " to check the send time."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:05:09.763-0500",
+              "updated": "2026-12-11T19:05:09.763-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/comment/10002",
+              "id": "10002",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character limit. Long comment paragraph for the 10,000 character li"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:05:10.264-0500",
+              "updated": "2026-12-11T19:05:10.264-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/comment/10006",
+              "id": "10006",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Restricted comment: only the project's Administrators role can read this. It mentions restricted-only.txt."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:05:44.643-0500",
+              "updated": "2026-12-11T19:05:44.643-0500",
+              "visibility": {
+                "type": "role",
+                "value": "Administrators",
+                "identifier": "Administrators"
+              },
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/comment/10067",
+              "id": "10067",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "mediaSingle",
+                    "attrs": {
+                      "width": 593,
+                      "widthType": "pixel",
+                      "localId": "34e2a90b5a03",
+                      "layout": "align-start"
+                    },
+                    "content": [
+                      {
+                        "type": "media",
+                        "attrs": {
+                          "type": "file",
+                          "id": "83bcbdc5-7c24-40ab-97a7-cbedc43207e7",
+                          "alt": "Screenshot 2026-12-11 at 7.39.16 PM.png",
+                          "collection": "",
+                          "localId": "f04ef416be43",
+                          "height": 123,
+                          "width": 672
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:39:21.820-0500",
+              "updated": "2026-12-11T19:39:21.820-0500",
+              "jsdPublic": true
+            }
+          ],
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/comment",
+          "maxResults": 5,
+          "total": 5,
+          "startAt": 0
+        },
+        "worklog": {
+          "startAt": 0,
+          "maxResults": 20,
+          "total": 2,
+          "worklogs": [
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/worklog/10000",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "comment": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Worked on it."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "created": "2026-12-11T19:05:11.899-0500",
+              "updated": "2026-12-11T19:05:11.899-0500",
+              "started": "2026-12-08T14:30:00.000-0500",
+              "timeSpent": "3h",
+              "timeSpentSeconds": 10800,
+              "id": "10000",
+              "issueId": "10029"
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10029/worklog/10001",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "comment": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Worked on it."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "created": "2026-12-11T19:05:12.807-0500",
+              "updated": "2026-12-11T19:05:12.807-0500",
+              "started": "2026-12-09T14:30:00.000-0500",
+              "timeSpent": "1h 30m",
+              "timeSpentSeconds": 5400,
+              "id": "10001",
+              "issueId": "10029"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations,customfield_10010.requestTypePractice",
+      "id": "10041",
+      "self": "https://example-site.atlassian.net/rest/api/3/issue/10041",
+      "key": "STRA-29",
+      "changelog": {
+        "startAt": 0,
+        "maxResults": 40,
+        "total": 106,
+        "histories": [
+          {
+            "id": "10294",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:31.980-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 105)",
+                "to": null,
+                "toString": "Task with an empty description"
+              }
+            ]
+          },
+          {
+            "id": "10293",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:31.296-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 104)",
+                "to": null,
+                "toString": "Task with an empty description (edit 105)"
+              }
+            ]
+          },
+          {
+            "id": "10292",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:30.752-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 103)",
+                "to": null,
+                "toString": "Task with an empty description (edit 104)"
+              }
+            ]
+          },
+          {
+            "id": "10291",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:29.994-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 102)",
+                "to": null,
+                "toString": "Task with an empty description (edit 103)"
+              }
+            ]
+          },
+          {
+            "id": "10290",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:29.327-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 101)",
+                "to": null,
+                "toString": "Task with an empty description (edit 102)"
+              }
+            ]
+          },
+          {
+            "id": "10289",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:28.636-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 100)",
+                "to": null,
+                "toString": "Task with an empty description (edit 101)"
+              }
+            ]
+          },
+          {
+            "id": "10288",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:27.960-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 99)",
+                "to": null,
+                "toString": "Task with an empty description (edit 100)"
+              }
+            ]
+          },
+          {
+            "id": "10287",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:27.041-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 98)",
+                "to": null,
+                "toString": "Task with an empty description (edit 99)"
+              }
+            ]
+          },
+          {
+            "id": "10286",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:26.373-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 97)",
+                "to": null,
+                "toString": "Task with an empty description (edit 98)"
+              }
+            ]
+          },
+          {
+            "id": "10285",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:25.817-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 96)",
+                "to": null,
+                "toString": "Task with an empty description (edit 97)"
+              }
+            ]
+          },
+          {
+            "id": "10284",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:25.131-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 95)",
+                "to": null,
+                "toString": "Task with an empty description (edit 96)"
+              }
+            ]
+          },
+          {
+            "id": "10283",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:24.550-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 94)",
+                "to": null,
+                "toString": "Task with an empty description (edit 95)"
+              }
+            ]
+          },
+          {
+            "id": "10282",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:24.100-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 93)",
+                "to": null,
+                "toString": "Task with an empty description (edit 94)"
+              }
+            ]
+          },
+          {
+            "id": "10281",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:23.467-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 92)",
+                "to": null,
+                "toString": "Task with an empty description (edit 93)"
+              }
+            ]
+          },
+          {
+            "id": "10280",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:22.875-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 91)",
+                "to": null,
+                "toString": "Task with an empty description (edit 92)"
+              }
+            ]
+          },
+          {
+            "id": "10279",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:22.348-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 90)",
+                "to": null,
+                "toString": "Task with an empty description (edit 91)"
+              }
+            ]
+          },
+          {
+            "id": "10278",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:21.823-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 89)",
+                "to": null,
+                "toString": "Task with an empty description (edit 90)"
+              }
+            ]
+          },
+          {
+            "id": "10277",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:21.269-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 88)",
+                "to": null,
+                "toString": "Task with an empty description (edit 89)"
+              }
+            ]
+          },
+          {
+            "id": "10276",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:20.800-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 87)",
+                "to": null,
+                "toString": "Task with an empty description (edit 88)"
+              }
+            ]
+          },
+          {
+            "id": "10275",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:20.169-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 86)",
+                "to": null,
+                "toString": "Task with an empty description (edit 87)"
+              }
+            ]
+          },
+          {
+            "id": "10274",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:19.541-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 85)",
+                "to": null,
+                "toString": "Task with an empty description (edit 86)"
+              }
+            ]
+          },
+          {
+            "id": "10273",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:18.856-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 84)",
+                "to": null,
+                "toString": "Task with an empty description (edit 85)"
+              }
+            ]
+          },
+          {
+            "id": "10272",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:18.007-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 83)",
+                "to": null,
+                "toString": "Task with an empty description (edit 84)"
+              }
+            ]
+          },
+          {
+            "id": "10271",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:17.194-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 82)",
+                "to": null,
+                "toString": "Task with an empty description (edit 83)"
+              }
+            ]
+          },
+          {
+            "id": "10270",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:16.409-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 81)",
+                "to": null,
+                "toString": "Task with an empty description (edit 82)"
+              }
+            ]
+          },
+          {
+            "id": "10269",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:15.799-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 80)",
+                "to": null,
+                "toString": "Task with an empty description (edit 81)"
+              }
+            ]
+          },
+          {
+            "id": "10268",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:15.311-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 79)",
+                "to": null,
+                "toString": "Task with an empty description (edit 80)"
+              }
+            ]
+          },
+          {
+            "id": "10267",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:14.764-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 78)",
+                "to": null,
+                "toString": "Task with an empty description (edit 79)"
+              }
+            ]
+          },
+          {
+            "id": "10266",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:14.194-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 77)",
+                "to": null,
+                "toString": "Task with an empty description (edit 78)"
+              }
+            ]
+          },
+          {
+            "id": "10265",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:13.647-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 76)",
+                "to": null,
+                "toString": "Task with an empty description (edit 77)"
+              }
+            ]
+          },
+          {
+            "id": "10264",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:13.127-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 75)",
+                "to": null,
+                "toString": "Task with an empty description (edit 76)"
+              }
+            ]
+          },
+          {
+            "id": "10263",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:12.505-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 74)",
+                "to": null,
+                "toString": "Task with an empty description (edit 75)"
+              }
+            ]
+          },
+          {
+            "id": "10262",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:11.919-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 73)",
+                "to": null,
+                "toString": "Task with an empty description (edit 74)"
+              }
+            ]
+          },
+          {
+            "id": "10261",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:11.318-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 72)",
+                "to": null,
+                "toString": "Task with an empty description (edit 73)"
+              }
+            ]
+          },
+          {
+            "id": "10260",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:10.644-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 71)",
+                "to": null,
+                "toString": "Task with an empty description (edit 72)"
+              }
+            ]
+          },
+          {
+            "id": "10259",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:10.028-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 70)",
+                "to": null,
+                "toString": "Task with an empty description (edit 71)"
+              }
+            ]
+          },
+          {
+            "id": "10258",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:09.327-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 69)",
+                "to": null,
+                "toString": "Task with an empty description (edit 70)"
+              }
+            ]
+          },
+          {
+            "id": "10257",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:08.664-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 68)",
+                "to": null,
+                "toString": "Task with an empty description (edit 69)"
+              }
+            ]
+          },
+          {
+            "id": "10256",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:08.037-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 67)",
+                "to": null,
+                "toString": "Task with an empty description (edit 68)"
+              }
+            ]
+          },
+          {
+            "id": "10255",
+            "author": {
+              "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+              "accountId": "000000:00000000-0000-0000-0000-000000000001",
+              "emailAddress": "importer@example.com",
+              "avatarUrls": {
+                "48x48": "https://avatar.example/48x48.png",
+                "24x24": "https://avatar.example/24x24.png",
+                "16x16": "https://avatar.example/16x16.png",
+                "32x32": "https://avatar.example/32x32.png"
+              },
+              "displayName": "Test Importer",
+              "active": true,
+              "timeZone": "Etc/GMT+5",
+              "accountType": "atlassian"
+            },
+            "created": "2026-12-11T19:22:07.184-0500",
+            "items": [
+              {
+                "field": "summary",
+                "fieldtype": "jira",
+                "fieldId": "summary",
+                "from": null,
+                "fromString": "Task with an empty description (edit 66)",
+                "to": null,
+                "toString": "Task with an empty description (edit 67)"
+              }
+            ]
+          }
+        ]
+      },
+      "fields": {
+        "statuscategorychangedate": "2026-12-11T19:03:13.774-0500",
+        "issuetype": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issuetype/10010",
+          "id": "10010",
+          "description": "A small, distinct piece of work.",
+          "iconUrl": "https://example-site.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+          "name": "Task",
+          "subtask": false,
+          "avatarId": 10318,
+          "hierarchyLevel": 0
+        },
+        "timespent": null,
+        "customfield_10030": null,
+        "project": {
+          "self": "https://example-site.atlassian.net/rest/api/3/project/10002",
+          "id": "10002",
+          "key": "STRA",
+          "name": "Stride Import A (company-managed Scrum)",
+          "projectTypeKey": "software",
+          "simplified": false,
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          }
+        },
+        "customfield_10031": null,
+        "customfield_10032": null,
+        "fixVersions": [],
+        "customfield_10033": null,
+        "aggregatetimespent": null,
+        "customfield_10034": null,
+        "statusCategory": {
+          "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+          "id": 2,
+          "key": "new",
+          "colorName": "blue-gray",
+          "name": "To Do"
+        },
+        "resolution": null,
+        "customfield_10035": null,
+        "customfield_10036": null,
+        "customfield_10037": null,
+        "customfield_10027": null,
+        "customfield_10028": null,
+        "customfield_10029": null,
+        "resolutiondate": null,
+        "workratio": -1,
+        "watches": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-29/watchers",
+          "watchCount": 1,
+          "isWatching": true
+        },
+        "lastViewed": null,
+        "created": "2026-12-11T19:03:13.353-0500",
+        "customfield_10020": null,
+        "customfield_10021": null,
+        "customfield_10022": null,
+        "customfield_10023": null,
+        "priority": {
+          "self": "https://example-site.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/priorities/medium_new.svg",
+          "name": "Medium",
+          "id": "3"
+        },
+        "customfield_10024": null,
+        "customfield_10025": null,
+        "labels": [],
+        "customfield_10026": null,
+        "customfield_10016": null,
+        "customfield_10017": null,
+        "customfield_10019": "0|i00093:",
+        "timeestimate": null,
+        "aggregatetimeoriginalestimate": null,
+        "versions": [],
+        "issuelinks": [],
+        "assignee": null,
+        "updated": "2026-12-11T19:22:31.980-0500",
+        "status": {
+          "self": "https://example-site.atlassian.net/rest/api/3/status/10006",
+          "description": "",
+          "iconUrl": "https://example-site.atlassian.net/images/icons/statuses/generic.png",
+          "name": "To Do",
+          "id": "10006",
+          "statusCategory": {
+            "self": "https://example-site.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "blue-gray",
+            "name": "To Do"
+          }
+        },
+        "components": [],
+        "customfield_10050": null,
+        "customfield_10051": null,
+        "timeoriginalestimate": null,
+        "customfield_10052": null,
+        "description": null,
+        "customfield_10010": null,
+        "customfield_10014": null,
+        "timetracking": {},
+        "customfield_10015": null,
+        "customfield_10005": null,
+        "customfield_10049": null,
+        "customfield_10006": null,
+        "customfield_10007": null,
+        "security": null,
+        "customfield_10008": null,
+        "attachment": [],
+        "aggregatetimeestimate": null,
+        "customfield_10009": null,
+        "summary": "Task with an empty description",
+        "creator": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "subtasks": [],
+        "customfield_10040": [],
+        "customfield_10042": null,
+        "reporter": {
+          "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+          "accountId": "000000:00000000-0000-0000-0000-000000000001",
+          "emailAddress": "importer@example.com",
+          "avatarUrls": {
+            "48x48": "https://avatar.example/48x48.png",
+            "24x24": "https://avatar.example/24x24.png",
+            "16x16": "https://avatar.example/16x16.png",
+            "32x32": "https://avatar.example/32x32.png"
+          },
+          "displayName": "Test Importer",
+          "active": true,
+          "timeZone": "Etc/GMT+5",
+          "accountType": "atlassian"
+        },
+        "customfield_10043": null,
+        "aggregateprogress": {
+          "progress": 0,
+          "total": 0
+        },
+        "customfield_10044": null,
+        "customfield_10045": null,
+        "customfield_10001": null,
+        "customfield_10002": [],
+        "customfield_10046": null,
+        "customfield_10003": null,
+        "customfield_10047": null,
+        "customfield_10004": null,
+        "customfield_10048": null,
+        "customfield_10038": null,
+        "environment": null,
+        "duedate": null,
+        "progress": {
+          "progress": 0,
+          "total": 0
+        },
+        "votes": {
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/STRA-29/votes",
+          "votes": 0,
+          "hasVoted": false
+        },
+        "comment": {
+          "comments": [
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10047",
+              "id": "10047",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 41 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:15.638-0500",
+              "updated": "2026-12-11T19:21:15.638-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10048",
+              "id": "10048",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 42 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:16.081-0500",
+              "updated": "2026-12-11T19:21:16.081-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10049",
+              "id": "10049",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 43 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:16.503-0500",
+              "updated": "2026-12-11T19:21:16.503-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10050",
+              "id": "10050",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 44 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:16.948-0500",
+              "updated": "2026-12-11T19:21:16.948-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10051",
+              "id": "10051",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 45 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:17.268-0500",
+              "updated": "2026-12-11T19:21:17.268-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10052",
+              "id": "10052",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 46 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:17.609-0500",
+              "updated": "2026-12-11T19:21:17.609-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10053",
+              "id": "10053",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 47 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:18.027-0500",
+              "updated": "2026-12-11T19:21:18.027-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10054",
+              "id": "10054",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 48 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:18.405-0500",
+              "updated": "2026-12-11T19:21:18.405-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10055",
+              "id": "10055",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 49 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:18.807-0500",
+              "updated": "2026-12-11T19:21:18.807-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10056",
+              "id": "10056",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 50 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:19.270-0500",
+              "updated": "2026-12-11T19:21:19.270-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10057",
+              "id": "10057",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 51 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:19.970-0500",
+              "updated": "2026-12-11T19:21:19.970-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10058",
+              "id": "10058",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 52 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:20.329-0500",
+              "updated": "2026-12-11T19:21:20.329-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10059",
+              "id": "10059",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 53 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:20.858-0500",
+              "updated": "2026-12-11T19:21:20.858-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10060",
+              "id": "10060",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 54 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:21.564-0500",
+              "updated": "2026-12-11T19:21:21.564-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10061",
+              "id": "10061",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 55 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:22.087-0500",
+              "updated": "2026-12-11T19:21:22.087-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10062",
+              "id": "10062",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 56 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:22.645-0500",
+              "updated": "2026-12-11T19:21:22.645-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10063",
+              "id": "10063",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 57 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:23.152-0500",
+              "updated": "2026-12-11T19:21:23.152-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10064",
+              "id": "10064",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 58 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:23.684-0500",
+              "updated": "2026-12-11T19:21:23.684-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10065",
+              "id": "10065",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 59 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:24.201-0500",
+              "updated": "2026-12-11T19:21:24.201-0500",
+              "jsdPublic": true
+            },
+            {
+              "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment/10066",
+              "id": "10066",
+              "author": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bulk comment 60 of 60 for the embedded-page limit."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "updateAuthor": {
+                "self": "https://example-site.atlassian.net/rest/api/3/user?accountId=000000%3A00000000-0000-0000-0000-000000000001",
+                "accountId": "000000:00000000-0000-0000-0000-000000000001",
+                "emailAddress": "importer@example.com",
+                "avatarUrls": {
+                  "48x48": "https://avatar.example/48x48.png",
+                  "24x24": "https://avatar.example/24x24.png",
+                  "16x16": "https://avatar.example/16x16.png",
+                  "32x32": "https://avatar.example/32x32.png"
+                },
+                "displayName": "Test Importer",
+                "active": true,
+                "timeZone": "Etc/GMT+5",
+                "accountType": "atlassian"
+              },
+              "created": "2026-12-11T19:21:24.671-0500",
+              "updated": "2026-12-11T19:21:24.671-0500",
+              "jsdPublic": true
+            }
+          ],
+          "self": "https://example-site.atlassian.net/rest/api/3/issue/10041/comment",
+          "maxResults": 20,
+          "total": 60,
+          "startAt": 40
+        },
+        "worklog": {
+          "startAt": 0,
+          "maxResults": 20,
+          "total": 0,
+          "worklogs": []
+        }
+      }
+    }
+  ],
+  "isLast": true
+}
