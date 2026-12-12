@@ -62,14 +62,14 @@ class ShellActivityTest {
     }
 
     @Test
-    fun `a Review card on Now opens its review over Now`() {
+    fun `a Review card on Now opens its review in place of the bar, as AndroidReview draws it`() {
         signIn().use {
             compose.waitUntilExactlyOneExists(hasText(REVIEW_TITLE), WAIT_MILLIS)
 
             compose.onNodeWithText(REVIEW_TITLE, useUnmergedTree = true).performScrollTo().performClick()
 
             compose.waitUntilExactlyOneExists(hasContentDescription(back), WAIT_MILLIS)
-            compose.onNode(hasText(now) and hasClickAction()).assertIsSelected()
+            compose.waitUntilDoesNotExist(hasText(now) and hasClickAction(), WAIT_MILLIS)
         }
     }
 

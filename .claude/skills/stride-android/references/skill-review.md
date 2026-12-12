@@ -512,3 +512,33 @@ W2837 (Now's card actions and their sheets), fixed in the task:
   (the action's own update and a pushed list), each with a test (W2837).
 - A KDoc sentence reads as English once its `[name]` links render as plain
   words (W2837).
+
+W2839 (the Review screen), fixed in the task unless it says otherwise:
+
+- A file copied from a sibling screen keeps only the imports it uses: three
+  files carried 40 unused ones into round 1, which `ktlintCheck` refuses.
+- Each board value is mapped before round 1, the disabled `.btn` included:
+  its `surface-sunken` fill, `ink-3` text and dashed border on both bar
+  buttons, the `.btn`'s padding 0 20 and 6 dp icon gap, the largest-text
+  `.inline-actions`' min height 44 and padding 12 16, the regular-weight
+  Exploratory value and the `.pill`'s 11.5 size as a `StrideTextStyles` style.
+  Rounds 2 and 3 each found board values round 1 had not reached.
+- A board that draws a pushed screen with no `.m3-navbar` hides the shell's
+  navigation bar while that screen, or one pushed over it, is on top
+  (`ShellState.showsNavigationBar`).
+- A bar the board pads to `.safe-bottom` adds the system navigation-bar inset
+  to its own bottom padding; only `.m3-navbar` and `.sheet` let the inset
+  stand for it.
+- A decision a composable would make (the bar pinned, a line after pitfalls,
+  a tile row's filler) is a `UiState` or content property with a test.
+- A formatter a composable calls (a relative date, `MeasureFormat`,
+  `ListFormatter`, `NumberFormat`) is in a `remember` keyed on its inputs and
+  the locale; a count is formatted in the locale's digits.
+- A declaration only its own module calls (`SecureWindow`,
+  `ReviewConflict.fromBody`) is `internal`.
+- Rows a design draws 44 high with a 2 dp gap overlap their 48 dp touch
+  areas, which the emulator's Accessibility Test Framework check measures as
+  46: the file row is 46 dp, and its test asserts the laid-out pitch of 48,
+  not `touchBoundsInRoot`'s height, which cannot fail. The 2 dp against
+  AndroidReview's `.file` waits on the user's word for an "as built (W2839)"
+  note, recorded as a follow-up.

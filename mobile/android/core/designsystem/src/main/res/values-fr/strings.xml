@@ -355,6 +355,7 @@
         <item quantity="one">%1$d non respectée</item>
         <item quantity="other">%1$d non respectées</item>
     </plurals>
+    <string name="review_parts">%1$s · %2$s</string>
     <plurals name="review_passed">
         <item quantity="one">%1$s sur %2$d réussi</item>
         <item quantity="other">%1$s sur %2$d réussis</item>
@@ -378,6 +379,7 @@
     <string name="review_shortcut_next_previous">Révision suivante et précédente</string>
     <string name="review_shortcut_previous">Révision précédente</string>
     <string name="review_summary">Ce que l’agent dit avoir fait</string>
+    <string name="review_tile_label">%1$s %2$s</string>
     <string name="review_unavailable">Cette revue ne vous attend plus.</string>
     <string name="review_verdict_failed">Échoué</string>
     <string name="review_verdict_not_assessed">Non évalué</string>

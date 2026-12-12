@@ -146,8 +146,7 @@ or channel for it.
 
 The activity's `NowNavigator` opens a Review card's review on Now's stack
 (`AppRouter.openReview`), a board on the Boards destination's Backlog, and a
-web page in the browser. The review screen itself is a placeholder until its
-task builds it.
+web page in the browser. The review screen is [Android Review](android-review.md).
 
 A debug build's stub sign-in (`stride.stubSignIn`) reads Now from the shared
 fixtures through `StubDecisions`, which keeps nothing and pushes nothing.

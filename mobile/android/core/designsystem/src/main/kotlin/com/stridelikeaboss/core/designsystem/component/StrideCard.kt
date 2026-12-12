@@ -67,4 +67,4 @@ private val CARD_PADDING =
     PaddingValues(start = BORDER + 14.dp, top = BORDER + 14.dp, end = BORDER + 14.dp, bottom = BORDER + 12.dp)
 
 /** `.section`'s padding, 14 on every side, inside its border. */
-internal val SECTION_PADDING = PaddingValues(BORDER + 14.dp)
+public val SECTION_PADDING: PaddingValues = PaddingValues(BORDER + 14.dp)

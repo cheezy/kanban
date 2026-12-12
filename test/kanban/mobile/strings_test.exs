@@ -84,7 +84,7 @@ defmodule Kanban.Mobile.StringsTest do
     review_large_size review_large_lines review_approve_elsewhere_hint
     review_already_decided review_decided_approved review_decided_changes
     review_decided_other review_decided_someone review_resubmitted review_resubmitted_hint
-    review_reload review_holds_up review_criteria_count
+    review_reload review_holds_up review_parts review_criteria_count review_tile_label
     review_approve_reason review_approved review_approved_can_start review_next
     review_approve_expired review_approve_refused
     review_changes_field review_changes_dictate review_changes_add_finding review_changes_sent
@@ -247,7 +247,7 @@ defmodule Kanban.Mobile.StringsTest do
       built = Strings.build!(@gettext)
 
       assert built |> Map.keys() |> Enum.sort() == ~w(de en es fr ja pt zh)
-      assert length(pot_keys(:string)) == 371
+      assert length(pot_keys(:string)) == 373
       assert length(pot_keys(:plural)) == 42
 
       lacking_a_string =

@@ -2572,3 +2572,15 @@ msgstr "Voltar para Agora"
 msgctxt "now_backlog_unavailable"
 msgid "Backlog cannot take this task: it is full, or the board has none."
 msgstr "Pendências não pode receber esta tarefa: está cheia ou o quadro não tem essa coluna."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_parts"
+msgid "%{first} · %{second}"
+msgstr "%{first} · %{second}"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_tile_label"
+msgid "%{section} %{criteria}"
+msgstr "%{section} %{criteria}"

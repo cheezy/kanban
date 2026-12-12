@@ -115,6 +115,14 @@ class AppShellTest {
     }
 
     @Test
+    fun `a review pushed on a phone hides the bar, as AndroidReview draws it`() {
+        val review = listOf(ShellRoute.Home(Destination.NOW), ShellRoute.Review(taskId = 42))
+        show(ShellState(stacks = ShellState.ROOTS + (Destination.NOW to review)))
+
+        compose.onAllNodes(hasClickAction() and hasSelectable()).assertCountEquals(0)
+    }
+
+    @Test
     fun `the top bar's title is the selected destination's name, read as a heading`() {
         show(ShellState(selected = Destination.BOARDS))
 

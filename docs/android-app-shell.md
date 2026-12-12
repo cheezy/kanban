@@ -46,7 +46,8 @@ inset is the board's 24 dp, as the bar does.
 
 Now's first screen is the Now screen ([Android Now](android-now.md)), which
 `MainActivity` hands the shell as a slot; a Review card opens its review on
-Now's stack, still a blank placeholder. Review's first screen is the Review
+Now's stack ([Android Review](android-review.md)), titled Review, as the file it
+opens is. Review's first screen is the Review
 queue ([Android Review queue](android-review-queue.md)), which `MainActivity`
 hands the shell as a slot too. Boards and Agents are blank placeholders until
 the tasks that build them replace them.

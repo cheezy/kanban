@@ -320,6 +320,7 @@
     <plurals name="review_not_met">
         <item quantity="other">%1$d 项未满足</item>
     </plurals>
+    <string name="review_parts">%1$s · %2$s</string>
     <plurals name="review_passed">
         <item quantity="other">%2$d 项中通过 %1$s 项</item>
     </plurals>
@@ -341,6 +342,7 @@
     <string name="review_shortcut_next_previous">下一个和上一个审核</string>
     <string name="review_shortcut_previous">上一个审核</string>
     <string name="review_summary">代理自述完成的工作</string>
+    <string name="review_tile_label">%1$s %2$s</string>
     <string name="review_unavailable">这项评审已不再等待你处理。</string>
     <string name="review_verdict_failed">未通过</string>
     <string name="review_verdict_not_assessed">未评估</string>

@@ -21,8 +21,11 @@ import com.stridelikeaboss.feature.now.NowDestination
 import com.stridelikeaboss.feature.now.NowNavigator
 import com.stridelikeaboss.feature.now.NowRoute
 import com.stridelikeaboss.feature.now.NowViewModel
+import com.stridelikeaboss.feature.review.ReviewDecisionRequest
 import com.stridelikeaboss.feature.review.ReviewQueueRoute
 import com.stridelikeaboss.feature.review.ReviewQueueViewModel
+import com.stridelikeaboss.feature.review.ReviewRoute
+import com.stridelikeaboss.feature.review.ReviewViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -41,6 +44,7 @@ internal class MainActivity : ComponentActivity() {
     private val shell: ShellViewModel by viewModels()
     private val now: NowViewModel by viewModels()
     private val review: ReviewQueueViewModel by viewModels()
+    private val reviewDetail: ReviewViewModel by viewModels()
     internal val navigator = NowNavigator { destination ->
         when (destination) {
             is NowDestination.Review -> shell.openReview(destination.taskId)
@@ -66,7 +70,10 @@ internal class MainActivity : ComponentActivity() {
                     shellActions = shell.actions,
                     onOpenStore = { link -> openStore(link) },
                     now = { NowRoute(now, navigator) },
-                    review = { wide -> ReviewQueueRoute(review, wide) }
+                    review = { wide -> ReviewQueueRoute(review, wide) },
+                    reviewDetail = { taskId ->
+                        ReviewRoute(reviewDetail, taskId, onOpenFile = shell::openReviewFile, onDecide = ::decide)
+                    }
                 )
             }
         }
@@ -90,6 +97,13 @@ internal class MainActivity : ComponentActivity() {
         }
         super.onStop()
     }
+
+    /**
+     * Where a decision goes once the approval flow is built; until then the
+     * review's view model keeps both buttons disabled, so none arrives.
+     */
+    @Suppress("UnusedParameter")
+    private fun decide(request: ReviewDecisionRequest) = Unit
 
     private fun run(effect: SignInEffect) {
         when (effect) {

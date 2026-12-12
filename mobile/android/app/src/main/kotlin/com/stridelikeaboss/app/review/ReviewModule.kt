@@ -7,6 +7,8 @@ import com.stridelikeaboss.core.data.Cache
 import com.stridelikeaboss.core.data.Connectivity
 import com.stridelikeaboss.core.data.ReviewQueueRepository
 import com.stridelikeaboss.core.data.ReviewQueueSource
+import com.stridelikeaboss.core.data.ReviewRepository
+import com.stridelikeaboss.core.data.ReviewSource
 import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.live.LiveChannel
 import dagger.BindsOptionalOf
@@ -28,8 +30,14 @@ internal fun interface StubReviewQueueSource {
     fun reviewQueue(mode: String?): ReviewQueueSource?
 }
 
+/** A debug build's stub of a review, from the same fixtures. A release build binds none. */
+internal fun interface StubReviewSource {
+    /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
+    fun review(mode: String?): ReviewSource?
+}
+
 /**
- * What the Review queue reads: through the one API client, cache and live
+ * What the Review queue and a review read: through the one API client, cache and live
  * channel, or a debug build's stub when the launch names one. The clock is
  * NowModule's, which the same component already provides.
  */
@@ -39,6 +47,10 @@ internal abstract class ReviewModule {
     /** Bound only by a debug build, in its own source set. */
     @BindsOptionalOf
     abstract fun stubReviewQueue(): StubReviewQueueSource
+
+    /** Bound only by a debug build, in its own source set. */
+    @BindsOptionalOf
+    abstract fun stubReview(): StubReviewSource
 
     companion object {
         @Provides
@@ -60,5 +72,16 @@ internal abstract class ReviewModule {
                 server.origin,
                 clock
             )
+
+        @Provides
+        fun review(
+            stub: Optional<StubReviewSource>,
+            launch: SavedStateHandle,
+            api: Provider<StrideApi>,
+            cache: Provider<Cache>,
+            connectivity: Provider<Connectivity>,
+            clock: Clock
+        ): ReviewSource = stub.getOrNull()?.review(launch.get<String>(SignInViewModel.STUB_EXTRA))
+            ?: ReviewRepository.create(api.get(), cache.get(), connectivity.get(), clock)
     }
 }

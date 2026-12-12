@@ -269,6 +269,52 @@ class AppRouterTest {
         assertEquals(listOf(home(Destination.BOARDS), ShellRoute.Board(BOARD_ID, BoardColumn.BACKLOG)), shell.stack)
     }
 
+    @Test
+    fun `a review opened from Now is titled Review, and so is its file`() {
+        router.openReview(TASK_ID)
+        assertEquals(Destination.NOW, router.uiState.value.selected)
+        assertEquals(Destination.REVIEW.label, router.uiState.value.title)
+
+        router.openReviewFile(TASK_ID, FILE_INDEX)
+        val shell = router.uiState.value
+        assertEquals(
+            listOf(home(Destination.NOW), ShellRoute.Review(TASK_ID), ShellRoute.ReviewFile(TASK_ID, FILE_INDEX)),
+            shell.stack
+        )
+        assertEquals(Destination.REVIEW.label, shell.title)
+    }
+
+    @Test
+    fun `the navigation bar hides under a review and its file and shows again on the way back`() {
+        assertTrue(router.uiState.value.showsNavigationBar)
+
+        router.openReview(TASK_ID)
+        assertFalse(router.uiState.value.showsNavigationBar)
+
+        router.openReviewFile(TASK_ID, FILE_INDEX)
+        assertFalse(router.uiState.value.showsNavigationBar)
+
+        router.back()
+        router.back()
+        assertTrue(router.uiState.value.showsNavigationBar)
+    }
+
+    @Test
+    fun `a pushed board keeps the navigation bar`() {
+        router.push(BOARD, Destination.BOARDS)
+        router.select(Destination.BOARDS)
+        assertTrue(router.uiState.value.showsNavigationBar)
+    }
+
+    @Test
+    fun `any other screen is titled by its destination`() {
+        assertEquals(Destination.NOW.label, router.uiState.value.title)
+
+        router.push(BOARD, Destination.BOARDS)
+        router.select(Destination.BOARDS)
+        assertEquals(Destination.BOARDS.label, router.uiState.value.title)
+    }
+
     private fun signedIn(access: SignInPhase.Access) = SignInPhase.SignedIn(access)
 
     private fun home(destination: Destination) = ShellRoute.Home(destination)
@@ -277,6 +323,8 @@ class AppRouterTest {
         const val LINK = "https://play.google.com/store/apps/details?id=com.stridelikeaboss.app"
         const val BOARD_ID = 7L
         const val OTHER_BOARD_ID = 9L
+        const val TASK_ID = 2701
+        const val FILE_INDEX = 2
         val BOARD = ShellRoute.Board(BOARD_ID, BoardColumn.READY)
     }
 }

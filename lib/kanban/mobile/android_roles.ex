@@ -146,6 +146,9 @@ defmodule Kanban.Mobile.AndroidRoles do
   # The tablet Review queue's (W2838): the 24 px bold title above its column,
   # which inherits `.tab-app`'s 1.45 line height, a `.rq` row's 14 px title at
   # 500, its `.chip` file count at 500 and its 12 px `.meta` size note.
+  # The Review screen's (W2839): a `.notice` title at 600, the files list's
+  # 11 px `.flagchip` at 600 and the header's `.pill` at 600, which the
+  # shared TonePill now draws for a feature too.
   @component_styles [
     {"live", "footnote", %{"size" => 12, "weight" => 600}},
     {"segment", "footnote", %{"weight" => 500}},
@@ -163,7 +166,10 @@ defmodule Kanban.Mobile.AndroidRoles do
      %{"size" => 24, "weight" => 700, "line_height" => 1.45, "letter_spacing" => -0.025}},
     {"queueRowTitle", "subheadline", %{"weight" => 500}},
     {"chip", "footnote", %{"size" => 11.5, "weight" => 500}},
-    {"rowNote", "footnote", %{"size" => 12}}
+    {"rowNote", "footnote", %{"size" => 12}},
+    {"noticeTitle", "subheadline", %{"weight" => 600}},
+    {"flagChip", "footnote", %{"size" => 11, "weight" => 600}},
+    {"pill", "footnote", %{"size" => 11.5, "weight" => 600}}
   ]
 
   @doc "Every Material 3 colour role with the colour token it is, in Material's own order."

@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -36,6 +39,7 @@ import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -79,8 +83,8 @@ import com.stridelikeaboss.core.designsystem.component.CountBadge
  * AndroidTabletReview and AndroidCapture artboards draw it: the top app bar,
  * the selected destination's screen and the navigation bar or rail, with
  * Settings pushed over it and the New task sheet held over every
- * destination. Now's first screen is [now] and Review's is [review], told
- * whether the rail shows; the others stay blank until their tasks build them.
+ * destination. Now's first screen is [now], Review's is [review], told
+ * whether the rail shows, and a pushed review is [reviewDetail].
  */
 @Composable
 internal fun AppShell(
@@ -88,18 +92,20 @@ internal fun AppShell(
     actions: ShellActions,
     modifier: Modifier = Modifier,
     now: @Composable () -> Unit = {},
-    review: @Composable (wide: Boolean) -> Unit = {}
+    review: @Composable (wide: Boolean) -> Unit = {},
+    reviewDetail: @Composable (taskId: Int) -> Unit = {}
 ) {
     // NavDisplay keeps an entry's content from the frame it first showed, so
     // the entry reads the state through this rather than the value it captured.
     val latest by rememberUpdatedState(state)
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
+    val latestDetail by rememberUpdatedState(reviewDetail)
     val screens = if (state.settingsOpen) listOf(ShellScreen.MAIN, ShellScreen.SETTINGS) else listOf(ShellScreen.MAIN)
     NavDisplay(backStack = screens, modifier = modifier, onBack = { actions.back() }) { screen ->
         NavEntry(screen) {
             when (screen) {
-                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow, latestReview)
+                ShellScreen.MAIN -> ShellMain(latest, actions, latestNow, latestReview, latestDetail)
                 ShellScreen.SETTINGS -> SettingsPlaceholder(onBack = { actions.back() })
             }
         }
@@ -125,10 +131,12 @@ private fun ShellMain(
     state: ShellState,
     actions: ShellActions,
     now: @Composable () -> Unit,
-    review: @Composable (wide: Boolean) -> Unit
+    review: @Composable (wide: Boolean) -> Unit,
+    reviewDetail: @Composable (taskId: Int) -> Unit
 ) {
     val latestNow by rememberUpdatedState(now)
     val latestReview by rememberUpdatedState(review)
+    val latestDetail by rememberUpdatedState(reviewDetail)
     val readings = Destination.entries.associateWith { badgeReading(state.badge(it)) }
     val suiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val onBar = suiteType == NavigationSuiteType.NavigationBar
@@ -144,15 +152,16 @@ private fun ShellMain(
             },
             // Beside the rail, Review's queue column draws its own title.
             topBar = { if (onBar || !state.titleInPane) ShellTopBar(state, actions) },
-            bottomBar = { if (onBar) ShellNavigationBar(state, actions, readings) },
+            bottomBar = { if (onBar && state.showsNavigationBar) ShellNavigationBar(state, actions, readings) },
             floatingActionButton = {
                 if (onBar && state.showsNowActions) NewTaskButton(onClick = actions::openNewTask)
-            }
+            },
+            contentWindowInsets = contentInsets(state.showsNavigationBar)
         ) { padding ->
             key(state.selected) {
                 NavDisplay(
                     backStack = state.stack,
-                    modifier = Modifier.padding(padding),
+                    modifier = Modifier.padding(padding).consumeWindowInsets(padding),
                     onBack = { actions.back() }
                 ) { route ->
                     NavEntry(route) {
@@ -160,6 +169,7 @@ private fun ShellMain(
                             when (route) {
                                 NOW_HOME -> latestNow()
                                 REVIEW_HOME -> latestReview(!onBar)
+                                is ShellRoute.Review -> latestDetail(route.taskId)
                                 else -> Unit
                             }
                         }
@@ -170,6 +180,14 @@ private fun ShellMain(
     }
     // NavDisplay handles a pushed route; this handles the step to Now.
     BackHandler(enabled = state.backGoesToNow) { actions.back() }
+}
+
+/** The system bars the screen is padded for; under a review its own bar pads the bottom one, over its colour. */
+@Composable
+private fun contentInsets(showsNavigationBar: Boolean): WindowInsets = if (showsNavigationBar) {
+    ScaffoldDefaults.contentWindowInsets
+} else {
+    ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
 }
 
 /**
@@ -336,7 +354,7 @@ private fun DestinationIcon(destination: Destination, count: Int?) {
 @Composable
 private fun ShellTopBar(state: ShellState, actions: ShellActions) {
     TopAppBar(
-        title = { BarTitle(stringResource(state.selected.label), afterBack = !state.atRoot) },
+        title = { BarTitle(stringResource(state.title), afterBack = !state.atRoot) },
         navigationIcon = {
             if (!state.atRoot) BackButton(stringResource(DesignR.string.shell_back), onClick = { actions.back() })
         },

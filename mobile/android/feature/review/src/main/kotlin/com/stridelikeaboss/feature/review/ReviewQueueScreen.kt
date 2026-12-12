@@ -240,7 +240,6 @@ internal object ReviewQueueTags {
     const val WORKSPACE = "review-queue-workspace"
 }
 
-private val MAX_WIDTH = 640.dp
 private val QUEUE_COLUMN = 300.dp
 private val LIST_PADDING = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
 private val COLUMN_PADDING = PaddingValues(bottom = 16.dp)

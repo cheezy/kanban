@@ -532,6 +532,9 @@ public object StrideTextStyles {
     public val queueRowTitle: TextStyle = subheadline.copy(fontWeight = FontWeight.Medium)
     public val chip: TextStyle = footnote.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
     public val rowNote: TextStyle = footnote.copy(fontSize = 12.sp)
+    public val noticeTitle: TextStyle = subheadline.copy(fontWeight = FontWeight.SemiBold)
+    public val flagChip: TextStyle = footnote.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    public val pill: TextStyle = footnote.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
 
     /** The styles shown in capitals: upper-case their text in the reader's locale. */
     public val capitals: Set<TextStyle> = setOf(label)

@@ -3,6 +3,7 @@ package com.stridelikeaboss.app.signin
 import android.app.Activity
 import android.net.Uri
 import com.stridelikeaboss.app.now.StubDecisions
+import com.stridelikeaboss.app.review.StubReview
 import com.stridelikeaboss.app.review.StubReviewQueue
 import com.stridelikeaboss.core.auth.ApprovalKey
 import com.stridelikeaboss.core.auth.ApprovalKeyMaker
@@ -18,6 +19,7 @@ import com.stridelikeaboss.core.auth.SignInStore
 import com.stridelikeaboss.core.auth.TokenPair
 import com.stridelikeaboss.core.data.DecisionSource
 import com.stridelikeaboss.core.data.ReviewQueueSource
+import com.stridelikeaboss.core.data.ReviewSource
 import com.stridelikeaboss.core.data.TaskActionRepository
 import com.stridelikeaboss.core.data.TaskActions
 import com.stridelikeaboss.core.network.ApiAppAccess
@@ -82,6 +84,9 @@ internal enum class StubSignIn(val mode: String) {
     /** The Review queue, from the same fixtures as [services]. */
     fun reviewQueue(server: ServerConfig): ReviewQueueSource =
         StubReviewQueue(FixtureStrideApi(), server.origin, Clock.systemUTC())
+
+    /** A review, from the same fixtures as [services]. */
+    fun review(): ReviewSource = StubReview(FixtureStrideApi(), Clock.systemUTC())
 
     /** Now's moves, replies and attempts, answered from the same fixtures. */
     fun taskActions(): TaskActions = TaskActionRepository.create(FixtureStrideApi())

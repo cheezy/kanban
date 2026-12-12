@@ -320,6 +320,7 @@
     <plurals name="review_not_met">
         <item quantity="other">%1$d件未達</item>
     </plurals>
+    <string name="review_parts">%1$s · %2$s</string>
     <plurals name="review_passed">
         <item quantity="other">%2$d件中%1$s件合格</item>
     </plurals>
@@ -341,6 +342,7 @@
     <string name="review_shortcut_next_previous">次と前のレビュー</string>
     <string name="review_shortcut_previous">前のレビュー</string>
     <string name="review_summary">エージェントが行ったと報告した内容</string>
+    <string name="review_tile_label">%1$s %2$s</string>
     <string name="review_unavailable">このレビューはもうあなたを待っていません。</string>
     <string name="review_verdict_failed">不合格</string>
     <string name="review_verdict_not_assessed">未評価</string>

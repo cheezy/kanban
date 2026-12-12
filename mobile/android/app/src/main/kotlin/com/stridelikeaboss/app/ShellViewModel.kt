@@ -8,6 +8,7 @@ import com.stridelikeaboss.app.signin.SignInViewModel
 import com.stridelikeaboss.core.network.ShellSummarySource
 import com.stridelikeaboss.core.network.live.LiveLifecycle
 import com.stridelikeaboss.feature.now.NowSession
+import com.stridelikeaboss.feature.review.ReviewFile
 import com.stridelikeaboss.feature.review.ReviewSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Optional
@@ -119,6 +120,11 @@ internal class ShellViewModel(private val router: AppRouter, private val live: L
     /** Opens the review of [taskId] over Now. */
     fun openReview(taskId: Int) {
         router.openReview(taskId)
+    }
+
+    /** Opens [file] of a review over the review. */
+    fun openReviewFile(file: ReviewFile) {
+        router.openReviewFile(file.taskId, file.index)
     }
 
     /** Opens [boardId] on the Boards destination, on its Backlog column. */

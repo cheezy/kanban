@@ -14,13 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -31,6 +24,7 @@ import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
 import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.dashedBorder
 import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /**
@@ -130,20 +124,5 @@ private val NowAction.label: Int
         NowAction.OPEN_ON_WEB -> DesignR.string.now_open_on_web
     }
 
-/** The design's 1 px dashed `line-input` border, drawn over the pill's edge. */
-private fun Modifier.dashedBorder(color: Color, corner: Dp): Modifier = drawWithContent {
-    drawContent()
-    val width = 1.dp.toPx()
-    val dash = DASH.toPx()
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(width / 2, width / 2),
-        size = Size(size.width - width, size.height - width),
-        cornerRadius = CornerRadius(corner.toPx() - width / 2),
-        style = Stroke(width = width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)))
-    )
-}
-
 private val HEIGHT: Dp = 48.dp
 private val SMALL_HEIGHT: Dp = 40.dp
-private val DASH: Dp = 3.dp

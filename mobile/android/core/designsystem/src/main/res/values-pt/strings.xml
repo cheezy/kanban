@@ -355,6 +355,7 @@
         <item quantity="one">%1$d não atendida</item>
         <item quantity="other">%1$d não atendidas</item>
     </plurals>
+    <string name="review_parts">%1$s · %2$s</string>
     <plurals name="review_passed">
         <item quantity="one">%1$s de %2$d aprovado</item>
         <item quantity="other">%1$s de %2$d aprovados</item>
@@ -378,6 +379,7 @@
     <string name="review_shortcut_next_previous">Revisão seguinte e anterior</string>
     <string name="review_shortcut_previous">Revisão anterior</string>
     <string name="review_summary">O que o agente diz que fez</string>
+    <string name="review_tile_label">%1$s %2$s</string>
     <string name="review_unavailable">Esta revisão não está mais esperando por você.</string>
     <string name="review_verdict_failed">Reprovado</string>
     <string name="review_verdict_not_assessed">Não avaliado</string>

@@ -46,6 +46,7 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
     [
       dpgettext_noop("mobile", "review_loading", "Loading the review"),
       dpgettext_noop("mobile", "review_holds_up", "holds up %{identifiers}"),
+      dpgettext_noop("mobile", "review_parts", "%{first} · %{second}"),
       dpgettext_noop("mobile", "review_summary", "What the agent says it did"),
       dpgettext_noop("mobile", "review_verdicts", "Reviewer verdicts"),
       dpngettext_noop(
@@ -55,6 +56,7 @@ defmodule Kanban.Mobile.Strings.ReviewMsgids do
         "%{passed} of %{count} passed"
       ),
       dpgettext_noop("mobile", "review_criteria_count", "%{met}/%{count}"),
+      dpgettext_noop("mobile", "review_tile_label", "%{section} %{criteria}"),
       dpngettext_noop(
         "mobile",
         "review_criteria_met",

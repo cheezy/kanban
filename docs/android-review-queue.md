@@ -59,8 +59,9 @@ AndroidTabletReview board draws it, the queue is a 300 dp column with its own
 not fit), compact `ReviewQueueRow`s divided by lines instead of cards, with one
 "All passed" pill for a review whose every section passed and the size label
 as a note under the pills, then a divider and the review
-workspace, which says "Pick a review to see its spec beside its diff." until
-the review screen is built, or the empty sentence when nothing waits. The shell hides its top
+workspace, which says "Pick a review to see its spec beside its diff." (a
+queue row does not open the [review screen](android-review.md) yet), or the
+empty sentence when nothing waits. The shell hides its top
 bar on Review's first screen there (`ShellState.titleInPane`).
 
 ## A late answer never wins

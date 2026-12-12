@@ -377,6 +377,11 @@ extension LocalizedStringResource {
         LocalizedStringResource("review_not_met", defaultValue: "\(count, specifier: "%lld") not met", table: "Localizable", bundle: .main)
     }
 
+    /// "{first} · {second}"
+    static func reviewParts(first: String, second: String) -> LocalizedStringResource {
+        LocalizedStringResource("review_parts", defaultValue: "\(first) · \(second)", table: "Localizable", bundle: .main)
+    }
+
     /// "{passed} of {count} passed"
     static func reviewPassed(passed: String, count: Int) -> LocalizedStringResource {
         LocalizedStringResource("review_passed", defaultValue: "\(passed) of \(count, specifier: "%lld") passed", table: "Localizable", bundle: .main)
@@ -385,6 +390,11 @@ extension LocalizedStringResource {
     /// "{count} files"
     static func reviewQueueFiles(count: Int) -> LocalizedStringResource {
         LocalizedStringResource("review_queue_files", defaultValue: "\(count, specifier: "%lld") files", table: "Localizable", bundle: .main)
+    }
+
+    /// "{section} {criteria}"
+    static func reviewTileLabel(section: String, criteria: String) -> LocalizedStringResource {
+        LocalizedStringResource("review_tile_label", defaultValue: "\(section) \(criteria)", table: "Localizable", bundle: .main)
     }
 
     /// "Signed in {date}"

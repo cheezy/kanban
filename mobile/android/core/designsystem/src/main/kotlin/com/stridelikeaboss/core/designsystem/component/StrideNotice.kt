@@ -3,6 +3,7 @@ package com.stridelikeaboss.core.designsystem.component
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R
 import com.stridelikeaboss.core.designsystem.StrideRadius
+import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 
 /**
@@ -83,6 +85,40 @@ public fun StrideNotice(
                 )
             }
         }
+    }
+}
+
+/**
+ * The design's titled `.notice` (Review's Already decided and Resubmitted): a
+ * [title] over [text], an optional [detail] line and an optional [action],
+ * stacked on [tone]'s soft fill, which TalkBack announces when it appears.
+ */
+@Composable
+public fun StrideNotice(
+    title: String,
+    text: String,
+    tone: StatusTone,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    action: (@Composable () -> Unit)? = null
+) {
+    val colors = StrideTheme.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(tone.fill(colors), RoundedCornerShape(StrideRadius.lg))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Column(
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(text = title, color = colors.ink, style = StrideTextStyles.noticeTitle.wrapping())
+            Text(text = text, color = colors.ink2, style = StrideTextStyles.footnote.wrapping())
+            detail?.let { line -> Text(text = line, color = colors.ink2, style = StrideTextStyles.footnote.wrapping()) }
+        }
+        action?.invoke()
     }
 }
 

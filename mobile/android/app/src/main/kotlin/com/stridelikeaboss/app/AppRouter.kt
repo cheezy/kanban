@@ -99,6 +99,13 @@ internal class AppRouter(private val summary: ShellSummarySource) : ShellActions
         }
     }
 
+    /** Opens a changed file of the review on top, on the selected destination's stack. */
+    fun openReviewFile(taskId: Int, index: Int) {
+        state.update { shell ->
+            shell.copy(stacks = shell.stacks + (shell.selected to shell.stack + ShellRoute.ReviewFile(taskId, index)))
+        }
+    }
+
     /** Opens [boardId] on the Boards destination, on its Backlog column. */
     fun openBacklog(boardId: Long) {
         val board = ShellRoute.Board(boardId, BoardColumn.BACKLOG)

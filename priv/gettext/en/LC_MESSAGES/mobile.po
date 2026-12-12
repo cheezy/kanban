@@ -2572,3 +2572,15 @@ msgstr "Back to Now"
 msgctxt "now_backlog_unavailable"
 msgid "Backlog cannot take this task: it is full, or the board has none."
 msgstr "Backlog cannot take this task: it is full, or the board has none."
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_parts"
+msgid "%{first} · %{second}"
+msgstr "%{first} · %{second}"
+
+#: lib/kanban/mobile/strings/review_msgids.ex
+#, elixir-autogen, elixir-format
+msgctxt "review_tile_label"
+msgid "%{section} %{criteria}"
+msgstr "%{section} %{criteria}"

@@ -58,7 +58,7 @@ public class ProgressCounts(total: Int, done: Int = 0, review: Int = 0, doing: I
                 doing.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.progress_in_progress, it, it) },
                 blocked.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.progress_blocked, it, it) }
             )
-        return listFormatter(locale).format(parts)
+        return narrowAndList(parts, locale)
     }
 
     override fun equals(other: Any?): Boolean = other is ProgressCounts &&
@@ -74,12 +74,18 @@ public class ProgressCounts(total: Int, done: Int = 0, review: Int = 0, doing: I
         "ProgressCounts(total=$total, done=$done, review=$review, doing=$doing, blocked=$blocked)"
 }
 
-// The narrow "and" list the iOS app reads came in Android 13; before it the
-// locale's standard list is the nearest.
-private fun listFormatter(locale: Locale): ListFormatter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-    ListFormatter.getInstance(locale, ListFormatter.Type.AND, ListFormatter.Width.NARROW)
-} else {
-    ListFormatter.getInstance(locale)
+/**
+ * [parts] as the locale's narrow "and" list, as the iOS app reads it. The
+ * narrow list came in Android 13; before it the locale's standard list is the
+ * nearest.
+ */
+public fun narrowAndList(parts: List<String>, locale: Locale): String {
+    val formatter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ListFormatter.getInstance(locale, ListFormatter.Type.AND, ListFormatter.Width.NARROW)
+    } else {
+        ListFormatter.getInstance(locale)
+    }
+    return formatter.format(parts)
 }
 
 /** One piece of a [StrideProgressBar]: a kind of task and how many there are. */

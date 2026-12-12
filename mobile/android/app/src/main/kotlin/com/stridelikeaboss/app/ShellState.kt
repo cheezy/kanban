@@ -19,6 +19,15 @@ internal data class ShellState(
     /** Whether the selected destination shows its first screen. */
     val atRoot: Boolean get() = stack.size == 1
 
+    /** Whether a review or one of its files is on top, whichever destination it was opened from. */
+    val onReview: Boolean get() = stack.last().let { it is ShellRoute.Review || it is ShellRoute.ReviewFile }
+
+    /** The top bar's title: Review over a pushed review or file, else the destination's. */
+    val title: Int get() = if (onReview) Destination.REVIEW.label else selected.label
+
+    /** Whether the navigation bar shows: not under a review, whose decision bar takes the bottom edge. */
+    val showsNavigationBar: Boolean get() = !onReview
+
     /** Whether the top bar's avatar and the New task button show: on Now's first screen only. */
     val showsNowActions: Boolean get() = selected == Destination.NOW && atRoot
 
@@ -47,6 +56,9 @@ internal sealed interface ShellRoute {
 
     /** A task's review, opened from a Review card on Now. */
     data class Review(val taskId: Int) : ShellRoute
+
+    /** A changed file of a review, by its place in the review's stored diffs, which the file task draws. */
+    data class ReviewFile(val taskId: Int, val index: Int) : ShellRoute
 
     /** A board, opened on [column]. */
     data class Board(val boardId: Long, val column: BoardColumn) : ShellRoute

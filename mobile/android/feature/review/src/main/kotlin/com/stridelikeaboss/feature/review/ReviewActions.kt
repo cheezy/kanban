@@ -1,0 +1,204 @@
+package com.stridelikeaboss.feature.review
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.stridelikeaboss.core.designsystem.R as DesignR
+import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
+import com.stridelikeaboss.core.designsystem.StrideTheme
+import com.stridelikeaboss.core.designsystem.component.dashedBorder
+import com.stridelikeaboss.core.designsystem.component.textScaled
+import com.stridelikeaboss.core.designsystem.component.wrapping
+
+/** The pinned `.actionbar`: its 32 dp below the buttons sits above the system's navigation bar, over surface-2. */
+@Composable
+internal fun ActionBar(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(StrideTheme.colors.surface2)
+            .windowInsetsPadding(WindowInsets.navigationBars),
+        contentAlignment = Alignment.Center
+    ) {
+        BarButtons(
+            modifier = Modifier
+                .widthIn(max = MAX_WIDTH)
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 32.dp)
+                .testTag(ReviewTags.ACTION_BAR)
+        ) {
+            RequestChangesButton(state, onDecide, BAR_BUTTON, Modifier)
+            ApproveButton(state, onDecide, BAR_BUTTON, Modifier)
+        }
+    }
+}
+
+/** The bar's two `.btn`s, as tall as the taller, side by side at the widths [barWidths] gives. */
+@Composable
+private fun BarButtons(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val gap = BAR_GAP.roundToPx()
+        val wants = measurables.map { button -> button.maxIntrinsicWidth(constraints.maxHeight) }
+        val widths = barWidths(constraints.maxWidth, gap, wants)
+        val height = measurables.zip(widths).maxOf { (button, width) -> button.minIntrinsicHeight(width) }
+        val placeables = measurables.zip(widths).map { (button, width) ->
+            button.measure(Constraints.fixed(width, maxOf(height, constraints.minHeight)))
+        }
+        layout(constraints.maxWidth, placeables.maxOf { placeable -> placeable.height }) {
+            var x = 0
+            placeables.forEach { placeable ->
+                placeable.placeRelative(x, 0)
+                x += placeable.width + gap
+            }
+        }
+    }
+}
+
+/**
+ * Equal halves, as the board's `flex: 1` draws them, unless one label wants more than its half and both fit
+ * on one line side by side: that one then keeps its line and the other takes what is left.
+ */
+internal fun barWidths(total: Int, gap: Int, wants: List<Int>): List<Int> {
+    val room = total - gap
+    val half = room / 2
+    val (first, second) = wants
+    return when {
+        first <= half && second <= half -> listOf(half, room - half)
+        first + second > room -> listOf(half, room - half)
+        first > half -> listOf(first, room - first)
+        else -> listOf(room - second, second)
+    }
+}
+
+private val BAR_GAP = 8.dp
+
+/** The board's `.inline-actions` at the largest sizes: the buttons follow the files, each across the width. */
+@Composable
+internal fun InlineActions(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag(ReviewTags.INLINE_ACTIONS),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        RequestChangesButton(state, onDecide, INLINE_BUTTON, Modifier.fillMaxWidth())
+        ApproveButton(state, onDecide, INLINE_BUTTON, Modifier.fillMaxWidth())
+    }
+}
+
+/** A `.btn`'s height and padding, and whether Request changes draws its return icon, which only the bar's does. */
+private class ButtonSize(val minHeight: Dp, val padding: PaddingValues, @param:DrawableRes val returnIcon: Int?)
+
+private val BAR_BUTTON = ButtonSize(48.dp, PaddingValues(horizontal = 20.dp), R.drawable.ic_review_return)
+private val INLINE_BUTTON = ButtonSize(44.dp, PaddingValues(horizontal = 16.dp, vertical = 12.dp), null)
+
+@Composable
+private fun RequestChangesButton(
+    state: ReviewUiState,
+    onDecide: (ReviewDecision) -> Unit,
+    size: ButtonSize,
+    modifier: Modifier
+) {
+    val enabled = state.canRequestChanges
+    DisabledLook(enabled) {
+        OutlinedButton(
+            onClick = { onDecide(ReviewDecision.REQUEST_CHANGES) },
+            enabled = enabled,
+            shape = CircleShape,
+            colors = outlinedColors(),
+            border = if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+            contentPadding = size.padding,
+            modifier = modifier.pill(enabled, size).testTag(ReviewTags.REQUEST_CHANGES)
+        ) {
+            ButtonLabel(size.returnIcon, stringResource(DesignR.string.review_request_changes))
+        }
+    }
+}
+
+@Composable
+private fun ApproveButton(
+    state: ReviewUiState,
+    onDecide: (ReviewDecision) -> Unit,
+    size: ButtonSize,
+    modifier: Modifier
+) {
+    val enabled = state.canApprove
+    DisabledLook(enabled) {
+        Button(
+            onClick = { onDecide(ReviewDecision.APPROVE) },
+            enabled = enabled,
+            shape = CircleShape,
+            colors = StrideButtonDefaults.mainColors(),
+            contentPadding = size.padding,
+            modifier = modifier.pill(enabled, size).testTag(ReviewTags.APPROVE)
+        ) {
+            ButtonLabel(R.drawable.ic_review_fingerprint, stringResource(DesignR.string.review_approve))
+        }
+    }
+}
+
+/** A disabled button takes no touch, so it keeps no touch area wider than its pill and its dashed edge. */
+@Composable
+private fun DisabledLook(enabled: Boolean, content: @Composable () -> Unit) {
+    val touchArea = if (enabled) LocalMinimumInteractiveComponentSize.current else Dp.Unspecified
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides touchArea, content = content)
+}
+
+/** The `.btn`'s height, and when disabled its dashed `line-input` edge, rounded as the pill is. */
+@Composable
+private fun Modifier.pill(enabled: Boolean, size: ButtonSize): Modifier {
+    val edge = StrideTheme.colors.lineInput
+    return heightIn(min = size.minHeight)
+        .then(if (enabled) Modifier else Modifier.dashedBorder(edge, size.minHeight / 2))
+}
+
+@Composable
+private fun RowScope.ButtonLabel(@DrawableRes icon: Int?, text: String) {
+    icon?.let { drawable ->
+        Icon(painterResource(drawable), contentDescription = null, modifier = Modifier.size(textScaled(BUTTON_ICON)))
+        Spacer(Modifier.size(6.dp))
+    }
+    Text(text = text, style = MaterialTheme.typography.labelLarge.wrapping(), textAlign = TextAlign.Center)
+}
+
+@Composable
+internal fun outlinedColors() = ButtonDefaults.outlinedButtonColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    disabledContainerColor = StrideTheme.colors.surfaceSunken,
+    disabledContentColor = StrideTheme.colors.ink3
+)
+
+private const val BUTTON_ICON = 20f
