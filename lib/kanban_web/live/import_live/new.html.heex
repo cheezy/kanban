@@ -1,0 +1,186 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="import-connect-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="padding-bottom: 14px;">
+      <.link
+        navigate={~p"/imports"}
+        id="back-to-imports"
+        style="font-size: 13px; color: var(--ink-2);"
+      >
+        {gettext("Back to Imports")}
+      </.link>
+      <h1
+        id="import-connect-title"
+        style="margin: 8px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Connect to Jira")}
+      </h1>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+        {gettext("Connect a Jira Cloud site to bring its open work into this workspace.")}
+      </p>
+    </header>
+
+    <section
+      id="import-agent-notice"
+      aria-label={gettext("Before you import")}
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+    >
+      <p style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;">
+        {gettext(
+          "Work that has not started in Jira comes across only through a rewrite in your team's own agent with the Stride import plugin. In this release that agent is Claude Code."
+        )}
+      </p>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+        {gettext("Without one, only started and done work can be imported.")}
+      </p>
+    </section>
+
+    <section
+      id="new-connection"
+      aria-labelledby="new-connection-title"
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+    >
+      <h2
+        id="new-connection-title"
+        style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink);"
+      >
+        {gettext("New connection")}
+      </h2>
+
+      <.form for={@form} id="connection-form" phx-submit="submit">
+        <.input
+          type="url"
+          id="connection_site_url"
+          name="connection[site_url]"
+          value={@values["site_url"]}
+          label={gettext("Jira site")}
+          placeholder="https://your-site.atlassian.net"
+          autocomplete="off"
+          errors={@errors[:site_url] || []}
+        />
+        <.input
+          type="email"
+          id="connection_email"
+          name="connection[email]"
+          value={@values["email"]}
+          label={gettext("Account email")}
+          autocomplete="off"
+          errors={@errors[:email] || []}
+        />
+        <%!-- The server never echoes the token, so it renders value="". Any
+              change to @errors re-renders the inputs, and that empty value
+              would wipe what was typed, so phx-update="ignore" keeps it; the
+              messages below are a sibling and still update, and data-invalid
+              (an ignored element still gets data-* updates) draws the error
+              border. A save bumps @form_version, which replaces the element
+              and clears the browser's copy. --%>
+        <.input
+          type="password"
+          id={"connection_api_token_#{@form_version}"}
+          name="connection[api_token]"
+          value=""
+          label={gettext("API token")}
+          autocomplete="new-password"
+          errors={@errors[:api_token] || []}
+          phx-update="ignore"
+          error_class=""
+          data-invalid={@errors[:api_token] != nil}
+        />
+        <p
+          id="token-help"
+          style="margin: 0 0 12px; font-size: 12px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {gettext(
+            "Create a classic API token on Atlassian's API tokens page. Scoped API tokens are not supported yet. The token has the same access as the account that created it, so use an account that can see the work to import and nothing more. It is stored encrypted and never shown again."
+          )}
+          <a
+            id="atlassian-token-link"
+            href="https://id.atlassian.com/manage-profile/security/api-tokens"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {gettext("Open Atlassian's API tokens page")}
+          </a>
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <.button id="test-connection" name="intent" value="test" disabled={@testing}>
+            {gettext("Test connection")}
+          </.button>
+          <.button id="save-connection" name="intent" value="save" variant="primary">
+            {gettext("Save")}
+          </.button>
+        </div>
+      </.form>
+
+      <p
+        id="connection-test-result"
+        role="status"
+        aria-live="polite"
+        data-test-result={test_result_kind(@testing, @test_result)}
+        style={"margin: 12px 0 0; font-size: 13px; line-height: 1.55; color: #{test_result_color(@testing, @test_result)};"}
+      >
+        <span :if={@testing}>{gettext("Testing the connection…")}</span>
+        <span :if={!@testing && @test_result}>{elem(@test_result, 1)}</span>
+      </p>
+    </section>
+
+    <section
+      id="saved-connections"
+      aria-labelledby="saved-connections-title"
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; max-width: 720px;"
+    >
+      <h2
+        id="saved-connections-title"
+        style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+      >
+        {gettext("Saved connections")}
+      </h2>
+      <p
+        :if={@connections == []}
+        id="no-connections"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext("No connections are saved in this workspace yet.")}
+      </p>
+      <ul :if={@connections != []} style="margin: 8px 0 0; padding: 0; list-style: none;">
+        <li
+          :for={connection <- @connections}
+          :key={connection.id}
+          id={"connection-#{connection.id}"}
+          style="border-top: 1px solid var(--line); padding: 12px 0;"
+        >
+          <p style="margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+            {connection.site_url}
+          </p>
+          <p style="margin: 4px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.55;">
+            <span :if={connection.token_saved}>{gettext("A token is saved.")}</span>
+            <span :if={!connection.token_saved}>{gettext("No token is saved.")}</span>
+            {gettext("Added on")}
+            <.local_time value={connection.inserted_at} style={:date} />
+          </p>
+          <p style="margin: 4px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.55;">
+            {gettext("No runs use this connection yet.")}
+          </p>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
+            <.button
+              id={"test-connection-#{connection.id}"}
+              phx-click="test_saved"
+              phx-value-id={connection.id}
+              disabled={@testing}
+            >
+              {gettext("Test connection")}
+            </.button>
+            <.button
+              id={"delete-connection-#{connection.id}"}
+              phx-click="delete"
+              phx-value-id={connection.id}
+              data-confirm={gettext("Delete the stored credential for this connection?")}
+            >
+              {gettext("Delete stored credential")}
+            </.button>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </div>
+</Layouts.app>

@@ -5,7 +5,8 @@ defmodule KanbanWeb.ImportLive.Index do
   It is hidden behind the `:jira_import` flag: with the flag off the page
   redirects to the boards with a flash, and the SideNav has no entry. With it
   on, `Kanban.Imports.page_state/2` decides what shows, without writing
-  anything: an org-admin sees the runs (none yet) and the New import button, a
+  anything: an org-admin sees the runs (none yet) and the New import button,
+  which opens the Connect page (`KanbanWeb.ImportLive.New`), a
   member sees which org-admins run imports, and a workspace outside an
   Organization sees the plan prompt (plans enforced) or a note that imports
   are for Organization workspaces.
@@ -53,10 +54,9 @@ defmodule KanbanWeb.ImportLive.Index do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  defp handle_start(:ok, socket, _scope, _workspace) do
-    {:noreply,
-     put_flash(socket, :info, gettext("Starting an import arrives in a later release."))}
-  end
+  # A new import starts on the Connect page.
+  defp handle_start(:ok, socket, _scope, _workspace),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports/new")}
 
   defp handle_start({:error, :not_found}, socket, _scope, _workspace),
     do: {:noreply, refuse_hidden(socket)}

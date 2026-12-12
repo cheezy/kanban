@@ -13,13 +13,7 @@
         </p>
       </div>
       <div :if={@state == :admin} style="flex-shrink: 0;">
-        <.button
-          id="new-import"
-          variant="primary"
-          disabled
-          phx-click="new_import"
-          title={gettext("Starting an import arrives in a later release.")}
-        >
+        <.button id="new-import" variant="primary" phx-click="new_import">
           {gettext("New import")}
         </.button>
       </div>

@@ -46,25 +46,24 @@ defmodule KanbanWeb.ImportLive.IndexTest do
   end
 
   describe "an org-admin with the flag on" do
-    test "sees the page, the empty runs list and the disabled New import button", ctx do
+    test "sees the page, the empty runs list and the New import button", ctx do
       {view, html} = view_as(ctx, ctx.org_admin)
 
       assert has_element?(view, "#imports-title", "Imports")
       assert has_element?(view, "#import-runs #no-imports")
-      assert has_element?(view, "#new-import[disabled]")
+      assert has_element?(view, "#new-import")
+      refute has_element?(view, "#new-import[disabled]")
       refute has_element?(view, "#imports-member-note")
       refute has_element?(view, "#imports-locked")
       assert html =~ ~s(href="/imports")
     end
 
-    test "is told a new import arrives later, and nothing is audited", ctx do
+    test "New import opens the Connect page, and nothing is audited", ctx do
       {view, _html} = view_as(ctx, ctx.org_admin)
 
-      refute has_element?(view, "#flash-info")
-      render_hook(view, "new_import", %{})
+      assert {:error, {:live_redirect, %{to: "/imports/new"}}} =
+               view |> element("#new-import") |> render_click()
 
-      # The button's title carries the same words, so assert on the flash itself.
-      assert has_element?(view, "#flash-info", "Starting an import arrives in a later release.")
       assert AuditLog.list_events([action: "import_action_refused"], order: :asc) == []
     end
 

@@ -12,17 +12,38 @@ defmodule Kanban.Imports do
   row.
   """
 
+  alias Ecto.Changeset
   alias Kanban.Accounts
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.AuditLog
   alias Kanban.FeatureFlags
+  alias Kanban.Imports.Connection
   alias Kanban.Imports.Policy
+  alias Kanban.Imports.Queries
+  alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Organizations
   alias Kanban.Plans
+  alias Kanban.Repo
+  alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Workspace
 
   @type page_state :: :admin | :member | :locked | :organization_only
+
+  @typedoc """
+  Why a connection action did not happen. The first five are refusals
+  (`authorize/4` and `reload/2`); `:connection_not_found` means the
+  connection is gone (deleted in another tab); `{:source, reason}` carries a
+  Jira client error (`Kanban.Imports.Sources.JiraCloud.Client.error/0` or
+  `:not_cloud`), which never holds a credential.
+  """
+  @type connection_error ::
+          Policy.refusal()
+          | :user_unavailable
+          | :workspace_unreachable
+          | :connection_not_found
+          | {:source, term()}
 
   @doc """
   Whether the `:jira_import` flag is on for the scope (`Kanban.FeatureFlags`).
@@ -120,6 +141,167 @@ defmodule Kanban.Imports do
   end
 
   def reload(_scope, _workspace_id), do: {:error, :user_unavailable}
+
+  @doc """
+  The Jira connections saved in `workspace`, oldest first, without their
+  tokens (`token_saved` says whether one is stored). An empty list for
+  anyone who cannot import into it (`can_import?/2`). Writes nothing.
+  """
+  @spec list_connections(Scope.t() | nil, Workspace.t() | nil) :: [Connection.t()]
+  def list_connections(scope, %Workspace{} = workspace) do
+    if can_import?(scope, workspace),
+      do: Queries.list_connections(workspace, source: :jira_cloud),
+      else: []
+  end
+
+  def list_connections(_scope, _workspace), do: []
+
+  @doc """
+  Saves a Jira Cloud connection (site, email and API token from `attrs`) in
+  the scope's destination workspace, and writes the
+  `import_connection_created` audit event.
+
+  The caller's org-admin role is read again first (`reload/2`, then
+  `authorize/4` with `:manage_connection`), so someone demoted since the
+  page opened is refused. Returns `{:ok, connection}` with `api_token`
+  cleared and `token_saved: true`, so the token never leaves this module,
+  `{:error, changeset}` for invalid attrs, or `{:error, reason}`
+  (`t:connection_error/0`). Options: `:surface` for the plan gate's
+  telemetry (default `:context`).
+  """
+  @spec create_connection(Scope.t() | nil, map(), keyword()) ::
+          {:ok, Connection.t()} | {:error, Changeset.t() | connection_error()}
+  def create_connection(scope, attrs, opts \\ []) when is_map(attrs) do
+    with_connection_rights(scope, opts, fn actor, workspace ->
+      in_transaction(fn ->
+        with {:ok, connection} <- Queries.insert_connection(workspace, actor, attrs) do
+          :ok =
+            AuditLog.event(
+              :import_connection_created,
+              connection_audit(actor, workspace, connection.id)
+            )
+
+          {:ok, %{connection | api_token: nil, token_saved: true}}
+        end
+      end)
+    end)
+  end
+
+  @doc """
+  Tests a Jira connection without saving anything
+  (`Kanban.Imports.Sources.JiraCloud.test_connection/1`).
+
+  `attrs_or_id` is either the Connect form's attrs (site, email and token),
+  validated as for a save, or the id of a connection saved in the scope's
+  destination workspace, whose stored token is used. The role is checked
+  first, so a refused caller never makes a request.
+
+  Returns `{:ok, %{site: title, account: display_name}}`, `{:error,
+  changeset}` for invalid attrs, `{:error, :connection_not_found}`, or
+  `{:error, {:source, reason}}` when Jira or the client refuses (a saved
+  connection with no usable token gives `{:source, :token_missing}`).
+  """
+  @spec test_connection(Scope.t() | nil, map() | integer(), keyword()) ::
+          {:ok, %{site: String.t(), account: String.t()}}
+          | {:error, Changeset.t() | connection_error()}
+  def test_connection(scope, attrs_or_id, opts \\ [])
+      when is_map(attrs_or_id) or is_integer(attrs_or_id) do
+    with_connection_rights(scope, opts, fn _actor, workspace ->
+      with {:ok, connection} <- connection_to_test(workspace, attrs_or_id) do
+        connection
+        |> JiraCloud.test_connection()
+        |> source_result()
+      end
+    end)
+  end
+
+  @doc """
+  Deletes the connection `connection_id` of the scope's destination
+  workspace, and its stored credential with it, writing the
+  `import_connection_deleted` audit event with reason `by_user`.
+
+  Returns `:ok`, `{:error, :connection_not_found}` when it is already gone
+  (no audit row is written then), or a refusal (`t:connection_error/0`).
+  """
+  @spec delete_connection(Scope.t() | nil, integer(), keyword()) ::
+          :ok | {:error, connection_error()}
+  def delete_connection(scope, connection_id, opts \\ []) when is_integer(connection_id) do
+    with_connection_rights(scope, opts, fn actor, workspace ->
+      # No import run refers to a connection yet. When runs arrive, a
+      # connection a run still uses keeps its row and loses only the token.
+      with {:ok, :deleted} <-
+             in_transaction(fn -> delete_and_audit(actor, workspace, connection_id) end) do
+        :ok
+      end
+    end)
+  end
+
+  defp delete_and_audit(actor, workspace, connection_id) do
+    case Queries.delete_connection(workspace, connection_id) do
+      :ok ->
+        :ok =
+          AuditLog.event(
+            :import_connection_deleted,
+            connection_audit(actor, workspace, connection_id) ++ [reason: "by_user"]
+          )
+
+        {:ok, :deleted}
+
+      {:error, :not_found} ->
+        {:error, :connection_not_found}
+    end
+  end
+
+  # Re-reads the actor and the destination workspace, then checks the role
+  # for :manage_connection, before running `fun` with the fresh actor and
+  # workspace. The workspace id comes from the caller's scope; the reloaded
+  # scope carries none.
+  defp with_connection_rights(scope, opts, fun) do
+    with {:ok, fresh_scope, workspace} <- reload_destination(scope),
+         :ok <- authorize(fresh_scope, workspace, :manage_connection, surface: surface(opts)) do
+      fun.(fresh_scope.user, workspace)
+    end
+  end
+
+  defp reload_destination(scope) do
+    case destination_workspace(scope) do
+      %Workspace{id: workspace_id} -> reload(scope, workspace_id)
+      nil -> {:error, :workspace_unreachable}
+    end
+  end
+
+  defp surface(opts), do: Keyword.get(opts, :surface, :context)
+
+  defp connection_to_test(%Workspace{} = workspace, attrs) when is_map(attrs) do
+    %Connection{workspace_id: workspace.id}
+    |> Connection.changeset(attrs)
+    |> Changeset.apply_action(:validate)
+  end
+
+  defp connection_to_test(%Workspace{} = workspace, connection_id) do
+    case Queries.load_credential(workspace, connection_id) do
+      {:ok, connection} -> {:ok, connection}
+      {:error, :not_found} -> {:error, :connection_not_found}
+      {:error, :token_missing} -> {:error, {:source, :token_missing}}
+    end
+  end
+
+  defp source_result({:ok, result}), do: {:ok, result}
+  defp source_result({:error, reason}), do: {:error, {:source, reason}}
+
+  # The audit metadata of a connection event: ids only, so the site, the
+  # account email and the token never reach the audit row or its telemetry.
+  defp connection_audit(%User{id: user_id}, workspace, connection_id) do
+    [
+      user_id: user_id,
+      organization_id: workspace.organization_id,
+      workspace_id: workspace.id,
+      connection_id: connection_id
+    ]
+  end
+
+  # Audit telemetry waits for the commit, so a rolled-back write emits nothing.
+  defp in_transaction(fun), do: AfterCommit.after_commit(fn -> Repo.transact(fun) end)
 
   defp enabled_user(user_id) do
     case Accounts.get_user(user_id) do

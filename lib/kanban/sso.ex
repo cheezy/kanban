@@ -36,7 +36,8 @@ defmodule Kanban.SSO do
   The issuer and the JWKS and token endpoints its discovery document names
   are checked by `Kanban.Webhooks.UrlGuard` before they are saved or fetched,
   so an org-admin cannot point the server at its own network, and each fetch
-  is pinned to the address that was checked (`pinned_request/1`).
+  is pinned to the address that was checked (`pinned_request/1`, through
+  `Kanban.PinnedHttp`).
   `allow_private_issuers?/0`
   (`config :kanban, Kanban.SSO, allow_private_issuers: true`, development
   only) turns that check off for a local identity provider.
@@ -48,6 +49,7 @@ defmodule Kanban.SSO do
   alias Kanban.Accounts.User
   alias Kanban.AuditLog
   alias Kanban.Organizations
+  alias Kanban.PinnedHttp
   alias Kanban.Plans
   alias Kanban.Repo
   alias Kanban.SSO.DomainVerification
@@ -57,7 +59,6 @@ defmodule Kanban.SSO do
   alias Kanban.SSO.SSOConnection
   alias Kanban.SSO.TwoFactorLink
   alias Kanban.SSO.UserIdentity
-  alias Kanban.Webhooks.Transport
   alias Kanban.Webhooks.UrlGuard
 
   # --- configuration -----------------------------------------------------------
@@ -87,34 +88,21 @@ defmodule Kanban.SSO do
 
   @doc """
   Checks `url` as `guard_url/1` does and returns the Req options that send a
-  request to an address the check approved: the URL's host is replaced with
-  that address (IPv4 first), and the original host name goes in the `host`
-  header (`Kanban.Webhooks.Transport.host_header/1`, which brackets an IPv6
-  literal) and in `connect_options` for TLS SNI and certificate verification. A
-  DNS change between the check and the connection (DNS rebinding) therefore
-  cannot reach another address. With `allow_private_issuers?/0` the URL is used
-  as it is. Returns `{:ok, options}` or `{:error, :unsafe_url}`.
+  request to an address the check approved, from `Kanban.PinnedHttp.pin/2`:
+  the URL's host is replaced with that address (IPv4 first), and the original
+  host name goes in the `host` header and in `connect_options` for TLS SNI and
+  certificate verification. A DNS change between the check and the connection
+  (DNS rebinding) therefore cannot reach another address. With
+  `allow_private_issuers?/0` the URL is used as it is. Returns
+  `{:ok, options}` or `{:error, :unsafe_url}`.
   """
   @spec pinned_request(term()) :: {:ok, keyword()} | {:error, :unsafe_url}
   def pinned_request(url) do
     if allow_private_issuers?() do
       {:ok, [url: url]}
     else
-      case UrlGuard.check(url, allow_http: false, resolver: url_resolver()) do
-        {:ok, %{uri: uri, addresses: addresses}} -> {:ok, pinned_options(uri, addresses)}
-        {:error, _reason} -> {:error, :unsafe_url}
-      end
+      PinnedHttp.pin(url, resolver: url_resolver())
     end
-  end
-
-  defp pinned_options(%URI{} = uri, addresses) do
-    address = Enum.find(addresses, &(tuple_size(&1) == 4)) || List.first(addresses)
-
-    [
-      url: URI.to_string(%URI{uri | host: address |> :inet.ntoa() |> to_string()}),
-      headers: [{"host", Transport.host_header(uri)}],
-      connect_options: [hostname: uri.host]
-    ]
   end
 
   defp url_resolver do
