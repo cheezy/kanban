@@ -960,7 +960,8 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       refute html =~ "Ship the API"
     end
 
-    test "Target page and /agents give the same reasons for one target",
+    # W3183: the reasons are on the target page alone; /agents shows none.
+    test "Target page gives the reasons for one target, which /agents no longer shows",
          %{conn: conn, user: user} do
       %{target: target} = at_risk_target(user, stuck_agent_attrs())
 
@@ -969,10 +970,11 @@ defmodule KanbanWeb.TargetLive.ShowTest do
 
       reasons = risk_reasons(target_html)
       assert Enum.any?(reasons, &String.starts_with?(&1, "agent="))
-      assert reasons == risk_reasons(agents_html)
+      assert risk_reasons(agents_html) == []
     end
 
-    test "Target page shows a stalled subagent as /agents does", %{conn: conn, user: user} do
+    test "Target page shows a stalled subagent, which /agents no longer lists as a reason",
+         %{conn: conn, user: user} do
       %{target: target, goal: goal} =
         at_risk_target(user, stuck_agent_attrs("Claude (stride:task-runner)"))
 
@@ -980,7 +982,8 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       {:ok, _view, agents_html} = live(conn, ~p"/agents")
 
       assert has_element?(view, "[data-target-risk-goal='#{goal.id}'] [data-target-risk-agent]")
-      assert risk_reasons(target_html) == risk_reasons(agents_html)
+      assert "agent=Claude (stride:task-runner)" in risk_reasons(target_html)
+      assert risk_reasons(agents_html) == []
     end
 
     test "Target page archived while open keeps rendering and drops the section on reload",
@@ -1254,6 +1257,26 @@ defmodule KanbanWeb.TargetLive.ShowTest do
       assert Repo.get!(Task, goal.id).assigned_to_id == nil
     end
 
+    # Ported from /agents in W3183, when its interventions left that page.
+    test "Target page refuses an undo after the viewer's board access was revoked",
+         %{conn: conn, user: target_owner} do
+      board_owner = user_fixture()
+      %{board: board, target: target, goal: goal} = stalled_goal(board_owner, target_owner)
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, target_owner, :modify, board_owner)
+      other = board_member(board, board_owner)
+
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+      assert submit_reassign(view, other) =~ "data-undo-affordance"
+
+      {:ok, _} = Kanban.Boards.remove_user_from_board(board, target_owner, board_owner)
+
+      html = view |> element("[data-undo-trigger]") |> render_click()
+
+      assert html =~ "You are no longer allowed to undo this change."
+      assert Repo.get!(Task, goal.id).assigned_to_id == other.id
+    end
+
     test "Two viewers reassigning one goal leave the second with the existing refusal",
          %{conn: conn, user: board_owner} do
       target_owner = user_fixture()
@@ -1268,7 +1291,7 @@ defmodule KanbanWeb.TargetLive.ShowTest do
 
       {:ok, first, _html} = live(conn, ~p"/targets/#{target}")
       second_conn = log_in_user(Phoenix.ConnTest.build_conn(), target_owner)
-      {:ok, second, _html} = live(second_conn, ~p"/agents")
+      {:ok, second, _html} = live(second_conn, ~p"/targets/#{target}")
 
       open_reassign(first, goal)
       open_reassign(second, goal)
@@ -1283,6 +1306,102 @@ defmodule KanbanWeb.TargetLive.ShowTest do
 
       assert html =~ "Skipped 1 task already claimed: #{child.identifier}."
       assert Repo.get!(Task, child.id).assigned_to_id == first_pick.id
+    end
+  end
+
+  # The shared KanbanWeb.AgentsLive.Interventions branches these cover were
+  # tested through /agents until W3183 took the interventions off that page;
+  # the target page is now their only caller.
+  describe "intervention refusals and prompts on the target page (W3183)" do
+    setup [:register_and_log_in_user]
+
+    test "Target page prompts for an owner when none or a non-integer id is chosen",
+         %{conn: conn, user: user} do
+      %{target: target, goal: goal} = stalled_goal(user, user)
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+
+      for assigned_to_id <- ["", "abc"] do
+        html = render_submit(view, "confirm_reassign", %{"assigned_to_id" => assigned_to_id})
+        assert html =~ "Choose a new owner first."
+      end
+
+      assert Repo.get!(Task, goal.id).assigned_to_id == nil
+    end
+
+    test "Target page refuses a reassign to a user who is not on the board",
+         %{conn: conn, user: user} do
+      %{target: target, goal: goal} = stalled_goal(user, user)
+      outsider = user_fixture()
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      open_reassign(view, goal)
+
+      html =
+        render_submit(view, "confirm_reassign", %{"assigned_to_id" => to_string(outsider.id)})
+
+      assert html =~ "That user is not a member of this board."
+      assert Repo.get!(Task, goal.id).assigned_to_id == nil
+    end
+
+    test "Target page prompts for a priority when none is chosen and refuses an invalid one",
+         %{conn: conn, user: user} do
+      %{target: target, goal: goal} = stalled_goal(user, user)
+      original = Repo.get!(Task, goal.id).priority
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
+
+      assert render_submit(view, "confirm_reprioritize", %{"priority" => ""}) =~
+               "Choose a new priority first."
+
+      assert render_submit(view, "confirm_reprioritize", %{"priority" => "bogus"}) =~
+               "That is not a valid priority."
+
+      assert Repo.get!(Task, goal.id).priority == original
+    end
+
+    test "Target page reprioritize names a child claimed since the dialog opened",
+         %{conn: conn, user: user} do
+      %{target: target, goal: goal, ready: ready} = stalled_goal(user, user)
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
+
+      claimed = task_fixture(ready, %{parent_id: goal.id, status: :in_progress, priority: :low})
+
+      html = view |> form("#reprioritize-form", %{"priority" => "critical"}) |> render_submit()
+
+      assert html =~ "Skipped"
+      assert html =~ claimed.identifier
+      assert Repo.get!(Task, claimed.id).priority == :low
+    end
+
+    test "Target page ignores a forged confirm_reprioritize with no open dialog",
+         %{conn: conn, user: member} do
+      board_owner = user_fixture()
+      %{board: board, target: target, goal: goal} = stalled_goal(board_owner, board_owner)
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, member, :modify, board_owner)
+      original = Repo.get!(Task, goal.id).priority
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+
+      render_click(view, "confirm_reprioritize", %{"priority" => "critical"})
+
+      assert Repo.get!(Task, goal.id).priority == original
+    end
+
+    test "Target page refuses a reprioritize confirm after board access was revoked",
+         %{conn: conn, user: target_owner} do
+      board_owner = user_fixture()
+      %{board: board, target: target, goal: goal} = stalled_goal(board_owner, target_owner)
+      {:ok, _} = Kanban.Boards.add_user_to_board(board, target_owner, :modify, board_owner)
+      original = Repo.get!(Task, goal.id).priority
+      {:ok, view, _html} = live(conn, ~p"/targets/#{target}")
+      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
+
+      {:ok, _} = Kanban.Boards.remove_user_from_board(board, target_owner, board_owner)
+
+      html = view |> form("#reprioritize-form", %{"priority" => "critical"}) |> render_submit()
+
+      assert html =~ "You are not allowed to reprioritize this goal."
+      assert Repo.get!(Task, goal.id).priority == original
     end
   end
 

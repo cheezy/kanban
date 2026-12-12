@@ -1,8 +1,8 @@
 defmodule KanbanWeb.AgentsLiveQueryCountTest do
   @moduledoc """
   Regression guard for D120: the heavy board-scoped `/agents` data load
-  (`fetch_task_sets/2` — one `Agents.fetch_tasks/1` set — plus
-  `DeliveryRollup.build/2`) runs ONLY on the connected mount. The disconnected
+  (`fetch_task_sets/2` — the `Agents.fetch_tasks/1` set and the live claims)
+  runs ONLY on the connected mount; since W3183 it builds no delivery rollup. The disconnected
   (static) first render must not issue those reads, so it stays instant and the
   per-load query volume is not doubled by an unconditional load running on both
   the disconnected and connected mount.
@@ -110,11 +110,11 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
     {:ok, view, html} = live(conn, ~p"/agents")
 
     # Content is preserved: the connected mount loads the real data, so every
-    # agent still appears and the delivery band still renders.
+    # agent still appears. The delivery band left the page in W3183.
     assert has_element?(view, "[data-agent-roster-card]")
     assert html =~ "Ada"
     assert html =~ "Claude"
-    assert html =~ "data-delivery-health-band"
+    refute html =~ "data-delivery-health-band"
   end
 
   # D125 root cause 2: an agent_event triggered a full load_agents_data/1 on
@@ -288,11 +288,15 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   # W3180: the delivery trends band and the time-range menu left the page, and
   # the page still fetches its tasks in one query (W1734), so a load and a live
   # refresh must issue no more queries than they did before the removal. The baselines were measured
-  # at bc777ea2, before the change. W3181 adds one query to each, the
-  # goal-target lookup that names the card's and the feed's targets, while the
-  # rollup it will replace still runs until this goal's later tasks.
-  @load_baseline 20
-  @refresh_baseline 12
+  # at bc777ea2, before the change. W3181 added one query to each, the
+  # goal-target lookup that names the card's and the feed's targets.
+  # W3183 removed the delivery rollup, the :target_dependencies flag lookup and
+  # the reassignable-goal reads: the baselines were 20 and 12 before it, and
+  # these are the counts measured after it.
+  @pre_w3183_load 20
+  @pre_w3183_refresh 12
+  @load_baseline 11
+  @refresh_baseline 3
 
   test "/agents query count is no higher than before on load and on a live refresh",
        %{conn: conn, user: user} do
@@ -312,5 +316,62 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
 
     assert refresh <= @refresh_baseline,
            "a live refresh issued #{refresh} queries vs #{@refresh_baseline} before the removal"
+  end
+
+  # Counts the queries rooted at delivery_targets: the delivery rollup's target
+  # reads (DeliveryRollup.build/2). The goal-target lookup is rooted at tasks,
+  # so it does not count.
+  defp count_rollup_queries(fun) do
+    ref = :counters.new(1, [])
+    handler_id = "w3183-rollup-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler_id,
+      [:kanban, :repo, :query],
+      fn _event, _measurements, metadata, _config ->
+        if metadata[:source] == "delivery_targets", do: :counters.add(ref, 1, 1)
+      end,
+      nil
+    )
+
+    try do
+      fun.()
+    after
+      :telemetry.detach(handler_id)
+    end
+
+    :counters.get(ref, 1)
+  end
+
+  test "/agents load runs fewer queries than before and none for the rollup",
+       %{conn: conn, user: user} do
+    seed_workspace(user)
+
+    # The counter sees the rollup when it runs, so a zero below is not vacuous.
+    scope = Kanban.Accounts.Scope.for_user(user)
+    assert count_rollup_queries(fn -> Kanban.Targets.DeliveryRollup.build(scope) end) > 0
+
+    {load_rollup, load} =
+      {count_rollup_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end),
+       count_queries(fn -> {:ok, _view, _html} = live(conn, ~p"/agents") end)}
+
+    {:ok, view, _html} = live(conn, ~p"/agents")
+
+    refresh_rollup =
+      count_rollup_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+
+    refresh =
+      count_queries(fn ->
+        send(view.pid, :refresh_agents_data)
+        _ = render(view)
+      end)
+
+    assert load_rollup == 0
+    assert refresh_rollup == 0
+    assert load < @pre_w3183_load
+    assert refresh < @pre_w3183_refresh
   end
 end

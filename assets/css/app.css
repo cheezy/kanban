@@ -1811,11 +1811,6 @@
   padding-bottom: 14px;
 }
 
-.stride-screen.agents-health-band {
-  padding-top: 12px;
-  padding-bottom: 12px;
-}
-
 .stride-screen.agents-risk-band {
   padding-top: 12px;
   padding-bottom: 12px;
@@ -1836,12 +1831,13 @@
    occupied ~520px above the roster/feed panes (win_top 37 +
    header ~191 + delivery tier ~85 + live indicator ~27 + the
    delivery trends band ~179, removed in W3180). Without that band
-   the chrome is ~340px, so at 700px the panes get ~360px of
-   workable room; the threshold is kept so the pin never engages on
-   a window shorter than it did before.
+   the chrome is ~340px, and without the delivery tier (removed in
+   W3183) ~255px, so at 700px the panes get more workable room; the
+   threshold is kept so the pin never engages on a window shorter
+   than it did before.
 
-   That derivation assumes the delivery tier stays short. The risk
-   explainer lists every at-risk milestone and cannot shrink, so a
+   The floor below dates from the delivery tier: its risk explainer
+   listed every at-risk milestone and could not shrink, so a
    target with ten milestones (~470px) left the roster/feed panes
    0-30px tall with nothing to scroll to. The panes therefore keep a
    280px floor (what they get at 1440x750 with no explainer, so
@@ -1877,13 +1873,12 @@
    than unpinning — 800 > 700 by design. If the panes still feel
    cramped, raise 800; never lower 700.
 
-   Recovers ~24px of band padding (header 14->8 plus the health band
-   12->6; ~36px when the risk band renders, which it only does when
-   a target is actually at risk). Every stat card, fleet-health
-   count, delivery-health bucket and risk-explainer entry stays
-   rendered. This tier reduces density, not information. (Before
-   W3180 it also hid the delivery trends bar strip, which has since
-   left the page.)
+   Recovers ~12px of header band padding (14->8); the risk band,
+   now on the target page only, gives up 12->6 as well. Every stat
+   card, fleet-health count and risk-explainer entry stays rendered.
+   This tier reduces density, not information. (Before W3180 it also
+   hid the delivery trends bar strip, and before W3183 it compressed
+   the delivery-health band; both have since left /agents.)
 
    The padding rules need no !important — the bands' inline style
    carries only padding-left/right, so the cascade never collides —
@@ -1897,11 +1892,6 @@
   .stride-screen.agents-header-band {
     padding-top: 8px;
     padding-bottom: 8px;
-  }
-
-  .stride-screen.agents-health-band {
-    padding-top: 6px;
-    padding-bottom: 6px;
   }
 
   .stride-screen.agents-risk-band {

@@ -4599,7 +4599,6 @@ msgstr "1 Tag"
 msgid "Avg cycle"
 msgstr "Ø Zyklus"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/goal_sidebar.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
@@ -7048,7 +7047,6 @@ msgstr "Geben Sie die E-Mail-Adresse ein, mit der Sie sich registriert haben, un
 msgid "Send confirmation link"
 msgstr "Bestätigungslink senden"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
@@ -7056,14 +7054,12 @@ msgstr "Bestätigungslink senden"
 msgid "At-risk"
 msgstr "Gefährdet"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "Missed"
 msgstr "Verpasst"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
@@ -7210,21 +7206,6 @@ msgstr "Ziele"
 #, elixir-autogen, elixir-format
 msgid "Edit target"
 msgstr "Zielvorgabe bearbeiten"
-
-#: lib/kanban_web/components/delivery_health_band.ex
-#, elixir-autogen, elixir-format
-msgid "Delivery health"
-msgstr "Lieferstatus"
-
-#: lib/kanban_web/components/delivery_health_band.ex
-#, elixir-autogen, elixir-format
-msgid "No delivery targets yet."
-msgstr "Noch keine Zielvorgaben."
-
-#: lib/kanban_web/components/delivery_health_band.ex
-#, elixir-autogen, elixir-format
-msgid "Soonest target date"
-msgstr "Frühestes Zieldatum"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex

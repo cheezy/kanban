@@ -84,7 +84,6 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                                  "lib/kanban_web/components/agent_activity_feed.ex",
                                  "lib/kanban_web/components/agent_detail_panel.ex",
                                  "lib/kanban_web/components/agent_roster_card.ex",
-                                 "lib/kanban_web/components/delivery_health_band.ex",
                                  "lib/kanban_web/components/target_risk_explainer.ex",
                                  "lib/kanban_web/live/my_work_live.ex",
                                  "lib/kanban_web/live/board_live/index.html.heex",
@@ -2915,7 +2914,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
 
     test "the agents and planning guides exist with their tags and steps" do
       expected = [
-        {"watching-your-agents", "Watching Your Agents", ["ai-agents", "monitoring"], 9,
+        # The Delivery Health step left with the band in W3183.
+        {"watching-your-agents", "Watching Your Agents", ["ai-agents", "monitoring"], 8,
          ~D[2026-10-24]},
         {"your-work-across-boards", "Your Work Across Boards", ["planning", "workflow"], 5,
          ~D[2026-10-24]},
@@ -2982,7 +2982,8 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       interventions = File.read!("lib/kanban/tasks/interventions.ex")
       transactions = File.read!("lib/kanban/tasks/intervention_transactions.ex")
       live_interventions = File.read!("lib/kanban_web/live/agents_live/interventions.ex")
-      live = File.read!("lib/kanban_web/live/agents_live.ex")
+      # The interventions live on the target page alone since W3183.
+      live = File.read!("lib/kanban_web/live/target_live/show.ex")
 
       # Who can step in: the target owner on an accessible board, or the board
       # owner (an org-admin counts as owner).
@@ -3267,12 +3268,13 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert planning =~ "since this target's own work is counted from that date"
       refute planning =~ "estimated to finish late"
 
-      # The developer guide names the target page wherever it names /agents.
-      assert dependencies =~ "for a slipped target adds that\n  it waits on the predecessor"
-      assert dependencies =~ "- **in Why this target is at risk on the target page**"
+      # The developer guide names the target page, where the reason lives
+      # alone since W3183 took the explainer off /agents.
+      assert dependencies =~ "- **in Why this target is at risk on the target page**, where"
+      assert dependencies =~ "a slipped target adds that it waits on the predecessor"
 
       assert dependencies =~
-               "risk explainer and in Why this\n  target is at risk on the target page;"
+               "- the predecessor reason in Why this target is at risk on the target page;"
 
       # Reassign and Reprioritize follow can_intervene?/2: the target's owner or
       # the board's owner, on a board the viewer can access.

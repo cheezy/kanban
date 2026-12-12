@@ -1653,238 +1653,6 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
-  describe "delivery health band" do
-    setup [:register_and_log_in_user]
-
-    test "renders the band populated from the scoped delivery rollup", %{conn: conn, user: user} do
-      board = board_fixture(user)
-      doing = column_fixture(board, %{name: "Doing"})
-      target_date = soon_target_date()
-      target = delivery_target_fixture(user, %{target_date: target_date})
-
-      goal = task_fixture(doing, %{type: :goal})
-      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
-
-      {:ok, _} =
-        doing
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Ada",
-          parent_id: goal.id,
-          status: :in_progress
-        })
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-delivery-health-band"
-      # A freshly-created target with incomplete work reads :on_track.
-      assert band_count(html, "on-track") == 1
-      assert html =~ Calendar.strftime(target_date, "%b %-d, %Y")
-
-      # The band sits at the top of the page — above the roster.
-      band_pos = :binary.match(html, "data-delivery-health-band") |> elem(0)
-      roster_pos = :binary.match(html, "data-agents-roster") |> elem(0)
-      assert band_pos < roster_pos
-    end
-
-    test "mounts without raising on a large task history (D122 regression)",
-         %{conn: conn, user: user} do
-      # D122: at production row counts the old unbounded DeliveryRollup fetch
-      # (entire board-scoped history) exceeded the DB statement timeout and
-      # crashed this mount. With the relevance-bounded fetch, a large body of
-      # non-target work is never scanned into the rollup, so the page loads.
-      board = board_fixture(user)
-      doing = column_fixture(board, %{name: "Doing"})
-      target = delivery_target_fixture(user, %{target_date: soon_target_date()})
-      goal = task_fixture(doing, %{type: :goal})
-      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
-
-      {:ok, _} =
-        doing
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Bridged",
-          parent_id: goal.id,
-          status: :in_progress
-        })
-
-      # A large volume of orphan work the old fetch would have scanned.
-      for n <- 1..80 do
-        {:ok, _} =
-          doing
-          |> task_fixture()
-          |> Tasks.update_task(%{created_by_agent: "Orphan#{n}", status: :in_progress})
-      end
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-delivery-health-band"
-      assert html =~ "Bridged"
-      # The delivery rollup counts the one on-track target, unaffected by the
-      # 80 orphan tasks that are no longer fetched into it.
-      assert band_count(html, "on-track") == 1
-    end
-
-    test "renders the empty state when the user has no targets", %{conn: conn, user: user} do
-      board = board_fixture(user)
-      board |> column_fixture() |> then(&task_fixture(&1))
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-delivery-health-band"
-      assert html =~ "data-delivery-health-empty"
-      assert html =~ "No delivery targets yet."
-    end
-
-    test "excludes targets on boards the user cannot access", %{conn: conn, user: user} do
-      # The signed-in user's own on-track target.
-      board = board_fixture(user)
-      doing = column_fixture(board, %{name: "Doing"})
-      target = delivery_target_fixture(user, %{target_date: soon_target_date()})
-      goal = task_fixture(doing, %{type: :goal})
-      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
-
-      # A foreign user's target on an inaccessible board.
-      other = user_fixture()
-      other_doing = other |> board_fixture() |> column_fixture(%{name: "Doing"})
-      foreign = delivery_target_fixture(other, %{target_date: ~D[2026-07-10]})
-      foreign_goal = task_fixture(other_doing, %{type: :goal})
-      {:ok, _} = Tasks.update_task(foreign_goal, %{target_id: foreign.id})
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      # Only the user's own target is counted; the foreign one is excluded.
-      assert band_count(html, "on-track") == 1
-      refute html =~ "Jul 10, 2026"
-    end
-  end
-
-  # The <dd> count for a delivery-health bucket marker, as an integer.
-  defp band_count(html, marker) do
-    [_, count] =
-      Regex.run(
-        ~r/data-delivery-health-stat="#{marker}".*?<dd[^>]*>\s*(\d+)\s*<\/dd>/s,
-        html
-      )
-
-    String.to_integer(count)
-  end
-
-  describe "at-risk target explainer" do
-    setup [:register_and_log_in_user]
-
-    test "names the stalled agent and its at-risk target", %{conn: conn, user: user} do
-      board = board_fixture(user)
-      doing = column_fixture(board, %{name: "Doing"})
-
-      # An at-risk target (created long ago, due soon) with a stuck agent.
-      target = delivery_target_fixture(user, %{name: "Launch", target_date: soon_target_date()})
-      backdate_target_inserted(target, ~N[2020-01-01 00:00:00])
-      goal = task_fixture(doing, %{type: :goal, title: "Ship the API"})
-      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
-
-      {:ok, _} =
-        doing
-        |> task_fixture()
-        |> Tasks.update_task(%{
-          created_by_agent: "Ada",
-          parent_id: goal.id,
-          status: :in_progress,
-          claimed_at: DateTime.add(DateTime.utc_now(), -90 * 60, :second)
-        })
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      assert html =~ "data-target-risk-explainer"
-      assert html =~ ~s(data-target-risk-card="#{target.id}")
-      assert html =~ "Launch"
-      assert html =~ "Ship the API"
-      assert html =~ ~s(data-target-risk-agent="Ada")
-      assert html =~ "Stuck"
-    end
-
-    test "renders nothing when no target is at risk with stalled work",
-         %{conn: conn, user: user} do
-      board = board_fixture(user)
-      doing = column_fixture(board, %{name: "Doing"})
-      # An on-track target with a healthy agent — no at-risk explainer.
-      target = delivery_target_fixture(user)
-      goal = task_fixture(doing, %{type: :goal})
-      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
-
-      {:ok, _} =
-        doing
-        |> task_fixture()
-        |> Tasks.update_task(%{created_by_agent: "Ada", parent_id: goal.id, status: :in_progress})
-
-      {:ok, _view, html} = live(conn, ~p"/agents")
-
-      refute html =~ "data-target-risk-explainer"
-    end
-
-    # W3164: a dependent whose stored estimate is past its target date, waiting
-    # on a predecessor with open work and a stored estimate of its own.
-    defp predecessor_late(user, predecessor_owner \\ nil) do
-      dependent =
-        open_target(user, %{name: "Launch", target_date: soon_target_date()}, 90)
-
-      predecessor = open_target(predecessor_owner || user, %{name: "Platform"}, 60)
-      target_dependency_fixture(dependent, predecessor)
-      dependent
-    end
-
-    # A target of `owner` with an open goal on `owner`'s own board and a stored
-    # estimate `days` from today.
-    defp open_target(owner, attrs, days) do
-      column = owner |> board_fixture() |> column_fixture(%{name: "Doing"})
-      target = delivery_target_fixture(owner, attrs)
-      goal = task_fixture(column, %{type: :goal})
-      {:ok, _} = Tasks.update_task(goal, %{target_id: target.id})
-      task_fixture(column, %{parent_id: goal.id})
-      Kanban.ForecastsFixtures.target_forecast_fixture(target, Date.add(Date.utc_today(), days))
-      target
-    end
-
-    test "lists the predecessor-late reason behind the flag",
-         %{conn: conn, user: user} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
-      dependent = predecessor_late(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      assert has_element?(
-               view,
-               "[data-target-risk-predecessor='#{dependent.id}']",
-               "It waits on Platform"
-             )
-    end
-
-    test "never names a predecessor the viewer cannot see", %{conn: conn, user: user} do
-      :ok = Kanban.FeatureFlags.enable_for_user(:target_dependencies, user)
-      dependent = predecessor_late(user, user_fixture())
-
-      {:ok, view, html} = live(conn, ~p"/agents")
-
-      assert has_element?(
-               view,
-               "[data-target-risk-predecessor='#{dependent.id}']",
-               "It waits on another target"
-             )
-
-      refute html =~ "Platform"
-    end
-
-    test "gives no predecessor-late reason with the flag off", %{conn: conn, user: user} do
-      :ok = Kanban.FeatureFlags.disable_for_user(:target_dependencies, user)
-      dependent = predecessor_late(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      assert has_element?(view, "[data-target-risk-slip='#{dependent.id}']")
-      refute has_element?(view, "[data-target-risk-predecessor]")
-    end
-  end
-
   describe "live roster ordering (W3182)" do
     setup [:register_and_log_in_user]
 
@@ -2218,21 +1986,20 @@ defmodule KanbanWeb.AgentsLiveTest do
   describe "delivery-first layout" do
     setup [:register_and_log_in_user]
 
-    test "renders the delivery tier before the second tier", %{conn: conn, user: user} do
+    test "renders the header straight above the second tier, with no delivery tier",
+         %{conn: conn, user: user} do
       board = board_fixture(user)
       board |> column_fixture() |> then(&task_fixture(&1))
 
       {:ok, _view, html} = live(conn, ~p"/agents")
 
-      assert {delivery_pos, _} = :binary.match(html, "data-agents-delivery-tier")
+      # The delivery tier left /agents in W3183: the header is followed by the
+      # second tier (live indicator, roster and feed).
+      refute html =~ "data-agents-delivery-tier"
+      assert {header_pos, _} = :binary.match(html, "data-agents-header")
       assert {second_pos, _} = :binary.match(html, "data-agents-second-tier")
-      assert delivery_pos < second_pos
-
-      # The delivery band + explainer live in the delivery tier, above the roster.
-      assert {band_pos, _} = :binary.match(html, "data-delivery-health-band")
       assert {roster_pos, _} = :binary.match(html, "data-agents-roster")
-      assert band_pos < second_pos
-      assert delivery_pos < band_pos and band_pos < roster_pos
+      assert header_pos < second_pos and second_pos < roster_pos
     end
 
     test "keeps the second-tier components (roster, feed) present",
@@ -2336,741 +2103,6 @@ defmodule KanbanWeb.AgentsLiveTest do
     end
   end
 
-  describe "reassign action" do
-    setup [:register_and_log_in_user]
-
-    test "shows a Reassign control and dialog listing the goal + not-started children",
-         %{conn: conn, user: user} do
-      %{goal: goal, backlog: backlog} = at_risk_goal_with_children(user)
-      backlog_child = task_fixture(backlog, %{parent_id: goal.id, title: "Wire it up"})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      assert has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
-
-      html = view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      assert html =~ "reassign-goal-modal"
-      # D498: the dialog renders in the layout's :modals slot, outside <main>.
-      assert has_element?(view, "#app-shell > #reassign-goal-modal")
-      refute has_element?(view, "main #reassign-goal-modal")
-      # Goal + the one not-started child = 2 affected tasks, both listed.
-      assert html =~ goal.identifier
-      assert html =~ backlog_child.identifier
-      assert html =~ "Wire it up"
-      assert html =~ "2 tasks"
-
-      # Secondary text uses the --ink-2 token, never an opacity (D214).
-      dialog = view |> element("#reassign-goal-modal") |> render()
-      assert dialog =~ "color: var(--ink-2);"
-      refute dialog =~ "opacity-70"
-    end
-
-    test "confirming reassigns the goal and its not-started children, leaving Doing untouched",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board, ready: ready, doing: doing} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-      ready_child = task_fixture(ready, %{parent_id: goal.id})
-      doing_child = task_fixture(doing, %{parent_id: goal.id, status: :in_progress})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      # The goal and its Ready child move; the Doing child does not.
-      assert html =~ "Reassigned 2 tasks."
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == other.id
-      # The in-progress Doing child keeps its (nil) assignee.
-      assert Repo.get!(Kanban.Tasks.Task, doing_child.id).assigned_to_id == nil
-      # Dialog closed after a successful write.
-      refute has_element?(view, "#reassign-goal-modal")
-    end
-
-    test "surfaces tasks skipped because they were claimed since the dialog opened",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board, ready: ready, backlog: backlog} =
-        at_risk_goal_with_children(user)
-
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-      _open_child = task_fixture(ready, %{parent_id: goal.id})
-      claimed = task_fixture(backlog, %{parent_id: goal.id, status: :in_progress})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      # The goal and the open child move; the claimed child is skipped by name.
-      assert html =~ "Reassigned 2 tasks."
-      assert html =~ "Skipped 1 task already claimed: #{claimed.identifier}."
-      assert Repo.get!(Kanban.Tasks.Task, claimed.id).assigned_to_id == nil
-    end
-
-    test "does not render the Reassign control for a user who cannot intervene",
-         %{conn: conn, user: viewer} do
-      # The goal lives on another owner's board; the viewer is only a read-only
-      # member, so can_intervene?/2 is false and no control renders.
-      owner = user_fixture()
-      %{goal: goal, board: board} = at_risk_goal_with_children(owner)
-      {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, owner)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      refute has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
-    end
-
-    test "cancelling closes the reassign dialog without changing owners",
-         %{conn: conn, user: user} do
-      %{goal: goal} = at_risk_goal_with_children(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-      assert has_element?(view, "#reassign-goal-modal")
-
-      render_click(view, "cancel_reassign")
-
-      refute has_element?(view, "#reassign-goal-modal")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-    end
-
-    test "submitting without choosing an owner prompts for a selection",
-         %{conn: conn, user: user} do
-      %{goal: goal} = at_risk_goal_with_children(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      # The select's prompt submits "" — no owner chosen yet.
-      html = render_submit(view, "confirm_reassign", %{"assigned_to_id" => ""})
-
-      assert html =~ "Choose a new owner first."
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-    end
-
-    test "a non-integer owner id is treated as no selection",
-         %{conn: conn, user: user} do
-      %{goal: goal} = at_risk_goal_with_children(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      html = render_submit(view, "confirm_reassign", %{"assigned_to_id" => "abc"})
-
-      assert html =~ "Choose a new owner first."
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-    end
-
-    test "reassigning to a user who is not a board member is refused",
-         %{conn: conn, user: user} do
-      %{goal: goal} = at_risk_goal_with_children(user)
-      outsider = user_fixture()
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      # A forged id bypassing the member-constrained selector is re-validated
-      # server-side by the context op.
-      html =
-        render_submit(view, "confirm_reassign", %{"assigned_to_id" => to_string(outsider.id)})
-
-      assert html =~ "That user is not a member of this board."
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-    end
-
-    test "the owner selector lists a member by name when the member has one",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board} = at_risk_goal_with_children(user)
-      other = user_fixture()
-
-      {:ok, other} =
-        other
-        |> Ecto.Changeset.change(%{name: "Grace Hopper"})
-        |> Repo.update()
-
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      html = view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      assert html =~ "Grace Hopper"
-      refute html =~ other.email
-    end
-  end
-
-  describe "reprioritize action" do
-    setup [:register_and_log_in_user]
-
-    test "shows a Reprioritize control and dialog listing the goal + not-started children",
-         %{conn: conn, user: user} do
-      %{goal: goal, backlog: backlog} = at_risk_goal_with_children(user)
-      backlog_child = task_fixture(backlog, %{parent_id: goal.id, title: "Tune it up"})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      assert has_element?(view, ~s([data-reprioritize-trigger="#{goal.id}"]))
-
-      html = view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      assert html =~ "reprioritize-goal-modal"
-      # Goal + the one not-started child = 2 affected tasks, both listed.
-      assert html =~ goal.identifier
-      assert html =~ backlog_child.identifier
-      assert html =~ "Tune it up"
-      assert html =~ "2 tasks"
-    end
-
-    test "confirming reprioritizes the goal and its not-started children, leaving Doing untouched",
-         %{conn: conn, user: user} do
-      %{goal: goal, ready: ready, doing: doing} = at_risk_goal_with_children(user)
-      ready_child = task_fixture(ready, %{parent_id: goal.id, priority: :low})
-
-      doing_child =
-        task_fixture(doing, %{parent_id: goal.id, status: :in_progress, priority: :low})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reprioritize-form", %{"priority" => "critical"})
-        |> render_submit()
-
-      assert html =~ "Reprioritized"
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :critical
-      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).priority == :critical
-      # The in-progress Doing child keeps its original priority.
-      assert Repo.get!(Kanban.Tasks.Task, doing_child.id).priority == :low
-      # Dialog closed after a successful write.
-      refute has_element?(view, "#reprioritize-goal-modal")
-    end
-
-    test "surfaces tasks skipped because they were claimed since the dialog opened",
-         %{conn: conn, user: user} do
-      %{goal: goal, ready: ready, backlog: backlog} = at_risk_goal_with_children(user)
-      _open_child = task_fixture(ready, %{parent_id: goal.id, priority: :low})
-      claimed = task_fixture(backlog, %{parent_id: goal.id, status: :in_progress, priority: :low})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reprioritize-form", %{"priority" => "critical"})
-        |> render_submit()
-
-      assert html =~ "Skipped"
-      assert html =~ claimed.identifier
-      assert Repo.get!(Kanban.Tasks.Task, claimed.id).priority == :low
-    end
-
-    test "surfaces an error flash when the submitted priority is not a valid value",
-         %{conn: conn, user: user} do
-      %{goal: goal} = at_risk_goal_with_children(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      # A value outside the allowed enum (a forged submit bypassing the
-      # constrained selector) is rejected by the context op, surfacing the
-      # invalid-priority flash.
-      html = render_submit(view, "confirm_reprioritize", %{"priority" => "bogus"})
-
-      assert html =~ "not a valid priority"
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :medium
-    end
-
-    test "cancelling closes the dialog without changing priorities",
-         %{conn: conn, user: user} do
-      %{goal: goal} = at_risk_goal_with_children(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-      assert has_element?(view, "#reprioritize-goal-modal")
-
-      render_click(view, "cancel_reprioritize")
-
-      refute has_element?(view, "#reprioritize-goal-modal")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :medium
-    end
-
-    test "does not render the Reprioritize control for a user who cannot intervene",
-         %{conn: conn, user: viewer} do
-      owner = user_fixture()
-      %{goal: goal, board: board} = at_risk_goal_with_children(owner)
-      {:ok, _} = Boards.add_user_to_board(board, viewer, :read_only, owner)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      refute has_element?(view, ~s([data-reprioritize-trigger="#{goal.id}"]))
-    end
-
-    test "submitting without choosing a priority prompts for a selection",
-         %{conn: conn, user: user} do
-      %{goal: goal} = at_risk_goal_with_children(user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      # The select's prompt submits "" — no priority chosen yet.
-      html = render_submit(view, "confirm_reprioritize", %{"priority" => ""})
-
-      assert html =~ "Choose a new priority first."
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :medium
-    end
-  end
-
-  describe "undo window" do
-    setup [:register_and_log_in_user]
-
-    test "a successful reassign arms the Undo affordance",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board, ready: ready} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-      _ready_child = task_fixture(ready, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      assert html =~ "data-undo-affordance"
-      assert has_element?(view, "[data-undo-trigger]")
-    end
-
-    test "undo restores the prior owner for the moved set via the context op",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board, ready: ready} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-      ready_child = task_fixture(ready, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      view
-      |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-      |> render_submit()
-
-      # Reassigned to `other`; now undo returns them to the prior (nil) owner.
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-
-      html = view |> element("[data-undo-trigger]") |> render_click()
-
-      assert html =~ "Undone"
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == nil
-      # Affordance is gone after the undo.
-      refute has_element?(view, "[data-undo-affordance]")
-    end
-
-    test "undo restores each moved task's own prior priority, not a flattened value",
-         %{conn: conn, user: user} do
-      # Goal defaults to :medium; the child starts at :low — distinct priors so a
-      # per-task restore is observably different from a goal-level flatten.
-      %{goal: goal, ready: ready} = at_risk_goal_with_children(user)
-      ready_child = task_fixture(ready, %{parent_id: goal.id, priority: :low})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      view
-      |> form("#reprioritize-form", %{"priority" => "critical"})
-      |> render_submit()
-
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :critical
-      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).priority == :critical
-
-      html = view |> element("[data-undo-trigger]") |> render_click()
-
-      assert html =~ "Undone"
-      # Each task returns to ITS OWN prior: goal :medium, child :low.
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :medium
-      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).priority == :low
-    end
-
-    test "undo surfaces a moved task that was claimed since and cannot be restored",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board, ready: ready, backlog: backlog} =
-        at_risk_goal_with_children(user)
-
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-      _ready_child = task_fixture(ready, %{parent_id: goal.id})
-      claimed_child = task_fixture(backlog, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      view
-      |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-      |> render_submit()
-
-      # After the reassign, one moved child is claimed (status :in_progress), so
-      # the undo op re-reads it as no longer eligible and cannot restore it.
-      {1, _} =
-        from(t in Kanban.Tasks.Task, where: t.id == ^claimed_child.id)
-        |> Repo.update_all(set: [status: :in_progress])
-
-      html = view |> element("[data-undo-trigger]") |> render_click()
-
-      assert html =~ "Could not restore"
-      assert html =~ claimed_child.identifier
-      # The claimed task keeps its reassigned owner (not force-reverted).
-      assert Repo.get!(Kanban.Tasks.Task, claimed_child.id).assigned_to_id == other.id
-    end
-
-    test "the Undo affordance disappears after the bounded window elapses",
-         %{conn: conn, user: user} do
-      # Shrink the window so the scheduled clear fires within the test.
-      Application.put_env(:kanban, :undo_window_ms, 40)
-      on_exit(fn -> Application.delete_env(:kanban, :undo_window_ms) end)
-
-      %{goal: goal, board: board} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      # Assert on the submit's own render: it is built before the 40 ms clear
-      # can fire, whereas a later has_element?/2 races the timer on a slow
-      # machine.
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      assert html =~ "data-undo-affordance"
-
-      # A later render reflects the timed clear; poll for it rather than
-      # sleeping a fixed time, so a delayed timer does not fail the test.
-      assert_undo_cleared(view)
-    end
-
-    test "a stale clear_undo token leaves the armed affordance in place",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      view
-      |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-      |> render_submit()
-
-      assert has_element?(view, "[data-undo-affordance]")
-
-      # A timer from an earlier, superseded intervention carries a different
-      # token — it must not clear the current snapshot.
-      send(view.pid, {:clear_undo, make_ref()})
-
-      assert render(view) =~ "data-undo-affordance"
-    end
-
-    test "clicking undo again after it was applied is a harmless no-op",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      view
-      |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-      |> render_submit()
-
-      view |> element("[data-undo-trigger]") |> render_click()
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-
-      # Snapshot cleared — a stale/forged second undo does nothing and does not crash.
-      render_click(view, "undo_intervention")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-      refute has_element?(view, "[data-undo-affordance]")
-    end
-  end
-
-  describe "intervention authorization (end-to-end)" do
-    setup [:register_and_log_in_user]
-
-    test "a target owner who is a board member (not board owner) can reassign",
-         %{conn: conn, user: target_owner} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board, ready: ready} = at_risk_goal(board_owner, target_owner)
-      {:ok, _} = Boards.add_user_to_board(board, target_owner, :modify, board_owner)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, board_owner)
-      _child = task_fixture(ready, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      assert has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      assert html =~ "Reassigned"
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-    end
-
-    test "a target owner who is a board member can reprioritize",
-         %{conn: conn, user: target_owner} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board, ready: ready} = at_risk_goal(board_owner, target_owner)
-      {:ok, _} = Boards.add_user_to_board(board, target_owner, :modify, board_owner)
-      _child = task_fixture(ready, %{parent_id: goal.id, priority: :low})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      assert has_element?(view, ~s([data-reprioritize-trigger="#{goal.id}"]))
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reprioritize-form", %{"priority" => "critical"})
-        |> render_submit()
-
-      assert html =~ "Reprioritized"
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :critical
-    end
-
-    test "the board owner can reassign even when the target is owned by someone else",
-         %{conn: conn, user: board_owner} do
-      target_owner = user_fixture()
-      %{goal: goal, board: board, ready: ready} = at_risk_goal(board_owner, target_owner)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, board_owner)
-      _child = task_fixture(ready, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      assert has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      assert html =~ "Reassigned"
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-    end
-
-    test "a forged open_reassign from a board member who is neither owner is refused server-side",
-         %{conn: conn, user: member} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board} = at_risk_goal(board_owner, board_owner)
-      {:ok, _} = Boards.add_user_to_board(board, member, :modify, board_owner)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      # The control is not even rendered for this member (hidden in the UI)...
-      refute has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
-      # ...and forging the event directly is refused by the server gate, not opened.
-      html = render_click(view, "open_reassign", %{"goal-id" => to_string(goal.id)})
-
-      assert html =~ "not allowed to reassign"
-      refute has_element?(view, "#reassign-goal-modal")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-    end
-
-    test "a forged open_reprioritize from a non-owner board member is refused server-side",
-         %{conn: conn, user: member} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board} = at_risk_goal(board_owner, board_owner)
-      {:ok, _} = Boards.add_user_to_board(board, member, :modify, board_owner)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      refute has_element?(view, ~s([data-reprioritize-trigger="#{goal.id}"]))
-      html = render_click(view, "open_reprioritize", %{"goal-id" => to_string(goal.id)})
-
-      assert html =~ "not allowed to reprioritize"
-      refute has_element?(view, "#reprioritize-goal-modal")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :medium
-    end
-
-    test "a forged confirm_reassign from a non-owner with no open dialog changes nothing",
-         %{conn: conn, user: member} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board} = at_risk_goal(board_owner, board_owner)
-      {:ok, _} = Boards.add_user_to_board(board, member, :modify, board_owner)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      # No dialog was opened (can_intervene?/2 hid the control), so the confirm
-      # handler has no reassign snapshot to act on — a forged submit is a no-op.
-      render_click(view, "confirm_reassign", %{"assigned_to_id" => to_string(member.id)})
-
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-    end
-
-    test "a forged confirm_reprioritize from a non-owner with no open dialog changes nothing",
-         %{conn: conn, user: member} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board} = at_risk_goal(board_owner, board_owner)
-      {:ok, _} = Boards.add_user_to_board(board, member, :modify, board_owner)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-
-      render_click(view, "confirm_reprioritize", %{"priority" => "critical"})
-
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :medium
-    end
-
-    test "a reassign confirm after the user's board access was revoked is refused",
-         %{conn: conn, user: target_owner} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board, ready: ready} = at_risk_goal(board_owner, target_owner)
-      {:ok, _} = Boards.add_user_to_board(board, target_owner, :modify, board_owner)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, board_owner)
-      _child = task_fixture(ready, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      # Access is revoked between opening the dialog and confirming; the
-      # context op re-checks can_intervene?/2 and refuses the write.
-      {:ok, _} = Boards.remove_user_from_board(board, target_owner, board_owner)
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      assert html =~ "not allowed to reassign"
-      refute has_element?(view, "#reassign-goal-modal")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-    end
-
-    test "a reprioritize confirm after the user's board access was revoked is refused",
-         %{conn: conn, user: target_owner} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board, ready: ready} = at_risk_goal(board_owner, target_owner)
-      {:ok, _} = Boards.add_user_to_board(board, target_owner, :modify, board_owner)
-      _child = task_fixture(ready, %{parent_id: goal.id, priority: :low})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reprioritize-trigger="#{goal.id}"])) |> render_click()
-
-      {:ok, _} = Boards.remove_user_from_board(board, target_owner, board_owner)
-
-      html =
-        view
-        |> form("#reprioritize-form", %{"priority" => "critical"})
-        |> render_submit()
-
-      assert html =~ "not allowed to reprioritize"
-      refute has_element?(view, "#reprioritize-goal-modal")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).priority == :medium
-    end
-
-    test "an undo after the user's board access was revoked is refused",
-         %{conn: conn, user: target_owner} do
-      board_owner = user_fixture()
-      %{goal: goal, board: board} = at_risk_goal(board_owner, target_owner)
-      {:ok, _} = Boards.add_user_to_board(board, target_owner, :modify, board_owner)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, board_owner)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      view
-      |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-      |> render_submit()
-
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-
-      # Access is revoked while the Undo affordance is still armed.
-      {:ok, _} = Boards.remove_user_from_board(board, target_owner, board_owner)
-
-      html = view |> element("[data-undo-trigger]") |> render_click()
-
-      assert html =~ "You are no longer allowed to undo this change."
-      # The reassignment stays in place and the affordance is cleared.
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-      refute has_element?(view, "[data-undo-affordance]")
-    end
-  end
-
-  describe "intervention safeguards (end-to-end)" do
-    setup [:register_and_log_in_user]
-
-    test "when every not-started child is claimed mid-flow, all are skipped and none reassigned",
-         %{conn: conn, user: user} do
-      %{goal: goal, board: board, ready: ready, backlog: backlog} =
-        at_risk_goal_with_children(user)
-
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-      child_a = task_fixture(ready, %{parent_id: goal.id})
-      child_b = task_fixture(backlog, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      # Both children are claimed after the dialog opened but before confirm.
-      {2, _} =
-        from(t in Kanban.Tasks.Task, where: t.id in ^[child_a.id, child_b.id])
-        |> Repo.update_all(set: [status: :in_progress])
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      assert html =~ "Skipped"
-      assert html =~ child_a.identifier
-      assert html =~ child_b.identifier
-      # Neither child was reassigned; only the goal moved.
-      assert Repo.get!(Kanban.Tasks.Task, child_a.id).assigned_to_id == nil
-      assert Repo.get!(Kanban.Tasks.Task, child_b.id).assigned_to_id == nil
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-    end
-
-    test "a forged undo click after the window elapses is a no-op",
-         %{conn: conn, user: user} do
-      Application.put_env(:kanban, :undo_window_ms, 40)
-      on_exit(fn -> Application.delete_env(:kanban, :undo_window_ms) end)
-
-      %{goal: goal, board: board} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      view
-      |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-      |> render_submit()
-
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-
-      Process.sleep(80)
-      refute render(view) =~ "data-undo-affordance"
-
-      # Forging the undo after the window is a no-op — the goal stays reassigned.
-      render_click(view, "undo_intervention")
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == other.id
-    end
-  end
-
   describe "board-scoped refresh and crash tolerance (D125)" do
     setup [:register_and_log_in_user]
 
@@ -3163,7 +2195,7 @@ defmodule KanbanWeb.AgentsLiveTest do
       refute html =~ "Marker1"
     end
 
-    test "a DB failure during a refresh degrades gracefully instead of crashing the LV",
+    test "/agents keeps the last good data when the load raises a database error",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       column = column_fixture(board)
@@ -3172,30 +2204,179 @@ defmodule KanbanWeb.AgentsLiveTest do
       {:ok, view, html} = live(conn, ~p"/agents")
       assert html =~ "Ada"
 
-      # Poison the shared sandbox transaction so the LiveView's next query (the
-      # refresh load, which shares this transaction in non-async/shared mode)
-      # raises a Postgrex.Error — a stand-in for the production statement-timeout
-      # on a large history that caused the crash → "Something went wrong" →
-      # remount → reload loop.
-      try do
-        Repo.query!(~s|SELECT * FROM "table_that_does_not_exist_d125"|)
-      rescue
-        Postgrex.Error -> :ok
-      end
+      # Make the LiveView's next load raise a Postgrex.Error — a stand-in for the
+      # production statement timeout on a large history that caused the crash →
+      # "Something went wrong" → remount → reload loop. The LiveView shares this
+      # test's sandbox transaction (shared mode), and a temporary table named
+      # tasks shadows the real one inside it, so the load's task fetch fails on
+      # a missing column. The sandbox rollback drops the table; it takes no lock
+      # on the real tasks table, so no other test waits on it. (A failing query
+      # alone does not do it: the sandbox recovers from it, so no later query
+      # fails.)
+      Repo.query!("CREATE TEMPORARY TABLE tasks (shadow integer)")
 
-      Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board.id}", agent_event(board.id))
-      Process.sleep(400)
+      {_, log} =
+        ExUnit.CaptureLog.with_log(fn ->
+          Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board.id}", agent_event(board.id))
+          Process.sleep(400)
+        end)
+
+      assert log =~ "load_agents_data failed, keeping last-good data"
 
       # The load path rescued the DB error: the LiveView is still alive and still
       # shows the last-good roster instead of crashing.
       assert Process.alive?(view.pid)
-      assert render(view) =~ "Ada"
+      html = render(view)
+      assert html =~ "Ada"
+      assert html =~ "Agent data could not be refreshed just now."
+    end
+
+    # A reassign moves only not-started, unclaimed children, so it changes
+    # nothing the roster or the feed shows, and it broadcasts :task_updated,
+    # which is not an agent event. An open /agents therefore stays as it was
+    # (no crash, no controls) and refreshes on the next board-scoped agent event.
+    test "A reassign on the target page leaves an open /agents alive without controls, and it refreshes on the next agent event",
+         %{conn: conn, user: user} do
+      %{goal: goal, board: board, doing: doing, ready: ready, target: target} =
+        at_risk_goal_with_children(user)
+
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(board, member, :modify, user)
+      ready_child = task_fixture(ready, %{parent_id: goal.id})
+
+      {:ok, marker} =
+        doing |> task_fixture() |> Tasks.update_task(%{created_by_agent: "Marker0"})
+
+      {:ok, agents_view, html} = live(conn, ~p"/agents")
+      assert html =~ "Marker0"
+
+      {:ok, target_view, _html} = live(conn, ~p"/targets/#{target}")
+      target_view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
+
+      assert target_view
+             |> form("#reassign-form", %{"assigned_to_id" => to_string(member.id)})
+             |> render_submit() =~ "Reassigned"
+
+      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == member.id
+
+      assert Process.alive?(agents_view.pid)
+      refute has_element?(agents_view, "[data-reassign-trigger]")
+      refute has_element?(agents_view, "[data-undo-affordance]")
+
+      rename_agent_in_db(marker.id, "Marker1")
+      Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board.id}", agent_event(board.id))
+
+      assert render_eventually(agents_view, "Marker1")
+    end
+  end
+
+  describe "without the delivery tier or the interventions (W3183)" do
+    setup [:register_and_log_in_user]
+
+    test "/agents renders no delivery-health band or at-risk explainer",
+         %{conn: conn, user: user} do
+      %{goal: goal} = at_risk_goal_with_children(user)
+
+      {:ok, view, html} = live(conn, ~p"/agents")
+
+      # The stalled agent on the at-risk goal is still on the roster.
+      assert has_element?(view, "[data-agents-roster]", "Ada")
+      refute html =~ "data-agents-delivery-tier"
+      refute html =~ "data-delivery-health-band"
+      refute html =~ "data-target-risk-explainer"
+      refute html =~ "Delivery health"
+      refute html =~ "Soonest target date"
+      refute has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
+    end
+
+    test "/agents renders no Reassign, Reprioritize or Undo for a stalled goal",
+         %{conn: conn, user: user} do
+      %{goal: goal} = at_risk_goal_with_children(user)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      refute has_element?(view, "[data-reassign-trigger]")
+      refute has_element?(view, "[data-reprioritize-trigger]")
+      refute has_element?(view, "[data-undo-affordance]")
+      refute has_element?(view, "#reassign-goal-modal")
+      refute has_element?(view, "#reprioritize-goal-modal")
+      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
+    end
+
+    test "/agents with no targets in the workspace renders the roster and feed",
+         %{conn: conn, user: user} do
+      column = user |> board_fixture() |> column_fixture()
+      {:ok, _} = column |> task_fixture() |> Tasks.update_task(%{created_by_agent: "Ada"})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      assert has_element?(view, "[data-agents-roster]", "Ada")
+      assert has_element?(view, "[data-agent-feed]")
+      refute has_element?(view, "[data-agents-delivery-tier]")
+    end
+
+    # Pull the Rug: the stalled goal and its work vanish under an open page.
+    test "a stalled goal deleted while /agents is open drops its work on the next refresh",
+         %{conn: conn, user: user} do
+      %{goal: goal, board: board} = at_risk_goal_with_children(user)
+      child = Repo.get_by!(Kanban.Tasks.Task, parent_id: goal.id)
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+      assert has_element?(view, "[data-agents-roster]", "Ada")
+
+      # Deleting the goal's last child deletes the goal too.
+      {:ok, _} = Tasks.delete_task(child, user)
+      refute Repo.get(Kanban.Tasks.Task, goal.id)
+      Phoenix.PubSub.broadcast(Kanban.PubSub, "agents:#{board.id}", agent_event(board.id))
+
+      assert eventually_gone?(view, "[data-agents-roster]", "Ada")
+      assert Process.alive?(view.pid)
+      refute has_element?(view, "[data-reassign-trigger]")
+    end
+
+    test "an intervention event from a tab opened before the change is ignored",
+         %{conn: conn, user: user} do
+      %{goal: goal, board: board, ready: ready} = at_risk_goal_with_children(user)
+      member = user_fixture()
+      {:ok, _} = Boards.add_user_to_board(board, member, :modify, user)
+      ready_child = task_fixture(ready, %{parent_id: goal.id})
+
+      {:ok, view, _html} = live(conn, ~p"/agents")
+
+      render_hook(view, "open_reassign", %{"goal-id" => to_string(goal.id)})
+
+      render_hook(view, "confirm_reassign", %{
+        "goal-id" => to_string(goal.id),
+        "assigned_to_id" => to_string(member.id)
+      })
+
+      render_hook(view, "undo_intervention", %{})
+
+      assert Process.alive?(view.pid)
+      refute has_element?(view, "#reassign-goal-modal")
+      assert has_element?(view, "[data-agents-roster]", "Ada")
+      # Nothing was written: the child is still unassigned.
+      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == nil
     end
   end
 
   # Builds an at-risk target with a stalled agent on a fresh goal, plus Backlog
   # and Ready columns for not-started children, all owned by `owner`. Returns the
   # goal and the columns so a test can attach children in specific states.
+  # Polls until `selector` no longer contains `text`, past the debounced
+  # refresh; false if it is still there after `attempts` tries.
+  defp eventually_gone?(view, selector, text, attempts \\ 40)
+  defp eventually_gone?(view, selector, text, 0), do: not has_element?(view, selector, text)
+
+  defp eventually_gone?(view, selector, text, attempts) do
+    if has_element?(view, selector, text) do
+      Process.sleep(50)
+      eventually_gone?(view, selector, text, attempts - 1)
+    else
+      true
+    end
+  end
+
   defp at_risk_goal_with_children(owner), do: at_risk_goal(owner, owner)
 
   # Like at_risk_goal_with_children/1 but with the board and the delivery target
@@ -3226,37 +2407,6 @@ defmodule KanbanWeb.AgentsLiveTest do
       })
 
     %{goal: goal, board: board, doing: doing, backlog: backlog, ready: ready, target: target}
-  end
-
-  describe "interventions shared with the target page (W3178)" do
-    setup [:register_and_log_in_user]
-
-    test "/agents reassign and undo still work", %{conn: conn, user: user} do
-      %{goal: goal, board: board, ready: ready} = at_risk_goal_with_children(user)
-      other = user_fixture()
-      {:ok, _} = Boards.add_user_to_board(board, other, :modify, user)
-      ready_child = task_fixture(ready, %{parent_id: goal.id})
-
-      {:ok, view, _html} = live(conn, ~p"/agents")
-      view |> element(~s([data-reassign-trigger="#{goal.id}"])) |> render_click()
-
-      html =
-        view
-        |> form("#reassign-form", %{"assigned_to_id" => to_string(other.id)})
-        |> render_submit()
-
-      assert html =~ "Reassigned 2 tasks."
-      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == other.id
-      # The page is refreshed through its own loader: the delivery tier and the
-      # stalled goal are still on screen.
-      assert has_element?(view, ~s([data-reassign-trigger="#{goal.id}"]))
-
-      html = view |> element("[data-undo-trigger]") |> render_click()
-
-      assert html =~ "Undone: restored 2 tasks."
-      assert Repo.get!(Kanban.Tasks.Task, goal.id).assigned_to_id == nil
-      assert Repo.get!(Kanban.Tasks.Task, ready_child.id).assigned_to_id == nil
-    end
   end
 
   describe "API-created task attribution (D137)" do
@@ -3403,20 +2553,6 @@ defmodule KanbanWeb.AgentsLiveTest do
   defp backdate_target_inserted(%{id: id}, %NaiveDateTime{} = at) do
     from(t in Kanban.Targets.DeliveryTarget, where: t.id == ^id)
     |> Repo.update_all(set: [inserted_at: at])
-  end
-
-  # Polls the view until the undo affordance's timed clear has rendered, up to
-  # 5 s; refutes on the last try so a clear that never comes still fails.
-  defp assert_undo_cleared(view, attempts \\ 250)
-  defp assert_undo_cleared(view, 0), do: refute(render(view) =~ "data-undo-affordance")
-
-  defp assert_undo_cleared(view, attempts) do
-    if render(view) =~ "data-undo-affordance" do
-      Process.sleep(20)
-      assert_undo_cleared(view, attempts - 1)
-    else
-      :ok
-    end
   end
 
   describe "the apps' view of the selected agent (W3175)" do

@@ -206,9 +206,9 @@ defmodule KanbanWeb.BoardLive.Index do
   end
 
   # Anchor delivery-target status on the viewer's local instant (not the
-  # server's UTC clock) so the boards TargetsStrip agrees with the agents
-  # delivery-health band, which already anchors on the viewer's timezone via
-  # Kanban.Targets.DeliveryRollup. See D123.
+  # server's UTC clock) so the boards TargetsStrip agrees with
+  # Kanban.Targets.DeliveryRollup (the apps' read), which already anchors on
+  # the viewer's timezone. See D123.
   #
   # The anchor is an instant rather than a bare local date because the
   # completion estimate needs the time of day to tell whether the remaining

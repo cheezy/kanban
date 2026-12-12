@@ -1,8 +1,9 @@
 defmodule KanbanWeb.AgentsLive.Interventions do
   @moduledoc """
   The goal-level intervention logic behind the at-risk explainer — Reassign,
-  Reprioritize and the time-boxed Undo — shared by `KanbanWeb.AgentsLive` and
-  `KanbanWeb.TargetLive.Show`, so both pages act on a stalled goal the same way.
+  Reprioritize and the time-boxed Undo — used by `KanbanWeb.TargetLive.Show`.
+  `KanbanWeb.AgentsLive` showed the same controls until W3183 moved them to the
+  target page alone; the module keeps its name and stays page-agnostic.
 
   Resolves a client-supplied goal id against the stalled goals the page shows,
   builds the dialog state from the context preview, commits the write through
@@ -10,7 +11,7 @@ defmodule KanbanWeb.AgentsLive.Interventions do
   sets the success/failure flash, arms the Undo snapshot and its bounded clear
   timer, and reverts exactly the snapshotted set on Undo.
 
-  The module is page-agnostic. Each LiveView keeps one `handle_event/3` clause,
+  The module is page-agnostic. A LiveView that uses it keeps one `handle_event/3` clause,
   guarded by `is_intervention_event/1`, that calls `handle_event/4` here with
   two options: `:targets`, a function from the socket to the rollup target
   entries the page shows (each with its `stalled_details`), and `:reload`, a

@@ -36,7 +36,9 @@ defmodule KanbanWeb.BoardLive.IndexTest do
   describe "cross-page delivery-target status agreement (D123)" do
     setup [:register_and_log_in_user]
 
-    test "boards page, target detail, and agents band agree for a west-of-UTC viewer",
+    # The agents band left /agents in W3183; the rollup it read still backs the
+    # apps (Kanban.Targets.AppTargets), so that is the third surface checked.
+    test "boards page, target detail, and the apps' rollup agree for a west-of-UTC viewer",
          %{conn: conn, user: user} do
       board = board_fixture(user)
       doing = column_fixture(board, %{name: "Doing"})
@@ -66,9 +68,10 @@ defmodule KanbanWeb.BoardLive.IndexTest do
       {:ok, _detail, detail_html} = live(conn, ~p"/targets/#{target.id}")
       assert detail_html =~ "At-risk"
 
-      {:ok, _agents, agents_html} = live(conn, ~p"/agents")
-      assert band_count(agents_html, "at-risk") == 1
-      assert band_count(agents_html, "on-track") == 0
+      scope = Kanban.Accounts.Scope.for_user(user)
+
+      assert [%{status: :at_risk}] =
+               Kanban.Targets.AppTargets.list(scope, timezone: "America/Los_Angeles")
     end
   end
 
@@ -128,18 +131,6 @@ defmodule KanbanWeb.BoardLive.IndexTest do
       assert html =~ "Still Shipping"
       refute html =~ "Already Shipped"
     end
-  end
-
-  # Pulls the integer count rendered in the delivery-health band stat tile for a
-  # given status marker (on-track / at-risk / missed / complete).
-  defp band_count(html, marker) do
-    [_, count] =
-      Regex.run(
-        ~r/data-delivery-health-stat="#{marker}".*?<dd[^>]*>\s*(\d+)\s*<\/dd>/s,
-        html
-      )
-
-    String.to_integer(count)
   end
 
   defp goal_on_target(column, target) do

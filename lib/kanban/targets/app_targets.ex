@@ -21,7 +21,7 @@ defmodule Kanban.Targets.AppTargets do
 
   `DeliveryRollup.build/2`'s targets, in its order (soonest target date first):
   every active target with at least one member goal on a board the person can
-  see, as `/agents` and the boards strip list them. Archived targets are left
+  see, as the boards strip lists them. Archived targets are left
   out. Each row carries the rollup's status and estimate, the `completed` and
   `total` task counts of its summary, the member-goal count, `owner`
   (`Kanban.Targets.owner?/2`) and `can_open`: true exactly when `detail/3`

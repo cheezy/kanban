@@ -1,14 +1,18 @@
 defmodule Kanban.Targets.CrossPageStatusAgreementTest do
   @moduledoc """
-  Regression guard for D123: the boards page, the target-detail page, and the
-  agents delivery-health band must derive the SAME status for the same target
-  and the same viewer.
+  Regression guard for D123: every surface that shows a target's status must
+  derive the SAME status for the same target and the same viewer. Since W3183
+  those surfaces are the Targets strip on the boards page, the target page
+  (its header and its at-risk explainer, `DeliveryRollup.build_target/3`) and
+  the apps (`Kanban.Targets.AppTargets`, which reads `DeliveryRollup.build/2`).
+  `/agents` showed the rollup in its delivery-health band until W3183 removed
+  it; the rollup path is still checked here because AppTargets reads it.
 
-  All three surfaces route through the single shared derivation
+  All of them route through the single shared derivation
   `Kanban.Targets.Status.derive/4`; the divergent input D123 was filed for was
   `today`. The boards/target-detail paths anchored on the server's UTC day
-  (`Date.utc_today/0`) while the agents band anchored on the viewer's
-  browser-local day (`Kanban.Timezone.local_today/1`). For a viewer west of UTC
+  (`Date.utc_today/0`) while the rollup (then the agents band) anchored on the
+  viewer's browser-local day (`Kanban.Timezone.local_today/1`). For a viewer west of UTC
   near UTC midnight those two calendar days differ by one, which flips
   `:at_risk` <-> `:on_track` across the 0.15 lag threshold.
 
@@ -112,10 +116,24 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       for now <- [@on_track_day, @at_risk_day] do
         boards = status_via_boards(scope, target, now)
         detail = status_via_target_detail(scope, target, now)
-        agents = status_via_agents(scope, target, now)
+        rollup = status_via_app_rollup(scope, target, now)
 
         assert boards == detail
-        assert detail == agents
+        assert detail == rollup
+      end
+    end
+
+    # W3183: /agents no longer shows a status, so the surfaces that do are the
+    # target page (its header and its explainer), the Targets strip and the
+    # apps. Both days are checked, so the agreement holds on each side of the
+    # flip rather than on one status that every path happens to share.
+    test "Status agreement holds across the target page, the Targets strip and AppTargets",
+         %{scope: scope, target: target} do
+      for {now, expected} <- [{@on_track_day, :on_track}, {@at_risk_day, :at_risk}] do
+        assert status_via_target_detail(scope, target, now) == expected
+        assert status_via_target_explainer(scope, target, now) == expected
+        assert status_via_boards(scope, target, now) == expected
+        assert status_via_app(scope, target, now) == Atom.to_string(expected)
       end
     end
 
@@ -126,7 +144,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       for status_fun <- [
             &status_via_boards/3,
             &status_via_target_detail/3,
-            &status_via_agents/3
+            &status_via_app_rollup/3
           ] do
         assert status_fun.(scope, target, @on_track_day) == :on_track
         assert status_fun.(scope, target, @at_risk_day) == :at_risk
@@ -135,24 +153,25 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
 
     test "a viewer-local vs server-UTC one-day gap diverges, so all three must share the anchor",
          %{scope: scope, target: target} do
-      # Pre-fix: boards/target-detail used the server UTC day while the agents
-      # band used the viewer's browser-local day. For a viewer west of UTC near
-      # UTC midnight the local day is one earlier — exactly this gap.
+      # Pre-fix: boards/target-detail used the server UTC day while the rollup
+      # (then shown in the agents band) used the viewer's browser-local day. For
+      # a viewer west of UTC near UTC midnight the local day is one earlier —
+      # exactly this gap.
       server_utc_day = @at_risk_day
       viewer_local_day = @on_track_day
 
       # The reported symptom: the boards page (UTC anchor) reads :at_risk while
-      # the agents band (viewer-local anchor) reads :on_track for the SAME
+      # the rollup (viewer-local anchor) reads :on_track for the SAME
       # target and viewer.
       refute status_via_boards(scope, target, server_utc_day) ==
-               status_via_agents(scope, target, viewer_local_day)
+               status_via_app_rollup(scope, target, viewer_local_day)
 
       # The fix anchors all three on the SAME (viewer-local) day, so they agree.
       assert status_via_boards(scope, target, viewer_local_day) ==
-               status_via_agents(scope, target, viewer_local_day)
+               status_via_app_rollup(scope, target, viewer_local_day)
 
       assert status_via_target_detail(scope, target, viewer_local_day) ==
-               status_via_agents(scope, target, viewer_local_day)
+               status_via_app_rollup(scope, target, viewer_local_day)
     end
   end
 
@@ -168,10 +187,10 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
 
       boards = status_via_boards(scope, target, @on_track_day)
       detail = status_via_target_detail(scope, target, @on_track_day)
-      agents = status_via_agents(scope, target, @on_track_day)
+      rollup = status_via_app_rollup(scope, target, @on_track_day)
 
       assert boards == detail
-      assert detail == agents
+      assert detail == rollup
       refute boards == :complete
     end
   end
@@ -182,7 +201,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
 
       assert status_via_boards(ctx.scope, target, @slip_now) == :at_risk
       assert status_via_target_detail(ctx.scope, target, @slip_now) == :at_risk
-      assert status_via_agents(ctx.scope, target, @slip_now) == :at_risk
+      assert status_via_app_rollup(ctx.scope, target, @slip_now) == :at_risk
     end
 
     test "all three read paths report the same estimate", ctx do
@@ -190,7 +209,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
 
       assert estimate_via_boards(ctx.scope, target, @slip_now) == @slip_estimate
       assert estimate_via_target_detail(ctx.scope, target, @slip_now) == @slip_estimate
-      assert estimate_via_agents_source(ctx.scope, target, @slip_now) == @slip_estimate
+      assert estimate_via_rollup_source(ctx.scope, target, @slip_now) == @slip_estimate
     end
 
     test "with a later target date the same estimate is no slip, on every path", ctx do
@@ -202,7 +221,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       assert estimate_via_boards(ctx.scope, target, @slip_now) == @slip_estimate
       assert status_via_boards(ctx.scope, target, @slip_now) == :on_track
       assert status_via_target_detail(ctx.scope, target, @slip_now) == :on_track
-      assert status_via_agents(ctx.scope, target, @slip_now) == :on_track
+      assert status_via_app_rollup(ctx.scope, target, @slip_now) == :on_track
     end
 
     test "all three paths agree on a SUB-DAY estimate that resolves to today (D212)", ctx do
@@ -217,7 +236,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
 
       assert estimate_via_boards(ctx.scope, target, morning) == ~D[2026-07-26]
       assert estimate_via_target_detail(ctx.scope, target, morning) == ~D[2026-07-26]
-      assert estimate_via_agents_source(ctx.scope, target, morning) == ~D[2026-07-26]
+      assert estimate_via_rollup_source(ctx.scope, target, morning) == ~D[2026-07-26]
     end
 
     test "the same sub-day estimate rolls to tomorrow from a late anchor, on every path", ctx do
@@ -228,7 +247,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
 
       assert estimate_via_boards(ctx.scope, target, evening) == ~D[2026-07-27]
       assert estimate_via_target_detail(ctx.scope, target, evening) == ~D[2026-07-27]
-      assert estimate_via_agents_source(ctx.scope, target, evening) == ~D[2026-07-27]
+      assert estimate_via_rollup_source(ctx.scope, target, evening) == ~D[2026-07-27]
     end
   end
 
@@ -240,16 +259,16 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       target = slipping_target(ctx.user, ctx.doing, @slip_target_date)
       target_forecast_fixture(target, ~D[2026-07-26])
 
-      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_app_rollup/3] do
         assert path.(ctx.scope, target, @slip_now) == :on_track
       end
 
-      assert status_via_agents_target(ctx.scope, target, @slip_now) == :on_track
+      assert status_via_target_explainer(ctx.scope, target, @slip_now) == :on_track
 
       for path <- [
             &estimate_via_boards/3,
             &estimate_via_target_detail/3,
-            &estimate_via_agents_source/3
+            &estimate_via_rollup_source/3
           ] do
         assert path.(ctx.scope, target, @slip_now) == ~D[2026-07-26]
       end
@@ -261,11 +280,11 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       target = slipping_target(ctx.user, ctx.doing, ~D[2026-07-28])
       target_forecast_fixture(target, ~D[2026-07-29])
 
-      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_app_rollup/3] do
         assert path.(ctx.scope, target, @slip_now) == :at_risk
       end
 
-      assert status_via_agents_target(ctx.scope, target, @slip_now) == :at_risk
+      assert status_via_target_explainer(ctx.scope, target, @slip_now) == :at_risk
       assert estimate_via_boards(ctx.scope, target, @slip_now) == ~D[2026-07-29]
     end
   end
@@ -280,17 +299,17 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       target = lagging_target(ctx.user, ctx.doing, ~D[2026-08-30])
       target_forecast_fixture(target, ~D[2026-08-10])
 
-      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_app_rollup/3] do
         assert path.(ctx.scope, target, @slip_now) == :on_track
       end
 
-      assert status_via_agents_target(ctx.scope, target, @slip_now) == :on_track
+      assert status_via_target_explainer(ctx.scope, target, @slip_now) == :on_track
       assert status_via_app(ctx.scope, target, @slip_now) == "on_track"
 
       for path <- [
             &estimate_via_boards/3,
             &estimate_via_target_detail/3,
-            &estimate_via_agents_source/3
+            &estimate_via_rollup_source/3
           ] do
         assert path.(ctx.scope, target, @slip_now) == ~D[2026-08-10]
       end
@@ -302,7 +321,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       target = lagging_target(ctx.user, ctx.doing, ~D[2026-08-30])
       target_forecast_fixture(target, ~D[2026-09-02])
 
-      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_agents/3] do
+      for path <- [&status_via_boards/3, &status_via_target_detail/3, &status_via_app_rollup/3] do
         assert path.(ctx.scope, target, @slip_now) == :at_risk
       end
 
@@ -311,8 +330,9 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
   end
 
   # The three read paths, each fed the same explicit `today`. These mirror the
-  # exact context calls the boards page, target-detail page, and agents band
-  # make (see lib/kanban_web/live/{board_live/index,target_live/show,agents_live}.ex).
+  # exact context calls the boards page and the target-detail page make (see
+  # lib/kanban_web/live/{board_live/index,target_live/show}.ex), and the rollup
+  # Kanban.Targets.AppTargets reads.
 
   # W3161: a dependent with no stored row whose own lead time reads on time,
   # but whose predecessor's estimate pushes it past its target date. Both are
@@ -332,8 +352,8 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       for status_fun <- [
             &status_via_boards/3,
             &status_via_target_detail/3,
-            &status_via_agents/3,
-            &status_via_agents_target/3
+            &status_via_app_rollup/3,
+            &status_via_target_explainer/3
           ] do
         assert status_fun.(ctx.scope, ctx.dependent, @slip_now) == :on_track
       end
@@ -349,7 +369,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       for estimate_fun <- [
             &estimate_via_boards/3,
             &estimate_via_target_detail/3,
-            &estimate_via_agents_source/3,
+            &estimate_via_rollup_source/3,
             &estimate_via_program_row/3
           ] do
         assert estimate_fun.(ctx.scope, ctx.dependent, @slip_now) == ~D[2026-07-28]
@@ -358,8 +378,8 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       for status_fun <- [
             &status_via_boards/3,
             &status_via_target_detail/3,
-            &status_via_agents/3,
-            &status_via_agents_target/3,
+            &status_via_app_rollup/3,
+            &status_via_target_explainer/3,
             &status_via_program_row/3
           ] do
         assert status_fun.(ctx.scope, ctx.dependent, @slip_now) == :at_risk
@@ -375,13 +395,13 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
       for estimate_fun <- [
             &estimate_via_boards/3,
             &estimate_via_target_detail/3,
-            &estimate_via_agents_source/3
+            &estimate_via_rollup_source/3
           ] do
         assert estimate_fun.(ctx.scope, ctx.dependent, @slip_now) == ~D[2026-07-27]
       end
 
       assert status_via_app(ctx.scope, ctx.dependent, @slip_now) == "on_track"
-      assert status_via_agents(ctx.scope, ctx.dependent, @slip_now) == :on_track
+      assert status_via_app_rollup(ctx.scope, ctx.dependent, @slip_now) == :on_track
     end
   end
 
@@ -418,20 +438,22 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
     Targets.get_target_progress(scope, target, now).summary.status
   end
 
-  defp status_via_agents(scope, target, now) do
+  # DeliveryRollup.build/2, which Kanban.Targets.AppTargets.list/2 reads for
+  # the apps (and /agents read for its band until W3183).
+  defp status_via_app_rollup(scope, target, now) do
     rollup = DeliveryRollup.build(scope, now: now)
     Enum.find(rollup.targets, &(&1.target.id == target.id)).status
   end
 
-  # The app's one-target read of the agents band (DeliveryRollup.build_target/3),
-  # which summarizes the target directly rather than through Kanban.Targets.
-  defp status_via_agents_target(scope, target, now) do
+  # The one-target read (DeliveryRollup.build_target/3) behind the target
+  # page's at-risk explainer and the app's one-target view, which summarizes
+  # the target directly rather than through Kanban.Targets.
+  defp status_via_target_explainer(scope, target, now) do
     DeliveryRollup.build_target(scope, target, now: now).status
   end
 
-  # The same three paths, read for their estimate rather than their status. The
-  # agents band renders a badge and no date, so its rollup entry carries no
-  # estimate key — assert on its SOURCE, the summary DeliveryRollup consumes.
+  # The same three paths, read for their estimate rather than their status. A
+  # rollup entry carries no estimate key — assert on its SOURCE, the summary DeliveryRollup consumes.
   defp estimate_via_boards(scope, target, now) do
     [summary] =
       scope
@@ -445,7 +467,7 @@ defmodule Kanban.Targets.CrossPageStatusAgreementTest do
     Targets.get_target_progress(scope, target, now).summary.estimated_completion_date
   end
 
-  defp estimate_via_agents_source(scope, target, now) do
+  defp estimate_via_rollup_source(scope, target, now) do
     scope
     |> Targets.list_targets_with_status_and_goals(now)
     |> Enum.find(&(&1.target.id == target.id))

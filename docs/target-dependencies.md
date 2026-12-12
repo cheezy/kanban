@@ -92,11 +92,11 @@ That shows as a **Waits on** line, for example "Waits on Platform beta
 
 - **on the target page**, under the estimate in the header;
 - **on the program page**, on that target's row;
-- **on `/agents`**, where the risk explainer for a slipped target adds that
-  it waits on the predecessor, estimated to finish on that date, so its own
-  work is counted from that date.
-- **in Why this target is at risk on the target page**, the same reason as
-  on `/agents`, for that one target.
+- **in Why this target is at risk on the target page**, where the reason for
+  a slipped target adds that it waits on the predecessor, estimated to finish
+  on that date, so its own work is counted from that date. (`/agents` showed
+  the same reason in its risk explainer until W3183 moved that section to the
+  target page alone.)
 
 No line shows when nothing waits, or when the predecessor it waits on has no
 estimate of its own, since then it did not move the date.
@@ -143,8 +143,7 @@ flag, checked for each viewer:
 - the Depends on and Blocks lists, and adding and removing dependencies on
   the Edit Target page;
 - the Waits on lines on the target and program pages;
-- the predecessor reason in the `/agents` risk explainer and in Why this
-  target is at risk on the target page;
+- the predecessor reason in Why this target is at risk on the target page;
 - the `depends_on`, `hidden_dependency_count` and `waiting_on` fields of
   [`GET /api/me/targets`](api/me_targets.md), which come back empty, `0` and
   null with the flag off.

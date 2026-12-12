@@ -648,7 +648,8 @@ defmodule KanbanWeb.ResourcesLive.ShowTest do
 
     test "renders each agents-and-planning guide with its links and screenshots", %{conn: conn} do
       images = %{
-        "watching-your-agents" => [2, 3, 4, 5],
+        # Step 3's screenshot (Delivery health) left with the band in W3183.
+        "watching-your-agents" => [2, 4, 5],
         "your-work-across-boards" => [2],
         "planning-with-targets" => [1, 2, 3, 5, 9],
         "planning-with-programs" => [1, 2, 3, 6, 9]

@@ -4591,7 +4591,6 @@ msgstr "1 天"
 msgid "Avg cycle"
 msgstr "平均周期"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/goal_sidebar.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
@@ -6996,7 +6995,6 @@ msgstr "请输入您注册时使用的电子邮件地址，我们将发送新的
 msgid "Send confirmation link"
 msgstr "发送确认链接"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/components/target_risk_explainer.ex
@@ -7004,14 +7002,12 @@ msgstr "发送确认链接"
 msgid "At-risk"
 msgstr "有风险"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
 msgid "Missed"
 msgstr "未达成"
 
-#: lib/kanban_web/components/delivery_health_band.ex
 #: lib/kanban_web/components/strip_card_style.ex
 #: lib/kanban_web/components/target_progress_header.ex
 #, elixir-autogen, elixir-format
@@ -7158,21 +7154,6 @@ msgstr "目标"
 #, elixir-autogen, elixir-format
 msgid "Edit target"
 msgstr "编辑交付目标"
-
-#: lib/kanban_web/components/delivery_health_band.ex
-#, elixir-autogen, elixir-format
-msgid "Delivery health"
-msgstr "交付状况"
-
-#: lib/kanban_web/components/delivery_health_band.ex
-#, elixir-autogen, elixir-format
-msgid "No delivery targets yet."
-msgstr "暂无交付目标。"
-
-#: lib/kanban_web/components/delivery_health_band.ex
-#, elixir-autogen, elixir-format
-msgid "Soonest target date"
-msgstr "最近的目标日期"
 
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/components/target_risk_explainer.ex

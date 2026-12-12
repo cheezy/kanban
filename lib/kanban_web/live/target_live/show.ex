@@ -143,7 +143,8 @@ defmodule KanbanWeb.TargetLive.Show do
     end
   end
 
-  # Reassign, Reprioritize and Undo, shared with /agents. The goal id is
+  # Reassign, Reprioritize and Undo, which live on this page alone since
+  # W3183 took them off /agents. The goal id is
   # resolved only against the stalled goals of this page's rollup, and every
   # open and confirm re-authorizes through Tasks.can_intervene?/2.
   @impl true
@@ -183,7 +184,7 @@ defmodule KanbanWeb.TargetLive.Show do
 
   # Anchor status on the viewer's local instant (not the server's UTC clock)
   # so the target-detail badge agrees with the boards TargetsStrip and the
-  # agents delivery-health band. See D123.
+  # apps (AppTargets, through DeliveryRollup). See D123.
   #
   # An instant, not a bare local date: the completion estimate needs the time of
   # day to tell whether the remaining work fits inside the rest of the local day

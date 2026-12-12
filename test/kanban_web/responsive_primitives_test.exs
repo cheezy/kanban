@@ -22,8 +22,9 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
       controls hit the 44px touch target below 768px (W1387).
     * `[data-review-stats-strip]` — review stats strip drops its right-column
       divider in the 2-up mobile layout (W1395).
-    * `.agents-header-band` / `.agents-health-band` / `.agents-risk-band` —
-      the /agents header chrome
+    * `.agents-header-band` / `.agents-risk-band` — the /agents header
+      chrome and the target page's risk band (the delivery-health band and
+      its `.agents-health-band` left with W3183)
       compresses on short viewports so the pinned two-pane layout stays usable
       (W1716). These are height-tier primitives, not width ones.
 
@@ -51,7 +52,6 @@ defmodule KanbanWeb.ResponsivePrimitivesTest do
     "[data-settings-panel]",
     "[data-review-stats-strip]",
     ".agents-header-band",
-    ".agents-health-band",
     ".agents-risk-band"
   ]
 

@@ -25,27 +25,24 @@ defmodule KanbanWeb.AgentsLive do
   callbacks and the page shell; the rest lives in focused modules under
   `KanbanWeb.AgentsLive.*`: `DataLoader` (the board-scoped load and every
   derived assign), `Filters` (payload parsing and the kind/agent event filter),
-  `Interventions` (Reassign/Reprioritize/Undo logic), and the
-  `Components.Roster`, `Components.LiveIndicator` and
-  `Components.InterventionDialogs` function components.
+  and the `Components.Roster` and `Components.LiveIndicator` function
+  components.
+
+  Each target's delivery status, its at-risk reasons and the Reassign,
+  Reprioritize and Undo interventions live on the target page
+  (`KanbanWeb.TargetLive.Show`), not here (W3183).
   """
   use KanbanWeb, :live_view
-
-  import KanbanWeb.AgentsLive.Interventions, only: [is_intervention_event: 1]
 
   alias Kanban.Boards
   alias KanbanWeb.AgentActivityFeed
   alias KanbanWeb.AgentDetailPanel
   alias KanbanWeb.AgentsHeader
-  alias KanbanWeb.AgentsLive.Components.InterventionDialogs
   alias KanbanWeb.AgentsLive.Components.LiveIndicator
   alias KanbanWeb.AgentsLive.Components.Roster
   alias KanbanWeb.AgentsLive.DataLoader
   alias KanbanWeb.AgentsLive.Filters
-  alias KanbanWeb.AgentsLive.Interventions
   alias KanbanWeb.AgentsPresence
-  alias KanbanWeb.DeliveryHealthBand
-  alias KanbanWeb.TargetRiskExplainer
 
   @default_filter :all
   @refresh_debounce_ms 250
@@ -103,7 +100,7 @@ defmodule KanbanWeb.AgentsLive do
 
   # The socket assigns that do not depend on the heavy task fetch. Seeded on both
   # the disconnected and connected mount so the first render has every
-  # selector/dialog assign it needs before (or without) the data load.
+  # selector assign it needs before (or without) the data load.
   defp initial_assigns(socket) do
     %{
       filter: @default_filter,
@@ -113,9 +110,6 @@ defmodule KanbanWeb.AgentsLive do
       apps_view: nil,
       connected_count: connected_count(socket),
       board_id: nil,
-      reassign: nil,
-      reprioritize: nil,
-      undo: nil,
       boards: Boards.list_boards(socket.assigns.current_scope.user)
     }
   end
@@ -199,28 +193,15 @@ defmodule KanbanWeb.AgentsLive do
   @impl true
   def handle_event("toggle_detail_section", _params, socket), do: {:noreply, socket}
 
-  # Reassign, Reprioritize and Undo are shared with the target page
-  # (KanbanWeb.TargetLive.Show): Interventions resolves the goal id against the
-  # stalled goals in this page's delivery rollup and refreshes through
-  # DataLoader.load_agents_data/1 after a successful write.
+  # Any other event is ignored. A tab opened before W3183 can still send the
+  # Reassign, Reprioritize and Undo events this page no longer handles; ignoring
+  # them keeps the page alive instead of crashing it into a remount.
   @impl true
-  def handle_event(event, params, socket) when is_intervention_event(event) do
-    Interventions.handle_event(event, params, socket,
-      targets: & &1.assigns.delivery_rollup.targets,
-      reload: &DataLoader.load_agents_data/1
-    )
-  end
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info({:agent_event, _payload}, socket) do
     {:noreply, maybe_schedule_refresh(socket)}
-  end
-
-  # Clear the Undo affordance when its bounded window elapses; Interventions
-  # ignores a stale timer from an earlier intervention.
-  @impl true
-  def handle_info({:clear_undo, token}, socket) do
-    {:noreply, Interventions.clear_undo(socket, token)}
   end
 
   @impl true
@@ -258,19 +239,6 @@ defmodule KanbanWeb.AgentsLive do
           board_id={@board_id}
         />
 
-        <div data-agents-delivery-tier>
-          <DeliveryHealthBand.delivery_health_band targets={@delivery_rollup.targets} />
-
-          <TargetRiskExplainer.target_risk_explainer
-            targets={@delivery_rollup.targets}
-            reassignable_goal_ids={@reassignable_goal_ids}
-            on_reassign="open_reassign"
-            on_reprioritize="open_reprioritize"
-            waiting_on={@waiting_on}
-            dependencies?={@dependencies?}
-          />
-        </div>
-
         <div data-agents-second-tier class="flex-1 min-h-0 flex flex-col">
           <LiveIndicator.live_indicator connected_count={@connected_count} />
 
@@ -304,13 +272,6 @@ defmodule KanbanWeb.AgentsLive do
           </div>
         </div>
       </div>
-
-      <%!-- D498: overlays render outside the scrolling <main>. --%>
-      <:modals>
-        <InterventionDialogs.reassign_dialog reassign={@reassign} />
-        <InterventionDialogs.reprioritize_dialog reprioritize={@reprioritize} />
-        <InterventionDialogs.undo_affordance undo={@undo} />
-      </:modals>
     </Layouts.app>
     """
   end

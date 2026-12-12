@@ -3,18 +3,17 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   The data-load path for `KanbanWeb.AgentsLive`, extracted from the LiveView to
   keep it under the module-size guideline.
 
-  Fetches the board-scoped task sets and the delivery rollup through
-  `Kanban.Agents` / `Kanban.Targets.DeliveryRollup` (no Ecto in the LiveView),
-  derives every task-dependent assign (roster, events, header stats, fleet
-  health, drill-down, reassignable goal ids) and merges them onto the socket.
+  Fetches the board-scoped task sets through `Kanban.Agents` (no Ecto in the
+  LiveView), derives every task-dependent assign (roster, events, header
+  stats, fleet health, drill-down, each named goal's target) and merges them
+  onto the socket. It builds no delivery rollup: each target's status and its
+  interventions are on the target page (W3183).
   The zero-DB placeholder used on the disconnected mount runs the same
   derivation on empty inputs, so both paths emit an identical set of assign
   keys. Keeps the narrow DB-error rescue that keeps last-good data (D125) and
   the single task fetch per load (W1734).
 
-  The LiveView keeps the mount/event/info callbacks that call into this module,
-  and passes `load_agents_data/1` to `KanbanWeb.AgentsLive.Interventions` as
-  the reload that refreshes the page after a reassign, reprioritize or undo.
+  The LiveView keeps the mount/event/info callbacks that call into this module.
   """
 
   use Gettext, backend: KanbanWeb.Gettext
@@ -23,13 +22,9 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Kanban.Agents
-  alias Kanban.FeatureFlags
   alias Kanban.Targets
-  alias Kanban.Targets.AppDependencies
-  alias Kanban.Targets.DeliveryRollup
   alias KanbanWeb.AgentsLive.AppsView
   alias KanbanWeb.AgentsLive.Filters
-  alias KanbanWeb.AgentsLive.Interventions
 
   require Logger
 
@@ -43,52 +38,21 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   # the workspace empty state, replaced on connect by the real load.
   @doc false
   def assign_placeholder_data(socket) do
-    assign_agents_data(socket, {[], []}, empty_delivery_rollup(), no_dependencies())
+    assign_agents_data(socket, {[], []})
   end
-
-  # The dependency assigns with :target_dependencies off: the placeholder uses
-  # it so the static mount stays zero-DB (no flag lookup).
-  defp no_dependencies, do: %{dependencies?: false, waiting_on: %{}}
-
-  # Behind :target_dependencies, checked with the current scope: the
-  # predecessor that moved each at-risk target's estimate, resolved in one
-  # batch and named only when the viewer can see it (W3164).
-  defp dependency_assigns(scope, delivery_rollup) do
-    case FeatureFlags.enabled?(scope, :target_dependencies) do
-      true ->
-        %{
-          dependencies?: true,
-          waiting_on: AppDependencies.resolve_waiting_on(scope, delivery_rollup.targets)
-        }
-
-      false ->
-        no_dependencies()
-    end
-  end
-
-  # The delivery rollup for a workspace with no accessible targets — the exact
-  # shape DeliveryRollup.build/2 returns in that case (see its @type t()), used
-  # by the disconnected placeholder without a DB round trip.
-  defp empty_delivery_rollup, do: %{targets: [], unrolled_agents: [], agent_targets: %{}}
 
   @doc false
   def load_agents_data(socket) do
     scope = socket.assigns.current_scope
 
     try do
-      {tasks, claims} = fetch_task_sets(socket, scope)
-      # Build the delivery rollup once (board-scoped, no LiveView Ecto) and reuse
-      # it for the at-risk explainer (W1589). The card and feed target names
-      # come from goal_targets_for/3 instead (W3181), and the roster order from
-      # Agents.live_order/2 (W3182); neither needs the rollup.
-      delivery_rollup = DeliveryRollup.build(scope, timezone: socket.assigns.timezone)
+      # No delivery rollup (W3183): the card and feed target names come from
+      # goal_targets_for/3 (W3181) and the roster order from
+      # Agents.live_order/2 (W3182).
+      task_sets = fetch_task_sets(socket, scope)
 
       socket
-      |> assign_agents_data(
-        {tasks, claims},
-        delivery_rollup,
-        dependency_assigns(scope, delivery_rollup)
-      )
+      |> assign_agents_data(task_sets)
       |> assign_apps_view()
     rescue
       # Degrade gracefully on a transient DB failure (e.g. a statement timeout on
@@ -111,17 +75,12 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
     end
   end
 
-  # Derives every task-dependent assign from an already-fetched task set + rollup
-  # and merges them onto the socket. Shared by the connected load
+  # Derives every task-dependent assign from an already-fetched task set and
+  # merges them onto the socket. Shared by the connected load
   # (load_agents_data/1, real data) and the disconnected placeholder
   # (assign_placeholder_data/1, empty data) so both paths emit an identical set
   # of assign keys.
-  defp assign_agents_data(
-         socket,
-         {tasks, claims},
-         delivery_rollup,
-         dependencies
-       ) do
+  defp assign_agents_data(socket, {tasks, claims}) do
     timezone = socket.assigns.timezone
     # The roster and the drill-down read the fetched tasks plus every live
     # claim (W3170), so an agent working a task outside the fetched set (past
@@ -141,10 +100,8 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
 
     assigns =
       socket
-      |> base_assigns(roster_tasks, agents, events, delivery_rollup)
+      |> base_assigns(roster_tasks, agents, events)
       |> Map.merge(metrics)
-      |> Map.merge(dependencies)
-      |> Map.put(:delivery_rollup, delivery_rollup)
       |> Map.put(:goal_targets, goal_targets_for(socket.assigns.current_scope, agents, events))
 
     assign(socket, assigns)
@@ -183,7 +140,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
   end
 
   # The roster, event, and drill-down assigns derived from the shared task fetch.
-  defp base_assigns(socket, tasks, agents, events, delivery_rollup) do
+  defp base_assigns(socket, tasks, agents, events) do
     %{
       # The live ordering (design section 6): the agents that need attention
       # first. The rule lives in the Agents context.
@@ -193,16 +150,7 @@ defmodule KanbanWeb.AgentsLive.DataLoader do
       # Recompute the open agent's drill-down so it refreshes on the same
       # PubSub debounce as the rest of the view; nil when nothing is selected.
       agent_detail: agent_detail_for(tasks, socket.assigns.selected_agent),
-      event_count_24h: count_events_within_24h(events),
-      # The subset of on-screen stalled goals the current user may reassign, so
-      # the Reassign control renders only where can_intervene?/2 allows.
-      # Computed once per rebuild so the template membership test is a cheap
-      # MapSet lookup; the write path re-checks can_intervene?/2 on every id.
-      reassignable_goal_ids:
-        Interventions.reassignable_goal_ids(
-          socket.assigns.current_scope,
-          delivery_rollup.targets
-        )
+      event_count_24h: count_events_within_24h(events)
     }
   end
 
