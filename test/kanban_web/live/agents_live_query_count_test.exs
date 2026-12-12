@@ -293,9 +293,14 @@ defmodule KanbanWeb.AgentsLiveQueryCountTest do
   # W3183 removed the delivery rollup, the :target_dependencies flag lookup and
   # the reassignable-goal reads: the baselines were 20 and 12 before it, and
   # these are the counts measured after it.
+  # W3056 added the SideNav's Imports entry, which checks the :jira_import flag
+  # on each render: one query on the disconnected and one on the connected
+  # render here, because config/test.exs turns the FunWithFlags cache off (in
+  # production the check reads the ETS cache). A live refresh does not re-render
+  # the SideNav, so the refresh count is unchanged.
   @pre_w3183_load 20
   @pre_w3183_refresh 12
-  @load_baseline 11
+  @load_baseline 13
   @refresh_baseline 3
 
   test "/agents query count is no higher than before on load and on a live refresh",

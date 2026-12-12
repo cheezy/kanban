@@ -18897,6 +18897,9 @@ msgid "Shows the Jira import to Organization admins: the Imports page, its sideb
 msgstr "Mostra a importação do Jira aos administradores da Organização: a página Importações, sua entrada na barra lateral, as execuções de importação e a API de reescrita. Os jobs de importação verificam o sinalizador para o administrador que iniciou a execução. Fica desligado até o piloto de importação começar."
 
 #: lib/kanban_web/components/locked_feature.ex
+#: lib/kanban_web/components/side_nav.ex
+#: lib/kanban_web/live/import_live/index.ex
+#: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Imports"
 msgstr "Importações"
@@ -18906,3 +18909,64 @@ msgstr "Importações"
 msgctxt "audit action"
 msgid "Import action refused"
 msgstr "Ação de importação recusada"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Ask %{names}."
+msgstr "Fale com %{names}."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Bring open work from Jira into this workspace as AI-optimized boards."
+msgstr "Traga o trabalho em aberto do Jira para este espaço de trabalho como quadros otimizados para IA."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import runs"
+msgstr "Execuções de importação"
+
+#: lib/kanban_web/live/import_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Imports are not available."
+msgstr "As importações não estão disponíveis."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports are run by an org-admin of this Organization."
+msgstr "As importações são feitas por um administrador desta organização."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports run into an Organization workspace. Switch to one to import."
+msgstr "As importações vão para um espaço de trabalho de organização. Mude para um para importar."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "New import"
+msgstr "Nova importação"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "No imports yet. Starting one arrives in a later release."
+msgstr "Ainda não há importações. Iniciar uma chega em uma versão futura."
+
+#: lib/kanban_web/live/import_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can start an import here."
+msgstr "Somente um administrador da organização pode iniciar uma importação aqui."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Runs"
+msgstr "Execuções"
+
+#: lib/kanban_web/live/import_live/index.ex
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Starting an import arrives in a later release."
+msgstr "Iniciar uma importação chega em uma versão futura."
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid ", "
+msgstr ", "

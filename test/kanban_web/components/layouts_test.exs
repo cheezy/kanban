@@ -324,6 +324,49 @@ defmodule KanbanWeb.LayoutsTest do
     end
   end
 
+  describe "side_nav/1 — Imports entry (W3056)" do
+    defp import_scope(flag_on?) do
+      user = user_fixture()
+      if flag_on?, do: :ok = Kanban.FeatureFlags.enable_for_user(:jira_import, user)
+      scope_for(user)
+    end
+
+    defp render_import_nav(scope, active \\ nil) do
+      assigns = %{current_scope: scope, active: active, board: nil}
+
+      rendered_to_string(~H"""
+      <SideNav.side_nav current_scope={@current_scope} active={@active} board={@board} />
+      """)
+    end
+
+    test "shows the Imports link to /imports with the flag on" do
+      html = render_import_nav(import_scope(true))
+
+      assert html =~ ~s(href="/imports")
+      assert html =~ "Imports"
+    end
+
+    test "hides the entry with the flag off, and for a nil scope" do
+      refute render_import_nav(import_scope(false)) =~ ~s(href="/imports")
+      refute render_import_nav(nil) =~ ~s(href="/imports")
+    end
+
+    test "highlights the Imports link when active is :imports" do
+      html = render_import_nav(import_scope(true), :imports)
+
+      [link] = Regex.run(~r/<a[^>]*href="\/imports"[^>]*>/, html)
+      assert link =~ "font-weight: 600"
+    end
+
+    test "import_nav_items/1 returns one item only with the flag on" do
+      assert [%{id: :imports, path: "/imports"}] =
+               true |> import_scope() |> SideNav.import_nav_items()
+
+      assert false |> import_scope() |> SideNav.import_nav_items() == []
+      assert SideNav.import_nav_items(nil) == []
+    end
+  end
+
   describe "side_nav/1 — mobile drawer markup" do
     test "sidebar renders with the drawer-ready id and responsive classes" do
       user = user_fixture()

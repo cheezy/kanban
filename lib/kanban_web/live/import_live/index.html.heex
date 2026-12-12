@@ -1,0 +1,79 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="imports-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="display: flex; align-items: flex-start; gap: 16px; padding-bottom: 14px;">
+      <div style="flex: 1; min-width: 0;">
+        <h1
+          id="imports-title"
+          style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+        >
+          {gettext("Imports")}
+        </h1>
+        <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+          {gettext("Bring open work from Jira into this workspace as AI-optimized boards.")}
+        </p>
+      </div>
+      <div :if={@state == :admin} style="flex-shrink: 0;">
+        <.button
+          id="new-import"
+          variant="primary"
+          disabled
+          phx-click="new_import"
+          title={gettext("Starting an import arrives in a later release.")}
+        >
+          {gettext("New import")}
+        </.button>
+      </div>
+    </header>
+
+    <section
+      :if={@state == :admin}
+      id="import-runs"
+      aria-label={gettext("Import runs")}
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px;"
+    >
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);">
+        {gettext("Runs")}
+      </h2>
+      <p
+        id="no-imports"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext("No imports yet. Starting one arrives in a later release.")}
+      </p>
+    </section>
+
+    <section
+      :if={@state == :member}
+      id="imports-member-note"
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px;"
+    >
+      <p style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;">
+        {gettext("Imports are run by an org-admin of this Organization.")}
+      </p>
+      <p
+        :if={@admin_names != []}
+        id="imports-org-admins"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext("Ask %{names}.", names: Enum.join(@admin_names, gettext(", ")))}
+      </p>
+    </section>
+
+    <.locked_feature
+      :if={@state == :locked}
+      feature={:imports}
+      variant={:panel}
+      id="imports-locked"
+    />
+
+    <section
+      :if={@state == :organization_only}
+      id="imports-organization-only"
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px;"
+    >
+      <p style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;">
+        {gettext("Imports run into an Organization workspace. Switch to one to import.")}
+      </p>
+    </section>
+  </div>
+</Layouts.app>

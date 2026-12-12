@@ -18807,6 +18807,9 @@ msgid "Shows the Jira import to Organization admins: the Imports page, its sideb
 msgstr "組織の管理者に Jira インポートを表示します。対象はインポートページ、サイドバーの項目、インポートの実行、リライト API です。インポートジョブは、実行を開始した管理者に対してフラグを確認します。インポートのパイロットが始まるまでオフのままです。"
 
 #: lib/kanban_web/components/locked_feature.ex
+#: lib/kanban_web/components/side_nav.ex
+#: lib/kanban_web/live/import_live/index.ex
+#: lib/kanban_web/live/import_live/index.html.heex
 #, elixir-autogen, elixir-format
 msgid "Imports"
 msgstr "インポート"
@@ -18816,3 +18819,64 @@ msgstr "インポート"
 msgctxt "audit action"
 msgid "Import action refused"
 msgstr "インポート操作の拒否"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Ask %{names}."
+msgstr "%{names} に依頼してください。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Bring open work from Jira into this workspace as AI-optimized boards."
+msgstr "Jira の未完了の作業を、AI 最適化ボードとしてこのワークスペースに取り込みます。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import runs"
+msgstr "インポートの実行"
+
+#: lib/kanban_web/live/import_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Imports are not available."
+msgstr "インポートは利用できません。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports are run by an org-admin of this Organization."
+msgstr "インポートはこの組織の組織管理者が実行します。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Imports run into an Organization workspace. Switch to one to import."
+msgstr "インポートは組織のワークスペースに取り込まれます。インポートするには組織のワークスペースに切り替えてください。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "New import"
+msgstr "新しいインポート"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "No imports yet. Starting one arrives in a later release."
+msgstr "まだインポートはありません。インポートの開始は今後のリリースで対応します。"
+
+#: lib/kanban_web/live/import_live/index.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can start an import here."
+msgstr "ここでインポートを開始できるのは組織管理者だけです。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Runs"
+msgstr "実行"
+
+#: lib/kanban_web/live/import_live/index.ex
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid "Starting an import arrives in a later release."
+msgstr "インポートの開始は今後のリリースで対応します。"
+
+#: lib/kanban_web/live/import_live/index.html.heex
+#, elixir-autogen, elixir-format
+msgid ", "
+msgstr "、"

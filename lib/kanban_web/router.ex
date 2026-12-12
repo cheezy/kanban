@@ -755,6 +755,10 @@ defmodule KanbanWeb.Router do
       # access and reach on mount and re-checks the org-admin role on every
       # event.
       live "/workspace/settings", WorkspaceLive.Settings, :index
+      # Jira import (MVP, behind the :jira_import flag); the LiveView refuses
+      # with the flag off and re-checks flag, plan and role on every event
+      # through Kanban.Imports.
+      live "/imports", ImportLive.Index, :index
       live "/boards/:id/edit", BoardLive.Form, :edit
 
       live "/boards/:id", BoardLive.Show, :show

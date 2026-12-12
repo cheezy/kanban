@@ -7,12 +7,29 @@ defmodule Kanban.Imports do
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
-  (`Kanban.Imports.Policy`).
+  (`Kanban.Imports.Policy`). Rendering decisions use the side-effect-free
+  `can_import?/2` and `page_state/2`, so viewing a page never writes an audit
+  row.
   """
 
+  alias Kanban.Accounts
   alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
+  alias Kanban.FeatureFlags
   alias Kanban.Imports.Policy
+  alias Kanban.Organizations
+  alias Kanban.Plans
+  alias Kanban.Workspaces
   alias Kanban.Workspaces.Workspace
+
+  @type page_state :: :admin | :member | :locked | :organization_only
+
+  @doc """
+  Whether the `:jira_import` flag is on for the scope (`Kanban.FeatureFlags`).
+  The import pages and the SideNav entry ask this; with it off they are hidden.
+  """
+  @spec enabled?(Scope.t() | nil) :: boolean()
+  def enabled?(scope), do: FeatureFlags.enabled?(scope, :jira_import)
 
   @doc "See `Kanban.Imports.Policy.can_import?/2`."
   @spec can_import?(Scope.t() | nil, Workspace.t()) :: boolean()
@@ -22,4 +39,102 @@ defmodule Kanban.Imports do
   @spec authorize(Scope.t() | nil, Workspace.t(), Policy.action(), keyword()) ::
           :ok | {:error, Policy.refusal()}
   defdelegate authorize(scope, workspace, action, opts \\ []), to: Policy
+
+  @doc """
+  The workspace an import from this scope would write to: the current
+  workspace, or, for someone with no current workspace (no Organization), their
+  personal workspace. `nil` when there is neither.
+  """
+  @spec destination_workspace(Scope.t() | nil) :: Workspace.t() | nil
+  def destination_workspace(%Scope{workspace: %Workspace{} = workspace}), do: workspace
+
+  def destination_workspace(%Scope{user: %User{} = user}),
+    do: Workspaces.get_personal_workspace(user)
+
+  def destination_workspace(_scope), do: nil
+
+  @doc """
+  What the Imports page shows for this scope and destination workspace:
+
+    * `:admin`: an enabled org-admin who may import (`can_import?/2`).
+    * `:member`: someone in an Organization workspace who is not an org-admin.
+    * `:locked`: a personal workspace, or none, for someone without paid
+      access while plans are enforced (the plan prompt).
+    * `:organization_only`: a personal workspace, or none, for anyone else. The
+      MVP imports into Organization workspaces only, so they are asked to
+      switch to one.
+
+  Writes nothing and emits nothing. The caller has already checked the
+  `:jira_import` flag.
+  """
+  @spec page_state(Scope.t() | nil, Workspace.t() | nil) :: page_state()
+  def page_state(scope, %Workspace{organization_id: organization_id} = workspace)
+      when is_integer(organization_id) do
+    if can_import?(scope, workspace), do: :admin, else: :member
+  end
+
+  def page_state(scope, _personal_or_none) do
+    if Plans.user_unlocked?(scope), do: :organization_only, else: :locked
+  end
+
+  @doc """
+  The display names of the enabled org-admins who can run imports into
+  `workspace`, for a person in the same Organization; an empty list for anyone
+  else, or for a workspace outside an Organization. A name falls back to the
+  email address.
+  """
+  @spec org_admin_names(Scope.t() | nil, Workspace.t() | nil) :: [String.t()]
+  def org_admin_names(
+        %Scope{organization_membership: %{organization_id: organization_id}},
+        %Workspace{organization_id: organization_id}
+      )
+      when is_integer(organization_id) do
+    organization_id
+    |> Organizations.list_enabled_org_admins()
+    |> Enum.map(&display_name/1)
+  end
+
+  def org_admin_names(_scope, _workspace), do: []
+
+  @doc """
+  Re-reads the scope's user and `workspace_id` from the database for an
+  action, so the decision uses the current account and role, not the ones
+  captured when the page mounted. Returns `{:ok, scope, workspace}`,
+  `{:error, :user_unavailable}` when the user is gone or disabled (or there is
+  no user), or `{:error, :workspace_unreachable}` when the workspace is no
+  longer reachable for them.
+  """
+  @spec reload(Scope.t() | nil, integer()) ::
+          {:ok, Scope.t(), Workspace.t()}
+          | {:error, :user_unavailable | :workspace_unreachable}
+  def reload(%Scope{user: %User{id: user_id}}, workspace_id) when is_integer(workspace_id) do
+    with {:ok, user} <- enabled_user(user_id),
+         {:ok, workspace} <- reachable_workspace(workspace_id, user) do
+      scope =
+        user
+        |> Scope.for_user()
+        |> Scope.put_organization_membership(Organizations.get_membership(user))
+
+      {:ok, scope, workspace}
+    end
+  end
+
+  def reload(_scope, _workspace_id), do: {:error, :user_unavailable}
+
+  defp enabled_user(user_id) do
+    case Accounts.get_user(user_id) do
+      %User{disabled_at: nil} = user -> {:ok, user}
+      _gone_or_disabled -> {:error, :user_unavailable}
+    end
+  end
+
+  defp reachable_workspace(workspace_id, user) do
+    case Workspaces.get_workspace(workspace_id, user) do
+      %Workspace{} = workspace -> {:ok, workspace}
+      _unreachable -> {:error, :workspace_unreachable}
+    end
+  end
+
+  defp display_name(%User{name: name}) when is_binary(name) and name != "", do: name
+  defp display_name(%User{email: email}), do: email
 end

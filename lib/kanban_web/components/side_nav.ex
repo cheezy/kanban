@@ -35,7 +35,9 @@ defmodule KanbanWeb.SideNav do
       assign(
         assigns,
         :primary_items,
-        primary_nav_items(assigns.board) ++ organization_nav_items(assigns.current_scope)
+        primary_nav_items(assigns.board) ++
+          organization_nav_items(assigns.current_scope) ++
+          import_nav_items(assigns.current_scope)
       )
 
     assigns = assign(assigns, :secondary_items, secondary_nav_items())
@@ -337,6 +339,28 @@ defmodule KanbanWeb.SideNav do
         badge: nil
       }
     ]
+  end
+
+  @doc """
+  The Import link (`/imports`), as a one-item list, when the `:jira_import`
+  flag is on for `current_scope`; otherwise an empty list. Everyone with the
+  flag sees it: the page itself shows an org-admin the imports and anyone else
+  who runs them.
+  """
+  def import_nav_items(current_scope) do
+    if Kanban.Imports.enabled?(current_scope) do
+      [
+        %{
+          id: :imports,
+          label: gettext("Imports"),
+          icon: "hero-arrow-down-tray",
+          path: "/imports",
+          badge: nil
+        }
+      ]
+    else
+      []
+    end
   end
 
   @doc """

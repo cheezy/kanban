@@ -53,7 +53,7 @@ defmodule KanbanWeb.Layouts do
     doc:
       "Highlights the matching SideNav item when rendered inside the app shell. " <>
         "Accepted values: :boards, :my_work, :agents, :review, :metrics, :organization, " <>
-        ":resources, :about, :settings."
+        ":imports, :resources, :about, :settings."
 
   attr :page_title, :string,
     default: nil,
