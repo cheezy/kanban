@@ -978,7 +978,7 @@ defmodule Kanban.Tasks.GoalsTest do
       org_goal = org_board |> Kanban.Columns.list_columns() |> hd() |> app_goal!()
 
       page = Goals.list_goals_for_app(ctx.scope)
-      assert Enum.sort(ids(page)) == Enum.sort([free_goal.id, org_goal.id])
+      assert page |> ids() |> Enum.sort() == Enum.sort([free_goal.id, org_goal.id])
       assert page.filters == %{open: 2, done: 0, no_target: 2}
     end
 
