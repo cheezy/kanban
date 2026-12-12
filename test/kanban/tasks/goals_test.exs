@@ -959,9 +959,10 @@ defmodule Kanban.Tasks.GoalsTest do
       assert [%{target: nil}] = Goals.list_goals_for_app(ctx.scope, filter: :no_target).goals
     end
 
-    test "leaves out goals on boards outside the plan", ctx do
+    test "lists goals on boards outside an Organization too, since the app is open to every plan",
+         ctx do
       enforce_plans()
-      app_goal!(ctx.cols["Backlog"])
+      free_goal = app_goal!(ctx.cols["Backlog"])
 
       org = organization_fixture()
       organization_member_fixture(org, ctx.user)
@@ -977,8 +978,8 @@ defmodule Kanban.Tasks.GoalsTest do
       org_goal = org_board |> Kanban.Columns.list_columns() |> hd() |> app_goal!()
 
       page = Goals.list_goals_for_app(ctx.scope)
-      assert ids(page) == [org_goal.id]
-      assert page.filters == %{open: 1, done: 0, no_target: 1}
+      assert Enum.sort(ids(page)) == Enum.sort([free_goal.id, org_goal.id])
+      assert page.filters == %{open: 2, done: 0, no_target: 2}
     end
 
     test "a scope without a user lists nothing" do
