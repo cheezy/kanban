@@ -21,7 +21,8 @@ defmodule KanbanWeb.LockedFeatureTest do
     telemetry: "Telemetry",
     mcp: "MCP",
     attachments: "Attachments",
-    mobile_app: "Mobile app"
+    mobile_app: "Mobile app",
+    imports: "Imports"
   }
 
   defp render_locked(feature, variant) do

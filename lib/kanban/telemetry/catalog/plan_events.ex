@@ -20,7 +20,7 @@ defmodule Kanban.Telemetry.Catalog.PlanEvents do
       measurements: [:count],
       metadata: [:feature, :surface],
       description:
-        "A plan check refused a paid feature because plans are enforced and the board or user is on the free plan. feature is one of Kanban.Plans.features/0 and surface names the entry point, never a board or user.",
+        "A plan check refused a paid feature because plans are enforced and the board, user or workspace is on the free plan. feature is one of Kanban.Plans.features/0 and surface names the entry point, never a board, user or workspace.",
       legacy: false,
       metrics: [counter: :count],
       persist: false,

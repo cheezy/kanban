@@ -344,12 +344,13 @@ defmodule Kanban.PlansTest do
     :telemetry,
     :mcp,
     :attachments,
-    :mobile_app
+    :mobile_app,
+    :imports
   ]
   @surfaces [:live_view, :controller, :rest, :mcp, :oban, :context, :channel]
 
   describe "features/0 and surfaces/0" do
-    test "features/0 returns exactly the ten paid features in a stable order" do
+    test "features/0 returns exactly the eleven paid features in a stable order" do
       assert Plans.features() == @features
       assert Plans.features() == Plans.features()
     end
@@ -572,6 +573,109 @@ defmodule Kanban.PlansTest do
                        %{feature: :mobile_app, surface: :rest}}
 
       refute Plans.user_unlocked?(free_scope)
+    end
+  end
+
+  describe "check_workspace/3" do
+    setup do
+      attach_telemetry(@refused)
+      user = user_fixture()
+
+      %{
+        org_workspace: org_workspace_fixture(organization_fixture()),
+        personal_workspace: personal_workspace_fixture(user)
+      }
+    end
+
+    test "allows an Organization workspace", ctx do
+      enforce_plans()
+
+      assert Plans.check_workspace(ctx.org_workspace, :imports, surface: :context) == :ok
+      assert Plans.check_workspace(ctx.org_workspace.id, :imports, surface: :live_view) == :ok
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+
+    test "refuses a personal workspace with plans enforced", ctx do
+      enforce_plans()
+
+      assert Plans.check_workspace(ctx.personal_workspace, :imports, surface: :live_view) ==
+               {:error, {:plan_required, :imports}}
+
+      assert Plans.check_workspace(ctx.personal_workspace.id, :imports, surface: :oban) ==
+               {:error, {:plan_required, :imports}}
+    end
+
+    test "allows everything with plans off, without querying or emitting", ctx do
+      Application.put_env(:kanban, :plans_enforced, false)
+
+      for workspace <- [ctx.personal_workspace, ctx.personal_workspace.id, ctx.org_workspace] do
+        assert {:ok, 0} =
+                 count_queries(fn ->
+                   Plans.check_workspace(workspace, :imports, surface: :context)
+                 end)
+      end
+
+      refute_received {:telemetry_event, @refused, _measurements, _metadata}
+    end
+
+    test "feature_refused is emitted on a refusal, with feature and surface only", ctx do
+      enforce_plans()
+
+      Plans.check_workspace(ctx.personal_workspace, :imports, surface: :rest)
+
+      assert_received {:telemetry_event, @refused, %{count: 1}, metadata}
+      assert metadata == %{feature: :imports, surface: :rest}
+    end
+
+    test "decides on the workspace, not on who asks: an Organization member's personal workspace is free" do
+      enforce_plans()
+      organization = organization_fixture()
+      member = user_fixture()
+      organization_member_fixture(organization, member)
+
+      assert Plans.user_unlocked?(member)
+      members_own = personal_workspace_fixture(member)
+
+      assert Plans.check_workspace(members_own, :imports, surface: :context) ==
+               {:error, {:plan_required, :imports}}
+    end
+
+    # Plans decides paid versus free only. An archived destination is refused
+    # by the import run itself (design section 19), so archiving neither
+    # unlocks a personal workspace nor shows an Organization the upgrade prompt.
+    test "an archived workspace keeps its plan decision", ctx do
+      enforce_plans()
+      archived_at = DateTime.utc_now() |> DateTime.truncate(:second)
+      archived_org = org_workspace_fixture(organization_fixture(), %{archived_at: archived_at})
+
+      assert Plans.check_workspace(archived_org, :imports, surface: :context) == :ok
+
+      archived_personal = %{ctx.personal_workspace | archived_at: archived_at}
+
+      assert Plans.check_workspace(archived_personal, :imports, surface: :context) ==
+               {:error, {:plan_required, :imports}}
+    end
+
+    test "an unknown workspace id is free" do
+      enforce_plans()
+
+      assert Plans.check_workspace(-1, :imports, surface: :context) ==
+               {:error, {:plan_required, :imports}}
+    end
+
+    test "imports is a paid feature parsed from its exact name" do
+      assert :imports in Plans.features()
+      assert Plans.parse_feature("imports") == :imports
+      assert Plans.parse_feature("Imports") == :error
+      assert Plans.parse_feature("import") == :error
+    end
+
+    test "raises for a feature outside features/0 or a missing surface", ctx do
+      assert_raise ArgumentError, fn ->
+        Plans.check_workspace(ctx.org_workspace, :jira, surface: :context)
+      end
+
+      assert_raise ArgumentError, fn -> Plans.check_workspace(ctx.org_workspace, :imports, []) end
     end
   end
 

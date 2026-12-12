@@ -40,14 +40,16 @@ defmodule Kanban.Plans do
   `features/0` lists the paid features, and `parse_feature/1` turns a string
   into one of them through a fixed allow-list, never `String.to_atom/1`.
 
-  `check_board/3` and `check_user/3` are the refusal helpers every entry point
-  calls: a LiveView event, a controller, the REST API, an MCP tool, an Oban job
-  or a context function. Each returns `:ok`, or
+  `check_board/3`, `check_user/3` and `check_workspace/3` are the refusal
+  helpers every entry point calls: a LiveView event, a controller, the REST
+  API, an MCP tool, an Oban job or a context function. Each returns `:ok`, or
   `{:error, {:plan_required, feature}}` and emits
   `[:kanban, :plan, :feature_refused]` with only the `feature` and the
   `surface` that refused it, so the error shape and the telemetry are the same
-  everywhere. They decide through `board_unlocked?/1` and `user_unlocked?/1`,
-  so there is still only one paid-versus-free decision.
+  everywhere. They decide through `board_unlocked?/1`, `user_unlocked?/1` and
+  `workspace_unlocked?/1`, so there is still only one paid-versus-free
+  decision. `check_workspace/3` is for work that has no board yet, such as a
+  Jira import, which is checked on its destination workspace.
 
   A feature outside `features/0`, or a `:surface` outside `surfaces/0`, raises
   `ArgumentError` before anything is decided or emitted, whether or not
@@ -96,7 +98,8 @@ defmodule Kanban.Plans do
     :telemetry,
     :mcp,
     :attachments,
-    :mobile_app
+    :mobile_app,
+    :imports
   ]
 
   @surfaces [:live_view, :controller, :rest, :mcp, :oban, :context, :channel]
@@ -118,6 +121,7 @@ defmodule Kanban.Plans do
           | :mcp
           | :attachments
           | :mobile_app
+          | :imports
 
   @type surface :: :live_view | :controller | :rest | :mcp | :oban | :context | :channel
 
@@ -191,6 +195,27 @@ defmodule Kanban.Plans do
   def user_unlocked?(user_or_scope), do: not enforced?() or user_has_paid_access?(user_or_scope)
 
   @doc """
+  Returns true when enforcement is off or the workspace belongs to an
+  Organization (`organization_id` is set), whoever asks: an Organization
+  member's personal workspace is free. Archiving does not change it.
+
+  Accepts a `%Workspace{}`, decided without a query, or a workspace id, one
+  query; an id that matches no workspace is free. Never queries when
+  enforcement is off.
+  """
+  @spec workspace_unlocked?(Workspace.t() | integer()) :: boolean()
+  def workspace_unlocked?(workspace), do: not enforced?() or paid_workspace?(workspace)
+
+  defp paid_workspace?(%Workspace{organization_id: organization_id}),
+    do: not is_nil(organization_id)
+
+  defp paid_workspace?(workspace_id) when is_integer(workspace_id) do
+    from(w in Workspace, where: w.id == ^workspace_id, select: not is_nil(w.organization_id))
+    |> Repo.one()
+    |> Kernel.==(true)
+  end
+
+  @doc """
   Returns true when enforcement is off or `membership` is an Organization
   membership.
 
@@ -231,8 +256,8 @@ defmodule Kanban.Plans do
   def features, do: @features
 
   @doc """
-  Returns the surfaces a refusal can come from, the values `check_board/3` and
-  `check_user/3` accept for `:surface`.
+  Returns the surfaces a refusal can come from, the values `check_board/3`,
+  `check_user/3` and `check_workspace/3` accept for `:surface`.
   """
   @spec surfaces() :: [surface()]
   def surfaces, do: @surfaces
@@ -255,6 +280,7 @@ defmodule Kanban.Plans do
   def parse_feature("mcp"), do: :mcp
   def parse_feature("attachments"), do: :attachments
   def parse_feature("mobile_app"), do: :mobile_app
+  def parse_feature("imports"), do: :imports
   def parse_feature(_name), do: :error
 
   @doc """
@@ -287,6 +313,20 @@ defmodule Kanban.Plans do
   def check_user(user_or_scope, feature, opts) do
     surface = validate!(feature, opts)
     if user_unlocked?(user_or_scope), do: :ok, else: refuse(feature, surface)
+  end
+
+  @doc """
+  Returns `:ok` when `workspace_unlocked?/1` is true for the workspace, else
+  refuses.
+
+  For work that has no board yet, checked on the workspace it will write to.
+  Refuses, validates and queries exactly as `check_board/3` does.
+  """
+  @spec check_workspace(Workspace.t() | integer(), feature(), [{:surface, surface()}]) ::
+          :ok | {:error, {:plan_required, feature()}}
+  def check_workspace(workspace, feature, opts) do
+    surface = validate!(feature, opts)
+    if workspace_unlocked?(workspace), do: :ok, else: refuse(feature, surface)
   end
 
   @doc """

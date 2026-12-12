@@ -83,10 +83,10 @@ behaves.
 
 ### What a free board cannot do
 
-When plans are enforced, these features are locked on a free board, or for a
-person who does not belong to an Organization. Where a locked feature would
-appear, Stride shows its name with "Available to organizations", and
-selecting it leads to the pricing page.
+When plans are enforced, these features are locked on a free board, for a
+person who does not belong to an Organization, or in a personal workspace.
+Where a locked feature would appear, Stride shows its name with "Available
+to organizations", and selecting it leads to the pricing page.
 
 | Feature | Locked for | What happens |
 |---|---|---|
@@ -98,6 +98,7 @@ selecting it leads to the pricing page.
 | Telemetry | Free boards | The task fields `telemetry_event` and `metrics_to_track` are accepted but not stored. The task form shows the lock in their place, and an API response that dropped them carries a `warnings` list saying so. |
 | MCP | Free boards | A request to the MCP server for a free board gets a JSON-RPC `-32001` error whose `error.data.feature` is `"mcp"`, and no tool runs. The REST API is not affected. See [Stride MCP Server](MCP.md#errors). |
 | Attachments | Free boards | Files cannot be added, listed, previewed, downloaded or deleted. Files a free board already holds, such as ones uploaded before plans were enforced, stay stored and hidden, and show again once the board moves into an Organization. |
+| Imports | Personal workspaces | Importing from Jira is refused when the destination workspace does not belong to an Organization, whoever starts it: an Organization member's personal workspace is free. The check is on the workspace because an import has no board until it writes one (`Kanban.Plans.check_workspace/3`). |
 
 The Organization audit log is also a paid feature, but there is no locked
 prompt for it: it exists only for an Organization's org-admins (see

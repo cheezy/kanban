@@ -18805,3 +18805,8 @@ msgstr "Jira インポート"
 #, elixir-autogen, elixir-format
 msgid "Shows the Jira import to Organization admins: the Imports page, its sidebar entry, import runs and the rewrite API. Import jobs check the flag for the admin who started the run. Stays off until the import pilot starts."
 msgstr "組織の管理者に Jira インポートを表示します。対象はインポートページ、サイドバーの項目、インポートの実行、リライト API です。インポートジョブは、実行を開始した管理者に対してフラグを確認します。インポートのパイロットが始まるまでオフのままです。"
+
+#: lib/kanban_web/components/locked_feature.ex
+#, elixir-autogen, elixir-format
+msgid "Imports"
+msgstr "インポート"

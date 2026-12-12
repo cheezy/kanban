@@ -857,19 +857,18 @@ click. Both are declared in `Kanban.Telemetry.Catalog.PlanEvents`
 
 | Event | Metadata | Emitted by |
 |---|---|---|
-| `[:kanban, :plan, :feature_refused]` | `feature`, `surface` | `Kanban.Plans.check_board/3` and `check_user/3`, only when they refuse |
+| `[:kanban, :plan, :feature_refused]` | `feature`, `surface` | `Kanban.Plans.check_board/3`, `check_user/3` and `check_workspace/3`, only when they refuse |
 | `[:kanban, :plan, :locked_feature_clicked]` | `feature` | `KanbanWeb.LockedFeatureController`, when a signed-in user follows a locked feature's prompt |
 
-- **When it fires.** Only when plans are enforced and the board or user is
-  on the free plan, so nothing is emitted while `:plans_enforced` is off. An
-  allowed check emits nothing.
+- **When it fires.** Only when plans are enforced and the board, user or
+  workspace is on the free plan, so nothing is emitted while
+  `:plans_enforced` is off. An allowed check emits nothing.
 - **What it carries.** `feature` is one of `Kanban.Plans.features/0`
   (`:notifications`, `:audit`, `:sso`, `:workspaces`, `:bulk_actions`,
-  `:integrations`, `:telemetry`, `:mcp`, `:attachments` or `:mobile_app`) and
-  `surface` is
-  the entry point that refused it: `:live_view`, `:controller`, `:rest`,
-  `:mcp`, `:oban`, `:context` or `:channel` (a join of the app's `me:inbox`
-  or `me:agents` channel, or a rebuild of one after the person's plan stopped
+  `:integrations`, `:telemetry`, `:mcp`, `:attachments`, `:mobile_app` or
+  `:imports`) and `surface` is the entry point that refused it:
+  `:live_view`, `:controller`, `:rest`, `:mcp`, `:oban`, `:context` or
+  `:channel` (a join of the app's `me:inbox` or `me:agents` channel, or a rebuild of one after the person's plan stopped
   including the app). Both are tags. The board, the user and the
   request are never sent.
 - **A bad label raises instead.** A feature or surface outside those sets
@@ -1981,7 +1980,7 @@ the sections above explain which code emits each family and when.
 
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
-| `[:kanban, :plan, :feature_refused]` | event | `count` | `feature`, `surface` | A plan check refused a paid feature because plans are enforced and the board or user is on the free plan. feature is one of Kanban.Plans.features/0 and surface names the entry point, never a board or user. |
+| `[:kanban, :plan, :feature_refused]` | event | `count` | `feature`, `surface` | A plan check refused a paid feature because plans are enforced and the board, user or workspace is on the free plan. feature is one of Kanban.Plans.features/0 and surface names the entry point, never a board, user or workspace. |
 | `[:kanban, :plan, :locked_feature_clicked]` | event | `count` | `feature` | A signed-in user followed a locked feature's Available to organizations prompt. feature is one of Kanban.Plans.features/0; the user is never sent, each user counts at most once per feature a week, and cross-site requests and visits while plan enforcement is off are not counted. |
 
 ### Domain `program`
