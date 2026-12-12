@@ -19182,3 +19182,9 @@ msgstr "Ligação ao Jira eliminada"
 msgctxt "audit action"
 msgid "Jira connection saved"
 msgstr "Ligação ao Jira guardada"
+
+#: lib/kanban_web/components/marketing_components.ex
+#: lib/kanban_web/components/nav_components.ex
+#, elixir-autogen, elixir-format
+msgid "Messages"
+msgstr "Mensagens"

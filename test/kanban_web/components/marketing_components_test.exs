@@ -245,6 +245,8 @@ defmodule KanbanWeb.MarketingComponentsTest do
 
       assert :binary.match(html, ~s|href="/admin/organizations"|) >
                :binary.match(html, ~s|href="/admin/audit-log"|)
+
+      assert href_count(html, "/admin/messages") == 2
     end
 
     test "non-admin and signed-out visitors never see the Organizations link" do
@@ -257,6 +259,7 @@ defmodule KanbanWeb.MarketingComponentsTest do
           """)
 
         assert href_count(html, "/admin/organizations") == 0
+        assert href_count(html, "/admin/messages") == 0
       end
     end
 
@@ -341,7 +344,8 @@ defmodule KanbanWeb.MarketingComponentsTest do
                "/admin/errors",
                "/admin/users",
                "/admin/audit-log",
-               "/admin/organizations"
+               "/admin/organizations",
+               "/admin/messages"
              ]
     end
 

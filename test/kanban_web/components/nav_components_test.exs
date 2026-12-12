@@ -165,6 +165,8 @@ defmodule KanbanWeb.NavComponentsTest do
       assert :binary.match(html, ~s|href="/admin/organizations"|) >
                :binary.match(html, ~s|href="/admin/audit-log"|)
 
+      assert html =~ ~s|href="/admin/messages"|
+
       assigns = member
 
       html =
@@ -173,6 +175,7 @@ defmodule KanbanWeb.NavComponentsTest do
         """)
 
       refute html =~ ~s|href="/admin/organizations"|
+      refute html =~ ~s|href="/admin/messages"|
     end
 
     test "menu links use theme-aware tokens, not hardcoded colors" do

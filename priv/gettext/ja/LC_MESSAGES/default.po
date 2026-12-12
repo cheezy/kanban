@@ -19091,3 +19091,9 @@ msgstr "Jira 接続を削除"
 msgctxt "audit action"
 msgid "Jira connection saved"
 msgstr "Jira 接続を保存"
+
+#: lib/kanban_web/components/marketing_components.ex
+#: lib/kanban_web/components/nav_components.ex
+#, elixir-autogen, elixir-format
+msgid "Messages"
+msgstr "メッセージ"
