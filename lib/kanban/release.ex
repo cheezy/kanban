@@ -30,7 +30,9 @@ defmodule Kanban.Release do
   `docs/audit-log-database-roles.md` (W2714), and `purge_reviewed_diffs/1`,
   the one-time removal of stored diffs on tasks not awaiting review (W2990),
   and `legal_hold_status/0`, the post-deploy check that the legal-hold
-  database guards are intact (W2876).
+  database guards are intact (W2876), and `create_app_review_demo/1` and
+  `reset_app_review_demo/1`, which make and restore the demo account Apple's
+  App Review team signs in with (W2824).
 
   Log lines from this module carry reason atoms and exception types only,
   never the admin URL, its host or its password.
@@ -44,6 +46,7 @@ defmodule Kanban.Release do
   alias Kanban.Boards.Membership
   alias Kanban.LegalHolds.Guards
   alias Kanban.Notifications.Announcement
+  alias Kanban.Release.AppReviewDemo
   alias Kanban.Release.InternalOrganization
   alias Kanban.Release.LaunchAnnouncement
   alias Kanban.Release.ReviewedDiffsPurge
@@ -331,6 +334,39 @@ defmodule Kanban.Release do
     {:ok, result, _} =
       Ecto.Migrator.with_repo(Repo, fn _repo -> LaunchAnnouncement.send(opts) end)
 
+    result
+  end
+
+  @doc """
+  Creates the demo account Apple's App Review team signs in with, through the
+  app Repo: a confirmed user with a random password, no Organization and a demo
+  board (see `Kanban.Release.AppReviewDemo`).
+
+  Prints the email and the password once, for the operator to paste into App
+  Store Connect, and returns `{:ok, %{user_id: id, board_id: id}}`, never the
+  password. Returns `{:error, :email_taken}` and changes nothing when an
+  account with that email exists. Run it with `bin/kanban rpc` so the printed
+  lines reach the terminal, for example `./app_review_demo.sh create
+  someone@example.com`.
+  """
+  @spec create_app_review_demo(String.t()) :: AppReviewDemo.result()
+  def create_app_review_demo(email) when is_binary(email) do
+    load_app()
+    {:ok, result, _} = Ecto.Migrator.with_repo(Repo, fn _repo -> AppReviewDemo.create(email) end)
+    result
+  end
+
+  @doc """
+  Restores the demo board of the account `create_app_review_demo/1` made, after
+  Apple has approved tasks: deletes the user's demo boards and builds the board
+  again. The password is left alone. Returns `{:ok, %{user_id: id, board_id:
+  id}}`, or `{:error, :not_found}` for an unknown email or a user with no demo
+  board.
+  """
+  @spec reset_app_review_demo(String.t()) :: AppReviewDemo.result()
+  def reset_app_review_demo(email) when is_binary(email) do
+    load_app()
+    {:ok, result, _} = Ecto.Migrator.with_repo(Repo, fn _repo -> AppReviewDemo.reset(email) end)
     result
   end
 

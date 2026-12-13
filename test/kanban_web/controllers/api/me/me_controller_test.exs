@@ -115,6 +115,19 @@ defmodule KanbanWeb.API.Me.MeControllerTest do
       assert data["workspaces"] == []
     end
 
+    test "app_unlocked is true for the App Review demo user when plans are enforced" do
+      enforce_plans()
+      email = unique_user_email()
+      ExUnit.CaptureIO.capture_io(fn -> Kanban.Release.AppReviewDemo.create(email) end)
+      demo_scope = email |> Accounts.get_user_by_email() |> user_scope_fixture()
+      {_device, issued} = device_with_tokens_fixture(demo_scope, %{name: "Reviewer's iPhone"})
+
+      data = issued.access_token |> get_me() |> json_response(200) |> Map.fetch!("data")
+
+      assert data["app_unlocked"] == true
+      assert data["organization"] == nil
+    end
+
     test "app_unlocked is true for an Organization member when plans are enforced", ctx do
       enforce_plans()
       member_of_org(ctx.user, :org_admin)
