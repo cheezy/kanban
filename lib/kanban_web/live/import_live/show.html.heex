@@ -1,0 +1,102 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="import-run-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="padding-bottom: 14px;">
+      <.link
+        navigate={~p"/imports"}
+        id="back-to-imports"
+        style="font-size: 13px; color: var(--ink-2);"
+      >
+        {gettext("Back to Imports")}
+      </.link>
+      <h1
+        id="import-run-title"
+        style="margin: 8px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Jira import")}
+      </h1>
+    </header>
+
+    <section
+      id="import-run-status"
+      aria-label={gettext("Import status")}
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; max-width: 720px;"
+    >
+      <p
+        id="import-run-state"
+        role="status"
+        aria-live="polite"
+        data-status={@run.status}
+        style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+      >
+        {KanbanWeb.ImportLive.Show.status_label(@run.status)}
+      </p>
+
+      <p
+        :if={@run.last_fetched_at}
+        id="import-run-started"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext("Fetch started %{time}",
+          time: KanbanWeb.LocalTime.format(@run.last_fetched_at, :datetime)
+        )}
+      </p>
+
+      <.fetch_progress :if={@run.status in [:fetching, :fetched]} run={@run} />
+
+      <p
+        :if={@run.status == :draft}
+        id="import-run-draft"
+        style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        <.link
+          navigate={~p"/imports/#{@run.id}/scope"}
+          id="import-run-scope-link"
+          style="color: var(--color-primary);"
+        >
+          {gettext("Choose what to import, then fetch it.")}
+        </.link>
+      </p>
+
+      <p
+        :if={@run.status == :fetched}
+        id="import-run-fetched"
+        style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {gettext("Everything chosen has been fetched from Jira. Mapping and import come next.")}
+      </p>
+
+      <p
+        :if={@run.status == :fetched}
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        <.link
+          navigate={~p"/imports/#{@run.id}/paths"}
+          id="import-run-paths-link"
+          style="color: var(--color-primary);"
+        >
+          {gettext("Choose which epics are rewritten or left in Jira.")}
+        </.link>
+      </p>
+
+      <p
+        :if={@run.status == :failed}
+        id="import-run-error"
+        role="alert"
+        style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {KanbanWeb.ImportLive.Show.error_message(@run.error)}
+      </p>
+
+      <div :if={KanbanWeb.ImportLive.Show.cancellable?(@run)} style="margin-top: 14px;">
+        <.button
+          id="cancel-import"
+          phx-click="cancel"
+          data-confirm={gettext("Cancel this import? The data it fetched is deleted.")}
+          phx-disable-with={gettext("Cancelling…")}
+        >
+          {gettext("Cancel import")}
+        </.button>
+      </div>
+    </section>
+  </div>
+</Layouts.app>

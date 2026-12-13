@@ -1,0 +1,64 @@
+defmodule Kanban.Imports.Workers.CleanupWorker do
+  @moduledoc """
+  Daily housekeeping for Jira imports
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 5.3 and 17), run by the
+  Oban Cron plugin on the `:maintenance` queue.
+
+  Each run, through `Kanban.Imports.Retention`:
+
+    * purges the staged items of every run imported more than
+      `:staging_keep_days` (default 14) ago, and of every failed, cancelled
+      or undone run;
+    * deletes the stored API token of every connection not used for
+      `:credential_idle_days` (default 30), writing an
+      `import_connection_deleted` audit event with reason `expired` and no
+      user for each.
+
+  Its one log line counts what each step did. Settings come from
+  `config :kanban, Kanban.Imports.Workers.CleanupWorker`. A `"now"` ISO 8601
+  job argument replaces the current time, for tests.
+  """
+
+  # A run that fails is simply re-run by the next daily tick.
+  use Oban.Worker, queue: :maintenance, max_attempts: 1
+
+  alias Kanban.Imports.Retention
+
+  require Logger
+
+  @default_staging_keep_days 14
+  @default_credential_idle_days 30
+
+  @impl Oban.Worker
+  def perform(%Oban.Job{args: args}) do
+    now = run_time(args)
+    settings = Application.get_env(:kanban, __MODULE__, [])
+
+    purged =
+      Retention.purge_staging(
+        now,
+        Keyword.get(settings, :staging_keep_days, @default_staging_keep_days)
+      )
+
+    expired =
+      Retention.expire_credentials(
+        now,
+        Keyword.get(settings, :credential_idle_days, @default_credential_idle_days)
+      )
+
+    Logger.info(
+      "Jira import cleanup: #{purged} staged items purged, #{expired} credentials expired"
+    )
+
+    :ok
+  end
+
+  defp run_time(%{"now" => iso}) when is_binary(iso) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, datetime, _offset} -> DateTime.truncate(datetime, :second)
+      _error -> DateTime.utc_now(:second)
+    end
+  end
+
+  defp run_time(_args), do: DateTime.utc_now(:second)
+end

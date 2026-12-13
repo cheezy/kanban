@@ -1452,6 +1452,7 @@ msgid "Small"
 msgstr "小"
 
 #: lib/kanban_web/export/workspace_metrics_excel.ex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
 msgid "Summary"
@@ -4441,6 +4442,7 @@ msgstr "关闭"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
 #: lib/kanban_web/live/import_live/new.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
@@ -5016,6 +5018,7 @@ msgstr "无法对任务请求更改。"
 msgid "oldest %{age}"
 msgstr "最早 %{age}"
 
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
@@ -9744,6 +9747,7 @@ msgid "Events"
 msgstr "事件"
 
 #: lib/kanban_web/live/board_live/webhook_views.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
 #, elixir-autogen, elixir-format
 msgid "Failed"
@@ -11118,6 +11122,8 @@ msgstr "已撤销"
 msgid "The token could not be revoked. Please try again."
 msgstr "无法撤销令牌。请重试。"
 
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
 #, elixir-autogen, elixir-format
 msgid "This workspace is archived."
@@ -18802,6 +18808,8 @@ msgid "Why this target is at risk"
 msgstr "此目标存在风险的原因"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Jira import"
 msgstr "Jira 导入"
@@ -18842,11 +18850,17 @@ msgstr "导入运行"
 
 #: lib/kanban_web/live/import_live/index.ex
 #: lib/kanban_web/live/import_live/new.ex
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are not available."
 msgstr "导入不可用。"
 
 #: lib/kanban_web/live/import_live/index.html.heex
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are run by an org-admin of this Organization."
 msgstr "导入由本组织的组织管理员执行。"
@@ -18877,6 +18891,7 @@ msgid "Runs"
 msgstr "运行"
 
 #: lib/kanban_web/live/import_live/index.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr "、"
@@ -18907,6 +18922,8 @@ msgid "Added on"
 msgstr "添加于"
 
 #: lib/kanban_web/live/import_live/new.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Back to Imports"
 msgstr "返回导入"
@@ -19100,3 +19117,469 @@ msgstr "Jira 连接已保存"
 #, elixir-autogen, elixir-format
 msgid "Messages"
 msgstr "消息"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} open issue"
+msgid_plural "%{count} open issues"
+msgstr[0] "%{count} 个未完成事项"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} restricted issue in the chosen projects is skipped: issues with a security level are not imported."
+msgid_plural "%{count} restricted issues in the chosen projects are skipped: issues with a security level are not imported."
+msgstr[0] "所选项目中的 %{count} 个受限事项将被跳过：设置了安全级别的事项不会被导入。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "About %{count} open issue chosen"
+msgid_plural "About %{count} open issues chosen"
+msgstr[0] "已选择约 %{count} 个未完成事项"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "About this choice"
+msgstr "关于此选择"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Choose at least one project to import."
+msgstr "请至少选择一个要导入的项目。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
+msgstr "不选择史诗则导入项目的全部未完成工作。选择史诗后，只导入这些史诗及其下的事项。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
+msgstr "选择要迁移的 Jira 项目，也可以只选择其中的部分史诗。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what to import"
+msgstr "选择要导入的内容"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Epics"
+msgstr "史诗"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Loading epics from Jira…"
+msgstr "正在从 Jira 加载史诗…"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Loading projects from Jira…"
+msgstr "正在从 Jira 加载项目…"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "No projects were chosen."
+msgstr "未选择任何项目。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can choose what to import."
+msgstr "只有组织管理员可以选择要导入的内容。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Projects"
+msgstr "项目"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Saving…"
+msgstr "正在保存…"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Scope saved."
+msgstr "已保存所选内容。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "That import no longer exists."
+msgstr "该导入已不存在。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The chosen projects have no open epics."
+msgstr "所选项目没有未完成的史诗。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "The projects could not be loaded from Jira. Please try again."
+msgstr "无法从 Jira 加载项目。请重试。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "This Jira account cannot see any projects."
+msgstr "此 Jira 账户看不到任何项目。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "This import is past choosing its scope, so its scope can no longer change."
+msgstr "此导入已过了选择范围的阶段，范围不能再更改。"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection no longer exists. Start a new import."
+msgstr "此导入的 Jira 连接已不存在。请开始新的导入。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
+msgstr "此版本仅导入未完成的工作：已完成的工作保留在 Jira 中。选择已完成工作、看板和筛选器将在后续版本中提供。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Try again"
+msgstr "重试"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} issue fetched"
+msgid_plural "%{count} issues fetched"
+msgstr[0] "已获取 %{count} 个问题"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{done} of about %{total} issues fetched"
+msgstr "已获取约 %{total} 个问题中的 %{done} 个"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel import"
+msgstr "取消导入"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel this import? The data it fetched is deleted."
+msgstr "要取消此导入吗？已获取的数据将被删除。"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancelling…"
+msgstr "正在取消…"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what to import, then fetch it."
+msgstr "选择要导入的内容，然后获取它。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Choosing what to import"
+msgstr "正在选择要导入的内容"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Everything chosen has been fetched from Jira. Mapping and import come next."
+msgstr "所选内容已全部从 Jira 获取。接下来是映射和导入。"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Fetch started %{time}"
+msgstr "获取开始于 %{time}"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Fetched"
+msgstr "已获取"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Fetching from Jira"
+msgstr "正在从 Jira 获取"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Import cancelled. The data it fetched was deleted."
+msgstr "导入已取消。已获取的数据已删除。"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import status"
+msgstr "导入状态"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Imported"
+msgstr "已导入"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Importing"
+msgstr "正在导入"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Issues fetched"
+msgstr "已获取的问题"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira did not accept the saved API token. Save a new token on the Connect page and start a new import."
+msgstr "Jira 未接受已保存的 API 令牌。请在连接页面保存新令牌，然后开始新的导入。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira kept asking Stride to slow down. Try again later."
+msgstr "Jira 多次要求 Stride 放慢速度。请稍后再试。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can cancel an import."
+msgstr "只有组织管理员可以取消导入。"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Save and fetch"
+msgstr "保存并获取"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Starting…"
+msgstr "正在开始…"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The Jira account cannot read some of the chosen projects."
+msgstr "该 Jira 账户无法读取部分所选项目。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The fetch from Jira could not finish. Try again with a new import."
+msgstr "无法完成从 Jira 的获取。请使用新的导入重试。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The issues chosen are more than one import can hold. Choose fewer projects or epics and start a new import."
+msgstr "所选问题超出了一次导入可容纳的数量。请减少项目或史诗，然后开始新的导入。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The person who started this import can no longer import into this workspace. An org-admin can start a new import."
+msgstr "启动此导入的人已无法再导入到此工作区。组织管理员可以开始新的导入。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import can no longer be cancelled."
+msgstr "此导入已无法取消。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection was deleted. Start a new import."
+msgstr "此导入的 Jira 连接已被删除。请开始新的导入。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Undone"
+msgstr "已撤销"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import fetch started"
+msgstr "Jira 导入获取已开始"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} done"
+msgid_plural "%{count} done"
+msgstr[0] "%{count} 个已完成"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} in progress"
+msgid_plural "%{count} in progress"
+msgstr[0] "%{count} 个进行中"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} not started"
+msgid_plural "%{count} not started"
+msgstr[0] "%{count} 个未开始"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{project}: issues with no epic"
+msgstr "%{project}：没有史诗的事项"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to the import"
+msgstr "返回此次导入"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Before Import, choose which epics stay in Jira. Every other epic and group comes across as shown."
+msgstr "导入前，请选择哪些史诗留在 Jira 中。其他史诗和分组将按所示方式导入。"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose which epics are rewritten or left in Jira."
+msgstr "选择哪些史诗要重写，哪些留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Epics and groups"
+msgstr "史诗和分组"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import"
+msgstr "导入"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import started work, leave the rest in Jira"
+msgstr "导入已开始的工作，其余留在 Jira 中"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import started work, rewrite the rest"
+msgstr "导入已开始的工作，其余重写"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "In this release every rewrite is made without files."
+msgstr "在此版本中，每次重写都不含文件。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues that stay in Jira"
+msgstr "留在 Jira 中的事项"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Keep rewriting"
+msgstr "继续重写"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Keep the reason to %{count} characters or fewer."
+msgstr "原因不能超过 %{count} 个字符。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave %{name} in Jira?"
+msgstr "将 %{name} 留在 Jira 中？"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave in Jira"
+msgstr "留在 Jira 中"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left by %{name} on %{time}"
+msgstr "%{name} 于 %{time} 留下"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira"
+msgstr "已留在 Jira 中"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira. Its not-started work will not be imported."
+msgstr "已留在 Jira 中。其未开始的工作不会导入。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left on %{time}"
+msgstr "于 %{time} 留下"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Started and done work is still imported."
+msgstr "这些事项不会写入任何内容：它们留在 Jira 中，并连同你的原因列在导入报告里。已开始和已完成的工作仍会导入。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing was fetched for this import."
+msgstr "此次导入没有获取到任何内容。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can choose what is rewritten."
+msgstr "只有组织管理员可以选择要重写的内容。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Put back"
+msgstr "撤回"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Put back. Its not-started work will be rewritten."
+msgstr "已撤回。其未开始的工作将被重写。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Putting back…"
+msgstr "正在撤回…"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Reason: %{reason}"
+msgstr "原因：%{reason}"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Rewrite"
+msgstr "重写"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Rewrite or import"
+msgstr "重写或导入"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Say why this work stays in Jira."
+msgstr "请说明此工作留在 Jira 中的原因。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "The text to be rewritten goes to your team's agent and its model provider."
+msgstr "待重写的文本会发送给你团队的代理及其模型提供商。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "These choices can be changed only once the fetch has finished and before Import is pressed."
+msgstr "这些选择只能在获取完成后、按下导入之前更改。"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "This choice can no longer be changed."
+msgstr "此选择已无法更改。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Why does this work stay in Jira?"
+msgstr "为什么此工作留在 Jira 中？"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
+msgstr "未开始的工作总是会被重写，绝不会逐字段导入：直接复制会使代理所需的字段为空。你也可以改为将其留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "and %{count} more"
+msgid_plural "and %{count} more"
+
+msgstr[0] "还有 %{count} 个"

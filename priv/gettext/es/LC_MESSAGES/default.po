@@ -1452,6 +1452,7 @@ msgid "Small"
 msgstr "Pequeño"
 
 #: lib/kanban_web/export/workspace_metrics_excel.ex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
 msgid "Summary"
@@ -4449,6 +4450,7 @@ msgstr "Cerrar"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
 #: lib/kanban_web/live/import_live/new.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
@@ -5028,6 +5030,7 @@ msgstr "No se pudieron solicitar cambios en la tarea."
 msgid "oldest %{age}"
 msgstr "más antigua %{age}"
 
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
@@ -9806,6 +9809,7 @@ msgid "Events"
 msgstr "Eventos"
 
 #: lib/kanban_web/live/board_live/webhook_views.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
 #, elixir-autogen, elixir-format
 msgid "Failed"
@@ -11181,6 +11185,8 @@ msgstr "Revocado"
 msgid "The token could not be revoked. Please try again."
 msgstr "No se pudo revocar el token. Inténtalo de nuevo."
 
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
 #, elixir-autogen, elixir-format
 msgid "This workspace is archived."
@@ -18911,6 +18917,8 @@ msgid "Why this target is at risk"
 msgstr "Por qué esta meta está en riesgo"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Jira import"
 msgstr "Importación de Jira"
@@ -18951,11 +18959,17 @@ msgstr "Ejecuciones de importación"
 
 #: lib/kanban_web/live/import_live/index.ex
 #: lib/kanban_web/live/import_live/new.ex
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are not available."
 msgstr "Las importaciones no están disponibles."
 
 #: lib/kanban_web/live/import_live/index.html.heex
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are run by an org-admin of this Organization."
 msgstr "Las importaciones las ejecuta un administrador de esta organización."
@@ -18986,6 +19000,7 @@ msgid "Runs"
 msgstr "Ejecuciones"
 
 #: lib/kanban_web/live/import_live/index.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr ", "
@@ -19016,6 +19031,8 @@ msgid "Added on"
 msgstr "Añadida el"
 
 #: lib/kanban_web/live/import_live/new.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Back to Imports"
 msgstr "Volver a Importaciones"
@@ -19210,3 +19227,477 @@ msgstr "Conexión de Jira guardada"
 #, elixir-autogen, elixir-format
 msgid "Messages"
 msgstr "Mensajes"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} open issue"
+msgid_plural "%{count} open issues"
+msgstr[0] "%{count} incidencia abierta"
+msgstr[1] "%{count} incidencias abiertas"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} restricted issue in the chosen projects is skipped: issues with a security level are not imported."
+msgid_plural "%{count} restricted issues in the chosen projects are skipped: issues with a security level are not imported."
+msgstr[0] "Se omite %{count} incidencia restringida de los proyectos elegidos: las incidencias con un nivel de seguridad no se importan."
+msgstr[1] "Se omiten %{count} incidencias restringidas de los proyectos elegidos: las incidencias con un nivel de seguridad no se importan."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "About %{count} open issue chosen"
+msgid_plural "About %{count} open issues chosen"
+msgstr[0] "Aproximadamente %{count} incidencia abierta elegida"
+msgstr[1] "Aproximadamente %{count} incidencias abiertas elegidas"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "About this choice"
+msgstr "Sobre esta elección"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Choose at least one project to import."
+msgstr "Elige al menos un proyecto para importar."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
+msgstr "No elijas ninguna épica para importar todo el trabajo abierto de un proyecto. Si eliges épicas, solo se importan esas épicas y las incidencias que contienen."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
+msgstr "Elige los proyectos de Jira que quieres traer y, si lo deseas, solo algunas de sus épicas."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what to import"
+msgstr "Elige qué importar"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Epics"
+msgstr "Épicas"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Loading epics from Jira…"
+msgstr "Cargando épicas desde Jira…"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Loading projects from Jira…"
+msgstr "Cargando proyectos desde Jira…"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "No projects were chosen."
+msgstr "No se eligió ningún proyecto."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can choose what to import."
+msgstr "Solo un administrador de la organización puede elegir qué importar."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Projects"
+msgstr "Proyectos"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Scope saved."
+msgstr "Selección guardada."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "That import no longer exists."
+msgstr "Esa importación ya no existe."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The chosen projects have no open epics."
+msgstr "Los proyectos elegidos no tienen épicas abiertas."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "The projects could not be loaded from Jira. Please try again."
+msgstr "No se pudieron cargar los proyectos desde Jira. Inténtalo de nuevo."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "This Jira account cannot see any projects."
+msgstr "Esta cuenta de Jira no puede ver ningún proyecto."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "This import is past choosing its scope, so its scope can no longer change."
+msgstr "Esta importación ya pasó la elección de su alcance, así que su alcance ya no puede cambiar."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection no longer exists. Start a new import."
+msgstr "La conexión de Jira de esta importación ya no existe. Inicia una nueva importación."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
+msgstr "Esta versión importa solo el trabajo abierto: el trabajo terminado se queda en Jira. Elegir trabajo terminado, tableros y filtros llegará en una versión posterior."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Try again"
+msgstr "Reintentar"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} issue fetched"
+msgid_plural "%{count} issues fetched"
+msgstr[0] "%{count} incidencia obtenida"
+msgstr[1] "%{count} incidencias obtenidas"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{done} of about %{total} issues fetched"
+msgstr "%{done} de unas %{total} incidencias obtenidas"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel import"
+msgstr "Cancelar importación"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel this import? The data it fetched is deleted."
+msgstr "¿Cancelar esta importación? Se eliminarán los datos obtenidos."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancelling…"
+msgstr "Cancelando…"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what to import, then fetch it."
+msgstr "Elige qué importar y luego obténlo."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Choosing what to import"
+msgstr "Eligiendo qué importar"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Everything chosen has been fetched from Jira. Mapping and import come next."
+msgstr "Se ha obtenido de Jira todo lo elegido. Luego vienen la asignación y la importación."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Fetch started %{time}"
+msgstr "Obtención iniciada el %{time}"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Fetched"
+msgstr "Obtenido"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Fetching from Jira"
+msgstr "Obteniendo de Jira"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Import cancelled. The data it fetched was deleted."
+msgstr "Importación cancelada. Se eliminaron los datos obtenidos."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import status"
+msgstr "Estado de la importación"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Imported"
+msgstr "Importado"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Importing"
+msgstr "Importando"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Issues fetched"
+msgstr "Incidencias obtenidas"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira did not accept the saved API token. Save a new token on the Connect page and start a new import."
+msgstr "Jira no aceptó el token de API guardado. Guarda un token nuevo en la página Conectar e inicia una nueva importación."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira kept asking Stride to slow down. Try again later."
+msgstr "Jira siguió pidiendo a Stride que fuera más despacio. Inténtalo de nuevo más tarde."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can cancel an import."
+msgstr "Solo un administrador de la organización puede cancelar una importación."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Save and fetch"
+msgstr "Guardar y obtener"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Starting…"
+msgstr "Iniciando…"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The Jira account cannot read some of the chosen projects."
+msgstr "La cuenta de Jira no puede leer algunos de los proyectos elegidos."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The fetch from Jira could not finish. Try again with a new import."
+msgstr "No se pudo completar la obtención de Jira. Inténtalo de nuevo con una nueva importación."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The issues chosen are more than one import can hold. Choose fewer projects or epics and start a new import."
+msgstr "Las incidencias elegidas superan lo que puede contener una importación. Elige menos proyectos o épicas e inicia una nueva importación."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The person who started this import can no longer import into this workspace. An org-admin can start a new import."
+msgstr "La persona que inició esta importación ya no puede importar en este espacio de trabajo. Un administrador de la organización puede iniciar una nueva importación."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import can no longer be cancelled."
+msgstr "Esta importación ya no se puede cancelar."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection was deleted. Start a new import."
+msgstr "Se eliminó la conexión de Jira de esta importación. Inicia una nueva importación."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Undone"
+msgstr "Deshecho"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import fetch started"
+msgstr "Obtención de importación de Jira iniciada"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} done"
+msgid_plural "%{count} done"
+msgstr[0] "%{count} hecha"
+msgstr[1] "%{count} hechas"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} in progress"
+msgid_plural "%{count} in progress"
+msgstr[0] "%{count} en curso"
+msgstr[1] "%{count} en curso"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} not started"
+msgid_plural "%{count} not started"
+msgstr[0] "%{count} sin empezar"
+msgstr[1] "%{count} sin empezar"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{project}: issues with no epic"
+msgstr "%{project}: incidencias sin épica"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to the import"
+msgstr "Volver a la importación"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Before Import, choose which epics stay in Jira. Every other epic and group comes across as shown."
+msgstr "Antes de importar, elige qué épicas se quedan en Jira. Las demás épicas y grupos se traen como se muestra."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose which epics are rewritten or left in Jira."
+msgstr "Elige qué épicas se reescriben o se quedan en Jira."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Epics and groups"
+msgstr "Épicas y grupos"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import"
+msgstr "Importar"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import started work, leave the rest in Jira"
+msgstr "Importar el trabajo empezado, dejar el resto en Jira"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import started work, rewrite the rest"
+msgstr "Importar el trabajo empezado, reescribir el resto"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "In this release every rewrite is made without files."
+msgstr "En esta versión, cada reescritura se hace sin archivos."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues that stay in Jira"
+msgstr "Incidencias que se quedan en Jira"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Keep rewriting"
+msgstr "Seguir reescribiendo"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Keep the reason to %{count} characters or fewer."
+msgstr "El motivo no puede superar los %{count} caracteres."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave %{name} in Jira?"
+msgstr "¿Dejar %{name} en Jira?"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave in Jira"
+msgstr "Dejar en Jira"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left by %{name} on %{time}"
+msgstr "Dejado por %{name} el %{time}"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira"
+msgstr "Dejado en Jira"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira. Its not-started work will not be imported."
+msgstr "Dejado en Jira. Su trabajo sin empezar no se importará."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left on %{time}"
+msgstr "Dejado el %{time}"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Started and done work is still imported."
+msgstr "No se escribe nada para estas incidencias: se quedan en Jira y aparecen en el informe de importación con tu motivo. El trabajo empezado y hecho se sigue importando."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing was fetched for this import."
+msgstr "No se trajo nada para esta importación."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can choose what is rewritten."
+msgstr "Solo un administrador de la organización puede elegir qué se reescribe."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Put back"
+msgstr "Deshacer"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Put back. Its not-started work will be rewritten."
+msgstr "Deshecho. Su trabajo sin empezar se reescribirá."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Putting back…"
+msgstr "Deshaciendo…"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Reason: %{reason}"
+msgstr "Motivo: %{reason}"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Rewrite"
+msgstr "Reescribir"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Rewrite or import"
+msgstr "Reescribir o importar"
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Say why this work stays in Jira."
+msgstr "Indica por qué este trabajo se queda en Jira."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "The text to be rewritten goes to your team's agent and its model provider."
+msgstr "El texto que se reescribe se envía al agente de tu equipo y a su proveedor de modelos."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "These choices can be changed only once the fetch has finished and before Import is pressed."
+msgstr "Estas opciones solo se pueden cambiar cuando la obtención ha terminado y antes de pulsar Importar."
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "This choice can no longer be changed."
+msgstr "Esta opción ya no se puede cambiar."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Why does this work stay in Jira?"
+msgstr "¿Por qué se queda este trabajo en Jira?"
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
+msgstr "El trabajo sin empezar siempre se reescribe, nunca se importa campo a campo: una copia llegaría con vacíos los campos que necesita un agente. Puedes dejarlo en Jira en su lugar."
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "and %{count} more"
+msgid_plural "and %{count} more"
+
+msgstr[0] "y %{count} más"
+msgstr[1] "y %{count} más"

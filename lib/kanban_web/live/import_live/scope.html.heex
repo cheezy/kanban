@@ -1,0 +1,278 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="import-scope-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="padding-bottom: 14px;">
+      <.link
+        navigate={~p"/imports"}
+        id="back-to-imports"
+        style="font-size: 13px; color: var(--ink-2);"
+      >
+        {gettext("Back to Imports")}
+      </.link>
+      <h1
+        id="import-scope-title"
+        style="margin: 8px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Choose what to import")}
+      </h1>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+        {gettext(
+          "Choose the Jira projects to bring across, and, if you like, only some of their epics."
+        )}
+      </p>
+    </header>
+
+    <section
+      id="scope-notes"
+      aria-label={gettext("About this choice")}
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+    >
+      <p
+        :if={!@draft?}
+        id="scope-not-draft"
+        role="status"
+        style="margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.55;"
+      >
+        {KanbanWeb.ImportLive.Scope.not_draft_message()}
+      </p>
+      <p
+        id="scope-later-note"
+        style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {gettext(
+          "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
+        )}
+      </p>
+      <p
+        id="scope-epic-note"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext(
+          "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
+        )}
+      </p>
+    </section>
+
+    <.form for={@form} id="scope-form" phx-change="change" phx-submit="save">
+      <%!-- Empty values keep the keys in every submit; the server drops them. --%>
+      <input type="hidden" name="scope[projects][]" value="" />
+      <input type="hidden" name="scope[epics][]" value="" />
+
+      <section
+        id="scope-projects"
+        aria-labelledby="scope-projects-title"
+        style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+      >
+        <h2
+          id="scope-projects-title"
+          style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink);"
+        >
+          {gettext("Projects")}
+        </h2>
+
+        <p
+          :if={!@draft?}
+          id="scope-saved-projects"
+          style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55; overflow-wrap: anywhere;"
+        >
+          {if @chosen_projects == [],
+            do: gettext("No projects were chosen."),
+            else: Enum.join(@chosen_projects ++ @chosen_epics, gettext(", "))}
+        </p>
+
+        <p
+          :if={@draft? and is_nil(@projects) and is_nil(@projects_error)}
+          id="scope-projects-loading"
+          role="status"
+          style="margin: 0; font-size: 13px; color: var(--ink-2);"
+        >
+          {gettext("Loading projects from Jira…")}
+        </p>
+
+        <div :if={@draft? and @projects_error} id="scope-projects-error">
+          <p
+            role="alert"
+            style="margin: 0 0 10px; font-size: 13px; color: var(--st-blocked); line-height: 1.55;"
+          >
+            {@projects_error}
+          </p>
+          <.button type="button" id="retry-projects" phx-click="retry_projects">
+            {gettext("Try again")}
+          </.button>
+        </div>
+
+        <p
+          :if={@draft? and @projects == []}
+          id="scope-no-projects"
+          style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {gettext("This Jira account cannot see any projects.")}
+        </p>
+
+        <ul
+          :if={@draft? and @projects not in [nil, []]}
+          style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;"
+        >
+          <li
+            :for={project <- @projects}
+            :key={project.key}
+            id={"scope-project-#{project.key}"}
+          >
+            <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+              <input
+                type="checkbox"
+                class="checkbox checkbox-sm"
+                name="scope[projects][]"
+                value={project.key}
+                checked={project.key in @chosen_projects}
+                style="margin-top: 2px; flex-shrink: 0;"
+              />
+              <span style="flex: 1; min-width: 0; font-size: 13px; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere;">
+                {project.name}
+                <span style="color: var(--ink-2);">({project.key})</span>
+              </span>
+              <span
+                class="scope-count"
+                style="flex-shrink: 0; font-size: 12px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums;"
+              >
+                {ngettext("%{count} open issue", "%{count} open issues", project.open_count)}
+              </span>
+            </label>
+          </li>
+        </ul>
+      </section>
+
+      <section
+        :if={@draft? and @chosen_projects != []}
+        id="scope-epics"
+        aria-labelledby="scope-epics-title"
+        style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+      >
+        <h2
+          id="scope-epics-title"
+          style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink);"
+        >
+          {gettext("Epics")}
+        </h2>
+
+        <p
+          :if={@details_loading}
+          id="scope-epics-loading"
+          role="status"
+          style="margin: 0; font-size: 13px; color: var(--ink-2);"
+        >
+          {gettext("Loading epics from Jira…")}
+        </p>
+
+        <p
+          :if={@details_error}
+          id="scope-epics-error"
+          role="alert"
+          style="margin: 0; font-size: 13px; color: var(--st-blocked); line-height: 1.55;"
+        >
+          {@details_error}
+        </p>
+
+        <p
+          :if={!@details_loading and is_nil(@details_error) and @epics == []}
+          id="scope-no-epics"
+          style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {gettext("The chosen projects have no open epics.")}
+        </p>
+
+        <div
+          :for={{project, epics} <- KanbanWeb.ImportLive.Scope.epic_groups(@projects, @epics)}
+          :if={!@details_loading}
+          :key={project.key}
+          id={"scope-epic-group-#{project.key}"}
+          style="margin-top: 10px;"
+        >
+          <h3 style="margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+            {project.name}
+          </h3>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;">
+            <li :for={epic <- epics} :key={epic.key} id={"scope-epic-#{epic.key}"}>
+              <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+                <input
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  name="scope[epics][]"
+                  value={epic.key}
+                  checked={epic.key in @chosen_epics}
+                  style="margin-top: 2px; flex-shrink: 0;"
+                />
+                <span style="flex: 1; min-width: 0; font-size: 13px; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere;">
+                  <span style="color: var(--ink-2);">{epic.key}</span> {epic.name}
+                </span>
+                <span
+                  class="scope-count"
+                  style="flex-shrink: 0; font-size: 12px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums;"
+                >
+                  {ngettext("%{count} open issue", "%{count} open issues", epic.open_count)}
+                </span>
+              </label>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section
+        :if={@draft?}
+        id="scope-summary"
+        aria-label={gettext("Summary")}
+        style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+      >
+        <p
+          id="scope-total"
+          role="status"
+          aria-live="polite"
+          style="margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums;"
+        >
+          {ngettext(
+            "About %{count} open issue chosen",
+            "About %{count} open issues chosen",
+            Kanban.Imports.Scope.open_total(
+              @chosen_projects,
+              @chosen_epics,
+              @projects || [],
+              @epics
+            )
+          )}
+        </p>
+        <p
+          :if={is_integer(@restricted_count)}
+          id="scope-restricted"
+          style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {ngettext(
+            "%{count} restricted issue in the chosen projects is skipped: issues with a security level are not imported.",
+            "%{count} restricted issues in the chosen projects are skipped: issues with a security level are not imported.",
+            @restricted_count
+          )}
+        </p>
+
+        <div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px;">
+          <.button
+            id="fetch-scope"
+            variant="primary"
+            name="intent"
+            value="fetch"
+            disabled={is_nil(@projects) or @chosen_projects == []}
+            phx-disable-with={gettext("Starting…")}
+          >
+            {gettext("Save and fetch")}
+          </.button>
+          <.button
+            id="save-scope"
+            name="intent"
+            value="save"
+            disabled={is_nil(@projects) or @chosen_projects == []}
+            phx-disable-with={gettext("Saving…")}
+          >
+            {gettext("Save")}
+          </.button>
+        </div>
+      </section>
+    </.form>
+  </div>
+</Layouts.app>

@@ -12,7 +12,8 @@ defmodule Kanban.Imports.Source do
   credential. An implementation never logs the credential, never puts it in
   telemetry metadata and never returns it inside an error.
 
-  Only `c:test_connection/1` is implemented so far. The other callbacks are
+  `c:test_connection/1`, `c:list_containers/1` and `c:list_groupings/2` are
+  implemented for Jira Cloud. The other callbacks are
   optional until the task that implements each one for Jira Cloud removes it
   from `@optional_callbacks`. `c:fetch_page/3` returns plain maps until the
   common item struct (`Kanban.Imports.Item`, section 8) exists.
@@ -58,9 +59,7 @@ defmodule Kanban.Imports.Source do
               {:ok, [map()]} | {:error, :not_a_board}
 
   # Each entry is removed by the task that implements it for Jira Cloud.
-  @optional_callbacks list_containers: 1,
-                      list_groupings: 2,
-                      count: 2,
+  @optional_callbacks count: 2,
                       fetch_page: 3,
                       fetch_comments: 2,
                       field_catalog: 2,

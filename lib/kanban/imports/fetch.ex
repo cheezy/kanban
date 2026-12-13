@@ -1,0 +1,351 @@
+defmodule Kanban.Imports.Fetch do
+  @moduledoc """
+  Starting, cancelling and running a run's fetch
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 4, 16.3 and 18).
+
+  `start_fetch/3` and `cancel_run/3` are what the pages call, through the
+  `Kanban.Imports` delegates of the same names (`subscribe/1` through
+  `Kanban.Imports.subscribe_run/2`, which loads the run for the caller's
+  scope first). Each re-reads the person's account and role first
+  (`Kanban.Imports.reload/2` and `authorize/4`), outside any transaction, so
+  a refusal's audit row is kept.
+
+    * `start_fetch/3` moves a `draft` run to `fetching` with a compare-and-set
+      update, checks its stored scope still makes a query, enqueues
+      `Kanban.Imports.Workers.FetchWorker` with the run's id only, and writes
+      the `import_run_started` audit event, all in one transaction: a job is
+      never enqueued for a run that did not move, and a run never moves
+      without its job.
+    * `cancel_run/3` locks the run, moves it from the status it holds now to
+      `cancelled` and purges its staging in one transaction, then cancels its
+      waiting or running job. A page the job is writing at that moment finds
+      the run no longer fetching and stages nothing
+      (`Kanban.Imports.Staging.upsert_page/3`).
+
+  The rest is for the job, which holds a run id and no user. Before the
+  first page and before every page after it, `check/1` re-reads the run, then
+  re-checks the run's creator as an org-admin allowed to fetch into the
+  workspace, as `Kanban.Imports.Policy` says a job must, and loads the
+  connection's credential. When that check refuses, or the connection or its
+  token is gone, the run cannot go on, and `fail/2` settles it: `failed`
+  with a fixed `error` code and its staging purged. That settle is a system
+  move, made without the creator's rights, because a run whose creator lost
+  the role would otherwise stay `fetching` for good; settling never advances
+  a run (`Kanban.Imports.Run.settling?/1`).
+
+  Every change to a run here is broadcast on `topic/1` as
+  `{:import_run_updated, %{id, status, progress, error}}`: ids, counts and a
+  fixed code, never a site, an account, a key or Jira text.
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
+  alias Kanban.AuditLog
+  alias Kanban.Imports
+  alias Kanban.Imports.Connection
+  alias Kanban.Imports.Queries
+  alias Kanban.Imports.Run
+  alias Kanban.Imports.Staging
+  alias Kanban.Imports.Workers.FetchWorker
+  alias Kanban.Repo
+  alias Kanban.Telemetry.AfterCommit
+  alias Kanban.Workspaces.Workspace
+
+  require Logger
+
+  @error_codes ~w(
+    staging_limit unauthorized forbidden token_missing connection_missing not_allowed
+    rate_limited jira_unavailable jira_refused not_found unsafe_site invalid_response
+    invalid_query invalid_scope workspace_archived
+  )
+
+  @typedoc """
+  The fixed code a failed run's `error` holds. Each names a cause the run
+  page can explain; none carries text from Jira.
+  """
+  @type error_code :: String.t()
+
+  @doc "The codes a failed run's `error` can hold."
+  @spec error_codes() :: [error_code()]
+  def error_codes, do: @error_codes
+
+  @doc "The PubSub topic a run's changes are broadcast on."
+  @spec topic(integer()) :: String.t()
+  def topic(run_id) when is_integer(run_id), do: "import_run:#{run_id}"
+
+  @doc """
+  Subscribes the calling process to the run's changes. Pages reach it only
+  through `Kanban.Imports.subscribe_run/2`, which loads the run with
+  `Kanban.Imports.get_run/2` for the caller's scope first: that is what
+  decides who may see it.
+  """
+  @spec subscribe(integer()) :: :ok | {:error, term()}
+  def subscribe(run_id) when is_integer(run_id),
+    do: Phoenix.PubSub.subscribe(Kanban.PubSub, topic(run_id))
+
+  @doc "Broadcasts `run`'s status, progress and error code on its topic."
+  @spec broadcast(Run.t()) :: :ok
+  def broadcast(%Run{} = run) do
+    message =
+      {:import_run_updated,
+       %{id: run.id, status: run.status, progress: run.progress, error: run.error}}
+
+    Phoenix.PubSub.broadcast(Kanban.PubSub, topic(run.id), message)
+  end
+
+  @doc """
+  Starts the fetch of a `draft` run: see the moduledoc.
+
+  Returns `{:ok, run}` with the run now `fetching`, `{:error,
+  :invalid_scope}` when its saved scope chooses no project, or a run error
+  (`t:Kanban.Imports.run_error/0`): `:invalid_transition` for a run past its
+  draft, `:stale` when another request started it first, or
+  `:workspace_archived`. Options: `:surface` (default `:context`).
+  """
+  @spec start_fetch(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, Imports.run_error() | :invalid_scope}
+  def start_fetch(scope, %Run{} = run, opts \\ []) do
+    with {:ok, actor, workspace} <- rights(scope, run, :fetch, opts),
+         {:ok, moved} <- in_transaction(fn -> begin_fetch(actor, workspace, run) end) do
+      broadcast(moved)
+      {:ok, moved}
+    end
+  end
+
+  defp begin_fetch(actor, workspace, run) do
+    with {:ok, moved} <- Queries.transition_run(run, :fetching),
+         {:ok, _jql} <- Imports.Scope.to_jql(moved.scope),
+         {:ok, _job} <- %{run_id: moved.id} |> FetchWorker.new() |> Oban.insert() do
+      :ok =
+        AuditLog.event(:import_run_started,
+          user_id: actor.id,
+          organization_id: workspace.organization_id,
+          workspace_id: workspace.id,
+          run_id: moved.id
+        )
+
+      {:ok, moved}
+    end
+  end
+
+  @doc """
+  Cancels a `draft`, `fetching` or `fetched` run and purges its staging:
+  see the moduledoc.
+
+  The role is checked as the action of the move from the status the caller
+  holds (`Kanban.Imports.Run.edge/2`); the move itself starts from the
+  status the run has when locked, so a Cancel from a page that still showed
+  `fetching` also cancels a run the job has just moved to `fetched`.
+
+  Returns `{:ok, run}`, `{:error, :invalid_transition}` for a run that can
+  no longer be cancelled, `{:error, :stale}` when the run is gone, or a
+  refusal. Options: `:surface` (default `:context`).
+  """
+  @spec cancel_run(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, Imports.run_error()}
+  def cancel_run(scope, %Run{} = run, opts \\ []) do
+    with {:ok, action} <- cancel_action(run),
+         {:ok, _actor, _workspace} <- rights(scope, run, action, opts),
+         {:ok, cancelled} <- in_transaction(fn -> cancel_locked(run) end) do
+      after_cancel(cancelled)
+    end
+  end
+
+  defp after_cancel(cancelled) do
+    cancel_jobs(cancelled)
+    broadcast(cancelled)
+    {:ok, cancelled}
+  end
+
+  defp cancel_action(run) do
+    case Run.edge(run.status, :cancelled) do
+      {:ok, action} -> {:ok, action}
+      :error -> {:error, :invalid_transition}
+    end
+  end
+
+  defp cancel_locked(run) do
+    case Queries.lock_run(run.workspace_id, run.id) do
+      nil ->
+        {:error, :stale}
+
+      %Run{} = current ->
+        with {:ok, cancelled} <- Queries.transition_run(current, :cancelled),
+             {:ok, _count} <- Staging.purge(cancelled) do
+          {:ok, cancelled}
+        end
+    end
+  end
+
+  # A job waiting to run, or retrying, would only find the run cancelled;
+  # one running now is stopped rather than left to reach its next page.
+  defp cancel_jobs(%Run{id: run_id}) do
+    worker = inspect(FetchWorker)
+
+    from(j in Oban.Job,
+      where: j.worker == ^worker and fragment("(?->>'run_id')::bigint", j.args) == ^run_id
+    )
+    |> Oban.cancel_all_jobs()
+
+    :ok
+  end
+
+  # -- the job ------------------------------------------------------------------
+
+  @doc """
+  The job's check before a page: re-reads the run and, while it is still
+  `fetching`, re-checks its creator's rights and loads the connection with
+  its credential.
+
+  Returns `{:ok, run, connection}`, `:stop` when the run is gone or no longer
+  fetching (cancelled, or finished by an earlier attempt), or `{:fail, run,
+  code}` when the run cannot go on: the creator may no longer fetch
+  (`not_allowed`), or the connection (`connection_missing`) or its token
+  (`token_missing`) is gone.
+  """
+  @spec check(integer()) ::
+          {:ok, Run.t(), Connection.t()} | :stop | {:fail, Run.t(), error_code()}
+  def check(run_id) when is_integer(run_id) do
+    case Queries.get_run_by_id(run_id) do
+      %Run{status: :fetching} = run -> check_rights(run)
+      _gone_or_moved -> :stop
+    end
+  end
+
+  defp check_rights(run) do
+    with {:ok, workspace} <- creator_workspace(run),
+         {:ok, connection} <- credential(workspace, run) do
+      {:ok, run, connection}
+    else
+      {:error, code} -> {:fail, run, code}
+    end
+  end
+
+  defp creator_workspace(%Run{created_by_id: nil}), do: {:error, "not_allowed"}
+
+  defp creator_workspace(%Run{} = run) do
+    creator = Scope.for_user(%User{id: run.created_by_id})
+
+    with {:ok, scope, workspace} <- Imports.reload(creator, run.workspace_id),
+         :ok <- Imports.authorize(scope, workspace, :fetch, surface: :oban, run_id: run.id) do
+      {:ok, workspace}
+    else
+      _refused -> {:error, "not_allowed"}
+    end
+  end
+
+  defp credential(_workspace, %Run{connection_id: nil}), do: {:error, "connection_missing"}
+
+  defp credential(%Workspace{} = workspace, %Run{connection_id: id}) do
+    case Queries.load_credential(workspace, id) do
+      {:ok, connection} -> {:ok, connection}
+      {:error, :not_found} -> {:error, "connection_missing"}
+      {:error, :token_missing} -> {:error, "token_missing"}
+    end
+  end
+
+  @doc """
+  Records that the job is about to use the run's connection, for the
+  credential's idle expiry (section 5.3).
+  """
+  @spec touch(Connection.t()) :: :ok
+  def touch(%Connection{id: id}), do: Queries.touch_connection(id, DateTime.utc_now(:second))
+
+  @doc """
+  Stages one page of `items` (already in `Kanban.Imports.Staging`'s row
+  shape) for `run` with the token of the next page and the new `progress`,
+  in one transaction, and broadcasts the progress.
+
+  Returns `{:ok, run}` with the new token and progress, or the staging error:
+  `{:error, :staging_limit}`, or `{:error, :not_fetching | :not_found}` when
+  the run was cancelled or moved meanwhile.
+  """
+  @spec stage(Run.t(), [Staging.item()], String.t() | nil, map()) ::
+          {:ok, Run.t()} | {:error, :staging_limit | :not_fetching | :not_found}
+  def stage(%Run{} = run, items, next_token, progress) when is_map(progress) do
+    with {:ok, _bytes} <-
+           Staging.upsert_page(run, items, %{page_token: next_token, progress: progress}) do
+      run = %{run | page_token: next_token, progress: progress}
+      broadcast(run)
+      {:ok, run}
+    end
+  end
+
+  @doc """
+  Moves the fetched run to `fetched` and broadcasts it. A run another
+  request moved meanwhile is left as it is; a run whose workspace was
+  archived meanwhile fails with `workspace_archived`. Returns the outcome.
+  """
+  @spec finish(Run.t()) :: :fetched | :failed | :cancelled
+  def finish(%Run{} = run) do
+    case Queries.transition_run(run, :fetched) do
+      {:ok, fetched} ->
+        broadcast(fetched)
+        :fetched
+
+      {:error, :workspace_archived} ->
+        fail(run, "workspace_archived")
+
+      {:error, _moved} ->
+        :cancelled
+    end
+  end
+
+  @doc """
+  Settles a `fetching` run as `failed` with `code`, and purges its staging,
+  in one transaction, without anyone's rights (see the moduledoc). A run
+  another request moved meanwhile is left as it is. Returns the outcome.
+  """
+  @spec fail(Run.t(), error_code()) :: :failed | :cancelled
+  def fail(%Run{} = run, code) when code in @error_codes do
+    Logger.info("Jira import run #{run.id} failed: #{code}")
+
+    result =
+      Repo.transact(fn ->
+        with {:ok, failed} <- Queries.transition_run(run, :failed, error: code),
+             {:ok, _count} <- Staging.purge(failed) do
+          {:ok, failed}
+        end
+      end)
+
+    case result do
+      {:ok, failed} ->
+        broadcast(failed)
+        :failed
+
+      {:error, _moved} ->
+        :cancelled
+    end
+  end
+
+  @doc """
+  Settles the run `run_id` as `failed` with `jira_unavailable` when it is
+  still `fetching`: for a job that crashed on its last attempt, so its run is
+  not left fetching. Anything else is left as it is. Returns the outcome.
+  """
+  @spec give_up(integer()) :: :failed | :cancelled | :skipped
+  def give_up(run_id) when is_integer(run_id) do
+    case Queries.get_run_by_id(run_id) do
+      %Run{status: :fetching} = run -> fail(run, "jira_unavailable")
+      _gone_or_moved -> :skipped
+    end
+  end
+
+  # Re-reads the person and the run's workspace, then checks the role for
+  # `action` with the run's id on any refusal's audit row.
+  defp rights(scope, run, action, opts) do
+    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
+         :ok <-
+           Imports.authorize(fresh, workspace, action,
+             surface: Keyword.get(opts, :surface, :context),
+             run_id: run.id
+           ) do
+      {:ok, fresh.user, workspace}
+    end
+  end
+
+  # Audit telemetry waits for the commit, so a rolled-back write emits nothing.
+  defp in_transaction(fun), do: AfterCommit.after_commit(fn -> Repo.transact(fun) end)
+end

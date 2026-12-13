@@ -153,7 +153,9 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "An org-admin saved a Jira connection for a workspace on the Connect page. user_id is the org-admin; connection_id is the saved connection. The site, the account email and the API token are never recorded."},
     {:import_connection_deleted,
      [:user_id, :organization_id, :workspace_id, :connection_id, :reason],
-     "An org-admin deleted a Jira connection and its stored credential on the Connect page. user_id is the org-admin; reason is by_user, the only reason emitted so far (archiving a workspace deletes its connections without this event). The site, the account email and the API token are never recorded."},
+     "A Jira connection's stored credential was deleted. reason by_user: an org-admin deleted the connection on the Connect page, and user_id is the org-admin. reason expired: the daily import cleanup deleted a credential unused for 30 days, keeping the connection, and there is no user_id. Archiving a workspace deletes its connections without this event. The site, the account email and the API token are never recorded."},
+    {:import_run_started, [:user_id, :organization_id, :workspace_id, :run_id],
+     "An org-admin started the fetch of a draft Jira import run (Save and fetch on its Scope page), which queued the job that reads its issues from Jira. user_id is the org-admin; run_id is the run. The site, the chosen projects and the API token are never recorded."},
     {:retention_purge,
      [
        :organization_counts,

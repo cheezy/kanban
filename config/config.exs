@@ -164,6 +164,10 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # Carlo simulations. Jobs come from completions, debounced to one per target
 # and per program a minute, and from the hourly status sweep, which fans one
 # out for every active target and program (docs/forecasting.md).
+# `:imports` fetches Jira import runs into staging (Kanban.Imports.Workers.
+# FetchWorker, W3067); its depth of 2 per node bounds the concurrent Jira
+# reads, and the run's compare-and-set status, not the queue, keeps two jobs
+# off one run.
 # The Cron plugin runs the claim-expiry sweeper every five minutes (W2204),
 # the weekly digest fan-out on Mondays at 13:00 UTC (W2207), the
 # delivery-target status sweeper hourly at minute 17 (W2291), the
@@ -181,7 +185,9 @@ config :error_tracker, filter: KanbanWeb.ErrorTrackerFilter
 # (Kanban.Push.SummaryWorker, W2772) and the per-board throughput
 # rollup refresh daily at 00:19 UTC, with its 90-day resync every Sunday at
 # 00:41 UTC (Kanban.Metrics.ThroughputRollupWorker, W2978), which also runs
-# its backfill chunks on `:maintenance`.
+# its backfill chunks on `:maintenance`, and the Jira import cleanup (staging
+# retention and idle credential expiry) daily at 04:31 UTC
+# (Kanban.Imports.Workers.CleanupWorker, W3067).
 config :kanban, Oban,
   repo: Kanban.Repo,
   engine: Oban.Engines.Basic,
@@ -195,7 +201,8 @@ config :kanban, Oban,
     audit_stream: 5,
     audit_stream_schedule: 1,
     push: 10,
-    forecasts: 5
+    forecasts: 5,
+    imports: 2
   ],
   # Lifeline moves a job left in `executing` for an hour, such as one whose
   # node was killed mid-run, back to `available`, or to `discarded` once its
@@ -222,6 +229,7 @@ config :kanban, Oban,
        {"37 * * * *", Kanban.Devices.NonceSweepWorker},
        {"*/15 * * * *", Kanban.Push.SummaryWorker},
        {"19 0 * * *", Kanban.Metrics.ThroughputRollupWorker},
+       {"31 4 * * *", Kanban.Imports.Workers.CleanupWorker},
        {"41 0 * * 0", Kanban.Metrics.ThroughputRollupWorker, args: %{"mode" => "resync"}}
      ]}
   ]

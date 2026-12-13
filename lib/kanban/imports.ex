@@ -3,7 +3,9 @@ defmodule Kanban.Imports do
   The Jira import context (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`).
 
   Every public function takes the caller's `current_scope` first, and the
-  import pages, workers and rewrite API call only this module. Each action
+  import pages, workers and rewrite API call only this module, which
+  delegates to the focused modules beside it (`Kanban.Imports.Page`,
+  `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -19,17 +21,20 @@ defmodule Kanban.Imports do
   alias Kanban.AuditLog
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Page
+  alias Kanban.Imports.Paths
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Run
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Organizations
-  alias Kanban.Plans
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Workspace
 
-  @type page_state :: :admin | :member | :locked | :organization_only
+  @type page_state :: Page.page_state()
 
   @typedoc """
   Why a connection action did not happen. The first five are refusals
@@ -44,6 +49,20 @@ defmodule Kanban.Imports do
           | :workspace_unreachable
           | :connection_not_found
           | {:source, term()}
+
+  @typedoc """
+  Why a run action did not happen: a refusal (`authorize/4` and `reload/2`),
+  an archived destination workspace, a move not in
+  `Kanban.Imports.Run.transitions/0`, or a run that another caller has
+  already moved (`:stale`).
+  """
+  @type run_error ::
+          Policy.refusal()
+          | :user_unavailable
+          | :workspace_unreachable
+          | :workspace_archived
+          | :invalid_transition
+          | :stale
 
   @doc """
   Whether the `:jira_import` flag is on for the scope (`Kanban.FeatureFlags`).
@@ -74,48 +93,48 @@ defmodule Kanban.Imports do
 
   def destination_workspace(_scope), do: nil
 
-  @doc """
-  What the Imports page shows for this scope and destination workspace:
-
-    * `:admin`: an enabled org-admin who may import (`can_import?/2`).
-    * `:member`: someone in an Organization workspace who is not an org-admin.
-    * `:locked`: a personal workspace, or none, for someone without paid
-      access while plans are enforced (the plan prompt).
-    * `:organization_only`: a personal workspace, or none, for anyone else. The
-      MVP imports into Organization workspaces only, so they are asked to
-      switch to one.
-
-  Writes nothing and emits nothing. The caller has already checked the
-  `:jira_import` flag.
-  """
+  @doc "See `Kanban.Imports.Page.page_state/2`."
   @spec page_state(Scope.t() | nil, Workspace.t() | nil) :: page_state()
-  def page_state(scope, %Workspace{organization_id: organization_id} = workspace)
-      when is_integer(organization_id) do
-    if can_import?(scope, workspace), do: :admin, else: :member
-  end
+  defdelegate page_state(scope, workspace), to: Page
 
-  def page_state(scope, _personal_or_none) do
-    if Plans.user_unlocked?(scope), do: :organization_only, else: :locked
-  end
+  @doc "See `Kanban.Imports.Page.org_admin_names/2`."
+  @spec org_admin_names(Scope.t() | nil, Workspace.t() | nil) :: [String.t()]
+  defdelegate org_admin_names(scope, workspace), to: Page
+
+  @doc "See `Kanban.Imports.Fetch.start_fetch/3`."
+  @spec start_fetch(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error() | :invalid_scope}
+  defdelegate start_fetch(scope, run, opts \\ []), to: Fetch
+
+  @doc "See `Kanban.Imports.Fetch.cancel_run/3`."
+  @spec cancel_run(Scope.t() | nil, Run.t(), keyword()) :: {:ok, Run.t()} | {:error, run_error()}
+  defdelegate cancel_run(scope, run, opts \\ []), to: Fetch
+
+  @doc "See `Kanban.Imports.Paths.list_paths/2`."
+  @spec list_paths(Scope.t() | nil, integer()) ::
+          {:ok, %{run: Run.t(), rows: [Paths.row()]}} | {:error, :not_found}
+  defdelegate list_paths(scope, run_id), to: Paths
+
+  @doc "See `Kanban.Imports.Paths.leave_in_jira/5`."
+  @spec leave_in_jira(Scope.t() | nil, Run.t(), String.t(), String.t() | nil, keyword()) ::
+          {:ok, Run.t()} | {:error, Paths.error()}
+  defdelegate leave_in_jira(scope, run, group, reason, opts \\ []), to: Paths
+
+  @doc "See `Kanban.Imports.Paths.undo_leave/4`."
+  @spec undo_leave(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error() | :not_fetched}
+  defdelegate undo_leave(scope, run, group, opts \\ []), to: Paths
 
   @doc """
-  The display names of the enabled org-admins who can run imports into
-  `workspace`, for a person in the same Organization; an empty list for anyone
-  else, or for a workspace outside an Organization. A name falls back to the
-  email address.
+  Subscribes the caller to the run `run_id`'s changes
+  (`Kanban.Imports.Fetch.subscribe/1`), only once `get_run/2` has found the
+  run for this scope: anyone else gets `{:error, :not_found}` and no
+  subscription.
   """
-  @spec org_admin_names(Scope.t() | nil, Workspace.t() | nil) :: [String.t()]
-  def org_admin_names(
-        %Scope{organization_membership: %{organization_id: organization_id}},
-        %Workspace{organization_id: organization_id}
-      )
-      when is_integer(organization_id) do
-    organization_id
-    |> Organizations.list_enabled_org_admins()
-    |> Enum.map(&display_name/1)
+  @spec subscribe_run(Scope.t() | nil, integer()) :: :ok | {:error, :not_found | term()}
+  def subscribe_run(scope, run_id) when is_integer(run_id) do
+    with {:ok, run} <- get_run(scope, run_id), do: Fetch.subscribe(run.id)
   end
-
-  def org_admin_names(_scope, _workspace), do: []
 
   @doc """
   Re-reads the scope's user and `workspace_id` from the database for an
@@ -227,11 +246,132 @@ defmodule Kanban.Imports do
           :ok | {:error, connection_error()}
   def delete_connection(scope, connection_id, opts \\ []) when is_integer(connection_id) do
     with_connection_rights(scope, opts, fn actor, workspace ->
-      # No import run refers to a connection yet. When runs arrive, a
-      # connection a run still uses keeps its row and loses only the token.
+      # Deleting the row nilifies connection_id on the runs that used it.
+      # Keeping the row of a connection a run still uses and deleting only
+      # its token (design section 5.3) is left to the credential-deletion work.
       with {:ok, :deleted} <-
              in_transaction(fn -> delete_and_audit(actor, workspace, connection_id) end) do
         :ok
+      end
+    end)
+  end
+
+  @doc """
+  Starts a `draft` run in the scope's destination workspace, reading from
+  the connection `attrs` names (`connection_id`) with the run's `scope` and
+  `options` maps.
+
+  The caller's org-admin role is read again first (`reload/2`, then
+  `authorize/4` with `:start_run`). The run records the caller as its
+  creator, which grants nothing. Returns `{:ok, run}`, `{:error, changeset}`
+  (a connection that is not the workspace's, or invalid attrs),
+  `{:error, :workspace_archived}`, or a refusal (`t:run_error/0`). Options:
+  `:surface` for the plan gate's telemetry (default `:context`).
+  """
+  @spec create_run(Scope.t() | nil, map(), keyword()) ::
+          {:ok, Run.t()} | {:error, Changeset.t() | run_error()}
+  def create_run(scope, attrs, opts \\ []) when is_map(attrs) do
+    with_rights(reload_destination(scope), :start_run, opts, fn actor, workspace ->
+      Queries.insert_run(workspace, actor, attrs)
+    end)
+  end
+
+  @doc """
+  The run `run_id` of the scope's destination workspace. `{:error,
+  :not_found}` when there is no such run, or for anyone who cannot import
+  into the workspace (`can_import?/2`), so a refused caller cannot tell
+  whether a run exists. Writes nothing.
+  """
+  @spec get_run(Scope.t() | nil, integer()) :: {:ok, Run.t()} | {:error, :not_found}
+  def get_run(scope, run_id) when is_integer(run_id) do
+    with %Workspace{} = workspace <- destination_workspace(scope),
+         true <- can_import?(scope, workspace),
+         %Run{} = run <- Queries.get_run(workspace, run_id) do
+      {:ok, run}
+    else
+      _none -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  Moves `run` from the status it holds to `to`, with a compare-and-set update
+  (`Kanban.Imports.Queries.transition_run/2`): of two callers holding the
+  same run, exactly one wins and the other gets `{:error, :stale}`.
+
+  A move not in `Kanban.Imports.Run.transitions/0` is refused with
+  `{:error, :invalid_transition}` before anything is read. Otherwise the
+  caller's role is read again for the run's workspace and checked as the
+  move's action (`Kanban.Imports.Run.edge/2`), with the run's id on any
+  refusal's audit row. A move that advances a run in an archived workspace
+  is refused with `{:error, :workspace_archived}`; failing or cancelling it
+  is not. Options: `:surface` (default `:context`).
+  """
+  @spec transition_run(Scope.t() | nil, Run.t(), Run.status(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error()}
+  def transition_run(scope, %Run{} = run, to, opts \\ []) do
+    case Run.edge(run.status, to) do
+      {:ok, action} ->
+        with_rights(reload(scope, run.workspace_id), action, [run_id: run.id] ++ opts, fn _, _ ->
+          Queries.transition_run(run, to)
+        end)
+
+      :error ->
+        {:error, :invalid_transition}
+    end
+  end
+
+  @doc """
+  Saves the projects and epics a `draft` run will fetch (`attrs` with
+  `projects` and `epics` keys, validated by `Kanban.Imports.Scope.new/1`).
+
+  The caller's role is read again for the run's workspace and checked as
+  `:start_run`, with the run's id on any refusal's audit row. The scope is
+  written only while the run is still `draft`. Returns `{:ok, run}`,
+  `{:error, changeset}` for an invalid selection, `{:error, :not_draft}`,
+  `{:error, :workspace_archived}`, or a refusal (`t:run_error/0`). Options:
+  `:surface` (default `:context`).
+  """
+  @spec save_scope(Scope.t() | nil, Run.t(), map(), keyword()) ::
+          {:ok, Run.t()} | {:error, Changeset.t() | run_error() | :not_draft}
+  def save_scope(scope, %Run{} = run, attrs, opts \\ []) when is_map(attrs) do
+    with_run_rights(scope, run, opts, fn _actor, _workspace ->
+      with {:ok, stored} <- Kanban.Imports.Scope.new(attrs) do
+        Queries.update_draft_scope(run, stored)
+      end
+    end)
+  end
+
+  @doc """
+  The Jira projects the run's connection can read, each with its count of
+  open, unrestricted issues (`Kanban.Imports.Sources.JiraCloud.list_projects/1`),
+  for the Scope page.
+
+  The role is checked as for `save_scope/4` before any request. Returns
+  `{:ok, projects}`, `{:error, :connection_not_found}` when the run has no
+  connection or its connection is gone, `{:error, {:source, reason}}` when
+  Jira or the client refuses (no usable token gives `{:source,
+  :token_missing}`), or a refusal.
+  """
+  @spec list_scope_projects(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, [JiraCloud.project()]} | {:error, connection_error() | run_error()}
+  def list_scope_projects(scope, %Run{} = run, opts \\ []),
+    do: with_run_source(scope, run, opts, &JiraCloud.list_projects/1)
+
+  @doc """
+  What the Scope page shows for the chosen projects: their epics with open
+  counts, and how many of their issues are restricted (skipped by the MVP).
+  Returns `{:ok, %{epics: epics, restricted_count: count}}`, or an error as
+  for `list_scope_projects/3` (a key that is not a project key gives
+  `{:source, :invalid_key}`, and nothing is sent).
+  """
+  @spec scope_choices(Scope.t() | nil, Run.t(), [String.t()], keyword()) ::
+          {:ok, %{epics: [JiraCloud.epic()], restricted_count: non_neg_integer()}}
+          | {:error, connection_error() | run_error()}
+  def scope_choices(scope, %Run{} = run, project_keys, opts \\ []) when is_list(project_keys) do
+    with_run_source(scope, run, opts, fn connection ->
+      with {:ok, epics} <- JiraCloud.list_epics(connection, project_keys),
+           {:ok, count} <- JiraCloud.restricted_count(connection, project_keys) do
+        {:ok, %{epics: epics, restricted_count: count}}
       end
     end)
   end
@@ -256,12 +396,43 @@ defmodule Kanban.Imports do
   # for :manage_connection, before running `fun` with the fresh actor and
   # workspace. The workspace id comes from the caller's scope; the reloaded
   # scope carries none.
-  defp with_connection_rights(scope, opts, fun) do
-    with {:ok, fresh_scope, workspace} <- reload_destination(scope),
-         :ok <- authorize(fresh_scope, workspace, :manage_connection, surface: surface(opts)) do
+  defp with_connection_rights(scope, opts, fun),
+    do: with_rights(reload_destination(scope), :manage_connection, opts, fun)
+
+  # Checks the role for `action` on the freshly reloaded actor and workspace,
+  # then runs `fun` with them. `:run_id` in `opts` goes on a refusal's audit
+  # row.
+  defp with_rights(reloaded, action, opts, fun) do
+    with {:ok, fresh_scope, workspace} <- reloaded,
+         :ok <-
+           authorize(fresh_scope, workspace, action,
+             surface: surface(opts),
+             run_id: Keyword.get(opts, :run_id)
+           ) do
       fun.(fresh_scope.user, workspace)
     end
   end
+
+  # Re-reads the actor and the run's workspace, then checks the role for
+  # :start_run (the run's draft is still being set up), with the run's id on
+  # a refusal's audit row.
+  defp with_run_rights(scope, %Run{} = run, opts, fun) do
+    with_rights(reload(scope, run.workspace_id), :start_run, [run_id: run.id] ++ opts, fun)
+  end
+
+  # Checks the role, loads the run's connection with its token, and calls
+  # `fun` with it; the token never leaves this call. Jira and client errors
+  # come back as {:source, reason}.
+  defp with_run_source(scope, run, opts, fun) do
+    with_run_rights(scope, run, opts, fn _actor, workspace ->
+      with {:ok, connection} <- run_connection(workspace, run) do
+        connection |> fun.() |> source_result()
+      end
+    end)
+  end
+
+  defp run_connection(_workspace, %Run{connection_id: nil}), do: {:error, :connection_not_found}
+  defp run_connection(workspace, %Run{connection_id: id}), do: connection_to_test(workspace, id)
 
   defp reload_destination(scope) do
     case destination_workspace(scope) do
@@ -316,7 +487,4 @@ defmodule Kanban.Imports do
       _unreachable -> {:error, :workspace_unreachable}
     end
   end
-
-  defp display_name(%User{name: name}) when is_binary(name) and name != "", do: name
-  defp display_name(%User{email: email}), do: email
 end

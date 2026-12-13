@@ -229,6 +229,100 @@ defmodule Kanban.Imports.Sources.JiraCloud.ClientTest do
     end
   end
 
+  describe "post/3" do
+    @count_path "/rest/api/3/search/approximate-count"
+
+    test "sends the body as JSON, with basic auth and the original host on a pinned address" do
+      test_pid = self()
+
+      Req.Test.stub(Client, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test_pid, {:request, conn, raw})
+        Req.Test.json(conn, JiraFixtures.load!("approximate_count"))
+      end)
+
+      assert Client.post(connection(), @count_path, %{"jql" => ~s|project in ("STRA")|}) ==
+               {:ok, %{"count" => 40}}
+
+      assert_received {:request, conn, raw}
+      assert conn.method == "POST"
+      assert conn.host == "93.184.216.34"
+      assert conn.request_path == @count_path
+      assert conn.query_string == ""
+      assert Jason.decode!(raw) == %{"jql" => ~s|project in ("STRA")|}
+      assert Plug.Conn.get_req_header(conn, "host") == ["example-site.atlassian.net"]
+      assert Plug.Conn.get_req_header(conn, "authorization") == [basic_auth()]
+      assert [content_type] = Plug.Conn.get_req_header(conn, "content-type")
+      assert content_type =~ "application/json"
+    end
+
+    test "a 429 gives {:retry_after, n} and is never retried" do
+      test_pid = self()
+
+      Req.Test.stub(Client, fn conn ->
+        send(test_pid, :requested)
+        rate_limited(conn)
+      end)
+
+      assert Client.post(connection(), @count_path, %{"jql" => "x"}) ==
+               {:error, {:retry_after, 1}}
+
+      assert_received :requested
+      refute_received :requested
+    end
+
+    test "a 400 maps to {:http_status, 400}, without Jira's message" do
+      stub_status(400, %{"errorMessages" => ["The value 'x' does not exist"]})
+
+      assert Client.post(connection(), @count_path, %{"jql" => "x"}) ==
+               {:error, {:http_status, 400}}
+    end
+
+    test "a redirect is an error and is not followed" do
+      test_pid = self()
+
+      Req.Test.stub(Client, fn conn ->
+        send(test_pid, :requested)
+
+        conn
+        |> Plug.Conn.put_resp_header("location", "https://elsewhere.example/search")
+        |> Plug.Conn.send_resp(307, "")
+      end)
+
+      assert Client.post(connection(), @count_path, %{"jql" => "x"}) ==
+               {:error, {:redirect, 307}}
+
+      assert_received :requested
+      refute_received :requested
+    end
+
+    test "a missing token or an unsafe site sends nothing" do
+      stub_requests()
+
+      no_token = connection(api_token: nil)
+      assert Client.post(no_token, @count_path, %{}) == {:error, :token_missing}
+
+      private_site = connection(site_url: "https://internal-site.atlassian.net")
+      assert Client.post(private_site, @count_path, %{}) == {:error, :unsafe_url}
+
+      refute_received :requested
+    end
+
+    test "a path that is not a REST path raises" do
+      for path <- ["rest/api/3/search/jql", "/rest/../x", "/rest/x?jql=a"] do
+        assert_raise ArgumentError, fn -> Client.post(connection(), path, %{}) end
+      end
+    end
+
+    test "no error carries the token" do
+      for status <- [400, 401, 403, 404, 500] do
+        stub_status(status, %{"echo" => @token})
+        {:error, reason} = Client.post(connection(), @count_path, %{"jql" => "x"})
+        refute inspect(reason) =~ @token
+      end
+    end
+  end
+
   describe "retry_after/2" do
     @now ~U[2026-12-12 00:48:30Z]
 
