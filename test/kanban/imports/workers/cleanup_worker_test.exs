@@ -1,0 +1,145 @@
+defmodule Kanban.Imports.Workers.CleanupWorkerTest do
+  use Kanban.DataCase, async: true
+  use Oban.Testing, repo: Kanban.Repo
+
+  import Ecto.Query
+  import Kanban.AccountsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.AuditLog
+  alias Kanban.Imports.Connection
+  alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Workers.CleanupWorker
+  alias Kanban.Repo
+
+  @now ~U[2026-12-13 04:31:00Z]
+
+  setup do
+    organization = organization_fixture()
+    admin = user_fixture()
+    organization_member_fixture(organization, admin, :org_admin)
+    workspace = org_workspace_fixture(organization)
+    %{organization: organization, admin: admin, workspace: workspace}
+  end
+
+  defp days_ago(days), do: DateTime.add(@now, -days, :day)
+
+  defp run_job, do: perform_job(CleanupWorker, %{"now" => DateTime.to_iso8601(@now)})
+
+  defp run_with_staging(workspace, attrs) do
+    run = run_fixture(workspace, attrs)
+    now = DateTime.utc_now(:second)
+
+    Repo.insert_all(StagedItem, [
+      %{
+        run_id: run.id,
+        external_id: "1",
+        data: %{},
+        byte_size: 2,
+        inserted_at: now,
+        updated_at: now
+      }
+    ])
+
+    run
+  end
+
+  defp staged?(run), do: StagedItem |> where([s], s.run_id == ^run.id) |> Repo.exists?()
+
+  describe "configuration" do
+    test "runs daily from the cron plugin, beside the two-slot imports queue" do
+      config = Application.fetch_env!(:kanban, Oban)
+      {Oban.Plugins.Cron, cron} = List.keyfind(config[:plugins], Oban.Plugins.Cron, 0)
+
+      assert {"31 4 * * *", CleanupWorker} in cron[:crontab]
+      assert config[:queues][:imports] == 2
+    end
+  end
+
+  describe "staging" do
+    test "purges a run imported 14 days ago or more, and keeps a newer one", %{workspace: ws} do
+      old = run_with_staging(ws, %{status: :imported, imported_at: days_ago(15)})
+      at_limit = run_with_staging(ws, %{status: :imported, imported_at: days_ago(14)})
+      recent = run_with_staging(ws, %{status: :imported, imported_at: days_ago(13)})
+
+      assert :ok = run_job()
+
+      refute staged?(old)
+      refute staged?(at_limit)
+      assert staged?(recent)
+    end
+
+    test "purges what failed and cancelled runs left, and keeps live runs", %{workspace: ws} do
+      failed = run_with_staging(ws, %{status: :failed})
+      cancelled = run_with_staging(ws, %{status: :cancelled})
+      fetching = run_with_staging(ws, %{status: :fetching})
+      fetched = run_with_staging(ws, %{status: :fetched})
+
+      assert :ok = run_job()
+
+      refute staged?(failed)
+      refute staged?(cancelled)
+      assert staged?(fetching)
+      assert staged?(fetched)
+    end
+  end
+
+  describe "credentials" do
+    defp connection_used(workspace, admin, last_used_at, inserted_at \\ nil) do
+      connection = connection_fixture(workspace, admin)
+
+      connection
+      |> Ecto.Changeset.change(
+        last_used_at: last_used_at,
+        inserted_at: inserted_at || connection.inserted_at
+      )
+      |> Repo.update!()
+    end
+
+    defp token_saved?(connection) do
+      Connection
+      |> where([c], c.id == ^connection.id and not is_nil(c.api_token))
+      |> Repo.exists?()
+    end
+
+    test "deletes a token unused for 30 days, keeps the connection and audits it", ctx do
+      idle = connection_used(ctx.workspace, ctx.admin, days_ago(31))
+      used = connection_used(ctx.workspace, ctx.admin, days_ago(29))
+
+      assert :ok = run_job()
+
+      refute token_saved?(idle)
+      assert Repo.get(Connection, idle.id)
+      assert token_saved?(used)
+
+      assert [event] = AuditLog.list_events([action: "import_connection_deleted"], order: :asc)
+      assert event.metadata["connection_id"] == idle.id
+      assert event.metadata["reason"] == "expired"
+      assert event.metadata["workspace_id"] == ctx.workspace.id
+      assert event.organization_id == ctx.organization.id
+      assert event.actor_user_id == nil
+      refute Map.has_key?(event.metadata, "user_id")
+    end
+
+    test "counts a never-used connection from when it was saved", ctx do
+      old = connection_used(ctx.workspace, ctx.admin, nil, days_ago(40))
+      new = connection_used(ctx.workspace, ctx.admin, nil, days_ago(2))
+
+      assert :ok = run_job()
+
+      refute token_saved?(old)
+      assert token_saved?(new)
+    end
+
+    test "an expired credential is audited once", ctx do
+      connection_used(ctx.workspace, ctx.admin, days_ago(31))
+
+      assert :ok = run_job()
+      assert :ok = run_job()
+
+      assert [_once] = AuditLog.list_events([action: "import_connection_deleted"], order: :asc)
+    end
+  end
+end

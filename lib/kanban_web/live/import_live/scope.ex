@@ -10,6 +10,9 @@ defmodule KanbanWeb.ImportLive.Scope do
   later and that choosing an epic narrows its project. **Save** stores the
   choice on the run (`Kanban.Imports.save_scope/4`) while the run is still a
   draft; `Kanban.Imports.Scope.to_jql/1` turns it into the fetch's query.
+  **Save and fetch** saves it the same way, then starts the fetch
+  (`Kanban.Imports.start_fetch/3`) and opens the run page
+  (`KanbanWeb.ImportLive.Show`), which shows its progress.
 
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
@@ -103,7 +106,7 @@ defmodule KanbanWeb.ImportLive.Scope do
 
     socket.assigns.current_scope
     |> Imports.save_scope(socket.assigns.run, attrs, surface: :live_view)
-    |> saved(socket)
+    |> then(&if(params["intent"] == "fetch", do: fetch(&1, socket), else: saved(&1, socket)))
   end
 
   def handle_event("retry_projects", _params, %{assigns: %{draft?: true}} = socket),
@@ -208,11 +211,31 @@ defmodule KanbanWeb.ImportLive.Scope do
   defp offered(keys, sent) when is_list(sent), do: Enum.filter(keys, &(&1 in sent))
   defp offered(_keys, _sent), do: []
 
+  # Save and fetch: the scope is saved first, then the fetch starts from it
+  # and the run page shows its progress.
+  defp fetch({:ok, run}, socket) do
+    socket.assigns.current_scope
+    |> Imports.start_fetch(run, surface: :live_view)
+    |> started(assign(socket, :run, run))
+  end
+
+  defp fetch(result, socket), do: saved(result, socket)
+
+  defp started({:ok, fetching}, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports/#{fetching.id}")}
+
+  # Another request started or moved the run since the page opened.
+  defp started({:error, reason}, socket) when reason in [:invalid_transition, :stale],
+    do: saved({:error, :not_draft}, socket)
+
+  defp started(error, socket), do: saved(error, socket)
+
   defp saved({:ok, run}, socket) do
     {:noreply, socket |> assign(:run, run) |> put_flash(:info, gettext("Scope saved."))}
   end
 
-  defp saved({:error, %Ecto.Changeset{}}, socket) do
+  defp saved({:error, reason}, socket)
+       when reason == :invalid_scope or is_struct(reason, Ecto.Changeset) do
     {:noreply, put_flash(socket, :error, gettext("Choose at least one project to import."))}
   end
 
@@ -283,14 +306,17 @@ defmodule KanbanWeb.ImportLive.Scope do
         do: {project, Map.fetch!(by_project, project.key)}
   end
 
-  defp parse_id(id) when is_binary(id) do
+  @doc false
+  # A run id from the URL: a positive integer that fits a bigint. The run
+  # page (`KanbanWeb.ImportLive.Show`) reads its id the same way.
+  def parse_id(id) when is_binary(id) do
     case Integer.parse(id) do
       {id, ""} when id > 0 and id <= 9_223_372_036_854_775_807 -> {:ok, id}
       _other -> :error
     end
   end
 
-  defp parse_id(_id), do: :error
+  def parse_id(_id), do: :error
 
   defp refuse_hidden(socket) do
     socket

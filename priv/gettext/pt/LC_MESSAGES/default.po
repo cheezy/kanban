@@ -5030,6 +5030,7 @@ msgstr "Não foi possível solicitar mudanças na tarefa."
 msgid "oldest %{age}"
 msgstr "mais antiga %{age}"
 
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
@@ -9786,6 +9787,7 @@ msgid "Events"
 msgstr "Eventos"
 
 #: lib/kanban_web/live/board_live/webhook_views.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/exports.ex
 #, elixir-autogen, elixir-format
 msgid "Failed"
@@ -11162,6 +11164,7 @@ msgid "The token could not be revoked. Please try again."
 msgstr "Não foi possível revogar o token. Tente novamente."
 
 #: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
 #, elixir-autogen, elixir-format
 msgid "This workspace is archived."
@@ -18892,6 +18895,8 @@ msgid "Why this target is at risk"
 msgstr "Por que este alvo está em risco"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
+#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Jira import"
 msgstr "Importação do Jira"
@@ -18933,12 +18938,14 @@ msgstr "Execuções de importação"
 #: lib/kanban_web/live/import_live/index.ex
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are not available."
 msgstr "As importações não estão disponíveis."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are run by an org-admin of this Organization."
 msgstr "As importações são feitas por um administrador desta organização."
@@ -19001,6 +19008,7 @@ msgstr "Adicionada em"
 
 #: lib/kanban_web/live/import_live/new.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Back to Imports"
 msgstr "Voltar às importações"
@@ -19284,6 +19292,7 @@ msgid "Scope saved."
 msgstr "Seleção guardada."
 
 #: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "That import no longer exists."
 msgstr "Essa importação já não existe."
@@ -19322,3 +19331,151 @@ msgstr "Esta versão importa só o trabalho aberto: o trabalho concluído fica n
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Tentar novamente"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} issue fetched"
+msgid_plural "%{count} issues fetched"
+msgstr[0] "%{count} item obtido"
+msgstr[1] "%{count} itens obtidos"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{done} of about %{total} issues fetched"
+msgstr "%{done} de cerca de %{total} itens obtidos"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel import"
+msgstr "Cancelar importação"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancel this import? The data it fetched is deleted."
+msgstr "Cancelar esta importação? Os dados obtidos serão eliminados."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Cancelling…"
+msgstr "A cancelar…"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what to import, then fetch it."
+msgstr "Escolha o que importar e depois obtenha-o."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Choosing what to import"
+msgstr "A escolher o que importar"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Everything chosen has been fetched from Jira. Mapping and import come next."
+msgstr "Tudo o que foi escolhido foi obtido do Jira. Seguem-se o mapeamento e a importação."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Fetch started %{time}"
+msgstr "Obtenção iniciada em %{time}"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Fetched"
+msgstr "Obtido"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Fetching from Jira"
+msgstr "A obter do Jira"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Import cancelled. The data it fetched was deleted."
+msgstr "Importação cancelada. Os dados obtidos foram eliminados."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import status"
+msgstr "Estado da importação"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Imported"
+msgstr "Importado"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Importing"
+msgstr "A importar"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Issues fetched"
+msgstr "Itens obtidos"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira did not accept the saved API token. Save a new token on the Connect page and start a new import."
+msgstr "O Jira não aceitou o token de API guardado. Guarde um novo token na página Ligar e inicie uma nova importação."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Jira kept asking Stride to slow down. Try again later."
+msgstr "O Jira pediu repetidamente ao Stride para abrandar. Tente novamente mais tarde."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can cancel an import."
+msgstr "Somente um administrador da organização pode cancelar uma importação."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Save and fetch"
+msgstr "Guardar e obter"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Starting…"
+msgstr "A iniciar…"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The Jira account cannot read some of the chosen projects."
+msgstr "A conta do Jira não consegue ler alguns dos projetos escolhidos."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The fetch from Jira could not finish. Try again with a new import."
+msgstr "Não foi possível concluir a obtenção do Jira. Tente novamente com uma nova importação."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The issues chosen are more than one import can hold. Choose fewer projects or epics and start a new import."
+msgstr "Os itens escolhidos excedem o que uma importação pode conter. Escolha menos projetos ou epics e inicie uma nova importação."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The person who started this import can no longer import into this workspace. An org-admin can start a new import."
+msgstr "A pessoa que iniciou esta importação já não pode importar para este espaço de trabalho. Um administrador da organização pode iniciar uma nova importação."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import can no longer be cancelled."
+msgstr "Esta importação já não pode ser cancelada."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection was deleted. Start a new import."
+msgstr "A ligação ao Jira desta importação foi eliminada. Inicie uma nova importação."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Undone"
+msgstr "Anulado"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import fetch started"
+msgstr "Obtenção da importação do Jira iniciada"

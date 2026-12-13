@@ -291,8 +291,13 @@ defmodule Kanban.Imports.Sources.JiraCloud do
     |> jql_result()
   end
 
-  # A token Jira already sent would loop forever, so it is an error.
-  defp search_page(%{"issues" => issues} = answer, token) when is_list(issues) do
+  # A token Jira already sent would loop forever, so it is an error. Public
+  # for the fetch (`Kanban.Imports.Sources.JiraCloud.Issues`), which pages the
+  # same endpoint.
+  @doc false
+  @spec search_page(term(), String.t() | nil) ::
+          {:ok, [map()], String.t() | nil} | {:error, :invalid_response}
+  def search_page(%{"issues" => issues} = answer, token) when is_list(issues) do
     case answer do
       %{"isLast" => true} -> {:ok, issues, nil}
       %{"nextPageToken" => ^token} -> {:error, :invalid_response}
@@ -301,7 +306,7 @@ defmodule Kanban.Imports.Sources.JiraCloud do
     end
   end
 
-  defp search_page(_answer, _token), do: {:error, :invalid_response}
+  def search_page(_answer, _token), do: {:error, :invalid_response}
 
   # The JQL asks for epics; the hierarchy level keeps anything else out
   # whatever the site calls its epic type.
@@ -362,7 +367,11 @@ defmodule Kanban.Imports.Sources.JiraCloud do
     end)
   end
 
-  defp approximate_count(conn, jql) do
+  # Public for the fetch's total (`Kanban.Imports.Sources.JiraCloud.Issues`).
+  @doc false
+  @spec approximate_count(Connection.t(), String.t()) ::
+          {:ok, non_neg_integer()} | {:error, list_error()}
+  def approximate_count(conn, jql) do
     conn
     |> Client.post("/rest/api/3/search/approximate-count", %{"jql" => jql})
     |> jql_result()
@@ -375,8 +384,10 @@ defmodule Kanban.Imports.Sources.JiraCloud do
 
   # Jira answers a JQL query it cannot run with a 400; its message stays in
   # the body, which the Client never returns.
-  defp jql_result({:error, {:http_status, 400}}), do: {:error, :invalid_jql}
-  defp jql_result(result), do: result
+  @doc false
+  @spec jql_result({:ok, term()} | {:error, term()}) :: {:ok, term()} | {:error, term()}
+  def jql_result({:error, {:http_status, 400}}), do: {:error, :invalid_jql}
+  def jql_result(result), do: result
 
   defp check_keys(keys) do
     if Enum.all?(keys, &project_key?/1),

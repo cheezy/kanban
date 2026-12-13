@@ -3,6 +3,7 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
   use KanbanWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
+  import Ecto.Query, only: [from: 2]
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
@@ -198,6 +199,39 @@ defmodule KanbanWeb.ImportLive.ScopeTest do
 
       assert Repo.get!(Run, ctx.run.id).scope ==
                %{"projects" => ["STRB"], "epics" => ["STRB-3"]}
+    end
+
+    test "Save and fetch saves the scope, starts the fetch and opens the run page", ctx do
+      stub_jira()
+      view = open_page(ctx)
+      choose(view, ["STRB"])
+
+      assert has_element?(view, "#fetch-scope:not([disabled])", "Save and fetch")
+
+      view |> element("#scope-form") |> render_submit(%{"intent" => "fetch"})
+
+      assert_redirect(view, ~p"/imports/#{ctx.run.id}")
+
+      run = Repo.get!(Run, ctx.run.id)
+      assert run.status == :fetching
+      assert run.scope == %{"projects" => ["STRB"], "epics" => []}
+
+      worker = inspect(Kanban.Imports.Workers.FetchWorker)
+
+      jobs = from(j in Oban.Job, where: j.worker == ^worker)
+      assert [%Oban.Job{args: %{"run_id" => run_id}}] = Repo.all(jobs)
+
+      assert run_id == run.id
+    end
+
+    test "Save and fetch with nothing chosen is refused and fetches nothing", ctx do
+      stub_jira()
+      view = open_page(ctx)
+
+      render_hook(view, "save", %{"scope" => %{"projects" => [""]}, "intent" => "fetch"})
+
+      assert render(view) =~ "Choose at least one project to import."
+      assert Repo.get!(Run, ctx.run.id).status == :draft
     end
 
     test "saving nothing is refused with a message", ctx do

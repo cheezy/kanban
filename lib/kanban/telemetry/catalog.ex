@@ -95,7 +95,8 @@ defmodule Kanban.Telemetry.Catalog do
   `NotificationEvents`, `TargetEvents`, `MessageEvents`, `GoalEvents`,
   `OrganizationEvents`, `PlanEvents`, `AttachmentEvents`,
   `AuditStreamEvents`, `DeviceEvents`, `ReviewEvents` (app approvals),
-  `DecisionEvents`, `PushEvents`, `StatusEvents` and `LegalHoldEvents` under
+  `DecisionEvents`, `PushEvents`, `StatusEvents`, `LegalHoldEvents` and
+  `ImportEvents` (the Jira import) under
   `Kanban.Telemetry.Catalog`. The test suite runs in strict mode, so a key the
   entry does not declare raises there, and it fails if an entry's metrics,
   persist flag or tags are invalid.
@@ -109,6 +110,7 @@ defmodule Kanban.Telemetry.Catalog do
   alias Kanban.Telemetry.Catalog.DeviceEvents
   alias Kanban.Telemetry.Catalog.Families
   alias Kanban.Telemetry.Catalog.GoalEvents
+  alias Kanban.Telemetry.Catalog.ImportEvents
   alias Kanban.Telemetry.Catalog.LegalHoldEvents
   alias Kanban.Telemetry.Catalog.MessageEvents
   alias Kanban.Telemetry.Catalog.NotificationEvents
@@ -284,7 +286,8 @@ defmodule Kanban.Telemetry.Catalog do
             DecisionEvents.events() ++
             PushEvents.events() ++
             StatusEvents.events() ++
-            LegalHoldEvents.events()
+            LegalHoldEvents.events() ++
+            ImportEvents.events()
 
   @by_name Map.new(@events, fn entry -> {entry.name, entry} end)
 

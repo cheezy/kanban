@@ -156,6 +156,95 @@ defmodule Kanban.Imports.StagingTest do
       Repo.delete!(run)
       assert {:error, :not_found} = Staging.upsert_page(run, [item("10001")])
     end
+
+    test "stages nothing for a run that is no longer fetching", %{run: run} do
+      run |> Ecto.Changeset.change(status: :cancelled) |> Repo.update!()
+
+      assert {:error, :not_fetching} = Staging.upsert_page(run, [item("10001")])
+      assert staged(run) == []
+    end
+  end
+
+  describe "upsert_page/3 with a cursor" do
+    test "writes the next page's token and the progress with the page", %{run: run} do
+      progress = %{"done" => 1, "pages" => 1}
+
+      assert {:ok, _bytes} =
+               Staging.upsert_page(run, [item("10001")], %{
+                 page_token: "tok-2",
+                 progress: progress
+               })
+
+      stored = Repo.reload!(run)
+      assert stored.page_token == "tok-2"
+      assert stored.progress == progress
+    end
+
+    test "writes no cursor when the page is over the limit", %{run: run} do
+      Application.put_env(:kanban, Kanban.Imports, staging_limit_bytes: 1)
+
+      assert {:error, :staging_limit} =
+               Staging.upsert_page(run, [item("10001")], %{page_token: "tok-2", progress: %{}})
+
+      assert Repo.reload!(run).page_token == nil
+    end
+
+    test "writes no cursor for a run that is no longer fetching", %{run: run} do
+      run |> Ecto.Changeset.change(status: :cancelled) |> Repo.update!()
+
+      assert {:error, :not_fetching} =
+               Staging.upsert_page(run, [], %{page_token: "tok-2", progress: %{"done" => 9}})
+
+      assert %{page_token: nil, progress: %{}} = Repo.reload!(run)
+    end
+  end
+
+  describe "purge_expired/1" do
+    test "purges settled runs and runs imported by the cutoff", %{workspace: workspace} do
+      cutoff = ~U[2026-12-01 00:00:00Z]
+
+      purged =
+        for attrs <- [
+              %{status: :failed},
+              %{status: :cancelled},
+              %{status: :undone},
+              %{status: :imported, imported_at: cutoff},
+              %{status: :imported, imported_at: DateTime.add(cutoff, -1, :day)}
+            ],
+            do: staged_run(workspace, attrs)
+
+      kept =
+        for attrs <- [
+              %{status: :fetching},
+              %{status: :fetched},
+              %{status: :imported, imported_at: DateTime.add(cutoff, 1, :second)}
+            ],
+            do: staged_run(workspace, attrs)
+
+      assert Staging.purge_expired(cutoff) == 5
+
+      for run <- purged, do: assert(staged(run) == [])
+      for run <- kept, do: assert([_row] = staged(run))
+    end
+  end
+
+  # A run in any status with one staged row, written straight to the table.
+  defp staged_run(workspace, attrs) do
+    run = run_fixture(workspace, attrs)
+    now = DateTime.utc_now(:second)
+
+    Repo.insert_all(StagedItem, [
+      %{
+        run_id: run.id,
+        external_id: "1",
+        data: %{},
+        byte_size: 2,
+        inserted_at: now,
+        updated_at: now
+      }
+    ])
+
+    run
   end
 
   describe "purge/1" do

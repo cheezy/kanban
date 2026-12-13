@@ -3,7 +3,7 @@ defmodule Kanban.Imports.Staging do
   Writes fetched issues into staging and empties it
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6.3 and 16.3).
 
-  `upsert_page/2` writes one page of issues for a run in one transaction. It
+  `upsert_page/3` writes one page of issues for a run in one transaction. It
   upserts on `(run_id, external_id)`, so a retried page replaces its rows and
   never duplicates them, and sets each row's `byte_size` to the length of its
   `data` encoded as JSON. In the same transaction it sums the run's
@@ -57,28 +57,72 @@ defmodule Kanban.Imports.Staging do
           optional(:parent_key) => String.t() | nil
         }
 
+  @typedoc """
+  Where the fetch stands after a page: Jira's `nextPageToken` for the next
+  page (nil after the last) and the run's progress map.
+  """
+  @type cursor :: %{page_token: String.t() | nil, progress: map()}
+
   @doc """
   Upserts one page of issues for `run` and checks the run's staged total
   against the limit, in one transaction.
 
+  The run must still be `fetching`: a run that has been cancelled, failed or
+  moved on stages nothing, so a page in flight when the importer pressed
+  Cancel cannot bring back the rows Cancel purged. With a `cursor`, the run's
+  `page_token` and `progress` are written in the same transaction, so a page
+  and the token of the page after it commit together and a retried job
+  resumes after the last page that committed.
+
   Returns `{:ok, staged_bytes}`, the run's total after the page, or
   `{:error, :staging_limit}` when the page would take the total over the
-  limit, in which case nothing of the page is written. Returns
-  `{:error, :not_found}` when the run no longer exists. An issue that appears
-  twice in one page is written once, the later copy winning.
+  limit, in which case nothing of the page (and no cursor) is written.
+  Returns `{:error, :not_found}` when the run no longer exists and
+  `{:error, :not_fetching}` when it is no longer fetching. An issue that
+  appears twice in one page is written once, the later copy winning.
   """
-  @spec upsert_page(Run.t(), [item()]) ::
-          {:ok, non_neg_integer()} | {:error, :staging_limit | :not_found}
-  def upsert_page(%Run{id: run_id}, items) when is_list(items) do
+  @spec upsert_page(Run.t(), [item()], cursor() | nil) ::
+          {:ok, non_neg_integer()} | {:error, :staging_limit | :not_found | :not_fetching}
+  def upsert_page(%Run{id: run_id}, items, cursor \\ nil) when is_list(items) do
     rows = build_rows(run_id, items)
-    limit = limit_bytes()
+    Repo.transact(fn -> stage_rows(run_id, rows, cursor) end)
+  end
 
-    Repo.transact(fn ->
-      with :ok <- lock_run(run_id) do
-        insert_rows(rows)
-        check_limit(staged_bytes_for(run_id), limit)
-      end
-    end)
+  defp stage_rows(run_id, rows, cursor) do
+    with :ok <- lock_fetching_run(run_id),
+         :ok <- insert_rows(rows),
+         {:ok, total} <- run_id |> staged_bytes_for() |> check_limit(limit_bytes()),
+         :ok <- write_cursor(run_id, cursor) do
+      {:ok, total}
+    end
+  end
+
+  @doc """
+  Deletes the staged items of every run that no longer needs them: a run
+  `imported` at or before `imported_cutoff`, and any `failed`, `cancelled` or
+  `undone` run (those purge their own staging as they settle; this catches
+  what a crash left). Returns how many rows it deleted.
+
+  Section 17 also keeps a run's staging while one of its boards has failed or
+  a rewrite is open; those tables arrive with the tasks that write them, and
+  this rule gains the guard then.
+  """
+  @spec purge_expired(DateTime.t()) :: non_neg_integer()
+  def purge_expired(%DateTime{} = imported_cutoff) do
+    expired_runs =
+      from(r in Run,
+        where:
+          (r.status == :imported and r.imported_at <= ^imported_cutoff) or
+            r.status in [:failed, :cancelled, :undone],
+        select: r.id
+      )
+
+    {count, _} =
+      StagedItem
+      |> where([s], s.run_id in subquery(expired_runs))
+      |> Repo.delete_all()
+
+    count
   end
 
   @doc "Deletes every staged item of `run`. Returns `{:ok, deleted_count}`."
@@ -133,12 +177,13 @@ defmodule Kanban.Imports.Staging do
     }
   end
 
-  defp lock_run(run_id) do
-    query = from(r in Run, where: r.id == ^run_id, select: r.id, lock: "FOR UPDATE")
+  defp lock_fetching_run(run_id) do
+    query = from(r in Run, where: r.id == ^run_id, select: r.status, lock: "FOR UPDATE")
 
     case Repo.one(query) do
       nil -> {:error, :not_found}
-      _id -> :ok
+      :fetching -> :ok
+      _other -> {:error, :not_fetching}
     end
   end
 
@@ -151,6 +196,18 @@ defmodule Kanban.Imports.Staging do
         conflict_target: [:run_id, :external_id]
       )
     end)
+  end
+
+  defp write_cursor(_run_id, nil), do: :ok
+
+  defp write_cursor(run_id, %{page_token: token, progress: progress}) when is_map(progress) do
+    Run
+    |> where([r], r.id == ^run_id)
+    |> Repo.update_all(
+      set: [page_token: token, progress: progress, updated_at: DateTime.utc_now(:second)]
+    )
+
+    :ok
   end
 
   defp staged_bytes_for(run_id) do

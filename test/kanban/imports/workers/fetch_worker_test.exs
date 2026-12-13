@@ -1,0 +1,470 @@
+defmodule Kanban.Imports.Workers.FetchWorkerTest do
+  # Feature flags, plan enforcement and the staging limit are global state.
+  use Kanban.DataCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
+
+  import ExUnit.CaptureLog
+  import Ecto.Query
+  import Kanban.AccountsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.TelemetryHelpers
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.AuditLog
+  alias Kanban.FeatureFlags
+  alias Kanban.Imports.Connection
+  alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Run
+  alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Workers.FetchWorker
+  alias Kanban.JiraFixtures
+  alias Kanban.JiraStub
+  alias Kanban.Organizations.OrganizationMember
+  alias Kanban.Repo
+
+  @site "https://example-site.atlassian.net"
+  @search "/rest/api/3/search/jql"
+
+  setup do
+    organization = organization_fixture()
+    admin = user_fixture()
+    organization_member_fixture(organization, admin, :org_admin)
+    workspace = org_workspace_fixture(organization, name: "Platform")
+    :ok = FeatureFlags.enable_for_user(:jira_import, admin)
+    connection = connection_fixture(workspace, admin, site_url: @site)
+
+    run =
+      run_fixture(workspace, %{
+        status: :fetching,
+        connection_id: connection.id,
+        created_by_id: admin.id,
+        scope: %{"projects" => ["STRA", "STRB"], "epics" => []}
+      })
+
+    %{
+      organization: organization,
+      admin: admin,
+      workspace: workspace,
+      connection: connection,
+      run: run
+    }
+  end
+
+  defp token(name), do: JiraFixtures.load!(name)["nextPageToken"]
+
+  defp staged(run) do
+    StagedItem
+    |> where([s], s.run_id == ^run.id)
+    |> order_by([s], s.key)
+    |> Repo.all()
+  end
+
+  defp perform(run, opts \\ []), do: perform_job(FetchWorker, %{run_id: run.id}, opts)
+
+  defp searches(requests), do: for({"POST", @search, body} <- requests, do: body)
+
+  describe "a fetch from start to finish" do
+    test "stages both pages once each and moves the run to fetched", %{run: run} do
+      JiraStub.stub_fetch()
+      :ok = Fetch.subscribe(run.id)
+
+      assert :ok = perform(run)
+
+      fetched = Repo.reload!(run)
+      assert fetched.status == :fetched
+      assert fetched.page_token == nil
+      assert fetched.error == nil
+
+      assert fetched.progress == %{"phase" => "issues", "done" => 12, "total" => 12, "pages" => 2}
+
+      rows = staged(run)
+      assert length(rows) == 12
+      assert rows |> Enum.map(& &1.external_id) |> Enum.uniq() |> length() == 12
+      assert "STRA-1" in Enum.map(rows, & &1.key)
+      assert "STRB-8" in Enum.map(rows, & &1.key)
+
+      assert_receive {:import_run_updated, %{id: id, status: :fetched}} when id == run.id
+    end
+
+    test "asks for every field and the changelog, in key order, page after page", %{run: run} do
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(run)
+
+      assert [first, second] = searches(JiraStub.requests())
+      refute Map.has_key?(first, "nextPageToken")
+      assert first["fields"] == ["*all"]
+      assert first["expand"] == "changelog"
+      assert first["jql"] =~ ~r/ORDER BY key ASC\z/
+      assert second["nextPageToken"] == token("search_jql_page_1")
+    end
+
+    test "a job run again for a fetched run does nothing", %{run: run} do
+      JiraStub.stub_fetch()
+      assert :ok = perform(run)
+      _ = JiraStub.requests()
+
+      assert :ok = perform(run)
+
+      assert JiraStub.requests() == []
+      assert length(staged(run)) == 12
+    end
+
+    test "stores each staged item as its normalised JSON", %{run: run} do
+      JiraStub.stub_fetch()
+      assert :ok = perform(run)
+
+      [row | _rest] = staged(run)
+      assert row.key == "STRA-1"
+      assert row.data["external_key"] == "STRA-1"
+      assert is_binary(row.status_category)
+      assert row.byte_size > 0
+    end
+
+    test "records the connection's use for the credential's idle expiry", ctx do
+      JiraStub.stub_fetch()
+      assert Repo.get!(Connection, ctx.connection.id).last_used_at == nil
+
+      assert :ok = perform(ctx.run)
+
+      assert %DateTime{} = Repo.get!(Connection, ctx.connection.id).last_used_at
+    end
+
+    test "emits one fetch span and logs neither the token nor the account", ctx do
+      attach_telemetry([:kanban, :import, :fetch, :stop])
+      JiraStub.stub_fetch()
+
+      log = capture_log(fn -> assert :ok = perform(ctx.run) end)
+
+      assert_receive {:telemetry_event, [:kanban, :import, :fetch, :stop], measurements, metadata}
+      assert measurements.items == 12
+      assert measurements.api_calls == 5
+      assert measurements.rate_limited == 0
+      assert metadata.outcome == :fetched
+      assert metadata.source == :jira_cloud
+      assert metadata.run_id == ctx.run.id
+
+      connection = Repo.get!(Connection, ctx.connection.id)
+      refute log =~ connection.api_token
+      refute log =~ connection.email
+      refute inspect(metadata) =~ connection.api_token
+    end
+  end
+
+  describe "a retried job" do
+    test "resumes from the stored page token without duplicates", %{run: run} do
+      page_token = token("search_jql_page_1")
+
+      JiraStub.stub_fetch(%{{:search, page_token} => {503, %{}}})
+
+      assert {:error, {:http_status, 503}} = perform(run)
+
+      stopped = Repo.reload!(run)
+      assert stopped.status == :fetching
+      assert stopped.page_token == page_token
+      assert length(staged(run)) == 4
+      _ = JiraStub.requests()
+
+      JiraStub.stub_fetch()
+      assert :ok = perform(run, attempt: 2)
+
+      requests = JiraStub.requests()
+      assert [resumed] = searches(requests)
+      assert resumed["nextPageToken"] == page_token
+      # The total was counted on the first attempt.
+      refute Enum.any?(requests, fn {_m, path, _p} -> path =~ "approximate-count" end)
+
+      fetched = Repo.reload!(run)
+      assert fetched.status == :fetched
+      assert fetched.progress["done"] == 12
+      assert fetched.progress["pages"] == 2
+      assert length(staged(run)) == 12
+    end
+
+    test "finishes a run whose last page committed before the job stopped", %{run: run} do
+      run =
+        run
+        |> Ecto.Changeset.change(progress: %{"done" => 12, "total" => 12, "pages" => 2})
+        |> Repo.update!()
+
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(run)
+
+      assert Repo.reload!(run).status == :fetched
+      assert searches(JiraStub.requests()) == []
+    end
+
+    test "fails the run as jira_unavailable on its last attempt", %{run: run} do
+      JiraStub.stub_fetch(%{{:search, nil} => {503, %{}}})
+
+      assert :ok = perform(run, attempt: 10)
+
+      failed = Repo.reload!(run)
+      assert failed.status == :failed
+      assert failed.error == "jira_unavailable"
+    end
+  end
+
+  describe "a job that raises" do
+    defp raise_on_first_page do
+      JiraStub.stub_fetch(%{{:search, nil} => fn _payload -> raise "Jira stub crashed" end})
+    end
+
+    test "on its last attempt fails the run instead of leaving it fetching", %{run: run} do
+      raise_on_first_page()
+
+      assert_raise RuntimeError, fn -> perform(run, attempt: 10) end
+
+      assert %{status: :failed, error: "jira_unavailable"} = Repo.reload!(run)
+    end
+
+    test "before its last attempt leaves the run fetching for the retry", %{run: run} do
+      raise_on_first_page()
+
+      assert_raise RuntimeError, fn -> perform(run, attempt: 3) end
+
+      assert %{status: :fetching, error: nil} = Repo.reload!(run)
+    end
+  end
+
+  describe "rate limits" do
+    test "a 429 snoozes the job for Retry-After seconds", %{run: run} do
+      attach_telemetry([:kanban, :import, :fetch, :stop])
+
+      JiraStub.stub_fetch(%{{:search, nil} => :rate_limited})
+
+      assert {:snooze, 1} = perform(run)
+
+      assert Repo.reload!(run).status == :fetching
+      assert staged(run) == []
+
+      assert_receive {:telemetry_event, _event, %{rate_limited: 1}, %{outcome: :snoozed}}
+    end
+
+    test "fails the run as rate_limited after 20 snoozes", %{run: run} do
+      JiraStub.stub_fetch(%{{:search, nil} => :rate_limited})
+
+      assert :ok = perform(run, meta: %{"snoozed" => 20})
+
+      failed = Repo.reload!(run)
+      assert failed.status == :failed
+      assert failed.error == "rate_limited"
+    end
+  end
+
+  describe "a fetch that cannot go on" do
+    setup do
+      previous = Application.get_env(:kanban, Kanban.Imports)
+      on_exit(fn -> restore_env(previous) end)
+    end
+
+    test "the staging limit fails the run and stages nothing", %{run: run} do
+      Application.put_env(:kanban, Kanban.Imports, staging_limit_bytes: 1)
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(run)
+
+      failed = Repo.reload!(run)
+      assert failed.status == :failed
+      assert failed.error == "staging_limit"
+      assert staged(run) == []
+    end
+
+    test "a refused token on a later page fails the run and purges what it staged", %{run: run} do
+      page_token = token("search_jql_page_1")
+
+      JiraStub.stub_fetch(%{{:search, page_token} => {401, %{}}})
+
+      assert :ok = perform(run)
+
+      failed = Repo.reload!(run)
+      assert failed.status == :failed
+      assert failed.error == "unauthorized"
+      assert staged(run) == []
+    end
+
+    test "a query Jira refuses fails the run as invalid_query", %{run: run} do
+      JiraStub.stub_fetch(%{{:search, nil} => {400, %{}}})
+
+      assert :ok = perform(run)
+      assert %{status: :failed, error: "invalid_query"} = Repo.reload!(run)
+    end
+
+    test "a connection deleted before the job fails the run", ctx do
+      Repo.delete!(ctx.connection)
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(ctx.run)
+
+      assert %{status: :failed, error: "connection_missing"} = Repo.reload!(ctx.run)
+      assert JiraStub.requests() == []
+    end
+
+    test "a connection deleted mid-fetch fails the run before the next page", ctx do
+      [first, second] = [token("search_jql_page_1"), token("search_jql_page_2")]
+
+      pages = %{
+        nil => JiraFixtures.load!("search_jql_page_1"),
+        first => JiraFixtures.load!("search_jql_page_2"),
+        second => JiraFixtures.load!("search_jql_last_page")
+      }
+
+      delete_then_answer = fn _payload ->
+        Repo.delete!(ctx.connection)
+        pages[first]
+      end
+
+      JiraStub.stub_pages(pages, %{{:search, first} => delete_then_answer})
+
+      assert :ok = perform(ctx.run)
+
+      assert %{status: :failed, error: "connection_missing"} = Repo.reload!(ctx.run)
+      assert staged(ctx.run) == []
+      refute JiraStub.requests() |> searches() |> Enum.any?(&(&1["nextPageToken"] == second))
+    end
+
+    test "a deleted token fails the run as token_missing", ctx do
+      ctx.connection |> Ecto.Changeset.change(api_token: nil) |> Repo.update!()
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(ctx.run)
+      assert %{status: :failed, error: "token_missing"} = Repo.reload!(ctx.run)
+    end
+
+    test "a creator who is no longer an org-admin fails the run", ctx do
+      # Still a member of the workspace, so the role check is what refuses.
+      workspace_member_fixture(ctx.workspace, ctx.admin, :member)
+
+      OrganizationMember
+      |> where([m], m.user_id == ^ctx.admin.id)
+      |> Repo.update_all(set: [role: :member])
+
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(ctx.run)
+
+      assert %{status: :failed, error: "not_allowed"} = Repo.reload!(ctx.run)
+      assert JiraStub.requests() == []
+      assert [refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+      assert refused.metadata["action"] == "fetch"
+      assert refused.metadata["run_id"] == ctx.run.id
+    end
+
+    test "a run with no creator fails rather than staying fetching", ctx do
+      run = ctx.run |> Ecto.Changeset.change(created_by_id: nil) |> Repo.update!()
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(run)
+      assert %{status: :failed, error: "not_allowed"} = Repo.reload!(run)
+    end
+  end
+
+  describe "cancel" do
+    test "a run cancelled before the job starts makes no request", %{run: run} do
+      run |> Ecto.Changeset.change(status: :cancelled) |> Repo.update!()
+      JiraStub.stub_fetch()
+
+      assert :ok = perform(run)
+
+      assert JiraStub.requests() == []
+      assert Repo.reload!(run).status == :cancelled
+    end
+
+    test "a cancel during the last page leaves the run cancelled with nothing staged", ctx do
+      page_token = token("search_jql_page_1")
+      admin_scope = Scope.for_user(ctx.admin)
+
+      cancel_then_answer = fn _payload ->
+        {:ok, _cancelled} = Fetch.cancel_run(admin_scope, Repo.reload!(ctx.run))
+        JiraFixtures.load!("search_jql_last_page")
+      end
+
+      JiraStub.stub_fetch(%{{:search, page_token} => cancel_then_answer})
+
+      assert :ok = perform(ctx.run)
+
+      assert Repo.reload!(ctx.run).status == :cancelled
+      assert staged(ctx.run) == []
+    end
+  end
+
+  describe "issues Jira cut short" do
+    test "reads every comment and the whole changelog of an issue cut short", %{run: run} do
+      pages = %{nil => JiraFixtures.load!("search_jql_media_and_cut_short")}
+      JiraStub.stub_pages(pages)
+
+      assert :ok = perform(run)
+
+      cut_short = run |> staged() |> Enum.find(&(&1.key == "STRA-29"))
+      assert length(cut_short.data["comments"]) == 60
+
+      requests = JiraStub.requests()
+
+      assert [%{"startAt" => "0"}] =
+               for({"GET", "/rest/api/3/issue/10041/comment", params} <- requests, do: params)
+
+      changelog_starts =
+        for {"GET", "/rest/api/3/issue/10041/changelog", %{"startAt" => start}} <- requests,
+            do: start
+
+      assert changelog_starts == ["0", "100"]
+
+      # STRA-17 holds all of its comments and history, so nothing more is read.
+      refute Enum.any?(requests, fn {_m, path, _p} -> path =~ "/issue/10029/" end)
+    end
+
+    test "keeps only the newest 500 comments", %{run: run} do
+      recorded = JiraFixtures.load!("search_jql_media_and_cut_short")
+
+      issues =
+        Enum.map(recorded["issues"], fn
+          %{"key" => "STRA-29"} = issue -> put_in(issue, ["fields", "comment", "total"], 700)
+          issue -> issue
+        end)
+
+      pages = %{nil => %{recorded | "issues" => issues}}
+
+      comments = fn _payload ->
+        %{"startAt" => 200, "maxResults" => 100, "total" => 700, "comments" => []}
+      end
+
+      JiraStub.stub_pages(pages, %{{"GET", "/rest/api/3/issue/10041/comment"} => comments})
+
+      assert :ok = perform(run)
+
+      assert [%{"startAt" => "200"}] =
+               for(
+                 {"GET", "/rest/api/3/issue/10041/comment", params} <- JiraStub.requests(),
+                 do: params
+               )
+    end
+  end
+
+  describe "job arguments" do
+    test "carry only the run id", ctx do
+      draft =
+        run_fixture(ctx.workspace, %{
+          connection_id: ctx.connection.id,
+          created_by_id: ctx.admin.id,
+          scope: %{"projects" => ["STRA"], "epics" => []}
+        })
+
+      admin_scope = Scope.for_user(ctx.admin)
+      assert {:ok, %Run{status: :fetching}} = Fetch.start_fetch(admin_scope, draft)
+
+      assert [job] = all_enqueued(worker: FetchWorker)
+      assert job.args == %{"run_id" => draft.id}
+      assert job.queue == "imports"
+    end
+
+    test "a job without a run id does nothing" do
+      assert :ok = perform_job(FetchWorker, %{})
+    end
+  end
+
+  defp restore_env(nil), do: Application.delete_env(:kanban, Kanban.Imports)
+  defp restore_env(previous), do: Application.put_env(:kanban, Kanban.Imports, previous)
+end

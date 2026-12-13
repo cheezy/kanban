@@ -764,6 +764,7 @@ defmodule KanbanWeb.Router do
       live "/imports", ImportLive.Index, :index
       live "/imports/new", ImportLive.New, :new
       live "/imports/:id/scope", ImportLive.Scope, :scope
+      live "/imports/:id", ImportLive.Show, :show
       live "/boards/:id/edit", BoardLive.Form, :edit
 
       live "/boards/:id", BoardLive.Show, :show

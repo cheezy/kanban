@@ -3,7 +3,9 @@ defmodule Kanban.Imports do
   The Jira import context (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`).
 
   Every public function takes the caller's `current_scope` first, and the
-  import pages, workers and rewrite API call only this module. Each action
+  import pages, workers and rewrite API call only this module, which
+  delegates to the focused modules beside it (`Kanban.Imports.Page`,
+  `Kanban.Imports.Fetch`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -19,18 +21,19 @@ defmodule Kanban.Imports do
   alias Kanban.AuditLog
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Page
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Organizations
-  alias Kanban.Plans
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Workspace
 
-  @type page_state :: :admin | :member | :locked | :organization_only
+  @type page_state :: Page.page_state()
 
   @typedoc """
   Why a connection action did not happen. The first five are refusals
@@ -89,48 +92,33 @@ defmodule Kanban.Imports do
 
   def destination_workspace(_scope), do: nil
 
-  @doc """
-  What the Imports page shows for this scope and destination workspace:
-
-    * `:admin`: an enabled org-admin who may import (`can_import?/2`).
-    * `:member`: someone in an Organization workspace who is not an org-admin.
-    * `:locked`: a personal workspace, or none, for someone without paid
-      access while plans are enforced (the plan prompt).
-    * `:organization_only`: a personal workspace, or none, for anyone else. The
-      MVP imports into Organization workspaces only, so they are asked to
-      switch to one.
-
-  Writes nothing and emits nothing. The caller has already checked the
-  `:jira_import` flag.
-  """
+  @doc "See `Kanban.Imports.Page.page_state/2`."
   @spec page_state(Scope.t() | nil, Workspace.t() | nil) :: page_state()
-  def page_state(scope, %Workspace{organization_id: organization_id} = workspace)
-      when is_integer(organization_id) do
-    if can_import?(scope, workspace), do: :admin, else: :member
-  end
+  defdelegate page_state(scope, workspace), to: Page
 
-  def page_state(scope, _personal_or_none) do
-    if Plans.user_unlocked?(scope), do: :organization_only, else: :locked
-  end
+  @doc "See `Kanban.Imports.Page.org_admin_names/2`."
+  @spec org_admin_names(Scope.t() | nil, Workspace.t() | nil) :: [String.t()]
+  defdelegate org_admin_names(scope, workspace), to: Page
+
+  @doc "See `Kanban.Imports.Fetch.start_fetch/3`."
+  @spec start_fetch(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error() | :invalid_scope}
+  defdelegate start_fetch(scope, run, opts \\ []), to: Fetch
+
+  @doc "See `Kanban.Imports.Fetch.cancel_run/3`."
+  @spec cancel_run(Scope.t() | nil, Run.t(), keyword()) :: {:ok, Run.t()} | {:error, run_error()}
+  defdelegate cancel_run(scope, run, opts \\ []), to: Fetch
 
   @doc """
-  The display names of the enabled org-admins who can run imports into
-  `workspace`, for a person in the same Organization; an empty list for anyone
-  else, or for a workspace outside an Organization. A name falls back to the
-  email address.
+  Subscribes the caller to the run `run_id`'s changes
+  (`Kanban.Imports.Fetch.subscribe/1`), only once `get_run/2` has found the
+  run for this scope: anyone else gets `{:error, :not_found}` and no
+  subscription.
   """
-  @spec org_admin_names(Scope.t() | nil, Workspace.t() | nil) :: [String.t()]
-  def org_admin_names(
-        %Scope{organization_membership: %{organization_id: organization_id}},
-        %Workspace{organization_id: organization_id}
-      )
-      when is_integer(organization_id) do
-    organization_id
-    |> Organizations.list_enabled_org_admins()
-    |> Enum.map(&display_name/1)
+  @spec subscribe_run(Scope.t() | nil, integer()) :: :ok | {:error, :not_found | term()}
+  def subscribe_run(scope, run_id) when is_integer(run_id) do
+    with {:ok, run} <- get_run(scope, run_id), do: Fetch.subscribe(run.id)
   end
-
-  def org_admin_names(_scope, _workspace), do: []
 
   @doc """
   Re-reads the scope's user and `workspace_id` from the database for an
@@ -483,7 +471,4 @@ defmodule Kanban.Imports do
       _unreachable -> {:error, :workspace_unreachable}
     end
   end
-
-  defp display_name(%User{name: name}) when is_binary(name) and name != "", do: name
-  defp display_name(%User{email: email}), do: email
 end

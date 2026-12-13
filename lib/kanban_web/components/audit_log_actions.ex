@@ -130,6 +130,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("import_connection_deleted"),
     do: pgettext("audit action", "Jira connection deleted")
 
+  def action_label("import_run_started"),
+    do: pgettext("audit action", "Jira import fetch started")
+
   def action_label("legal_hold_export_requested"),
     do: pgettext("audit action", "Legal hold data export requested")
 

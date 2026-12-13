@@ -251,10 +251,21 @@
           )}
         </p>
 
-        <div style="margin-top: 14px;">
+        <div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px;">
+          <.button
+            id="fetch-scope"
+            variant="primary"
+            name="intent"
+            value="fetch"
+            disabled={is_nil(@projects) or @chosen_projects == []}
+            phx-disable-with={gettext("Starting…")}
+          >
+            {gettext("Save and fetch")}
+          </.button>
           <.button
             id="save-scope"
-            variant="primary"
+            name="intent"
+            value="save"
             disabled={is_nil(@projects) or @chosen_projects == []}
             phx-disable-with={gettext("Saving…")}
           >

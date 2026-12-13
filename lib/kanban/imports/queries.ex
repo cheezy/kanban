@@ -191,21 +191,96 @@ defmodule Kanban.Imports.Queries do
   provided it is not archived, in the same transaction. A move that settles a
   run (`Kanban.Imports.Run.settling?/1`) skips that check, so a run in an
   archived workspace can still fail or be cancelled. Entering `fetching`
-  stamps `last_fetched_at`.
+  stamps `last_fetched_at`, and entering `imported` stamps `imported_at`.
+  `changes` may set `:error`, the fixed code a failed run ends with, in the
+  same update; any other key is ignored.
 
   Returns `{:ok, run}`, `{:error, :invalid_transition}` for a move not in
   `Kanban.Imports.Run.transitions/0`, `{:error, :workspace_archived}`, or
   `{:error, :stale}` when the run has already moved (or is gone).
   """
-  @spec transition_run(Run.t(), Run.status()) ::
+  @spec transition_run(Run.t(), Run.status(), keyword()) ::
           {:ok, Run.t()} | {:error, :invalid_transition | :workspace_archived | :stale}
-  def transition_run(%Run{status: from} = run, to) do
+  def transition_run(%Run{status: from} = run, to, changes \\ []) when is_list(changes) do
     if Run.allowed?(from, to),
-      do: Repo.transact(fn -> compare_and_set(run, to) end),
+      do: Repo.transact(fn -> compare_and_set(run, to, Keyword.take(changes, [:error])) end),
       else: {:error, :invalid_transition}
   end
 
-  defp compare_and_set(%Run{id: id, workspace_id: workspace_id, status: from}, to) do
+  @doc """
+  The run `run_id`, in whatever workspace, or nil. For the fetch job only,
+  which holds a run id and no user; everything else reads a run through its
+  workspace (`get_run/2`).
+  """
+  @spec get_run_by_id(integer()) :: Run.t() | nil
+  def get_run_by_id(run_id) when is_integer(run_id), do: Repo.get(Run, run_id)
+
+  @doc """
+  The workspace's run `run_id`, locked `FOR UPDATE` until the caller's
+  transaction ends, or nil. Cancel reads the run's current status under it,
+  so a fetch that finished a moment ago is cancelled from where it is now.
+  """
+  @spec lock_run(integer(), integer()) :: Run.t() | nil
+  def lock_run(workspace_id, run_id) when is_integer(workspace_id) and is_integer(run_id) do
+    from(r in Run,
+      where: r.id == ^run_id and r.workspace_id == ^workspace_id,
+      lock: "FOR UPDATE"
+    )
+    |> Repo.one()
+  end
+
+  @doc """
+  Records that the connection `connection_id` was just used for a request to
+  Jira. The credential's 30 idle days (section 5.3) count from it.
+  """
+  @spec touch_connection(integer(), DateTime.t()) :: :ok
+  def touch_connection(connection_id, %DateTime{} = now) when is_integer(connection_id) do
+    Connection
+    |> where([c], c.id == ^connection_id)
+    |> Repo.update_all(set: [last_used_at: now])
+
+    :ok
+  end
+
+  @doc """
+  Deletes the stored credential of every connection with a token that has not
+  been used since `cutoff` (or, never used, was saved before it), keeping the
+  connection itself (section 5.3: expiry deletes only the credential).
+
+  The token is never loaded. Returns the expired connections as
+  `%{id, workspace_id, organization_id}`, for their audit rows.
+  """
+  @spec expire_idle_credentials(DateTime.t()) :: [
+          %{id: integer(), workspace_id: integer(), organization_id: integer() | nil}
+        ]
+  def expire_idle_credentials(%DateTime{} = cutoff) do
+    {_count, expired} =
+      from(c in Connection,
+        where: not is_nil(c.api_token),
+        where: coalesce(c.last_used_at, c.inserted_at) <= ^cutoff,
+        select: %{id: c.id, workspace_id: c.workspace_id}
+      )
+      |> Repo.update_all(set: [api_token: nil, updated_at: DateTime.utc_now(:second)])
+
+    add_organization_ids(expired)
+  end
+
+  defp add_organization_ids([]), do: []
+
+  defp add_organization_ids(expired) do
+    ids = expired |> Enum.map(& &1.workspace_id) |> Enum.uniq()
+
+    organizations =
+      from(w in Workspace, where: w.id in ^ids, select: {w.id, w.organization_id})
+      |> Repo.all()
+      |> Map.new()
+
+    expired
+    |> Enum.map(&Map.put(&1, :organization_id, Map.get(organizations, &1.workspace_id)))
+    |> Enum.sort_by(& &1.id)
+  end
+
+  defp compare_and_set(%Run{id: id, workspace_id: workspace_id, status: from}, to, changes) do
     with :ok <- check_workspace_for(workspace_id, to) do
       now = DateTime.utc_now(:second)
 
@@ -213,7 +288,7 @@ defmodule Kanban.Imports.Queries do
         where: r.id == ^id and r.workspace_id == ^workspace_id and r.status == ^from,
         select: r
       )
-      |> Repo.update_all(set: [status: to, updated_at: now] ++ stamp(to, now))
+      |> Repo.update_all(set: [status: to, updated_at: now] ++ stamp(to, now) ++ changes)
       |> case do
         {1, [moved]} -> {:ok, moved}
         {0, _rows} -> {:error, :stale}
@@ -226,6 +301,7 @@ defmodule Kanban.Imports.Queries do
   end
 
   defp stamp(:fetching, now), do: [last_fetched_at: now]
+  defp stamp(:imported, now), do: [imported_at: now]
   defp stamp(_to, _now), do: []
 
   # FOR SHARE conflicts with the FOR UPDATE that archiving takes on the

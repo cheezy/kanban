@@ -18,6 +18,11 @@ defmodule Kanban.Imports.Run do
   Each edge names the `Kanban.Imports.Policy` action it is checked as, so a
   refusal's audit row says which step was refused.
 
+  `page_token` and `progress` are the fetch's resume point and progress bar,
+  written with each staged page (`Kanban.Imports.Staging.upsert_page/3`);
+  `error` is the fixed code a failed run ended with (`Kanban.Imports.Fetch`),
+  never text from Jira; `imported_at` is when it reached `imported`.
+
   The run stores no credential, only `connection_id`. `workspace_id` and
   `created_by_id` are set by the caller, never cast from params, and
   `created_by_id` is recorded only and grants nothing (`Kanban.Imports.Policy`).
@@ -74,6 +79,8 @@ defmodule Kanban.Imports.Run do
     field :progress, :map, default: %{}
     field :page_token, :string
     field :last_fetched_at, :utc_datetime
+    field :error, :string
+    field :imported_at, :utc_datetime
     belongs_to :created_by, User
 
     timestamps(type: :utc_datetime)
