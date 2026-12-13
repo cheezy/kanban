@@ -759,8 +759,11 @@ defmodule KanbanWeb.Router do
       # with the flag off and re-checks flag, plan and role on every event
       # through Kanban.Imports. The Connect page (W3060) redirects anyone but
       # an org-admin, and Kanban.Imports re-checks the role on every action.
+      # The Scope page (W3063) does the same, and loads the run through
+      # Kanban.Imports.get_run/2, scoped to the destination workspace.
       live "/imports", ImportLive.Index, :index
       live "/imports/new", ImportLive.New, :new
+      live "/imports/:id/scope", ImportLive.Scope, :scope
       live "/boards/:id/edit", BoardLive.Form, :edit
 
       live "/boards/:id", BoardLive.Show, :show

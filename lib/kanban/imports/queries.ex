@@ -154,6 +154,35 @@ defmodule Kanban.Imports.Queries do
   end
 
   @doc """
+  Stores `scope` (a map `Kanban.Imports.Scope.new/1` validated) on `run`
+  with one compare-and-set update: the row changes only while it is still
+  `draft` and in the workspace `run` names, so a run that has moved on keeps
+  the scope it was fetched with.
+
+  In one transaction it first takes a share lock on the workspace row,
+  provided it is not archived, as `insert_run/3` does. Returns `{:ok, run}`,
+  `{:error, :not_draft}` when the run has left `draft` (or is gone), or
+  `{:error, :workspace_archived}`.
+  """
+  @spec update_draft_scope(Run.t(), map()) ::
+          {:ok, Run.t()} | {:error, :not_draft | :workspace_archived}
+  def update_draft_scope(%Run{id: id, workspace_id: workspace_id}, scope) when is_map(scope) do
+    Repo.transact(fn ->
+      with :ok <- lock_live_workspace(workspace_id) do
+        from(r in Run,
+          where: r.id == ^id and r.workspace_id == ^workspace_id and r.status == :draft,
+          select: r
+        )
+        |> Repo.update_all(set: [scope: scope, updated_at: DateTime.utc_now(:second)])
+        |> case do
+          {1, [run]} -> {:ok, run}
+          {0, _rows} -> {:error, :not_draft}
+        end
+      end
+    end)
+  end
+
+  @doc """
   Moves `run` to `to` with one compare-and-set update: the row changes only
   if it is still in `run.status` and still in the workspace `run` names, so
   of two callers holding the same run, exactly one wins.

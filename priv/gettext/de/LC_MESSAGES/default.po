@@ -1452,6 +1452,7 @@ msgid "Small"
 msgstr "Klein"
 
 #: lib/kanban_web/export/workspace_metrics_excel.ex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/task_live/components/completion_section.ex
 #, elixir-autogen, elixir-format
 msgid "Summary"
@@ -4449,6 +4450,7 @@ msgstr "Schließen"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/webhook_form.ex
 #: lib/kanban_web/live/import_live/new.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
 #: lib/kanban_web/live/task_live/components/comment_row.ex
@@ -11186,6 +11188,7 @@ msgstr "Widerrufen"
 msgid "The token could not be revoked. Please try again."
 msgstr "Das Token konnte nicht widerrufen werden. Bitte versuchen Sie es erneut."
 
+#: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
 #, elixir-autogen, elixir-format
 msgid "This workspace is archived."
@@ -18956,11 +18959,13 @@ msgstr "Importläufe"
 
 #: lib/kanban_web/live/import_live/index.ex
 #: lib/kanban_web/live/import_live/new.ex
+#: lib/kanban_web/live/import_live/scope.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are not available."
 msgstr "Importe sind nicht verfügbar."
 
 #: lib/kanban_web/live/import_live/index.html.heex
+#: lib/kanban_web/live/import_live/scope.ex
 #, elixir-autogen, elixir-format
 msgid "Imports are run by an org-admin of this Organization."
 msgstr "Importe werden von einem Org-Admin dieser Organisation ausgeführt."
@@ -18991,6 +18996,7 @@ msgid "Runs"
 msgstr "Läufe"
 
 #: lib/kanban_web/live/import_live/index.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid ", "
 msgstr ", "
@@ -19021,6 +19027,7 @@ msgid "Added on"
 msgstr "Hinzugefügt am"
 
 #: lib/kanban_web/live/import_live/new.html.heex
+#: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid "Back to Imports"
 msgstr "Zurück zu den Importen"
@@ -19215,3 +19222,130 @@ msgstr "Jira-Verbindung gespeichert"
 #, elixir-autogen, elixir-format
 msgid "Messages"
 msgstr "Nachrichten"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} open issue"
+msgid_plural "%{count} open issues"
+msgstr[0] "%{count} offene Aufgabe"
+msgstr[1] "%{count} offene Aufgaben"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} restricted issue in the chosen projects is skipped: issues with a security level are not imported."
+msgid_plural "%{count} restricted issues in the chosen projects are skipped: issues with a security level are not imported."
+msgstr[0] "%{count} eingeschränkte Aufgabe in den ausgewählten Projekten wird übersprungen: Aufgaben mit einer Sicherheitsstufe werden nicht importiert."
+msgstr[1] "%{count} eingeschränkte Aufgaben in den ausgewählten Projekten werden übersprungen: Aufgaben mit einer Sicherheitsstufe werden nicht importiert."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "About %{count} open issue chosen"
+msgid_plural "About %{count} open issues chosen"
+msgstr[0] "Etwa %{count} offene Aufgabe ausgewählt"
+msgstr[1] "Etwa %{count} offene Aufgaben ausgewählt"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "About this choice"
+msgstr "Zu dieser Auswahl"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Choose at least one project to import."
+msgstr "Wählen Sie mindestens ein Projekt für den Import aus."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose no epics to import all of a project's open work. Choosing epics imports only those epics and the issues under them."
+msgstr "Wählen Sie keine Epics, um alle offene Arbeit eines Projekts zu importieren. Wenn Sie Epics wählen, werden nur diese Epics und die Aufgaben darunter importiert."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose the Jira projects to bring across, and, if you like, only some of their epics."
+msgstr "Wählen Sie die Jira-Projekte, die übernommen werden sollen, und auf Wunsch nur einige ihrer Epics."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose what to import"
+msgstr "Auswahl für den Import"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Epics"
+msgstr "Epics"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Loading epics from Jira…"
+msgstr "Epics werden aus Jira geladen…"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Loading projects from Jira…"
+msgstr "Projekte werden aus Jira geladen…"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "No projects were chosen."
+msgstr "Es wurden keine Projekte ausgewählt."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can choose what to import."
+msgstr "Nur ein Org-Admin kann auswählen, was importiert wird."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Projects"
+msgstr "Projekte"
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Saving…"
+msgstr "Wird gespeichert…"
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "Scope saved."
+msgstr "Auswahl gespeichert."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "That import no longer exists."
+msgstr "Dieser Import existiert nicht mehr."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "The chosen projects have no open epics."
+msgstr "Die ausgewählten Projekte haben keine offenen Epics."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "The projects could not be loaded from Jira. Please try again."
+msgstr "Die Projekte konnten nicht aus Jira geladen werden. Bitte versuchen Sie es erneut."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "This Jira account cannot see any projects."
+msgstr "Dieses Jira-Konto kann keine Projekte sehen."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "This import is past choosing its scope, so its scope can no longer change."
+msgstr "Für diesen Import ist die Auswahl abgeschlossen; sie kann nicht mehr geändert werden."
+
+#: lib/kanban_web/live/import_live/scope.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection no longer exists. Start a new import."
+msgstr "Die Jira-Verbindung dieses Imports existiert nicht mehr. Starten Sie einen neuen Import."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "This release imports open work only: done work is left in Jira. Choosing done work, boards and filters comes in a later release."
+msgstr "Diese Version importiert nur offene Arbeit: Erledigte Arbeit bleibt in Jira. Die Auswahl von erledigter Arbeit, Boards und Filtern folgt in einer späteren Version."
+
+#: lib/kanban_web/live/import_live/scope.html.heex
+#, elixir-autogen, elixir-format
+msgid "Try again"
+msgstr "Erneut versuchen"

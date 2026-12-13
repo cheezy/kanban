@@ -159,6 +159,24 @@ defmodule Kanban.Imports.Sources.JiraCloud do
   def project_key?(key) when is_binary(key), do: Regex.match?(@project_key, key)
   def project_key?(_key), do: false
 
+  @doc """
+  The JQL every open count here (`list_projects/1`, `list_epics/2`) and the
+  fetch's query (`Kanban.Imports.Scope.to_jql/1`) end with: open work (status
+  category not Done) that is not restricted (no security level).
+  `restricted_count/2` counts the opposite and does not use it. One
+  definition, so the Scope page's open counts match what is fetched.
+  """
+  @spec open_and_unrestricted() :: String.t()
+  def open_and_unrestricted, do: @open_and_unrestricted
+
+  @doc """
+  Whether `key` is a Jira issue key: a project key, a dash, then a number
+  from 1 with no leading zero. Only keys that pass are put in JQL.
+  """
+  @spec issue_key?(term()) :: boolean()
+  def issue_key?(key) when is_binary(key), do: Regex.match?(@issue_key, key)
+  def issue_key?(_key), do: false
+
   # -- test_connection/1 -----------------------------------------------------
 
   defp display_name(%{"displayName" => name}) when is_binary(name) and name != "",
