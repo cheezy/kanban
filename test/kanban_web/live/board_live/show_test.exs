@@ -1134,6 +1134,10 @@ defmodule KanbanWeb.BoardLive.ShowTest do
       send(board_live.pid, {:show_task_modal, task.id})
       assert has_element?(board_live, "#app-shell #task-view-modal[data-delayed-modal]")
       refute has_element?(board_live, "main [data-delayed-modal]")
+
+      # A click outside the task view closes it; the edit form keeps what was typed.
+      assert has_element?(board_live, ~s|#task-view-modal[phx-hook="DelayedModalClickAway"]|)
+      refute has_element?(edit_live, "[data-delayed-modal][phx-hook]")
     end
 
     test "dragging a dependency to Done shows its dependent unblocked without a reload (D499)",

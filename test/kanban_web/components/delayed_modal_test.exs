@@ -150,6 +150,42 @@ defmodule KanbanWeb.DelayedModalTest do
     end
   end
 
+  describe "delayed_modal/1 — close on click away" do
+    test "is off by default, so a click outside a form never closes it" do
+      html =
+        render_component(&DelayedModal.delayed_modal/1,
+          id: "demo-modal",
+          label: "Demo dialog",
+          inner_block: simple_inner("Hello")
+        )
+
+      refute html =~ "phx-hook"
+    end
+
+    test "close_on_click_away attaches the click-away hook beside the cancel commands" do
+      html =
+        render_component(&DelayedModal.delayed_modal/1,
+          id: "demo-modal",
+          label: "Demo dialog",
+          close_on_click_away: true,
+          on_cancel: Phoenix.LiveView.JS.push("close_demo"),
+          inner_block: simple_inner("Hello")
+        )
+
+      assert html =~ ~s(phx-hook="DelayedModalClickAway")
+      # The hook reads data-cancel from its own element, so both sit on the root.
+      assert html =~ ~r/<div[^>]*id="demo-modal"[^>]*data-cancel="[^"]*close_demo[^>]*phx-hook=/s
+    end
+
+    test "the hook runs data-cancel from its own element and ignores scrollbar presses" do
+      js = File.read!("assets/js/hooks/delayed_modal_click_away.js")
+
+      assert js =~ "this.el.getAttribute('data-cancel')"
+      refute js =~ "querySelector('[data-cancel]')"
+      assert js =~ "onScrollbar(event)"
+    end
+  end
+
   describe "delayed_modal/1 — base render" do
     test "renders with default max_width when not mobile_fullscreen" do
       html =

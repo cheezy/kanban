@@ -45,6 +45,11 @@ defmodule KanbanWeb.DelayedModal do
     doc:
       "When true, the modal renders full-screen below the md breakpoint (no rounding, no outer padding, min-h-screen) and reverts to the centered max_width layout at md+."
 
+  attr :close_on_click_away, :boolean,
+    default: false,
+    doc:
+      "When true, a click outside the modal's container closes it, as the close button does. Off by default, so a click outside a form never throws away what was typed."
+
   slot :inner_block, required: true
 
   def delayed_modal(assigns) do
@@ -58,7 +63,7 @@ defmodule KanbanWeb.DelayedModal do
       data-cancel={JS.exec(@on_cancel, "phx-remove")}
       class="relative z-50 hidden"
       data-delayed-modal
-      phx-hook="DelayedModalClickAway"
+      phx-hook={@close_on_click_away && "DelayedModalClickAway"}
     >
       <div
         id={"#{@id}-bg"}
