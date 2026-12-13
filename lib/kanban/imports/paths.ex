@@ -1,0 +1,297 @@
+defmodule Kanban.Imports.Paths do
+  @moduledoc """
+  The choice made on the **Rewrite or import** page (`/imports/:id/paths`)
+  of a fetched run (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6A.2,
+  6A.3 and 17).
+
+  `list_paths/2` reads the run's staged items (only the fields the split
+  needs, `Kanban.Imports.Staging.split_items/1`) and returns one row per
+  entry of `Kanban.Imports.Rewrite.Split`: one per epic and one per
+  project's issues with no epic, with the counts, the path and the
+  not-started keys that would be rewritten. Not-started work is never
+  imported directly; an org-admin may only leave it in Jira.
+
+  `leave_in_jira/5` records that choice for one row, with a required reason,
+  the user who made it and when, in the run's `options` under
+  `"left_in_jira"`:
+
+      %{"left_in_jira" => %{
+          "STRA-1" => %{"epic_key" => "STRA-1", "project" => "STRA",
+                        "reason" => "...", "by_id" => 7, "at" => "2026-12-13T10:00:00Z"},
+          "no_epic:STRA" => %{"epic_key" => nil, "project" => "STRA", ...}}}
+
+  A row is named by its epic key, or `"no_epic:<project>"` for a project's
+  issues with no epic; a Jira key never holds a colon, so the two never
+  collide. `undo_leave/4` puts a row back. Both are allowed only while the
+  run is `fetched` (Import has not been pressed), and re-read the caller's
+  org-admin role at call time (`Kanban.Imports.reload/2`, then
+  `Kanban.Imports.authorize/4` as `:choose_paths`), so `created_by_id` on
+  the run grants nothing and someone demoted since the page opened is
+  refused with an `import_action_refused` audit row.
+
+  The reason is free text. It is stored on the run only; the
+  `import_rewrite_left_in_jira` audit row that carries it as
+  `left_in_jira_reason` is written when Import creates the rewrite (design
+  section 21.2), and it never reaches telemetry. Row ids and keys come from
+  untrusted Jira text and are compared as strings, never turned into atoms.
+  """
+
+  alias Kanban.Accounts
+  alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
+  alias Kanban.Imports
+  alias Kanban.Imports.Queries
+  alias Kanban.Imports.Rewrite.Split
+  alias Kanban.Imports.Run
+  alias Kanban.Imports.Staging
+
+  @options_key "left_in_jira"
+  @no_epic_prefix "no_epic:"
+
+  # Long enough for a sentence or two of why; the audit log keeps up to 2,000.
+  @reason_max 500
+
+  @typedoc "What the page shows for one epic or no-epic group."
+  @type row :: %{
+          id: String.t(),
+          epic_key: String.t() | nil,
+          epic_title: String.t() | nil,
+          project: String.t(),
+          path: Split.path(),
+          counts: Split.counts(),
+          rewrite: [String.t()],
+          leavable?: boolean(),
+          left_in_jira: left() | nil
+        }
+
+  @typedoc "A row left in Jira: the reason, who chose it and when."
+  @type left :: %{
+          reason: String.t(),
+          by_id: integer() | nil,
+          by_name: String.t() | nil,
+          at: DateTime.t() | nil
+        }
+
+  @typedoc """
+  Why a choice was not saved: a reason that is blank or too long, a row that
+  is not in the run's split or has nothing to rewrite, a run that is no
+  longer `fetched`, or a run error (`t:Kanban.Imports.run_error/0`).
+  """
+  @type error ::
+          :reason_required
+          | :reason_too_long
+          | :unknown_group
+          | :not_fetched
+          | Imports.run_error()
+
+  @doc "The longest reason `leave_in_jira/5` accepts, in characters."
+  @spec reason_max() :: pos_integer()
+  def reason_max, do: @reason_max
+
+  @doc """
+  The run `run_id` with its rows, in the order of
+  `Kanban.Imports.Rewrite.Split.split/2`. `{:error, :not_found}` for anyone
+  who cannot import into the scope's destination workspace
+  (`Kanban.Imports.get_run/2`). Writes nothing.
+  """
+  @spec list_paths(Scope.t() | nil, integer()) ::
+          {:ok, %{run: Run.t(), rows: [row()]}} | {:error, :not_found}
+  def list_paths(scope, run_id) when is_integer(run_id) do
+    with {:ok, run} <- Imports.get_run(scope, run_id) do
+      {:ok, %{run: run, rows: rows(run)}}
+    end
+  end
+
+  @doc """
+  Leaves the not-started work of the row `group` (see the moduledoc) in
+  Jira, with `reason`, recording the caller and the time in the run's
+  `options`. For a row that also holds started or done work, only the
+  not-started work stays in Jira.
+
+  Checked in this order: the caller's role (`:choose_paths`), the reason
+  (trimmed; blank gives `:reason_required`, over `reason_max/0` characters
+  `:reason_too_long`), the row (it must be in the run's split and have work
+  to rewrite, else `:unknown_group`), then, in one transaction, the
+  workspace under a share lock on its row (`:workspace_archived`) and the
+  run's status under a lock on the run (`:not_fetched`, or `:stale` when it
+  is gone). Leaving a row already left replaces its reason.
+  Options: `:surface` (default `:context`).
+  """
+  @spec leave_in_jira(Scope.t() | nil, Run.t(), String.t(), String.t() | nil, keyword()) ::
+          {:ok, Run.t()} | {:error, error()}
+  def leave_in_jira(scope, %Run{} = run, group, reason, opts \\ []) when is_binary(group) do
+    with {:ok, actor} <- rights(scope, run, opts),
+         {:ok, id, choice} <- build_choice(run, group, reason, actor) do
+      store_choice(run, id, choice)
+    end
+  end
+
+  defp store_choice(run, id, choice),
+    do: Queries.update_fetched_options(run, &{:ok, put_left(&1, id, choice)})
+
+  # The reason is checked before the row, so a blank reason never loads the
+  # staged items.
+  defp build_choice(run, group, reason, %User{id: user_id}) do
+    with {:ok, reason} <- validate_reason(reason),
+         {:ok, row} <- leavable_row(run, group) do
+      {:ok, row.id,
+       %{
+         "epic_key" => row.epic_key,
+         "project" => row.project,
+         "reason" => reason,
+         "by_id" => user_id,
+         "at" => DateTime.utc_now(:second) |> DateTime.to_iso8601()
+       }}
+    end
+  end
+
+  @doc """
+  Puts the row `group` back, so its not-started work is rewritten again.
+  The role and the run's status are checked as for `leave_in_jira/5`;
+  putting back a row that is not left changes nothing and succeeds.
+  Options: `:surface` (default `:context`).
+  """
+  @spec undo_leave(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, Imports.run_error() | :not_fetched}
+  def undo_leave(scope, %Run{} = run, group, opts \\ []) when is_binary(group) do
+    with {:ok, _actor} <- rights(scope, run, opts) do
+      Queries.update_fetched_options(run, &{:ok, delete_left(&1, group)})
+    end
+  end
+
+  @doc """
+  The id of a Split entry: its epic key, or `"no_epic:<project>"` for a
+  project's issues with no epic.
+  """
+  @spec group_id(%{epic_key: String.t() | nil, project: String.t()}) :: String.t()
+  def group_id(%{epic_key: epic_key}) when is_binary(epic_key), do: epic_key
+  def group_id(%{project: project}), do: @no_epic_prefix <> project
+
+  # -- rows ---------------------------------------------------------------------
+
+  defp rows(run) do
+    items = Staging.split_items(run)
+    titles = epic_titles(items)
+    left = left_choices(run)
+    names = left |> Map.values() |> Enum.map(& &1.by_id) |> user_names()
+
+    run
+    |> Split.split(items)
+    |> Enum.map(&row(&1, titles, left, names))
+  end
+
+  defp row(entry, titles, left, names) do
+    id = group_id(entry)
+
+    %{
+      id: id,
+      epic_key: entry.epic_key,
+      epic_title: entry.epic_key && Map.get(titles, entry.epic_key),
+      project: entry.project,
+      path: entry.path,
+      counts: entry.counts,
+      rewrite: entry.rewrite,
+      leavable?: leavable?(entry),
+      left_in_jira: left |> Map.get(id) |> with_name(names)
+    }
+  end
+
+  defp leavable?(%{path: path}), do: path in [:rewrite, :import_and_rewrite]
+
+  defp epic_titles(items) do
+    for %{key: key, data: %{"kind" => "epic", "title" => title}} <- items,
+        is_binary(title),
+        into: %{},
+        do: {key, title}
+  end
+
+  defp left_choices(%Run{options: %{@options_key => left}}) when is_map(left) do
+    for {id, %{"reason" => reason} = choice} <- left,
+        is_binary(id),
+        is_binary(reason),
+        into: %{} do
+      {id, %{reason: reason, by_id: integer(choice["by_id"]), at: datetime(choice["at"])}}
+    end
+  end
+
+  defp left_choices(_run), do: %{}
+
+  defp with_name(nil, _names), do: nil
+  defp with_name(left, names), do: Map.put(left, :by_name, Map.get(names, left.by_id))
+
+  defp user_names(ids) do
+    ids
+    |> Enum.filter(&is_integer/1)
+    |> Enum.uniq()
+    |> Accounts.list_users_by_ids()
+    |> Map.new(&{&1.id, display_name(&1)})
+  end
+
+  defp display_name(%User{name: name}) when is_binary(name) and name != "", do: name
+  defp display_name(%User{email: email}), do: email
+
+  defp integer(value) when is_integer(value), do: value
+  defp integer(_value), do: nil
+
+  defp datetime(value) when is_binary(value) do
+    case DateTime.from_iso8601(value) do
+      {:ok, at, _offset} -> at
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp datetime(_value), do: nil
+
+  # -- writes -------------------------------------------------------------------
+
+  defp rights(scope, run, opts) do
+    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
+         :ok <-
+           Imports.authorize(fresh, workspace, :choose_paths,
+             surface: Keyword.get(opts, :surface, :context),
+             run_id: run.id
+           ) do
+      {:ok, fresh.user}
+    end
+  end
+
+  defp validate_reason(reason) when is_binary(reason) do
+    case String.trim(reason) do
+      "" -> {:error, :reason_required}
+      trimmed -> check_length(trimmed)
+    end
+  end
+
+  defp validate_reason(_reason), do: {:error, :reason_required}
+
+  defp check_length(reason) do
+    if String.length(reason) > @reason_max,
+      do: {:error, :reason_too_long},
+      else: {:ok, reason}
+  end
+
+  defp leavable_row(run, group) do
+    run
+    |> Split.split(Staging.split_items(run))
+    |> Enum.find(&(group_id(&1) == group and leavable?(&1)))
+    |> case do
+      nil -> {:error, :unknown_group}
+      entry -> {:ok, %{id: group, epic_key: entry.epic_key, project: entry.project}}
+    end
+  end
+
+  defp put_left(options, id, choice) do
+    left = options |> Map.get(@options_key) |> as_map() |> Map.put(id, choice)
+    Map.put(options, @options_key, left)
+  end
+
+  defp delete_left(options, id) do
+    case Map.get(options, @options_key) do
+      %{} = left -> Map.put(options, @options_key, Map.delete(left, id))
+      _none -> options
+    end
+  end
+
+  defp as_map(%{} = map), do: map
+  defp as_map(_other), do: %{}
+end

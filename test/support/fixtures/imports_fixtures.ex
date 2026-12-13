@@ -8,6 +8,7 @@ defmodule Kanban.ImportsFixtures do
 
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Run
+  alias Kanban.Imports.StagedItem
   alias Kanban.Repo
 
   @doc """
@@ -45,6 +46,39 @@ defmodule Kanban.ImportsFixtures do
     %Run{workspace_id: workspace.id}
     |> struct!(Map.new(overrides))
     |> Repo.insert!()
+  end
+
+  @doc """
+  Stages issues for `run` straight through `Repo.insert_all/2`, as the fetch
+  would. Each spec is a map with `:key` and optionally `:kind` (`"issue"` by
+  default), `:status_category` (`"todo"`), `:epic_key`, `:parent_key` and
+  `:title`. Returns the number of rows inserted.
+  """
+  def stage_items(%Run{id: run_id}, specs) when is_list(specs) do
+    now = DateTime.utc_now(:second)
+
+    rows =
+      Enum.map(specs, fn spec ->
+        spec = Map.new(spec)
+        data = %{"kind" => Map.get(spec, :kind, "issue"), "title" => Map.get(spec, :title)}
+
+        %{
+          run_id: run_id,
+          # One row per key, so staging more items later never collides.
+          external_id: "id-#{spec.key}",
+          key: spec.key,
+          status_category: Map.get(spec, :status_category, "todo"),
+          epic_key: Map.get(spec, :epic_key),
+          parent_key: Map.get(spec, :parent_key),
+          data: data,
+          byte_size: 2,
+          inserted_at: now,
+          updated_at: now
+        }
+      end)
+
+    {count, _} = Repo.insert_all(StagedItem, rows)
+    count
   end
 
   @doc """

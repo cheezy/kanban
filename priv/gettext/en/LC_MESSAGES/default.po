@@ -18875,6 +18875,7 @@ msgstr ""
 
 #: lib/kanban_web/live/import_live/index.ex
 #: lib/kanban_web/live/import_live/new.ex
+#: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -18882,6 +18883,7 @@ msgid "Imports are not available."
 msgstr ""
 
 #: lib/kanban_web/live/import_live/index.html.heex
+#: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -19163,6 +19165,7 @@ msgid_plural "About %{count} open issues chosen"
 msgstr[0] ""
 msgstr[1] ""
 
+#: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid "About this choice"
@@ -19219,6 +19222,7 @@ msgstr ""
 msgid "Projects"
 msgstr ""
 
+#: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #, elixir-autogen, elixir-format
 msgid "Saving…"
@@ -19229,6 +19233,7 @@ msgstr ""
 msgid "Scope saved."
 msgstr ""
 
+#: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -19417,3 +19422,198 @@ msgstr ""
 msgctxt "audit action"
 msgid "Jira import fetch started"
 msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} done"
+msgid_plural "%{count} done"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} in progress"
+msgid_plural "%{count} in progress"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} not started"
+msgid_plural "%{count} not started"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "%{project}: issues with no epic"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to the import"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Before Import, choose which epics stay in Jira. Every other epic and group comes across as shown."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Choose which epics are rewritten or left in Jira."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Epics and groups"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import started work, leave the rest in Jira"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Import started work, rewrite the rest"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "In this release every rewrite is made without files."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Issues that stay in Jira"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Keep rewriting"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Keep the reason to %{count} characters or fewer."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave %{name} in Jira?"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave in Jira"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left by %{name} on %{time}"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left in Jira. Its not-started work will not be imported."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Left on %{time}"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Started and done work is still imported."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing was fetched for this import."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can choose what is rewritten."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Put back"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Put back. Its not-started work will be rewritten."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Putting back…"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Reason: %{reason}"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Rewrite"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Rewrite or import"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "Say why this work stays in Jira."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "The text to be rewritten goes to your team's agent and its model provider."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "These choices can be changed only once the fetch has finished and before Import is pressed."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.ex
+#, elixir-autogen, elixir-format
+msgid "This choice can no longer be changed."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Why does this work stay in Jira?"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/paths.html.heex
+#, elixir-autogen, elixir-format
+msgid "and %{count} more"
+msgid_plural "and %{count} more"
+
+msgstr[0] ""
+msgstr[1] ""

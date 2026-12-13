@@ -154,6 +154,45 @@ defmodule Kanban.Imports.Queries do
   end
 
   @doc """
+  Changes the `options` of a `fetched` run with `fun`, which gets the stored
+  options and returns `{:ok, options}` or `{:error, reason}`.
+
+  In one transaction it takes the share lock on the workspace row (refusing
+  an archived workspace), then locks the run row, so two changes to the same
+  run's options run one after the other and neither is lost. Returns
+  `{:ok, run}`, `{:error, :stale}` when the run is gone, `{:error,
+  :not_fetched}` when it is no longer `fetched`, `{:error,
+  :workspace_archived}`, or `fun`'s error.
+  """
+  @spec update_fetched_options(Run.t(), (map() -> {:ok, map()} | {:error, term()})) ::
+          {:ok, Run.t()} | {:error, term()}
+  def update_fetched_options(%Run{id: id, workspace_id: workspace_id}, fun)
+      when is_function(fun, 1) do
+    Repo.transact(fn ->
+      with :ok <- lock_live_workspace(workspace_id),
+           {:ok, run} <- locked_fetched_run(workspace_id, id) do
+        change_options(run, fun)
+      end
+    end)
+  end
+
+  defp change_options(%Run{} = run, fun) do
+    with {:ok, options} <- fun.(run.options || %{}) do
+      run
+      |> Ecto.Changeset.change(options: options)
+      |> Repo.update()
+    end
+  end
+
+  defp locked_fetched_run(workspace_id, run_id) do
+    case lock_run(workspace_id, run_id) do
+      %Run{status: :fetched} = run -> {:ok, run}
+      %Run{} -> {:error, :not_fetched}
+      nil -> {:error, :stale}
+    end
+  end
+
+  @doc """
   Stores `scope` (a map `Kanban.Imports.Scope.new/1` validated) on `run`
   with one compare-and-set update: the row changes only while it is still
   `draft` and in the workspace `run` names, so a run that has moved on keeps

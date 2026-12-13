@@ -132,6 +132,40 @@ defmodule Kanban.Imports.Staging do
     {:ok, count}
   end
 
+  @doc """
+  `run`'s staged items with only what `Kanban.Imports.Rewrite.Split` reads:
+  `key`, `status_category`, `epic_key`, `parent_key`, and `kind` and `title`
+  from `data`, which is never loaded whole (staging can hold 500 MB). Items
+  with no key are left out, since Split has nothing to place them by. The
+  title is untrusted Jira text.
+  """
+  @spec split_items(Run.t()) :: [StagedItem.t()]
+  def split_items(%Run{id: run_id}) do
+    StagedItem
+    |> where([s], s.run_id == ^run_id and not is_nil(s.key))
+    |> select([s], %{
+      key: s.key,
+      status_category: s.status_category,
+      epic_key: s.epic_key,
+      parent_key: s.parent_key,
+      kind: fragment("?->>'kind'", s.data),
+      title: fragment("?->>'title'", s.data)
+    })
+    |> Repo.all()
+    |> Enum.map(&split_item(run_id, &1))
+  end
+
+  defp split_item(run_id, row) do
+    %StagedItem{
+      run_id: run_id,
+      key: row.key,
+      status_category: row.status_category,
+      epic_key: row.epic_key,
+      parent_key: row.parent_key,
+      data: %{"kind" => row.kind, "title" => row.title}
+    }
+  end
+
   @doc "The sum of `byte_size` over `run`'s staged items, in bytes."
   @spec staged_bytes(Run.t()) :: non_neg_integer()
   def staged_bytes(%Run{id: run_id}), do: staged_bytes_for(run_id)

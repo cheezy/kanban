@@ -1,0 +1,330 @@
+defmodule Kanban.Imports.PathsTest do
+  # Feature flags are global state.
+  use Kanban.DataCase, async: false
+
+  import Kanban.AccountsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.TelemetryHelpers
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.AuditLog
+  alias Kanban.FeatureFlags
+  alias Kanban.Imports
+  alias Kanban.Imports.Paths
+  alias Kanban.Imports.Rewrite.Split
+  alias Kanban.Imports.Run
+  alias Kanban.Imports.Staging
+  alias Kanban.Organizations
+  alias Kanban.Repo
+  alias Kanban.Telemetry.Catalog
+
+  # One epic of only not-started work, one mixed epic, one epic of done
+  # work, and a project's mixed issues with no epic.
+  @specs [
+    %{key: "STRA-1", kind: "epic", title: "Billing"},
+    %{key: "STRA-2", epic_key: "STRA-1", parent_key: "STRA-1"},
+    %{key: "STRA-3", epic_key: "STRA-1", parent_key: "STRA-1"},
+    %{key: "STRA-10", kind: "epic", title: "Search"},
+    %{key: "STRA-11", epic_key: "STRA-10", status_category: "in_progress"},
+    %{key: "STRA-12", epic_key: "STRA-10"},
+    %{key: "STRA-20", kind: "epic", status_category: "done", title: "Login"},
+    %{key: "STRA-21", epic_key: "STRA-20", status_category: "done"},
+    %{key: "STRA-30"},
+    %{key: "STRA-31", status_category: "in_progress"}
+  ]
+
+  setup do
+    organization = organization_fixture()
+    admin = user_fixture(%{name: "Ana Admin"})
+    organization_member_fixture(organization, admin, :org_admin)
+    member = user_fixture()
+    organization_member_fixture(organization, member, :member)
+    workspace = org_workspace_fixture(organization, name: "Platform")
+    workspace_member_fixture(workspace, member, :member)
+
+    for user <- [admin, member], do: :ok = FeatureFlags.enable_for_user(:jira_import, user)
+
+    connection = connection_fixture(workspace, admin)
+
+    run =
+      run_fixture(workspace, %{
+        status: :fetched,
+        connection_id: connection.id,
+        created_by_id: admin.id,
+        scope: %{"projects" => ["STRA"], "epics" => []},
+        options: %{"one_board" => true}
+      })
+
+    stage_items(run, @specs)
+
+    %{
+      admin: admin,
+      member: member,
+      admin_scope: Scope.for_user(admin),
+      member_scope: Scope.for_user(member),
+      admin_page_scope: page_scope(admin, workspace),
+      workspace: workspace,
+      run: run
+    }
+  end
+
+  defp page_scope(user, workspace) do
+    user
+    |> Scope.for_user()
+    |> Scope.put_organization_membership(Organizations.get_membership(user))
+    |> Scope.put_workspace(workspace)
+  end
+
+  defp with_status(run, status),
+    do: run |> Ecto.Changeset.change(status: status) |> Repo.update!()
+
+  defp demote(ctx) do
+    ctx.admin
+    |> Organizations.get_membership()
+    |> Ecto.Changeset.change(role: :member)
+    |> Repo.update!()
+
+    workspace_member_fixture(ctx.workspace, ctx.admin, :member)
+  end
+
+  defp left(run), do: Repo.reload!(run).options["left_in_jira"] || %{}
+
+  # Every catalogued event, so a test can check that nothing it emits
+  # carries the reason.
+  defp attach_all_telemetry do
+    Catalog.events()
+    |> Enum.flat_map(&[&1.name, &1.name ++ [:start], &1.name ++ [:stop]])
+    |> attach_telemetry()
+  end
+
+  defp received_telemetry do
+    receive do
+      {:telemetry_event, event, measurements, metadata} ->
+        [{event, measurements, metadata} | received_telemetry()]
+    after
+      0 -> []
+    end
+  end
+
+  describe "Staging.split_items/1" do
+    test "loads only what Split reads, keeping kind and title", ctx do
+      items = Staging.split_items(ctx.run)
+
+      assert length(items) == length(@specs)
+      epic = Enum.find(items, &(&1.key == "STRA-1"))
+      assert epic.data == %{"kind" => "epic", "title" => "Billing"}
+      assert epic.run_id == ctx.run.id
+      assert Enum.find(items, &(&1.key == "STRA-11")).status_category == "in_progress"
+    end
+  end
+
+  describe "list_paths/2" do
+    test "has one row per Split entry, in Split's order and with its counts", ctx do
+      assert {:ok, %{run: %Run{id: id}, rows: rows}} =
+               Imports.list_paths(ctx.admin_page_scope, ctx.run.id)
+
+      assert id == ctx.run.id
+      entries = Split.split(ctx.run, Staging.split_items(ctx.run))
+
+      assert Enum.map(rows, &Map.take(&1, [:epic_key, :project, :path, :counts, :rewrite])) ==
+               Enum.map(entries, &Map.take(&1, [:epic_key, :project, :path, :counts, :rewrite]))
+
+      assert Enum.map(rows, & &1.id) == ["STRA-1", "STRA-10", "STRA-20", "no_epic:STRA"]
+      assert Enum.map(rows, & &1.leavable?) == [true, true, false, true]
+      assert hd(rows).epic_title == "Billing"
+      assert Enum.all?(rows, &is_nil(&1.left_in_jira))
+    end
+
+    test "is not found for a member", ctx do
+      member_scope = page_scope(ctx.member, ctx.workspace)
+      assert Imports.list_paths(member_scope, ctx.run.id) == {:error, :not_found}
+    end
+
+    test "shows a choice with the name of the person who made it", ctx do
+      assert {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "Stale")
+
+      {:ok, %{rows: [row | _rest]}} = Imports.list_paths(ctx.admin_page_scope, ctx.run.id)
+
+      assert %{reason: "Stale", by_id: by_id, by_name: "Ana Admin", at: %DateTime{}} =
+               row.left_in_jira
+
+      assert by_id == ctx.admin.id
+    end
+  end
+
+  describe "leave_in_jira/4" do
+    test "leave_in_jira/4 stores reason, user and time", ctx do
+      attach_all_telemetry()
+      before = DateTime.utc_now(:second)
+
+      assert {:ok, %Run{} = run} =
+               Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "  Never started  ")
+
+      assert %{"STRA-1" => choice} = run.options["left_in_jira"]
+
+      assert Map.delete(choice, "at") == %{
+               "epic_key" => "STRA-1",
+               "project" => "STRA",
+               "reason" => "Never started",
+               "by_id" => ctx.admin.id
+             }
+
+      assert {:ok, at, 0} = DateTime.from_iso8601(choice["at"])
+      assert DateTime.compare(at, before) in [:eq, :gt]
+      assert abs(DateTime.diff(at, DateTime.utc_now(), :second)) < 5
+
+      # The rest of options is kept, and what is stored survives a reload.
+      reloaded = Repo.reload!(run)
+      assert reloaded.options["one_board"] == true
+      assert reloaded.options["left_in_jira"]["STRA-1"] == choice
+
+      # The reason reaches neither telemetry nor the audit log.
+      refute inspect(received_telemetry()) =~ "Never started"
+      refute inspect(AuditLog.list_events([], order: :asc)) =~ "Never started"
+    end
+
+    test "stores a project's no-epic group and a mixed epic side by side", ctx do
+      assert {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "no_epic:STRA", "Old")
+      assert {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-10", "Later")
+
+      assert %{
+               "no_epic:STRA" => %{"epic_key" => nil, "project" => "STRA", "reason" => "Old"},
+               "STRA-10" => %{"epic_key" => "STRA-10", "reason" => "Later"}
+             } = left(ctx.run)
+    end
+
+    test "leaving a row again replaces its reason", ctx do
+      assert {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "First")
+      assert {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "Second")
+
+      assert %{"STRA-1" => %{"reason" => "Second"}} = left(ctx.run)
+    end
+
+    test "leave_in_jira/4 refuses an empty reason", ctx do
+      for reason <- ["", "   \n\t", nil] do
+        assert Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", reason) ==
+                 {:error, :reason_required}
+      end
+
+      assert left(ctx.run) == %{}
+    end
+
+    test "accepts a reason at the length limit and refuses one past it", ctx do
+      max = Paths.reason_max()
+      too_long = String.duplicate("é", max + 1)
+
+      assert Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", too_long) ==
+               {:error, :reason_too_long}
+
+      assert left(ctx.run) == %{}
+
+      at_limit = String.duplicate("é", max)
+      assert {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", at_limit)
+      assert left(ctx.run)["STRA-1"]["reason"] == at_limit
+    end
+
+    test "leave_in_jira/4 refuses a member", ctx do
+      assert Imports.leave_in_jira(ctx.member_scope, ctx.run, "STRA-1", "Stale") ==
+               {:error, :forbidden}
+
+      assert left(ctx.run) == %{}
+      assert [refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+      assert refused.metadata["action"] == "choose_paths"
+      assert refused.metadata["run_id"] == ctx.run.id
+    end
+
+    test "re-reads the role, so a demoted org-admin is refused", ctx do
+      demote(ctx)
+
+      assert Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "Stale") ==
+               {:error, :forbidden}
+
+      assert left(ctx.run) == %{}
+    end
+
+    test "refuses a run that is not fetched", ctx do
+      for status <- [:draft, :fetching, :importing, :imported, :cancelled] do
+        run = with_status(ctx.run, status)
+
+        assert Imports.leave_in_jira(ctx.admin_scope, run, "STRA-1", "Stale") ==
+                 {:error, :not_fetched}
+      end
+
+      assert left(ctx.run) == %{}
+    end
+
+    test "refuses a run that moved on after the caller loaded it", ctx do
+      with_status(ctx.run, :importing)
+
+      assert Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "Stale") ==
+               {:error, :not_fetched}
+    end
+
+    test "refuses a row that is not in the split or has nothing to rewrite", ctx do
+      for group <- ["STRA-20", "STRA-99", "no_epic:OTHER", "STRA-2"] do
+        assert Imports.leave_in_jira(ctx.admin_scope, ctx.run, group, "Stale") ==
+                 {:error, :unknown_group}
+      end
+
+      assert left(ctx.run) == %{}
+    end
+
+    test "refuses a run in an archived workspace", ctx do
+      ctx.workspace
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert {:error, reason} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "x")
+      assert reason in [:workspace_archived, :workspace_unreachable]
+      assert left(ctx.run) == %{}
+    end
+
+    test "two choices made at once on different rows are both kept", ctx do
+      [{"STRA-1", "One"}, {"STRA-10", "Two"}]
+      |> Enum.map(fn {group, reason} ->
+        Task.async(fn -> Imports.leave_in_jira(ctx.admin_scope, ctx.run, group, reason) end)
+      end)
+      |> Task.await_many()
+      |> Enum.each(&assert {:ok, _run} = &1)
+
+      assert %{"STRA-1" => %{"reason" => "One"}, "STRA-10" => %{"reason" => "Two"}} =
+               left(ctx.run)
+    end
+  end
+
+  describe "undo_leave/3" do
+    test "puts a row back and keeps the others", ctx do
+      {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "One")
+      {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-10", "Two")
+
+      assert {:ok, run} = Imports.undo_leave(ctx.admin_scope, ctx.run, "STRA-1")
+      assert Map.keys(run.options["left_in_jira"]) == ["STRA-10"]
+      assert run.options["one_board"] == true
+    end
+
+    test "putting back a row that is not left changes nothing", ctx do
+      assert {:ok, run} = Imports.undo_leave(ctx.admin_scope, ctx.run, "STRA-1")
+      assert run.options == %{"one_board" => true}
+    end
+
+    test "refuses a member and a run that is not fetched", ctx do
+      {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "One")
+
+      assert Imports.undo_leave(ctx.member_scope, ctx.run, "STRA-1") == {:error, :forbidden}
+
+      importing = with_status(ctx.run, :importing)
+      assert Imports.undo_leave(ctx.admin_scope, importing, "STRA-1") == {:error, :not_fetched}
+
+      assert ctx.run |> left() |> Map.keys() == ["STRA-1"]
+    end
+  end
+
+  describe "group_id/1" do
+    test "is the epic key, or the project's no-epic id" do
+      assert Paths.group_id(%{epic_key: "STRA-1", project: "STRA"}) == "STRA-1"
+      assert Paths.group_id(%{epic_key: nil, project: "STRA"}) == "no_epic:STRA"
+    end
+  end
+end

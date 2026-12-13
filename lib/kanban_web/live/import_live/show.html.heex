@@ -66,6 +66,19 @@
       </p>
 
       <p
+        :if={@run.status == :fetched}
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        <.link
+          navigate={~p"/imports/#{@run.id}/paths"}
+          id="import-run-paths-link"
+          style="color: var(--color-primary);"
+        >
+          {gettext("Choose which epics are rewritten or left in Jira.")}
+        </.link>
+      </p>
+
+      <p
         :if={@run.status == :failed}
         id="import-run-error"
         role="alert"

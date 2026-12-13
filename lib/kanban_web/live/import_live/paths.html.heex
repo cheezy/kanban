@@ -1,0 +1,223 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="import-paths-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="padding-bottom: 14px;">
+      <.link
+        navigate={~p"/imports/#{@run.id}"}
+        id="back-to-run"
+        style="font-size: 13px; color: var(--ink-2);"
+      >
+        {gettext("Back to the import")}
+      </.link>
+      <h1
+        id="import-paths-title"
+        style="margin: 8px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Rewrite or import")}
+      </h1>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+        {gettext(
+          "Before Import, choose which epics stay in Jira. Every other epic and group comes across as shown."
+        )}
+      </p>
+    </header>
+
+    <section
+      id="paths-notes"
+      aria-label={gettext("About this choice")}
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+    >
+      <p
+        :if={!@editable?}
+        id="paths-read-only"
+        role="status"
+        style="margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.55;"
+      >
+        {gettext(
+          "These choices can be changed only once the fetch has finished and before Import is pressed."
+        )}
+      </p>
+      <p
+        id="paths-always-rewritten"
+        style="margin: 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {gettext(
+          "Work that has not started is always rewritten, never imported field by field: a copy would arrive with the fields an agent needs left empty. You can leave it in Jira instead."
+        )}
+      </p>
+      <p
+        id="paths-provider-note"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext("The text to be rewritten goes to your team's agent and its model provider.")}
+      </p>
+      <p
+        id="paths-files-note"
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext("In this release every rewrite is made without files.")}
+      </p>
+    </section>
+
+    <section
+      id="paths-rows"
+      aria-labelledby="paths-rows-title"
+      style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; max-width: 720px;"
+    >
+      <h2
+        id="paths-rows-title"
+        style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink);"
+      >
+        {gettext("Epics and groups")}
+      </h2>
+
+      <p
+        :if={@rows == []}
+        id="paths-empty"
+        style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+      >
+        {gettext("Nothing was fetched for this import.")}
+      </p>
+
+      <ul
+        :if={@rows != []}
+        style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;"
+      >
+        <li
+          :for={row <- @rows}
+          :key={row.id}
+          id={"path-#{KanbanWeb.ImportLive.Paths.dom_id(row.id)}"}
+          data-path={row.path}
+          data-left={row.left_in_jira && "true"}
+          style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line);"
+        >
+          <div style="min-width: 0; flex: 1 1 280px;">
+            <p
+              class="path-name"
+              style="margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;"
+            >
+              {KanbanWeb.ImportLive.Paths.row_name(row)}
+            </p>
+            <p
+              class="path-counts"
+              style="margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums;"
+            >
+              {ngettext("%{count} not started", "%{count} not started", row.counts.not_started)} · {ngettext(
+                "%{count} in progress",
+                "%{count} in progress",
+                row.counts.in_progress
+              )} · {ngettext("%{count} done", "%{count} done", row.counts.done)}
+            </p>
+            <p
+              class="path-action"
+              style="margin: 4px 0 0; font-size: 13px; font-weight: 500; color: var(--ink);"
+            >
+              {KanbanWeb.ImportLive.Paths.path_label(row)}
+            </p>
+            <div :if={row.left_in_jira} class="path-left" style="margin-top: 4px;">
+              <p style="margin: 0; font-size: 12.5px; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere;">
+                {gettext("Reason: %{reason}", reason: row.left_in_jira.reason)}
+              </p>
+              <p style="margin: 2px 0 0; font-size: 12px; color: var(--ink-2);">
+                {KanbanWeb.ImportLive.Paths.left_by(row.left_in_jira)}
+              </p>
+            </div>
+          </div>
+
+          <div :if={@editable? and row.leavable?} style="flex: none;">
+            <.button
+              :if={is_nil(row.left_in_jira)}
+              type="button"
+              id={"leave-#{KanbanWeb.ImportLive.Paths.dom_id(row.id)}"}
+              phx-click="confirm_leave"
+              phx-value-group={row.id}
+            >
+              {gettext("Leave in Jira")}
+            </.button>
+            <.button
+              :if={row.left_in_jira}
+              type="button"
+              id={"put-back-#{KanbanWeb.ImportLive.Paths.dom_id(row.id)}"}
+              phx-click="put_back"
+              phx-value-group={row.id}
+              phx-disable-with={gettext("Putting back…")}
+            >
+              {gettext("Put back")}
+            </.button>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <.modal
+      :if={@confirming}
+      id="leave-in-jira-modal"
+      label={gettext("Leave in Jira")}
+      show
+      on_cancel={JS.push("cancel_leave")}
+    >
+      <.form
+        for={@leave_form}
+        id="leave-in-jira-form"
+        phx-submit="leave"
+        style="display: flex; flex-direction: column; gap: 14px;"
+      >
+        <h2 style="margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+          {gettext("Leave %{name} in Jira?",
+            name: KanbanWeb.ImportLive.Paths.row_name(@confirming)
+          )}
+        </h2>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+          {gettext(
+            "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Started and done work is still imported."
+          )}
+        </p>
+
+        <ul
+          id="leave-in-jira-issues"
+          aria-label={gettext("Issues that stay in Jira")}
+          style="list-style: none; margin: 0; padding: 8px 10px; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums;"
+        >
+          <li :for={key <- @confirm_shown} :key={key}>{key}</li>
+        </ul>
+        <p
+          :if={@confirm_more > 0}
+          id="leave-in-jira-more"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--ink-2);"
+        >
+          {ngettext("and %{count} more", "and %{count} more", @confirm_more)}
+        </p>
+
+        <.input
+          field={@leave_form[:reason]}
+          type="textarea"
+          id="leave-in-jira-reason"
+          label={gettext("Why does this work stay in Jira?")}
+          maxlength={Kanban.Imports.Paths.reason_max()}
+          rows="3"
+          required
+        />
+        <p
+          :if={@leave_error}
+          id="leave-in-jira-error"
+          role="alert"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--st-blocked);"
+        >
+          {@leave_error}
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <.button
+            id="confirm-leave-in-jira"
+            variant="primary"
+            phx-disable-with={gettext("Saving…")}
+          >
+            {gettext("Leave in Jira")}
+          </.button>
+          <.button type="button" id="cancel-leave-in-jira" phx-click="cancel_leave">
+            {gettext("Keep rewriting")}
+          </.button>
+        </div>
+      </.form>
+    </.modal>
+  </div>
+</Layouts.app>

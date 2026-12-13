@@ -115,6 +115,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
 
       assert has_element?(view, "#import-run-state", "Fetched")
       assert has_element?(view, "#import-run-fetched")
+      assert has_element?(view, "#import-run-paths-link[href='/imports/#{ctx.run.id}/paths']")
       # A fetched run's bar is full whatever Jira's estimate said.
       assert has_element?(
                view,

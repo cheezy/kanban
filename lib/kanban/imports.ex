@@ -5,7 +5,7 @@ defmodule Kanban.Imports do
   Every public function takes the caller's `current_scope` first, and the
   import pages, workers and rewrite API call only this module, which
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
-  `Kanban.Imports.Fetch`). Each action
+  `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -23,6 +23,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Page
+  alias Kanban.Imports.Paths
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
@@ -108,6 +109,21 @@ defmodule Kanban.Imports do
   @doc "See `Kanban.Imports.Fetch.cancel_run/3`."
   @spec cancel_run(Scope.t() | nil, Run.t(), keyword()) :: {:ok, Run.t()} | {:error, run_error()}
   defdelegate cancel_run(scope, run, opts \\ []), to: Fetch
+
+  @doc "See `Kanban.Imports.Paths.list_paths/2`."
+  @spec list_paths(Scope.t() | nil, integer()) ::
+          {:ok, %{run: Run.t(), rows: [Paths.row()]}} | {:error, :not_found}
+  defdelegate list_paths(scope, run_id), to: Paths
+
+  @doc "See `Kanban.Imports.Paths.leave_in_jira/5`."
+  @spec leave_in_jira(Scope.t() | nil, Run.t(), String.t(), String.t() | nil, keyword()) ::
+          {:ok, Run.t()} | {:error, Paths.error()}
+  defdelegate leave_in_jira(scope, run, group, reason, opts \\ []), to: Paths
+
+  @doc "See `Kanban.Imports.Paths.undo_leave/4`."
+  @spec undo_leave(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error() | :not_fetched}
+  defdelegate undo_leave(scope, run, group, opts \\ []), to: Paths
 
   @doc """
   Subscribes the caller to the run `run_id`'s changes
