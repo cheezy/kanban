@@ -1,0 +1,189 @@
+defmodule KanbanWeb.ImportLive.Preview do
+  @moduledoc """
+  The **Preview** page (`/imports/:id/preview`) of a fetched Jira import run
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 16.3 and 18): per
+  destination board, the tasks Import would write by column and type, the
+  goals, the dependency links it would drop, the epics rewritten and left
+  in Jira, credential-shaped text found in the issues, and the blocking
+  errors that keep **Import** disabled.
+
+  The plan is built by `Kanban.Imports.preview/2` (`Kanban.Imports.Planner`)
+  in a task under `Kanban.TaskSupervisor` with `assign_async`, since a large
+  run takes a while; the page shows a loading state until it arrives. It is
+  built only while the run is fetched, and again when the run's status
+  changes; the fetch's per-page progress broadcasts rebuild nothing.
+
+  Hidden behind the `:jira_import` flag like the other import pages; anyone
+  but an org-admin who may import into the destination workspace is
+  redirected on mount, and the run is loaded through
+  `Kanban.Imports.get_run/2`. Every Jira value is shown escaped.
+
+  **Import** is enabled only when the plan is `importable?`: the run is
+  fetched and has no blocking error. In the MVP it does nothing more: the
+  task that adds the writer adds its `"import"` event, which must build the
+  plan again on the server (a disabled button is only a hint to the
+  browser) before moving the run to `importing`.
+  """
+  use KanbanWeb, :live_view
+
+  alias Kanban.Imports
+  alias Kanban.Imports.Mapping
+
+  @impl true
+  def mount(params, _session, socket) do
+    scope = socket.assigns.current_scope
+
+    if Imports.enabled?(scope) do
+      workspace = Imports.destination_workspace(scope)
+      mount_state(socket, Imports.page_state(scope, workspace), params)
+    else
+      {:ok, refuse_hidden(socket)}
+    end
+  end
+
+  defp mount_state(socket, :admin, params) do
+    with {:ok, id} <- KanbanWeb.ImportLive.Scope.parse_id(params["id"]),
+         {:ok, run} <- Imports.get_run(socket.assigns.current_scope, id) do
+      {:ok, show_run(socket, run)}
+    else
+      _missing -> {:ok, missing(socket)}
+    end
+  end
+
+  defp mount_state(socket, _not_admin, _params) do
+    {:ok,
+     socket
+     |> put_flash(:error, gettext("Imports are run by an org-admin of this Organization."))
+     |> redirect(to: ~p"/imports")}
+  end
+
+  # Subscribed only once get_run/2 has found the run for this scope.
+  defp show_run(socket, run) do
+    if connected?(socket), do: Imports.subscribe_run(socket.assigns.current_scope, run.id)
+
+    socket
+    |> assign(page_title: gettext("Preview"), run: run)
+    |> load_plan()
+  end
+
+  # A plan is built only for a fetched run: until then staging is still
+  # filling and Import cannot be pressed, and once Import is pressed the
+  # plan no longer applies. A build still running is stopped first, so a
+  # page never runs two at once.
+  defp load_plan(%{assigns: %{run: %{status: :fetched, id: id}}} = socket) do
+    scope = socket.assigns.current_scope
+
+    socket
+    |> cancel_async(:plan)
+    |> assign_async(:plan, fn -> async_plan(Imports.preview(scope, id)) end,
+      supervisor: Kanban.TaskSupervisor
+    )
+  end
+
+  defp load_plan(socket), do: socket |> cancel_async(:plan) |> assign(:plan, nil)
+
+  defp async_plan({:ok, %{plan: plan}}), do: {:ok, %{plan: plan}}
+  defp async_plan({:error, reason}), do: {:error, reason}
+
+  @impl true
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  # The fetch broadcasts after every staged page. Only a change of status
+  # rebuilds the page; the run is re-read, so access is checked again.
+  @impl true
+  def handle_info(
+        {:import_run_updated, %{id: id, status: status}},
+        %{assigns: %{run: %{id: id, status: current}}} = socket
+      )
+      when status != current do
+    case Imports.get_run(socket.assigns.current_scope, id) do
+      {:ok, run} -> {:noreply, socket |> assign(:run, run) |> load_plan()}
+      {:error, :not_found} -> {:noreply, missing_navigate(socket)}
+    end
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp missing(socket) do
+    socket
+    |> put_flash(:error, gettext("That import no longer exists."))
+    |> redirect(to: ~p"/imports")
+  end
+
+  defp missing_navigate(socket) do
+    socket
+    |> put_flash(:error, gettext("That import no longer exists."))
+    |> push_navigate(to: ~p"/imports")
+  end
+
+  defp refuse_hidden(socket) do
+    socket
+    |> put_flash(:error, gettext("Imports are not available."))
+    |> redirect(to: ~p"/boards")
+  end
+
+  # -- helpers for the template ---------------------------------------------------
+
+  defp columns, do: Mapping.columns()
+
+  defp column_label("Backlog"), do: gettext("Backlog")
+  defp column_label("Doing"), do: gettext("Doing")
+  defp column_label("Review"), do: gettext("Review")
+  defp column_label("Done"), do: gettext("Done")
+
+  defp group_name(%{epic_key: nil, project: project}),
+    do: gettext("%{project}: issues with no epic", project: project)
+
+  defp group_name(%{epic_key: key}), do: key
+
+  defp reason_label(:not_imported), do: gettext("the other issue is not imported")
+  defp reason_label(:not_a_task), do: gettext("an epic or initiative cannot be a dependency")
+  defp reason_label(:not_written), do: gettext("the other issue cannot be written")
+  defp reason_label(:other_board), do: gettext("the issues land on different boards")
+  defp reason_label(:self), do: gettext("the issue blocks itself")
+  defp reason_label(:cycle), do: gettext("removed to break a cycle")
+
+  defp link_text(%{blocker_key: blocker, blocked_key: blocked, blocker_id: blocker_id} = link),
+    do:
+      gettext("%{blocker} blocks %{blocked}",
+        blocker: blocker || blocker_id,
+        blocked: blocked || link.blocked_id
+      )
+
+  defp credential_text(%{key: key, field: :title}),
+    do: gettext("%{key}: the title looks like it holds a credential.", key: key)
+
+  defp credential_text(%{key: key, field: :description}),
+    do: gettext("%{key}: the description looks like it holds a credential.", key: key)
+
+  defp credential_text(%{key: key, field: :comments}),
+    do: gettext("%{key}: a comment looks like it holds a credential.", key: key)
+
+  defp credential_text(%{key: key, field: :custom, name: name}),
+    do:
+      gettext("%{key}: the field %{field} looks like it holds a credential.",
+        key: key,
+        field: name
+      )
+
+  defp error_text(%{code: :undecodable, key: key}),
+    do: gettext("%{key} could not be read from the fetched data. Fetch again.", key: key)
+
+  defp error_text(%{code: :invalid, key: key, field: nil}),
+    do: gettext("%{key} cannot be written as a task.", key: key)
+
+  defp error_text(%{code: :invalid, key: key, field: field}),
+    do:
+      gettext("%{key} cannot be written as a task: %{field} is refused.", key: key, field: field)
+
+  defp error_text(%{code: :nothing_to_import}),
+    do:
+      gettext(
+        "Nothing would be imported or rewritten: every epic is left in Jira or nothing was fetched."
+      )
+
+  defp all_errors(plan),
+    do: plan.blocking_errors ++ Enum.flat_map(plan.boards, & &1.blocking_errors)
+
+  defp board_dom_id(project), do: KanbanWeb.ImportLive.Paths.dom_id(project)
+end

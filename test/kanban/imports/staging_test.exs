@@ -6,6 +6,7 @@ defmodule Kanban.Imports.StagingTest do
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
 
+  alias Kanban.Imports.Item
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
@@ -281,6 +282,64 @@ defmodule Kanban.Imports.StagingTest do
     test "reads the configured limit" do
       set_limit(1_234)
       assert Staging.limit_bytes() == 1_234
+    end
+  end
+
+  describe "item_row/1" do
+    test "puts the item's columns beside its JSON" do
+      item = %Item{
+        external_id: "10",
+        external_key: "PROJ-10",
+        source_type: "Bug",
+        status: %{id: "3", name: "In Progress", category: :in_progress},
+        parent_external_id: "1",
+        parent_external_key: "PROJ-1",
+        parent_kind: :epic,
+        created_at: ~U[2026-10-01 09:00:00Z]
+      }
+
+      row = Staging.item_row(item)
+
+      assert Map.delete(row, :data) == %{
+               external_id: "10",
+               key: "PROJ-10",
+               issue_type: "Bug",
+               status_category: "in_progress",
+               epic_key: "PROJ-1",
+               parent_key: "PROJ-1"
+             }
+
+      assert row.data["created_at"] == "2026-10-01T09:00:00Z"
+      assert row.data["status"]["category"] == "in_progress"
+    end
+
+    test "a sub-task has a parent but no epic, and a missing status no category" do
+      row =
+        Staging.item_row(%Item{
+          external_id: "11",
+          external_key: "PROJ-11",
+          parent_external_key: "PROJ-10",
+          parent_kind: :issue
+        })
+
+      assert {row.epic_key, row.parent_key, row.status_category} == {nil, "PROJ-10", nil}
+    end
+  end
+
+  describe "plan_items/1" do
+    test "loads every keyed item of the run with its whole data", %{
+      workspace: workspace,
+      run: run
+    } do
+      {:ok, _} = Staging.upsert_page(run, [item("1"), item("2"), item("3", %{key: nil})])
+      other = run_fixture(workspace, %{status: :fetching})
+      {:ok, _} = Staging.upsert_page(other, [item("9")])
+
+      items = Staging.plan_items(run)
+
+      assert Enum.map(items, & &1.key) == ["PROJ-1", "PROJ-2"]
+      assert Enum.all?(items, &(&1.run_id == run.id))
+      assert hd(items).data == item("1").data
     end
   end
 

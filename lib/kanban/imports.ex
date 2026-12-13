@@ -24,6 +24,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Page
   alias Kanban.Imports.Paths
+  alias Kanban.Imports.Planner
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
@@ -124,6 +125,11 @@ defmodule Kanban.Imports do
   @spec undo_leave(Scope.t() | nil, Run.t(), String.t(), keyword()) ::
           {:ok, Run.t()} | {:error, run_error() | :not_fetched}
   defdelegate undo_leave(scope, run, group, opts \\ []), to: Paths
+
+  @doc "See `Kanban.Imports.Planner.preview/2`."
+  @spec preview(Scope.t() | nil, integer()) ::
+          {:ok, %{run: Run.t(), plan: Planner.t()}} | {:error, :not_found}
+  defdelegate preview(scope, run_id), to: Planner
 
   @doc """
   Subscribes the caller to the run `run_id`'s changes

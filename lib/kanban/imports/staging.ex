@@ -22,6 +22,7 @@ defmodule Kanban.Imports.Staging do
 
   import Ecto.Query
 
+  alias Kanban.Imports.Item
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Repo
@@ -165,6 +166,57 @@ defmodule Kanban.Imports.Staging do
       data: %{"kind" => row.kind, "title" => row.title}
     }
   end
+
+  @doc """
+  `run`'s staged items with their whole `data`, for
+  `Kanban.Imports.Planner`, ordered by id. Items with no key are left out,
+  as in `split_items/1`. This loads every staged issue in full (up to the
+  staging limit); only the preview reads it. The data is untrusted Jira text.
+  """
+  @spec plan_items(Run.t()) :: [StagedItem.t()]
+  def plan_items(%Run{id: run_id}) do
+    StagedItem
+    |> where([s], s.run_id == ^run_id and not is_nil(s.key))
+    |> order_by([s], asc: s.id)
+    |> select(
+      [s],
+      struct(s, [
+        :id,
+        :run_id,
+        :external_id,
+        :key,
+        :status_category,
+        :epic_key,
+        :parent_key,
+        :data
+      ])
+    )
+    |> Repo.all()
+  end
+
+  @doc """
+  An `Kanban.Imports.Item` in the shape of one issue of `upsert_page/3`:
+  its id, key, type, status category, epic and parent keys as columns, and
+  `data`, the item as JSON, so it reads back the same from the jsonb column
+  (`Kanban.Imports.Item.Decoder` turns it back into an item).
+  """
+  @spec item_row(Item.t()) :: item()
+  def item_row(%Item{} = item) do
+    %{
+      external_id: item.external_id,
+      key: item.external_key,
+      issue_type: item.source_type,
+      status_category: status_category(item.status),
+      epic_key: if(item.parent_kind == :epic, do: item.parent_external_key),
+      parent_key: item.parent_external_key,
+      data: item |> Jason.encode!() |> Jason.decode!()
+    }
+  end
+
+  defp status_category(%{category: category}) when is_atom(category) and not is_nil(category),
+    do: Atom.to_string(category)
+
+  defp status_category(_status), do: nil
 
   @doc "The sum of `byte_size` over `run`'s staged items, in bytes."
   @spec staged_bytes(Run.t()) :: non_neg_integer()

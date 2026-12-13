@@ -762,11 +762,14 @@ defmodule KanbanWeb.Router do
       # The Scope page (W3063) does the same, and loads the run through
       # Kanban.Imports.get_run/2, scoped to the destination workspace.
       # The Rewrite or import page (W3069) does the same, and Leave in Jira
-      # re-reads the role when it is confirmed.
+      # re-reads the role when it is confirmed. The Preview page (W3072)
+      # redirects the same way and builds its plan through
+      # Kanban.Imports.preview/2, which loads the run with get_run/2.
       live "/imports", ImportLive.Index, :index
       live "/imports/new", ImportLive.New, :new
       live "/imports/:id/scope", ImportLive.Scope, :scope
       live "/imports/:id/paths", ImportLive.Paths, :paths
+      live "/imports/:id/preview", ImportLive.Preview, :preview
       live "/imports/:id", ImportLive.Show, :show
       live "/boards/:id/edit", BoardLive.Form, :edit
 

@@ -9,6 +9,7 @@ defmodule Kanban.ImportsFixtures do
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Staging
   alias Kanban.Repo
 
   @doc """
@@ -75,6 +76,32 @@ defmodule Kanban.ImportsFixtures do
           inserted_at: now,
           updated_at: now
         }
+      end)
+
+    {count, _} = Repo.insert_all(StagedItem, rows)
+    count
+  end
+
+  @doc """
+  Stages whole `Kanban.Imports.Item`s for `run` through
+  `Kanban.Imports.Staging.item_row/1` and `Repo.insert_all/2`, exactly as
+  the fetch stores them, so the planner can decode them back. Use this,
+  not `stage_items/2` (whose `data` holds only a kind and a title), for
+  anything that maps the items. Returns the number of rows inserted.
+  """
+  def stage_full_items(%Run{id: run_id}, items) when is_list(items) do
+    now = DateTime.utc_now(:second)
+
+    rows =
+      Enum.map(items, fn item ->
+        row = Staging.item_row(item)
+
+        Map.merge(row, %{
+          run_id: run_id,
+          byte_size: Staging.encoded_size(row.data),
+          inserted_at: now,
+          updated_at: now
+        })
       end)
 
     {count, _} = Repo.insert_all(StagedItem, rows)

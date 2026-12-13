@@ -321,6 +321,26 @@ defmodule Kanban.Imports.PathsTest do
     end
   end
 
+  describe "split_rows/2" do
+    test "gives list_paths/2's rows, with the imported keys and no names", ctx do
+      {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "Later")
+      run = Repo.reload!(ctx.run)
+
+      rows = Paths.split_rows(run, Staging.split_items(run))
+      {:ok, %{rows: listed}} = Imports.list_paths(ctx.admin_page_scope, run.id)
+
+      assert Enum.map(rows, &Map.delete(&1, :left_in_jira)) ==
+               Enum.map(listed, &Map.delete(&1, :left_in_jira))
+
+      assert %{reason: "Later", by_id: by_id, by_name: nil} = hd(rows).left_in_jira
+      assert by_id == ctx.admin.id
+      assert hd(listed).left_in_jira.by_name == "Ana Admin"
+
+      entries = Split.split(run, Staging.split_items(run))
+      assert Enum.map(rows, & &1.import) == Enum.map(entries, & &1.import)
+    end
+  end
+
   describe "group_id/1" do
     test "is the epic key, or the project's no-epic id" do
       assert Paths.group_id(%{epic_key: "STRA-1", project: "STRA"}) == "STRA-1"

@@ -359,6 +359,31 @@ defmodule Kanban.Imports.Mapping.GraphTest do
     end
   end
 
+  describe "goal_boards/3 (section 10.2)" do
+    test "a goal goes on the board holding most of its children, a tie to its own" do
+      epic = item("1", kind: :epic, container_ref: "PAY")
+      lonely = item("9", kind: :epic, container_ref: "PAY")
+      pay = item("2", parent_external_id: "1", container_ref: "PAY")
+      web_a = item("3", parent_external_id: "1", container_ref: "WEB")
+      web_b = item("4", parent_external_id: "1", container_ref: "WEB")
+
+      results = [
+        result("2", "Backlog", :open),
+        result("3", "Done", :completed),
+        result("4", "Review", :in_progress)
+      ]
+
+      assert Graph.goal_boards([epic, lonely, pay, web_a, web_b], results) == %{"1" => "WEB"}
+
+      # A tie goes to the epic's own board.
+      assert Graph.goal_boards([epic, pay, web_a], Enum.take(results, 2)) == %{"1" => "PAY"}
+
+      # The :board_of option decides the boards.
+      assert Graph.goal_boards([epic, pay, web_a, web_b], results, board_of: fn _ -> "one" end) ==
+               %{"1" => "one"}
+    end
+  end
+
   describe "put_blocked/2 (section 10.7)" do
     test "Blocked status for open tasks with incomplete dependencies" do
       results = [

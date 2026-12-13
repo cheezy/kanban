@@ -79,6 +79,19 @@
       </p>
 
       <p
+        :if={@run.status == :fetched}
+        style="margin: 6px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        <.link
+          navigate={~p"/imports/#{@run.id}/preview"}
+          id="import-run-preview-link"
+          style="color: var(--color-primary);"
+        >
+          {gettext("Preview what Import will write.")}
+        </.link>
+      </p>
+
+      <p
         :if={@run.status == :failed}
         id="import-run-error"
         role="alert"

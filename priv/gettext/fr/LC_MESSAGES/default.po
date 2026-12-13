@@ -43,6 +43,7 @@ msgstr " · Gestion des Tâches"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Done"
@@ -2251,6 +2252,7 @@ msgstr "Retour au tableau de bord"
 #: lib/kanban_web/components/target_progress_header.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #, elixir-autogen, elixir-format
 msgid "Backlog"
@@ -2502,6 +2504,7 @@ msgstr "Analyse de la file d'attente et du temps d'attente"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/metrics_live/dashboard.html.heex
 #: lib/kanban_web/live/org_live/legal_hold_form.html.heex
 #: lib/kanban_web/task_tokens.ex
@@ -3191,6 +3194,7 @@ msgstr "Diff, tests, acceptation, télémétrie des hooks — un seul volet. App
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/emails/digest_email.ex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/task_tokens.ex
 #, elixir-autogen, elixir-format
 msgid "Doing"
@@ -7151,6 +7155,7 @@ msgstr "Progression de la cible par statut des enfants"
 msgid "%{done} of %{total} (%{pct}%)"
 msgstr "%{done} sur %{total} (%{pct} %)"
 
+#: lib/kanban_web/live/import_live/preview.html.heex
 #: lib/kanban_web/live/target_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Goals"
@@ -7790,6 +7795,7 @@ msgid "Value"
 msgstr "Valeur"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
+#: lib/kanban_web/live/import_live/preview.html.heex
 #: lib/kanban_web/live/my_work_live.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #, elixir-autogen, elixir-format
@@ -16125,6 +16131,8 @@ msgid "Or install straight from the repository"
 msgstr "Ou installez-le directement depuis le dépôt"
 
 #: lib/kanban_web/controllers/integrations_html.ex
+#: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Preview"
 msgstr "Aperçu"
@@ -18915,6 +18923,7 @@ msgstr "Exécutions d'import"
 #: lib/kanban_web/live/import_live/index.ex
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -18923,6 +18932,7 @@ msgstr "Les imports ne sont pas disponibles."
 
 #: lib/kanban_web/live/import_live/index.html.heex
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -19273,6 +19283,7 @@ msgid "Scope saved."
 msgstr "Sélection enregistrée."
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -19477,6 +19488,7 @@ msgstr[0] "%{count} en cours"
 msgstr[1] "%{count} en cours"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "%{count} not started"
 msgid_plural "%{count} not started"
@@ -19484,6 +19496,7 @@ msgstr[0] "%{count} non commencé"
 msgstr[1] "%{count} non commencés"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
 msgid "%{project}: issues with no epic"
 msgstr "%{project} : tickets sans epic"
@@ -19509,6 +19522,7 @@ msgid "Epics and groups"
 msgstr "Epics et groupes"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Import"
 msgstr "Importer"
@@ -19559,6 +19573,7 @@ msgid "Left by %{name} on %{time}"
 msgstr "Laissé par %{name} le %{time}"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/preview.html.heex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira"
 msgstr "Laissé dans Jira"
@@ -19653,6 +19668,185 @@ msgstr "Le travail non commencé est toujours réécrit, jamais importé champ p
 #, elixir-autogen, elixir-format
 msgid "and %{count} more"
 msgid_plural "and %{count} more"
-
 msgstr[0] "et %{count} de plus"
 msgstr[1] "et %{count} de plus"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{blocker} blocks %{blocked}"
+msgstr "%{blocker} bloque %{blocked}"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} defect"
+msgid_plural "%{count} defects"
+msgstr[0] "%{count} défaut"
+msgstr[1] "%{count} défauts"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} dependency link dropped"
+msgid_plural "%{count} dependency links dropped"
+msgstr[0] "%{count} lien de dépendance abandonné"
+msgstr[1] "%{count} liens de dépendance abandonnés"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} epic or group"
+msgid_plural "%{count} epics or groups"
+msgstr[0] "%{count} epic ou groupe"
+msgstr[1] "%{count} epics ou groupes"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} goal"
+msgid_plural "%{count} goals"
+msgstr[0] "%{count} objectif"
+msgstr[1] "%{count} objectifs"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{count} work task"
+msgid_plural "%{count} work tasks"
+msgstr[0] "%{count} tâche de travail"
+msgstr[1] "%{count} tâches de travail"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} cannot be written as a task."
+msgstr "%{key} ne peut pas être écrit comme tâche."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} cannot be written as a task: %{field} is refused."
+msgstr "%{key} ne peut pas être écrit comme tâche : %{field} est refusé."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} could not be read from the fetched data. Fetch again."
+msgstr "%{key} n'a pas pu être lu dans les données récupérées. Récupérez-les à nouveau."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: a comment looks like it holds a credential."
+msgstr "%{key} : un commentaire semble contenir un identifiant secret."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: the description looks like it holds a credential."
+msgstr "%{key} : la description semble contenir un identifiant secret."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: the field %{field} looks like it holds a credential."
+msgstr "%{key} : le champ %{field} semble contenir un identifiant secret."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: the title looks like it holds a credential."
+msgstr "%{key} : le titre semble contenir un identifiant secret."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Back to Rewrite or import"
+msgstr "Retour à Réécrire ou importer"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Board %{project}"
+msgstr "Tableau %{project}"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Building the preview…"
+msgstr "Création de l'aperçu…"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Fix these before Import"
+msgstr "Corrigez ceci avant l'import"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Import is possible only once the fetch has finished, and only once."
+msgstr "L'import n'est possible qu'une fois la récupération terminée, et une seule fois."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing is written to this board."
+msgstr "Rien n'est écrit dans ce tableau."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing would be imported or rewritten: every epic is left in Jira or nothing was fetched."
+msgstr "Rien ne serait importé ni réécrit : chaque epic reste dans Jira ou rien n'a été récupéré."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Preview what Import will write."
+msgstr "Prévisualiser ce que l'import écrira."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Remove it in Jira and fetch again. It is imported as it stands otherwise."
+msgstr "Supprimez-le dans Jira et récupérez à nouveau. Sinon, il est importé tel quel."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Rewritten"
+msgstr "Réécrits"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Tasks"
+msgstr "Tâches"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Text that looks like a credential"
+msgstr "Texte qui ressemble à un identifiant secret"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "The preview could not be built. Reload the page to try again."
+msgstr "L'aperçu n'a pas pu être créé. Rechargez la page pour réessayer."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "This is what Import will write, board by board. Nothing is written until Import is pressed."
+msgstr "Voici ce que l'import écrira, tableau par tableau. Rien n'est écrit avant d'appuyer sur Importer."
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Types"
+msgstr "Types"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "an epic or initiative cannot be a dependency"
+msgstr "un epic ou une initiative ne peut pas être une dépendance"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "removed to break a cycle"
+msgstr "supprimé pour rompre un cycle"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "the issue blocks itself"
+msgstr "le ticket se bloque lui-même"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "the issues land on different boards"
+msgstr "les tickets arrivent sur des tableaux différents"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "the other issue cannot be written"
+msgstr "l'autre ticket ne peut pas être écrit"
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "the other issue is not imported"
+msgstr "l'autre ticket n'est pas importé"

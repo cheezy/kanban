@@ -1,0 +1,315 @@
+defmodule KanbanWeb.ImportLive.PreviewTest do
+  # Feature flags are global application state.
+  use KanbanWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+  import Kanban.AccountsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.FeatureFlags
+  alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Item
+  alias Kanban.Repo
+
+  @created ~U[2026-10-01 09:00:00Z]
+  @todo %{id: "1", name: "To Do", category: :todo}
+  @doing %{id: "3", name: "In Progress", category: :in_progress}
+  @done %{id: "5", name: "Done", category: :done}
+
+  @left %{"reason" => "Ops plans in Jira", "by_id" => 1, "at" => "2026-12-13T10:00:00Z"}
+
+  # Built at run time so no literal token is in the source.
+  defp token, do: "ghp_" <> String.duplicate("c", 24)
+
+  defp item(key, overrides) do
+    [project, _number] = String.split(key, "-")
+
+    struct!(
+      %Item{
+        external_id: "id-" <> key,
+        external_key: key,
+        container_ref: project,
+        kind: :issue,
+        source_type: "Story",
+        title: "Issue #{key}",
+        status: @todo,
+        priority: %{id: nil, name: nil, rank: 0},
+        created_at: @created
+      },
+      overrides
+    )
+  end
+
+  defp under(epic_key),
+    do: [parent_external_id: "id-" <> epic_key, parent_external_key: epic_key, parent_kind: :epic]
+
+  # STRA: a not-started epic (rewritten) and a started epic with a started
+  # story and a not-started bug (rewritten). OPS: an epic left in Jira and
+  # a started story.
+  defp items do
+    [
+      item("STRA-1", kind: :epic, source_type: "Epic"),
+      item("STRA-2", under("STRA-1")),
+      item("STRA-10", kind: :epic, source_type: "Epic", status: @doing),
+      item(
+        "STRA-11",
+        [
+          status: @doing,
+          body: "deploy with #{token()}",
+          links: [
+            %{
+              type: :blocks,
+              direction: :outward,
+              external_id: "id-STRA-12",
+              external_key: "STRA-12"
+            }
+          ]
+        ] ++ under("STRA-10")
+      ),
+      item("STRA-12", [source_type: "Bug"] ++ under("STRA-10")),
+      item("OPS-1", kind: :epic, source_type: "Epic"),
+      item("OPS-2", under("OPS-1")),
+      item("OPS-3", status: @doing)
+    ]
+  end
+
+  defp switch(conn, workspace) do
+    conn
+    |> post(~p"/workspace/switch", %{"workspace_id" => workspace.id})
+    |> recycle()
+  end
+
+  setup %{conn: conn} do
+    organization = organization_fixture()
+    org_admin = user_fixture(%{name: "Ana Admin"})
+    organization_member_fixture(organization, org_admin, :org_admin)
+    member = user_fixture()
+    organization_member_fixture(organization, member, :member)
+    workspace = org_workspace_fixture(organization, name: "Platform")
+    workspace_member_fixture(workspace, member, :member)
+
+    for user <- [org_admin, member], do: :ok = FeatureFlags.enable_for_user(:jira_import, user)
+
+    run =
+      run_fixture(workspace, %{
+        status: :fetched,
+        connection_id: connection_fixture(workspace, org_admin).id,
+        created_by_id: org_admin.id,
+        scope: %{"projects" => ["STRA", "OPS"], "epics" => []},
+        options: %{"left_in_jira" => %{"OPS-1" => @left}}
+      })
+
+    %{conn: conn, org_admin: org_admin, member: member, workspace: workspace, run: run}
+  end
+
+  defp logged_in(ctx, user), do: ctx.conn |> log_in_user(user) |> switch(ctx.workspace)
+
+  defp open_page(ctx) do
+    {:ok, view, _html} = live(logged_in(ctx, ctx.org_admin), ~p"/imports/#{ctx.run.id}/preview")
+    render_async(view, 2_000)
+    view
+  end
+
+  describe "the plan" do
+    test "Preview page renders the plan and the Import button state", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+
+      assert has_element?(view, "#import-preview-title", "Preview")
+      refute has_element?(view, "#preview-loading")
+      refute has_element?(view, "#preview-blocking")
+
+      # STRA: the started story and the started epic as a goal; the
+      # not-started bug is rewritten, so its link is dropped.
+      assert has_element?(view, "#preview-board-STRA .board-tasks", "1 task")
+      assert has_element?(view, "#preview-board-STRA .board-tasks [data-column=Doing]", "Doing 1")
+      assert has_element?(view, "#preview-board-STRA .board-types", "1 work task")
+      assert has_element?(view, "#preview-board-STRA .board-goals", "1 goal")
+
+      assert has_element?(
+               view,
+               "#preview-board-STRA .board-rewrite [data-group=STRA-1]",
+               "STRA-1"
+             )
+
+      assert has_element?(view, "#preview-board-STRA .board-rewrite [data-group=STRA-10]")
+      assert has_element?(view, "#preview-board-STRA .board-dropped li", "STRA-11 blocks STRA-12")
+      assert has_element?(view, "#preview-board-STRA .board-dropped li", "not imported")
+
+      # OPS: its epic is left in Jira and named with its not-started count.
+      assert has_element?(view, "#preview-board-OPS .board-tasks", "1 task")
+
+      assert has_element?(
+               view,
+               "#preview-board-OPS .board-left [data-group=OPS-1]",
+               "1 not started"
+             )
+
+      # The credential warning names the issue and field, never the value.
+      assert has_element?(
+               view,
+               "#preview-board-STRA .board-credentials li",
+               "STRA-11: the description looks like it holds a credential."
+             )
+
+      refute render(view) =~ token()
+
+      assert has_element?(view, "#import-button[data-importable=true]")
+      refute has_element?(view, "#import-button[disabled]")
+    end
+
+    test "A blocking error disables Import", ctx do
+      broken = item("STRA-40", status: @done, created_at: nil)
+      stage_full_items(ctx.run, items() ++ [broken])
+      view = open_page(ctx)
+
+      assert has_element?(
+               view,
+               "#preview-blocking .preview-error",
+               "STRA-40 cannot be written as a task: completed_at is refused."
+             )
+
+      assert has_element?(view, "#import-button[disabled]")
+      assert has_element?(view, "#import-button[data-importable=false]")
+    end
+
+    test "a run where every epic is left in Jira cannot be imported", ctx do
+      ctx.run
+      |> Ecto.Changeset.change(options: %{"left_in_jira" => %{"OPS-1" => @left}})
+      |> Repo.update!()
+
+      stage_full_items(ctx.run, [
+        item("OPS-1", kind: :epic, source_type: "Epic"),
+        item("OPS-2", under("OPS-1"))
+      ])
+
+      view = open_page(ctx)
+
+      assert has_element?(view, "#preview-board-OPS .board-empty")
+      assert has_element?(view, "#preview-board-OPS .board-left [data-group=OPS-1]")
+      assert has_element?(view, "#preview-blocking .preview-error", "Nothing would be imported")
+      assert has_element?(view, "#import-button[disabled]")
+    end
+
+    test "a run that moves on is shown again and can no longer be imported", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      assert has_element?(view, "#import-button[data-importable=true]")
+
+      run = ctx.run |> Ecto.Changeset.change(status: :importing) |> Repo.update!()
+      Fetch.broadcast(run)
+      render_async(view, 2_000)
+
+      assert has_element?(view, "#preview-not-fetched")
+      assert has_element?(view, "#import-button[disabled]")
+    end
+
+    test "a fetching run shows no plan until the fetch has finished", ctx do
+      run = ctx.run |> Ecto.Changeset.change(status: :fetching) |> Repo.update!()
+      stage_full_items(run, items())
+      view = open_page(ctx)
+
+      assert has_element?(view, "#preview-not-fetched")
+      assert has_element?(view, "#import-button[disabled]")
+      refute has_element?(view, "#preview-loading")
+
+      # A progress broadcast leaves the status alone and builds nothing.
+      Fetch.broadcast(run)
+      render_async(view, 2_000)
+      refute has_element?(view, "#preview-board-STRA")
+
+      fetched = run |> Ecto.Changeset.change(status: :fetched) |> Repo.update!()
+      Fetch.broadcast(fetched)
+      render_async(view, 2_000)
+
+      refute has_element?(view, "#preview-not-fetched")
+      assert has_element?(view, "#preview-board-STRA .board-tasks", "1 task")
+      assert has_element?(view, "#import-button[data-importable=true]")
+    end
+
+    test "a broadcast that does not change the status does not rebuild the plan", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      assert has_element?(view, "#preview-board-OPS .board-tasks", "1 task")
+
+      stage_full_items(ctx.run, [item("OPS-9", status: @doing)])
+      Fetch.broadcast(ctx.run)
+      render_async(view, 2_000)
+
+      assert has_element?(view, "#preview-board-OPS .board-tasks", "1 task")
+    end
+
+    @tag :capture_log
+    test "a plan that cannot be built keeps Import disabled", ctx do
+      stage_full_items(ctx.run, items())
+
+      Repo.query!(
+        "UPDATE import_staged_items SET data = '[1]'::jsonb WHERE run_id = $1 AND key = 'OPS-3'",
+        [ctx.run.id]
+      )
+
+      view = open_page(ctx)
+
+      assert has_element?(view, "#preview-failed", "could not be built")
+      assert has_element?(view, "#import-button[disabled]")
+      refute has_element?(view, "#preview-board-STRA")
+    end
+
+    test "a run that is gone when its status changes goes back to Imports", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+
+      Repo.delete!(ctx.run)
+      Fetch.broadcast(%{ctx.run | status: :cancelled})
+
+      flash = assert_redirect(view, "/imports")
+      assert flash["error"] == "That import no longer exists."
+    end
+
+    test "links back to the Rewrite or import page, and the run page links here", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+
+      assert has_element?(view, "#back-to-paths[href='/imports/#{ctx.run.id}/paths']")
+
+      {:ok, run_view, _html} = live(logged_in(ctx, ctx.org_admin), ~p"/imports/#{ctx.run.id}")
+
+      assert has_element?(
+               run_view,
+               "#import-run-preview-link[href='/imports/#{ctx.run.id}/preview']"
+             )
+    end
+  end
+
+  describe "access" do
+    test "a member is redirected to Imports", ctx do
+      conn = logged_in(ctx, ctx.member)
+
+      assert {:ok, redirected} =
+               conn
+               |> live(~p"/imports/#{ctx.run.id}/preview")
+               |> follow_redirect(conn, "/imports")
+
+      assert Phoenix.Flash.get(redirected.assigns.flash, :error) ==
+               "Imports are run by an org-admin of this Organization."
+    end
+
+    test "with the flag off the page redirects to the boards", ctx do
+      :ok = FeatureFlags.disable_for_user(:jira_import, ctx.org_admin)
+
+      assert {:error, {:redirect, %{to: "/boards"}}} =
+               live(logged_in(ctx, ctx.org_admin), ~p"/imports/#{ctx.run.id}/preview")
+    end
+
+    test "a bad, unknown or other workspace's run id redirects to Imports", ctx do
+      foreign = run_fixture(org_workspace_fixture(organization_fixture()), %{status: :fetched})
+
+      for id <- ["abc", "0", "999999999", "#{foreign.id}"] do
+        assert {:error, {:redirect, %{to: "/imports"}}} =
+                 live(logged_in(ctx, ctx.org_admin), "/imports/#{id}/preview")
+      end
+    end
+  end
+end

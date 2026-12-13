@@ -159,6 +159,26 @@ defmodule Kanban.Imports.Mapping.Graph do
   end
 
   @doc """
+  The board each epic's goal goes on, keyed by the epic's `external_id`:
+  the board holding most of its counted children, by the rule and with the
+  arguments of `goal_columns/3`. An epic with no counted children is
+  absent; it stays on its own board.
+  """
+  @spec goal_boards([Item.t()], [Mapping.Apply.result()] | map(), keyword()) ::
+          %{String.t() => String.t()}
+  def goal_boards(items, results, opts \\ []) when is_list(items) do
+    board_of = board_of(opts)
+    by_id = index(items)
+
+    items
+    |> children_by_goal(by_id, index_results(results), board_of)
+    |> Map.new(fn {goal_id, children} ->
+      {board, _results} = goal_board(children, own_board(goal_id, by_id, board_of))
+      {goal_id, board}
+    end)
+  end
+
+  @doc """
   Sets `:blocked` on each valid result written as `:open` that has a
   dependency whose result is not `:completed`, given the `dependencies` map
   of `dependencies/2`. Returns the results in the order given.
@@ -437,21 +457,20 @@ defmodule Kanban.Imports.Mapping.Graph do
   end
 
   defp place_goal(goal_id, children, by_id, board_of) do
-    own_board = by_id |> Map.fetch!(goal_id) |> board_of.()
-    children |> goal_board_children(own_board) |> goal_column()
+    {_board, results} = goal_board(children, own_board(goal_id, by_id, board_of))
+    goal_column(results)
   end
+
+  defp own_board(goal_id, by_id, board_of), do: by_id |> Map.fetch!(goal_id) |> board_of.()
 
   # Section 10.2: the goal goes on the board holding most of its children,
   # and children on other boards lose their parent link, so only that
   # board's children place it. A tie goes to the epic's own board, then to
-  # the smallest board by term order.
-  defp goal_board_children(children, own_board) do
-    {_board, results} =
-      children
-      |> Enum.group_by(fn {board, _result} -> board end, fn {_board, result} -> result end)
-      |> Enum.min_by(fn {board, results} -> {-length(results), board != own_board, board} end)
-
-    results
+  # the smallest board by term order. Returns the board and its children.
+  defp goal_board(children, own_board) do
+    children
+    |> Enum.group_by(fn {board, _result} -> board end, fn {_board, result} -> result end)
+    |> Enum.min_by(fn {board, results} -> {-length(results), board != own_board, board} end)
   end
 
   defp counted?(%{skip?: false, valid?: true, column: column}) when is_binary(column), do: true

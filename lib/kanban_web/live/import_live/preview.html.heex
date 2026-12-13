@@ -1,0 +1,210 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="import-preview-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="padding-bottom: 14px;">
+      <.link
+        navigate={~p"/imports/#{@run.id}/paths"}
+        id="back-to-paths"
+        style="font-size: 13px; color: var(--ink-2);"
+      >
+        {gettext("Back to Rewrite or import")}
+      </.link>
+      <h1
+        id="import-preview-title"
+        style="margin: 8px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink);"
+      >
+        {gettext("Preview")}
+      </h1>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); max-width: 720px; text-wrap: pretty; line-height: 1.55;">
+        {gettext(
+          "This is what Import will write, board by board. Nothing is written until Import is pressed."
+        )}
+      </p>
+    </header>
+
+    <div :if={@run.status != :fetched}>
+      <p
+        id="preview-not-fetched"
+        role="status"
+        style="margin: 0 0 16px; font-size: 13px; font-weight: 600; color: var(--ink); max-width: 720px; line-height: 1.55;"
+      >
+        {gettext("Import is possible only once the fetch has finished, and only once.")}
+      </p>
+      <.button id="import-button" type="button" variant="primary" disabled>
+        {gettext("Import")}
+      </.button>
+    </div>
+
+    <.async_result :let={plan} :if={@run.status == :fetched} assign={@plan}>
+      <:loading>
+        <p
+          id="preview-loading"
+          role="status"
+          style="margin: 0 0 16px; font-size: 13px; color: var(--ink-2);"
+        >
+          {gettext("Building the preview…")}
+        </p>
+        <.button id="import-button" type="button" variant="primary" disabled>
+          {gettext("Import")}
+        </.button>
+      </:loading>
+      <:failed>
+        <p
+          id="preview-failed"
+          role="alert"
+          style="margin: 0 0 16px; font-size: 13px; color: var(--st-blocked); line-height: 1.55;"
+        >
+          {gettext("The preview could not be built. Reload the page to try again.")}
+        </p>
+        <.button id="import-button" type="button" variant="primary" disabled>
+          {gettext("Import")}
+        </.button>
+      </:failed>
+
+      <section
+        :if={plan.blocking?}
+        id="preview-blocking"
+        role="alert"
+        aria-labelledby="preview-blocking-title"
+        style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+      >
+        <h2
+          id="preview-blocking-title"
+          style="margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--st-blocked);"
+        >
+          {gettext("Fix these before Import")}
+        </h2>
+        <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink); line-height: 1.55;">
+          <li
+            :for={error <- all_errors(plan)}
+            class="preview-error"
+            style="overflow-wrap: anywhere;"
+          >
+            {error_text(error)}
+          </li>
+        </ul>
+      </section>
+
+      <section
+        :for={board <- plan.boards}
+        :key={board.project}
+        id={"preview-board-#{board_dom_id(board.project)}"}
+        aria-label={gettext("Board %{project}", project: board.project)}
+        style="background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; max-width: 720px;"
+      >
+        <h2 style="margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+          {gettext("Board %{project}", project: board.project)}
+        </h2>
+
+        <p
+          :if={board.empty?}
+          class="board-empty"
+          style="margin: 0 0 8px; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {gettext("Nothing is written to this board.")}
+        </p>
+
+        <dl style="margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums;">
+          <dt style="color: var(--ink-2);">{gettext("Tasks")}</dt>
+          <dd class="board-tasks" style="margin: 0;">
+            {ngettext("%{count} task", "%{count} tasks", board.tasks)} ·
+            <span
+              :for={column <- columns()}
+              :key={column}
+              data-column={column}
+            >{column_label(column)} {Map.get(board.by_column, column, 0)}<span :if={
+              column != List.last(columns())
+            }> · </span></span>
+          </dd>
+
+          <dt style="color: var(--ink-2);">{gettext("Types")}</dt>
+          <dd class="board-types" style="margin: 0;">
+            {ngettext("%{count} work task", "%{count} work tasks", board.by_type.work)} · {ngettext(
+              "%{count} defect",
+              "%{count} defects",
+              board.by_type.defect
+            )}
+          </dd>
+
+          <dt style="color: var(--ink-2);">{gettext("Goals")}</dt>
+          <dd class="board-goals" style="margin: 0;">
+            {ngettext("%{count} goal", "%{count} goals", board.goals)}
+          </dd>
+
+          <dt style="color: var(--ink-2);">{gettext("Rewritten")}</dt>
+          <dd class="board-rewrite" style="margin: 0; overflow-wrap: anywhere;">
+            {ngettext("%{count} epic or group", "%{count} epics or groups", length(board.rewrite))}
+            <span :for={group <- board.rewrite} :key={group.id} data-group={group.id}>
+              · {group_name(group)} ({ngettext(
+                "%{count} not started",
+                "%{count} not started",
+                group.not_started
+              )})
+            </span>
+          </dd>
+
+          <dt style="color: var(--ink-2);">{gettext("Left in Jira")}</dt>
+          <dd class="board-left" style="margin: 0; overflow-wrap: anywhere;">
+            {ngettext(
+              "%{count} epic or group",
+              "%{count} epics or groups",
+              length(board.left_in_jira)
+            )}
+            <span :for={group <- board.left_in_jira} :key={group.id} data-group={group.id}>
+              · {group_name(group)} ({ngettext(
+                "%{count} not started",
+                "%{count} not started",
+                group.not_started
+              )})
+            </span>
+          </dd>
+        </dl>
+
+        <div :if={board.dropped_links != []} style="margin-top: 12px;">
+          <h3 style="margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink);">
+            {ngettext(
+              "%{count} dependency link dropped",
+              "%{count} dependency links dropped",
+              length(board.dropped_links)
+            )}
+          </h3>
+          <ul
+            class="board-dropped"
+            style="margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink); line-height: 1.5;"
+          >
+            <li :for={link <- board.dropped_links} style="overflow-wrap: anywhere;">
+              {link_text(link)}:
+              <span style="color: var(--ink-2);">{reason_label(link.reason)}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div :if={board.credential_warnings != []} style="margin-top: 12px;">
+          <h3 style="margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink);">
+            {gettext("Text that looks like a credential")}
+          </h3>
+          <p style="margin: 0 0 4px; font-size: 12.5px; color: var(--ink-2); line-height: 1.5;">
+            {gettext("Remove it in Jira and fetch again. It is imported as it stands otherwise.")}
+          </p>
+          <ul
+            class="board-credentials"
+            style="margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink); line-height: 1.5;"
+          >
+            <li :for={warning <- board.credential_warnings} style="overflow-wrap: anywhere;">
+              {credential_text(warning)}
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <.button
+        id="import-button"
+        type="button"
+        variant="primary"
+        disabled={not plan.importable?}
+        data-importable={to_string(plan.importable?)}
+      >
+        {gettext("Import")}
+      </.button>
+    </.async_result>
+  </div>
+</Layouts.app>

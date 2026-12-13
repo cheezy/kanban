@@ -43,6 +43,7 @@ defmodule Kanban.Imports.Paths do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite.Split
   alias Kanban.Imports.Run
+  alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
 
   @options_key "left_in_jira"
@@ -59,6 +60,7 @@ defmodule Kanban.Imports.Paths do
           project: String.t(),
           path: Split.path(),
           counts: Split.counts(),
+          import: [String.t()],
           rewrite: [String.t()],
           leavable?: boolean(),
           left_in_jira: left() | nil
@@ -169,18 +171,37 @@ defmodule Kanban.Imports.Paths do
 
   # -- rows ---------------------------------------------------------------------
 
-  defp rows(run) do
-    items = Staging.split_items(run)
-    titles = epic_titles(items)
+  @doc """
+  The rows of `run` for `staged_items`, its staged items (at least the
+  fields `Kanban.Imports.Rewrite.Split` reads, and `data["title"]` for an
+  epic's title), with each row left in Jira read from the run's `options`.
+  Pure: who left a row is given as `by_id` only, and `by_name` is nil. The
+  Rewrite or import page and the preview both read their rows from here,
+  so the two show the same epics.
+  """
+  @spec split_rows(Run.t(), [StagedItem.t()]) :: [row()]
+  def split_rows(%Run{} = run, staged_items) when is_list(staged_items) do
+    titles = epic_titles(staged_items)
     left = left_choices(run)
-    names = left |> Map.values() |> Enum.map(& &1.by_id) |> user_names()
 
     run
-    |> Split.split(items)
-    |> Enum.map(&row(&1, titles, left, names))
+    |> Split.split(staged_items)
+    |> Enum.map(&row(&1, titles, left))
   end
 
-  defp row(entry, titles, left, names) do
+  defp rows(run) do
+    rows = split_rows(run, Staging.split_items(run))
+
+    names =
+      rows
+      |> Enum.flat_map(&List.wrap(&1.left_in_jira))
+      |> Enum.map(& &1.by_id)
+      |> user_names()
+
+    Enum.map(rows, &with_name(&1, names))
+  end
+
+  defp row(entry, titles, left) do
     id = group_id(entry)
 
     %{
@@ -190,9 +211,10 @@ defmodule Kanban.Imports.Paths do
       project: entry.project,
       path: entry.path,
       counts: entry.counts,
+      import: entry.import,
       rewrite: entry.rewrite,
       leavable?: leavable?(entry),
-      left_in_jira: left |> Map.get(id) |> with_name(names)
+      left_in_jira: left |> Map.get(id) |> with_by_name()
     }
   end
 
@@ -216,8 +238,13 @@ defmodule Kanban.Imports.Paths do
 
   defp left_choices(_run), do: %{}
 
-  defp with_name(nil, _names), do: nil
-  defp with_name(left, names), do: Map.put(left, :by_name, Map.get(names, left.by_id))
+  defp with_by_name(nil), do: nil
+  defp with_by_name(left), do: Map.put(left, :by_name, nil)
+
+  defp with_name(%{left_in_jira: nil} = row, _names), do: row
+
+  defp with_name(%{left_in_jira: left} = row, names),
+    do: %{row | left_in_jira: %{left | by_name: Map.get(names, left.by_id)}}
 
   defp user_names(ids) do
     ids

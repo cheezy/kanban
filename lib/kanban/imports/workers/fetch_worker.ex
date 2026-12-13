@@ -52,8 +52,8 @@ defmodule Kanban.Imports.Workers.FetchWorker do
     ]
 
   alias Kanban.Imports.Fetch
-  alias Kanban.Imports.Item
   alias Kanban.Imports.Sources.JiraCloud.Issues
+  alias Kanban.Imports.Staging
 
   @max_snoozes 20
   # A query that keeps returning pages stops here: 100,000 issues, five
@@ -155,7 +155,7 @@ defmodule Kanban.Imports.Workers.FetchWorker do
     state
     |> add(:api_calls, page_stats.api_calls)
     |> add(:comments, page_stats.comments)
-    |> stage(Enum.map(items, &row/1), next)
+    |> stage(Enum.map(items, &Staging.item_row/1), next)
   end
 
   defp paged({:error, reason}, state), do: error(state, reason)
@@ -230,23 +230,4 @@ defmodule Kanban.Imports.Workers.FetchWorker do
   end
 
   defp add(state, key, count), do: update_in(state, [:stats, key], &(&1 + count))
-
-  # An item in Staging's row shape. `data` is the item as JSON, so it reads
-  # back the same from the jsonb column.
-  defp row(%Item{} = item) do
-    %{
-      external_id: item.external_id,
-      key: item.external_key,
-      issue_type: item.source_type,
-      status_category: status_category(item.status),
-      epic_key: if(item.parent_kind == :epic, do: item.parent_external_key),
-      parent_key: item.parent_external_key,
-      data: item |> Jason.encode!() |> Jason.decode!()
-    }
-  end
-
-  defp status_category(%{category: category}) when is_atom(category) and not is_nil(category),
-    do: Atom.to_string(category)
-
-  defp status_category(_status), do: nil
 end
