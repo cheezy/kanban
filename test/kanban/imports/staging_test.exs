@@ -1,0 +1,204 @@
+defmodule Kanban.Imports.StagingTest do
+  # The staging limit is global application env.
+  use Kanban.DataCase, async: false
+
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.Imports.Run
+  alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Staging
+  alias Kanban.Repo
+
+  setup do
+    previous = Application.get_env(:kanban, Kanban.Imports)
+
+    on_exit(fn ->
+      case previous do
+        nil -> Application.delete_env(:kanban, Kanban.Imports)
+        value -> Application.put_env(:kanban, Kanban.Imports, value)
+      end
+    end)
+
+    workspace = org_workspace_fixture(organization_fixture())
+    %{workspace: workspace, run: run_fixture(workspace, %{status: :fetching})}
+  end
+
+  defp item(external_id, overrides \\ %{}) do
+    Map.merge(
+      %{
+        external_id: external_id,
+        key: "PROJ-#{external_id}",
+        issue_type: "Story",
+        status_category: "indeterminate",
+        epic_key: "PROJ-1",
+        parent_key: nil,
+        data: %{"summary" => "Issue #{external_id}", "labels" => ["a", "b"], "points" => 3}
+      },
+      overrides
+    )
+  end
+
+  defp staged(%Run{id: run_id}) do
+    StagedItem
+    |> where([s], s.run_id == ^run_id)
+    |> order_by([s], s.external_id)
+    |> Repo.all()
+  end
+
+  defp set_limit(bytes),
+    do: Application.put_env(:kanban, Kanban.Imports, staging_limit_bytes: bytes)
+
+  defp page_bytes(items), do: items |> Enum.map(&Staging.encoded_size(&1.data)) |> Enum.sum()
+
+  describe "upsert_page/2" do
+    test "upsert_page/2 inserts a page", %{run: run} do
+      page = [item("10001"), item("10002", %{parent_key: "PROJ-7", epic_key: nil})]
+
+      assert {:ok, total} = Staging.upsert_page(run, page)
+      assert total == page_bytes(page)
+
+      assert [first, second] = staged(run)
+      assert first.external_id == "10001"
+      assert first.key == "PROJ-10001"
+      assert first.issue_type == "Story"
+      assert first.status_category == "indeterminate"
+      assert first.epic_key == "PROJ-1"
+      assert first.parent_key == nil
+      assert first.byte_size == Staging.encoded_size(item("10001").data)
+      assert second.parent_key == "PROJ-7"
+      assert second.epic_key == nil
+
+      # jsonb round-trips with string keys and the same values
+      assert first.data == %{"summary" => "Issue 10001", "labels" => ["a", "b"], "points" => 3}
+    end
+
+    test "upsert_page/2 twice is idempotent", %{run: run} do
+      page = [item("10001"), item("10002")]
+
+      assert {:ok, total} = Staging.upsert_page(run, page)
+      assert {:ok, ^total} = Staging.upsert_page(run, page)
+
+      assert [_, _] = staged(run)
+      assert Staging.staged_bytes(run) == total
+    end
+
+    test "a retried page replaces its rows and recounts their size", %{run: run} do
+      assert {:ok, _} = Staging.upsert_page(run, [item("10001")])
+
+      bigger = item("10001", %{key: "PROJ-99", data: %{"summary" => String.duplicate("x", 500)}})
+      assert {:ok, total} = Staging.upsert_page(run, [bigger])
+
+      assert [row] = staged(run)
+      assert row.key == "PROJ-99"
+      assert row.data == %{"summary" => String.duplicate("x", 500)}
+      assert total == Staging.encoded_size(bigger.data)
+    end
+
+    test "an issue twice in one page is written once, the later copy winning", %{run: run} do
+      page = [item("10001", %{key: "OLD-1"}), item("10001", %{key: "NEW-1"})]
+
+      assert {:ok, total} = Staging.upsert_page(run, page)
+      assert [row] = staged(run)
+      assert row.key == "NEW-1"
+      assert total == row.byte_size
+    end
+
+    test "keeps each run's items apart", %{workspace: workspace, run: run} do
+      other = run_fixture(workspace, %{status: :fetching})
+
+      assert {:ok, size} = Staging.upsert_page(run, [item("10001")])
+      assert {:ok, ^size} = Staging.upsert_page(other, [item("10001")])
+
+      assert [_] = staged(run)
+      assert [_] = staged(other)
+      assert Staging.staged_bytes(run) == size
+      assert Staging.staged_bytes(other) == size
+    end
+
+    test "an empty page writes nothing and reports the run's total", %{run: run} do
+      assert {:ok, 0} = Staging.upsert_page(run, [])
+      assert staged(run) == []
+    end
+
+    test "a page exactly at the limit is accepted", %{run: run} do
+      page = [item("10001"), item("10002")]
+      set_limit(page_bytes(page))
+
+      assert {:ok, total} = Staging.upsert_page(run, page)
+      assert total == Staging.limit_bytes()
+      assert [_, _] = staged(run)
+    end
+
+    test "The byte limit refuses the crossing page", %{run: run} do
+      first = [item("10001")]
+      second = [item("10002"), item("10003")]
+      set_limit(page_bytes(first) + page_bytes(second) - 1)
+
+      assert {:ok, first_total} = Staging.upsert_page(run, first)
+      assert {:error, :staging_limit} = Staging.upsert_page(run, second)
+
+      # the crossing page is rolled back whole; the earlier page stays
+      assert [%StagedItem{external_id: "10001"}] = staged(run)
+      assert Staging.staged_bytes(run) == first_total
+    end
+
+    test "a retried page is not counted twice against the limit", %{run: run} do
+      page = [item("10001"), item("10002")]
+      set_limit(page_bytes(page))
+
+      assert {:ok, _} = Staging.upsert_page(run, page)
+      assert {:ok, _} = Staging.upsert_page(run, page)
+    end
+
+    test "returns :not_found when the run is gone", %{run: run} do
+      Repo.delete!(run)
+      assert {:error, :not_found} = Staging.upsert_page(run, [item("10001")])
+    end
+  end
+
+  describe "purge/1" do
+    test "purge/1 empties the run", %{workspace: workspace, run: run} do
+      other = run_fixture(workspace, %{status: :fetching})
+      assert {:ok, _} = Staging.upsert_page(run, [item("10001"), item("10002")])
+      assert {:ok, _} = Staging.upsert_page(other, [item("10001")])
+
+      assert {:ok, 2} = Staging.purge(run)
+      assert staged(run) == []
+      assert Staging.staged_bytes(run) == 0
+      assert [_] = staged(other)
+    end
+
+    test "purging an empty run deletes nothing", %{run: run} do
+      assert {:ok, 0} = Staging.purge(run)
+    end
+  end
+
+  describe "deleting a run" do
+    test "deletes its staged items", %{run: run} do
+      assert {:ok, _} = Staging.upsert_page(run, [item("10001")])
+      Repo.delete!(run)
+      assert staged(run) == []
+    end
+  end
+
+  describe "limit_bytes/0" do
+    test "defaults to 500 MB" do
+      Application.delete_env(:kanban, Kanban.Imports)
+      assert Staging.limit_bytes() == 500_000_000
+    end
+
+    test "reads the configured limit" do
+      set_limit(1_234)
+      assert Staging.limit_bytes() == 1_234
+    end
+  end
+
+  describe "encoded_size/1" do
+    test "is the length of the JSON encoding" do
+      data = %{"summary" => "héllo"}
+      assert Staging.encoded_size(data) == byte_size(Jason.encode!(data))
+    end
+  end
+end

@@ -2567,11 +2567,19 @@ or `drafted`; always purged at finish, cancel or failure)
 |---|---|---|
 | `id` | bigint | |
 | `run_id` | references `import_runs`, on delete cascade | |
-| `external_id` | string | Unique with `run_id` |
-| `item` | jsonb | The normalised `Kanban.Imports.Item` |
-| `byte_size` | integer | Length of the encoded item, set on every upsert; the staging limit sums it ([§6.3](#63-size-limits)) |
-| `source_updated_at` | utc_datetime | |
-| `fetched_at` | utc_datetime | |
+| `external_id` | text | Unique with `run_id` |
+| `key`, `issue_type`, `status_category`, `epic_key`, `parent_key` | text | The issue's key, type, status category, epic and parent, as columns so the preview can count and group without reading `data` |
+| `data` | jsonb | The normalised `Kanban.Imports.Item` |
+| `byte_size` | integer | Length of `data` encoded as JSON, set on every upsert; the staging limit sums it ([§6.3](#63-size-limits)) |
+| `source_updated_at` | utc_datetime | Not in the first migration; added by the task that uses it |
+| `fetched_at` | utc_datetime | Not in the first migration; added by the task that uses it |
+| timestamps | | |
+
+The text columns are `text`, not `varchar(255)`, because every value comes
+from Jira and an overlong one must not fail the page it arrives in.
+`Kanban.Imports.Staging` writes a page and checks the limit in one
+transaction, after locking the run's row, so two pages of one run are
+checked one after the other.
 
 **Retry this board** and **Rebuild bundle** read these rows, never a
 capped bundle item. If the rows are ever gone, the issues are fetched again
