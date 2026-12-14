@@ -1,0 +1,278 @@
+defmodule Kanban.Imports.ImportingTest do
+  # Feature flags and plan enforcement are global state.
+  use Kanban.DataCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
+
+  import Ecto.Query
+  import Kanban.AccountsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.FeatureFlags
+  alias Kanban.Imports
+  alias Kanban.Imports.Importing
+  alias Kanban.Imports.Queries
+  alias Kanban.Imports.Run
+  alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Workers.ImportWorker
+
+  setup do
+    organization = organization_fixture()
+    admin = user_fixture()
+    organization_member_fixture(organization, admin, :org_admin)
+    member = user_fixture()
+    organization_member_fixture(organization, member, :member)
+    workspace = org_workspace_fixture(organization, name: "Platform")
+    workspace_member_fixture(workspace, member, :member)
+    for user <- [admin, member], do: :ok = FeatureFlags.enable_for_user(:jira_import, user)
+    connection = connection_fixture(workspace, admin)
+
+    run =
+      run_fixture(workspace, %{
+        status: :fetched,
+        connection_id: connection.id,
+        created_by_id: admin.id,
+        scope: %{"projects" => ["STRA", "OPS"], "epics" => []},
+        progress: %{"done" => 9, "total" => 9, "pages" => 1, "phase" => "issues"}
+      })
+
+    stage_full_items(run, jira_board_items())
+
+    %{
+      admin: Scope.for_user(admin),
+      member: Scope.for_user(member),
+      workspace: workspace,
+      run: run
+    }
+  end
+
+  describe "start_import/3" do
+    test "moves the run to importing with every board waiting and one job each", ctx do
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "import_run:#{ctx.run.id}")
+
+      assert {:ok, %Run{status: :importing} = run} = Imports.start_import(ctx.admin, ctx.run)
+
+      # In the plan's order.
+      assert [
+               %{key: "OPS", status: :pending, board_id: nil, error: nil},
+               %{key: "STRA", status: :pending, board_id: nil, error: nil}
+             ] = Imports.import_boards(run)
+
+      # The fetch counts are kept.
+      assert %{"done" => 9, "total" => 9, "phase" => "boards"} = run.progress
+      assert %{status: :importing} = Repo.reload!(ctx.run)
+
+      assert_enqueued(worker: ImportWorker, args: %{run_id: run.id, container_key: "STRA"})
+      assert_enqueued(worker: ImportWorker, args: %{run_id: run.id, container_key: "OPS"})
+      assert length(all_enqueued()) == 2
+      assert_receive {:import_run_updated, %{id: id, status: :importing}} when id == run.id
+    end
+
+    test "Two Import clicks in two tabs start one import", ctx do
+      assert {:ok, _run} = Imports.start_import(ctx.admin, ctx.run)
+      assert {:error, :stale} = Imports.start_import(ctx.admin, ctx.run)
+
+      assert length(all_enqueued(worker: ImportWorker)) == 2
+    end
+
+    test "a run with a blocking error is not started", ctx do
+      # An issue that cannot be decoded blocks Import.
+      from(s in StagedItem, where: s.run_id == ^ctx.run.id and s.key == "OPS-3")
+      |> Repo.update_all(set: [data: %{"broken" => true}])
+
+      assert {:error, :not_importable} = Imports.start_import(ctx.admin, ctx.run)
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+      assert all_enqueued() == []
+    end
+
+    test "a run with nothing staged is not started", ctx do
+      from(s in StagedItem, where: s.run_id == ^ctx.run.id) |> Repo.delete_all()
+
+      assert {:error, :not_importable} = Imports.start_import(ctx.admin, ctx.run)
+      assert all_enqueued() == []
+    end
+
+    test "a member who is not an org-admin is refused", ctx do
+      assert {:error, :forbidden} = Imports.start_import(ctx.member, ctx.run)
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+      assert all_enqueued() == []
+    end
+
+    test "with the flag off nothing starts", ctx do
+      :ok = FeatureFlags.disable_for_user(:jira_import, ctx.admin.user)
+
+      assert {:error, _hidden} = Imports.start_import(ctx.admin, ctx.run)
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+      assert all_enqueued() == []
+    end
+
+    test "a run that is not fetched cannot start", ctx do
+      draft = %{ctx.run | status: :draft}
+      assert {:error, :invalid_transition} = Imports.start_import(ctx.admin, draft)
+      assert all_enqueued() == []
+    end
+
+    test "an archived workspace refuses the start", ctx do
+      ctx.workspace
+      |> Ecto.Changeset.change(archived_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert {:error, _refused} = Imports.start_import(ctx.admin, ctx.run)
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+      assert all_enqueued() == []
+    end
+  end
+
+  describe "board_entries/1" do
+    test "reads each well-formed board entry and leaves out the rest" do
+      progress = %{
+        "boards" => [
+          %{"key" => "A", "status" => "written", "board_id" => 7, "error" => nil},
+          %{"key" => "B", "status" => "failed", "board_id" => nil, "error" => "invalid_row"},
+          %{"key" => "C", "status" => "failed", "board_id" => nil, "error" => "<script>"},
+          %{"key" => "D", "status" => "lost"},
+          %{"status" => "pending"},
+          "E"
+        ]
+      }
+
+      assert Importing.board_entries(%{progress: progress}) == [
+               %{key: "A", status: :written, board_id: 7, error: nil},
+               %{key: "B", status: :failed, board_id: nil, error: "invalid_row"},
+               %{key: "C", status: :failed, board_id: nil, error: nil}
+             ]
+    end
+
+    test "is empty before Import" do
+      assert Importing.board_entries(%{progress: %{"done" => 3}}) == []
+      assert Importing.board_entries(%{progress: nil}) == []
+    end
+  end
+
+  describe "record/3" do
+    test "a board already written is never recorded as failed", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+      {:ok, _run} = record_written(run, "STRA", 42)
+
+      assert :importing =
+               run |> Repo.reload!() |> Importing.record("STRA", {:fail, "write_failed"})
+
+      assert %{status: :written, board_id: 42} = entry(run, "STRA")
+    end
+
+    test "an unknown code is recorded as write_failed", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+
+      assert :importing = Importing.record(run, "STRA", {:error, :something_new})
+      assert %{status: :failed, error: "write_failed"} = entry(run, "STRA")
+    end
+
+    test "a run no longer importing is left as it is", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+      {:ok, _cancelled} = Queries.transition_run(run, :cancelled)
+
+      assert :skipped = Importing.record(run, "STRA", {:fail, "write_failed"})
+      assert %{status: :pending} = entry(run, "STRA")
+    end
+
+    test "an already-written answer with no run board is recorded as write_failed", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+
+      assert :importing = Importing.record(run, "STRA", {:ok, :already_written})
+      assert %{status: :failed, board_id: nil, error: "write_failed"} = entry(run, "STRA")
+    end
+  end
+
+  describe "give_up/2" do
+    test "fails a pending board of an importing run", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+
+      assert :importing = Importing.give_up(run.id, "OPS")
+      assert %{status: :failed, error: "write_failed"} = entry(run, "OPS")
+    end
+
+    test "leaves a run that is no longer importing", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+      {:ok, _cancelled} = Queries.transition_run(run, :cancelled)
+
+      assert :skipped = Importing.give_up(run.id, "OPS")
+      assert %{status: :pending} = entry(run, "OPS")
+    end
+  end
+
+  describe "give_up_stranded/0" do
+    test "gives up a board whose job was discarded, and the last one settles the run", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+
+      discard_job(run, "OPS")
+      assert Importing.give_up_stranded() == 1
+      assert %{status: :failed, error: "write_failed"} = entry(run, "OPS")
+      assert %{status: :pending} = entry(run, "STRA")
+      assert %Run{status: :importing} = Repo.reload!(run)
+
+      discard_job(run, "STRA")
+      assert Importing.give_up_stranded() == 1
+      assert %Run{status: :failed, error: "import_failed"} = Repo.reload!(run)
+    end
+
+    test "leaves every board whose job is waiting, retrying or running", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+      set_job_state(run, "OPS", "executing")
+      set_job_state(run, "STRA", "retryable")
+
+      assert Importing.give_up_stranded() == 0
+
+      assert [%{status: :pending}, %{status: :pending}] =
+               run |> Repo.reload!() |> Importing.board_entries()
+    end
+
+    test "leaves a board already recorded", ctx do
+      {:ok, run} = Imports.start_import(ctx.admin, ctx.run)
+      :importing = Importing.record(run, "OPS", {:fail, "not_allowed"})
+      discard_job(run, "OPS")
+
+      assert Importing.give_up_stranded() == 0
+      assert %{status: :failed, error: "not_allowed"} = entry(run, "OPS")
+    end
+  end
+
+  describe "Queries" do
+    test "put_progress/2 on a run that is gone is stale", ctx do
+      run = run_fixture(ctx.workspace, %{status: :fetched})
+      Repo.delete!(run)
+
+      assert {:error, :stale} = Queries.put_progress(run, %{"phase" => "boards"})
+    end
+
+    test "run_board_id/2 is nil for a board the run did not write", ctx do
+      assert Queries.run_board_id(ctx.run.id, "STRA") == nil
+    end
+  end
+
+  defp discard_job(run, key), do: set_job_state(run, key, "discarded")
+
+  defp set_job_state(run, key, state) do
+    {1, _} =
+      Oban.Job
+      |> where([j], fragment("?->>'container_key'", j.args) == ^key)
+      |> where([j], fragment("?->>'run_id'", j.args) == ^Integer.to_string(run.id))
+      |> Repo.update_all(set: [state: state])
+
+    :ok
+  end
+
+  defp entry(run, key),
+    do: run |> Repo.reload!() |> Importing.board_entries() |> Enum.find(&(&1.key == key))
+
+  defp record_written(run, key, board_id) do
+    boards =
+      Enum.map(run.progress["boards"], fn
+        %{"key" => ^key} = entry -> %{entry | "status" => "written", "board_id" => board_id}
+        entry -> entry
+      end)
+
+    Queries.put_progress(run, Map.put(run.progress, "boards", boards))
+  end
+end

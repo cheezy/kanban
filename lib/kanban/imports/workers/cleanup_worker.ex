@@ -14,6 +14,10 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
       `import_connection_deleted` audit event with reason `expired` and no
       user for each.
 
+  Then, through `Kanban.Imports.Importing.give_up_stranded/0`, it gives up
+  every board of an importing run whose job is gone, so the run settles
+  instead of staying importing for good.
+
   Its one log line counts what each step did. Settings come from
   `config :kanban, Kanban.Imports.Workers.CleanupWorker`. A `"now"` ISO 8601
   job argument replaces the current time, for tests.
@@ -22,6 +26,7 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
   # A run that fails is simply re-run by the next daily tick.
   use Oban.Worker, queue: :maintenance, max_attempts: 1
 
+  alias Kanban.Imports.Importing
   alias Kanban.Imports.Retention
 
   require Logger
@@ -46,8 +51,11 @@ defmodule Kanban.Imports.Workers.CleanupWorker do
         Keyword.get(settings, :credential_idle_days, @default_credential_idle_days)
       )
 
+    stranded = Importing.give_up_stranded()
+
     Logger.info(
-      "Jira import cleanup: #{purged} staged items purged, #{expired} credentials expired"
+      "Jira import cleanup: #{purged} staged items purged, #{expired} credentials expired, " <>
+        "#{stranded} stranded boards given up"
     )
 
     :ok

@@ -1,8 +1,10 @@
 defmodule KanbanWeb.ImportLive.PreviewTest do
   # Feature flags are global application state.
   use KanbanWeb.ConnCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
 
   import Phoenix.LiveViewTest
+  import Ecto.Query, only: [from: 2]
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
@@ -11,6 +13,8 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Item
+  alias Kanban.Imports.Workers.ImportWorker
+  alias Kanban.Organizations.OrganizationMember
   alias Kanban.Repo
 
   @created ~U[2026-10-01 09:00:00Z]
@@ -280,6 +284,68 @@ defmodule KanbanWeb.ImportLive.PreviewTest do
                run_view,
                "#import-run-preview-link[href='/imports/#{ctx.run.id}/preview']"
              )
+    end
+  end
+
+  describe "Import" do
+    test "Import starts the import and opens the run page", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      run_path = ~p"/imports/#{ctx.run.id}"
+
+      view |> element("#import-button") |> render_click()
+
+      assert_redirect(view, run_path)
+      assert %{status: :importing} = Repo.reload!(ctx.run)
+      assert length(all_enqueued(worker: ImportWorker)) == 2
+    end
+
+    test "Two Import clicks in two tabs start one import", ctx do
+      stage_full_items(ctx.run, items())
+      first = open_page(ctx)
+      second = open_page(ctx)
+      run_path = ~p"/imports/#{ctx.run.id}"
+
+      first |> element("#import-button") |> render_click()
+      assert_redirect(first, run_path)
+
+      # The second tab's button was pressed before its page heard the run
+      # move, so the click still arrives.
+      render_hook(second, "import", %{})
+      flash = assert_redirect(second, run_path)
+      assert flash["info"] == "This import has already started."
+
+      assert length(all_enqueued(worker: ImportWorker)) == 2
+    end
+
+    test "a plan that became blocked keeps the run fetched", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      # Staging changed after the page built its plan.
+      stage_full_items(ctx.run, [item("STRA-40", status: @done, created_at: nil)])
+
+      view |> element("#import-button") |> render_click()
+      render_async(view, 2_000)
+
+      assert has_element?(view, "#import-button[disabled]")
+      assert render(view) =~ "This import cannot start yet."
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
+      assert all_enqueued(worker: ImportWorker) == []
+    end
+
+    test "a member's click is refused", ctx do
+      stage_full_items(ctx.run, items())
+      view = open_page(ctx)
+      # Still a member of the workspace, so the role check is what refuses.
+      workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+
+      from(m in OrganizationMember, where: m.user_id == ^ctx.org_admin.id)
+      |> Repo.update_all(set: [role: :member])
+
+      view |> element("#import-button") |> render_click()
+
+      assert_redirect(view, ~p"/imports")
+      assert %{status: :fetched} = Repo.reload!(ctx.run)
     end
   end
 

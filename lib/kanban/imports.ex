@@ -5,7 +5,8 @@ defmodule Kanban.Imports do
   Every public function takes the caller's `current_scope` first, and the
   import pages, workers and rewrite API call only this module, which
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
-  `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`). Each action
+  `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
+  `Kanban.Imports.Importing`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -22,6 +23,7 @@ defmodule Kanban.Imports do
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Importing
   alias Kanban.Imports.Page
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner
@@ -130,6 +132,15 @@ defmodule Kanban.Imports do
   @spec preview(Scope.t() | nil, integer()) ::
           {:ok, %{run: Run.t(), plan: Planner.t()}} | {:error, :not_found}
   defdelegate preview(scope, run_id), to: Planner
+
+  @doc "See `Kanban.Imports.Importing.start_import/3`."
+  @spec start_import(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, run_error() | :not_importable}
+  defdelegate start_import(scope, run, opts \\ []), to: Importing
+
+  @doc "See `Kanban.Imports.Importing.board_entries/1`."
+  @spec import_boards(%{progress: map() | nil}) :: [Importing.board_entry()]
+  defdelegate import_boards(run), to: Importing, as: :board_entries
 
   @doc """
   Subscribes the caller to the run `run_id`'s changes

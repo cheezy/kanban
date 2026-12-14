@@ -3988,6 +3988,7 @@ msgstr[1] ""
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/org_live/legal_hold_form.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
@@ -6761,6 +6762,7 @@ msgid "Stuck"
 msgstr ""
 
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
 msgstr ""
@@ -11107,6 +11109,7 @@ msgstr ""
 msgid "The token could not be revoked. Please try again."
 msgstr ""
 
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
@@ -19810,4 +19813,104 @@ msgstr ""
 #: lib/kanban_web/live/import_live/preview.ex
 #, elixir-autogen, elixir-format
 msgid "the other issue is not imported"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{total} boards done"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "An issue for this board cannot be written as a task."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "An issue for this board was refused when it was written."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Boards imported"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Each board is written whole or not at all. This page updates as they finish."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "No board could be written. The reason for each board is listed below. Start a new import to try again."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Not written"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was left to write to this board."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can import."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Open board"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Starting the import…"
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "The import has finished, but some boards could not be written. The reason for each is listed below."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "The import has finished. Open a board to see what was written."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The person who started this import can no longer import into this workspace."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The workspace was archived or left before this board was written."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This board could not be written."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "This import cannot start yet. Fix what the preview lists."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "This import has already started."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection was deleted."
+msgstr ""
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Written"
 msgstr ""

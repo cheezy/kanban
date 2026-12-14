@@ -1,6 +1,7 @@
 defmodule KanbanWeb.ImportLive.ShowTest do
   # Feature flags are global application state.
   use KanbanWeb.ConnCase, async: false
+  use Oban.Testing, repo: Kanban.Repo
 
   import Phoenix.LiveViewTest
   import Ecto.Query, only: [from: 2]
@@ -9,10 +10,13 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
 
+  alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
+  alias Kanban.Imports
   alias Kanban.Imports.Fetch
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
+  alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Repo
 
   defp switch(conn, workspace) do
@@ -151,6 +155,109 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert has_element?(view, "#import-run-state", "Failed")
       assert has_element?(view, "#import-run-error", "Jira did not accept the saved API token")
     end
+  end
+
+  describe "the import" do
+    setup ctx do
+      run =
+        update_run(ctx.run,
+          status: :fetched,
+          scope: %{"projects" => ["STRA", "OPS"], "epics" => []}
+        )
+
+      stage_full_items(run, jira_board_items())
+      %{run: run}
+    end
+
+    test "Run page shows progress and Open board after the import", ctx do
+      view = open_page(ctx)
+      run = start_import(ctx)
+
+      assert has_element?(view, "#import-run-state", "Importing")
+      assert has_element?(view, "#import-run-importing")
+      assert has_element?(view, "#import-run-board-count", "0 of 2 boards done")
+      assert has_element?(view, "#import-board-STRA[data-status=pending]", "Waiting")
+      assert has_element?(view, "#import-board-OPS[data-status=pending]", "Waiting")
+      refute has_element?(view, "#cancel-import")
+
+      assert :ok = perform_board(run, "STRA")
+
+      assert has_element?(view, "#import-run-board-count", "1 of 2 boards done")
+      assert has_element?(view, "#import-board-STRA[data-status=written]", "Written")
+
+      assert has_element?(
+               view,
+               "#import-run-board-progress [role=progressbar][aria-valuenow='50']"
+             )
+
+      assert :ok = perform_board(run, "OPS")
+
+      assert has_element?(view, "#import-run-state", "Imported")
+      assert has_element?(view, "#import-run-imported", "The import has finished.")
+      assert has_element?(view, "#import-run-board-count", "2 of 2 boards done")
+
+      for {key, entry} <- boards_by_key(run) do
+        assert has_element?(view, "#import-board-#{key}[data-status=written]")
+
+        assert has_element?(
+                 view,
+                 "#import-board-#{key} #open-board-#{entry.board_id}[href='/boards/#{entry.board_id}']",
+                 "Open board"
+               )
+      end
+    end
+
+    test "a failed board is listed with why", ctx do
+      run = start_import(ctx)
+      from(s in StagedItem, where: s.run_id == ^run.id and s.key == "OPS-3") |> Repo.delete_all()
+      view = open_page(ctx)
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert :ok = perform_board(run, "STRA")
+        assert :ok = perform_board(run, "OPS")
+      end)
+
+      assert has_element?(view, "#import-run-state", "Imported")
+      assert has_element?(view, "#import-run-imported", "some boards could not be written")
+      assert has_element?(view, "#import-board-OPS[data-status=failed]", "Not written")
+      assert has_element?(view, "#import-board-OPS", "Nothing was left to write to this board.")
+      refute has_element?(view, "#import-board-OPS a")
+    end
+
+    test "every board failing fails the run", ctx do
+      run = start_import(ctx)
+      Repo.delete!(%Kanban.Imports.Connection{id: run.connection_id})
+      view = open_page(ctx)
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert :ok = perform_board(run, "STRA")
+        assert :ok = perform_board(run, "OPS")
+      end)
+
+      assert has_element?(view, "#import-run-state", "Failed")
+      assert has_element?(view, "#import-run-error", "No board could be written.")
+
+      assert has_element?(
+               view,
+               "#import-board-STRA",
+               "This import's Jira connection was deleted."
+             )
+    end
+  end
+
+  defp start_import(ctx) do
+    {:ok, run} = ctx.org_admin |> Scope.for_user() |> Imports.start_import(ctx.run)
+    run
+  end
+
+  defp perform_board(run, key),
+    do: perform_job(ImportWorker, %{run_id: run.id, container_key: key})
+
+  defp boards_by_key(run) do
+    run
+    |> Repo.reload!()
+    |> Imports.import_boards()
+    |> Map.new(&{&1.key, &1})
   end
 
   describe "each state" do

@@ -92,6 +92,28 @@
       </p>
 
       <p
+        :if={@run.status == :importing}
+        id="import-run-importing"
+        style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {gettext("Each board is written whole or not at all. This page updates as they finish.")}
+      </p>
+
+      <p
+        :if={@run.status == :imported}
+        id="import-run-imported"
+        style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        <%= if KanbanWeb.ImportLive.Show.failed_boards?(@run) do %>
+          {gettext(
+            "The import has finished, but some boards could not be written. The reason for each is listed below."
+          )}
+        <% else %>
+          {gettext("The import has finished. Open a board to see what was written.")}
+        <% end %>
+      </p>
+
+      <p
         :if={@run.status == :failed}
         id="import-run-error"
         role="alert"
@@ -99,6 +121,8 @@
       >
         {KanbanWeb.ImportLive.Show.error_message(@run.error)}
       </p>
+
+      <.board_progress :if={@run.status in [:importing, :imported, :failed]} run={@run} />
 
       <div :if={KanbanWeb.ImportLive.Show.cancellable?(@run)} style="margin-top: 14px;">
         <.button

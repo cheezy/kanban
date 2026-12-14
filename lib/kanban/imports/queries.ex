@@ -23,6 +23,7 @@ defmodule Kanban.Imports.Queries do
   alias Kanban.Accounts.User
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Run
+  alias Kanban.Imports.RunBoard
   alias Kanban.Repo
   alias Kanban.Workspaces.Workspace
 
@@ -231,8 +232,9 @@ defmodule Kanban.Imports.Queries do
   run (`Kanban.Imports.Run.settling?/1`) skips that check, so a run in an
   archived workspace can still fail or be cancelled. Entering `fetching`
   stamps `last_fetched_at`, and entering `imported` stamps `imported_at`.
-  `changes` may set `:error`, the fixed code a failed run ends with, in the
-  same update; any other key is ignored.
+  `changes` may set `:error`, the fixed code a failed run ends with, and
+  `:progress`, the run's progress map, in the same update; any other key is
+  ignored.
 
   Returns `{:ok, run}`, `{:error, :invalid_transition}` for a move not in
   `Kanban.Imports.Run.transitions/0`, `{:error, :workspace_archived}`, or
@@ -242,7 +244,10 @@ defmodule Kanban.Imports.Queries do
           {:ok, Run.t()} | {:error, :invalid_transition | :workspace_archived | :stale}
   def transition_run(%Run{status: from} = run, to, changes \\ []) when is_list(changes) do
     if Run.allowed?(from, to),
-      do: Repo.transact(fn -> compare_and_set(run, to, Keyword.take(changes, [:error])) end),
+      do:
+        Repo.transact(fn ->
+          compare_and_set(run, to, Keyword.take(changes, [:error, :progress]))
+        end),
       else: {:error, :invalid_transition}
   end
 
@@ -253,6 +258,61 @@ defmodule Kanban.Imports.Queries do
   """
   @spec get_run_by_id(integer()) :: Run.t() | nil
   def get_run_by_id(run_id) when is_integer(run_id), do: Repo.get(Run, run_id)
+
+  @doc """
+  Replaces `run`'s progress map, whatever its status. For the import job,
+  which records each board's result under the run's lock
+  (`lock_run/2`). Returns `{:ok, run}`, or `{:error, :stale}` when the run is
+  gone.
+  """
+  @spec put_progress(Run.t(), map()) :: {:ok, Run.t()} | {:error, :stale}
+  def put_progress(%Run{id: id}, progress) when is_map(progress) do
+    from(r in Run, where: r.id == ^id, select: r)
+    |> Repo.update_all(set: [progress: progress, updated_at: DateTime.utc_now(:second)])
+    |> case do
+      {1, [run]} -> {:ok, run}
+      {0, _rows} -> {:error, :stale}
+    end
+  end
+
+  @doc """
+  The id of the board the run `run_id` wrote for `container_key`, or nil
+  when it wrote none (`Kanban.Imports.RunBoard`).
+  """
+  @spec run_board_id(integer(), String.t()) :: integer() | nil
+  def run_board_id(run_id, container_key) when is_integer(run_id) and is_binary(container_key) do
+    from(b in RunBoard,
+      where: b.run_id == ^run_id and b.container_key == ^container_key,
+      select: b.board_id
+    )
+    |> Repo.one()
+  end
+
+  @doc """
+  Every run that is `importing`, in whatever workspace. For the daily
+  cleanup, which looks for boards whose job is gone
+  (`Kanban.Imports.Importing.give_up_stranded/0`).
+  """
+  @spec importing_runs() :: [Run.t()]
+  def importing_runs, do: from(r in Run, where: r.status == :importing) |> Repo.all()
+
+  @doc """
+  The container keys of the run `run_id` that still have a job of `worker`
+  waiting, retrying or running (an Oban job in `available`, `scheduled`,
+  `retryable` or `executing`), as a `MapSet`.
+  """
+  @spec live_job_keys(integer(), module()) :: MapSet.t(String.t())
+  def live_job_keys(run_id, worker) when is_integer(run_id) and is_atom(worker) do
+    from(j in Oban.Job,
+      where:
+        j.worker == ^Oban.Worker.to_string(worker) and
+          j.state in ["available", "scheduled", "retryable", "executing"] and
+          fragment("?->>'run_id'", j.args) == ^Integer.to_string(run_id),
+      select: fragment("?->>'container_key'", j.args)
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
 
   @doc """
   The workspace's run `run_id`, locked `FOR UPDATE` until the caller's

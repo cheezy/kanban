@@ -1,0 +1,85 @@
+defmodule Kanban.Imports.Workers.ImportWorker do
+  @moduledoc """
+  Writes one destination board of a Jira import run
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 16.3, 16.4 and 16.5),
+  on the `imports` queue.
+
+  Enqueued by `Kanban.Imports.Importing.start_import/3`, one job per board,
+  with the run's id and the board's container key (its Jira project key) and
+  nothing else: the job reads the rest from the database. It:
+
+    1. re-reads the run and re-checks its creator's rights
+       (`Kanban.Imports.Importing.check/2`: the `:jira_import` flag, the plan
+       and the Organization, as an org-admin who may import), and stops when
+       the run is no longer importing or this board is already recorded;
+    2. writes the board in one transaction
+       (`Kanban.Imports.Writer.write_board/3`), which, after commit, sends
+       the board and column telemetry, the access signal and one board
+       reload; this job sends nothing more;
+    3. records what the write came to and, for the last board, settles the
+       run (`Kanban.Imports.Importing.record/3`).
+
+  A refused re-check or a write the writer refuses records the board as
+  failed at once: retrying would not help. A write that raises is retried,
+  and on its last attempt the board is recorded as failed (`write_failed`)
+  before the exception goes on to Oban. A job that never gets that far —
+  one that times out on its last attempt (an exit, which `rescue` does not
+  catch), or one Lifeline discards after it was left executing — leaves its
+  board pending; the daily `Kanban.Imports.Workers.CleanupWorker` gives such
+  a board up (`Kanban.Imports.Importing.give_up_stranded/0`), so its run
+  settles.
+
+  **A retry never writes a second board.** The job is unique on its run and
+  container key over the waiting states, so a second Import cannot queue a
+  second job for a board; `executing` is left out so a job orphaned by a
+  killed node never blocks it. Before its transaction the writer looks for
+  the run's `import_run_boards` row for the container, and that row is
+  unique on the run and the container key, so a job whose earlier attempt
+  committed writes nothing. `max_attempts` is 3, and the job's timeout stays
+  well under Lifeline's 60-minute `rescue_after`, so Lifeline never starts a
+  second copy of a long write.
+  """
+
+  use Oban.Worker,
+    queue: :imports,
+    max_attempts: 3,
+    unique: [
+      period: :infinity,
+      fields: [:worker, :args],
+      keys: [:run_id, :container_key],
+      states: [:available, :scheduled, :retryable]
+    ]
+
+  alias Kanban.Imports.Importing
+  alias Kanban.Imports.Writer
+
+  @impl Oban.Worker
+  def timeout(_job), do: to_timeout(minute: 45)
+
+  @impl Oban.Worker
+  def perform(%Oban.Job{args: %{"run_id" => run_id, "container_key" => key}} = job)
+      when is_integer(run_id) and is_binary(key) do
+    run_id |> Importing.check(key) |> write(key)
+    :ok
+  rescue
+    exception ->
+      settle_after_crash(job, run_id, key)
+      reraise exception, __STACKTRACE__
+  end
+
+  def perform(%Oban.Job{}), do: :ok
+
+  defp write({:ok, run, actor}, key),
+    do: Importing.record(run, key, Writer.write_board(run, key, actor))
+
+  defp write({:fail, run, code}, key), do: Importing.record(run, key, {:fail, code})
+  defp write(:stop, _key), do: :skipped
+
+  # A job that raises on its last attempt is discarded; without this its
+  # board would stay pending and its run importing.
+  defp settle_after_crash(%Oban.Job{attempt: attempt, max_attempts: max}, run_id, key)
+       when attempt >= max,
+       do: Importing.give_up(run_id, key)
+
+  defp settle_after_crash(_job, _run_id, _key), do: :ok
+end

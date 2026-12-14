@@ -19,10 +19,12 @@ defmodule KanbanWeb.ImportLive.Preview do
   `Kanban.Imports.get_run/2`. Every Jira value is shown escaped.
 
   **Import** is enabled only when the plan is `importable?`: the run is
-  fetched and has no blocking error. In the MVP it does nothing more: the
-  task that adds the writer adds its `"import"` event, which must build the
-  plan again on the server (a disabled button is only a hint to the
-  browser) before moving the run to `importing`.
+  fetched and has no blocking error. Its `"import"` event calls
+  `Kanban.Imports.start_import/3`, which builds the plan again on the server
+  (a disabled button is only a hint to the browser) before moving the run to
+  `importing` and enqueuing one job per board, then opens the run page,
+  which shows each board's progress. A second Import, from another tab,
+  finds the run already moved and opens the run page too.
   """
   use KanbanWeb, :live_view
 
@@ -86,7 +88,50 @@ defmodule KanbanWeb.ImportLive.Preview do
   defp async_plan({:error, reason}), do: {:error, reason}
 
   @impl true
+  def handle_event("import", _params, socket) do
+    socket.assigns.current_scope
+    |> Imports.start_import(socket.assigns.run, surface: :live_view)
+    |> imported(socket)
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp imported({:ok, run}, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports/#{run.id}")}
+
+  # Another tab pressed Import first, or the run moved on: show where it is.
+  defp imported({:error, reason}, socket) when reason in [:stale, :invalid_transition] do
+    {:noreply,
+     socket
+     |> put_flash(:info, gettext("This import has already started."))
+     |> push_navigate(to: ~p"/imports/#{socket.assigns.run.id}")}
+  end
+
+  # The plan changed since the page built it: build it again.
+  defp imported({:error, :not_importable}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:error, gettext("This import cannot start yet. Fix what the preview lists."))
+     |> load_plan()}
+  end
+
+  defp imported({:error, :workspace_archived}, socket),
+    do: {:noreply, put_flash(socket, :error, gettext("This workspace is archived."))}
+
+  defp imported({:error, :forbidden}, socket) do
+    {:noreply,
+     socket
+     |> put_flash(:error, gettext("Only an org-admin can import."))
+     |> push_navigate(to: ~p"/imports")}
+  end
+
+  defp imported({:error, {:plan_required, :imports}}, socket),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports")}
+
+  # The flag is off, the user is gone or disabled, or the workspace is out
+  # of reach.
+  defp imported({:error, _hidden}, socket),
+    do: {:noreply, refuse_hidden(socket)}
 
   # The fetch broadcasts after every staged page. Only a change of status
   # rebuilds the page; the run is re-read, so access is checked again.

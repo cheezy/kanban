@@ -1,0 +1,383 @@
+defmodule Kanban.Imports.Importing do
+  @moduledoc """
+  Starting and running the **Import** of a fetched Jira run
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 4, 16.3 and 16.4).
+
+  `start_import/3` is what the Preview page calls, through the
+  `Kanban.Imports` delegate of the same name. It re-reads the person's
+  account and role first (`Kanban.Imports.reload/2` and `authorize/4`, as
+  the `:import` action), outside any transaction, so a refusal's audit row
+  is kept. Then, in one transaction, it locks the run, builds the plan again
+  on the server (`Kanban.Imports.Planner.plan/2`; a disabled button is only a
+  hint to the browser), moves the run from `fetched` to `importing` with one
+  progress entry per destination board, and enqueues one
+  `Kanban.Imports.Workers.ImportWorker` per board with the run's id and the
+  board's container key only. A job is never enqueued for a run that did not
+  move, and a run never moves without its jobs. Of two Import clicks, the
+  second finds the run already moved and gets `{:error, :stale}`.
+
+  The rest is for the job, which holds a run id, a container key and no
+  user. `check/2` re-reads the run and re-checks the run's creator as an
+  org-admin allowed to import into the workspace (the `:jira_import` flag,
+  the plan and the Organization, through `Kanban.Imports.Policy`), as a job
+  must. `record/3` keeps what a board's write did in the run's progress,
+  under the run's row lock, so two boards that finish together are recorded
+  one after the other, and the last one settles the run: `imported` when at
+  least one board was written, the failed boards listed, or `failed` with
+  `import_failed` when every board failed, its staging purged.
+
+  Each board's entry in `progress["boards"]` is
+  `%{"key", "status", "board_id", "error"}`: the Jira project key the run's
+  scope already holds, `pending`, `written` or `failed`, the written board's
+  id, and a fixed error code (`board_error_codes/0`), never text from Jira.
+  `import_run_boards` stays the record of which boards were written
+  (`Kanban.Imports.Writer`); a failed board has no board, so it is kept here.
+
+  Every change is broadcast on the run's topic with
+  `Kanban.Imports.Fetch.broadcast/1`.
+  """
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.Accounts.User
+  alias Kanban.Imports
+  alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Planner
+  alias Kanban.Imports.Queries
+  alias Kanban.Imports.Run
+  alias Kanban.Imports.Staging
+  alias Kanban.Imports.Workers.ImportWorker
+  alias Kanban.Imports.Writer
+  alias Kanban.Repo
+  alias Kanban.Telemetry.AfterCommit
+
+  require Logger
+
+  @board_error_codes ~w(
+    not_allowed workspace_refused connection_missing not_importable nothing_to_write
+    invalid_row write_failed
+  )
+
+  # Writer's refusals that are a board's fixed code as they are.
+  @writer_codes [:workspace_refused, :connection_missing, :not_importable, :nothing_to_write]
+
+  @typedoc "Where one destination board of an import is."
+  @type board_status :: :pending | :written | :failed
+
+  @typedoc """
+  One destination board of an import: its container key (the Jira project
+  key), where it is, the board written, and the fixed code it failed with.
+  """
+  @type board_entry :: %{
+          key: String.t(),
+          status: board_status(),
+          board_id: integer() | nil,
+          error: String.t() | nil
+        }
+
+  @typedoc """
+  What a board's job came to: `Kanban.Imports.Writer.write_board/3`'s
+  result, or `{:fail, code}` when the job could not write it.
+  """
+  @type result ::
+          {:ok, Writer.summary() | :already_written} | {:error, term()} | {:fail, String.t()}
+
+  @doc "The fixed codes a failed board's `error` can hold."
+  @spec board_error_codes() :: [String.t()]
+  def board_error_codes, do: @board_error_codes
+
+  @doc """
+  Starts the import of a `fetched` run: see the moduledoc.
+
+  Returns `{:ok, run}` with the run now `importing`, `{:error,
+  :not_importable}` when the plan has a blocking error or no board to
+  write, or a run error (`t:Kanban.Imports.run_error/0`):
+  `:invalid_transition` for a run that is not fetched, `:stale` when
+  another request started it first, or `:workspace_archived`. Options:
+  `:surface` (default `:context`).
+  """
+  @spec start_import(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, Run.t()} | {:error, Imports.run_error() | :not_importable}
+  def start_import(scope, %Run{} = run, opts \\ []) do
+    with :ok <- fetched(run),
+         :ok <- rights(scope, run, opts),
+         {:ok, moved} <- in_transaction(fn -> begin_import(run) end) do
+      Fetch.broadcast(moved)
+      {:ok, moved}
+    end
+  end
+
+  defp fetched(%Run{status: :fetched}), do: :ok
+  defp fetched(_run), do: {:error, :invalid_transition}
+
+  defp rights(scope, run, opts) do
+    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id) do
+      Imports.authorize(fresh, workspace, :import,
+        surface: Keyword.get(opts, :surface, :context),
+        run_id: run.id
+      )
+    end
+  end
+
+  # The plan is built under the run's lock, so a Leave in Jira saved on
+  # another page cannot change it between the plan and the move.
+  defp begin_import(run) do
+    with {:ok, locked} <- lock_unmoved(run),
+         {:ok, keys} <- board_keys(locked),
+         {:ok, moved} <-
+           Queries.transition_run(locked, :importing, progress: importing(locked, keys)),
+         :ok <- enqueue(moved, keys) do
+      {:ok, moved}
+    end
+  end
+
+  defp lock_unmoved(%Run{workspace_id: workspace_id, id: id, status: status}) do
+    case Queries.lock_run(workspace_id, id) do
+      %Run{status: ^status} = locked -> {:ok, locked}
+      _gone_or_moved -> {:error, :stale}
+    end
+  end
+
+  # The boards the plan writes, in its order; an empty board is skipped,
+  # as the writer would skip it.
+  defp board_keys(run) do
+    plan = Planner.plan(run, Staging.plan_items(run))
+    keys = for %{empty?: false, project: key} <- plan.boards, do: key
+
+    if plan.importable? and keys != [],
+      do: {:ok, keys},
+      else: {:error, :not_importable}
+  end
+
+  defp importing(%Run{progress: progress}, keys) do
+    boards =
+      Enum.map(keys, &%{"key" => &1, "status" => "pending", "board_id" => nil, "error" => nil})
+
+    Map.merge(progress || %{}, %{"phase" => "boards", "boards" => boards})
+  end
+
+  # One insert per job: a bulk insert would skip the uniqueness check.
+  defp enqueue(run, keys) do
+    Enum.reduce_while(keys, :ok, fn key, :ok ->
+      %{run_id: run.id, container_key: key}
+      |> ImportWorker.new()
+      |> Oban.insert()
+      |> case do
+        {:ok, _job} -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
+  end
+
+  # -- the job ------------------------------------------------------------------
+
+  @doc """
+  The job's check before it writes the board `key` of the run `run_id`:
+  re-reads the run and, while it is `importing` with that board still
+  pending, re-checks its creator's rights.
+
+  Returns `{:ok, run, user}`, the user being the creator as just re-read;
+  `:stop` when the run is gone or no longer importing, or the board is
+  unknown or already recorded; or `{:fail, run, "not_allowed"}` when the
+  creator may no longer import.
+  """
+  @spec check(integer(), String.t()) ::
+          {:ok, Run.t(), User.t()} | :stop | {:fail, Run.t(), String.t()}
+  def check(run_id, key) when is_integer(run_id) and is_binary(key) do
+    with %Run{status: :importing} = run <- Queries.get_run_by_id(run_id),
+         %{status: :pending} <- run |> board_entries() |> Enum.find(&(&1.key == key)) do
+      check_rights(run)
+    else
+      _gone_moved_or_recorded -> :stop
+    end
+  end
+
+  defp check_rights(%Run{created_by_id: nil} = run), do: {:fail, run, "not_allowed"}
+
+  defp check_rights(%Run{} = run) do
+    creator = Scope.for_user(%User{id: run.created_by_id})
+
+    with {:ok, scope, workspace} <- Imports.reload(creator, run.workspace_id),
+         :ok <- Imports.authorize(scope, workspace, :import, surface: :oban, run_id: run.id) do
+      {:ok, run, scope.user}
+    else
+      _refused -> {:fail, run, "not_allowed"}
+    end
+  end
+
+  @doc """
+  Records what the job for the board `key` of `run` came to (`result`), and
+  settles the run when it was the last board: see the moduledoc. A board
+  already written stays written. A run no longer importing is left as it is.
+
+  Returns the run's status after the record, or `:skipped`.
+  """
+  @spec record(Run.t(), String.t(), result()) :: Run.status() | :skipped
+  def record(%Run{} = run, key, result) when is_binary(key) do
+    outcome = outcome(run, key, result)
+    log(run, outcome)
+
+    case Repo.transact(fn -> record_locked(run, key, outcome) end) do
+      {:ok, %Run{} = recorded} ->
+        Fetch.broadcast(recorded)
+        recorded.status
+
+      _skipped ->
+        :skipped
+    end
+  end
+
+  @doc """
+  Records the board `key` of the run `run_id` as failed with `write_failed`,
+  for a job that crashed on its last attempt, so its run is not left
+  importing. Returns what `record/3` returns, or `:skipped`.
+  """
+  @spec give_up(integer(), String.t()) :: Run.status() | :skipped
+  def give_up(run_id, key) when is_integer(run_id) and is_binary(key) do
+    case Queries.get_run_by_id(run_id) do
+      %Run{status: :importing} = run -> record(run, key, {:fail, "write_failed"})
+      _gone_or_moved -> :skipped
+    end
+  end
+
+  @doc """
+  Gives up every board still pending in an `importing` run whose job is
+  gone, so the run does not stay importing for good: a job Oban discarded
+  after a timeout on its last attempt (a timeout is an exit, which the job's
+  own last-attempt `rescue` cannot see), or one Lifeline discarded when it
+  was left executing with its attempts used up, never running it again.
+  Each such board is recorded as failed with `write_failed` (`give_up/2`),
+  and the run settles as for any other last board. A board whose job is
+  still waiting, retrying or running is left alone. For the daily
+  `Kanban.Imports.Workers.CleanupWorker`.
+
+  Returns how many boards it gave up.
+  """
+  @spec give_up_stranded() :: non_neg_integer()
+  def give_up_stranded do
+    for run <- Queries.importing_runs(), key <- stranded_keys(run), reduce: 0 do
+      count -> if give_up(run.id, key) == :skipped, do: count, else: count + 1
+    end
+  end
+
+  defp stranded_keys(run) do
+    live = Queries.live_job_keys(run.id, ImportWorker)
+    for %{status: :pending, key: key} <- board_entries(run), key not in live, do: key
+  end
+
+  defp outcome(_run, _key, {:ok, %{board: %{id: board_id}}}), do: {:written, board_id}
+
+  # An earlier attempt committed and the job did not hear: its board is in
+  # import_run_boards.
+  defp outcome(run, key, {:ok, :already_written}) do
+    case Queries.run_board_id(run.id, key) do
+      nil -> {:failed, "write_failed"}
+      board_id -> {:written, board_id}
+    end
+  end
+
+  defp outcome(_run, _key, {:error, reason}) when reason in @writer_codes,
+    do: {:failed, Atom.to_string(reason)}
+
+  defp outcome(_run, _key, {:error, {:invalid_row, _step, _row_key, _changeset}}),
+    do: {:failed, "invalid_row"}
+
+  defp outcome(_run, _key, {:fail, code}) when code in @board_error_codes, do: {:failed, code}
+  defp outcome(_run, _key, _unknown), do: {:failed, "write_failed"}
+
+  # The run and the code only: never the key, which comes from Jira.
+  defp log(run, {:failed, code}),
+    do: Logger.info("Jira import run #{run.id}: a board failed: #{code}")
+
+  defp log(_run, {:written, _board_id}), do: :ok
+
+  defp record_locked(run, key, outcome) do
+    case Queries.lock_run(run.workspace_id, run.id) do
+      %Run{status: :importing} = locked -> settle_board(locked, key, outcome)
+      _gone_or_moved -> {:error, :skipped}
+    end
+  end
+
+  defp settle_board(run, key, outcome) do
+    boards = run.progress |> Map.get("boards", []) |> Enum.map(&put_outcome(&1, key, outcome))
+
+    with {:ok, run} <- Queries.put_progress(run, Map.put(run.progress, "boards", boards)) do
+      settle_run(run, Enum.map(boards, & &1["status"]))
+    end
+  end
+
+  defp put_outcome(%{"key" => key, "status" => status} = entry, key, outcome)
+       when status != "written",
+       do: Map.merge(entry, outcome_fields(outcome))
+
+  defp put_outcome(entry, _key, _outcome), do: entry
+
+  defp outcome_fields({:written, board_id}),
+    do: %{"status" => "written", "board_id" => board_id, "error" => nil}
+
+  defp outcome_fields({:failed, code}),
+    do: %{"status" => "failed", "board_id" => nil, "error" => code}
+
+  defp settle_run(run, statuses) do
+    cond do
+      "pending" in statuses -> {:ok, run}
+      "written" in statuses -> imported(run)
+      true -> all_failed(run)
+    end
+  end
+
+  defp imported(run) do
+    case Queries.transition_run(run, :imported) do
+      {:error, :workspace_archived} ->
+        Queries.transition_run(run, :failed, error: "workspace_archived")
+
+      moved ->
+        moved
+    end
+  end
+
+  # Nothing was written, so nothing needs the staged issues again.
+  defp all_failed(run) do
+    with {:ok, failed} <- Queries.transition_run(run, :failed, error: "import_failed"),
+         {:ok, _count} <- Staging.purge(failed) do
+      {:ok, failed}
+    end
+  end
+
+  # -- reading ------------------------------------------------------------------
+
+  @doc """
+  The destination boards of an import, in plan order, from the run's
+  progress (`%{progress: map}`, a run or a run broadcast merged into one).
+  Empty before Import is pressed. An entry that is not in the shape
+  `start_import/3` writes is left out.
+  """
+  @spec board_entries(%{progress: map() | nil}) :: [board_entry()]
+  def board_entries(%{progress: %{"boards" => boards}}) when is_list(boards),
+    do: Enum.flat_map(boards, &entry/1)
+
+  def board_entries(_run), do: []
+
+  defp entry(%{"key" => key, "status" => status} = entry) when is_binary(key) do
+    case board_status(status) do
+      nil -> []
+      status -> [%{key: key, status: status, board_id: board_id(entry), error: error(entry)}]
+    end
+  end
+
+  defp entry(_entry), do: []
+
+  defp board_status("pending"), do: :pending
+  defp board_status("written"), do: :written
+  defp board_status("failed"), do: :failed
+  defp board_status(_other), do: nil
+
+  defp board_id(%{"board_id" => id}) when is_integer(id), do: id
+  defp board_id(_entry), do: nil
+
+  defp error(%{"error" => code}) when code in @board_error_codes, do: code
+  defp error(_entry), do: nil
+
+  # Telemetry from the run's move waits for the commit, so a rolled-back
+  # start emits nothing.
+  defp in_transaction(fun), do: AfterCommit.after_commit(fn -> Repo.transact(fun) end)
+end

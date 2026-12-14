@@ -35,7 +35,10 @@ defmodule Kanban.Imports.Fetch do
 
   Every change to a run here is broadcast on `topic/1` as
   `{:import_run_updated, %{id, status, progress, error}}`: ids, counts and a
-  fixed code, never a site, an account, a key or Jira text.
+  fixed code, never a site, an account, a key or Jira text. Once Import is
+  pressed, `progress` also lists each destination board
+  (`Kanban.Imports.Importing`): the Jira project key the run's scope
+  already holds, its status, the board's id and a fixed code.
   """
 
   import Ecto.Query, only: [from: 2]

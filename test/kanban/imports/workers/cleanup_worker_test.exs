@@ -10,8 +10,11 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
 
   alias Kanban.AuditLog
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Importing
+  alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Workers.CleanupWorker
+  alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Repo
 
   @now ~U[2026-12-13 04:31:00Z]
@@ -140,6 +143,34 @@ defmodule Kanban.Imports.Workers.CleanupWorkerTest do
       assert :ok = run_job()
 
       assert [_once] = AuditLog.list_events([action: "import_connection_deleted"], order: :asc)
+    end
+  end
+
+  describe "stranded imports" do
+    defp importing_run(workspace, keys) do
+      boards =
+        Enum.map(keys, &%{"key" => &1, "status" => "pending", "board_id" => nil, "error" => nil})
+
+      run_fixture(workspace, %{
+        status: :importing,
+        progress: %{"phase" => "boards", "boards" => boards}
+      })
+    end
+
+    test "gives up a board whose job is gone and leaves one whose job waits", %{workspace: ws} do
+      run = importing_run(ws, ["OPS", "STRA"])
+
+      {:ok, _job} =
+        %{run_id: run.id, container_key: "STRA"} |> ImportWorker.new() |> Oban.insert()
+
+      assert :ok = run_job()
+
+      assert [
+               %{key: "OPS", status: :failed, error: "write_failed"},
+               %{key: "STRA", status: :pending}
+             ] = run |> Repo.reload!() |> Importing.board_entries()
+
+      assert %Run{status: :importing} = Repo.reload!(run)
     end
   end
 end

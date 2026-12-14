@@ -3988,6 +3988,7 @@ msgstr[1] "%{count} actifs"
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/org_live/legal_hold_form.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
@@ -6800,6 +6801,7 @@ msgid "Stuck"
 msgstr "Bloqué"
 
 #: lib/kanban_web/components/agents_header.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
 msgstr "En attente"
@@ -11146,6 +11148,7 @@ msgstr "Révoqué"
 msgid "The token could not be revoked. Please try again."
 msgstr "Le jeton n'a pas pu être révoqué. Veuillez réessayer."
 
+#: lib/kanban_web/live/import_live/preview.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #: lib/kanban_web/live/workspace_live/tokens.ex
@@ -19850,3 +19853,103 @@ msgstr "l'autre ticket ne peut pas être écrit"
 #, elixir-autogen, elixir-format
 msgid "the other issue is not imported"
 msgstr "l'autre ticket n'est pas importé"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "%{done} of %{total} boards done"
+msgstr "%{done} tableaux sur %{total} terminés"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "An issue for this board cannot be written as a task."
+msgstr "Un ticket de ce tableau ne peut pas être écrit comme tâche."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "An issue for this board was refused when it was written."
+msgstr "Un ticket de ce tableau a été refusé lors de son écriture."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Boards imported"
+msgstr "Tableaux importés"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Each board is written whole or not at all. This page updates as they finish."
+msgstr "Chaque tableau est écrit en entier ou pas du tout. Cette page se met à jour à mesure qu'ils se terminent."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "No board could be written. The reason for each board is listed below. Start a new import to try again."
+msgstr "Aucun tableau n'a pu être écrit. La raison pour chaque tableau est indiquée ci-dessous. Lancez une nouvelle importation pour réessayer."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Not written"
+msgstr "Non écrit"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was left to write to this board."
+msgstr "Il ne restait rien à écrire dans ce tableau."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can import."
+msgstr "Seul un administrateur de l'organisation peut importer."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Open board"
+msgstr "Ouvrir le tableau"
+
+#: lib/kanban_web/live/import_live/preview.html.heex
+#, elixir-autogen, elixir-format
+msgid "Starting the import…"
+msgstr "Démarrage de l'importation…"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "The import has finished, but some boards could not be written. The reason for each is listed below."
+msgstr "L'importation est terminée, mais certains tableaux n'ont pas pu être écrits. La raison pour chacun est indiquée ci-dessous."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "The import has finished. Open a board to see what was written."
+msgstr "L'importation est terminée. Ouvrez un tableau pour voir ce qui a été écrit."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The person who started this import can no longer import into this workspace."
+msgstr "La personne qui a lancé cette importation ne peut plus importer dans cet espace de travail."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "The workspace was archived or left before this board was written."
+msgstr "L'espace de travail a été archivé ou quitté avant l'écriture de ce tableau."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This board could not be written."
+msgstr "Ce tableau n'a pas pu être écrit."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "This import cannot start yet. Fix what the preview lists."
+msgstr "Cette importation ne peut pas encore démarrer. Corrigez ce que l'aperçu indique."
+
+#: lib/kanban_web/live/import_live/preview.ex
+#, elixir-autogen, elixir-format
+msgid "This import has already started."
+msgstr "Cette importation a déjà commencé."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import's Jira connection was deleted."
+msgstr "La connexion Jira de cette importation a été supprimée."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Written"
+msgstr "Écrit"
