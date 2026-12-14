@@ -233,7 +233,9 @@ so it never carries `email`, `ip` or the export `filters` (which can contain
 an email). Nor does it carry an audit log streaming destination's
 `destination_name` or `url_host`: they are stored in the row but would name
 the destination on a dashboard, nor `legal_hold_custodian_removed`'s
-`removed_user_name`, a deleted person's name. These six keys are listed in
+`removed_user_name`, a deleted person's name, nor an import rewrite's
+`left_in_jira_reason`, the free text a reviewer gives for leaving an epic in
+Jira, which can name issues, titles or people. These seven keys are listed in
 `@telemetry_omitted_keys` in `Kanban.AuditLog` and in `@audit_omitted_keys`
 in `test/kanban/telemetry_test.exs`, and are not declared in the catalog.
 For that one action, `Kanban.AuditLog.Redaction.log_pairs/2` also keeps

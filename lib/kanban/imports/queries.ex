@@ -4,8 +4,9 @@ defmodule Kanban.Imports.Queries do
   read of a task's import link
   (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 4, 5.3, 12, 16.1 and 16.3).
 
-  A run's status changes only through `transition_run/2`, a compare-and-set
-  update on the status the caller expects, never a read followed by a write.
+  A run's status changes only through `transition_run/2`, and a rewrite's
+  only through `transition_rewrite/3`: each a compare-and-set update on the
+  status the caller expects, never a read followed by a write.
 
   This is the only module that loads a connection's `api_token`.
   `list_connections/2` selects named columns, so the token never leaves the
@@ -23,6 +24,7 @@ defmodule Kanban.Imports.Queries do
 
   alias Kanban.Accounts.User
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
   alias Kanban.Imports.TaskLink
@@ -251,6 +253,40 @@ defmodule Kanban.Imports.Queries do
           compare_and_set(run, to, Keyword.take(changes, [:error, :progress]))
         end),
       else: {:error, :invalid_transition}
+  end
+
+  @doc """
+  Moves `rewrite` by one compare-and-set update on its status, run and draft
+  (`draft_sha256`): of two callers holding the same rewrite exactly one wins,
+  and a redraft makes a sign-off of the draft before it stale. The other
+  columns written are `Kanban.Imports.Rewrite.transition_changes/4`'s (Leave
+  in Jira clears the bundle, draft and coverage in this same update).
+
+  Returns `{:ok, rewrite}`, or `{:error, reason}`: `:invalid_transition`
+  (not in `Rewrite.transitions/0`), `:reason_required`, `:invalid_changes`,
+  or `:stale` when the rewrite has already moved (or is gone).
+  """
+  @spec transition_rewrite(Rewrite.t(), Rewrite.status(), keyword()) ::
+          {:ok, Rewrite.t()}
+          | {:error, :invalid_transition | :reason_required | :invalid_changes | :stale}
+  def transition_rewrite(%Rewrite{status: from} = rewrite, to, changes \\ [])
+      when is_list(changes) do
+    %Rewrite{id: id, run_id: run_id, draft_sha256: draft_sha256} = rewrite
+    now = DateTime.utc_now(:second)
+
+    with {:ok, set} <- Rewrite.transition_changes(from, to, changes, now) do
+      from(r in Rewrite,
+        where:
+          r.id == ^id and r.run_id == ^run_id and r.status == ^from and
+            fragment("? IS NOT DISTINCT FROM ?", r.draft_sha256, type(^draft_sha256, :string)),
+        select: r
+      )
+      |> Repo.update_all(set: [status: to, updated_at: now] ++ set)
+      |> case do
+        {1, [moved]} -> {:ok, moved}
+        {0, _rows} -> {:error, :stale}
+      end
+    end
   end
 
   @doc """

@@ -8,7 +8,9 @@ defmodule Kanban.ImportsFixtures do
 
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Item
+  alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
+  alias Kanban.Imports.SourceLink
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
   alias Kanban.Imports.TaskLink
@@ -319,4 +321,77 @@ defmodule Kanban.ImportsFixtures do
   """
   def staged_items(%Run{id: run_id}, items),
     do: Enum.map(items, &struct!(StagedItem, Map.put(Staging.item_row(&1), :run_id, run_id)))
+
+  @doc """
+  Inserts a rewrite of a group of `run` into `board` straight through `Repo`,
+  in any `status` (default `:preparing`), so a test can start a rewrite
+  anywhere in its state machine. Writes no audit row. The group key is
+  unique per call. A `pending` or later rewrite gets a bundle, a `drafted`
+  or `signed_off` one a draft and coverage, and a `left_in_jira` one a
+  reason and no bundle, as the check constraints need. `overrides` may set
+  any field.
+  """
+  def rewrite_fixture(run, board, overrides \\ %{}) do
+    overrides = Map.new(overrides)
+    status = Map.get(overrides, :status, :preparing)
+
+    %Rewrite{
+      run_id: run.id,
+      board_id: board.id,
+      group_key: "1#{System.unique_integer([:positive])}",
+      round: 1,
+      status: status
+    }
+    |> struct!(rewrite_state_fields(status))
+    |> struct!(overrides)
+    |> Repo.insert!()
+  end
+
+  @bundle ~s({"items":[]})
+
+  defp rewrite_state_fields(status) do
+    now = DateTime.utc_now(:second)
+
+    bundle = [
+      bundle_json: @bundle,
+      bundle_sha256: Rewrite.sha256_hex(@bundle),
+      bundle_ready_at: now
+    ]
+
+    draft = [
+      draft: %{"tasks" => []},
+      draft_sha256: Rewrite.sha256_hex(~s({"tasks":[]})),
+      coverage: %{"keys" => []},
+      drafted_at: now
+    ]
+
+    case status do
+      :preparing -> []
+      :pending -> bundle
+      drafted when drafted in [:drafted, :signed_off] -> bundle ++ draft
+      :left_in_jira -> [left_in_jira_reason: "Kept in Jira", left_in_jira_at: now]
+    end
+  end
+
+  @doc """
+  Inserts the link from `task` to the Jira issue `PAY-88` through
+  `Kanban.Imports.SourceLink.changeset/2`, for `rewrite`. `overrides` may
+  set any castable field.
+  """
+  def source_link_fixture(rewrite, task, overrides \\ %{}) do
+    attrs =
+      Map.merge(
+        %{
+          external_id: "10088",
+          external_key: "PAY-88",
+          external_url: "https://acme.atlassian.net/browse/PAY-88",
+          covered_lines: ["description"]
+        },
+        Map.new(overrides)
+      )
+
+    %SourceLink{task_id: task.id, rewrite_id: rewrite.id}
+    |> SourceLink.changeset(attrs)
+    |> Repo.insert!()
+  end
 end
