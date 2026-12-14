@@ -250,6 +250,8 @@ defmodule Kanban.Boards do
 
   defdelegate create_board(user, attrs \\ %{}, opts \\ []), to: Creation
   defdelegate create_ai_optimized_board(user, attrs \\ %{}, opts \\ []), to: Creation
+  defdelegate build_ai_optimized_silently(user, workspace, attrs), to: Creation
+  defdelegate announce_silently_built_board(changes, user), to: Creation
 
   @doc """
   Updates a board.

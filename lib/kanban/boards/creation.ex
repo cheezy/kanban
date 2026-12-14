@@ -20,19 +20,45 @@ defmodule Kanban.Boards.Creation do
   to the Organization's org-admins (`Kanban.Boards.AccessSignal.board_gained/1`,
   D466), so their open app channels subscribe to it.
 
+  A Jira import writes a whole board in one transaction of its own, so it
+  cannot use `create_ai_optimized_board/3`, which commits its own transaction
+  and then broadcasts and emits telemetry as it creates each column. It builds
+  the board with `build_ai_optimized_silently/3` instead: the same board and
+  the same five columns, as one `Ecto.Multi` the import runs inside its own
+  transaction, with no broadcast and no telemetry, and a refusal rather than a
+  personal-workspace fallback when the destination workspace is refused. Once
+  that transaction has committed, the import calls
+  `announce_silently_built_board/2` for the signal and the telemetry.
+
   Split out of `Kanban.Boards` per the module design guidance in `AGENTS.md`.
   """
 
   import Ecto.Query, warn: false
 
   alias Kanban.Repo
+  alias Kanban.Telemetry.AfterCommit
 
+  alias Kanban.Accounts.User
   alias Kanban.Boards.AccessSignal
   alias Kanban.Boards.Board
   alias Kanban.Boards.BoardUser
+  alias Kanban.Columns.Column
+  alias Kanban.Columns.ColumnTelemetry
   alias Kanban.Workspaces
   alias Kanban.Workspaces.Policy
   alias Kanban.Workspaces.Workspace
+
+  # The fixed columns of an AI-optimized board, in position order. Both
+  # builders use this list, so the column set lives in one place. The guide
+  # check in test/kanban_web/live/resources_live/how_to_data_test.exs reads
+  # the `name: "..."` entries here, so keep them literal.
+  @ai_optimized_columns [
+    %{name: "Backlog", wip_limit: 0},
+    %{name: "Ready", wip_limit: 0},
+    %{name: "Doing", wip_limit: 0},
+    %{name: "Review", wip_limit: 0},
+    %{name: "Done", wip_limit: 0}
+  ]
 
   @doc """
   Creates a board for the given user with owner access.
@@ -90,12 +116,7 @@ defmodule Kanban.Boards.Creation do
   defp target_workspace(user, %Workspace{id: id}), do: target_workspace(user, id)
 
   defp target_workspace(user, id) when is_integer(id) do
-    workspace =
-      from(w in Workspace,
-        where: w.id == ^id and w.personal == false and is_nil(w.archived_at),
-        lock: "FOR SHARE"
-      )
-      |> Repo.one()
+    workspace = lock_org_workspace(id)
 
     if Policy.can_create_board_in?(user, workspace),
       do: {:ok, workspace},
@@ -103,6 +124,14 @@ defmodule Kanban.Boards.Creation do
   end
 
   defp target_workspace(user, _none), do: Workspaces.ensure_personal_workspace(user)
+
+  defp lock_org_workspace(id) do
+    from(w in Workspace,
+      where: w.id == ^id and w.personal == false and is_nil(w.archived_at),
+      lock: "FOR SHARE"
+    )
+    |> Repo.one()
+  end
 
   defp owner_board_user_changeset(board, user) do
     BoardUser.changeset(%BoardUser{}, %{
@@ -132,36 +161,26 @@ defmodule Kanban.Boards.Creation do
 
   """
   def create_ai_optimized_board(user, attrs \\ %{}, opts \\ []) do
-    board_changeset =
-      %Board{}
-      |> Board.changeset(attrs)
-      |> Ecto.Changeset.change(ai_optimized_board: true)
-
-    case run_create_board_transaction(user, board_changeset, opts) do
+    case run_create_board_transaction(user, ai_optimized_board_changeset(attrs), opts) do
       {:ok, board} -> setup_ai_board_columns(board, user)
       error -> error
     end
   end
 
+  defp ai_optimized_board_changeset(attrs) do
+    %Board{}
+    |> Board.changeset(attrs)
+    |> Ecto.Changeset.change(ai_optimized_board: true)
+  end
+
   defp setup_ai_board_columns(board, user) do
     alias Kanban.Columns
 
-    default_columns = [
-      %{name: "Backlog", wip_limit: 0},
-      %{name: "Ready", wip_limit: 0},
-      %{name: "Doing", wip_limit: 0},
-      %{name: "Review", wip_limit: 0},
-      %{name: "Done", wip_limit: 0}
-    ]
-
-    Enum.each(default_columns, fn column_attrs ->
+    Enum.each(@ai_optimized_columns, fn column_attrs ->
       Columns.create_column(board, column_attrs, user)
     end)
 
-    Kanban.Telemetry.emit([:kanban, :board, :creation], %{count: 1}, %{
-      board_id: board.id,
-      user_id: user.id
-    })
+    emit_board_created(board, user)
 
     board =
       Repo.preload(board, [columns: from(c in Kanban.Columns.Column, order_by: c.position)],
@@ -169,5 +188,108 @@ defmodule Kanban.Boards.Creation do
       )
 
     {:ok, board}
+  end
+
+  @doc """
+  Builds an AI-optimized board, its owner's `board_users` row and its five
+  columns (Backlog, Ready, Doing, Review, Done, as `create_ai_optimized_board/3`
+  makes them) as one `Ecto.Multi`, for the caller to run inside its own
+  transaction. Nothing is broadcast and no telemetry is emitted, so a board
+  that later rolls back was never announced.
+
+  The board goes into `workspace` (a `%Workspace{}` or its id) only when that
+  workspace, re-read under a share lock, is an unarchived org workspace `user`
+  may create boards in (`Kanban.Workspaces.Policy.can_create_board_in?/2`).
+  Otherwise the `:workspace` step fails with `:workspace_refused`; there is no
+  fallback to the personal workspace.
+
+  The steps are `:workspace`, `:board`, `:board_user` and `:columns` (the
+  columns in position order). Once the caller's transaction has committed,
+  pass its changes to `announce_silently_built_board/2`; on a rollback, call
+  nothing.
+
+  ## Examples
+
+      iex> user |> build_ai_optimized_silently(workspace, %{name: "Imported"}) |> Repo.transaction()
+      {:ok, %{board: %Board{}, board_user: %BoardUser{}, columns: [%Column{}, ...]}}
+
+  """
+  @spec build_ai_optimized_silently(User.t(), Workspace.t() | integer(), map()) ::
+          Ecto.Multi.t()
+  def build_ai_optimized_silently(user, workspace, attrs) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.run(:workspace, fn _repo, _changes -> creatable_workspace(user, workspace) end)
+    |> Ecto.Multi.insert(:board, fn %{workspace: workspace} ->
+      attrs
+      |> ai_optimized_board_changeset()
+      |> Ecto.Changeset.change(workspace_id: workspace.id)
+    end)
+    |> Ecto.Multi.insert(:board_user, fn %{board: board} ->
+      owner_board_user_changeset(board, user)
+    end)
+    |> Ecto.Multi.run(:columns, fn repo, %{board: board} ->
+      insert_ai_optimized_columns(repo, board)
+    end)
+  end
+
+  @doc """
+  Announces a board `build_ai_optimized_silently/3` built, once the caller's
+  transaction has committed: signals it to its owner and the Organization's
+  org-admins (`Kanban.Boards.AccessSignal.board_gained/1`), so their open app
+  channels subscribe to it, and emits `[:kanban, :board, :creation]` and one
+  `[:kanban, :column, :created]` per column, with `user` as the actor. Sends
+  no other broadcast. Returns `:ok`.
+
+  Called inside a transaction wrapped in
+  `Kanban.Telemetry.AfterCommit.after_commit/1`, the whole announcement, the
+  signal and every event, is held until that transaction commits and dropped
+  if it rolls back.
+  """
+  @spec announce_silently_built_board(%{board: Board.t(), columns: [Column.t()]}, User.t()) ::
+          :ok
+  def announce_silently_built_board(%{board: %Board{} = board, columns: columns}, user) do
+    AccessSignal.board_gained(board.id)
+
+    AfterCommit.defer(fn ->
+      emit_board_created(board, user)
+      Enum.each(columns, &ColumnTelemetry.created({:ok, &1}, user))
+    end)
+  end
+
+  defp creatable_workspace(user, %Workspace{id: id}), do: creatable_workspace(user, id)
+
+  defp creatable_workspace(user, id) when is_integer(id) do
+    workspace = lock_org_workspace(id)
+
+    if Policy.can_create_board_in?(user, workspace),
+      do: {:ok, workspace},
+      else: {:error, :workspace_refused}
+  end
+
+  defp creatable_workspace(_user, _none), do: {:error, :workspace_refused}
+
+  # Inserted straight through the changeset, not `Kanban.Columns.create_column/3`,
+  # which broadcasts and emits telemetry for each column as it goes.
+  defp insert_ai_optimized_columns(repo, board) do
+    @ai_optimized_columns
+    |> Enum.with_index()
+    |> Enum.reduce_while({:ok, []}, &insert_ai_optimized_column(repo, board, &1, &2))
+  end
+
+  defp insert_ai_optimized_column(repo, board, {column_attrs, position}, {:ok, columns}) do
+    changeset =
+      Column.changeset(%Column{board_id: board.id}, Map.put(column_attrs, :position, position))
+
+    case repo.insert(changeset) do
+      {:ok, column} -> {:cont, {:ok, columns ++ [column]}}
+      {:error, changeset} -> {:halt, {:error, changeset}}
+    end
+  end
+
+  defp emit_board_created(board, user) do
+    Kanban.Telemetry.emit([:kanban, :board, :creation], %{count: 1}, %{
+      board_id: board.id,
+      user_id: user.id
+    })
   end
 end
