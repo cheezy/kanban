@@ -104,7 +104,8 @@ defmodule Kanban.Imports.Planner do
           results: [Apply.result()],
           undecodable: [blocking_error()],
           dependencies: Graph.dependencies(),
-          goal_boards: %{String.t() => String.t()}
+          goal_boards: %{String.t() => String.t()},
+          mapping: Mapping.t()
         }
 
   @type t :: %{
@@ -151,9 +152,11 @@ defmodule Kanban.Imports.Planner do
   import and their `Kanban.Imports.Mapping.Apply` `results` (in the same
   order), the `undecodable` blocking errors, the `dependencies` of
   `Kanban.Imports.Mapping.Graph.dependencies/2` (cycles already broken) and
-  the `goal_boards` of `Kanban.Imports.Mapping.Graph.goal_boards/3`. The
-  dependencies and goal boards are computed over the whole run, since a
-  link or a goal can span boards.
+  the `goal_boards` of `Kanban.Imports.Mapping.Graph.goal_boards/3`, and
+  the `mapping` the items were mapped with, which the writer reads again for
+  the columns and priorities of each issue's changelog. The dependencies and
+  goal boards are computed over the whole run, since a link or a goal can
+  span boards.
   """
   @spec map_run(Run.t(), [StagedItem.t()]) :: mapped()
   def map_run(%Run{} = run, staged_items) when is_list(staged_items) do
@@ -174,7 +177,8 @@ defmodule Kanban.Imports.Planner do
       items: items,
       results: results,
       dependencies: Graph.dependencies(items, results: results, board_of: &board_of/1),
-      goal_boards: Graph.goal_boards(items, results, board_of: &board_of/1)
+      goal_boards: Graph.goal_boards(items, results, board_of: &board_of/1),
+      mapping: mapping
     }
   end
 

@@ -38,6 +38,17 @@ defmodule Kanban.Imports.Writer.Rows do
   def chunk_size, do: @chunk_size
 
   @doc """
+  A UTC `at` as the naive time, to the second, that a row's `inserted_at`
+  holds (section 14.6).
+
+      iex> Kanban.Imports.Writer.Rows.naive_second(~U[2026-10-02 10:00:00.123456Z])
+      ~N[2026-10-02 10:00:00]
+  """
+  @spec naive_second(DateTime.t()) :: NaiveDateTime.t()
+  def naive_second(%DateTime{} = at),
+    do: at |> DateTime.to_naive() |> NaiveDateTime.truncate(:second)
+
+  @doc """
   The row to insert for a goal or task `entry` of
   `Kanban.Imports.Writer.BoardPlan` in `column`, validated by
   `Kanban.Tasks.Task.changeset/2`. Returns `{:ok, row}` with every schema
@@ -68,8 +79,7 @@ defmodule Kanban.Imports.Writer.Rows do
   defp task_struct(column, entry, now) do
     %Task{
       column_id: column.id,
-      inserted_at:
-        (entry.created_at || now) |> DateTime.to_naive() |> NaiveDateTime.truncate(:second),
+      inserted_at: naive_second(entry.created_at || now),
       updated_at: DateTime.to_naive(now),
       review_requested_at: if(entry.attrs[:needs_review], do: now)
     }
@@ -168,7 +178,12 @@ defmodule Kanban.Imports.Writer.Rows do
     end
   end
 
-  defp insert_counted(repo, schema, rows) do
+  @doc """
+  Inserts `rows` of `schema`, already validated, in chunks. Returns the
+  number inserted.
+  """
+  @spec insert_counted(Ecto.Repo.t(), module(), [map()]) :: non_neg_integer()
+  def insert_counted(repo, schema, rows) do
     rows
     |> Enum.chunk_every(@chunk_size)
     |> Enum.reduce(0, fn chunk, total ->

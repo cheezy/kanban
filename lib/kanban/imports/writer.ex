@@ -31,18 +31,28 @@ defmodule Kanban.Imports.Writer do
        validated by the task changeset, dependencies included, then
        inserted in chunks of 500 (`Kanban.Imports.Writer.Rows`);
     6. the task labels, each validated by `Kanban.Labels.TaskLabel.changeset/2`;
-    7. one import link per goal and task, with its field snapshot
+    7. the comments, oldest first, restricted ones skipped and counted
+       (`Kanban.Imports.Writer.Comments`);
+    8. the history rows, with no actor (decision 20): each creation, each
+       status change that crosses a column and each priority change that
+       maps to another Stride priority (`Kanban.Imports.Writer.History`);
+    9. one import link per goal and task, with its field snapshot
        (`Kanban.Imports.Writer.Links`).
 
   Every goal and task is created by the importing user with
-  `created_via: :import`. `Kanban.Tasks.GoalPlacement` is not called, and no
+  `created_via: :import`. Tasks, comments and history rows keep their Jira
+  times as `inserted_at` (section 14.6). A task in progress or done gets
+  `claimed_at` from the issue's first move into an *In Progress* status, and
+  none when it never moved into one; no task gets a `claim_expires_at`
+  (decision 23). A task in Review gets `review_requested_at` at the import
+  time. `Kanban.Tasks.GoalPlacement` is not called, and no
   broadcaster, notification, email, push, webhook, WIP-limit or review
   decision code runs inside the transaction. After commit,
   `announce_written_board/2` sends the board and column telemetry, the
   access signal and one board reload. A rollback announces nothing.
 
-  Comments, history, board members, archived duplicates and attachments
-  are written by later steps of the import.
+  Board members, archived duplicates and attachments are written by later
+  steps of the import.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -57,6 +67,8 @@ defmodule Kanban.Imports.Writer do
   alias Kanban.Imports.RunBoard
   alias Kanban.Imports.Staging
   alias Kanban.Imports.Writer.BoardPlan
+  alias Kanban.Imports.Writer.Comments
+  alias Kanban.Imports.Writer.History
   alias Kanban.Imports.Writer.Links
   alias Kanban.Imports.Writer.Rows
   alias Kanban.Repo
@@ -71,6 +83,10 @@ defmodule Kanban.Imports.Writer do
           tasks: non_neg_integer(),
           labels: non_neg_integer(),
           dependencies: non_neg_integer(),
+          comments: non_neg_integer(),
+          skipped_comments: %{restricted: non_neg_integer(), empty: non_neg_integer()},
+          shortened_comments: non_neg_integer(),
+          history: non_neg_integer(),
           links: non_neg_integer()
         }
 
@@ -169,7 +185,7 @@ defmodule Kanban.Imports.Writer do
 
   # The steps after the board, in the order they run.
   @steps [:run_board, :locks, :labels, :identifiers, :goals, :tasks] ++
-           [:task_labels, :links]
+           [:task_labels, :comments, :history, :links]
 
   # The steps share `ctx`: the run, the plan, the connection source, the
   # actor and the time of the write.
@@ -194,6 +210,13 @@ defmodule Kanban.Imports.Writer do
     do: insert_entries(repo, changes, ctx.plan.tasks, ctx)
 
   defp run_step(:task_labels, repo, changes, ctx), do: insert_task_labels(repo, changes, ctx)
+
+  defp run_step(:comments, repo, changes, ctx),
+    do: Comments.insert_comments(repo, entries(ctx.plan), task_ids(changes, ctx), ctx.now)
+
+  defp run_step(:history, repo, changes, ctx),
+    do: History.insert_history(repo, entries(ctx.plan), task_ids(changes, ctx), ctx.now)
+
   defp run_step(:links, repo, changes, ctx), do: insert_links(repo, changes, ctx)
 
   defp insert_run_board(repo, %{board: board}, ctx) do
@@ -272,11 +295,15 @@ defmodule Kanban.Imports.Writer do
       run_id: ctx.run.id,
       source: ctx.source.source,
       source_site: ctx.source.site_url,
-      task_ids: Map.new(entries, &{&1.external_id, task_id(changes, &1.external_id)}),
+      task_ids: task_ids(changes, ctx),
       label_names: label_names(entries, ctx.plan.labels),
       now: ctx.now
     })
   end
+
+  # Each goal and task's external id to the id of the task written for it.
+  defp task_ids(changes, ctx),
+    do: ctx.plan |> entries() |> Map.new(&{&1.external_id, task_id(changes, &1.external_id)})
 
   # Each entry's external id to the label names it was written with.
   defp label_names(entries, labels) do
@@ -302,6 +329,10 @@ defmodule Kanban.Imports.Writer do
        tasks: map_size(changes.tasks),
        labels: map_size(changes.labels),
        dependencies: map_size(plan.dependencies),
+       comments: changes.comments.written,
+       skipped_comments: Map.take(changes.comments, [:restricted, :empty]),
+       shortened_comments: changes.comments.shortened,
+       history: changes.history,
        links: changes.links
      }}
   end

@@ -14,7 +14,11 @@ defmodule Kanban.Imports.Writer.BoardPlan do
   Each goal and task is an entry:
 
     * `attrs` - the task fields `Kanban.Imports.Mapping.Apply` validated,
-      with the goal's column from its children (section 10.3)
+      with the goal's column from its children (section 10.3), and, on a
+      task in progress or done, `claimed_at` from the issue's first move
+      into an *In Progress* status when it made one
+      (`Kanban.Imports.Writer.History.claimed_at/2`, decision 23); never a
+      `claim_expires_at`
     * `column` - the column name, resolved on the new board by the writer
     * `position` - 0-based within its column, goals first, then tasks, each
       in staging order
@@ -24,6 +28,10 @@ defmodule Kanban.Imports.Writer.BoardPlan do
       of its labels, which `labels` holds once each
     * `unmapped` - the issue's data with no Stride field (section 12), with
       the original parent's key when the parent is not the goal
+    * `comments` - the issue's comments, restricted ones included, which
+      `Kanban.Imports.Writer.Comments` skips and counts
+    * `history` - the history events of
+      `Kanban.Imports.Writer.History.events/3`, under the run's mapping
 
   Keys and ids are untrusted Jira text and stay strings.
   """
@@ -33,6 +41,11 @@ defmodule Kanban.Imports.Writer.BoardPlan do
   alias Kanban.Imports.Mapping.Graph
   alias Kanban.Imports.Mapping.Hierarchy
   alias Kanban.Imports.Planner
+  alias Kanban.Imports.Writer.History
+
+  # The task statuses that get a claimed_at (decision 23: done and in
+  # progress; a task in Review is in progress).
+  @claimed_statuses [:in_progress, :completed]
 
   # A board name is 5 to 50 characters; the suffix is 12.
   @board_name_suffix " (from Jira)"
@@ -47,7 +60,9 @@ defmodule Kanban.Imports.Writer.BoardPlan do
           goal_external_id: String.t() | nil,
           label_keys: [String.t()],
           created_at: DateTime.t() | nil,
-          unmapped: map()
+          unmapped: map(),
+          comments: [Item.comment()],
+          history: [History.event()]
         }
 
   @type label :: %{key: String.t(), name: String.t(), color: String.t()}
@@ -145,33 +160,38 @@ defmodule Kanban.Imports.Writer.BoardPlan do
 
   defp goal_entries(goal_pairs, mapped) do
     goal_columns = Graph.goal_columns(mapped.items, mapped.results, board_of: &Planner.board_of/1)
-    Enum.map(goal_pairs, &goal_entry(&1, goal_columns))
+    Enum.map(goal_pairs, &goal_entry(&1, goal_columns, mapping(mapped)))
   end
 
   defp task_entries(task_pairs, goal_pairs, mapped) do
     goal_ids = MapSet.new(goal_pairs, fn {item, _result} -> item.external_id end)
     by_id = Map.new(mapped.items, &{&1.external_id, &1})
-    Enum.map(task_pairs, &task_entry(&1, by_id, goal_ids))
+    Enum.map(task_pairs, &task_entry(&1, by_id, goal_ids, mapping(mapped)))
   end
+
+  # The mapping the run was mapped with (`Kanban.Imports.Planner.map_run/2`).
+  defp mapping(%{mapping: %Mapping{} = mapping}), do: mapping
 
   defp goal?({_item, %{attrs: %{type: :goal}}}), do: true
   defp goal?(_pair), do: false
 
-  defp goal_entry({item, result} = pair, goal_columns) do
+  defp goal_entry({item, result} = pair, goal_columns, mapping) do
     column = Map.get(goal_columns, item.external_id) || result.column
-    pair |> entry(nil) |> Map.put(:column, column)
+
+    pair |> entry(nil, {mapping, true}) |> Map.put(:column, column)
   end
 
-  defp task_entry({item, _result} = pair, by_id, goal_ids) do
+  defp task_entry({item, _result} = pair, by_id, goal_ids, mapping) do
     goal_id = Hierarchy.goal_of(item, by_id)
     goal_id = if MapSet.member?(goal_ids, goal_id), do: goal_id
 
     pair
-    |> entry(goal_id)
+    |> entry(goal_id, {mapping, false})
     |> Map.update!(:unmapped, &put_original_parent(&1, item, goal_id))
+    |> Map.update!(:attrs, &put_claimed_at(&1, item, mapping))
   end
 
-  defp entry({%Item{} = item, result}, goal_id) do
+  defp entry({%Item{} = item, result}, goal_id, {mapping, goal?}) do
     %{
       external_id: item.external_id,
       external_key: item.external_key,
@@ -181,9 +201,22 @@ defmodule Kanban.Imports.Writer.BoardPlan do
       goal_external_id: goal_id,
       label_keys: result.labels |> Enum.map(&Mapping.label_key(&1.name)) |> Enum.uniq(),
       created_at: item.created_at,
-      unmapped: result.unmapped
+      unmapped: result.unmapped,
+      comments: item.comments || [],
+      history: History.events(item, mapping, goal?)
     }
   end
+
+  # Only set when there is one, so the task changeset casts and checks it.
+  defp put_claimed_at(%{status: status} = attrs, item, mapping)
+       when status in @claimed_statuses do
+    case History.claimed_at(item, mapping) do
+      nil -> attrs
+      claimed_at -> Map.put(attrs, :claimed_at, claimed_at)
+    end
+  end
+
+  defp put_claimed_at(attrs, _item, _mapping), do: attrs
 
   # Section 12: the original parent is kept when it is not the goal, as for
   # a sub-task under a story, or a child whose epic is on another board.

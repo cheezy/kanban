@@ -130,6 +130,64 @@ defmodule Kanban.ImportsFixtures do
   def jira_status(:review), do: %{id: "4", name: "In Review", category: :review}
   def jira_status(:done), do: %{id: "5", name: "Done", category: :done}
 
+  def jira_status(:in_development),
+    do: %{id: "6", name: "In Development", category: :in_progress}
+
+  @doc "A person as a normalised item names them, with no email."
+  def jira_person(name), do: %{account_id: "acc-" <> name, name: name, email: nil}
+
+  @doc """
+  A comment on an item: `body` written by Jane Doe at `created_at`.
+  `overrides` are comment fields.
+  """
+  def jira_comment(body, created_at, overrides \\ []) do
+    Map.merge(
+      %{
+        external_id: "c-#{System.unique_integer([:positive])}",
+        author: jira_person("Jane Doe"),
+        body: body,
+        created_at: created_at,
+        restricted?: false
+      },
+      Map.new(overrides)
+    )
+  end
+
+  @doc "A restricted comment at `created_at`: its text was never fetched."
+  def jira_restricted_comment(created_at),
+    do: jira_comment(nil, created_at, restricted?: true)
+
+  @doc """
+  A changelog entry moving an item from the `jira_status/1` `from` to `to`
+  at `at`, made by Sam Actor.
+  """
+  def jira_move(from, to, at) do
+    from = jira_status(from)
+    to = jira_status(to)
+
+    %{
+      field: "status",
+      from: from.name,
+      to: to.name,
+      from_id: from.id,
+      to_id: to.id,
+      at: at,
+      actor: jira_person("Sam Actor")
+    }
+  end
+
+  @doc "A changelog entry changing the priority from `from` to `to` (names) at `at`."
+  def jira_priority_change(from, to, at),
+    do: %{
+      field: "priority",
+      from: from,
+      to: to,
+      from_id: nil,
+      to_id: nil,
+      at: at,
+      actor: jira_person("Sam Actor")
+    }
+
   @doc """
   A normalised `Kanban.Imports.Item` for the issue `key` (`"PROJ-1"`): a To Do
   story in project `PROJ`, created 2026-10-01, with `external_id`

@@ -10,6 +10,8 @@ defmodule Kanban.Imports.Writer.RowsTest do
   alias Kanban.Labels.TaskLabel
   alias Kanban.Tasks.Task
 
+  doctest Rows
+
   setup do
     user = user_fixture()
     board = board_fixture(user)
