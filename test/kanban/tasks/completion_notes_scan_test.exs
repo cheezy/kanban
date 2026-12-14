@@ -93,6 +93,13 @@ defmodule Kanban.Tasks.CompletionNotesScanTest do
       assert CompletionNotesScan.credential_shaped?("xoxb-123456789012-abcdefghijkl")
     end
 
+    test "an Atlassian API token matches" do
+      # A fake token, built at run time so no literal token is in the source.
+      token = "ATATT3x" <> String.duplicate("Fk9_", 45)
+
+      assert CompletionNotesScan.credential_shaped?("the Jira script used #{token}")
+    end
+
     test "a PGP private key BLOCK header matches" do
       assert CompletionNotesScan.credential_shaped?(
                "output had -----BEGIN PGP PRIVATE KEY BLOCK----- in it"

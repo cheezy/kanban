@@ -224,7 +224,16 @@ defmodule Kanban.Imports.Rewrite.Split do
   defp entry_order(%{epic_key: epic_key, project: project}),
     do: {project, 0, number(epic_key), epic_key}
 
-  defp key_order(key), do: {project(key), number(key), key}
+  @doc """
+  The sort key that orders issue keys by project, then issue number, then
+  the key itself, so `PROJ-2` comes before `PROJ-10`. A key with no number
+  after its dash sorts as number 0.
+
+      iex> Enum.sort_by(["PAY-10", "API-3", "PAY-2"], &Split.key_order/1)
+      ["API-3", "PAY-2", "PAY-10"]
+  """
+  @spec key_order(String.t()) :: {String.t(), integer(), String.t()}
+  def key_order(key) when is_binary(key), do: {project(key), number(key), key}
 
   defp project(key), do: key |> String.split("-", parts: 2) |> hd()
 

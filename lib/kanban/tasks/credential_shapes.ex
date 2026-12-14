@@ -3,7 +3,7 @@ defmodule Kanban.Tasks.CredentialShapes do
   The one list of **high-signal credential shapes** Stride checks free text
   against.
 
-  Three callers share it, and changing a pattern changes all three:
+  Several callers share it, and changing a pattern changes all of them:
 
     * `Kanban.Tasks.CompletionNotesScan` — detects a credential in
       `completion_notes` on `/complete` and raises an audit event (D188).
@@ -12,6 +12,16 @@ defmodule Kanban.Tasks.CredentialShapes do
       it (W2382).
     * `Kanban.Tasks.SecurityConsiderationsScan` — detects a credential in the
       reviewer's echo of those entries on `/complete` (W2382).
+    * `Kanban.Imports.Planner.CredentialScan` — warns about credential-shaped
+      Jira text in the import preview.
+    * `Kanban.Imports.Rewrite.Bundle` — holds an issue with credential-shaped
+      text out of a rewrite bundle.
+
+  The Atlassian API token shapes were added for the Jira import
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, section 20), since Atlassian
+  tokens are the secret Jira text most often leaks; every caller above
+  detects them too. Atlassian's older unprefixed 24-character tokens have no
+  shape to match and are not detected.
 
   Each pattern matches a token FORMAT, never the English word for one, so prose
   that merely discusses credentials ("API tokens are never logged", or the
@@ -50,6 +60,11 @@ defmodule Kanban.Tasks.CredentialShapes do
     ~r/\bAKIA[0-9A-Z]{16}\b/,
     # Slack tokens.
     ~r/\bxox[abprs]-[A-Za-z0-9-]{10,}/,
+    # Atlassian API tokens (`ATATT3x` followed by about 185 base64url
+    # characters and a checksum) and the `ATCTT3x` tokens of the same format.
+    # No leading `\b`: a token pasted straight after a label such as
+    # `JIRA_TOKEN_` must still match, and the prefix alone is specific enough.
+    ~r/AT[AC]TT3x[A-Za-z0-9_=-]{20,}/,
     # A `password`/`secret`/`api_key`/`*_token` label followed by `=` or `:` and
     # a long opaque value. What makes this high-signal is the 20+ unbroken
     # credential characters after the separator: prose separates its words with

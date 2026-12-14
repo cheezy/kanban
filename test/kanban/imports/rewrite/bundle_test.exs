@@ -1,0 +1,378 @@
+defmodule Kanban.Imports.Rewrite.BundleTest do
+  use Kanban.DataCase, async: true
+
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.Imports.Queries
+  alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.Bundle
+  alias Kanban.Imports.Rewrite.Bundle.Cap
+  alias Kanban.Imports.Rewrite.Bundle.Entry
+  alias Kanban.Imports.Rewrite.SourceIds
+
+  doctest Bundle
+
+  # Fake tokens, built at run time so no literal token is in the source.
+  defp atlassian_token, do: "ATATT3x" <> String.duplicate("Fk9_", 45)
+  defp github_token, do: "ghp_" <> String.duplicate("b", 24)
+
+  defp decoded(%{bytes: bytes}), do: Jason.decode!(bytes)
+
+  defp item_keys(bundle, section \\ "items"),
+    do: bundle |> decoded() |> Map.fetch!(section) |> Enum.map(& &1["key"])
+
+  defp only_item(bundle) do
+    [item] = decoded(bundle)["items"]
+    item
+  end
+
+  defp at(minutes), do: DateTime.add(~U[2026-10-01 09:00:00Z], minutes, :minute)
+
+  describe "build/2: the bytes and the hash" do
+    test "Bytes hash to the stored hash" do
+      items = [
+        jira_item("PAY-10", body: "Ünïcode café — “quoted” text\n\nSecond paragraph"),
+        jira_item("PAY-2", comments: [jira_comment("Looks good", at(1))])
+      ]
+
+      bundle = Bundle.build(items, [jira_item("PAY-1", status: jira_status(:done))])
+
+      assert bundle.sha256 == Rewrite.sha256_hex(bundle.bytes)
+      assert Bundle.build(items, [jira_item("PAY-1", status: jira_status(:done))]) == bundle
+      assert item_keys(bundle) == ["PAY-2", "PAY-10"]
+      assert item_keys(bundle, "context_items") == ["PAY-1"]
+
+      workspace = org_workspace_fixture(organization_fixture())
+      run = run_fixture(workspace, status: :imported)
+      rewrite = rewrite_fixture(run, board_fixture(user_fixture()))
+
+      assert {:ok, pending} =
+               Queries.transition_rewrite(rewrite, :pending, bundle_json: bundle.bytes)
+
+      stored = Repo.reload!(pending)
+
+      assert stored.bundle_json == bundle.bytes
+      assert stored.bundle_sha256 == bundle.sha256
+      assert Rewrite.sha256_hex(stored.bundle_json) == stored.bundle_sha256
+    end
+
+    test "the top-level keys come in a fixed order" do
+      assert Bundle.build([jira_item("PAY-1")], []).bytes =~
+               ~r/\A\{"version":1,"items":\[\{"key":"PAY-1",.*\],"context_items":\[\],"held_out":\[\],"context_held_out":\[\]\}\z/s
+    end
+  end
+
+  describe "build/2: what an item carries" do
+    test "source ids on the description and each comment's paragraphs" do
+      comment = jira_comment("First\n\nSecond", at(5), external_id: "10231")
+      item = jira_item("PAY-1", body: "Users can export\n\nAs CSV", comments: [comment])
+
+      json = [item] |> Bundle.build([]) |> only_item()
+
+      expected_description =
+        %{description: item.body}
+        |> SourceIds.for_issue()
+        |> Enum.map(&%{"id" => &1.id, "text" => &1.text})
+
+      assert json["description"] == expected_description
+
+      assert [%{"id" => "10231", "author" => "Jane Doe", "paragraphs" => paragraphs}] =
+               json["comments"]
+
+      expected_ids =
+        %{comments: [%{id: "10231", body: comment.body}]}
+        |> SourceIds.for_issue()
+        |> Enum.map(& &1.id)
+
+      assert Enum.map(paragraphs, & &1["id"]) == expected_ids
+    end
+
+    test "a rewritten item has hints and a context-only item has none" do
+      bundle =
+        Bundle.build(
+          [jira_item("PAY-1", priority: %{id: "1", name: "Blocker", rank: 1}, labels: ["api"])],
+          [jira_item("PAY-2", status: jira_status(:in_progress))]
+        )
+
+      assert only_item(bundle)["hints"] == %{
+               "type" => "work",
+               "priority" => "critical",
+               "complexity" => "small",
+               "labels" => ["api", "jira-status: To Do"]
+             }
+
+      assert [%{"hints" => nil}] = decoded(bundle)["context_items"]
+    end
+
+    test "people are names only and attachments carry no Jira URL" do
+      item =
+        jira_item("PAY-1",
+          assignee: jira_person("Ana"),
+          comments: [jira_comment("Hi", at(1))],
+          attachments: [
+            %{
+              external_id: "att-1",
+              filename: "shot.png",
+              url: "https://example.atlassian.net/secure/attachment/1/shot.png",
+              size: 10,
+              mime_type: "image/png",
+              author: jira_person("Ana"),
+              created_at: at(2)
+            }
+          ]
+        )
+
+      bundle = Bundle.build([item], [])
+      json = only_item(bundle)
+
+      assert json["assignee"] == "Ana"
+      assert [%{"id" => "att-1", "filename" => "shot.png"} = attachment] = json["attachments"]
+      refute Map.has_key?(attachment, "url")
+      refute bundle.bytes =~ "acc-"
+      refute bundle.bytes =~ "atlassian.net"
+    end
+
+    test "the rest of the item is kept, since a rewritten issue has no task of its own" do
+      initiative = jira_item("PLAT-7", kind: :initiative, title: "Platform reliability")
+
+      item =
+        jira_item("PAY-1",
+          external_url: "https://example.atlassian.net/browse/PAY-1",
+          reporter: jira_person("Rui"),
+          creator: jira_person("Cora"),
+          components: [%{name: "Billing", release_date: nil}],
+          fix_versions: [%{name: "v2", release_date: ~D[2026-12-01]}],
+          resolution: "Won't Do",
+          sprint: %{name: "Sprint 4", state: "active", start_date: at(0), end_date: nil},
+          updated_at: at(10),
+          resolved_at: at(20),
+          initiative: initiative
+        )
+
+      bundle = Bundle.build([item], [])
+      json = only_item(bundle)
+
+      assert {json["reporter"], json["creator"]} == {"Rui", "Cora"}
+      assert json["components"] == [%{"name" => "Billing", "release_date" => nil}]
+      assert json["fix_versions"] == [%{"name" => "v2", "release_date" => "2026-12-01"}]
+      assert json["resolution"] == "Won't Do"
+      assert json["sprint"]["name"] == "Sprint 4"
+      assert json["sprint"]["state"] == "active"
+      assert json["created_at"] == DateTime.to_iso8601(item.created_at)
+      assert json["updated_at"] == 10 |> at() |> DateTime.to_iso8601()
+      assert json["resolved_at"] == 20 |> at() |> DateTime.to_iso8601()
+      assert json["initiative"] == %{"key" => "PLAT-7", "title" => "Platform reliability"}
+      refute bundle.bytes =~ "acc-"
+      refute bundle.bytes =~ "atlassian.net"
+    end
+
+    test "a comment with no id or no text is left out without raising" do
+      item =
+        jira_item("PAY-1",
+          comments: [
+            jira_comment("No id", at(1), external_id: nil),
+            jira_comment(nil, at(2)),
+            jira_comment("Kept", at(3), external_id: "c-9")
+          ]
+        )
+
+      assert [%{"id" => "c-9"}] = [item] |> Bundle.build([]) |> only_item() |> Map.get("comments")
+    end
+  end
+
+  describe "build/2: restricted issues" do
+    test "Restricted issue left out" do
+      bundle =
+        Bundle.build(
+          [jira_item("PAY-1"), jira_item("PAY-2", restricted?: true, title: "Secret plan")],
+          [jira_item("PAY-3", restricted?: true, status: jira_status(:done))]
+        )
+
+      assert item_keys(bundle) == ["PAY-1"]
+      assert item_keys(bundle, "context_items") == []
+      assert bundle.held_out == []
+      refute bundle.bytes =~ "PAY-2"
+      refute bundle.bytes =~ "PAY-3"
+      refute bundle.bytes =~ "Secret plan"
+    end
+
+    test "a restricted comment is left out" do
+      # A restricted comment's text is never fetched; one that somehow kept
+      # it is left out all the same.
+      leaked = jira_comment("internal note", at(2), restricted?: true)
+      item = jira_item("PAY-1", comments: [jira_restricted_comment(at(1)), leaked])
+      bundle = Bundle.build([item], [])
+
+      assert only_item(bundle)["comments"] == []
+      refute bundle.bytes =~ "internal note"
+    end
+  end
+
+  describe "build/2: credential-shaped issues" do
+    test "Credential-shaped issue held out" do
+      token = github_token()
+
+      items = [
+        jira_item("PAY-1"),
+        jira_item("PAY-2", title: "Leaky title", body: "use #{token}"),
+        jira_item("PAY-3", comments: [jira_comment("saw #{token}", at(1))]),
+        jira_item("PAY-4",
+          fields: %{"customfield_1" => %{name: "Notes", type: "string", value: token}}
+        ),
+        # Labels are not in the preview's scan; the bundle's own check finds it.
+        jira_item("PAY-5", labels: [token])
+      ]
+
+      bundle = Bundle.build(items, [])
+
+      assert item_keys(bundle) == ["PAY-1"]
+      assert bundle.held_out == ["PAY-2", "PAY-3", "PAY-4", "PAY-5"]
+      assert decoded(bundle)["held_out"] == bundle.held_out
+      refute bundle.bytes =~ token
+      refute bundle.bytes =~ "Leaky title"
+    end
+
+    test "an Atlassian API token holds its issue out" do
+      bundle = Bundle.build([jira_item("PAY-1", body: "JIRA_TOKEN=#{atlassian_token()}")], [])
+
+      assert bundle.held_out == ["PAY-1"]
+      refute bundle.bytes =~ "ATATT3x"
+    end
+
+    test "a credential in a part the cap would drop still holds the issue out" do
+      transitions =
+        for minute <- 1..1_500, do: jira_move(:todo, :in_progress, at(minute))
+
+      # The oldest transition is the first the cap drops.
+      leaky = %{hd(transitions) | to: "moved #{github_token()}"}
+      item = jira_item("PAY-1", transitions: [leaky | tl(transitions)])
+
+      assert (item |> Entry.build(true) |> Cap.fit()).dropped.transitions > 0
+
+      bundle = Bundle.build([item], [])
+
+      assert bundle.held_out == ["PAY-1"]
+    end
+
+    test "a credential-shaped context-only item is listed apart and never blocks coverage" do
+      bundle =
+        Bundle.build(
+          [jira_item("PAY-1")],
+          [jira_item("PAY-2", status: jira_status(:done), body: "token #{github_token()}")]
+        )
+
+      assert bundle.held_out == []
+      assert bundle.context_held_out == ["PAY-2"]
+      assert decoded(bundle)["context_held_out"] == ["PAY-2"]
+      assert item_keys(bundle, "context_items") == []
+      refute bundle.bytes =~ github_token()
+    end
+
+    test "an epic whose every issue is held out still serialises and hashes" do
+      bundle =
+        Bundle.build(
+          [jira_item("PAY-2", body: github_token()), jira_item("PAY-1", body: atlassian_token())],
+          []
+        )
+
+      assert bundle.held_out == ["PAY-1", "PAY-2"]
+
+      assert decoded(bundle) == %{
+               "version" => 1,
+               "items" => [],
+               "context_items" => [],
+               "held_out" => ["PAY-1", "PAY-2"],
+               "context_held_out" => []
+             }
+
+      assert bundle.sha256 == Rewrite.sha256_hex(bundle.bytes)
+    end
+  end
+
+  describe "build/2: the 64 KB cap per item" do
+    # The design caps each item at 64 KB and cuts it by whole entries
+    # (sections 12 and 17); splitting a large epic into chunks for the agent
+    # is the import plugin's job (section 6A.5). So an item over the cap is
+    # cut, never split, and the bundle stays one document with one hash.
+    test "Bundle over the cap is chunked" do
+      transitions = for minute <- 1..800, do: jira_move(:todo, :in_progress, at(minute))
+
+      big =
+        jira_item("PAY-1",
+          body: String.duplicate("Long description. ", 500),
+          transitions: transitions,
+          fields: %{"customfield_1" => %{name: "Notes", type: "string", value: "kept"}}
+        )
+
+      bundle = Bundle.build([big, jira_item("PAY-2")], [])
+
+      assert bundle.truncated == ["PAY-1"]
+      assert [cut, small] = decoded(bundle)["items"]
+
+      assert cut |> Jason.encode!() |> byte_size() <= Cap.cap_bytes()
+      assert cut["truncated"] == true
+      assert cut["dropped"]["transitions"] > 0
+      assert cut["dropped"]["fields"] == []
+      assert cut["fields"]["customfield_1"]["value"] == "kept"
+      assert length(cut["transitions"]) + cut["dropped"]["transitions"] == 800
+
+      # The oldest transitions go first.
+      newest = transitions |> List.last() |> Map.fetch!(:at) |> DateTime.to_iso8601()
+      assert List.last(cut["transitions"])["at"] == newest
+
+      assert small["truncated"] == false
+      assert small["dropped"] == %{"transitions" => 0, "fields" => [], "comments" => []}
+      assert bundle.sha256 == Rewrite.sha256_hex(bundle.bytes)
+    end
+
+    test "fields go largest first once the transitions are gone, then comments oldest first" do
+      item =
+        jira_item("PAY-1",
+          comments: [jira_comment("older", at(1), external_id: "c-1")],
+          fields: %{
+            "customfield_1" => %{
+              name: "Big",
+              type: "string",
+              value: String.duplicate("a", 40_000)
+            },
+            "customfield_2" => %{
+              name: "Bigger",
+              type: "string",
+              value: String.duplicate("b", 50_000)
+            },
+            "customfield_3" => %{name: "Small", type: "string", value: "fine"}
+          }
+        )
+
+      entry = item |> Entry.build(true) |> Cap.fit()
+
+      assert entry.dropped == %{transitions: 0, fields: ["customfield_2"], comments: []}
+      assert Enum.map(entry.fields, & &1.ref) == ["customfield_1", "customfield_3"]
+      assert Cap.encoded_size(entry) <= Cap.cap_bytes()
+
+      # Parts that are never dropped can leave an entry over a tiny cap, once
+      # everything droppable is gone.
+      tight = item |> Entry.build(true) |> Cap.fit(100)
+
+      assert tight.dropped.fields == ["customfield_2", "customfield_1", "customfield_3"]
+      assert tight.dropped.comments == ["c-1"]
+      assert Cap.encoded_size(tight) > 100
+    end
+
+    test "an entry exactly at the cap is unchanged and one byte over is cut" do
+      transitions = for minute <- 1..3, do: jira_move(:todo, :in_progress, at(minute))
+      entry = "PAY-1" |> jira_item(transitions: transitions) |> Entry.build(true)
+      size = Cap.encoded_size(entry)
+
+      assert Cap.fit(entry, size) == entry
+
+      cut = Cap.fit(entry, size - 1)
+      assert cut.dropped.transitions == 1
+      assert Entry.truncated?(cut)
+    end
+  end
+end

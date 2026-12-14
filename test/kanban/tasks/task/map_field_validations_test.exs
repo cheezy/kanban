@@ -125,6 +125,15 @@ defmodule Kanban.Tasks.Task.MapFieldValidationsTest do
       refute inspect(changeset.errors) =~ @token
     end
 
+    test "rejects an entry carrying an Atlassian API token, without its value" do
+      # A fake token, built at run time so no literal token is in the source.
+      atlassian = "ATATT3x" <> String.duplicate("Fk9_", 45)
+      changeset = cast_considerations(%Task{}, ["Jira sync authenticates with #{atlassian}"])
+
+      assert credential_errors(changeset) == [[position: 1]]
+      refute inspect(changeset.errors) =~ atlassian
+    end
+
     test "adds one error per offending entry, each naming its own position" do
       changeset = cast_considerations(%Task{}, [@token, "Prose about scoping", @other_token])
 

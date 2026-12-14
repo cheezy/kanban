@@ -52,6 +52,15 @@ defmodule Kanban.Tasks.SecurityConsiderationsScanTest do
       assert SecurityConsiderationsScan.credential_shaped?(in_note)
     end
 
+    test "matches an Atlassian API token in a consideration" do
+      # A fake token, built at run time so no literal token is in the source.
+      atlassian = "ATATT3x" <> String.duplicate("Fk9_", 45)
+
+      result = result_with_entry(%{"consideration" => "Jira sync uses #{atlassian}"})
+
+      assert SecurityConsiderationsScan.credential_shaped?(result)
+    end
+
     test "matches a credential in the section-level note" do
       result = result_with(%{"note" => "saw #{@token}", "considerations" => []})
 

@@ -57,6 +57,14 @@ defmodule Kanban.Imports.Planner.CredentialScanTest do
     refute inspect(warnings) =~ token()
   end
 
+  test "finds an Atlassian API token, never returning it" do
+    atlassian = "ATATT3x" <> String.duplicate("Fk9_", 45)
+    warnings = [body: "JIRA_TOKEN=#{atlassian}"] |> item() |> CredentialScan.scan()
+
+    assert warnings == [%{key: "STRA-7", field: :description, name: nil}]
+    refute inspect(warnings) =~ atlassian
+  end
+
   test "a restricted comment is not scanned" do
     assert [comments: [comment(token(), true)]] |> item() |> CredentialScan.scan() == []
   end

@@ -55,6 +55,25 @@ defmodule Kanban.Tasks.CredentialShapesTest do
       refute CredentialShapes.match?("e.g. stride_dev_abc123")
     end
 
+    test "Atlassian token shape detected" do
+      # Fake tokens, built at run time so no literal token is in the source.
+      body = String.duplicate("Fk9_-=", 30)
+
+      for prefix <- ["ATATT3x", "ATCTT3x"],
+          text <- ["token #{prefix}#{body}", "JIRA_TOKEN_#{prefix}#{body}"] do
+        assert CredentialShapes.match?(text), "expected a match for #{prefix}"
+
+        assert CompletionNotesScan.credential_shaped?(text),
+               "expected CompletionNotesScan to match #{prefix}"
+      end
+    end
+
+    test "does not match prose about Atlassian tokens or a short prefix" do
+      refute CredentialShapes.match?("Atlassian API tokens start with ATATT3x and are long")
+      refute CredentialShapes.match?("ATATT3x" <> String.duplicate("A", 19))
+      refute CredentialShapes.match?("ATXTT3x" <> String.duplicate("A", 40))
+    end
+
     test "is false for an empty string and for non-strings" do
       refute CredentialShapes.match?("")
       refute CredentialShapes.match?(nil)

@@ -1,0 +1,133 @@
+defmodule Kanban.Imports.Rewrite.Bundle do
+  @moduledoc """
+  Builds, serialises and hashes the bundle of one epic's rewrite
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 6A.5, 6A.8, 12, 17 and
+  20): what the team's agent reads to rewrite the epic.
+
+  `build/2` takes the epic's not-started items to rewrite and the
+  context-only items of a split epic (its started and done issues, which
+  the agent reads but does not cover), as `Kanban.Imports.Item`s. Each
+  becomes one JSON object (`Kanban.Imports.Rewrite.Bundle.Entry`), with
+  source ids on its description and comment paragraphs, and is capped at
+  64 KB on its own by dropping whole entries
+  (`Kanban.Imports.Rewrite.Bundle.Cap`). Items are ordered by key.
+
+  Two kinds of item never reach the bundle's text:
+
+    * A restricted issue (one with a Jira security level) is left out
+      entirely, key included, as section 20 skips it. Restricted comments
+      are left out of every item.
+    * An issue whose text is credential-shaped, by the preview's scan
+      (`Kanban.Imports.Planner.CredentialScan`) or by any string the item
+      would send (`Kanban.Tasks.CredentialShapes`), is **held out**: only
+      its key is listed, under `held_out` for an item being rewritten, so
+      the coverage check still sees it and it blocks sign-off, or under
+      `context_held_out` for a context-only item, which coverage does not
+      check.
+
+  The bundle is serialised once, and the bytes `build/2` returns are what
+  is stored in `import_rewrites.bundle_json` and served byte for byte;
+  `sha256` is the hash of exactly those bytes (`Kanban.Imports.Rewrite.sha256_hex/1`),
+  which `Kanban.Imports.Rewrite.transition_changes/4` computes again when
+  it stores them. The bundle is never decoded and re-encoded: a reader is
+  given the stored bytes, so the hash it computes matches.
+
+  Bundle is a pure function and stores nothing. Every string it reads is
+  untrusted Jira text.
+  """
+
+  alias Jason.OrderedObject
+  alias Kanban.Imports.Item
+  alias Kanban.Imports.Planner.CredentialScan
+  alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.Bundle.Cap
+  alias Kanban.Imports.Rewrite.Bundle.Entry
+  alias Kanban.Imports.Rewrite.Split
+
+  @version 1
+
+  @typedoc """
+  A built bundle: its exact `bytes`, their `sha256`, the keys held out of
+  the items being rewritten (`held_out`) and of the context-only items
+  (`context_held_out`), and the keys of the items the cap cut
+  (`truncated`).
+  """
+  @type t :: %{
+          bytes: String.t(),
+          sha256: String.t(),
+          held_out: [String.t()],
+          context_held_out: [String.t()],
+          truncated: [String.t()]
+        }
+
+  @doc """
+  The bundle of an epic's `rewrite_items` and its `context_items`.
+
+      iex> %{bytes: bytes, sha256: sha256} = Bundle.build([], [])
+      iex> bytes
+      ~s({"version":1,"items":[],"context_items":[],"held_out":[],"context_held_out":[]})
+      iex> sha256 == Kanban.Imports.Rewrite.sha256_hex(bytes)
+      true
+  """
+  @spec build([Item.t()], [Item.t()]) :: t()
+  def build(rewrite_items, context_items)
+      when is_list(rewrite_items) and is_list(context_items) do
+    {items, held_out} = section(rewrite_items, true)
+    {context, context_held_out} = section(context_items, false)
+    bytes = encode(items, context, held_out, context_held_out)
+
+    %{
+      bytes: bytes,
+      sha256: Rewrite.sha256_hex(bytes),
+      held_out: held_out,
+      context_held_out: context_held_out,
+      truncated: truncated_keys(items ++ context)
+    }
+  end
+
+  # Serialised once: these are the bytes that are stored and hashed.
+  defp encode(items, context, held_out, context_held_out) do
+    [
+      {"version", @version},
+      {"items", Enum.map(items, &Entry.to_json/1)},
+      {"context_items", Enum.map(context, &Entry.to_json/1)},
+      {"held_out", held_out},
+      {"context_held_out", context_held_out}
+    ]
+    |> OrderedObject.new()
+    |> Jason.encode!()
+  end
+
+  # The capped entries of the items that are sent, and the keys held out,
+  # both in key order.
+  defp section(items, hints?) do
+    {sent, held} =
+      items
+      |> Enum.reject(& &1.restricted?)
+      |> Enum.sort_by(&Split.key_order(&1.external_key))
+      |> Enum.reduce({[], []}, &place(&1, &2, hints?))
+
+    {Enum.reverse(sent), Enum.reverse(held)}
+  end
+
+  defp place(%Item{} = item, {sent, held}, hints?) do
+    entry = Entry.build(item, hints?)
+
+    if held_out?(item, entry),
+      do: {sent, [item.external_key | held]},
+      else: {[Cap.fit(entry) | sent], held}
+  end
+
+  # Checked before the cap, so a credential in a part the cap would drop
+  # still holds the issue out.
+  defp held_out?(%Item{} = item, entry),
+    do: CredentialScan.scan(item) != [] or Entry.credential_text?(entry)
+
+  defp truncated_keys(entries) do
+    entries
+    |> Enum.filter(&Entry.truncated?/1)
+    |> Enum.map(&entry_key/1)
+  end
+
+  defp entry_key(%{head: head}), do: head |> List.keyfind!("key", 0) |> elem(1)
+end
