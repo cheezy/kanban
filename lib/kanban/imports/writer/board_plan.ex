@@ -33,6 +33,19 @@ defmodule Kanban.Imports.Writer.BoardPlan do
     * `history` - the history events of
       `Kanban.Imports.Writer.History.events/3`, under the run's mapping
 
+  Each epic or no-epic group of the board's project with not-started work
+  is a rewrite (sections 6A.2, 6A.4 and 16.3), which the writer creates as
+  an `import_rewrites` row:
+
+    * `group_key` - the group's id on the **Rewrite or import** page
+      (`Kanban.Imports.Paths.group_id/1`): the epic's key, or
+      `no_epic:<project>`
+    * `epic_key` and `epic_external_id` - the epic's Jira key and id, nil
+      for a no-epic group (the id is nil too for an epic that was not
+      staged)
+    * `left_in_jira` - the choice made on that page (`t:Kanban.Imports.Paths.left/0`),
+      or nil for a group that is rewritten
+
   Keys and ids are untrusted Jira text and stay strings.
   """
 
@@ -40,6 +53,7 @@ defmodule Kanban.Imports.Writer.BoardPlan do
   alias Kanban.Imports.Mapping
   alias Kanban.Imports.Mapping.Graph
   alias Kanban.Imports.Mapping.Hierarchy
+  alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Writer.History
 
@@ -67,21 +81,38 @@ defmodule Kanban.Imports.Writer.BoardPlan do
 
   @type label :: %{key: String.t(), name: String.t(), color: String.t()}
 
+  @type rewrite :: %{
+          group_key: String.t(),
+          epic_key: String.t() | nil,
+          epic_external_id: String.t() | nil,
+          left_in_jira: Paths.left() | nil
+        }
+
   @type t :: %__MODULE__{
           container_key: String.t(),
           board_name: String.t(),
           goals: [entry()],
           tasks: [entry()],
           labels: [label()],
-          dependencies: %{String.t() => [String.t()]}
+          dependencies: %{String.t() => [String.t()]},
+          rewrites: [rewrite()]
         }
 
   @enforce_keys [:container_key, :board_name]
-  defstruct [:container_key, :board_name, goals: [], tasks: [], labels: [], dependencies: %{}]
+  defstruct [
+    :container_key,
+    :board_name,
+    goals: [],
+    tasks: [],
+    labels: [],
+    dependencies: %{},
+    rewrites: []
+  ]
 
   @doc """
   The plan of the board for `container_key` (a Jira project key), from the
-  run `mapped` by `Kanban.Imports.Planner.map_run/2`.
+  run `mapped` by `Kanban.Imports.Planner.map_run/2`. `epic_ids` maps each
+  staged epic's key to its Jira id, for the rewrites' `epic_external_id`.
 
   Returns `{:error, :not_importable}` when the run has an issue that cannot
   be decoded, or this board has one the task changeset refuses: the
@@ -89,15 +120,23 @@ defmodule Kanban.Imports.Writer.BoardPlan do
   when the board gets no goal, no task and no epic to rewrite, which the
   preview shows as an empty board and the writer skips.
   """
-  @spec build(Planner.mapped(), String.t()) :: {:ok, t()} | {:error, atom()}
-  def build(%{} = mapped, container_key) when is_binary(container_key) do
+  @spec build(Planner.mapped(), String.t(), %{String.t() => String.t()}) ::
+          {:ok, t()} | {:error, atom()}
+  def build(%{} = mapped, container_key, epic_ids \\ %{})
+      when is_binary(container_key) and is_map(epic_ids) do
     pairs = placed_pairs(mapped, container_key)
     written = Enum.filter(pairs, &written?/1)
 
+    with :ok <- check(mapped, container_key, pairs, written) do
+      {:ok, plan(mapped, container_key, written, epic_ids)}
+    end
+  end
+
+  defp check(mapped, container_key, pairs, written) do
     cond do
       not importable?(mapped, pairs) -> {:error, :not_importable}
       empty?(mapped, container_key, written) -> {:error, :nothing_to_write}
-      true -> {:ok, plan(mapped, container_key, written)}
+      true -> :ok
     end
   end
 
@@ -139,7 +178,7 @@ defmodule Kanban.Imports.Writer.BoardPlan do
 
   # -- the plan ----------------------------------------------------------------
 
-  defp plan(mapped, container_key, pairs) do
+  defp plan(mapped, container_key, pairs, epic_ids) do
     {goals, tasks} = pairs |> entries(mapped) |> position()
 
     %__MODULE__{
@@ -148,8 +187,22 @@ defmodule Kanban.Imports.Writer.BoardPlan do
       goals: goals,
       tasks: tasks,
       labels: labels(pairs),
-      dependencies: dependencies(mapped.dependencies.dependencies, tasks)
+      dependencies: dependencies(mapped.dependencies.dependencies, tasks),
+      rewrites: rewrites(mapped.rows, container_key, epic_ids)
     }
+  end
+
+  # Every group of this project with not-started work, rewritten or left in
+  # Jira, in the page's order.
+  defp rewrites(rows, container_key, epic_ids) do
+    for row <- rows, row.project == container_key and row.leavable? do
+      %{
+        group_key: row.id,
+        epic_key: row.epic_key,
+        epic_external_id: row.epic_key && Map.get(epic_ids, row.epic_key),
+        left_in_jira: row.left_in_jira
+      }
+    end
   end
 
   # The goal and task entries, in staging order.

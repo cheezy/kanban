@@ -19210,6 +19210,7 @@ msgstr "项目"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr "正在保存…"
@@ -19430,6 +19431,7 @@ msgstr[0] "%{count} 个未开始"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "%{project}: issues with no epic"
 msgstr "%{project}：没有史诗的事项"
@@ -19476,26 +19478,32 @@ msgid "In this release every rewrite is made without files."
 msgstr "在此版本中，每次重写都不含文件。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Issues that stay in Jira"
 msgstr "留在 Jira 中的事项"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Keep rewriting"
 msgstr "继续重写"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Keep the reason to %{count} characters or fewer."
 msgstr "原因不能超过 %{count} 个字符。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Leave %{name} in Jira?"
 msgstr "将 %{name} 留在 Jira 中？"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Leave in Jira"
 msgstr "留在 Jira 中"
@@ -19507,11 +19515,13 @@ msgstr "%{name} 于 %{time} 留下"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira"
 msgstr "已留在 Jira 中"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira. Its not-started work will not be imported."
 msgstr "已留在 Jira 中。其未开始的工作不会导入。"
@@ -19568,6 +19578,7 @@ msgid "Rewrite or import"
 msgstr "重写或导入"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Say why this work stays in Jira."
 msgstr "请说明此工作留在 Jira 中的原因。"
@@ -19588,6 +19599,7 @@ msgid "This choice can no longer be changed."
 msgstr "此选择已无法更改。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Why does this work stay in Jira?"
 msgstr "为什么此工作留在 Jira 中？"
@@ -19598,6 +19610,7 @@ msgid "Work that has not started is always rewritten, never imported field by fi
 msgstr "未开始的工作总是会被重写，绝不会逐字段导入：直接复制会使代理所需的字段为空。你也可以改为将其留在 Jira 中。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "and %{count} more"
@@ -19948,3 +19961,59 @@ msgstr "故事点"
 #, elixir-autogen, elixir-format
 msgid "Values not imported"
 msgstr "未导入的值"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the stride-import plugin installed."
+msgstr "代理会将每个史诗中尚未开始的问题重写为 Stride 任务。请在已安装 stride-import 插件的代码仓库中，于 %{runtime} 运行一条命令。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Draft ready for review"
+msgstr "草稿待审阅"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Every pending rewrite:"
+msgstr "所有待处理的重写："
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Its bundle and any draft are deleted. Work already on the board stays."
+msgstr "不会为这些问题写入任何内容：它们保留在 Jira 中，并连同你的原因列在导入报告里。其资料包和任何草稿都会被删除。看板上已有的工作保持不变。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can leave an epic in Jira."
+msgstr "只有组织管理员才能将史诗保留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Preparing"
+msgstr "准备中"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Rewrites"
+msgstr "重写"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Signed off"
+msgstr "已批准"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite can no longer be left in Jira."
+msgstr "此重写已无法再保留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for the agent"
+msgstr "等待代理"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira epic left in Jira"
+msgstr "Jira 史诗保留在 Jira 中"

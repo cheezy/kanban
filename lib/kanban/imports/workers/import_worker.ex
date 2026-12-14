@@ -16,8 +16,12 @@ defmodule Kanban.Imports.Workers.ImportWorker do
        (`Kanban.Imports.Writer.write_board/3`), which, after commit, sends
        the board and column telemetry, the access signal and one board
        reload; this job sends nothing more;
-    3. records what the write came to and, for the last board, settles the
-       run (`Kanban.Imports.Importing.record/3`).
+    3. builds and freezes the bundles of the board's rewrites, moving each
+       from `preparing` to `pending` (`Kanban.Imports.Rewrite.Freeze.after_write/3`;
+       a retry whose board is already written freezes what is left);
+    4. records what the write came to and, for the last board, settles the
+       run (`Kanban.Imports.Importing.record/3`), whose broadcast tells the
+       run page.
 
   A refused re-check or a write the writer refuses records the board as
   failed at once: retrying would not help. A write that raises is retried,
@@ -51,6 +55,7 @@ defmodule Kanban.Imports.Workers.ImportWorker do
     ]
 
   alias Kanban.Imports.Importing
+  alias Kanban.Imports.Rewrite.Freeze
   alias Kanban.Imports.Writer
 
   @impl Oban.Worker
@@ -69,8 +74,11 @@ defmodule Kanban.Imports.Workers.ImportWorker do
 
   def perform(%Oban.Job{}), do: :ok
 
-  defp write({:ok, run, actor}, key),
-    do: Importing.record(run, key, Writer.write_board(run, key, actor))
+  defp write({:ok, run, actor}, key) do
+    result = Writer.write_board(run, key, actor)
+    :ok = Freeze.after_write(run, key, result)
+    Importing.record(run, key, result)
+  end
 
   defp write({:fail, run, code}, key), do: Importing.record(run, key, {:fail, code})
   defp write(:stop, _key), do: :skipped

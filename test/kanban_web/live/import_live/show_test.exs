@@ -6,6 +6,7 @@ defmodule KanbanWeb.ImportLive.ShowTest do
   import Phoenix.LiveViewTest
   import Ecto.Query, only: [from: 2]
   import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
   import Kanban.WorkspacesFixtures
@@ -280,6 +281,162 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert has_element?(view, "#import-run-scope-link[href='/imports/#{ctx.run.id}/scope']")
       refute has_element?(view, "#import-run-progress")
       refute has_element?(view, "#import-run-started")
+    end
+  end
+
+  describe "the rewrites" do
+    setup ctx do
+      run = update_run(ctx.run, status: :imported)
+      board = board_fixture(ctx.org_admin, %{name: "STRA (from Jira)"})
+      %{run: run, board: board}
+    end
+
+    defp rewrite(ctx, status), do: rewrite_fixture(ctx.run, ctx.board, %{status: status})
+
+    test "Run page lists rewrites with the command and Leave in Jira", ctx do
+      [pending, other_pending, drafted, left, preparing] =
+        Enum.map([:pending, :pending, :drafted, :left_in_jira, :preparing], &rewrite(ctx, &1))
+
+      view = open_page(ctx)
+
+      assert has_element?(view, "#import-run-rewrites", "Claude Code")
+
+      for {rewrite, label} <- [
+            {pending, "Waiting for the agent"},
+            {drafted, "Draft ready for review"},
+            {left, "Left in Jira"},
+            {preparing, "Preparing"}
+          ] do
+        row = "#import-rewrite-#{rewrite.id}[data-status=#{rewrite.status}]"
+        assert has_element?(view, row <> " .rewrite-status", label)
+        assert has_element?(view, row <> " a[href='/boards/#{ctx.board.id}']", "STRA (from Jira)")
+      end
+
+      # The command and Leave in Jira only while the agent can run it.
+      for rewrite <- [pending, drafted] do
+        assert has_element?(
+                 view,
+                 "#rewrite-command-#{rewrite.id}",
+                 "/stride-import:rewrite-epic #{rewrite.id}"
+               )
+
+        assert has_element?(view, "#leave-rewrite-#{rewrite.id}", "Leave in Jira")
+      end
+
+      for rewrite <- [left, preparing] do
+        refute has_element?(view, "#rewrite-command-#{rewrite.id}")
+        refute has_element?(view, "#leave-rewrite-#{rewrite.id}")
+      end
+
+      assert has_element?(
+               view,
+               "#rewrite-command-all",
+               "/stride-import:rewrite-epic #{pending.id} #{other_pending.id}"
+             )
+    end
+
+    test "a run with no rewrite shows no list", ctx do
+      refute has_element?(open_page(ctx), "#import-run-rewrites")
+    end
+
+    test "Leave in Jira asks for a reason, then leaves the epic in Jira", ctx do
+      pending = rewrite(ctx, :pending)
+      view = open_page(ctx)
+
+      view |> element("#leave-rewrite-#{pending.id}") |> render_click()
+      assert has_element?(view, "#leave-rewrite-modal", "in Jira?")
+
+      view |> form("#leave-rewrite-form", leave: %{reason: "   "}) |> render_submit()
+      assert has_element?(view, "#leave-rewrite-error", "Say why this work stays in Jira.")
+      assert Repo.reload!(pending).status == :pending
+
+      view
+      |> form("#leave-rewrite-form", leave: %{reason: "Owned by payments"})
+      |> render_submit()
+
+      refute has_element?(view, "#leave-rewrite-modal")
+      assert has_element?(view, "#import-rewrite-#{pending.id}[data-status=left_in_jira]")
+      refute has_element?(view, "#leave-rewrite-#{pending.id}")
+      assert render(view) =~ "Left in Jira. Its not-started work will not be imported."
+
+      stored = Repo.reload!(pending)
+      assert stored.status == :left_in_jira
+      assert is_nil(stored.bundle_json)
+    end
+
+    test "Keep rewriting closes the confirmation and changes nothing", ctx do
+      pending = rewrite(ctx, :pending)
+      view = open_page(ctx)
+
+      view |> element("#leave-rewrite-#{pending.id}") |> render_click()
+      view |> element("#cancel-leave-rewrite") |> render_click()
+
+      refute has_element?(view, "#leave-rewrite-modal")
+      assert Repo.reload!(pending).status == :pending
+    end
+
+    test "Change the Rights: a demoted org-admin pressing Leave in Jira is refused", ctx do
+      pending = rewrite(ctx, :pending)
+      view = open_page(ctx)
+      view |> element("#leave-rewrite-#{pending.id}") |> render_click()
+
+      ctx.org_admin
+      |> Kanban.Organizations.get_membership()
+      |> Ecto.Changeset.change(role: :member)
+      |> Repo.update!()
+
+      workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+
+      view |> form("#leave-rewrite-form", leave: %{reason: "Not ours"}) |> render_submit()
+
+      flash = assert_redirect(view, "/imports")
+      assert flash["error"] =~ "Only an org-admin can leave an epic in Jira."
+      assert Repo.reload!(pending).status == :pending
+    end
+
+    test "a rewrite that moved on in another tab is shown as it is now", ctx do
+      pending = rewrite(ctx, :pending)
+      view = open_page(ctx)
+      view |> element("#leave-rewrite-#{pending.id}") |> render_click()
+
+      # An agent drafts it, then signs it off, while the dialog is open.
+      {:ok, drafted} =
+        Kanban.Imports.Queries.transition_rewrite(pending, :drafted,
+          draft: %{},
+          draft_sha256: "x"
+        )
+
+      {:ok, _signed} =
+        Kanban.Imports.Queries.transition_rewrite(drafted, :signed_off, by: ctx.org_admin)
+
+      view |> form("#leave-rewrite-form", leave: %{reason: "Not ours"}) |> render_submit()
+
+      assert render(view) =~ "This rewrite can no longer be left in Jira."
+      assert Repo.reload!(pending).status == :signed_off
+    end
+
+    test "an epic not started at import is listed as pending once its board is written", ctx do
+      run = update_run(ctx.run, status: :fetched)
+
+      stage_full_items(
+        run,
+        jira_board_items() ++
+          [jira_epic("STRA-50", jira_status(:todo)), jira_item("STRA-51", jira_under("STRA-50"))]
+      )
+
+      view = open_page(ctx)
+      run = start_import(%{ctx | run: run})
+      assert :ok = perform_board(run, "STRA")
+
+      [rewrite] = from(r in Kanban.Imports.Rewrite, where: r.run_id == ^run.id) |> Repo.all()
+      assert rewrite.status == :pending
+      assert has_element?(view, "#import-rewrite-#{rewrite.id}[data-status=pending]", "STRA-50")
+
+      assert has_element?(
+               view,
+               "#rewrite-command-#{rewrite.id}",
+               "/stride-import:rewrite-epic #{rewrite.id}"
+             )
     end
   end
 

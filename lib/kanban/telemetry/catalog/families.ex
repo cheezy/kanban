@@ -156,6 +156,9 @@ defmodule Kanban.Telemetry.Catalog.Families do
      "A Jira connection's stored credential was deleted. reason by_user: an org-admin deleted the connection on the Connect page, and user_id is the org-admin. reason expired: the daily import cleanup deleted a credential unused for 30 days, keeping the connection, and there is no user_id. Archiving a workspace deletes its connections without this event. The site, the account email and the API token are never recorded."},
     {:import_run_started, [:user_id, :organization_id, :workspace_id, :run_id],
      "An org-admin started the fetch of a draft Jira import run (Save and fetch on its Scope page), which queued the job that reads its issues from Jira. user_id is the org-admin; run_id is the run. The site, the chosen projects and the API token are never recorded."},
+    {:import_rewrite_left_in_jira,
+     [:user_id, :organization_id, :workspace_id, :run_id, :rewrite_id],
+     "An epic's not-started work, or a project's work with no epic, was left in Jira instead of rewritten. Written when an org-admin leaves a pending or drafted rewrite in Jira on the run page, and when Import creates the rewrite of a group left in Jira on the Rewrite or import page, then with the user who chose it (none when that account was deleted). rewrite_id is the rewrite; it is absent when the group's project had nothing else to import, so Import wrote no board for it and the row is written when Import starts. The reason given, left_in_jira_reason, is kept in the audit row only, never in telemetry or the log line; no Jira key or title is recorded."},
     {:retention_purge,
      [
        :organization_counts,

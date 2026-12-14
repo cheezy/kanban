@@ -19328,6 +19328,7 @@ msgstr "Projekte"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Saving…"
 msgstr "Wird gespeichert…"
@@ -19552,6 +19553,7 @@ msgstr[1] "%{count} nicht begonnen"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "%{project}: issues with no epic"
 msgstr "%{project}: Aufgaben ohne Epic"
@@ -19598,26 +19600,32 @@ msgid "In this release every rewrite is made without files."
 msgstr "In dieser Version wird jede Neufassung ohne Dateien erstellt."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Issues that stay in Jira"
 msgstr "Aufgaben, die in Jira bleiben"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Keep rewriting"
 msgstr "Weiter neu schreiben"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Keep the reason to %{count} characters or fewer."
 msgstr "Der Grund darf höchstens %{count} Zeichen lang sein."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Leave %{name} in Jira?"
 msgstr "%{name} in Jira lassen?"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Leave in Jira"
 msgstr "In Jira lassen"
@@ -19629,11 +19637,13 @@ msgstr "In Jira gelassen von %{name} am %{time}"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira"
 msgstr "In Jira gelassen"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira. Its not-started work will not be imported."
 msgstr "In Jira gelassen. Die nicht begonnene Arbeit wird nicht importiert."
@@ -19690,6 +19700,7 @@ msgid "Rewrite or import"
 msgstr "Neu schreiben oder importieren"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Say why this work stays in Jira."
 msgstr "Geben Sie an, warum diese Arbeit in Jira bleibt."
@@ -19710,6 +19721,7 @@ msgid "This choice can no longer be changed."
 msgstr "Diese Auswahl kann nicht mehr geändert werden."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Why does this work stay in Jira?"
 msgstr "Warum bleibt diese Arbeit in Jira?"
@@ -19720,6 +19732,7 @@ msgid "Work that has not started is always rewritten, never imported field by fi
 msgstr "Nicht begonnene Arbeit wird immer neu geschrieben und nie Feld für Feld importiert: Eine Kopie käme ohne die Felder an, die ein Agent braucht. Sie können sie stattdessen in Jira lassen."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/show.html.heex
 #: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "and %{count} more"
@@ -20076,3 +20089,59 @@ msgstr "Story Points"
 #, elixir-autogen, elixir-format
 msgid "Values not imported"
 msgstr "Nicht importierte Werte"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "An agent rewrites each epic's not-started issues into Stride tasks. Run a command in %{runtime}, in your repository, with the stride-import plugin installed."
+msgstr "Ein Agent schreibt die nicht begonnenen Vorgänge jedes Epics in Stride-Aufgaben um. Führen Sie einen Befehl in %{runtime} aus, in Ihrem Repository, mit installiertem stride-import-Plugin."
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Draft ready for review"
+msgstr "Entwurf bereit zur Prüfung"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Every pending rewrite:"
+msgstr "Alle wartenden Neufassungen:"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Its bundle and any draft are deleted. Work already on the board stays."
+msgstr "Für diese Vorgänge wird nichts geschrieben: Sie bleiben in Jira und werden mit Ihrem Grund im Importbericht aufgeführt. Das Paket und ein vorhandener Entwurf werden gelöscht. Arbeit, die bereits auf dem Board ist, bleibt."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can leave an epic in Jira."
+msgstr "Nur ein Org-Admin kann ein Epic in Jira belassen."
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Preparing"
+msgstr "Wird vorbereitet"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Rewrites"
+msgstr "Neufassungen"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Signed off"
+msgstr "Freigegeben"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This rewrite can no longer be left in Jira."
+msgstr "Diese Neufassung kann nicht mehr in Jira belassen werden."
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for the agent"
+msgstr "Wartet auf den Agenten"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira epic left in Jira"
+msgstr "Jira-Epic in Jira belassen"

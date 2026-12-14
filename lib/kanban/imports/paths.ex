@@ -282,14 +282,22 @@ defmodule Kanban.Imports.Paths do
     end
   end
 
-  defp validate_reason(reason) when is_binary(reason) do
+  @doc """
+  Checks a Leave in Jira `reason`, here and on the run page
+  (`Kanban.Imports.Rewrites`): `{:ok, trimmed}`, `{:error, :reason_required}`
+  for a missing or blank one, or `{:error, :reason_too_long}` past
+  `reason_max/0` characters.
+  """
+  @spec validate_reason(term()) ::
+          {:ok, String.t()} | {:error, :reason_required | :reason_too_long}
+  def validate_reason(reason) when is_binary(reason) do
     case String.trim(reason) do
       "" -> {:error, :reason_required}
       trimmed -> check_length(trimmed)
     end
   end
 
-  defp validate_reason(_reason), do: {:error, :reason_required}
+  def validate_reason(_reason), do: {:error, :reason_required}
 
   defp check_length(reason) do
     if String.length(reason) > @reason_max,

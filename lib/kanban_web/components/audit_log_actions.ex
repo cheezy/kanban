@@ -133,6 +133,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("import_run_started"),
     do: pgettext("audit action", "Jira import fetch started")
 
+  def action_label("import_rewrite_left_in_jira"),
+    do: pgettext("audit action", "Jira epic left in Jira")
+
   def action_label("legal_hold_export_requested"),
     do: pgettext("audit action", "Legal hold data export requested")
 

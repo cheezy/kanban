@@ -1,0 +1,12 @@
+{
+  "about": "The import plugin entry points, pinned. Kanban.Imports.AgentCommands must match this file (test/kanban/imports/agent_commands_test.exs), and each plugin variant's scripts/test-all.sh checks its README against its own copy. Change both sides together.",
+  "entries": [
+    {
+      "runtime": "claude_code",
+      "plugin": "stride-import",
+      "entry_point": "/stride-import:rewrite-epic",
+      "example_ids": [41, 42],
+      "example": "/stride-import:rewrite-epic 41 42"
+    }
+  ]
+}

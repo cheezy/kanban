@@ -7,6 +7,7 @@ defmodule Kanban.Imports.ImportingTest do
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
@@ -68,6 +69,64 @@ defmodule Kanban.Imports.ImportingTest do
       assert_enqueued(worker: ImportWorker, args: %{run_id: run.id, container_key: "OPS"})
       assert length(all_enqueued()) == 2
       assert_receive {:import_run_updated, %{id: id, status: :importing}} when id == run.id
+    end
+
+    test "an epic left in Jira on a project with nothing else to import is audited", ctx do
+      stage_full_items(ctx.run, [
+        jira_epic("PAY-1", jira_status(:todo)),
+        jira_item("PAY-2", jira_under("PAY-1"))
+      ])
+
+      left = %{
+        "PAY-1" => %{
+          "epic_key" => "PAY-1",
+          "project" => "PAY",
+          "reason" => "Payments keeps it",
+          "by_id" => ctx.admin.user.id,
+          "at" => "2026-12-13T10:00:00Z"
+        }
+      }
+
+      run =
+        ctx.run
+        |> Ecto.Changeset.change(
+          options: %{"left_in_jira" => left},
+          scope: %{"projects" => ["STRA", "OPS", "PAY"], "epics" => []}
+        )
+        |> Repo.update!()
+
+      attach_telemetry([:kanban, :audit, :import_rewrite_left_in_jira])
+
+      assert {:ok, started} = Imports.start_import(ctx.admin, run)
+
+      # PAY gets no board, so no job writes its rewrite.
+      refute "PAY" in (started |> Imports.import_boards() |> Enum.map(& &1.key))
+
+      assert [event] =
+               Kanban.AuditLog.list_events([action: "import_rewrite_left_in_jira"], order: :asc)
+
+      assert event.metadata["user_id"] == ctx.admin.user.id
+      assert event.metadata["run_id"] == run.id
+      assert event.metadata["workspace_id"] == ctx.workspace.id
+      assert event.metadata["left_in_jira_reason"] == "Payments keeps it"
+      refute Map.has_key?(event.metadata, "rewrite_id")
+
+      assert_receive {:telemetry_event, [:kanban, :audit, :import_rewrite_left_in_jira], _m,
+                      metadata}
+
+      refute Map.has_key?(metadata, :left_in_jira_reason)
+    end
+
+    test "an epic left in Jira on a board that is written is not audited at start", ctx do
+      left = %{
+        "no_epic:STRA" => %{"project" => "STRA", "reason" => "Later", "by_id" => nil}
+      }
+
+      stage_full_items(ctx.run, [jira_item("STRA-60")])
+      run = ctx.run |> Ecto.Changeset.change(options: %{"left_in_jira" => left}) |> Repo.update!()
+
+      assert {:ok, _started} = Imports.start_import(ctx.admin, run)
+      assert Kanban.AuditLog.list_events(action: "import_rewrite_left_in_jira") == []
     end
 
     test "Two Import clicks in two tabs start one import", ctx do

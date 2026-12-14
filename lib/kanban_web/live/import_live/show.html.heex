@@ -135,5 +135,80 @@
         </.button>
       </div>
     </section>
+
+    <KanbanWeb.ImportLive.RewriteList.rewrite_list rewrites={@rewrites} />
+
+    <.modal
+      :if={@leaving}
+      id="leave-rewrite-modal"
+      label={gettext("Leave in Jira")}
+      show
+      on_cancel={JS.push("cancel_leave_rewrite")}
+    >
+      <.form
+        for={@leave_form}
+        id="leave-rewrite-form"
+        phx-submit="leave_rewrite"
+        style="display: flex; flex-direction: column; gap: 14px;"
+      >
+        <h2 style="margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+          {gettext("Leave %{name} in Jira?",
+            name: KanbanWeb.ImportLive.RewriteList.rewrite_name(@leaving)
+          )}
+        </h2>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+          {gettext(
+            "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Its bundle and any draft are deleted. Work already on the board stays."
+          )}
+        </p>
+
+        <ul
+          :if={@leave_shown != []}
+          id="leave-rewrite-issues"
+          aria-label={gettext("Issues that stay in Jira")}
+          style="list-style: none; margin: 0; padding: 8px 10px; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums;"
+        >
+          <li :for={key <- @leave_shown} :key={key}>{key}</li>
+        </ul>
+        <p
+          :if={@leave_more > 0}
+          id="leave-rewrite-more"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--ink-2);"
+        >
+          {ngettext("and %{count} more", "and %{count} more", @leave_more)}
+        </p>
+
+        <.input
+          field={@leave_form[:reason]}
+          type="textarea"
+          id="leave-rewrite-reason"
+          label={gettext("Why does this work stay in Jira?")}
+          maxlength={Kanban.Imports.Paths.reason_max()}
+          rows="3"
+          required
+        />
+        <p
+          :if={@leave_error}
+          id="leave-rewrite-error"
+          role="alert"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--st-blocked);"
+        >
+          {@leave_error}
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <.button
+            id="confirm-leave-rewrite"
+            variant="primary"
+            phx-disable-with={gettext("Saving…")}
+          >
+            {gettext("Leave in Jira")}
+          </.button>
+          <.button type="button" id="cancel-leave-rewrite" phx-click="cancel_leave_rewrite">
+            {gettext("Keep rewriting")}
+          </.button>
+        </div>
+      </.form>
+    </.modal>
   </div>
 </Layouts.app>

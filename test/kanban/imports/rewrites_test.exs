@@ -1,0 +1,251 @@
+defmodule Kanban.Imports.RewritesTest do
+  # Feature flags are global state.
+  use Kanban.DataCase, async: false
+
+  import Kanban.AccountsFixtures
+  import Kanban.BoardsFixtures
+  import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
+  import Kanban.TelemetryHelpers
+  import Kanban.WorkspacesFixtures
+
+  alias Kanban.Accounts.Scope
+  alias Kanban.AuditLog
+  alias Kanban.FeatureFlags
+  alias Kanban.Imports
+  alias Kanban.Imports.Paths
+  alias Kanban.Imports.Rewrite
+  alias Kanban.Organizations
+
+  setup do
+    organization = organization_fixture()
+    admin = user_fixture()
+    organization_member_fixture(organization, admin, :org_admin)
+    member = user_fixture()
+    organization_member_fixture(organization, member, :member)
+    workspace = org_workspace_fixture(organization)
+    workspace_member_fixture(workspace, member, :member)
+
+    for user <- [admin, member], do: :ok = FeatureFlags.enable_for_user(:jira_import, user)
+
+    run = run_fixture(workspace, %{status: :imported, created_by_id: admin.id})
+    board = board_fixture(admin, %{name: "STRA (from Jira)"})
+
+    stage_items(run, [
+      %{key: "STRA-1", kind: "epic", title: "Billing"},
+      %{key: "STRA-2", epic_key: "STRA-1", parent_key: "STRA-1"},
+      %{key: "STRA-3", epic_key: "STRA-1", parent_key: "STRA-1"}
+    ])
+
+    %{
+      admin: admin,
+      member: member,
+      admin_scope: Scope.for_user(admin),
+      member_scope: Scope.for_user(member),
+      workspace: workspace,
+      run: run,
+      board: board
+    }
+  end
+
+  # The run page's scope: the user with the destination workspace.
+  defp page_scope(ctx, user \\ nil) do
+    (user || ctx.admin)
+    |> Scope.for_user()
+    |> Scope.put_organization_membership(Organizations.get_membership(user || ctx.admin))
+    |> Scope.put_workspace(ctx.workspace)
+  end
+
+  defp demote(ctx) do
+    ctx.admin
+    |> Organizations.get_membership()
+    |> Ecto.Changeset.change(role: :member)
+    |> Repo.update!()
+
+    workspace_member_fixture(ctx.workspace, ctx.admin, :member)
+  end
+
+  describe "list_rewrites/2" do
+    test "lists the run's rewrites with their epic and board", ctx do
+      epic = rewrite_fixture(ctx.run, ctx.board, %{status: :pending, group_key: "STRA-1"})
+
+      epic =
+        epic |> Ecto.Changeset.change(epic_external_key: "STRA-1") |> Repo.update!()
+
+      group =
+        rewrite_fixture(ctx.run, ctx.board, %{status: :left_in_jira, group_key: "no_epic:OPS"})
+
+      scope = page_scope(ctx)
+
+      assert {:ok, %{rewrites: [first, second], groups: groups}} =
+               Imports.list_rewrites(scope, ctx.run.id)
+
+      assert groups["STRA-1"].not_started == ["STRA-1", "STRA-2", "STRA-3"]
+
+      assert first.id == epic.id
+      assert first.status == :pending
+      assert first.board_name == "STRA (from Jira)"
+      assert first.epic_title == "Billing"
+      assert first.project == "STRA"
+      assert first.not_started == ["STRA-1", "STRA-2", "STRA-3"]
+
+      # Not in staging: the project from its key, nothing to name.
+      assert second.id == group.id
+      assert second.project == "OPS"
+      assert second.not_started == []
+
+      refute Map.has_key?(first, :bundle_json)
+      refute Map.has_key?(first, :left_in_jira_reason)
+    end
+
+    test "reads staging only for groups the caller does not already hold", ctx do
+      rewrite_fixture(ctx.run, ctx.board, %{status: :pending, group_key: "STRA-1"})
+      scope = page_scope(ctx)
+      {:ok, %{groups: groups}} = Imports.list_rewrites(scope, ctx.run.id)
+
+      # Staging gone: the groups passed back still name the keys.
+      Repo.delete_all(Kanban.Imports.StagedItem)
+
+      assert {:ok, %{rewrites: [again], groups: ^groups}} =
+               Imports.list_rewrites(scope, ctx.run.id, groups)
+
+      assert again.not_started == ["STRA-1", "STRA-2", "STRA-3"]
+
+      # A new group is read from staging, here gone: project from its key.
+      rewrite_fixture(ctx.run, ctx.board, %{status: :pending, group_key: "no_epic:OPS"})
+
+      assert {:ok, %{rewrites: [_, new], groups: more}} =
+               Imports.list_rewrites(scope, ctx.run.id, groups)
+
+      assert new.project == "OPS" and new.not_started == []
+      assert more["STRA-1"] == groups["STRA-1"]
+    end
+
+    test "is not_found for a member", ctx do
+      scope = page_scope(ctx, ctx.member)
+      assert Imports.list_rewrites(scope, ctx.run.id) == {:error, :not_found}
+    end
+  end
+
+  describe "leave_rewrite_in_jira/5" do
+    test "Leave in Jira on pending clears the bundle", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+
+      assert {:ok, %Rewrite{} = left} =
+               Imports.leave_rewrite_in_jira(
+                 ctx.admin_scope,
+                 ctx.run,
+                 rewrite.id,
+                 "  Owned by payments  "
+               )
+
+      stored = Repo.reload!(left)
+      assert stored.status == :left_in_jira
+      assert stored.left_in_jira_reason == "Owned by payments"
+      assert stored.left_in_jira_by_id == ctx.admin.id
+      assert %DateTime{} = stored.left_in_jira_at
+      assert is_nil(stored.bundle_json)
+      assert is_nil(stored.bundle_sha256)
+      assert is_nil(stored.draft)
+
+      assert [event] = AuditLog.list_events([action: "import_rewrite_left_in_jira"], order: :asc)
+      assert event.metadata["user_id"] == ctx.admin.id
+      assert event.metadata["rewrite_id"] == rewrite.id
+      assert event.metadata["run_id"] == ctx.run.id
+      assert event.metadata["organization_id"] == ctx.workspace.organization_id
+      assert event.metadata["left_in_jira_reason"] == "Owned by payments"
+    end
+
+    test "left_in_jira_reason is absent from telemetry", ctx do
+      attach_telemetry([:kanban, :audit, :import_rewrite_left_in_jira])
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+
+      assert {:ok, _left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "Not needed")
+
+      assert_receive {:telemetry_event, [:kanban, :audit, :import_rewrite_left_in_jira], _m,
+                      metadata}
+
+      assert metadata.rewrite_id == rewrite.id
+      refute Map.has_key?(metadata, :left_in_jira_reason)
+      refute metadata |> Map.values() |> Enum.member?("Not needed")
+    end
+
+    test "leaves a drafted rewrite and clears its draft", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :drafted})
+
+      assert {:ok, _left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "Stale")
+
+      stored = Repo.reload!(rewrite)
+      assert stored.status == :left_in_jira
+      assert is_nil(stored.draft) and is_nil(stored.draft_sha256) and is_nil(stored.coverage)
+    end
+
+    test "refuses a preparing or final rewrite, and a second leave", ctx do
+      preparing = rewrite_fixture(ctx.run, ctx.board, %{status: :preparing})
+      signed_off = rewrite_fixture(ctx.run, ctx.board, %{status: :signed_off})
+      pending = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+
+      for rewrite <- [preparing, signed_off] do
+        assert Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "No") ==
+                 {:error, :invalid_transition}
+      end
+
+      assert {:ok, _left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, pending.id, "No")
+
+      assert Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, pending.id, "No") ==
+               {:error, :invalid_transition}
+
+      assert [_one] = AuditLog.list_events([action: "import_rewrite_left_in_jira"], order: :asc)
+    end
+
+    test "refuses a member with an import_action_refused row", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+
+      assert Imports.leave_rewrite_in_jira(ctx.member_scope, ctx.run, rewrite.id, "No") ==
+               {:error, :forbidden}
+
+      assert Repo.reload!(rewrite).status == :pending
+      assert [refused] = AuditLog.list_events([action: "import_action_refused"], order: :asc)
+      assert refused.metadata["action"] == "sign_off"
+      assert refused.metadata["run_id"] == ctx.run.id
+    end
+
+    test "re-reads the role, so a demoted org-admin is refused", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      demote(ctx)
+
+      assert Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "No") ==
+               {:error, :forbidden}
+
+      assert Repo.reload!(rewrite).status == :pending
+      assert AuditLog.list_events([action: "import_rewrite_left_in_jira"], order: :asc) == []
+    end
+
+    test "refuses a blank or too long reason", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      too_long = String.duplicate("a", Paths.reason_max() + 1)
+
+      for {reason, error} <-
+            [{nil, :reason_required}, {"   ", :reason_required}] ++
+              [{too_long, :reason_too_long}] do
+        assert Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, reason) ==
+                 {:error, error}
+      end
+
+      assert Repo.reload!(rewrite).status == :pending
+    end
+
+    test "is not_found for a rewrite of another run", ctx do
+      other_run = run_fixture(ctx.workspace, %{status: :imported, created_by_id: ctx.admin.id})
+      other = rewrite_fixture(other_run, ctx.board, %{status: :pending})
+
+      assert Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, other.id, "No") ==
+               {:error, :not_found}
+
+      assert Repo.reload!(other).status == :pending
+    end
+  end
+end

@@ -39,6 +39,13 @@ defmodule Kanban.AuditLog.RedactionTest do
                [organization_id: 1, removed_user_id: 2]
     end
 
+    test "keeps the Leave in Jira reason off the import_rewrite_left_in_jira log line" do
+      pairs = [user_id: 1, run_id: 2, rewrite_id: 3, left_in_jira_reason: "Owned by PAY"]
+
+      assert Redaction.log_pairs(:import_rewrite_left_in_jira, pairs) ==
+               [user_id: 1, run_id: 2, rewrite_id: 3]
+    end
+
     test "keeps every pair on any other action's log line" do
       pairs = [user_id: 1, email: "pat@example.com", removed_user_name: "Pat"]
 

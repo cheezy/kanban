@@ -37,7 +37,15 @@ defmodule Kanban.Imports.Writer do
        status change that crosses a column and each priority change that
        maps to another Stride priority (`Kanban.Imports.Writer.History`);
     9. one import link per goal and task, with its field snapshot
-       (`Kanban.Imports.Writer.Links`).
+       (`Kanban.Imports.Writer.Links`);
+   10. one `import_rewrites` row per epic or no-epic group of the board's
+       project with not-started work (`BoardPlan` `rewrites`): in
+       `preparing`, under the goal this board wrote for the epic when there
+       is one; or in `left_in_jira` for a group left in Jira on the
+       **Rewrite or import** page, with its reason, who chose it and when,
+       and its `import_rewrite_left_in_jira` audit row, written with the
+       user who chose it (section 21.2). The bundles are built after
+       commit, by `Kanban.Imports.Rewrite.Freeze`.
 
   Every goal and task is created by the importing user with
   `created_via: :import`. Tasks, comments and history rows keep their Jira
@@ -49,7 +57,8 @@ defmodule Kanban.Imports.Writer do
   broadcaster, notification, email, push, webhook, WIP-limit or review
   decision code runs inside the transaction. After commit,
   `announce_written_board/2` sends the board and column telemetry, the
-  access signal and one board reload. A rollback announces nothing.
+  access signal and one board reload, and the audit rows' telemetry goes
+  out (`Kanban.Telemetry.AfterCommit`). A rollback announces nothing.
 
   Board members, archived duplicates and attachments are written by later
   steps of the import.
@@ -59,10 +68,12 @@ defmodule Kanban.Imports.Writer do
 
   alias Ecto.Multi
   alias Kanban.Accounts.User
+  alias Kanban.AuditLog
   alias Kanban.Boards
   alias Kanban.Boards.Board
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Planner
+  alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
   alias Kanban.Imports.Staging
@@ -74,6 +85,7 @@ defmodule Kanban.Imports.Writer do
   alias Kanban.Repo
   alias Kanban.Tasks.ColumnLocks
   alias Kanban.Tasks.Identifiers
+  alias Kanban.Telemetry.AfterCommit
 
   @typedoc "What a board's write wrote."
   @type summary :: %{
@@ -87,7 +99,8 @@ defmodule Kanban.Imports.Writer do
           skipped_comments: %{restricted: non_neg_integer(), empty: non_neg_integer()},
           shortened_comments: non_neg_integer(),
           history: non_neg_integer(),
-          links: non_neg_integer()
+          links: non_neg_integer(),
+          rewrites: non_neg_integer()
         }
 
   @typedoc """
@@ -122,10 +135,11 @@ defmodule Kanban.Imports.Writer do
   end
 
   defp plan_and_write(run, container_key, actor) do
-    mapped = run |> Staging.plan_items() |> then(&Planner.map_run(run, &1))
+    staged = Staging.plan_items(run)
+    mapped = Planner.map_run(run, staged)
 
     with {:ok, source} <- source(run),
-         {:ok, plan} <- BoardPlan.build(mapped, container_key) do
+         {:ok, plan} <- BoardPlan.build(mapped, container_key, epic_ids(staged)) do
       write_plan(run, plan, source, actor)
     end
   end
@@ -138,9 +152,11 @@ defmodule Kanban.Imports.Writer do
   @spec write_plan(Run.t(), BoardPlan.t(), source(), User.t()) ::
           {:ok, summary()} | {:ok, :already_written} | {:error, reason()}
   def write_plan(%Run{} = run, %BoardPlan{} = plan, source, %User{} = actor) do
-    run
-    |> multi(plan, source, actor)
-    |> Repo.transact(timeout: :infinity)
+    multi = multi(run, plan, source, actor)
+
+    # The audit rows' telemetry waits for the commit.
+    fn -> Repo.transact(multi, timeout: :infinity) end
+    |> AfterCommit.after_commit()
     |> finish(plan, actor)
   end
 
@@ -181,11 +197,19 @@ defmodule Kanban.Imports.Writer do
     end
   end
 
+  # Each staged epic's key to its Jira id.
+  defp epic_ids(staged) do
+    for %{key: key, external_id: id, data: %{"kind" => "epic"}} <- staged,
+        is_binary(key) and is_binary(id),
+        into: %{},
+        do: {key, id}
+  end
+
   # -- the transaction -------------------------------------------------------
 
   # The steps after the board, in the order they run.
   @steps [:run_board, :locks, :labels, :identifiers, :goals, :tasks] ++
-           [:task_labels, :comments, :history, :links]
+           [:task_labels, :comments, :history, :links, :rewrites]
 
   # The steps share `ctx`: the run, the plan, the connection source, the
   # actor and the time of the write.
@@ -218,6 +242,7 @@ defmodule Kanban.Imports.Writer do
     do: History.insert_history(repo, entries(ctx.plan), task_ids(changes, ctx), ctx.now)
 
   defp run_step(:links, repo, changes, ctx), do: insert_links(repo, changes, ctx)
+  defp run_step(:rewrites, repo, changes, ctx), do: insert_rewrites(repo, changes, ctx)
 
   defp insert_run_board(repo, %{board: board}, ctx) do
     %RunBoard{run_id: ctx.run.id, board_id: board.id}
@@ -301,6 +326,88 @@ defmodule Kanban.Imports.Writer do
     })
   end
 
+  # One rewrite row per group; see the moduledoc (step 10).
+  defp insert_rewrites(repo, changes, ctx) do
+    choosers = existing_users(repo, ctx.plan.rewrites)
+
+    Enum.reduce_while(ctx.plan.rewrites, {:ok, 0}, fn spec, {:ok, count} ->
+      case insert_rewrite(repo, spec, changes, Map.put(ctx, :choosers, choosers)) do
+        {:ok, _rewrite} -> {:cont, {:ok, count + 1}}
+        {:error, changeset} -> {:halt, {:error, {:invalid_row, spec.group_key, changeset}}}
+      end
+    end)
+  end
+
+  defp insert_rewrite(repo, %{left_in_jira: nil} = spec, changes, ctx) do
+    %Rewrite{
+      run_id: ctx.run.id,
+      board_id: changes.board.id,
+      goal_id: goal_id(changes, spec.epic_external_id)
+    }
+    |> Rewrite.create_changeset(group_attrs(spec))
+    |> repo.insert()
+  end
+
+  defp insert_rewrite(repo, %{left_in_jira: left} = spec, changes, ctx) do
+    by_id = if MapSet.member?(ctx.choosers, left.by_id), do: left.by_id
+
+    attrs =
+      spec
+      |> group_attrs()
+      |> Map.merge(%{left_in_jira_reason: left.reason, left_in_jira_at: left.at || ctx.now})
+
+    with {:ok, rewrite} <-
+           %Rewrite{run_id: ctx.run.id, board_id: changes.board.id, left_in_jira_by_id: by_id}
+           |> Rewrite.left_in_jira_changeset(attrs)
+           |> repo.insert() do
+      :ok = audit_left(rewrite, changes.workspace)
+      {:ok, rewrite}
+    end
+  end
+
+  # Written with the user who chose Leave in Jira on the Rewrite or import page.
+  defp audit_left(%Rewrite{} = rewrite, workspace) do
+    AuditLog.event(:import_rewrite_left_in_jira,
+      user_id: rewrite.left_in_jira_by_id,
+      organization_id: workspace.organization_id,
+      workspace_id: workspace.id,
+      run_id: rewrite.run_id,
+      rewrite_id: rewrite.id,
+      left_in_jira_reason: rewrite.left_in_jira_reason
+    )
+  end
+
+  defp group_attrs(spec) do
+    %{
+      group_key: spec.group_key,
+      round: 1,
+      epic_external_id: spec.epic_external_id,
+      epic_external_key: spec.epic_key
+    }
+  end
+
+  # The goal this board wrote for the epic, or nil: a no-epic group, an
+  # epic with nothing imported, or a goal placed on another board.
+  defp goal_id(_changes, nil), do: nil
+
+  defp goal_id(changes, epic_external_id) do
+    case Map.fetch(changes.identifiers, epic_external_id) do
+      {:ok, identifier} -> Map.get(changes.goals, identifier)
+      :error -> nil
+    end
+  end
+
+  # The ids of the people who chose Leave in Jira that still exist: one
+  # deleted since is recorded as nobody, rather than failing the board.
+  defp existing_users(repo, rewrites) do
+    ids = for %{left_in_jira: %{by_id: id}} <- rewrites, is_integer(id), uniq: true, do: id
+
+    case ids do
+      [] -> MapSet.new()
+      ids -> from(u in User, where: u.id in ^ids, select: u.id) |> repo.all() |> MapSet.new()
+    end
+  end
+
   # Each goal and task's external id to the id of the task written for it.
   defp task_ids(changes, ctx),
     do: ctx.plan |> entries() |> Map.new(&{&1.external_id, task_id(changes, &1.external_id)})
@@ -333,7 +440,8 @@ defmodule Kanban.Imports.Writer do
        skipped_comments: Map.take(changes.comments, [:restricted, :empty]),
        shortened_comments: changes.comments.shortened,
        history: changes.history,
-       links: changes.links
+       links: changes.links,
+       rewrites: changes.rewrites
      }}
   end
 

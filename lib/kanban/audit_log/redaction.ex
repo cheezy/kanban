@@ -17,7 +17,9 @@ defmodule Kanban.AuditLog.Redaction do
 
   `log_pairs/2` drops a few more pairs from the `security_audit` log line
   only, for the actions listed in `@log_omitted_keys`: the stored row keeps
-  them. A deleted custodian's name and email stay out of the logs.
+  them. A deleted custodian's name and email, and the free-text reason an
+  epic was left in Jira (which can name issues, titles or people), stay out
+  of the logs.
   """
 
   @sensitive_substrings ~w(password token secret authorization key otp)
@@ -25,7 +27,10 @@ defmodule Kanban.AuditLog.Redaction do
   @boolean_flags ["approval_key"]
 
   # Per action, the keys kept out of the log line but stored in the row.
-  @log_omitted_keys %{legal_hold_custodian_removed: [:removed_user_name, :email]}
+  @log_omitted_keys %{
+    legal_hold_custodian_removed: [:removed_user_name, :email],
+    import_rewrite_left_in_jira: [:left_in_jira_reason]
+  }
 
   @doc """
   Whether the metadata pair `key` => `value` must be dropped. `key` is an

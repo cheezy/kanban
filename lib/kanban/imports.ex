@@ -6,7 +6,7 @@ defmodule Kanban.Imports do
   import pages, workers and rewrite API call only this module, which
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
   `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
-  `Kanban.Imports.Importing`). Each action
+  `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -29,6 +29,8 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrites
   alias Kanban.Imports.Run
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Imports.TaskLink
@@ -143,6 +145,17 @@ defmodule Kanban.Imports do
   @doc "See `Kanban.Imports.Importing.board_entries/1`."
   @spec import_boards(%{progress: map() | nil}) :: [Importing.board_entry()]
   defdelegate import_boards(run), to: Importing, as: :board_entries
+
+  @doc "See `Kanban.Imports.Rewrites.list_rewrites/3`."
+  @spec list_rewrites(Scope.t() | nil, integer(), %{String.t() => Rewrites.group()}) ::
+          {:ok, %{rewrites: [Rewrites.view()], groups: %{String.t() => Rewrites.group()}}}
+          | {:error, :not_found}
+  defdelegate list_rewrites(scope, run_id, known \\ %{}), to: Rewrites
+
+  @doc "See `Kanban.Imports.Rewrites.leave_rewrite_in_jira/5`."
+  @spec leave_rewrite_in_jira(Scope.t() | nil, Run.t(), integer(), String.t() | nil, keyword()) ::
+          {:ok, Rewrite.t()} | {:error, Rewrites.error()}
+  defdelegate leave_rewrite_in_jira(scope, run, rewrite_id, reason, opts \\ []), to: Rewrites
 
   @doc "See `Kanban.Imports.TaskLink.Display.task_link_for/2`."
   @spec task_link_for(Scope.t() | nil, term()) :: TaskLink.t() | nil

@@ -14,7 +14,12 @@ defmodule Kanban.Imports.Importing do
   `Kanban.Imports.Workers.ImportWorker` per board with the run's id and the
   board's container key only. A job is never enqueued for a run that did not
   move, and a run never moves without its jobs. Of two Import clicks, the
-  second finds the run already moved and gets `{:error, :stale}`.
+  second finds the run already moved and gets `{:error, :stale}`. A project
+  whose every not-started group was left in Jira, with nothing else to
+  write, gets no board and so no rewrites; in the same transaction each of
+  its groups left in Jira gets its `import_rewrite_left_in_jira` audit row
+  here, with the user who chose it and no `rewrite_id`, so the choice is
+  still audited.
 
   The rest is for the job, which holds a run id, a container key and no
   user. `check/2` re-reads the run and re-checks the run's creator as an
@@ -37,10 +42,13 @@ defmodule Kanban.Imports.Importing do
   `Kanban.Imports.Fetch.broadcast/1`.
   """
 
+  alias Kanban.Accounts
   alias Kanban.Accounts.Scope
   alias Kanban.Accounts.User
+  alias Kanban.AuditLog
   alias Kanban.Imports
   alias Kanban.Imports.Fetch
+  alias Kanban.Imports.Paths
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
@@ -99,8 +107,8 @@ defmodule Kanban.Imports.Importing do
           {:ok, Run.t()} | {:error, Imports.run_error() | :not_importable}
   def start_import(scope, %Run{} = run, opts \\ []) do
     with :ok <- fetched(run),
-         :ok <- rights(scope, run, opts),
-         {:ok, moved} <- in_transaction(fn -> begin_import(run) end) do
+         {:ok, workspace} <- rights(scope, run, opts),
+         {:ok, moved} <- in_transaction(fn -> begin_import(run, workspace) end) do
       Fetch.broadcast(moved)
       {:ok, moved}
     end
@@ -110,24 +118,74 @@ defmodule Kanban.Imports.Importing do
   defp fetched(_run), do: {:error, :invalid_transition}
 
   defp rights(scope, run, opts) do
-    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id) do
-      Imports.authorize(fresh, workspace, :import,
-        surface: Keyword.get(opts, :surface, :context),
-        run_id: run.id
-      )
+    with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
+         :ok <-
+           Imports.authorize(fresh, workspace, :import,
+             surface: Keyword.get(opts, :surface, :context),
+             run_id: run.id
+           ) do
+      {:ok, workspace}
     end
   end
 
   # The plan is built under the run's lock, so a Leave in Jira saved on
   # another page cannot change it between the plan and the move.
-  defp begin_import(run) do
+  defp begin_import(run, workspace) do
     with {:ok, locked} <- lock_unmoved(run),
-         {:ok, keys} <- board_keys(locked),
-         {:ok, moved} <-
+         {:ok, plan, keys} <- board_keys(locked),
+         {:ok, moved} <- move_and_enqueue(locked, keys),
+         :ok <- audit_unwritten_left(moved, plan, workspace) do
+      {:ok, moved}
+    end
+  end
+
+  defp move_and_enqueue(locked, keys) do
+    with {:ok, moved} <-
            Queries.transition_run(locked, :importing, progress: importing(locked, keys)),
          :ok <- enqueue(moved, keys) do
       {:ok, moved}
     end
+  end
+
+  # A project whose every not-started group was left in Jira, with no
+  # started or done work, is an empty board that is never written, so the
+  # writer never creates its rewrites nor their audit rows. Its choices are
+  # audited here instead, with the user who made each, and no rewrite_id.
+  defp audit_unwritten_left(run, plan, workspace) do
+    empty = for %{empty?: true, left_in_jira: [_ | _], project: key} <- plan.boards, do: key
+
+    left =
+      for row <- unwritten_left_rows(run, empty),
+          do: row.left_in_jira
+
+    choosers = existing_user_ids(Enum.map(left, & &1.by_id))
+
+    Enum.each(left, fn choice ->
+      :ok =
+        AuditLog.event(:import_rewrite_left_in_jira,
+          user_id: if(MapSet.member?(choosers, choice.by_id), do: choice.by_id),
+          organization_id: workspace.organization_id,
+          workspace_id: workspace.id,
+          run_id: run.id,
+          left_in_jira_reason: choice.reason
+        )
+    end)
+  end
+
+  defp unwritten_left_rows(_run, []), do: []
+
+  defp unwritten_left_rows(run, projects) do
+    run
+    |> Paths.split_rows(Staging.split_items(run))
+    |> Enum.filter(&(&1.project in projects and &1.left_in_jira != nil))
+  end
+
+  defp existing_user_ids(ids) do
+    ids
+    |> Enum.filter(&is_integer/1)
+    |> Enum.uniq()
+    |> Accounts.list_users_by_ids()
+    |> MapSet.new(& &1.id)
   end
 
   defp lock_unmoved(%Run{workspace_id: workspace_id, id: id, status: status}) do
@@ -144,7 +202,7 @@ defmodule Kanban.Imports.Importing do
     keys = for %{empty?: false, project: key} <- plan.boards, do: key
 
     if plan.importable? and keys != [],
-      do: {:ok, keys},
+      do: {:ok, plan, keys},
       else: {:error, :not_importable}
   end
 
