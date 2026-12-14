@@ -69,7 +69,8 @@ defmodule Kanban.Tasks.Task do
   - `parent_id` - Parent goal (for hierarchical structure)
   - `created_by` / `created_by_agent` - Creator tracking
   - `created_via` - How a task was created outside the web form and the agent API:
-    `:mobile` for a task captured in the app (`POST /api/me/tasks`, W2760); `nil` otherwise
+    `:mobile` for a task captured in the app (`POST /api/me/tasks`, W2760); `:import` for a
+    task a Jira import wrote (`Kanban.Imports.Writer`); `nil` otherwise
   - `completed_by` / `completed_by_agent` - Completer tracking
   - `claimed_at` / `claim_expires_at` - Claim tracking
   - `needs_review` / `review_status` - Review workflow
@@ -280,9 +281,10 @@ defmodule Kanban.Tasks.Task do
     field :created_by_agent, :string
 
     # How the task was created outside the web form and the agent API (W2760).
-    # :mobile is a task captured in the app; nil otherwise. No draft flag
-    # (design decision 6). Set at creation only, never by the agent API.
-    field :created_via, Ecto.Enum, values: [:mobile]
+    # :mobile is a task captured in the app; :import a task a Jira import
+    # wrote (Kanban.Imports.Writer); nil otherwise. No draft flag (design
+    # decision 6). Set at creation only, never by the agent API.
+    field :created_via, Ecto.Enum, values: [:mobile, :import]
 
     # Completion Tracking
     # When completed - Validated: Must be set when status=:completed

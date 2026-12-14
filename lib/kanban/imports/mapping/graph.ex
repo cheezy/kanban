@@ -67,6 +67,7 @@ defmodule Kanban.Imports.Mapping.Graph do
 
   alias Kanban.Imports.Item
   alias Kanban.Imports.Mapping
+  alias Kanban.Imports.Mapping.Hierarchy
 
   @type reason :: :not_imported | :not_a_task | :not_written | :other_board | :self | :cycle
 
@@ -449,7 +450,7 @@ defmodule Kanban.Imports.Mapping.Graph do
         kind != :epic,
         result = Map.get(results, item.external_id),
         counted?(result),
-        goal_id = goal_of(item, by_id, MapSet.new()),
+        goal_id = Hierarchy.goal_of(item, by_id),
         child = {board_of.(item), result},
         reduce: %{} do
       acc -> Map.update(acc, goal_id, [child], &[child | &1])
@@ -475,22 +476,6 @@ defmodule Kanban.Imports.Mapping.Graph do
 
   defp counted?(%{skip?: false, valid?: true, column: column}) when is_binary(column), do: true
   defp counted?(_result), do: false
-
-  # The epic above an item: its parent, or its parent's (a sub-task's story
-  # sits under the epic). `seen` stops a parent loop in bad source data.
-  defp goal_of(%Item{parent_external_id: nil}, _by_id, _seen), do: nil
-
-  defp goal_of(%Item{parent_external_id: parent_id}, by_id, seen) do
-    case Map.get(by_id, parent_id) do
-      %Item{kind: :epic} -> parent_id
-      %Item{} = parent -> climb(parent, by_id, seen)
-      nil -> nil
-    end
-  end
-
-  defp climb(%Item{external_id: id} = parent, by_id, seen) do
-    if MapSet.member?(seen, id), do: nil, else: goal_of(parent, by_id, MapSet.put(seen, id))
-  end
 
   defp goal_column(children) do
     if Enum.all?(children, &done?/1),

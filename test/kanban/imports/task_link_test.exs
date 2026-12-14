@@ -131,6 +131,34 @@ defmodule Kanban.Imports.TaskLinkTest do
     end
   end
 
+  describe "strip_personal_ids/1" do
+    test "removes account ids and email addresses at any depth, keeping display names",
+         %{board: board} do
+      unmapped = %{
+        "assignee" => %{"displayName" => "Ana", "accountId" => "5b10a", "emailAddress" => "x"},
+        "changelog" => [%{"author" => %{"displayName" => "Ben", "account_id" => "1"}}],
+        :email_address => "y",
+        "count" => 2
+      }
+
+      stripped = TaskLink.strip_personal_ids(unmapped)
+
+      assert stripped == %{
+               "assignee" => %{"displayName" => "Ana"},
+               "changelog" => [%{"author" => %{"displayName" => "Ben"}}],
+               "count" => 2
+             }
+
+      assert {:ok, _link} = insert_link(board, %{unmapped: stripped})
+    end
+
+    test "keeps values with nothing personal as they are" do
+      assert TaskLink.strip_personal_ids(%{"a" => [1, "b"]}) == %{"a" => [1, "b"]}
+      assert TaskLink.strip_personal_ids("text") == "text"
+      assert TaskLink.strip_personal_ids(~U[2026-10-01 09:00:00Z]) == ~U[2026-10-01 09:00:00Z]
+    end
+  end
+
   describe "the (board_id, source, source_site, external_id) unique index" do
     test "a second link for the same issue on the same board is refused", %{board: board} do
       assert {:ok, _first} = insert_link(board, %{})

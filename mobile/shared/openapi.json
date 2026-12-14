@@ -10847,9 +10847,10 @@
             ],
             "enum": [
               "mobile",
+              "import",
               null
             ],
-            "description": "mobile for a task captured in the app; null otherwise."
+            "description": "mobile for a task captured in the app; import for a task a Jira import wrote; null otherwise."
           },
           "archived_at": {
             "type": [

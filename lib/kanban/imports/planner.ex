@@ -97,6 +97,16 @@ defmodule Kanban.Imports.Planner do
           empty?: boolean()
         }
 
+  @typedoc "The whole run mapped, as `map_run/2` returns it."
+  @type mapped :: %{
+          rows: [Paths.row()],
+          items: [Item.t()],
+          results: [Apply.result()],
+          undecodable: [blocking_error()],
+          dependencies: Graph.dependencies(),
+          goal_boards: %{String.t() => String.t()}
+        }
+
   @type t :: %{
           run_id: integer(),
           boards: [board()],
@@ -125,12 +135,57 @@ defmodule Kanban.Imports.Planner do
   """
   @spec plan(Run.t(), [StagedItem.t()]) :: t()
   def plan(%Run{} = run, staged_items) when is_list(staged_items) do
+    mapped = map_run(run, staged_items)
+    pairs = Enum.zip(mapped.items, mapped.results)
+    boards = boards({pairs, mapped.dependencies.dropped, mapped.goal_boards}, mapped.rows)
+
+    finish(run, boards, mapped.undecodable ++ nothing_to_import(boards))
+  end
+
+  @doc """
+  Maps the whole of `run` for `staged_items` the way `plan/2` counts it,
+  so the write (`Kanban.Imports.Writer`) writes exactly what the preview
+  showed. Pure.
+
+  Returns the Rewrite or import page's `rows`, the decoded `items` to
+  import and their `Kanban.Imports.Mapping.Apply` `results` (in the same
+  order), the `undecodable` blocking errors, the `dependencies` of
+  `Kanban.Imports.Mapping.Graph.dependencies/2` (cycles already broken) and
+  the `goal_boards` of `Kanban.Imports.Mapping.Graph.goal_boards/3`. The
+  dependencies and goal boards are computed over the whole run, since a
+  link or a goal can span boards.
+  """
+  @spec map_run(Run.t(), [StagedItem.t()]) :: mapped()
+  def map_run(%Run{} = run, staged_items) when is_list(staged_items) do
     rows = Paths.split_rows(run, staged_items)
     {items, undecodable} = decode(staged_items, import_keys(rows))
-    boards = boards(map_items(items), rows)
 
-    finish(run, boards, undecodable ++ nothing_to_import(boards))
+    items
+    |> map_items()
+    |> Map.merge(%{rows: rows, undecodable: undecodable})
   end
+
+  # Each item through the default mapping, then the graph over them all.
+  defp map_items(items) do
+    mapping = Defaults.from_items(items)
+    results = Enum.map(items, &Apply.apply(&1, mapping))
+
+    %{
+      items: items,
+      results: results,
+      dependencies: Graph.dependencies(items, results: results, board_of: &board_of/1),
+      goal_boards: Graph.goal_boards(items, results, board_of: &board_of/1)
+    }
+  end
+
+  @doc """
+  The board `item` is written to, given the `goal_boards` of `map_run/2`:
+  a goal goes on the board `Kanban.Imports.Mapping.Graph` places it on,
+  every other item on its own (`board_of/1`).
+  """
+  @spec placed_board(Item.t(), %{String.t() => String.t()}) :: String.t()
+  def placed_board(%Item{} = item, goal_boards) when is_map(goal_boards),
+    do: Map.get(goal_boards, item.external_id) || board_of(item)
 
   @doc """
   The destination board of `item`: its project (`container_ref`), or the
@@ -168,16 +223,6 @@ defmodule Kanban.Imports.Planner do
     end
   end
 
-  # Each item with its Mapping.Apply result, the links that are dropped, and
-  # the board of each goal placed by its children.
-  defp map_items(items) do
-    mapping = Defaults.from_items(items)
-    results = Enum.map(items, &Apply.apply(&1, mapping))
-    %{dropped: dropped} = Graph.dependencies(items, results: results, board_of: &board_of/1)
-
-    {Enum.zip(items, results), dropped, Graph.goal_boards(items, results, board_of: &board_of/1)}
-  end
-
   defp finish(run, boards, run_errors) do
     blocking? = run_errors != [] or Enum.any?(boards, &(&1.blocking_errors != []))
 
@@ -210,10 +255,6 @@ defmodule Kanban.Imports.Planner do
       rows: Enum.group_by(rows, & &1.project)
     }
   end
-
-  # A goal goes on the board Graph places it on; every other item on its own.
-  defp placed_board(item, goal_boards),
-    do: Map.get(goal_boards, item.external_id) || board_of(item)
 
   defp board(project, by_board) do
     board(

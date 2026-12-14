@@ -3,10 +3,11 @@ defmodule Kanban.ImportsFixtures do
   Test helpers for `Kanban.Imports`: Jira connections inserted straight
   through `Repo` with `Kanban.Imports.Connection.changeset/2`, and runs
   inserted in any status, so they write no audit row and make no request to
-  Jira.
+  Jira; and normalised Jira items (`jira_item/2` and its helpers) to stage.
   """
 
   alias Kanban.Imports.Connection
+  alias Kanban.Imports.Item
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
@@ -119,4 +120,119 @@ defmodule Kanban.ImportsFixtures do
   def resolve("nested.example-site.atlassian.net"), do: {:ok, [{93, 184, 216, 37}]}
   def resolve("internal-site.atlassian.net"), do: {:ok, [{10, 0, 0, 1}]}
   def resolve(_host), do: {:error, :nxdomain}
+
+  @doc """
+  A Jira status of `category` (`:todo`, `:in_progress`, `:review` or
+  `:done`), as a normalised item carries it.
+  """
+  def jira_status(:todo), do: %{id: "1", name: "To Do", category: :todo}
+  def jira_status(:in_progress), do: %{id: "3", name: "In Progress", category: :in_progress}
+  def jira_status(:review), do: %{id: "4", name: "In Review", category: :review}
+  def jira_status(:done), do: %{id: "5", name: "Done", category: :done}
+
+  @doc """
+  A normalised `Kanban.Imports.Item` for the issue `key` (`"PROJ-1"`): a To Do
+  story in project `PROJ`, created 2026-10-01, with `external_id`
+  `"id-" <> key`. `overrides` are struct fields.
+  """
+  def jira_item(key, overrides \\ []) do
+    [project, _number] = String.split(key, "-")
+
+    struct!(
+      %Item{
+        external_id: "id-" <> key,
+        external_key: key,
+        container_ref: project,
+        kind: :issue,
+        source_type: "Story",
+        title: "Issue #{key}",
+        status: jira_status(:todo),
+        priority: %{id: nil, name: nil, rank: 0},
+        created_at: ~U[2026-10-01 09:00:00Z]
+      },
+      overrides
+    )
+  end
+
+  @doc "An epic `key` in `status` (a `jira_status/1`), with struct `overrides`."
+  def jira_epic(key, status, overrides \\ []),
+    do: jira_item(key, [kind: :epic, source_type: "Epic", status: status] ++ overrides)
+
+  @doc "The overrides that put an item under `parent_key`, a `kind` (`:epic`)."
+  def jira_under(parent_key, kind \\ :epic),
+    do: [
+      parent_external_id: "id-" <> parent_key,
+      parent_external_key: parent_key,
+      parent_kind: kind
+    ]
+
+  @doc "The overrides that make an item a sub-task of the story `story_key`."
+  def jira_subtask_of(story_key),
+    do: [kind: :subtask, source_type: "Sub-task"] ++ jira_under(story_key, :issue)
+
+  @doc "An outward *blocks* link from an item to `key`."
+  def jira_blocks(key),
+    do: %{type: :blocks, direction: :outward, external_id: "id-" <> key, external_key: key}
+
+  @doc """
+  The items of a run that writes two boards, for the import writer.
+
+  STRA: a started epic (STRA-10) with a started story (STRA-11, labelled
+  `Backend`), which blocks one of its two not-started sub-tasks (STRA-13,
+  labelled `backend` and `Urgent`; both imported with the story); the other
+  (STRA-14) waits only on a done bug (STRA-21) in a done epic (STRA-20); a
+  story in review with no epic (STRA-30), blocking an OPS issue; and three
+  started stories (STRA-40 to 42, created a day apart) blocking each other
+  in a cycle. OPS: a started story (OPS-3).
+  """
+  def jira_board_items, do: started_epic() ++ done_epic() ++ no_epic() ++ cycle()
+
+  defp started_epic do
+    doing = jira_status(:in_progress)
+    story_overrides = [status: doing, labels: ["Backend"], links: [jira_blocks("STRA-13")]]
+
+    [
+      jira_epic("STRA-10", doing),
+      jira_item("STRA-11", story_overrides ++ jira_under("STRA-10")),
+      jira_item("STRA-13", [labels: ["backend", "Urgent"]] ++ jira_subtask_of("STRA-11")),
+      jira_item("STRA-14", jira_subtask_of("STRA-11"))
+    ]
+  end
+
+  defp done_epic do
+    done = [status: jira_status(:done), resolved_at: ~U[2026-11-02 10:00:00Z]]
+    bug = [source_type: "Bug", links: [jira_blocks("STRA-14")]] ++ done
+
+    [
+      jira_epic("STRA-20", done[:status], resolved_at: done[:resolved_at]),
+      jira_item("STRA-21", bug ++ jira_under("STRA-20"))
+    ]
+  end
+
+  defp no_epic do
+    [
+      jira_item("STRA-30", status: jira_status(:review), links: [jira_blocks("OPS-3")]),
+      jira_item("OPS-3", status: jira_status(:in_progress))
+    ]
+  end
+
+  # STRA-40 blocks 41, 41 blocks 42 and 42 blocks 40, created a day apart.
+  defp cycle do
+    for {key, blocks, days} <-
+          [{"STRA-40", "STRA-41", 0}, {"STRA-41", "STRA-42", 1}] ++
+            [{"STRA-42", "STRA-40", 2}] do
+      jira_item(key,
+        status: jira_status(:in_progress),
+        links: [jira_blocks(blocks)],
+        created_at: DateTime.add(~U[2026-10-01 09:00:00Z], days, :day)
+      )
+    end
+  end
+
+  @doc """
+  Staged rows of `run` for `items`, as structs, without inserting them:
+  what `Kanban.Imports.Staging.plan_items/1` would read back.
+  """
+  def staged_items(%Run{id: run_id}, items),
+    do: Enum.map(items, &struct!(StagedItem, Map.put(Staging.item_row(&1), :run_id, run_id)))
 end

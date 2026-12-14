@@ -94,7 +94,8 @@ on `error` codes, never on the message text.
   [comments](get_tasks_id_comments.md) give it.
 - `has_more_comments` is `true` when the task has comments older than the 20
   returned.
-- `created_via` is `"mobile"` for a task captured in the app, else `null`.
+- `created_via` is `"mobile"` for a task captured in the app, `"import"` for
+  a task a Jira import wrote, else `null`.
 - An archived task is returned with `archived_at` set.
 
 ## POST /api/me/tasks/:id/comments

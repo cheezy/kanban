@@ -40,11 +40,12 @@ Users appear only by id, email and name, and only when something in the
 archive refers to them.
 
 A task's row holds its `created_via`: `"mobile"` for a task captured in the
-Stride app (see [the app's task actions](api/me_tasks.md)), and `null` for
-any other task. An import keeps it. An archive written before `created_via`
-was exported has no such key, and its tasks import with none. Adding the
-field did not change the archive's `format_version`, so an older Stride
-instance still imports a new archive and leaves the field out.
+Stride app (see [the app's task actions](api/me_tasks.md)), `"import"` for a
+task a Jira import wrote, and `null` for any other task. An import keeps it.
+An archive written before `created_via` was exported has no such key, and its
+tasks import with none. Adding the field did not change the archive's
+`format_version`, so an older Stride instance still imports a new archive
+and leaves the field out.
 
 A task's row never holds its diff (`changed_files`), even for a task still
 waiting in Review: a diff exists only for that review, and an archive leaves

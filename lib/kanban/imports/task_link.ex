@@ -89,6 +89,24 @@ defmodule Kanban.Imports.TaskLink do
     |> foreign_key_constraint(:run_id)
   end
 
+  @doc """
+  Removes every Jira account id and email address key (`accountId`,
+  `emailAddress`, `account_id`, `email_address`, as a string or an atom) from
+  `value` at any depth, so the result passes `changeset/2` (section 12).
+  Lists are walked, structs and other values are kept as they are.
+  """
+  @spec strip_personal_ids(term()) :: term()
+  def strip_personal_ids(%_{} = struct), do: struct
+
+  def strip_personal_ids(map) when is_map(map) do
+    for {key, value} <- map, not personal_key?(key), into: %{} do
+      {key, strip_personal_ids(value)}
+    end
+  end
+
+  def strip_personal_ids(list) when is_list(list), do: Enum.map(list, &strip_personal_ids/1)
+  def strip_personal_ids(value), do: value
+
   defp validate_no_personal_ids(changeset, field) do
     validate_change(changeset, field, fn ^field, value ->
       if holds_personal_id?(value),

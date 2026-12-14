@@ -287,6 +287,44 @@ defmodule Kanban.Imports.PlannerTest do
     end
   end
 
+  describe "map_run/2" do
+    test "maps only the issues imported directly, with what plan/2 counts" do
+      run = run()
+      mapped = Planner.map_run(run, staged(run, fixture_items()))
+
+      keys = Enum.map(mapped.items, & &1.external_key)
+      assert keys == ~w(STRA-10 STRA-11 STRA-13 STRA-20 STRA-21 STRA-30 OPS-3)
+      assert Enum.map(mapped.results, & &1.external_key) == keys
+      assert mapped.undecodable == []
+      assert Enum.map(mapped.rows, & &1.project) |> Enum.uniq() |> Enum.sort() == ["OPS", "STRA"]
+
+      # STRA-11 blocks a STRA issue that is rewritten, so the link is
+      # dropped; STRA-30's link to OPS crosses boards.
+      assert mapped.dependencies.dependencies == %{}
+      assert Enum.any?(mapped.dependencies.dropped, &(&1.reason == :other_board))
+      assert mapped.goal_boards == %{"id-STRA-10" => "STRA", "id-STRA-20" => "STRA"}
+    end
+
+    test "reports an issue it cannot decode" do
+      run = run()
+      [bad | _] = staged = staged(run, started_items())
+      staged = [%{bad | data: %{"kind" => "issue"}} | tl(staged)]
+
+      assert [%{code: :undecodable, key: "STRA-10"}] = Planner.map_run(run, staged).undecodable
+    end
+  end
+
+  describe "placed_board/2" do
+    test "a goal goes where its children place it, anything else on its own board" do
+      epic = epic("STRA-10", @doing)
+      story = item("STRA-11", [])
+
+      assert Planner.placed_board(epic, %{"id-STRA-10" => "OPS"}) == "OPS"
+      assert Planner.placed_board(epic, %{}) == "STRA"
+      assert Planner.placed_board(story, %{"id-STRA-10" => "OPS"}) == "STRA"
+    end
+  end
+
   describe "preview/2" do
     setup do
       organization = organization_fixture()
