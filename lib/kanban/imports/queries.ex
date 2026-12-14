@@ -1,7 +1,8 @@
 defmodule Kanban.Imports.Queries do
   @moduledoc """
-  The import's connection and run queries and writes
-  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 4, 5.3, 16.1 and 16.3).
+  The import's connection and run queries and writes, and the task view's
+  read of a task's import link
+  (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`, sections 4, 5.3, 12, 16.1 and 16.3).
 
   A run's status changes only through `transition_run/2`, a compare-and-set
   update on the status the caller expects, never a read followed by a write.
@@ -24,6 +25,7 @@ defmodule Kanban.Imports.Queries do
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Run
   alias Kanban.Imports.RunBoard
+  alias Kanban.Imports.TaskLink
   alias Kanban.Repo
   alias Kanban.Workspaces.Workspace
 
@@ -285,6 +287,18 @@ defmodule Kanban.Imports.Queries do
       where: b.run_id == ^run_id and b.container_key == ^container_key,
       select: b.board_id
     )
+    |> Repo.one()
+  end
+
+  @doc """
+  The import link of the task `task_id` on the board `board_id`, or nil when
+  the task was not imported or its link belongs to another board. For the
+  task view, whose caller has already decided the task may be seen
+  (`Kanban.Imports.TaskLink.Display.task_link_for/2`).
+  """
+  @spec get_task_link(integer(), integer()) :: TaskLink.t() | nil
+  def get_task_link(task_id, board_id) when is_integer(task_id) and is_integer(board_id) do
+    from(l in TaskLink, where: l.task_id == ^task_id and l.board_id == ^board_id)
     |> Repo.one()
   end
 

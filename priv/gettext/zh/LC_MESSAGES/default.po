@@ -4822,6 +4822,7 @@ msgstr "工作中"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
+#: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "Yes"
 msgstr "是"
@@ -7425,6 +7426,7 @@ msgstr "此实例上注册的所有账户。"
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
+#: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "No"
 msgstr "否"
@@ -19596,6 +19598,7 @@ msgid "Work that has not started is always rewritten, never imported field by fi
 msgstr "未开始的工作总是会被重写，绝不会逐字段导入：直接复制会使代理所需的字段为空。你也可以改为将其留在 Jira 中。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "and %{count} more"
 msgid_plural "and %{count} more"
@@ -19875,3 +19878,73 @@ msgstr "此导入的 Jira 连接已被删除。"
 #, elixir-autogen, elixir-format
 msgid "Written"
 msgstr "已写入"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Closed sprint"
+msgstr "已关闭的冲刺"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Due date"
+msgstr "截止日期"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Email addresses and Jira account ids are hidden (%{marker})."
+msgstr "电子邮件地址和 Jira 账户 ID 已隐藏（%{marker}）。"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Environment"
+msgstr "环境"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Imported from"
+msgstr "导入自"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira"
+msgstr "Jira"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira data not mapped to Stride"
+msgstr "未映射到 Stride 的 Jira 数据"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira parent"
+msgstr "Jira 父项"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Labels not imported"
+msgstr "未导入的标签"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Nested data not shown"
+msgstr "未显示嵌套数据"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Original estimate"
+msgstr "原始估算"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Resolution"
+msgstr "解决结果"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Story points"
+msgstr "故事点"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Values not imported"
+msgstr "未导入的值"

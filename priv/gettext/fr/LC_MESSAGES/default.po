@@ -4830,6 +4830,7 @@ msgstr "Au travail"
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
+#: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "Yes"
 msgstr "Oui"
@@ -7434,6 +7435,7 @@ msgstr "Tous les comptes enregistrés sur cette instance."
 #: lib/kanban_web/components/agent_detail_panel/apps_section.ex
 #: lib/kanban_web/controllers/workspace_metrics_pdf_html.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
+#: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "No"
 msgstr "Non"
@@ -19668,6 +19670,7 @@ msgid "Work that has not started is always rewritten, never imported field by fi
 msgstr "Le travail non commencé est toujours réécrit, jamais importé champ par champ : une copie arriverait sans les champs dont un agent a besoin. Vous pouvez plutôt le laisser dans Jira."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
 msgid "and %{count} more"
 msgid_plural "and %{count} more"
@@ -19953,3 +19956,73 @@ msgstr "La connexion Jira de cette importation a été supprimée."
 #, elixir-autogen, elixir-format
 msgid "Written"
 msgstr "Écrit"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Closed sprint"
+msgstr "Sprint terminé"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Due date"
+msgstr "Date d'échéance"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Email addresses and Jira account ids are hidden (%{marker})."
+msgstr "Les adresses e-mail et les identifiants de compte Jira sont masqués (%{marker})."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Environment"
+msgstr "Environnement"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Imported from"
+msgstr "Importé depuis"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira"
+msgstr "Jira"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira data not mapped to Stride"
+msgstr "Données Jira sans champ Stride"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira parent"
+msgstr "Parent dans Jira"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Labels not imported"
+msgstr "Étiquettes non importées"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Nested data not shown"
+msgstr "Données imbriquées non affichées"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Original estimate"
+msgstr "Estimation initiale"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Resolution"
+msgstr "Résolution"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Story points"
+msgstr "Points d'histoire"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Values not imported"
+msgstr "Valeurs non importées"

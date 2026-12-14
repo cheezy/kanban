@@ -37,6 +37,7 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
   alias KanbanWeb.TaskActivityLog
   alias KanbanWeb.TaskLive.AttachmentsComponent
   alias KanbanWeb.TaskLive.CommentThreadComponent
+  alias KanbanWeb.TaskLive.ImportedFromComponent
 
   @impl true
   def update(%{task_id: task_id} = assigns, socket) do
@@ -190,6 +191,13 @@ defmodule KanbanWeb.TaskLive.ViewComponent do
             <h2 style="margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; color: var(--ink); text-wrap: pretty;">
               {@task.title}
             </h2>
+
+            <.live_component
+              module={ImportedFromComponent}
+              id={ImportedFromComponent.dom_id(@task.id)}
+              task={@task}
+              current_scope={@current_scope}
+            />
 
             <p
               :if={@task.description}

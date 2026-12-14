@@ -11,6 +11,7 @@ defmodule Kanban.ImportsFixtures do
   alias Kanban.Imports.Run
   alias Kanban.Imports.StagedItem
   alias Kanban.Imports.Staging
+  alias Kanban.Imports.TaskLink
   alias Kanban.Repo
 
   @doc """
@@ -47,6 +48,31 @@ defmodule Kanban.ImportsFixtures do
   def run_fixture(workspace, overrides \\ %{}) do
     %Run{workspace_id: workspace.id}
     |> struct!(Map.new(overrides))
+    |> Repo.insert!()
+  end
+
+  @doc """
+  Inserts the import link of `task` on `board` through
+  `Kanban.Imports.TaskLink.changeset/2`, as the writer would, for the Jira
+  issue `PAY-88` on `https://acme.atlassian.net`. `overrides` may set any
+  castable field, such as `key`, `source_site` or `unmapped`.
+  """
+  def task_link_fixture(board, task, overrides \\ %{}) do
+    attrs =
+      Map.merge(
+        %{
+          source: :jira_cloud,
+          source_site: "https://acme.atlassian.net",
+          external_id: "10088",
+          key: "PAY-88",
+          unmapped: %{},
+          snapshot: %{}
+        },
+        Map.new(overrides)
+      )
+
+    %TaskLink{board_id: board.id, task_id: task && task.id}
+    |> TaskLink.changeset(attrs)
     |> Repo.insert!()
   end
 

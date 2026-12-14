@@ -31,6 +31,8 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
   alias Kanban.Imports.Sources.JiraCloud
+  alias Kanban.Imports.TaskLink
+  alias Kanban.Imports.TaskLink.Display
   alias Kanban.Organizations
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
@@ -141,6 +143,10 @@ defmodule Kanban.Imports do
   @doc "See `Kanban.Imports.Importing.board_entries/1`."
   @spec import_boards(%{progress: map() | nil}) :: [Importing.board_entry()]
   defdelegate import_boards(run), to: Importing, as: :board_entries
+
+  @doc "See `Kanban.Imports.TaskLink.Display.task_link_for/2`."
+  @spec task_link_for(Scope.t() | nil, term()) :: TaskLink.t() | nil
+  defdelegate task_link_for(scope, task), to: Display
 
   @doc """
   Subscribes the caller to the run `run_id`'s changes
