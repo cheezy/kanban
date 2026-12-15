@@ -133,6 +133,7 @@ plugins" in Multi-Agent Instructions, under Guides above).
 - [Signed Audit Log Exports](audit-log-signed-exports.md) — Verifying a signed audit log export with OpenSSL 3 or Python, and setting up, rotating and revoking the signing key.
 - [Audit Log Streaming](audit-log-streaming.md) — Sending the Organization audit log to Splunk, Datadog or an HTTPS endpoint, verifying a delivery, lag, failures and gaps, and the operator settings.
 - [Retention and Legal Holds](retention-and-legal-hold.md) — How long an Organization keeps archived tasks, placing, releasing and exporting a legal hold, and what a hold can't do.
+- [Importing from Jira (pilot)](imports.md) — The Jira import pilot behind the `jira_import` flag: who can use it, each step from connecting a site to Undo import, rewriting with Claude Code, and its limits.
 
 ## Self-hosting operators
 

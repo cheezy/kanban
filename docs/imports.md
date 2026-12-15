@@ -1,0 +1,264 @@
+# Importing from Jira (pilot)
+
+This guide is for the org-admins of an Organization taking part in the Jira
+import pilot, and for the Stride operators who set the pilot up for them. It
+covers who can import, each step from connecting a Jira Cloud site to
+**Undo import**, how not-started epics are rewritten with Claude Code, and,
+plainly, what the pilot does not do yet.
+
+The import is hidden behind the `jira_import` feature flag while it is a pilot
+(see The feature flag below). Nothing about it shows for anyone the flag is
+off for.
+
+## Who can use it
+
+- **An org-admin of an Organization** imports, into one of that
+  Organization's workspaces. Select the workspace in the workspace switcher
+  first: the import writes its boards into the workspace you are in.
+- **A member** of the Organization sees the Imports page, but only a note
+  naming the org-admins who run imports. A member cannot connect Jira, start
+  or see a run, review a rewrite or undo an import.
+- **Personal workspaces** cannot import in the pilot. The Imports page says
+  imports run into an Organization workspace.
+- Every action re-checks the flag and the role, so an org-admin who is
+  demoted while a page is open is refused on their next click.
+
+## The feature flag
+
+The pilot is turned on per person with the `jira_import` flag. A site admin
+turns it on for each org-admin of a pilot Organization on the feature flags
+page (`/admin/feature-flags`), by email. The flag has no gate for a whole
+Organization, so turning the pilot on for an Organization means turning it on
+for each of its org-admins. How flags work, and how to turn one off, is in
+[Feature Flags](feature-flags.md).
+
+With the flag off for a person:
+
+- the Imports entry is not in their sidebar, and every import page redirects
+  to their boards with "Imports are not available.";
+- the rewrite API answers `404` to every API token they created, exactly as
+  for a rewrite that does not exist. It also checks that the token's creator
+  is still an enabled org-admin of the destination Organization;
+- a fetch or import job queued for one of their runs stops without calling
+  Jira, and the run ends **failed**.
+
+Do not mention the import to people outside the pilot.
+
+## What it imports
+
+The pilot brings a Jira Cloud site's **open** work into new boards, one board
+per Jira project, named after the project's key, such as "ABC (from Jira)". Work
+is sorted by where it stands in Jira:
+
+| Work in Jira | What happens |
+|---|---|
+| Started (an In Progress or review-like status) | Imported directly into Doing or Review, with its Jira key on the task |
+| A not-started sub-task of a started story | Imported directly into Backlog |
+| A not-started epic, or the not-started part of a started epic | Rewritten by an agent into a goal and tasks, which land in Backlog once you sign them off. Or left in Jira, if you choose |
+| Issues with no epic | Grouped per project: the started ones imported directly, the rest rewritten or left in Jira |
+| Done work | Not imported in the pilot |
+| Issues with a Jira security level | Never fetched |
+
+Nothing the import writes goes into Ready. Moving work to Ready stays a
+person's decision.
+
+An epic with both started and not-started work is **split**: its started
+work is imported as a goal now, and its not-started work is rewritten later
+under that same goal.
+
+## Before you start
+
+- A Jira Cloud site at `<your-site>.atlassian.net`. Jira Data Center is not
+  supported.
+- A **classic** Jira API token for an account that can see the projects you
+  want to import. Create it on Atlassian's API tokens page (the Connect page
+  links to it) with a short expiry. Tokens with scopes are not accepted.
+- An Organization workspace for the boards, selected in the workspace
+  switcher.
+- For the rewrites: Claude Code with the `stride-import` plugin installed, in
+  a project whose `.gitignore` lists `.stride_auth.md` and `.stride/`. The
+  plugin's own README has the install steps.
+
+## Step by step
+
+### 1. Connect to Jira
+
+Open **Imports** in the sidebar and choose **New import**. On the **Connect to
+Jira** page, enter the Jira site address, the account email and the API
+token, then choose **Test connection**. It says which site and account
+answered. Choose **Save**.
+
+The token is stored encrypted and is never shown again; the page only says
+whether a token is saved. **Delete stored credential** removes it. A token
+not used for 30 days is deleted for you.
+
+### 2. Start a run
+
+In the pilot no page starts a run yet: the Imports page says "No imports
+yet. Starting one arrives in a later release." and does not list runs. A
+Stride operator starts the run for you from a console on the server, with
+the connection saved in step 1:
+
+```elixir
+user = Kanban.Accounts.get_user_by_email("<org-admin email>")
+workspace = Kanban.Repo.get!(Kanban.Workspaces.Workspace, <workspace id>)
+scope = user |> Kanban.Accounts.Scope.for_user() |> Kanban.Accounts.Scope.put_workspace(workspace)
+{:ok, run} = Kanban.Imports.create_run(scope, %{connection_id: <connection id>})
+```
+
+The operator then sends you the run's address, `/imports/<run id>/scope`.
+Keep it: in the pilot the run's pages are reached by their address only.
+
+### 3. Choose the scope
+
+On **Choose what to import**, pick the Jira projects, and optionally narrow
+them to some of their epics. Each project shows its open issue count. Choose
+**Save and fetch**. The run page shows the fetch as it goes; when it ends,
+everything chosen has been fetched and the run is ready for the next step.
+
+### 4. Rewrite or import
+
+The **Rewrite or import** page lists each epic, and each project's issues
+with no epic, with how many issues are started and not started. For each one
+whose not-started work would be rewritten, you can choose **Leave in Jira**
+instead and say why. Its not-started work is then not imported, and the
+report lists it with your reason. **Put back** undoes the choice until you
+import.
+
+The rewrites in the pilot are made without the issues' attached files. The
+text to be rewritten goes to your team's agent and its model provider.
+
+### 5. Preview and Import
+
+**Preview** shows, per board, the goals and tasks Import will write, the
+columns they land in, the epics rewritten and left in Jira, the Jira links
+that cannot become dependencies, and any text that looks like a credential in
+work imported directly. Anything listed under **Fix these before Import**
+must be fixed first. Choose **Import**. Each board is written whole or not at
+all, and the run page updates as they finish.
+
+### 6. Rewrite with Claude Code
+
+When the import has finished, the run page lists each rewrite and the
+command to run them, for example:
+
+```
+/stride-import:rewrite-epic 41 42
+```
+
+In a project with a `.stride_auth.md` holding the Stride API address and a
+**workspace token** for the destination workspace (an org-admin creates one
+in the Tokens section of the workspace settings, `/workspace/settings`), run
+that command in Claude Code. Add `--dry-run`
+the first time to see a draft without sending it. For each rewrite the plugin
+fetches the epic's frozen bundle, drafts a goal and its tasks, has a second
+agent check the draft's coverage, and sends the draft to Stride. Nothing
+reaches a board until you sign it off.
+
+An issue whose text looks like it holds a credential is **held out** of the
+bundle: the agent never sees it, and the rewrite counts it as uncovered until
+someone drops it with a reason.
+
+### 7. Review and sign off
+
+Open a drafted rewrite from the run page. **Review the draft** shows the
+draft's goal and tasks beside the Jira issues they were written from, the
+coverage report, and the agent's own findings. For each Jira issue:
+
+- tick it once you have checked the tasks that cover it;
+- **Mark dropped**, with a reason, for an issue that should not become work,
+  such as one held out for a credential;
+- or leave a task out.
+
+**Send back** returns the draft to the agent with a note. **Leave in Jira**
+closes the rewrite and writes nothing. **Sign off** is possible only once
+every issue is covered or dropped and every issue is ticked; it writes the
+goal and tasks into Backlog, each task with a **Written from** panel linking
+to the Jira issues it cites. For a split epic, the tasks go under the goal
+the import already wrote.
+
+### 8. Read the report
+
+The run page's **Import report** counts every fetched issue once, under one
+of these outcomes:
+
+| Outcome | Meaning |
+|---|---|
+| Imported | Written directly to a board, even if its task was deleted since |
+| Rewritten into tasks | Covered by a rewrite that was signed off |
+| Waiting for a rewrite | In a rewrite still waiting for the agent or for review |
+| Held out of a rewrite | Held out of an open rewrite for text that looks like a credential |
+| Dropped with a reason | Dropped whole in a signed-off rewrite, by the agent or by the person signing off, with the reason |
+| Left in Jira | In an epic or rewrite left in Jira |
+| On a board that failed | On a board that could not be written |
+| Being written | On a board that is still being written |
+| Not written | Neither written nor accounted for otherwise, such as an issue a signed-off rewrite neither cites nor drops |
+
+The report also lists the work
+left in Jira with the reason, who chose it and when, and the people the
+issues name who match no Stride user, by display name only. Restricted
+issues are never fetched, so the report notes them rather than counting
+them.
+
+The fetched data behind the counts is kept for 14 days after the import.
+After that, and after an undo, the report still shows the boards but no
+longer counts issues.
+
+### 9. Undo import
+
+**Undo import** on the run page deletes every board the run created and
+everything on them, and the run's links to Jira. Before it runs, the
+confirmation lists the boards and anything that has changed on them since the
+import, such as added tasks, comments or tokens; if anything has, you type
+the first board's name to confirm. A board under a legal hold stops the whole
+undo. The saved connection is kept. An undone run cannot be imported again.
+
+## Importing again
+
+To import again, start a **new** run (step 2): an undone run stays undone.
+Choices do not carry over, so make the Rewrite or import choices again. You
+can make different ones, for example leaving a different epic in Jira.
+
+After Import you can still leave a pending rewrite in Jira from the run
+page. The work already imported for that epic stays.
+
+## Privacy and notifications
+
+- Importing, signing off and undoing send nothing: no email, push
+  notification, webhook, notification or decision is created. Board pages
+  that are open reload, and that is all.
+- Every step is recorded in the Organization audit log as an `import_` event:
+  the connection saved or deleted, the run started, imported or undone, the
+  bundle fetched, the draft submitted, each rewrite signed off or left in
+  Jira, and every action refused because the person is not an org-admin.
+- The Jira token is stored encrypted and never returned by any page or API.
+- Import only data you are allowed to move into Stride. The pilot is meant
+  for Organizations that have agreed to it.
+
+## Limits of the pilot
+
+The pilot is the first step of the
+[phased delivery](plans/IMPORT-FROM-JIRA-DESIGN.md#23-phased-delivery). It
+does not yet:
+
+- start a run or list runs from the Imports page (an operator starts it);
+- import into a personal workspace, or let anyone but an org-admin import;
+- rewrite with any agent runtime other than Claude Code;
+- connect to Jira Data Center or sign in with OAuth: Jira Cloud with a
+  classic API token only;
+- import done work, or scope a run by Jira board, filter or JQL;
+- offer a mapping page, custom field mapping or **Invite** for unmatched
+  people;
+- copy attachments (they stay as links to Jira) or give the rewrite agent
+  the issues' files;
+- discard a draft, rebuild a bundle or download all the Jira data;
+- re-sync with Jira, finish a migration or mark issues moved to Stride.
+
+A run is limited to 500 MB of fetched data and 500 comments per issue.
+
+## For developers
+
+- [Import from Jira: Implementation Design](plans/IMPORT-FROM-JIRA-DESIGN.md) — the whole design, its phases and its decisions.
+- [Jira import test site](plans/jira-import-test-site.md) — the purpose-made Jira Cloud site the import and the pilot demo are tested against.
+- [GET /api/import_rewrites/:id](api/get_import_rewrites_id.md), [GET /api/import_rewrites/:id/bundle](api/get_import_rewrites_id_bundle.md) and [POST /api/import_rewrites/:id/draft](api/post_import_rewrites_id_draft.md) — the rewrite API the plugin calls.
+- [Telemetry](telemetry.md) — the import events, `[:kanban, :import, ...]` in its event reference.
