@@ -227,7 +227,15 @@ defmodule Kanban.Imports.Paths do
         do: {key, title}
   end
 
-  defp left_choices(%Run{options: %{@options_key => left}}) when is_map(left) do
+  @doc """
+  The rows of `run` left in Jira, by row id, read from the run's `options`:
+  the reason, who chose it (`by_id`) and when. Pure: entries with no reason
+  are left out.
+  """
+  @spec left_choices(Run.t()) :: %{
+          String.t() => %{reason: String.t(), by_id: integer() | nil, at: DateTime.t() | nil}
+        }
+  def left_choices(%Run{options: %{@options_key => left}}) when is_map(left) do
     for {id, %{"reason" => reason} = choice} <- left,
         is_binary(id),
         is_binary(reason),
@@ -236,7 +244,7 @@ defmodule Kanban.Imports.Paths do
     end
   end
 
-  defp left_choices(_run), do: %{}
+  def left_choices(_run), do: %{}
 
   defp with_by_name(nil), do: nil
   defp with_by_name(left), do: Map.put(left, :by_name, nil)
@@ -246,7 +254,13 @@ defmodule Kanban.Imports.Paths do
   defp with_name(%{left_in_jira: left} = row, names),
     do: %{row | left_in_jira: %{left | by_name: Map.get(names, left.by_id)}}
 
-  defp user_names(ids) do
+  @doc """
+  The display names of the Stride users `ids` (integers; anything else is
+  ignored), by id: the user's name, else their Stride account's email.
+  A user who no longer exists is left out.
+  """
+  @spec user_names([term()]) :: %{integer() => String.t()}
+  def user_names(ids) do
     ids
     |> Enum.filter(&is_integer/1)
     |> Enum.uniq()

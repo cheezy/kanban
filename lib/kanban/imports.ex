@@ -30,6 +30,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Report
   alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrites
@@ -154,6 +155,10 @@ defmodule Kanban.Imports do
           {:ok, %{rewrites: [Rewrites.view()], groups: %{String.t() => Rewrites.group()}}}
           | {:error, :not_found}
   defdelegate list_rewrites(scope, run_id, known \\ %{}), to: Rewrites
+
+  @doc "See `Kanban.Imports.Report.run_report/2`."
+  @spec run_report(Scope.t() | nil, integer()) :: {:ok, Report.t()} | {:error, :not_found}
+  defdelegate run_report(scope, run_id), to: Report
 
   @doc "See `Kanban.Imports.Rewrites.leave_rewrite_in_jira/5`."
   @spec leave_rewrite_in_jira(Scope.t() | nil, Run.t(), integer(), String.t() | nil, keyword()) ::

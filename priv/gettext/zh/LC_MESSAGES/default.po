@@ -3996,7 +3996,8 @@ msgstr[0] "%{count} 个活跃"
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/report_section.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #: lib/kanban_web/live/org_live/legal_hold_form.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
@@ -4233,6 +4234,7 @@ msgid_plural "%{count} files"
 msgstr[0] "%{count} 个文件"
 
 #: lib/kanban_web/components/task_card.ex
+#: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} issue"
 msgid_plural "%{count} issues"
@@ -6829,7 +6831,7 @@ msgid "Stuck"
 msgstr "卡住"
 
 #: lib/kanban_web/components/agents_header.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
 msgstr "等待中"
@@ -19295,13 +19297,13 @@ msgstr "此版本仅导入未完成的工作：已完成的工作保留在 Jira 
 msgid "Try again"
 msgstr "重试"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} issue fetched"
 msgid_plural "%{count} issues fetched"
 msgstr[0] "已获取 %{count} 个问题"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "%{done} of about %{total} issues fetched"
 msgstr "已获取约 %{total} 个问题中的 %{done} 个"
@@ -19361,6 +19363,7 @@ msgstr "导入已取消。已获取的数据已删除。"
 msgid "Import status"
 msgstr "导入状态"
 
+#: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imported"
@@ -19371,7 +19374,7 @@ msgstr "已导入"
 msgid "Importing"
 msgstr "正在导入"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Issues fetched"
 msgstr "已获取的问题"
@@ -19552,6 +19555,7 @@ msgstr "%{name} 于 %{time} 留下"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira"
@@ -19601,6 +19605,7 @@ msgid "Putting back…"
 msgstr "正在撤回…"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Reason: %{reason}"
 msgstr "原因：%{reason}"
@@ -19833,22 +19838,22 @@ msgstr "另一个事项无法写入"
 msgid "the other issue is not imported"
 msgstr "另一个事项不会被导入"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "%{done} of %{total} boards done"
 msgstr "已完成 %{done}/%{total} 个看板"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "An issue for this board cannot be written as a task."
 msgstr "此看板中有一个事项无法写为任务。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "An issue for this board was refused when it was written."
 msgstr "此看板中有一个事项在写入时被拒绝。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Boards imported"
 msgstr "已导入的看板"
@@ -19863,12 +19868,13 @@ msgstr "每个看板要么完整写入，要么完全不写入。完成后此页
 msgid "No board could be written. The reason for each board is listed below. Start a new import to try again."
 msgstr "没有任何看板能够写入。每个看板的原因列在下方。请开始新的导入以重试。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/report_section.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Not written"
 msgstr "未写入"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing was left to write to this board."
 msgstr "此看板已没有可写入的内容。"
@@ -19878,7 +19884,8 @@ msgstr "此看板已没有可写入的内容。"
 msgid "Only an org-admin can import."
 msgstr "只有组织管理员可以导入。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/report_section.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Open board"
 msgstr "打开看板"
@@ -19898,17 +19905,17 @@ msgstr "导入已完成，但有些看板无法写入。每个的原因列在下
 msgid "The import has finished. Open a board to see what was written."
 msgstr "导入已完成。打开看板查看写入的内容。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "The person who started this import can no longer import into this workspace."
 msgstr "发起此导入的人已无法再导入到此工作区。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "The workspace was archived or left before this board was written."
 msgstr "在写入此看板之前，工作区已被归档或退出。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "This board could not be written."
 msgstr "无法写入此看板。"
@@ -19923,12 +19930,12 @@ msgstr "此导入尚不能开始。请修复预览中列出的问题。"
 msgid "This import has already started."
 msgstr "此导入已经开始。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection was deleted."
 msgstr "此导入的 Jira 连接已被删除。"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Written"
 msgstr "已写入"
@@ -20178,6 +20185,7 @@ msgstr "由 %{agent} 使用 %{plugin} 起草，"
 msgid "Dropped by the agent without a reason (still uncovered)"
 msgstr "代理未给原因而舍弃（仍未覆盖）"
 
+#: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "Dropped with a reason"
@@ -20614,3 +20622,139 @@ msgstr "签核前请勾选每个 Jira 问题。"
 #, elixir-autogen, elixir-format
 msgid "Written from"
 msgstr "编写自"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fetched issue, each counted once below"
+msgid_plural "%{count} fetched issues, each counted once below"
+msgstr[0] "已获取 %{count} 个问题，下面每个只计一次"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "A Jira person with no name"
+msgstr "没有名字的 Jira 用户"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Being written"
+msgstr "正在写入"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Boards that failed"
+msgstr "失败的看板"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped by the agent"
+msgstr "由代理舍弃"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped by the person signing off"
+msgstr "由签署人舍弃"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Everyone the issues name was matched to a Stride user."
+msgstr "问题中提到的每个人都已匹配到 Stride 用户。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Held out of a rewrite"
+msgstr "未纳入重写"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Import report"
+msgstr "导入报告"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues by outcome"
+msgstr "按结果分类的问题"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues held out"
+msgstr "未纳入的问题"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues left in Jira"
+msgstr "留在 Jira 的问题"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues not written"
+msgstr "未写入的问题"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues on this board"
+msgstr "此看板上的问题"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues with a Jira security level are never fetched. They stay in Jira and are not counted here."
+msgstr "带有 Jira 安全级别的问题从不获取。它们留在 Jira 中，此处不计数。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Left by %{name}"
+msgstr "由 %{name} 留下"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Left by someone no longer in Stride"
+msgstr "由已不在 Stride 的人留下"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "No task was written for these issues. They stay in Jira."
+msgstr "这些问题没有写入任务。它们留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was written for these issues. They stay in Jira."
+msgstr "这些问题没有写入任何内容。它们留在 Jira 中。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "On a board that failed"
+msgstr "位于失败的看板上"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "People not matched"
+msgstr "未匹配的人员"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted issues"
+msgstr "受限问题"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Rewritten into tasks"
+msgstr "已重写为任务"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "The fetched issues are no longer kept, so they are not counted one by one. The boards and the work left in Jira are still listed."
+msgstr "已获取的问题不再保留，因此不逐个计数。看板和留在 Jira 的工作仍会列出。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These issues hold text that looks like a credential, so the agent never saw them. Each must be dropped with a reason before its epic is signed off."
+msgstr "这些问题包含看起来像凭据的文本，因此代理从未看到它们。在签署其史诗之前，每个都必须附理由舍弃。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These people are named on the issues but match no Stride user here, so nothing is assigned to them."
+msgstr "这些人出现在问题中，但与此处的任何 Stride 用户都不匹配，因此不会给他们分配任何内容。"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for a rewrite"
+msgstr "等待重写"

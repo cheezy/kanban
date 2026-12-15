@@ -195,6 +195,46 @@ defmodule Kanban.Imports.Staging do
   end
 
   @doc """
+  `run`'s staged items as `Kanban.Imports.Item`s holding only the people
+  they name (assignee, reporter, comment authors and changelog actors),
+  for `Kanban.Imports.People.collect/1`. Only those parts of `data` are
+  read, so the issues' text is never loaded. Items with no key, or that
+  cannot be decoded, are left out. The people are untrusted Jira data.
+  """
+  @spec people_items(Run.t()) :: [Item.t()]
+  def people_items(%Run{id: run_id}) do
+    StagedItem
+    |> where([s], s.run_id == ^run_id and not is_nil(s.key))
+    |> order_by([s], asc: s.id)
+    |> select([s], %{
+      external_id: s.external_id,
+      key: s.key,
+      assignee: fragment("?->'assignee'", s.data),
+      reporter: fragment("?->'reporter'", s.data),
+      authors: fragment("jsonb_path_query_array(?, '$.comments[*].author')", s.data),
+      actors: fragment("jsonb_path_query_array(?, '$.transitions[*].actor')", s.data)
+    })
+    |> Repo.all()
+    |> Enum.flat_map(&people_item/1)
+  end
+
+  defp people_item(row) do
+    data = %{
+      "external_id" => row.external_id,
+      "external_key" => row.key,
+      "assignee" => row.assignee,
+      "reporter" => row.reporter,
+      "comments" => for(author <- List.wrap(row.authors), do: %{"author" => author}),
+      "transitions" => for(actor <- List.wrap(row.actors), do: %{"actor" => actor})
+    }
+
+    case Item.Decoder.decode(data) do
+      {:ok, item} -> [item]
+      :error -> []
+    end
+  end
+
+  @doc """
   An `Kanban.Imports.Item` in the shape of one issue of `upsert_page/3`:
   its id, key, type, status category, epic and parent keys as columns, and
   `data`, the item as JSON, so it reads back the same from the jsonb column

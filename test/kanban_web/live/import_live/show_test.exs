@@ -208,6 +208,33 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       end
     end
 
+    test "Run page shows the report after an import", ctx do
+      view = open_page(ctx)
+      refute has_element?(view, "#import-report")
+
+      run = start_import(ctx)
+      assert has_element?(view, "#import-report-count-writing[data-count='11']")
+
+      assert :ok = perform_board(run, "STRA")
+      assert :ok = perform_board(run, "OPS")
+
+      assert has_element?(view, "#import-report-total", "11 fetched issues")
+      assert has_element?(view, "#import-report-count-imported[data-count='11']", "Imported")
+      refute has_element?(view, "#import-report-count-writing")
+      refute has_element?(view, "#import-report-not-written")
+      refute has_element?(view, "#import-report-failures")
+
+      for {key, entry} <- boards_by_key(run) do
+        assert has_element?(
+                 view,
+                 "#import-report-board-#{key} #import-report-open-board-#{entry.board_id}[href='/boards/#{entry.board_id}']"
+               )
+      end
+
+      assert has_element?(view, "#import-report-people-none")
+      assert has_element?(view, "#import-report-restricted")
+    end
+
     test "a failed board is listed with why", ctx do
       run = start_import(ctx)
       from(s in StagedItem, where: s.run_id == ^run.id and s.key == "OPS-3") |> Repo.delete_all()
@@ -223,6 +250,14 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert has_element?(view, "#import-board-OPS[data-status=failed]", "Not written")
       assert has_element?(view, "#import-board-OPS", "Nothing was left to write to this board.")
       refute has_element?(view, "#import-board-OPS a")
+
+      assert has_element?(
+               view,
+               "#import-report-failure-OPS",
+               "Nothing was left to write to this board."
+             )
+
+      refute has_element?(view, "#import-report-board-OPS a")
     end
 
     test "every board failing fails the run", ctx do
@@ -250,6 +285,8 @@ defmodule KanbanWeb.ImportLive.ShowTest do
     {:ok, run} = ctx.org_admin |> Scope.for_user() |> Imports.start_import(ctx.run)
     run
   end
+
+  defp display_name(user), do: Kanban.Imports.Paths.user_names([user.id])[user.id]
 
   defp perform_board(run, key),
     do: perform_job(ImportWorker, %{run_id: run.id, container_key: key})
@@ -368,6 +405,11 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       assert has_element?(view, "#import-rewrite-#{pending.id}[data-status=left_in_jira]")
       refute has_element?(view, "#leave-rewrite-#{pending.id}")
       assert render(view) =~ "Left in Jira. Its not-started work will not be imported."
+
+      left = "#import-report-left-#{pending.group_key}"
+      assert has_element?(view, "#{left} .left-reason", "Owned by payments")
+      assert has_element?(view, "#{left} .left-by", "Left by #{display_name(ctx.org_admin)}")
+      assert has_element?(view, "#{left} .left-at time[datetime]")
 
       stored = Repo.reload!(pending)
       assert stored.status == :left_in_jira

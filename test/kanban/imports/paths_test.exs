@@ -341,6 +341,34 @@ defmodule Kanban.Imports.PathsTest do
     end
   end
 
+  describe "left_choices/1" do
+    test "reads each row left in Jira from the run's options", ctx do
+      {:ok, _run} = Imports.leave_in_jira(ctx.admin_scope, ctx.run, "STRA-1", "Later")
+      run = Repo.reload!(ctx.run)
+
+      assert %{"STRA-1" => %{reason: "Later", by_id: by_id, at: %DateTime{}}} =
+               Paths.left_choices(run)
+
+      assert by_id == ctx.admin.id
+    end
+
+    test "is empty with no choice, and skips a choice with no reason", %{run: %Run{} = run} do
+      assert Paths.left_choices(run) == %{}
+
+      left = %{"STRA-1" => %{"by_id" => 1}, "STRA-2" => %{"reason" => 5, "by_id" => 1}}
+      assert Paths.left_choices(%{run | options: %{"left_in_jira" => left}}) == %{}
+    end
+  end
+
+  describe "user_names/1" do
+    test "names each user by name, and ignores ids that are not users", ctx do
+      assert Paths.user_names([ctx.admin.id, ctx.admin.id, nil, "x", -1]) ==
+               %{ctx.admin.id => "Ana Admin"}
+
+      assert Paths.user_names([]) == %{}
+    end
+  end
+
   describe "group_id/1" do
     test "is the epic key, or the project's no-epic id" do
       assert Paths.group_id(%{epic_key: "STRA-1", project: "STRA"}) == "STRA-1"

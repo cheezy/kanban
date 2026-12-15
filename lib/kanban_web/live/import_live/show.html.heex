@@ -41,7 +41,10 @@
         )}
       </p>
 
-      <.fetch_progress :if={@run.status in [:fetching, :fetched]} run={@run} />
+      <KanbanWeb.ImportLive.RunProgress.fetch_progress
+        :if={@run.status in [:fetching, :fetched]}
+        run={@run}
+      />
 
       <p
         :if={@run.status == :draft}
@@ -104,7 +107,7 @@
         id="import-run-imported"
         style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
       >
-        <%= if KanbanWeb.ImportLive.Show.failed_boards?(@run) do %>
+        <%= if KanbanWeb.ImportLive.RunProgress.failed_boards?(@run) do %>
           {gettext(
             "The import has finished, but some boards could not be written. The reason for each is listed below."
           )}
@@ -122,7 +125,10 @@
         {KanbanWeb.ImportLive.Show.error_message(@run.error)}
       </p>
 
-      <.board_progress :if={@run.status in [:importing, :imported, :failed]} run={@run} />
+      <KanbanWeb.ImportLive.RunProgress.board_progress
+        :if={@run.status in [:importing, :imported, :failed]}
+        run={@run}
+      />
 
       <div :if={KanbanWeb.ImportLive.Show.cancellable?(@run)} style="margin-top: 14px;">
         <.button
@@ -137,6 +143,8 @@
     </section>
 
     <KanbanWeb.ImportLive.RewriteList.rewrite_list rewrites={@rewrites} run_id={@run.id} />
+
+    <KanbanWeb.ImportLive.ReportSection.report :if={@report} report={@report} />
 
     <.modal
       :if={@leaving}

@@ -343,6 +343,33 @@ defmodule Kanban.Imports.StagingTest do
     end
   end
 
+  describe "people_items/1" do
+    test "decodes only the people each keyed item names", %{workspace: workspace, run: run} do
+      at = ~U[2026-10-02 09:00:00Z]
+      ana = %{account_id: "acc-ana", name: "Ana Lima", email: "ana@jira.example"}
+
+      stage_full_items(run, [
+        jira_item("PAY-1",
+          assignee: ana,
+          reporter: jira_person("Rui"),
+          comments: [jira_comment("Hi", at)],
+          transitions: [jira_move(:todo, :in_progress, at)]
+        ),
+        jira_item("PAY-2")
+      ])
+
+      other = run_fixture(workspace, %{status: :fetching})
+      stage_full_items(other, [jira_item("PAY-9", assignee: ana)])
+
+      assert [first, second] = Staging.people_items(run)
+      assert %Item{external_key: "PAY-1", assignee: ^ana, title: nil, body: nil} = first
+      assert first.reporter.name == "Rui"
+      assert [%{author: %{name: "Jane Doe"}}] = first.comments
+      assert [%{actor: %{name: "Sam Actor"}}] = first.transitions
+      assert %Item{external_key: "PAY-2", assignee: nil, comments: [], transitions: []} = second
+    end
+  end
+
   describe "encoded_size/1" do
     test "is the length of the JSON encoding" do
       data = %{"summary" => "héllo"}

@@ -4000,7 +4000,8 @@ msgstr[1] "%{count} ativas"
 #: lib/kanban_web/live/board_live/index.html.heex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/report_section.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #: lib/kanban_web/live/org_live/legal_hold_form.ex
 #: lib/kanban_web/live/workspace_live/settings.ex
 #: lib/kanban_web/live/workspace_live/settings.html.heex
@@ -4239,6 +4240,7 @@ msgstr[0] "%{count} arquivo"
 msgstr[1] "%{count} arquivos"
 
 #: lib/kanban_web/components/task_card.ex
+#: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} issue"
 msgid_plural "%{count} issues"
@@ -6854,7 +6856,7 @@ msgid "Stuck"
 msgstr "Bloqueado"
 
 #: lib/kanban_web/components/agents_header.ex
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
 msgstr "Em espera"
@@ -19386,14 +19388,14 @@ msgstr "Esta versão importa só o trabalho aberto: o trabalho concluído fica n
 msgid "Try again"
 msgstr "Tentar novamente"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} issue fetched"
 msgid_plural "%{count} issues fetched"
 msgstr[0] "%{count} item obtido"
 msgstr[1] "%{count} itens obtidos"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "%{done} of about %{total} issues fetched"
 msgstr "%{done} de cerca de %{total} itens obtidos"
@@ -19453,6 +19455,7 @@ msgstr "Importação cancelada. Os dados obtidos foram eliminados."
 msgid "Import status"
 msgstr "Estado da importação"
 
+#: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Imported"
@@ -19463,7 +19466,7 @@ msgstr "Importado"
 msgid "Importing"
 msgstr "A importar"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Issues fetched"
 msgstr "Itens obtidos"
@@ -19647,6 +19650,7 @@ msgstr "Deixado por %{name} em %{time}"
 
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira"
@@ -19696,6 +19700,7 @@ msgid "Putting back…"
 msgstr "Desfazendo…"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/report_section.ex
 #, elixir-autogen, elixir-format
 msgid "Reason: %{reason}"
 msgstr "Motivo: %{reason}"
@@ -19934,22 +19939,22 @@ msgstr "o outro item não pode ser gravado"
 msgid "the other issue is not imported"
 msgstr "o outro item não é importado"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "%{done} of %{total} boards done"
 msgstr "%{done} de %{total} quadros concluídos"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "An issue for this board cannot be written as a task."
 msgstr "Um item deste quadro não pode ser gravado como tarefa."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "An issue for this board was refused when it was written."
 msgstr "Um item deste quadro foi recusado ao ser gravado."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Boards imported"
 msgstr "Quadros importados"
@@ -19964,12 +19969,13 @@ msgstr "Cada quadro é gravado por inteiro ou não é gravado. Esta página é a
 msgid "No board could be written. The reason for each board is listed below. Start a new import to try again."
 msgstr "Nenhum quadro pôde ser gravado. O motivo de cada quadro está listado abaixo. Inicie uma nova importação para tentar novamente."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/report_section.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Not written"
 msgstr "Não gravado"
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Nothing was left to write to this board."
 msgstr "Não restava nada para gravar neste quadro."
@@ -19979,7 +19985,8 @@ msgstr "Não restava nada para gravar neste quadro."
 msgid "Only an org-admin can import."
 msgstr "Apenas um administrador da organização pode importar."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/report_section.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Open board"
 msgstr "Abrir quadro"
@@ -19999,17 +20006,17 @@ msgstr "A importação terminou, mas alguns quadros não puderam ser gravados. O
 msgid "The import has finished. Open a board to see what was written."
 msgstr "A importação terminou. Abra um quadro para ver o que foi gravado."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "The person who started this import can no longer import into this workspace."
 msgstr "A pessoa que iniciou esta importação não pode mais importar para este espaço de trabalho."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "The workspace was archived or left before this board was written."
 msgstr "O espaço de trabalho foi arquivado ou abandonado antes de este quadro ser gravado."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "This board could not be written."
 msgstr "Este quadro não pôde ser gravado."
@@ -20024,12 +20031,12 @@ msgstr "Esta importação ainda não pode começar. Corrija o que a pré-visuali
 msgid "This import has already started."
 msgstr "Esta importação já começou."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "This import's Jira connection was deleted."
 msgstr "A conexão com o Jira desta importação foi excluída."
 
-#: lib/kanban_web/live/import_live/show.ex
+#: lib/kanban_web/live/import_live/run_progress.ex
 #, elixir-autogen, elixir-format
 msgid "Written"
 msgstr "Gravado"
@@ -20279,6 +20286,7 @@ msgstr "Redigido por %{agent} com %{plugin},"
 msgid "Dropped by the agent without a reason (still uncovered)"
 msgstr "Descartados pelo agente sem motivo (continuam não cobertos)"
 
+#: lib/kanban_web/live/import_live/report_section.ex
 #: lib/kanban_web/live/import_live/rewrite_report.ex
 #, elixir-autogen, elixir-format
 msgid "Dropped with a reason"
@@ -20717,3 +20725,140 @@ msgstr "Marque cada item do Jira antes de aprovar."
 #, elixir-autogen, elixir-format
 msgid "Written from"
 msgstr "Escrita a partir de"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} fetched issue, each counted once below"
+msgid_plural "%{count} fetched issues, each counted once below"
+msgstr[0] "%{count} item obtido, cada um contado uma vez abaixo"
+msgstr[1] "%{count} itens obtidos, cada um contado uma vez abaixo"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "A Jira person with no name"
+msgstr "Uma pessoa do Jira sem nome"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Being written"
+msgstr "Sendo escrito"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Boards that failed"
+msgstr "Quadros que falharam"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped by the agent"
+msgstr "Descartado pelo agente"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped by the person signing off"
+msgstr "Descartado por quem aprovou"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Everyone the issues name was matched to a Stride user."
+msgstr "Todas as pessoas citadas nos itens foram associadas a um usuário do Stride."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Held out of a rewrite"
+msgstr "Retido de uma reescrita"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Import report"
+msgstr "Relatório de importação"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues by outcome"
+msgstr "Itens por resultado"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues held out"
+msgstr "Itens retidos"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues left in Jira"
+msgstr "Itens deixados no Jira"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues not written"
+msgstr "Itens não escritos"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues on this board"
+msgstr "Itens deste quadro"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Issues with a Jira security level are never fetched. They stay in Jira and are not counted here."
+msgstr "Itens com nível de segurança do Jira nunca são obtidos. Eles ficam no Jira e não são contados aqui."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Left by %{name}"
+msgstr "Deixado por %{name}"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Left by someone no longer in Stride"
+msgstr "Deixado por alguém que não está mais no Stride"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "No task was written for these issues. They stay in Jira."
+msgstr "Nenhuma tarefa foi escrita para estes itens. Eles ficam no Jira."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was written for these issues. They stay in Jira."
+msgstr "Nada foi escrito para estes itens. Eles ficam no Jira."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "On a board that failed"
+msgstr "Em um quadro que falhou"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "People not matched"
+msgstr "Pessoas não associadas"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Restricted issues"
+msgstr "Itens restritos"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Rewritten into tasks"
+msgstr "Reescritos como tarefas"
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "The fetched issues are no longer kept, so they are not counted one by one. The boards and the work left in Jira are still listed."
+msgstr "Os itens obtidos não são mais mantidos, então não são contados um a um. Os quadros e o trabalho deixado no Jira continuam listados."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These issues hold text that looks like a credential, so the agent never saw them. Each must be dropped with a reason before its epic is signed off."
+msgstr "Estes itens contêm texto que parece uma credencial, então o agente nunca os viu. Cada um deve ser descartado com um motivo antes de o épico ser aprovado."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "These people are named on the issues but match no Stride user here, so nothing is assigned to them."
+msgstr "Estas pessoas são citadas nos itens, mas não correspondem a nenhum usuário do Stride aqui, então nada é atribuído a elas."
+
+#: lib/kanban_web/live/import_live/report_section.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for a rewrite"
+msgstr "Aguardando uma reescrita"

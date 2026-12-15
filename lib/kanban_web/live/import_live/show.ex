@@ -22,6 +22,12 @@ defmodule KanbanWeb.ImportLive.Show do
   for a reason, then `Kanban.Imports.leave_rewrite_in_jira/5`, which re-reads
   the user and the role first.
 
+  Once Import is pressed, it also shows the import report
+  (`Kanban.Imports.run_report/2`, rendered by
+  `KanbanWeb.ImportLive.ReportSection`), built again on each run broadcast:
+  every fetched issue counted once by outcome, the boards, the work left in
+  Jira with why, who and when, and the people not matched.
+
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
   redirected on mount, and the run is loaded through
@@ -71,9 +77,9 @@ defmodule KanbanWeb.ImportLive.Show do
     socket
     |> assign(:page_title, gettext("Jira import"))
     |> assign(:run, run)
-    |> assign(rewrites: [], rewrite_groups: %{})
+    |> assign(rewrites: [], rewrite_groups: %{}, report: nil)
     |> close_leave()
-    |> load_rewrites()
+    |> load_lists()
   end
 
   # Only a run past Import has rewrites. The groups' staging details are
@@ -92,6 +98,20 @@ defmodule KanbanWeb.ImportLive.Show do
   end
 
   defp load_rewrites(socket), do: socket
+
+  defp load_lists(socket), do: socket |> load_rewrites() |> load_report()
+
+  # Only a run past Import has a report; it is built again on each run
+  # broadcast, so it follows the boards as they finish.
+  defp load_report(%{assigns: %{run: %{status: status} = run}} = socket)
+       when status in [:importing, :imported, :failed] do
+    case Imports.run_report(socket.assigns.current_scope, run.id) do
+      {:ok, report} -> assign(socket, :report, report)
+      {:error, :not_found} -> socket
+    end
+  end
+
+  defp load_report(socket), do: socket
 
   # A rewrite being confirmed that has since moved on closes its dialog.
   defp keep_leaving(%{assigns: %{leaving: %{id: id}}} = socket) do
@@ -176,7 +196,7 @@ defmodule KanbanWeb.ImportLive.Show do
         %{assigns: %{run: %{id: id}}} = socket
       ) do
     run = Map.merge(socket.assigns.run, Map.take(update, [:status, :progress, :error]))
-    {:noreply, socket |> assign(:run, run) |> load_rewrites()}
+    {:noreply, socket |> assign(:run, run) |> load_lists()}
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
@@ -226,7 +246,7 @@ defmodule KanbanWeb.ImportLive.Show do
      socket
      |> close_leave()
      |> put_flash(:info, gettext("Left in Jira. Its not-started work will not be imported."))
-     |> load_rewrites()}
+     |> load_lists()}
   end
 
   defp left({:error, reason}, socket, typed)
@@ -251,7 +271,7 @@ defmodule KanbanWeb.ImportLive.Show do
      socket
      |> close_leave()
      |> put_flash(:error, gettext("This rewrite can no longer be left in Jira."))
-     |> load_rewrites()}
+     |> load_lists()}
   end
 
   # The flag is off, the user is gone or disabled, or the workspace is out
@@ -270,174 +290,6 @@ defmodule KanbanWeb.ImportLive.Show do
 
   @doc false
   def cancellable?(%{status: status}), do: status in [:draft, :fetching, :fetched]
-
-  @doc """
-  The fetch's progress bar: the issues fetched so far against Jira's
-  estimate of the total, full once the run is fetched. The counts are
-  computed from `run` here, not in template locals, so LiveView tracks the
-  block's changes.
-  """
-  attr :run, :map, required: true
-
-  def fetch_progress(assigns) do
-    {done, total} = progress_counts(assigns.run)
-    width = if assigns.run.status == :fetched, do: 100, else: percent({done, total}) || 0
-
-    assigns =
-      assign(assigns, done: done, total: total, percent: percent({done, total}), width: width)
-
-    ~H"""
-    <div id="import-run-progress" style="margin-top: 14px;">
-      <p
-        id="import-run-count"
-        style="margin: 0 0 8px; font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums;"
-      >
-        <%= if @total do %>
-          {gettext("%{done} of about %{total} issues fetched", done: @done, total: @total)}
-        <% else %>
-          {ngettext("%{count} issue fetched", "%{count} issues fetched", @done)}
-        <% end %>
-      </p>
-      <span
-        role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={@percent}
-        aria-label={gettext("Issues fetched")}
-        style="display: block; width: 100%; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden;"
-      >
-        <span style={"display: block; height: 100%; width: #{@width}%; background: var(--st-doing);"}></span>
-      </span>
-    </div>
-    """
-  end
-
-  @doc """
-  The import's progress, once Import is pressed: how many destination boards
-  are done, and each board with where it is, why a failed one failed, and
-  **Open board** for a written one (`Kanban.Imports.import_boards/1`).
-  Computed from `run` here, so LiveView tracks the block's changes, and
-  updated live as the run's broadcasts merge its progress in. Renders
-  nothing for a run with no boards yet.
-  """
-  attr :run, :map, required: true
-
-  def board_progress(assigns) do
-    boards = Imports.import_boards(assigns.run)
-    done = Enum.count(boards, &(&1.status != :pending))
-    total = length(boards)
-
-    assigns =
-      assign(assigns,
-        boards: boards,
-        done: done,
-        total: total,
-        width: if(total > 0, do: div(done * 100, total), else: 0)
-      )
-
-    ~H"""
-    <div :if={@boards != []} id="import-run-board-progress" style="margin-top: 14px;">
-      <p
-        id="import-run-board-count"
-        style="margin: 0 0 8px; font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums;"
-      >
-        {gettext("%{done} of %{total} boards done", done: @done, total: @total)}
-      </p>
-      <span
-        role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={@width}
-        aria-label={gettext("Boards imported")}
-        style="display: block; width: 100%; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden;"
-      >
-        <span style={"display: block; height: 100%; width: #{@width}%; background: var(--st-doing);"}></span>
-      </span>
-      <ul
-        id="import-run-boards"
-        aria-label={gettext("Boards")}
-        style="list-style: none; margin: 12px 0 0; padding: 0;"
-      >
-        <li
-          :for={board <- @boards}
-          :key={board.key}
-          id={"import-board-#{KanbanWeb.ImportLive.Paths.dom_id(board.key)}"}
-          data-status={board.status}
-          style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5;"
-        >
-          <span style="font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
-            {board.key}
-          </span>
-          <span style="color: var(--ink-2);">{board_status_label(board.status)}</span>
-          <span
-            :if={board.status == :failed}
-            style="flex-basis: 100%; color: var(--ink);"
-          >
-            {board_error_message(board.error)}
-          </span>
-          <.link
-            :if={board.status == :written and is_integer(board.board_id)}
-            navigate={~p"/boards/#{board.board_id}"}
-            id={"open-board-#{board.board_id}"}
-            style="margin-left: auto; color: var(--color-primary);"
-          >
-            {gettext("Open board")}
-          </.link>
-        </li>
-      </ul>
-    </div>
-    """
-  end
-
-  @doc false
-  def board_status_label(:pending), do: gettext("Waiting")
-  def board_status_label(:written), do: gettext("Written")
-  def board_status_label(:failed), do: gettext("Not written")
-
-  @doc false
-  # Why a board was not written, from its fixed error code.
-  def board_error_message("not_allowed"),
-    do: gettext("The person who started this import can no longer import into this workspace.")
-
-  def board_error_message("workspace_refused"),
-    do: gettext("The workspace was archived or left before this board was written.")
-
-  def board_error_message("connection_missing"),
-    do: gettext("This import's Jira connection was deleted.")
-
-  def board_error_message("not_importable"),
-    do: gettext("An issue for this board cannot be written as a task.")
-
-  def board_error_message("nothing_to_write"),
-    do: gettext("Nothing was left to write to this board.")
-
-  def board_error_message("invalid_row"),
-    do: gettext("An issue for this board was refused when it was written.")
-
-  def board_error_message(_code), do: gettext("This board could not be written.")
-
-  @doc false
-  # Whether any board of the run failed.
-  def failed_boards?(run),
-    do: run |> Imports.import_boards() |> Enum.any?(&(&1.status == :failed))
-
-  @doc false
-  # The issues fetched so far and Jira's estimate of the total (nil until
-  # counted).
-  def progress_counts(%{progress: progress}) when is_map(progress) do
-    done = progress |> Map.get("done", 0) |> count()
-    total = progress |> Map.get("total") |> count()
-    {done, if(total > 0, do: total)}
-  end
-
-  def progress_counts(_run), do: {0, nil}
-
-  @doc false
-  def percent({_done, nil}), do: nil
-  def percent({done, total}), do: min(100, div(done * 100, total))
-
-  defp count(value) when is_integer(value) and value >= 0, do: value
-  defp count(_value), do: 0
 
   @doc false
   def status_label(:draft), do: gettext("Choosing what to import")

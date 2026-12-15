@@ -61,9 +61,12 @@ defmodule Kanban.ImportsFixtures do
   Inserts the import link of `task` on `board` through
   `Kanban.Imports.TaskLink.changeset/2`, as the writer would, for the Jira
   issue `PAY-88` on `https://acme.atlassian.net`. `overrides` may set any
-  castable field, such as `key`, `source_site` or `unmapped`.
+  castable field, such as `key`, `source_site` or `unmapped`, and
+  `run_id`, which the writer sets and the changeset does not cast.
   """
   def task_link_fixture(board, task, overrides \\ %{}) do
+    {run_id, overrides} = overrides |> Map.new() |> Map.pop(:run_id)
+
     attrs =
       Map.merge(
         %{
@@ -74,10 +77,10 @@ defmodule Kanban.ImportsFixtures do
           unmapped: %{},
           snapshot: %{}
         },
-        Map.new(overrides)
+        overrides
       )
 
-    %TaskLink{board_id: board.id, task_id: task && task.id}
+    %TaskLink{board_id: board.id, task_id: task && task.id, run_id: run_id}
     |> TaskLink.changeset(attrs)
     |> Repo.insert!()
   end
