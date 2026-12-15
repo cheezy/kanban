@@ -1319,6 +1319,35 @@ actions of a hold's lifecycle, declared in
   `organization_id`, the `hold_id`, the `workspace_ids` exported and the
   `board_ids` the hold covered; never the matter name or reason.
 
+### Import events
+
+The Jira import events are declared in
+`Kanban.Telemetry.Catalog.ImportEvents`
+(`lib/kanban/telemetry/catalog/import_events.ex`), and its audit actions in
+`Kanban.Telemetry.Catalog.Families`
+([the design](plans/IMPORT-FROM-JIRA-DESIGN.md), §21.1 and §21.2). W3093
+added the two rewrite events, emitted by `Kanban.Imports.RewriteEvents`.
+
+| Event | Measurements | Metadata | Emitted by |
+|---|---|---|---|
+| `[:kanban, :import, :rewrite_drafted]` | `count`, `tasks`, `issues`, `uncovered`, `warnings` | `source`, `run_id`, `rewrite_id`, `outcome` | `Kanban.Imports.RewriteDrafts.submit/3`, for every draft an agent submits: `:accepted` once the move to drafted commits, `:refused` straight away |
+| `[:kanban, :import, :rewrite_decided]` | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` | Sign off (`Kanban.Imports.Rewrite.Writer`), Send back (`Kanban.Imports.Review`) and Leave in Jira on a rewrite (`Kanban.Imports.Rewrites`), once the decision commits |
+
+- **What they carry.** Ids, the `source` (`:jira_cloud`) and the `outcome`,
+  and counts as measurements: never a Jira key, a title, a note, a reason or
+  draft text. `outcome` is their only tag.
+- **They are persisted.** Only an org-admin's token can submit a draft and
+  only an org-admin can decide, so both are rare.
+- **Two measurements differ from the design.** A draft carries no `attempt`:
+  nothing stored counts a rewrite's drafts, because a redraft replaces the
+  draft and its coverage. A decision carries `hours_since_draft` only when
+  the rewrite had a draft; an epic left in Jira before any draft has none.
+- **The audit actions are separate.** `import_draft_submitted`,
+  `import_rewrite_sent_back`, `import_rewrite_signed_off` and
+  `import_rewrite_left_in_jira` are recorded in the same transactions; the
+  Jira keys marked dropped (`dropped_issues`) and the reason for leaving an
+  epic in Jira stay in the audit row and never reach telemetry.
+
 ## Emitting an event
 
 ```elixir
@@ -1409,9 +1438,10 @@ raise.
    an entry in `Kanban.Telemetry.Catalog.DeviceEvents`, a new app
    approval event is an entry in `Kanban.Telemetry.Catalog.ReviewEvents`, a
    new decisions event is an entry in `Kanban.Telemetry.Catalog.DecisionEvents`,
-   a new push event is an entry in `Kanban.Telemetry.Catalog.PushEvents`, and
+   a new push event is an entry in `Kanban.Telemetry.Catalog.PushEvents`,
    a new app status screen event is an entry in
-   `Kanban.Telemetry.Catalog.StatusEvents`.
+   `Kanban.Telemetry.Catalog.StatusEvents`, and a new Jira import event is
+   an entry in `Kanban.Telemetry.Catalog.ImportEvents`.
 2. Emit it with `Kanban.Telemetry.emit/3` or `Kanban.Telemetry.span/3`.
 3. Test it with the helper below. `test/kanban/telemetry_test.exs` fails if an
    entry is missing a field, repeats a name, declares a forbidden key, or has
@@ -1521,7 +1551,10 @@ Stored today:
 - since W2875, `legal_hold.placed.count` and `legal_hold.released.count`, one
   row per hold placed and per hold released, and since W2877
   `legal_hold.deletion_refused.count`, one row per refused delete (see
-  [Legal hold events](#legal-hold-events)).
+  [Legal hold events](#legal-hold-events));
+- since W3093, `import.rewrite_drafted.count` and
+  `import.rewrite_decided.count`, one row per draft an agent submits and per
+  decision on a Jira import rewrite (see [Import events](#import-events)).
 
 The API request and error counts are the exception to the rule for new
 events. `KanbanWeb.Plugs.ApiTelemetry` runs before the API token is checked,
@@ -1941,6 +1974,8 @@ the sections above explain which code emits each family and when.
 | Event | Kind | Measurements | Metadata | Description |
 |---|---|---|---|---|
 | `[:kanban, :import, :fetch]` | span | `duration` on `:stop` and `:exception`; `items`, `comments`, `api_calls`, `rate_limited` on `:stop` | `source`, `run_id`, `outcome` | One attempt of the Jira import fetch job. items and comments count what it staged, api_calls the requests it sent and rate_limited the 429s it met; outcome is :fetched, :failed, :cancelled, :snoozed, :retry or :skipped. |
+| `[:kanban, :import, :rewrite_drafted]` | event | `count`, `tasks`, `issues`, `uncovered`, `warnings` | `source`, `run_id`, `rewrite_id`, `outcome` | An agent submitted a draft of a Jira import rewrite through POST /api/import_rewrites/:id/draft. outcome is :accepted (the rewrite moved to drafted) or :refused (every count but count is 0); tasks, issues, uncovered and warnings count the draft's tasks, the Jira issues its coverage report names, the uncovered keys and source ids, and the computed warnings. No Jira key, title or draft text is sent. |
+| `[:kanban, :import, :rewrite_decided]` | event | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` | An org-admin decided on a Jira import rewrite. outcome is :signed_off (its tasks were written to the board's Backlog), :sent_back (back to the agent with a note) or :left_in_jira; tasks counts the draft's tasks, dropped the keys and source ids marked dropped, left_out the tasks left out, and hours_since_draft the hours since the draft arrived (absent when there was none). No Jira key, title, note or reason is sent. |
 
 - `[:kanban, :import, :fetch]` is a span: it emits `[:kanban, :import, :fetch, :start]`, `[:kanban, :import, :fetch, :stop]` and `[:kanban, :import, :fetch, :exception]`.
 

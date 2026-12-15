@@ -30,7 +30,9 @@ defmodule Kanban.Imports.Review do
   (`Kanban.Imports.Queries.transition_rewrite/3`, which keeps the draft) and
   writes the `import_rewrite_sent_back` audit row, whose `dropped_issues`
   (the Jira keys the person marked dropped) stays in the row and the log
-  line and never reaches telemetry (`Kanban.AuditLog`).
+  line and never reaches telemetry (`Kanban.AuditLog`), and emits
+  `[:kanban, :import, :rewrite_decided]` (`Kanban.Imports.RewriteEvents`)
+  once it commits.
 
   Every key, id and reason is untrusted text: compared as strings and
   stored, never turned into an atom.
@@ -47,6 +49,7 @@ defmodule Kanban.Imports.Review do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review.View
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.RewriteEvents
   alias Kanban.Imports.Run
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
@@ -165,6 +168,7 @@ defmodule Kanban.Imports.Review do
       act(scope, seen, opts, fn locked, actor, workspace ->
         with {:ok, moved} <- Queries.transition_rewrite(locked, :pending, send_back_note: note) do
           :ok = audit_sent_back(moved, locked, workspace, actor)
+          :ok = RewriteEvents.decided(locked, :sent_back)
           :ok = broadcast_updated(moved)
           {:ok, moved}
         end

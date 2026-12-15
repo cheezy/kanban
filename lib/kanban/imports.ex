@@ -34,6 +34,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrites
   alias Kanban.Imports.Run
+  alias Kanban.Imports.SourceLink
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.TaskLink.Display
@@ -199,6 +200,10 @@ defmodule Kanban.Imports do
   @doc "See `Kanban.Imports.TaskLink.Display.task_link_for/2`."
   @spec task_link_for(Scope.t() | nil, term()) :: TaskLink.t() | nil
   defdelegate task_link_for(scope, task), to: Display
+
+  @doc "See `Kanban.Imports.SourceLink.Display.source_links_for/2`."
+  @spec source_links_for(Scope.t() | nil, term()) :: [SourceLink.Display.source()]
+  defdelegate source_links_for(scope, task), to: SourceLink.Display
 
   @doc """
   Subscribes the caller to the run `run_id`'s changes

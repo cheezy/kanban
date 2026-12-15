@@ -20655,3 +20655,87 @@ msgstr "Esta reescritura está cerrada. Aquí ya no se puede cambiar nada."
 msgctxt "audit action"
 msgid "Jira rewrite signed off"
 msgstr "Reescritura de Jira aprobada"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} line cited"
+msgid_plural "%{count} lines cited"
+msgstr[0] "%{count} línea citada"
+msgstr[1] "%{count} líneas citadas"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Every task is left out, so there is nothing to sign off."
+msgstr "Todas las tareas se han dejado fuera, así que no hay nada que aprobar."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira issues this task was written from"
+msgstr "Incidencias de Jira a partir de las que se escribió esta tarea"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off"
+msgstr "Aprobar"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off is available once every Jira issue is ticked and every key is covered or dropped."
+msgstr "Podrás aprobar cuando cada incidencia de Jira esté marcada y cada clave esté cubierta o descartada."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off writes the kept tasks to the board's Backlog, exactly as shown here."
+msgstr "Al aprobar, las tareas conservadas se escriben en el Backlog del tablero tal como se muestran aquí."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Signed off. %{count} task was written to the board's Backlog."
+msgid_plural "Signed off. %{count} tasks were written to the board's Backlog."
+msgstr[0] "Aprobado. Se escribió %{count} tarea en el Backlog del tablero."
+msgstr[1] "Aprobado. Se escribieron %{count} tareas en el Backlog del tablero."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Signing off…"
+msgstr "Aprobando…"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Some Jira text is not covered. Cover or drop it before signing off."
+msgstr "Parte del texto de Jira no está cubierta. Cúbrela o descártala antes de aprobar."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{number} cannot be written: %{errors}"
+msgstr "No se puede escribir la tarea %{number}: %{errors}"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The board has no Backlog column to write the tasks to."
+msgstr "El tablero no tiene una columna Backlog donde escribir las tareas."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The goal cannot be written: %{errors}"
+msgstr "No se puede escribir el objetivo: %{errors}"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The goal this epic's tasks belong to is no longer on the board."
+msgstr "El objetivo al que pertenecen las tareas de esta épica ya no está en el tablero."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Tick every Jira issue and cover or drop every key before signing off."
+msgstr "Marca cada incidencia de Jira y cubre o descarta cada clave antes de aprobar."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Tick every Jira issue before signing off."
+msgstr "Marca cada incidencia de Jira antes de aprobar."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Written from"
+msgstr "Escrita a partir de"

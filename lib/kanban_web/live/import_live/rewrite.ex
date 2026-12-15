@@ -16,7 +16,15 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   reason. There is no tick-all: each issue is ticked after reading it.
   **Discard draft** is not offered: the rewrite's state table has no such
   move yet (it arrives with Phase 1b), and Send back already returns the
-  rewrite to the agent. Sign-off is not part of this page yet.
+  rewrite to the agent.
+
+  **Sign off** is enabled only once every Jira issue is ticked, nothing is
+  left uncovered and at least one task is kept
+  (`Kanban.Imports.Review.View.signable?/1`). Its form carries the draft
+  version the page shows (`draft_sha256`): a version that is no longer the
+  one loaded is refused as stale. The sign-off itself
+  (`Kanban.Imports.sign_off/3`) re-reads the role and checks everything
+  again, writes the tasks to the board's Backlog and returns to the run.
 
   The page is loaded through `Kanban.Imports.rewrite_page/3` (an org-admin
   who may import into the destination workspace; anyone else is redirected
@@ -32,6 +40,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
 
   alias Kanban.Imports
   alias Kanban.Imports.Paths
+  alias Kanban.Imports.Review.View
   alias KanbanWeb.ImportLive.RewriteList
   alias KanbanWeb.ImportLive.Scope
 
@@ -79,7 +88,7 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     |> assign(page_title: gettext("Review the draft"), page: page)
     |> close_drop()
     |> close_leave()
-    |> assign(send_back_form: note_form(), send_back_error: nil)
+    |> assign(send_back_form: note_form(), send_back_error: nil, sign_off_error: nil)
   end
 
   # -- events ----------------------------------------------------------------------
@@ -134,6 +143,17 @@ defmodule KanbanWeb.ImportLive.Rewrite do
     socket.assigns.current_scope
     |> Imports.send_back(rewrite(socket), note, surface: :live_view)
     |> acted(socket, {:send_back, note})
+  end
+
+  def handle_event("sign_off", params, socket) do
+    %{current_scope: scope, page: page} = socket.assigns
+    version = submitted(params, "sign_off", "draft_sha256")
+
+    cond do
+      version != page.rewrite.draft_sha256 -> acted({:error, :stale}, socket, :sign_off)
+      not View.signable?(page) -> signed({:error, :not_signable}, socket)
+      true -> scope |> Imports.sign_off(page.rewrite, surface: :live_view) |> signed(socket)
+    end
   end
 
   def handle_event("confirm_leave", _params, socket) do
@@ -219,6 +239,35 @@ defmodule KanbanWeb.ImportLive.Rewrite do
   # The flag is off, the user is gone or disabled, or the workspace is out
   # of reach.
   defp acted({:error, _hidden}, socket, _action), do: {:noreply, refuse_hidden_navigate(socket)}
+
+  defp signed({:ok, %{task_ids: task_ids}}, socket) do
+    count = map_size(task_ids)
+
+    {:noreply,
+     socket
+     |> put_flash(
+       :info,
+       ngettext(
+         "Signed off. %{count} task was written to the board's Backlog.",
+         "Signed off. %{count} tasks were written to the board's Backlog.",
+         count
+       )
+     )
+     |> push_navigate(to: ~p"/imports/#{socket.assigns.page.rewrite.run_id}")}
+  end
+
+  defp signed({:error, {:invalid_task, which, %Ecto.Changeset{} = changeset}}, socket),
+    do: {:noreply, assign(socket, sign_off_error: invalid_task_error(which, changeset))}
+
+  defp signed({:error, reason}, socket)
+       when reason in [:not_signable, :uncovered, :unticked, :nothing_to_write] do
+    {:noreply, socket |> put_flash(:error, refusal_text(reason)) |> reload()}
+  end
+
+  defp signed({:error, reason}, socket) when reason in [:goal_missing, :no_backlog_column],
+    do: {:noreply, put_flash(socket, :error, refusal_text(reason))}
+
+  defp signed(error, socket), do: acted(error, socket, :sign_off)
 
   defp left({:ok, _rewrite}, socket, _reason) do
     {:noreply,
@@ -328,6 +377,45 @@ defmodule KanbanWeb.ImportLive.Rewrite do
 
   defp text_error(:invalid_changes),
     do: gettext("This text cannot be saved. Remove any odd characters.")
+
+  defp refusal_text(:not_signable),
+    do: gettext("Tick every Jira issue and cover or drop every key before signing off.")
+
+  defp refusal_text(:unticked), do: gettext("Tick every Jira issue before signing off.")
+
+  defp refusal_text(:uncovered),
+    do: gettext("Some Jira text is not covered. Cover or drop it before signing off.")
+
+  defp refusal_text(:nothing_to_write),
+    do: gettext("Every task is left out, so there is nothing to sign off.")
+
+  defp refusal_text(:goal_missing),
+    do: gettext("The goal this epic's tasks belong to is no longer on the board.")
+
+  defp refusal_text(:no_backlog_column),
+    do: gettext("The board has no Backlog column to write the tasks to.")
+
+  # Only the changeset's own messages are shown, never the agent's values.
+  defp invalid_task_error(which, changeset) do
+    errors =
+      changeset
+      |> Ecto.Changeset.traverse_errors(&translate_error/1)
+      |> Enum.map_join("; ", &field_errors/1)
+
+    case which do
+      index when is_integer(index) ->
+        gettext("Task %{number} cannot be written: %{errors}", number: index + 1, errors: errors)
+
+      _goal ->
+        gettext("The goal cannot be written: %{errors}", errors: errors)
+    end
+  end
+
+  # An embed's errors come back nested: name the field only.
+  defp field_errors({field, [message | _rest] = messages}) when is_binary(message),
+    do: "#{field}: #{Enum.join(messages, ", ")}"
+
+  defp field_errors({field, _nested}), do: to_string(field)
 
   defp missing(socket, params) do
     to =

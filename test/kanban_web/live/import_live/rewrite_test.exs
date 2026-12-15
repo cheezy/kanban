@@ -3,6 +3,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
   use KanbanWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
+  import Ecto.Query, only: [from: 2]
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
@@ -10,6 +11,7 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
   import Kanban.WorkspacesFixtures
 
   alias Kanban.FeatureFlags
+  alias Kanban.Imports
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Review.View
   alias Kanban.Repo
@@ -299,6 +301,220 @@ defmodule KanbanWeb.ImportLive.RewriteTest do
     assert render(view) =~ "This draft changed since you opened it."
     assert has_element?(view, "#rewrite-task-0 article", "Charge cards again")
     assert review(ctx)["ticks"] == []
+  end
+
+  describe "Sign off" do
+    defp page_scope(ctx, user) do
+      user
+      |> Kanban.Accounts.Scope.for_user()
+      |> Kanban.Accounts.Scope.put_organization_membership(
+        Kanban.Organizations.get_membership(user)
+      )
+      |> Kanban.Accounts.Scope.put_workspace(ctx.workspace)
+    end
+
+    # A drafted rewrite for a board with a Backlog column.
+    defp signable_ctx(ctx) do
+      board = ai_optimized_board_fixture(ctx.org_admin, %{name: "PAY (from Jira)"})
+      Map.merge(ctx, %{board: board, rewrite: drafted_rewrite_fixture(ctx.run, board)})
+    end
+
+    defp seen(ctx) do
+      scope = page_scope(ctx, ctx.org_admin)
+      {:ok, page} = Imports.rewrite_page(scope, ctx.run.id, ctx.rewrite.id)
+      page
+    end
+
+    defp tick_all(ctx) do
+      scope = page_scope(ctx, ctx.org_admin)
+
+      for key <- ["PAY-1", "PAY-2", "PAY-3"],
+          do: {:ok, _} = Imports.tick(scope, seen(ctx).rewrite, key, true)
+    end
+
+    # Drops each uncovered key, then each uncovered id of a key not dropped whole.
+    defp drop_uncovered(ctx) do
+      scope = page_scope(ctx, ctx.org_admin)
+
+      for {key, id} <- drop_targets(seen(ctx).coverage.uncovered),
+          do: {:ok, _} = Imports.mark_dropped(scope, seen(ctx).rewrite, key, id, "Not needed")
+    end
+
+    defp drop_targets(%{"keys" => keys, "ids" => ids}) do
+      Enum.map(keys, &{&1, nil}) ++
+        for %{"key" => key, "id" => id} <- ids, key not in keys, do: {key, id}
+    end
+
+    defp board_task_titles(board) do
+      query =
+        from(t in Kanban.Tasks.Task,
+          join: c in assoc(t, :column),
+          where: c.board_id == ^board.id and c.name == "Backlog",
+          order_by: t.position,
+          select: t.title
+        )
+
+      Repo.all(query)
+    end
+
+    test "Sign off is disabled until everything is covered and ticked", ctx do
+      ctx = signable_ctx(ctx)
+      view = open_page(ctx)
+
+      assert has_element?(view, "#sign-off-form input#sign-off-version[type=hidden]")
+      assert has_element?(view, "#sign-off[disabled]")
+      assert has_element?(view, "#sign-off-hint", "once every Jira issue is ticked")
+
+      tick_all(ctx)
+      assert has_element?(view, "#sign-off[disabled]")
+
+      drop_uncovered(ctx)
+      refute has_element?(view, "#sign-off[disabled]")
+      assert has_element?(view, "#sign-off-hint", "exactly as shown here")
+
+      assert view |> element("#sign-off-version") |> render() =~
+               ~s(value="#{Repo.reload!(ctx.rewrite).draft_sha256}")
+
+      # Leaving every task out disables it again.
+      view |> element("#leave-out-0") |> render_click()
+      view |> element("#leave-out-1") |> render_click()
+      assert has_element?(view, "#sign-off[disabled]")
+    end
+
+    test "a sign off sent while the draft is not signable writes nothing", ctx do
+      ctx = signable_ctx(ctx)
+      view = open_page(ctx)
+      version = Repo.reload!(ctx.rewrite).draft_sha256
+
+      render_submit(view, "sign_off", %{"sign_off" => %{"draft_sha256" => version}})
+
+      assert render(view) =~ "Tick every Jira issue and cover or drop every key"
+      assert Repo.reload!(ctx.rewrite).status == :drafted
+      assert board_task_titles(ctx.board) == []
+    end
+
+    test "Sign off from the page writes the tasks and redirects to the run", ctx do
+      ctx = signable_ctx(ctx)
+      view = open_page(ctx)
+      tick_all(ctx)
+      drop_uncovered(ctx)
+
+      view |> form("#sign-off-form") |> render_submit()
+
+      {path, flash} = assert_redirect(view)
+      assert path == "/imports/#{ctx.run.id}"
+      assert flash["info"] =~ "Signed off. 2 tasks were written to the board's Backlog."
+
+      assert Repo.reload!(ctx.rewrite).status == :signed_off
+      assert board_task_titles(ctx.board) == ["Payments", "Charge saved cards", "Refund a charge"]
+      assert Repo.aggregate(Kanban.Imports.SourceLink, :count) > 0
+    end
+
+    test "a sign off carrying another draft version is refused as stale", ctx do
+      ctx = signable_ctx(ctx)
+      view = open_page(ctx)
+      tick_all(ctx)
+      drop_uncovered(ctx)
+
+      render_submit(view, "sign_off", %{"sign_off" => %{"draft_sha256" => "an-older-draft"}})
+
+      assert render(view) =~ "This draft changed since you opened it."
+      assert Repo.reload!(ctx.rewrite).status == :drafted
+      assert board_task_titles(ctx.board) == []
+    end
+
+    test "a demoted org-admin's sign off is refused", ctx do
+      ctx = signable_ctx(ctx)
+      view = open_page(ctx)
+      tick_all(ctx)
+      drop_uncovered(ctx)
+      # The page has loaded the marks: Sign off is offered.
+      refute has_element?(view, "#sign-off[disabled]")
+
+      ctx.org_admin
+      |> Kanban.Organizations.get_membership()
+      |> Ecto.Changeset.change(role: :member)
+      |> Repo.update!()
+
+      workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+
+      view |> form("#sign-off-form") |> render_submit()
+
+      flash = assert_redirect(view, "/imports")
+      assert flash["error"] =~ "Only an org-admin can review a rewrite."
+      assert Repo.reload!(ctx.rewrite).status == :drafted
+      assert board_task_titles(ctx.board) == []
+    end
+
+    test "a board without a Backlog column is named, and nothing is written", ctx do
+      view = open_page(ctx)
+      tick_all(ctx)
+      drop_uncovered(ctx)
+
+      view |> form("#sign-off-form") |> render_submit()
+
+      assert render(view) =~ "The board has no Backlog column"
+      assert Repo.reload!(ctx.rewrite).status == :drafted
+    end
+
+    # Rewrites the stored draft's tasks with `fun`, keeping its hash, as if
+    # the agent had sent that draft.
+    defp put_tasks(rewrite, fun) do
+      draft = Repo.reload!(rewrite).draft
+      tasks = draft["tasks"] |> Enum.with_index() |> Enum.map(fn {task, i} -> fun.(task, i) end)
+
+      from(r in Kanban.Imports.Rewrite, where: r.id == ^rewrite.id)
+      |> Repo.update_all(set: [draft: Map.put(draft, "tasks", tasks)])
+    end
+
+    test "a task the board refuses is named on the page, with its errors, and nothing is written",
+         ctx do
+      ctx = signable_ctx(ctx)
+
+      put_tasks(ctx.rewrite, fn task, index ->
+        if index == 1,
+          do: Map.merge(task, %{"priority" => "whenever", "verification_steps" => [%{}]}),
+          else: task
+      end)
+
+      view = open_page(ctx)
+      tick_all(ctx)
+      drop_uncovered(ctx)
+
+      view |> form("#sign-off-form") |> render_submit()
+
+      assert has_element?(view, "#sign-off-error[role=alert]", "Task 2 cannot be written:")
+      assert has_element?(view, "#sign-off-error", "priority: is invalid")
+      # An embed's errors come back nested: only the field is named.
+      assert has_element?(view, "#sign-off-error", "; verification_steps")
+      # The agent's value is never echoed in the error.
+      refute has_element?(view, "#sign-off-error", "whenever")
+      assert Repo.reload!(ctx.rewrite).status == :drafted
+      assert board_task_titles(ctx.board) == []
+    end
+
+    test "a split epic whose goal left the board is named, and nothing is written", ctx do
+      board = ai_optimized_board_fixture(ctx.org_admin, %{name: "PAY (from Jira)"})
+      backlog = board |> Kanban.Columns.list_columns() |> Enum.find(&(&1.name == "Backlog"))
+      {:ok, goal} = Kanban.Tasks.create_task(backlog, %{"title" => "Epic", "type" => "goal"})
+
+      rewrite = drafted_rewrite_fixture(ctx.run, board, %{}, rewrite: [goal_id: goal.id])
+      ctx = Map.merge(ctx, %{board: board, rewrite: rewrite})
+
+      view = open_page(ctx)
+      tick_all(ctx)
+      drop_uncovered(ctx)
+
+      from(t in Kanban.Tasks.Task, where: t.id == ^goal.id)
+      |> Repo.update_all(set: [archived_at: DateTime.utc_now(:second)])
+
+      view |> form("#sign-off-form") |> render_submit()
+
+      assert render(view) =~ "The goal this epic&#39;s tasks belong to is no longer on the board."
+      assert Repo.reload!(rewrite).status == :drafted
+      # Only the archived goal itself: no task was written.
+      assert board_task_titles(board) == ["Epic"]
+    end
   end
 
   test "a demoted org-admin's tick is refused", ctx do

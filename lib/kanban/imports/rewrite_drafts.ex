@@ -27,7 +27,9 @@ defmodule Kanban.Imports.RewriteDrafts do
        or Leave in Jira gets `:rewrite_closed`.
 
   Only an accepted draft is audited: a refused one writes nothing, as in
-  the section 21.2 table.
+  the section 21.2 table. Every draft, accepted or refused, emits
+  `[:kanban, :import, :rewrite_drafted]` (`Kanban.Imports.RewriteEvents`),
+  an accepted one once the move commits.
 
   What is stored, all with string keys once read back:
 
@@ -55,6 +57,7 @@ defmodule Kanban.Imports.RewriteDrafts do
   alias Kanban.Imports.Rewrite.Coverage
   alias Kanban.Imports.Rewrite.Draft
   alias Kanban.Imports.RewriteApi
+  alias Kanban.Imports.RewriteEvents
   alias Kanban.Imports.Run
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
@@ -87,6 +90,12 @@ defmodule Kanban.Imports.RewriteDrafts do
   @spec submit(RewriteApi.access(), map(), keyword()) :: {:ok, result()} | {:error, refusal()}
   def submit(%{rewrite: %Rewrite{} = rewrite} = access, params, opts \\ [])
       when is_map(params) do
+    access
+    |> accept(params, opts)
+    |> tap(&RewriteEvents.drafted(rewrite, &1))
+  end
+
+  defp accept(%{rewrite: rewrite} = access, params, opts) do
     with {:ok, draft} <- validate(rewrite, params) do
       report = Coverage.compute(rewrite.bundle_json, draft)
       task_count = length(draft.tasks)

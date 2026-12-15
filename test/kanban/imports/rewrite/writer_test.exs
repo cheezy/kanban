@@ -263,6 +263,31 @@ defmodule Kanban.Imports.Rewrite.WriterTest do
       refute Map.has_key?(meta, :dropped_issues)
     end
 
+    test "emits rewrite_decided signed_off once it commits, and nothing when refused", ctx do
+      attach_telemetry([[:kanban, :import, :rewrite_decided]])
+
+      assert Imports.sign_off(ctx.scope, seen(ctx)) == {:error, :uncovered}
+      refute_received {:telemetry_event, [:kanban, :import, :rewrite_decided], _, _}
+
+      seen = make_signable(ctx)
+      assert {:ok, _summary} = Imports.sign_off(ctx.scope, seen)
+
+      assert_receive {:telemetry_event, [:kanban, :import, :rewrite_decided], measurements,
+                      metadata}
+
+      assert metadata == %{
+               source: :jira_cloud,
+               run_id: ctx.run.id,
+               rewrite_id: ctx.rewrite.id,
+               outcome: :signed_off
+             }
+
+      assert %{count: 1, tasks: 2, left_out: 0, dropped: dropped} = measurements
+      assert dropped > 1
+      assert is_float(measurements.hours_since_draft)
+      refute_received {:telemetry_event, [:kanban, :import, :rewrite_decided], _, _}
+    end
+
     test "Split epic uses its existing goal", ctx do
       {:ok, goal} =
         Tasks.create_task(ctx.doing, %{"title" => "PAY-10 epic", "type" => "goal"})

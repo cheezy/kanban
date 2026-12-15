@@ -12,9 +12,16 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
   Nesting is cut at four levels, each map or list at 50 entries, and each
   string value and Jira field name at 2,000 characters.
 
+  A task a signed-off rewrite wrote shows "Written from PAY-88, PAY-91"
+  instead, and a collapsed panel listing each Jira issue it was written from
+  with the number of that issue's lines it cites
+  (`Kanban.Imports.source_links_for/2`, sections 6A.7 and 12). Each key links
+  to its issue only when the stored URL is an `http` or `https` URL.
+
   Shown on the board's task view only. The task JSON API, the mobile apps and
-  MCP deliberately do not return the unmapped data in Phase 1 (section 12),
-  and the goal page does not mount the task view.
+  MCP deliberately return neither the unmapped data nor the Written from
+  issues in Phase 1 (section 12), and the goal page does not mount the task
+  view.
   """
   use KanbanWeb, :live_component
 
@@ -48,12 +55,14 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
   defp load_link(%{assigns: %{task_id: id, link: _link}} = socket, %{id: id}), do: socket
 
   defp load_link(socket, task) do
-    link = Imports.task_link_for(socket.assigns.current_scope, task)
+    scope = socket.assigns.current_scope
+    link = Imports.task_link_for(scope, task)
 
     assign(socket,
       task_id: task && task.id,
       link: link,
-      browse_url: link && Display.browse_url(link)
+      browse_url: link && Display.browse_url(link),
+      sources: Imports.source_links_for(scope, task)
     )
   end
 
@@ -110,7 +119,65 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponent do
           </div>
         </details>
       <% end %>
+
+      <%= if @sources != [] do %>
+        <p
+          data-written-from-line
+          style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 6px 0 0; font-size: 12px; color: var(--ink-3);"
+        >
+          <.icon name="hero-document-text" class="w-3 h-3 self-center" />
+          <span>{gettext("Written from")}</span>
+          <span :for={{source, index} <- Enum.with_index(@sources)} :key={index}>
+            <.source_key source={source} /><span :if={index < length(@sources) - 1}>,</span>
+          </span>
+        </p>
+
+        <details
+          data-written-from-panel
+          style="margin: 10px 0 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-sunken);"
+        >
+          <summary style="cursor: pointer; padding: 8px 12px; font-size: 12px; font-weight: 600; color: var(--ink);">
+            {gettext("Jira issues this task was written from")}
+            <span style="margin-left: 6px; font-family: var(--font-mono); font-weight: 400; color: var(--ink-3);">
+              {length(@sources)}
+            </span>
+          </summary>
+          <ul style="display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0 12px 10px; list-style: none; font-size: 12px;">
+            <li
+              :for={{source, index} <- Enum.with_index(@sources)}
+              :key={index}
+              data-written-from-source
+              style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; color: var(--ink-2);"
+            >
+              <.source_key source={source} />
+              <span>
+                {ngettext("%{count} line cited", "%{count} lines cited", source.line_count)}
+              </span>
+            </li>
+          </ul>
+        </details>
+      <% end %>
     </div>
+    """
+  end
+
+  attr :source, :map, required: true
+
+  # The issue's key, linked to its Jira page when the stored URL is a web URL.
+  defp source_key(assigns) do
+    ~H"""
+    <a
+      :if={@source.url}
+      href={@source.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-written-from-key
+      style="font-family: var(--font-mono); text-decoration: underline;"
+    >{@source.key || gettext("Jira")}</a><span
+      :if={!@source.url}
+      data-written-from-key
+      style="font-family: var(--font-mono); color: var(--ink-2);"
+    >{@source.key || gettext("Jira")}</span>
     """
   end
 

@@ -20660,3 +20660,87 @@ msgstr "Diese Neufassung ist abgeschlossen. Hier kann nichts mehr geändert werd
 msgctxt "audit action"
 msgid "Jira rewrite signed off"
 msgstr "Jira-Neufassung freigegeben"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} line cited"
+msgid_plural "%{count} lines cited"
+msgstr[0] "%{count} Zeile zitiert"
+msgstr[1] "%{count} Zeilen zitiert"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Every task is left out, so there is nothing to sign off."
+msgstr "Alle Aufgaben sind ausgelassen, es gibt also nichts freizugeben."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira issues this task was written from"
+msgstr "Jira-Issues, aus denen diese Aufgabe geschrieben wurde"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off"
+msgstr "Freigeben"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off is available once every Jira issue is ticked and every key is covered or dropped."
+msgstr "Freigeben ist möglich, sobald jedes Jira-Issue abgehakt und jeder Schlüssel abgedeckt oder verworfen ist."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off writes the kept tasks to the board's Backlog, exactly as shown here."
+msgstr "Freigeben schreibt die beibehaltenen Aufgaben genau wie hier gezeigt in das Backlog des Boards."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Signed off. %{count} task was written to the board's Backlog."
+msgid_plural "Signed off. %{count} tasks were written to the board's Backlog."
+msgstr[0] "Freigegeben. %{count} Aufgabe wurde in das Backlog des Boards geschrieben."
+msgstr[1] "Freigegeben. %{count} Aufgaben wurden in das Backlog des Boards geschrieben."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Signing off…"
+msgstr "Wird freigegeben…"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Some Jira text is not covered. Cover or drop it before signing off."
+msgstr "Ein Teil des Jira-Texts ist nicht abgedeckt. Decke ihn ab oder verwirf ihn vor dem Freigeben."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{number} cannot be written: %{errors}"
+msgstr "Aufgabe %{number} kann nicht geschrieben werden: %{errors}"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The board has no Backlog column to write the tasks to."
+msgstr "Das Board hat keine Backlog-Spalte, in die die Aufgaben geschrieben werden können."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The goal cannot be written: %{errors}"
+msgstr "Das Ziel kann nicht geschrieben werden: %{errors}"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The goal this epic's tasks belong to is no longer on the board."
+msgstr "Das Ziel, zu dem die Aufgaben dieses Epics gehören, ist nicht mehr auf dem Board."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Tick every Jira issue and cover or drop every key before signing off."
+msgstr "Hake vor dem Freigeben jedes Jira-Issue ab und decke jeden Schlüssel ab oder verwirf ihn."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Tick every Jira issue before signing off."
+msgstr "Hake vor dem Freigeben jedes Jira-Issue ab."
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Written from"
+msgstr "Geschrieben aus"

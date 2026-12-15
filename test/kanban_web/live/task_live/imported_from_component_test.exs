@@ -6,7 +6,9 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponentTest do
   import Kanban.BoardsFixtures
   import Kanban.ColumnsFixtures
   import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
+  import Kanban.WorkspacesFixtures
 
   alias Kanban.Imports
   alias Kanban.Imports.TaskLink.Display
@@ -259,6 +261,95 @@ defmodule KanbanWeb.TaskLive.ImportedFromComponentTest do
       refute html =~ "Imported from"
       refute html =~ "Story points"
       refute html =~ "Jira data not mapped to Stride"
+    end
+  end
+
+  describe "Written from" do
+    defp signed_off_rewrite(board) do
+      workspace = org_workspace_fixture(organization_fixture())
+      run = run_fixture(workspace, status: :imported)
+      rewrite_fixture(run, board, status: :signed_off)
+    end
+
+    defp cite(rewrite, task, key, id, lines) do
+      source_link_fixture(rewrite, task,
+        external_id: id,
+        external_key: key,
+        external_url: "https://acme.atlassian.net/browse/" <> key,
+        covered_lines: lines
+      )
+    end
+
+    test "Written from lists every cited key", %{conn: conn, board: board, task: task} do
+      rewrite = signed_off_rewrite(board)
+      cite(rewrite, task, "PAY-91", "10091", ["p-1"])
+      cite(rewrite, task, "PAY-88", "10088", ["description", "p-2", "c-1"])
+
+      assert [%{key: "PAY-88", line_count: 3}, %{key: "PAY-91", line_count: 1}] =
+               Imports.source_links_for(nil, task)
+
+      view = open_task_view(conn, board, task)
+
+      assert has_element?(view, "[data-written-from-line]", "Written from")
+      assert has_element?(view, "[data-written-from-line] [data-written-from-key]", "PAY-88")
+      assert has_element?(view, "[data-written-from-line] [data-written-from-key]", "PAY-91")
+      assert has_element?(view, "details[data-written-from-panel]")
+      refute has_element?(view, "details[data-written-from-panel][open]")
+
+      assert has_element?(
+               view,
+               ~s([data-written-from-source] a[href="https://acme.atlassian.net/browse/PAY-88"]),
+               "PAY-88"
+             )
+
+      assert has_element?(view, "[data-written-from-source]", "3 lines cited")
+      assert has_element?(view, "[data-written-from-source]", "1 line cited")
+      refute has_element?(view, "[data-imported-from-line]")
+    end
+
+    test "keys are escaped and open in a new tab; a stored URL that is not a web URL is text",
+         %{board: board, task: task} do
+      rewrite = signed_off_rewrite(board)
+
+      source_link_fixture(rewrite, task,
+        external_id: "1",
+        external_key: "<b>PAY-1</b>",
+        external_url: "https://acme.atlassian.net/browse/PAY-1",
+        covered_lines: ["p"]
+      )
+
+      bad = cite(rewrite, task, "PAY-2", "2", ["p"])
+
+      # The changeset refuses such a URL; one stored by other means is still not linked.
+      bad
+      |> Ecto.Changeset.change(external_url: "javascript:alert(1)")
+      |> Kanban.Repo.update!()
+
+      html = render_link(task)
+
+      assert html =~ "&lt;b&gt;PAY-1&lt;/b&gt;"
+      refute html =~ "<b>PAY-1</b>"
+      assert html =~ ~s(rel="noopener noreferrer")
+      refute html =~ "javascript:"
+      assert html =~ ~r/<span[^>]*data-written-from-key[^>]*>PAY-2</
+    end
+
+    test "a task that was not written from Jira shows no Written from", %{task: task} do
+      html = render_link(task)
+      refute html =~ "data-written-from-line"
+      refute html =~ "Written from"
+    end
+
+    test "Written from is translated", %{board: board, task: task} do
+      cite(signed_off_rewrite(board), task, "PAY-88", "10088", ["p"])
+      Gettext.put_locale(KanbanWeb.Gettext, "de")
+
+      html = render_link(task)
+
+      assert html =~ "PAY-88"
+      refute html =~ "Written from"
+      refute html =~ "Jira issues this task was written from"
+      refute html =~ "line cited"
     end
   end
 end

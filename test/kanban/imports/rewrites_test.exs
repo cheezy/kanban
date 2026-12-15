@@ -171,6 +171,27 @@ defmodule Kanban.Imports.RewritesTest do
       refute metadata |> Map.values() |> Enum.member?("Not needed")
     end
 
+    test "emits rewrite_decided with outcome left_in_jira", ctx do
+      attach_telemetry([:kanban, :import, :rewrite_decided])
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+
+      assert {:ok, _left} =
+               Imports.leave_rewrite_in_jira(ctx.admin_scope, ctx.run, rewrite.id, "Not needed")
+
+      assert_receive {:telemetry_event, [:kanban, :import, :rewrite_decided], measurements,
+                      metadata}
+
+      assert metadata == %{
+               source: :jira_cloud,
+               run_id: ctx.run.id,
+               rewrite_id: rewrite.id,
+               outcome: :left_in_jira
+             }
+
+      # Never drafted, so no hours since a draft.
+      assert measurements == %{count: 1, tasks: 0, dropped: 0, left_out: 0}
+    end
+
     test "leaves a drafted rewrite and clears its draft", ctx do
       rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :drafted})
 

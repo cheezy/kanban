@@ -106,6 +106,24 @@ defmodule Kanban.Imports.Review.View do
   def fields, do: @fields
 
   @doc """
+  Whether the view's draft can be signed off as it stands: the rewrite is
+  `drafted`, every Jira issue is ticked as reviewed, nothing is left
+  uncovered once the person's marks are applied, and at least one task is
+  kept. It decides only whether the page offers **Sign off**: the sign-off
+  itself checks all of it again (`Kanban.Imports.Rewrite.Writer`).
+  """
+  @spec signable?(t() | map()) :: boolean()
+  def signable?(%{
+        status: :drafted,
+        issues: issues,
+        tasks: [_ | _] = tasks,
+        coverage: %{uncovered: %{"keys" => [], "ids" => []}}
+      }),
+      do: Enum.all?(issues, & &1.ticked?) and Enum.any?(tasks, &(not &1.left_out?))
+
+  def signable?(_view), do: false
+
+  @doc """
   The view of `rewrite` (with its board loaded) of `run`; see the moduledoc.
   The view's `rewrite` is `rewrite` with the run set and the bundle, draft
   and coverage cleared: it is what the page acts on, and carries the

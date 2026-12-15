@@ -20529,3 +20529,85 @@ msgstr "この書き直しは終了しています。ここではこれ以上変
 msgctxt "audit action"
 msgid "Jira rewrite signed off"
 msgstr "Jira の書き直しを承認"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} line cited"
+msgid_plural "%{count} lines cited"
+msgstr[0] "%{count} 行を引用"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Every task is left out, so there is nothing to sign off."
+msgstr "すべてのタスクが除外されているため、承認するものがありません。"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Jira issues this task was written from"
+msgstr "このタスクの元になった Jira 課題"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off"
+msgstr "承認する"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off is available once every Jira issue is ticked and every key is covered or dropped."
+msgstr "すべての Jira 課題にチェックを入れ、すべてのキーをカバーするか除外すると承認できます。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sign off writes the kept tasks to the board's Backlog, exactly as shown here."
+msgstr "承認すると、残したタスクがここに表示されたとおりにボードの Backlog に書き込まれます。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Signed off. %{count} task was written to the board's Backlog."
+msgid_plural "Signed off. %{count} tasks were written to the board's Backlog."
+msgstr[0] "承認しました。%{count} 件のタスクをボードの Backlog に書き込みました。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Signing off…"
+msgstr "承認中…"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Some Jira text is not covered. Cover or drop it before signing off."
+msgstr "カバーされていない Jira のテキストがあります。承認する前にカバーするか除外してください。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{number} cannot be written: %{errors}"
+msgstr "タスク %{number} を書き込めません: %{errors}"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The board has no Backlog column to write the tasks to."
+msgstr "ボードにタスクを書き込む Backlog 列がありません。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The goal cannot be written: %{errors}"
+msgstr "ゴールを書き込めません: %{errors}"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "The goal this epic's tasks belong to is no longer on the board."
+msgstr "このエピックのタスクが属するゴールはボードにもうありません。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Tick every Jira issue and cover or drop every key before signing off."
+msgstr "承認する前に、すべての Jira 課題にチェックを入れ、すべてのキーをカバーするか除外してください。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Tick every Jira issue before signing off."
+msgstr "承認する前に、すべての Jira 課題にチェックを入れてください。"
+
+#: lib/kanban_web/live/task_live/imported_from_component.ex
+#, elixir-autogen, elixir-format
+msgid "Written from"
+msgstr "作成元"

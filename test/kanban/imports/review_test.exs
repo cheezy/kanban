@@ -250,6 +250,67 @@ defmodule Kanban.Imports.ReviewTest do
     end
   end
 
+  describe "View.signable?/1" do
+    defp signable_view(overrides \\ %{}) do
+      Map.merge(
+        %{
+          status: :drafted,
+          issues: [%{key: "PAY-1", ticked?: true}, %{key: "PAY-2", ticked?: true}],
+          tasks: [%{index: 0, left_out?: false}, %{index: 1, left_out?: true}],
+          coverage: %{uncovered: %{"keys" => [], "ids" => []}}
+        },
+        overrides
+      )
+    end
+
+    test "is true once every issue is ticked, nothing is uncovered and a task is kept" do
+      assert View.signable?(signable_view())
+    end
+
+    test "is false until everything is covered and ticked" do
+      unticked = [%{key: "PAY-1", ticked?: true}, %{key: "PAY-2", ticked?: false}]
+      uncovered_id = [%{"key" => "PAY-1", "id" => "p"}]
+
+      for overrides <- [
+            %{status: :pending},
+            %{status: :signed_off},
+            %{issues: unticked},
+            %{coverage: %{uncovered: %{"keys" => ["PAY-3"], "ids" => []}}},
+            %{coverage: %{uncovered: %{"keys" => [], "ids" => uncovered_id}}},
+            %{tasks: [%{index: 0, left_out?: true}]},
+            %{tasks: []}
+          ] do
+        view = signable_view(overrides)
+        refute View.signable?(view), "signable with #{inspect(overrides)}"
+      end
+
+      refute View.signable?(%{})
+    end
+
+    test "follows the page: the drafted fixture becomes signable once ticked and dropped", ctx do
+      {:ok, page} = Imports.rewrite_page(ctx.scope, ctx.run.id, ctx.rewrite.id)
+      refute View.signable?(page)
+
+      for key <- Enum.map(page.issues, & &1.key),
+          do: {:ok, _} = Imports.tick(ctx.scope, seen(ctx), key, true)
+
+      {:ok, page} = Imports.rewrite_page(ctx.scope, ctx.run.id, ctx.rewrite.id)
+      refute View.signable?(page)
+
+      %{"keys" => keys, "ids" => ids} = page.coverage.uncovered
+
+      targets =
+        Enum.map(keys, &{&1, nil}) ++
+          for(%{"key" => k, "id" => id} <- ids, k not in keys, do: {k, id})
+
+      for {key, id} <- targets,
+          do: {:ok, _} = Imports.mark_dropped(ctx.scope, seen(ctx), key, id, "Not needed")
+
+      {:ok, page} = Imports.rewrite_page(ctx.scope, ctx.run.id, ctx.rewrite.id)
+      assert View.signable?(page)
+    end
+  end
+
   describe "tick/4" do
     test "tick/4 records a reviewed issue", ctx do
       report = Repo.reload!(ctx.rewrite).coverage["report"]
@@ -476,6 +537,30 @@ defmodule Kanban.Imports.ReviewTest do
       assert metadata.dropped_count == 1
       # Kept out on purpose, not dropped as an undeclared key.
       refute_received {:telemetry_event, [:kanban, :telemetry, :metadata_dropped], _, _}
+    end
+
+    test "emits rewrite_decided with outcome sent_back, and nothing when refused", ctx do
+      attach_telemetry([:kanban, :import, :rewrite_decided])
+
+      assert Imports.send_back(ctx.scope, seen(ctx), " ") == {:error, :reason_required}
+      refute_received {:telemetry_event, [:kanban, :import, :rewrite_decided], _, _}
+
+      {:ok, _} = Imports.mark_dropped(ctx.scope, seen(ctx), "PAY-3", nil, "Later")
+      assert {:ok, _} = Imports.send_back(ctx.scope, seen(ctx), "Cover PAY-3 too")
+
+      assert_receive {:telemetry_event, [:kanban, :import, :rewrite_decided], measurements,
+                      metadata}
+
+      assert metadata == %{
+               source: :jira_cloud,
+               run_id: ctx.run.id,
+               rewrite_id: ctx.rewrite.id,
+               outcome: :sent_back
+             }
+
+      assert %{count: 1, dropped: 1, left_out: 0, tasks: tasks} = measurements
+      assert tasks == length(Repo.reload!(ctx.rewrite).draft["tasks"])
+      assert is_float(measurements.hours_since_draft)
     end
 
     test "refuses a blank note, and a second send back is stale", ctx do

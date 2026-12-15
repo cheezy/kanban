@@ -223,6 +223,55 @@
         </div>
       </.form>
 
+      <.form
+        :if={@page.status == :drafted}
+        for={%{}}
+        as={:sign_off}
+        id="sign-off-form"
+        phx-submit="sign_off"
+        style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px;"
+      >
+        <input
+          type="hidden"
+          name="sign_off[draft_sha256]"
+          id="sign-off-version"
+          value={@page.rewrite.draft_sha256}
+        />
+        <p
+          id="sign-off-hint"
+          style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;"
+        >
+          {if Kanban.Imports.Review.View.signable?(@page),
+            do:
+              gettext(
+                "Sign off writes the kept tasks to the board's Backlog, exactly as shown here."
+              ),
+            else:
+              gettext(
+                "Sign off is available once every Jira issue is ticked and every key is covered or dropped."
+              )}
+        </p>
+        <p
+          :if={@sign_off_error}
+          id="sign-off-error"
+          role="alert"
+          style="margin: 0; font-size: 12.5px; color: var(--st-blocked); overflow-wrap: anywhere;"
+        >
+          {@sign_off_error}
+        </p>
+        <div>
+          <.button
+            id="sign-off"
+            variant="primary"
+            disabled={not Kanban.Imports.Review.View.signable?(@page)}
+            aria-describedby="sign-off-hint"
+            phx-disable-with={gettext("Signing off…")}
+          >
+            {gettext("Sign off")}
+          </.button>
+        </div>
+      </.form>
+
       <p style="margin: 14px 0 6px; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
         {gettext("Leave in Jira writes nothing for this epic and closes the rewrite.")}
       </p>

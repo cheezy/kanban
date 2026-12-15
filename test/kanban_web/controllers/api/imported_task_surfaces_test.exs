@@ -1,14 +1,17 @@
 defmodule KanbanWeb.API.ImportedTaskSurfacesTest do
-  # The task view shows an imported task's link and unmapped data
+  # The task view shows an imported task's link and unmapped data, and a
+  # rewritten task's Written from issues
   # (KanbanWeb.TaskLive.ImportedFromComponent). The task API, which the mobile
-  # apps read, and MCP deliberately return neither in Phase 1
+  # apps read, and MCP deliberately return none of them in Phase 1
   # (docs/plans/IMPORT-FROM-JIRA-DESIGN.md, section 12).
   use KanbanWeb.ConnCase, async: true
 
   import Kanban.AccountsFixtures
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
+  import Kanban.OrganizationsFixtures
   import Kanban.TasksFixtures
+  import Kanban.WorkspacesFixtures
 
   alias Kanban.ApiTokens
   alias Kanban.Columns
@@ -25,6 +28,17 @@ defmodule KanbanWeb.API.ImportedTaskSurfacesTest do
     task = task_fixture(column)
     task_link_fixture(board, task, unmapped: @unmapped)
 
+    # A task a signed-off rewrite wrote: its Written from issues stay on the
+    # task view too.
+    run = run_fixture(org_workspace_fixture(organization_fixture()), status: :imported)
+    rewrite = rewrite_fixture(run, board, status: :signed_off)
+
+    source_link_fixture(rewrite, task,
+      external_id: "10091",
+      external_key: "PAY-91",
+      external_url: "https://acme.atlassian.net/browse/PAY-91"
+    )
+
     conn =
       conn
       |> put_req_header("accept", "application/json, text/event-stream")
@@ -37,6 +51,8 @@ defmodule KanbanWeb.API.ImportedTaskSurfacesTest do
     refute body =~ "PAY-88"
     refute body =~ "staging-cluster-unmapped-marker"
     refute body =~ "acme.atlassian.net"
+    refute body =~ "PAY-91"
+    refute body =~ "covered_lines"
   end
 
   test "the task API returns no import link or unmapped data", %{conn: conn, task: task} do

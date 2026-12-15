@@ -12,6 +12,15 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
   issue key, a title, a field name or a value. `source` and `outcome` are its
   tags, never the run id. It is not persisted: it is counted live.
 
+  `[:kanban, :import, :rewrite_drafted]` and
+  `[:kanban, :import, :rewrite_decided]` are emitted by
+  `Kanban.Imports.RewriteEvents`: one for each draft an agent submits
+  (`:accepted` or `:refused`), one for each decision a person makes on a
+  rewrite (`:signed_off`, `:sent_back` or `:left_in_jira`). They carry ids,
+  the source and the outcome, never a Jira key, a title, a note or a reason,
+  and are persisted because they are rare. The design's `attempt`
+  measurement is not sent: nothing stored counts a rewrite's drafts.
+
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
   else should call this module.
   """
@@ -29,6 +38,32 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
       metrics: [summary: :duration],
       persist: false,
       tags: [:source, :outcome]
+    },
+    %{
+      name: [:kanban, :import, :rewrite_drafted],
+      kind: :event,
+      domain: :import,
+      measurements: [:count, :tasks, :issues, :uncovered, :warnings],
+      metadata: [:source, :run_id, :rewrite_id, :outcome],
+      description:
+        "An agent submitted a draft of a Jira import rewrite through POST /api/import_rewrites/:id/draft. outcome is :accepted (the rewrite moved to drafted) or :refused (every count but count is 0); tasks, issues, uncovered and warnings count the draft's tasks, the Jira issues its coverage report names, the uncovered keys and source ids, and the computed warnings. No Jira key, title or draft text is sent.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: true,
+      tags: [:outcome]
+    },
+    %{
+      name: [:kanban, :import, :rewrite_decided],
+      kind: :event,
+      domain: :import,
+      measurements: [:count, :tasks, :dropped, :left_out, :hours_since_draft],
+      metadata: [:source, :run_id, :rewrite_id, :outcome],
+      description:
+        "An org-admin decided on a Jira import rewrite. outcome is :signed_off (its tasks were written to the board's Backlog), :sent_back (back to the agent with a note) or :left_in_jira; tasks counts the draft's tasks, dropped the keys and source ids marked dropped, left_out the tasks left out, and hours_since_draft the hours since the draft arrived (absent when there was none). No Jira key, title, note or reason is sent.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: true,
+      tags: [:outcome]
     }
   ]
 

@@ -7,6 +7,7 @@ defmodule Kanban.Imports.RewriteDraftsTest do
   import Kanban.BoardsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
   alias Kanban.ApiTokens
@@ -115,6 +116,34 @@ defmodule Kanban.Imports.RewriteDraftsTest do
 
       assert [event] = drafted_events()
       assert event.metadata["task_count"] == 1
+    end
+
+    test "emits rewrite_drafted accepted with the draft's counts, and refused for a refusal",
+         ctx do
+      attach_telemetry([:kanban, :import, :rewrite_drafted])
+      metadata = %{source: :jira_cloud, run_id: ctx.rewrite.run_id, rewrite_id: ctx.rewrite.id}
+
+      stale = params(%{"bundle_sha256" => String.duplicate("0", 64)})
+      assert {:error, :stale_bundle} = RewriteDrafts.submit(ctx.access, stale)
+
+      assert_receive {:telemetry_event, [:kanban, :import, :rewrite_drafted], measurements,
+                      refused}
+
+      assert refused == Map.put(metadata, :outcome, :refused)
+      assert measurements == %{count: 1, tasks: 0, issues: 0, uncovered: 0, warnings: 0}
+
+      assert {:ok, result} = RewriteDrafts.submit(ctx.access, params())
+
+      assert_receive {:telemetry_event, [:kanban, :import, :rewrite_drafted], measurements,
+                      accepted}
+
+      assert accepted == Map.put(metadata, :outcome, :accepted)
+
+      assert %{count: 1, tasks: 1, uncovered: 0, warnings: warnings, issues: issues} =
+               measurements
+
+      assert warnings == length(result.report.warnings)
+      assert issues >= 1
     end
 
     test "without a body hash, the draft hash is of the params encoded again", ctx do

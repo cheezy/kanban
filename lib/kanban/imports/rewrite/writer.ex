@@ -47,7 +47,8 @@ defmodule Kanban.Imports.Rewrite.Writer do
   so the page can show it on that task. After commit, and only then, the
   board is reloaded once (`{Kanban.Columns, :columns_changed, board_id}` on
   `"board:<id>"`), the run's Rewrite page is told the rewrite changed, and
-  the audit row's telemetry goes out (`Kanban.Telemetry.AfterCommit`).
+  the audit row's telemetry and `[:kanban, :import, :rewrite_decided]`
+  (`Kanban.Imports.RewriteEvents`) go out (`Kanban.Telemetry.AfterCommit`).
   No broadcaster, notification, email, push, webhook or WIP-limit code runs:
   the tasks land in Backlog quietly and nothing is put in Ready.
 
@@ -67,6 +68,7 @@ defmodule Kanban.Imports.Rewrite.Writer do
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.Writer.Plan
   alias Kanban.Imports.Rewrite.Writer.Rows
+  alias Kanban.Imports.RewriteEvents
   alias Kanban.Imports.Run
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.TaskLink.Display
@@ -119,6 +121,7 @@ defmodule Kanban.Imports.Rewrite.Writer do
     with {:ok, locked, plan} <- lock_and_plan(run, seen, workspace),
          {:ok, written} <- write_board(locked, plan, run, actor),
          {:ok, moved} <- Queries.transition_rewrite(locked, :signed_off, by: actor) do
+      :ok = RewriteEvents.decided(locked, :signed_off)
       finish(moved, written, plan, actor, workspace)
     end
   end

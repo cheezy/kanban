@@ -19,7 +19,8 @@ defmodule Kanban.Imports.Rewrites do
   which clears the bundle, the draft and the coverage in the same update; in
   the same transaction it writes the `import_rewrite_left_in_jira` audit row,
   whose `left_in_jira_reason` stays in the row and never reaches telemetry
-  (`Kanban.AuditLog`).
+  (`Kanban.AuditLog`), and emits `[:kanban, :import, :rewrite_decided]`
+  (`Kanban.Imports.RewriteEvents`) once it commits.
 
   The epic keys and titles come from untrusted Jira text: they are shown,
   compared as strings and never turned into atoms.
@@ -34,6 +35,7 @@ defmodule Kanban.Imports.Rewrites do
   alias Kanban.Imports.Paths
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.RewriteEvents
   alias Kanban.Imports.Run
   alias Kanban.Imports.Staging
   alias Kanban.Repo
@@ -168,6 +170,7 @@ defmodule Kanban.Imports.Rewrites do
              by: actor
            ) do
       :ok = audit_left(left, run, workspace, actor)
+      :ok = RewriteEvents.decided(rewrite, :left_in_jira)
       {:ok, left}
     end
   end
