@@ -212,6 +212,109 @@ defmodule KanbanWeb.Plugs.AuthenticateDeviceTokenTest do
     end
   end
 
+  # The plug has authenticated the request; the device changes before the
+  # action's response is sent.
+  defp authenticated(method, token) do
+    conn = build_conn(method, "/api/me") |> call_with("Bearer " <> token)
+    refute conn.halted
+    conn
+  end
+
+  defp send_ok(conn) do
+    conn
+    |> put_resp_header("etag", ~s("review-v1"))
+    |> put_resp_content_type("application/json")
+    |> send_resp(200, ~s({"secret":"read after revocation"}))
+  end
+
+  describe "call/2 with a device revoked while the request is in flight" do
+    test "a GET answers 401 instead of the data", %{scope: scope, device: device} = ctx do
+      conn = authenticated(:get, ctx.access_token)
+      {:ok, _revoked} = Devices.revoke_device(scope, device)
+
+      conn = send_ok(conn)
+
+      assert json_response(conn, 401) == %{"error" => "Invalid access token"}
+      refute conn.resp_body =~ "secret"
+      assert get_resp_header(conn, "etag") == []
+      assert get_resp_header(conn, "cache-control") == ["private, no-store"]
+      assert get_resp_header(conn, "www-authenticate") == [~s(Bearer error="invalid_token")]
+    end
+
+    test "a GET answers 401 when the user is disabled meanwhile", %{scope: scope} = ctx do
+      conn = authenticated(:get, ctx.access_token)
+      scope.user |> User.disabled_changeset(DateTime.utc_now(:second)) |> Repo.update!()
+
+      assert json_response(send_ok(conn), 401) == %{"error" => "Invalid access token"}
+    end
+
+    test "a HEAD is re-checked like a GET", %{scope: scope, device: device} = ctx do
+      conn = authenticated(:head, ctx.access_token)
+      {:ok, _revoked} = Devices.revoke_device(scope, device)
+
+      assert send_ok(conn).status == 401
+    end
+
+    test "a GET for a device still signed in is sent unchanged", ctx do
+      conn = ctx.access_token |> then(&authenticated(:get, &1)) |> send_ok()
+
+      assert json_response(conn, 200) == %{"secret" => "read after revocation"}
+      assert get_resp_header(conn, "etag") == [~s("review-v1")]
+    end
+
+    test "an error response is not re-checked", %{scope: scope, device: device} = ctx do
+      conn = authenticated(:get, ctx.access_token)
+      {:ok, _revoked} = Devices.revoke_device(scope, device)
+
+      assert conn |> send_resp(404, ~s({"error":"Not Found"})) |> Map.fetch!(:status) == 404
+    end
+
+    test "a write keeps the answer it committed", %{scope: scope} do
+      for method <- [:post, :put, :delete] do
+        {device, issued} = device_with_tokens_fixture(scope)
+        conn = authenticated(method, issued.access_token)
+        {:ok, _revoked} = Devices.revoke_device(scope, device)
+
+        assert send_ok(conn).status == 200, "#{method} was rewritten"
+      end
+    end
+  end
+end
+
+defmodule KanbanWeb.Plugs.AuthenticateDeviceTokenRateLimitTest do
+  # Not async: these tests turn Kanban.RateLimit on through Application.put_env,
+  # which is global, so an async test running at the same time would see real
+  # limits (a two-factor test was rate limited this way on CI).
+  use KanbanWeb.ConnCase, async: false
+
+  import Kanban.BoardsFixtures
+  import Kanban.DevicesFixtures
+  import Kanban.TelemetryHelpers
+
+  alias Kanban.ApiTokens
+  alias KanbanWeb.Plugs.AuthenticateDeviceToken
+
+  @auth_failed [:kanban, :api, :auth_failed]
+
+  setup do
+    scope = Kanban.AccountsFixtures.user_scope_fixture()
+    {device, issued} = device_with_tokens_fixture(scope)
+    %{scope: scope, device: device, access_token: issued.access_token}
+  end
+
+  defp call_with(conn, header_value) do
+    conn
+    |> put_req_header("authorization", header_value)
+    |> AuthenticateDeviceToken.call([])
+  end
+
+  defp refute_authenticated(conn) do
+    assert conn.halted
+    refute Map.has_key?(conn.assigns, :current_scope)
+    refute Map.has_key?(conn.assigns, :current_device)
+    refute Map.has_key?(conn.assigns, :current_user)
+  end
+
   # Hammer's :fix_window buckets are aligned to the wall clock (div(now,
   # scale)), so with the real one-minute window a minute that ends during a
   # test's 20 failures starts a fresh count, and the request that should get
@@ -325,74 +428,6 @@ defmodule KanbanWeb.Plugs.AuthenticateDeviceTokenTest do
       for _ <- 1..2 do
         assert_received {:telemetry_event, @auth_failed, %{count: 1},
                          %{reason: "device_token_invalid"}}
-      end
-    end
-  end
-
-  # The plug has authenticated the request; the device changes before the
-  # action's response is sent.
-  defp authenticated(method, token) do
-    conn = build_conn(method, "/api/me") |> call_with("Bearer " <> token)
-    refute conn.halted
-    conn
-  end
-
-  defp send_ok(conn) do
-    conn
-    |> put_resp_header("etag", ~s("review-v1"))
-    |> put_resp_content_type("application/json")
-    |> send_resp(200, ~s({"secret":"read after revocation"}))
-  end
-
-  describe "call/2 with a device revoked while the request is in flight" do
-    test "a GET answers 401 instead of the data", %{scope: scope, device: device} = ctx do
-      conn = authenticated(:get, ctx.access_token)
-      {:ok, _revoked} = Devices.revoke_device(scope, device)
-
-      conn = send_ok(conn)
-
-      assert json_response(conn, 401) == %{"error" => "Invalid access token"}
-      refute conn.resp_body =~ "secret"
-      assert get_resp_header(conn, "etag") == []
-      assert get_resp_header(conn, "cache-control") == ["private, no-store"]
-      assert get_resp_header(conn, "www-authenticate") == [~s(Bearer error="invalid_token")]
-    end
-
-    test "a GET answers 401 when the user is disabled meanwhile", %{scope: scope} = ctx do
-      conn = authenticated(:get, ctx.access_token)
-      scope.user |> User.disabled_changeset(DateTime.utc_now(:second)) |> Repo.update!()
-
-      assert json_response(send_ok(conn), 401) == %{"error" => "Invalid access token"}
-    end
-
-    test "a HEAD is re-checked like a GET", %{scope: scope, device: device} = ctx do
-      conn = authenticated(:head, ctx.access_token)
-      {:ok, _revoked} = Devices.revoke_device(scope, device)
-
-      assert send_ok(conn).status == 401
-    end
-
-    test "a GET for a device still signed in is sent unchanged", ctx do
-      conn = ctx.access_token |> then(&authenticated(:get, &1)) |> send_ok()
-
-      assert json_response(conn, 200) == %{"secret" => "read after revocation"}
-      assert get_resp_header(conn, "etag") == [~s("review-v1")]
-    end
-
-    test "an error response is not re-checked", %{scope: scope, device: device} = ctx do
-      conn = authenticated(:get, ctx.access_token)
-      {:ok, _revoked} = Devices.revoke_device(scope, device)
-
-      assert conn |> send_resp(404, ~s({"error":"Not Found"})) |> Map.fetch!(:status) == 404
-    end
-
-    test "a write keeps the answer it committed", %{scope: scope} do
-      for method <- [:post, :put, :delete] do
-        {device, issued} = device_with_tokens_fixture(scope)
-        conn = authenticated(method, issued.access_token)
-        {:ok, _revoked} = Devices.revoke_device(scope, device)
-
-        assert send_ok(conn).status == 200, "#{method} was rewritten"
       end
     end
   end
