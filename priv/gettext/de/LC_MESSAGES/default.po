@@ -20151,3 +20151,9 @@ msgstr "Jira-Epic in Jira belassen"
 msgctxt "audit action"
 msgid "Jira rewrite bundle fetched"
 msgstr "Jira-Neufassungspaket abgerufen"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite draft submitted"
+msgstr "Jira-Neufassungsentwurf eingereicht"

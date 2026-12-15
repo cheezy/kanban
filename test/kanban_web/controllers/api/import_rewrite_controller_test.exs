@@ -3,6 +3,8 @@ defmodule KanbanWeb.API.ImportRewriteControllerTest do
   `GET /api/import_rewrites/:id` and `GET /api/import_rewrites/:id/bundle`
   (W3084): the bytes and the hash header, the status refusals, the rate
   limit, and the uniform 404 for every token that may not use a rewrite.
+  `POST /api/import_rewrites/:id/draft` (W3087): an accepted draft, every
+  refusal and its reason, the size cap at its boundary, and the audit row.
   """
   # Not async: tests toggle feature flags, switch plan enforcement on and
   # turn the rate limiter back on, all application-wide.
@@ -24,9 +26,11 @@ defmodule KanbanWeb.API.ImportRewriteControllerTest do
   alias Kanban.Columns
   alias Kanban.FeatureFlags
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.Bundle
   alias Kanban.Organizations
   alias Kanban.Repo
   alias Kanban.Workspaces.Workspace
+  alias KanbanWeb.Plugs.ImportDraftBody
 
   @moduletag capture_log: true
 
@@ -385,6 +389,378 @@ defmodule KanbanWeb.API.ImportRewriteControllerTest do
       assert show(ctx.workspace_plain, ctx.rewrite.id).status == 200
     end
   end
+
+  # -- POST /api/import_rewrites/:id/draft (W3087) --------------------------------
+
+  @audit_drafted [:kanban, :audit, :import_draft_submitted]
+  @api_drafted [:kanban, :api, :import_draft_submitted]
+
+  defp draft_bundle, do: Bundle.build([jira_item("PAY-1"), jira_item("PAY-2")], [])
+
+  defp draft_rewrite(ctx, overrides \\ %{}) do
+    %{bytes: bytes, sha256: sha256} = draft_bundle()
+
+    rewrite_fixture(
+      ctx.run,
+      ctx.board,
+      Map.merge(%{status: :pending, bundle_json: bytes, bundle_sha256: sha256}, overrides)
+    )
+  end
+
+  defp draft_task(title), do: %{"title" => title, "type" => "work", "priority" => "medium"}
+
+  # Two tasks, the first covering PAY-1 and the second PAY-2.
+  defp draft_params(overrides \\ %{}) do
+    Map.merge(
+      %{
+        "bundle_sha256" => draft_bundle().sha256,
+        "goals" => [
+          %{
+            "title" => "Payments",
+            "priority" => "high",
+            "tasks" => [draft_task("Charge cards"), draft_task("Refund charges")]
+          }
+        ],
+        "coverage_map" => %{
+          "tasks" => [
+            %{"task_index" => 0, "covers" => [%{"key" => "PAY-1", "ids" => []}], "files" => []},
+            %{"task_index" => 1, "covers" => [%{"key" => "PAY-2", "ids" => []}], "files" => []}
+          ],
+          "dropped" => [],
+          "files_not_needed" => []
+        },
+        "download_results" => [],
+        "drafted_by_agent" => "Claude",
+        "drafted_with" => "stride-copilot-import 0.1.0",
+        "reviewer_findings" => %{"independent" => true, "findings" => []}
+      },
+      overrides
+    )
+  end
+
+  defp submit_draft(plain, id, body) when is_binary(body) do
+    plain
+    |> api_conn()
+    |> put_req_header("content-type", "application/json")
+    |> post("/api/import_rewrites/#{id}/draft", body)
+  end
+
+  defp submit_draft(plain, id, params), do: submit_draft(plain, id, Jason.encode!(params))
+
+  # The encoded params padded through the reviewer findings to exactly
+  # `size` bytes.
+  defp padded_body(params, size) do
+    base = params |> put_in(["reviewer_findings", "notes"], "") |> Jason.encode!()
+    pad = size - byte_size(base)
+    notes = "word " |> String.duplicate(div(pad, 5) + 1) |> binary_part(0, pad)
+    body = params |> put_in(["reviewer_findings", "notes"], notes) |> Jason.encode!()
+    ^size = byte_size(body)
+    body
+  end
+
+  defp drafted_events, do: AuditLog.list_events([action: "import_draft_submitted"], order: :asc)
+
+  describe "POST /api/import_rewrites/:id/draft" do
+    test "Accepted draft moves to drafted", ctx do
+      rewrite = draft_rewrite(ctx)
+      body = Jason.encode!(draft_params())
+
+      conn = submit_draft(ctx.workspace_plain, rewrite.id, body)
+
+      data = json_response(conn, 200)["data"]
+      assert data["id"] == rewrite.id
+      assert data["status"] == "drafted"
+      assert data["bundle_sha256"] == rewrite.bundle_sha256
+      assert data["board"] == %{"id" => ctx.board.id, "name" => ctx.board.name}
+      assert data["draft_sha256"] == Rewrite.sha256_hex(body)
+      assert data["task_count"] == 2
+      assert data["coverage_complete"] == true
+      assert data["coverage"]["uncovered"] == %{"keys" => [], "ids" => []}
+
+      assert [%{"key" => "PAY-1", "task_indexes" => [0]}, %{"key" => "PAY-2"}] =
+               data["coverage"]["covered"]
+
+      assert get_resp_header(conn, "cache-control") == ["private, no-store"]
+
+      stored = Repo.reload!(rewrite)
+      assert stored.status == :drafted
+      assert stored.draft_sha256 == Rewrite.sha256_hex(body)
+      assert stored.drafted_by_agent == "Claude"
+      assert stored.drafted_with == "stride-copilot-import 0.1.0"
+      assert %DateTime{} = stored.drafted_at
+
+      assert %{"goal" => %{"title" => "Payments"}, "tasks" => [_, _], "download_results" => []} =
+               stored.draft
+
+      assert stored.draft["bundle_sha256"] == rewrite.bundle_sha256
+      assert stored.coverage["report"]["covered"] == data["coverage"]["covered"]
+      assert stored.coverage["coverage_map"]["tasks"] |> length() == 2
+      assert stored.coverage["reviewer_findings"] == %{"independent" => true, "findings" => []}
+    end
+
+    test "a drafted rewrite takes a redraft, and the board token may submit", ctx do
+      rewrite = draft_rewrite(ctx)
+      assert submit_draft(ctx.workspace_plain, rewrite.id, draft_params()).status == 200
+
+      second = draft_params(%{"drafted_by_agent" => "Claude, again"})
+      conn = submit_draft(ctx.board_plain, rewrite.id, second)
+
+      assert json_response(conn, 200)["data"]["status"] == "drafted"
+      assert Repo.reload!(rewrite).drafted_by_agent == "Claude, again"
+      assert [_first, event] = drafted_events()
+      assert event.metadata["token_id"] == ctx.board_token.id
+    end
+
+    test "a draft the coverage leaves short is still accepted, and says so", ctx do
+      rewrite = draft_rewrite(ctx)
+
+      params =
+        draft_params()
+        |> update_in(["coverage_map", "tasks"], fn [first, _second] ->
+          [first, %{"task_index" => 1, "covers" => [], "files" => []}]
+        end)
+
+      data = json_response(submit_draft(ctx.workspace_plain, rewrite.id, params), 200)["data"]
+      assert data["coverage_complete"] == false
+      assert data["coverage"]["uncovered"]["keys"] == ["PAY-2"]
+    end
+
+    test "Audit row with token id", ctx do
+      attach_telemetry([@audit_drafted, @api_drafted])
+      rewrite = draft_rewrite(ctx)
+
+      assert submit_draft(ctx.workspace_plain, rewrite.id, draft_params()).status == 200
+
+      assert [event] = drafted_events()
+      assert event.metadata["user_id"] == ctx.admin.id
+      assert event.metadata["token_id"] == ctx.workspace_token.id
+      assert event.metadata["run_id"] == ctx.run.id
+      assert event.metadata["rewrite_id"] == rewrite.id
+      assert event.metadata["workspace_id"] == ctx.workspace.id
+      assert event.metadata["organization_id"] == ctx.organization.id
+      assert event.metadata["task_count"] == 2
+      refute Map.has_key?(event.metadata, "draft")
+
+      assert_received {:telemetry_event, @audit_drafted, %{count: 1}, audit_meta}
+      assert audit_meta.token_id == ctx.workspace_token.id
+
+      assert_received {:telemetry_event, @api_drafted, %{count: 1}, api_meta}
+      assert api_meta.rewrite_id == rewrite.id
+      assert api_meta.api_token_id == ctx.workspace_token.id
+      assert api_meta.board_id == ctx.board.id
+      assert api_meta.user_id == ctx.admin.id
+      assert api_meta.method == "POST"
+      refute Map.has_key?(api_meta, :token)
+    end
+
+    test "draft_too_large", ctx do
+      attach_telemetry([@api_drafted])
+      rewrite = draft_rewrite(ctx)
+      max = ImportDraftBody.max_bytes()
+
+      # One byte over the cap is refused before it is read in full.
+      over = padded_body(draft_params(), max + 1)
+
+      assert %{"error" => "draft_too_large", "max_bytes" => ^max, "max_tasks" => 200} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, over), 413)
+
+      # So are more than 200 tasks, in a body under the byte cap.
+      tasks = for i <- 0..200, do: draft_task("Task #{i}")
+      many = draft_params() |> put_in(["goals", Access.at(0), "tasks"], tasks)
+
+      assert %{"error" => "draft_too_large"} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, many), 413)
+
+      assert Repo.reload!(rewrite).status == :pending
+      assert drafted_events() == []
+      refute_received {:telemetry_event, @api_drafted, _, _}
+
+      # Exactly at the cap, the draft is read and accepted.
+      at_cap = padded_body(draft_params(), max)
+      conn = submit_draft(ctx.workspace_plain, rewrite.id, at_cap)
+
+      assert json_response(conn, 200)["data"]["draft_sha256"] == Rewrite.sha256_hex(at_cap)
+    end
+
+    test "an oversized draft from a token that may not use the rewrite gets 404 or 401", ctx do
+      rewrite = draft_rewrite(ctx)
+      over = padded_body(draft_params(), ImportDraftBody.max_bytes() + 1)
+      plain = board_token_for(ctx.admin, ctx.other_board)
+
+      assert json_response(submit_draft(plain, rewrite.id, over), 404) == @not_found_body
+
+      conn =
+        build_conn()
+        |> put_req_header("accept", "application/json")
+        |> put_req_header("content-type", "application/json")
+        |> post("/api/import_rewrites/#{rewrite.id}/draft", over)
+
+      assert conn.status == 401
+    end
+
+    test "invalid_draft lists errors", ctx do
+      rewrite = draft_rewrite(ctx)
+
+      params =
+        draft_params(%{"drafted_with" => "  ", "reviewer_findings" => "fine"})
+        |> Map.delete("drafted_by_agent")
+        |> put_in(["goals", Access.at(0), "tasks", Access.at(1), "dependencies"], [1])
+
+      body = json_response(submit_draft(ctx.workspace_plain, rewrite.id, params), 422)
+
+      assert %{"error" => "invalid_draft", "message" => _, "errors" => errors} = body
+      fields = Enum.map(errors, & &1["field"])
+      assert "drafted_by_agent" in fields
+      assert "drafted_with" in fields
+      assert "reviewer_findings" in fields
+      assert Enum.any?(errors, &(&1["index"] == 1))
+      assert Enum.all?(errors, &(Map.keys(&1) |> Enum.sort() == ["field", "index", "message"]))
+
+      assert Repo.reload!(rewrite).status == :pending
+      assert drafted_events() == []
+    end
+
+    test "a NUL in the draft gets 422, never a 500", ctx do
+      rewrite = draft_rewrite(ctx)
+
+      params =
+        draft_params(%{"reviewer_findings" => %{"notes" => "a\u0000b"}})
+
+      assert %{"error" => "invalid_draft", "errors" => [%{"field" => "draft"}]} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, params), 422)
+
+      assert Repo.reload!(rewrite).status == :pending
+    end
+
+    test "a body that is not JSON is refused as an invalid draft", ctx do
+      rewrite = draft_rewrite(ctx)
+
+      conn =
+        ctx.workspace_plain
+        |> api_conn()
+        |> put_req_header("content-type", "text/plain")
+        |> post("/api/import_rewrites/#{rewrite.id}/draft", Jason.encode!(draft_params()))
+
+      assert %{"error" => "invalid_draft"} = json_response(conn, 422)
+    end
+
+    test "a large draft that fails validation once read gets 422", ctx do
+      rewrite = draft_rewrite(ctx)
+
+      params =
+        put_in(draft_params(), ["goals", Access.at(0), "tasks", Access.at(0), "type"], "nope")
+
+      body = padded_body(params, 1_900_000)
+
+      assert %{"error" => "invalid_draft", "errors" => [_ | _]} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, body), 422)
+    end
+
+    test "stale_bundle", ctx do
+      rewrite = draft_rewrite(ctx)
+      params = draft_params(%{"bundle_sha256" => String.duplicate("0", 64)})
+
+      assert %{"error" => "stale_bundle", "message" => _} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, params), 409)
+
+      assert Repo.reload!(rewrite).status == :pending
+      assert drafted_events() == []
+    end
+
+    test "a missing bundle hash is an invalid draft, not a stale one", ctx do
+      rewrite = draft_rewrite(ctx)
+      params = Map.delete(draft_params(), "bundle_sha256")
+
+      assert %{"error" => "invalid_draft"} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, params), 422)
+    end
+
+    test "rewrite_closed after sign-off", ctx do
+      for status <- [:signed_off, :left_in_jira] do
+        rewrite = draft_rewrite(ctx, rewrite_closed_fields(status))
+
+        assert %{"error" => "rewrite_closed"} =
+                 json_response(submit_draft(ctx.workspace_plain, rewrite.id, draft_params()), 409)
+      end
+
+      assert drafted_events() == []
+    end
+
+    test "a preparing rewrite gets 409 not_ready", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :preparing})
+
+      assert %{"error" => "not_ready"} =
+               json_response(submit_draft(ctx.workspace_plain, rewrite.id, draft_params()), 409)
+    end
+
+    test "a run that is not imported gets 409 run_not_imported", ctx do
+      for status <- [:importing, :undone] do
+        run = run_fixture(ctx.workspace, %{status: status, created_by_id: ctx.admin.id})
+        %{bytes: bytes, sha256: sha256} = draft_bundle()
+
+        rewrite =
+          rewrite_fixture(run, ctx.board, %{
+            status: :pending,
+            bundle_json: bytes,
+            bundle_sha256: sha256
+          })
+
+        assert %{"error" => "run_not_imported", "message" => _} =
+                 json_response(submit_draft(ctx.workspace_plain, rewrite.id, draft_params()), 409)
+
+        assert Repo.reload!(rewrite).status == :pending
+      end
+    end
+
+    test "tokens that may not use the rewrite get the uniform 404", ctx do
+      rewrite = draft_rewrite(ctx)
+      plain = board_token_for(ctx.member, ctx.board)
+
+      assert json_response(submit_draft(plain, rewrite.id, draft_params()), 404) ==
+               @not_found_body
+
+      assert json_response(submit_draft(ctx.workspace_plain, "abc", draft_params()), 404) ==
+               @not_found_body
+
+      assert Repo.reload!(rewrite).status == :pending
+    end
+
+    test "other verbs on the draft path are not routed", ctx do
+      rewrite = draft_rewrite(ctx)
+      path = "/api/import_rewrites/#{rewrite.id}/draft"
+
+      for verb <- [:put, :delete, :get] do
+        conn =
+          ctx.workspace_plain
+          |> api_conn()
+          |> put_req_header("content-type", "application/json")
+          |> dispatch(@endpoint, verb, path, Jason.encode!(draft_params()))
+
+        assert conn.status == 404
+      end
+
+      assert Repo.reload!(rewrite).status == :pending
+      assert drafted_events() == []
+    end
+
+    test "drafts share the rewrite rate limit", ctx do
+      limit(2)
+      rewrite = draft_rewrite(ctx)
+
+      assert show(ctx.workspace_plain, rewrite.id).status == 200
+      assert submit_draft(ctx.workspace_plain, rewrite.id, draft_params()).status == 200
+
+      assert json_response(submit_draft(ctx.workspace_plain, rewrite.id, draft_params()), 429) ==
+               %{"error" => "Too many requests"}
+    end
+  end
+
+  # A closed rewrite with the bundle the draft names, as its check
+  # constraints allow.
+  defp rewrite_closed_fields(:signed_off), do: %{status: :signed_off}
+
+  defp rewrite_closed_fields(:left_in_jira),
+    do: %{status: :left_in_jira, bundle_json: nil, bundle_sha256: nil}
 
   describe "the :import_rewrite rate limit" do
     test "Rate limit gives 429", ctx do

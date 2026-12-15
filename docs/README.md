@@ -64,6 +64,7 @@ read Organizations and Workspaces, the first entry under Organization admins.
 - [GET /api/tasks/:id/attachments/:attachment_id](api/get_tasks_id_attachments_attachment_id.md) — Download a task attachment's bytes.
 - [GET /api/import_rewrites/:id](api/get_import_rewrites_id.md) — Read a Jira import rewrite's status, bundle hash and board.
 - [GET /api/import_rewrites/:id/bundle](api/get_import_rewrites_id_bundle.md) — Download a Jira import rewrite's frozen bundle.
+- [POST /api/import_rewrites/:id/draft](api/post_import_rewrites_id_draft.md) — Submit an agent's draft of a Jira import rewrite and get its coverage report.
 - [GET /api/tasks/:id/dependencies](api/get_tasks_id_dependencies.md) — List the tasks a task depends on.
 - [GET /api/tasks/:id/dependents](api/get_tasks_id_dependents.md) — List the tasks that depend on a task.
 - [GET /api/tasks/:id/tree](api/get_tasks_id_tree.md) — Fetch a goal or task with its children.

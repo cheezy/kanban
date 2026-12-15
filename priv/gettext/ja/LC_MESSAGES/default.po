@@ -20020,3 +20020,9 @@ msgstr "Jira のエピックを Jira に残した"
 msgctxt "audit action"
 msgid "Jira rewrite bundle fetched"
 msgstr "Jira の書き直しバンドルを取得"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite draft submitted"
+msgstr "Jira の書き直しの下書きを提出"

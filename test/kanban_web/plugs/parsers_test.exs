@@ -291,4 +291,100 @@ defmodule KanbanWeb.Plugs.ParsersTest do
       assert Plug.Exception.status(error.reason) == 413
     end
   end
+
+  describe "POST /api/import_rewrites/:id/draft (W3087)" do
+    alias KanbanWeb.Plugs.ImportDraftBody
+
+    doctest ImportDraftBody
+
+    defp draft_conn(method \\ :post, path \\ "/api/import_rewrites/9/draft", body) do
+      method
+      |> conn(path, body)
+      |> Plug.Conn.put_req_header("content-type", "application/json")
+    end
+
+    # A JSON object of exactly `size` bytes.
+    defp json_of_size(size) do
+      body = ~s({"pad":"#{String.duplicate("a", size - 10)}"})
+      ^size = byte_size(body)
+      body
+    end
+
+    test "the cap is the draft validator's" do
+      assert ImportDraftBody.max_bytes() == Kanban.Imports.Rewrite.Draft.max_bytes()
+    end
+
+    test "a draft at the cap is parsed and its hash recorded" do
+      body = json_of_size(ImportDraftBody.max_bytes())
+      conn = body |> draft_conn() |> Parsers.call(@opts)
+
+      assert %{"pad" => _} = conn.body_params
+      refute ImportDraftBody.too_large?(conn)
+
+      assert ImportDraftBody.sha256(conn) ==
+               :sha256 |> :crypto.hash(body) |> Base.encode16(case: :lower)
+    end
+
+    test "a draft one byte over the cap is flagged, not raised, and not decoded" do
+      conn =
+        (ImportDraftBody.max_bytes() + 1) |> json_of_size() |> draft_conn() |> Parsers.call(@opts)
+
+      assert conn.body_params == %{}
+      assert ImportDraftBody.too_large?(conn)
+      assert ImportDraftBody.sha256(conn) == nil
+    end
+
+    test "a percent-encoded draft path is capped too" do
+      conn =
+        (ImportDraftBody.max_bytes() + 1)
+        |> json_of_size()
+        |> then(&draft_conn(:post, "/api/import_rewrites/9/%64raft", &1))
+        |> Parsers.call(@opts)
+
+      assert ImportDraftBody.too_large?(conn)
+    end
+
+    test "another verb or path keeps the endpoint's options" do
+      body = json_of_size(ImportDraftBody.max_bytes() + 1)
+
+      for {method, path} <- [
+            {:put, "/api/import_rewrites/9/draft"},
+            {:post, "/api/import_rewrites/9/bundle"},
+            {:post, "/api/tasks"}
+          ] do
+        conn = method |> draft_conn(path, body) |> Parsers.call(@opts)
+
+        assert %{"pad" => _} = conn.body_params
+        refute ImportDraftBody.too_large?(conn)
+      end
+    end
+
+    test "a body of another content type is passed through unread" do
+      conn =
+        :post
+        |> conn("/api/import_rewrites/9/draft", "pad=1")
+        |> Plug.Conn.put_req_header("content-type", "application/x-www-form-urlencoded")
+        |> Parsers.call(@opts)
+
+      assert %Plug.Conn.Unfetched{} = conn.body_params
+      assert ImportDraftBody.sha256(conn) == nil
+    end
+
+    test "a malformed draft still raises the json-pinned 400" do
+      error =
+        assert_raise Plug.Conn.WrapperError, fn ->
+          "{not json" |> draft_conn() |> Parsers.call(@opts)
+        end
+
+      assert %Plug.Parsers.ParseError{} = error.reason
+      assert Phoenix.Controller.get_format(error.conn) == "json"
+    end
+
+    test "draft_request?/1 matches only a POST to the draft path" do
+      assert :post |> conn("/api/import_rewrites/1/draft") |> ImportDraftBody.draft_request?()
+      refute :put |> conn("/api/import_rewrites/1/draft") |> ImportDraftBody.draft_request?()
+      refute :post |> conn("/api/import_rewrites/1/draft/x") |> ImportDraftBody.draft_request?()
+      refute :post |> conn("/api/import_rewrites/draft") |> ImportDraftBody.draft_request?()
+    end
+  end
 end

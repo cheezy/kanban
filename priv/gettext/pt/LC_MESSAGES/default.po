@@ -20124,3 +20124,9 @@ msgstr "Épico do Jira deixado no Jira"
 msgctxt "audit action"
 msgid "Jira rewrite bundle fetched"
 msgstr "Pacote de reescrita do Jira obtido"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite draft submitted"
+msgstr "Rascunho de reescrita do Jira enviado"

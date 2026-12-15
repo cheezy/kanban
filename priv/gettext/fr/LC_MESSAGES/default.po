@@ -20101,3 +20101,9 @@ msgstr "Epic Jira laissé dans Jira"
 msgctxt "audit action"
 msgid "Jira rewrite bundle fetched"
 msgstr "Lot de réécriture Jira récupéré"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite draft submitted"
+msgstr "Brouillon de réécriture Jira soumis"

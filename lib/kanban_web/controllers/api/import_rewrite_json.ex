@@ -1,14 +1,17 @@
 defmodule KanbanWeb.API.ImportRewriteJSON do
   @moduledoc """
   JSON rendering for the rewrite API (`KanbanWeb.API.ImportRewriteController`):
-  the body of `GET /api/import_rewrites/:id` and the status and body of every
+  the body of `GET /api/import_rewrites/:id`, the body of an accepted
+  `POST /api/import_rewrites/:id/draft`, and the status and body of every
   refusal. The bundle itself is never rendered here: it is sent as the stored
   bytes.
   """
 
   alias Kanban.Boards.Board
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.Draft
   alias Kanban.Tasks.Task
+  alias KanbanWeb.Plugs.ImportDraftBody
 
   @doc "The body of `GET /api/import_rewrites/:id`."
   def show(%{access: %{rewrite: rewrite}}), do: %{data: rewrite(rewrite)}
@@ -38,7 +41,8 @@ defmodule KanbanWeb.API.ImportRewriteJSON do
   rewrite the token may not use, and every one that does not exist, gets the
   same `404` body.
   """
-  @spec error(atom() | {:plan_required, :imports}) :: {Plug.Conn.status(), map()}
+  @spec error(atom() | {:plan_required, :imports} | {:invalid_draft, [map()]}) ::
+          {Plug.Conn.status(), map()}
   def error(:not_found), do: {:not_found, %{error: "Rewrite not found"}}
 
   def error({:plan_required, :imports}) do
@@ -60,5 +64,61 @@ defmodule KanbanWeb.API.ImportRewriteJSON do
 
   def error(:rewrite_closed) do
     {:conflict, %{error: "rewrite_closed", message: "The rewrite is signed off or left in Jira."}}
+  end
+
+  def error(:run_not_imported) do
+    {:conflict,
+     %{
+       error: "run_not_imported",
+       message: "The import run is not in the imported state, so its rewrites take no drafts."
+     }}
+  end
+
+  def error(:stale_bundle) do
+    {:conflict,
+     %{
+       error: "stale_bundle",
+       message:
+         "The draft names a bundle that is not the current one. Fetch the bundle again and redraft."
+     }}
+  end
+
+  def error(:draft_too_large) do
+    {:request_entity_too_large,
+     %{
+       error: "draft_too_large",
+       message: "The draft is over the size or task cap.",
+       max_bytes: ImportDraftBody.max_bytes(),
+       max_tasks: Draft.max_tasks()
+     }}
+  end
+
+  def error({:invalid_draft, errors}) when is_list(errors) do
+    {:unprocessable_entity,
+     %{
+       error: "invalid_draft",
+       message: "The draft is not valid. Fix every error listed and submit it again.",
+       errors: Enum.map(errors, &Map.take(&1, [:index, :field, :message]))
+     }}
+  end
+
+  @doc """
+  The body of an accepted `POST /api/import_rewrites/:id/draft`: the
+  rewrite, now `drafted`, with the stored draft's hash and time, the task
+  count, the coverage report and whether it leaves nothing uncovered.
+  """
+  def draft(%{result: %{rewrite: rewrite} = result}) do
+    %{
+      data:
+        rewrite
+        |> rewrite()
+        |> Map.merge(%{
+          draft_sha256: rewrite.draft_sha256,
+          drafted_at: rewrite.drafted_at,
+          task_count: result.task_count,
+          coverage: result.report,
+          coverage_complete: result.complete
+        })
+    }
   end
 end

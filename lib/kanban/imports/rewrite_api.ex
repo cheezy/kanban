@@ -34,11 +34,17 @@ defmodule Kanban.Imports.RewriteApi do
        workspace, which the plan gate never refuses, so this is defence in
        depth: a 403 is never reached before the reach and role checks.
     7. The status: `signed_off` and `left_in_jira` are `:rewrite_closed` for
-       every purpose; for `:bundle`, `preparing` (or a missing bundle) is
-       `:not_ready`.
+       every purpose; for `:bundle` and `:draft`, `preparing` (or a missing
+       bundle) is `:not_ready`.
+    8. For `:draft` only, the run: any status but `imported` (an import in
+       progress, an undone run) is `:run_not_imported`.
 
-  `record_bundle_fetched/1` writes the `import_bundle_fetched` audit row with
-  the token's row id, never the token.
+  `POST /api/import_rewrites/:id/draft` (W3087) runs these checks with
+  `:draft`, then `Kanban.Imports.RewriteDrafts.submit/3`.
+
+  `record_bundle_fetched/1` and `record_draft_submitted/2` write the
+  `import_bundle_fetched` and `import_draft_submitted` audit rows with the
+  token's row id, never the token.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -56,8 +62,11 @@ defmodule Kanban.Imports.RewriteApi do
   alias Kanban.Repo
   alias Kanban.Workspaces.Workspace
 
-  @typedoc "What the request is for: the status (`show`) or the bundle bytes."
-  @type purpose :: :status | :bundle
+  @typedoc """
+  What the request is for: the status (`show`), the bundle bytes, or a draft
+  submission.
+  """
+  @type purpose :: :status | :bundle | :draft
 
   @type refusal ::
           :not_found
@@ -65,6 +74,7 @@ defmodule Kanban.Imports.RewriteApi do
           | {:plan_required, :imports}
           | :not_ready
           | :rewrite_closed
+          | :run_not_imported
 
   @typedoc "A rewrite the token may use, with what the response and audit need."
   @type access :: %{
@@ -85,9 +95,10 @@ defmodule Kanban.Imports.RewriteApi do
   @spec fetch(ApiToken.t(), pos_integer() | nil, purpose(), keyword()) ::
           {:ok, access()} | {:error, refusal()}
   def fetch(%ApiToken{} = api_token, rewrite_id, purpose, opts \\ [])
-      when purpose in [:status, :bundle] do
+      when purpose in [:status, :bundle, :draft] do
     with {:ok, access} <- authorize(api_token, rewrite_id, opts),
-         :ok <- check_status(access.rewrite, purpose) do
+         :ok <- check_status(access.rewrite, purpose),
+         :ok <- check_run(access.run, purpose) do
       {:ok, access}
     end
   end
@@ -121,6 +132,27 @@ defmodule Kanban.Imports.RewriteApi do
       run_id: run.id,
       rewrite_id: rewrite.id,
       token_id: access.token_id
+    )
+  end
+
+  @doc """
+  Writes the `import_draft_submitted` audit row for an accepted draft of
+  `task_count` tasks. Records ids and the count, never the draft.
+  """
+  @spec record_draft_submitted(access(), non_neg_integer()) :: :ok
+  def record_draft_submitted(
+        %{rewrite: rewrite, run: run, workspace: workspace} = access,
+        task_count
+      )
+      when is_integer(task_count) and task_count >= 0 do
+    AuditLog.event(:import_draft_submitted,
+      user_id: access.user.id,
+      organization_id: workspace.organization_id,
+      workspace_id: workspace.id,
+      run_id: run.id,
+      rewrite_id: rewrite.id,
+      token_id: access.token_id,
+      task_count: task_count
     )
   end
 
@@ -201,12 +233,20 @@ defmodule Kanban.Imports.RewriteApi do
   end
 
   # A preparing rewrite has no bundle yet; a missing bundle on any other
-  # non-final status is refused the same way rather than served empty.
+  # non-final status is refused the same way rather than served empty, or
+  # drafted against.
   defp check_status(%Rewrite{status: status, bundle_json: bundle}, purpose) do
     cond do
       Rewrite.final?(status) -> {:error, :rewrite_closed}
-      purpose == :bundle and (status == :preparing or is_nil(bundle)) -> {:error, :not_ready}
+      purpose == :status -> :ok
+      status == :preparing or is_nil(bundle) -> {:error, :not_ready}
       true -> :ok
     end
   end
+
+  # Only a draft needs the run to be imported: the import wrote the boards the
+  # rewrite is drafted for, and a run being undone is losing them.
+  defp check_run(%Run{status: :imported}, :draft), do: :ok
+  defp check_run(%Run{}, :draft), do: {:error, :run_not_imported}
+  defp check_run(%Run{}, _purpose), do: :ok
 end

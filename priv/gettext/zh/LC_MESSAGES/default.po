@@ -20023,3 +20023,9 @@ msgstr "Jira 史诗保留在 Jira 中"
 msgctxt "audit action"
 msgid "Jira rewrite bundle fetched"
 msgstr "已获取 Jira 重写包"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite draft submitted"
+msgstr "已提交 Jira 重写草稿"

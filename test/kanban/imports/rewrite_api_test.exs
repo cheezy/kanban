@@ -130,11 +130,40 @@ defmodule Kanban.Imports.RewriteApiTest do
       assert {:error, :not_ready} = RewriteApi.fetch(ctx.token, rewrite.id, :bundle)
     end
 
-    test "final statuses are :rewrite_closed for both purposes", ctx do
-      for status <- [:signed_off, :left_in_jira], purpose <- [:status, :bundle] do
+    test "final statuses are :rewrite_closed for every purpose", ctx do
+      for status <- [:signed_off, :left_in_jira], purpose <- [:status, :bundle, :draft] do
         rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: status})
         assert {:error, :rewrite_closed} = RewriteApi.fetch(ctx.token, rewrite.id, purpose)
       end
+    end
+
+    test "a draft is taken for pending and drafted, and refused while preparing", ctx do
+      for status <- [:pending, :drafted] do
+        rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: status})
+        assert {:ok, %{rewrite: %{id: id}}} = RewriteApi.fetch(ctx.token, rewrite.id, :draft)
+        assert id == rewrite.id
+      end
+
+      preparing = rewrite_fixture(ctx.run, ctx.board, %{status: :preparing})
+      assert {:error, :not_ready} = RewriteApi.fetch(ctx.token, preparing.id, :draft)
+    end
+
+    test "a draft for a run that is not imported is :run_not_imported", ctx do
+      for status <- [:importing, :undone] do
+        run = run_fixture(ctx.workspace, %{status: status, created_by_id: ctx.admin.id})
+        rewrite = rewrite_fixture(run, ctx.board, %{status: :pending})
+
+        assert {:error, :run_not_imported} = RewriteApi.fetch(ctx.token, rewrite.id, :draft)
+        # Only a draft needs the run imported.
+        assert {:ok, _} = RewriteApi.fetch(ctx.token, rewrite.id, :bundle)
+      end
+    end
+
+    test "a closed rewrite of a run that is not imported is :rewrite_closed", ctx do
+      run = run_fixture(ctx.workspace, %{status: :undone, created_by_id: ctx.admin.id})
+      rewrite = rewrite_fixture(run, ctx.board, %{status: :signed_off})
+
+      assert {:error, :rewrite_closed} = RewriteApi.fetch(ctx.token, rewrite.id, :draft)
     end
   end
 
@@ -182,6 +211,28 @@ defmodule Kanban.Imports.RewriteApiTest do
                "run_id" => ctx.run.id,
                "rewrite_id" => rewrite.id,
                "token_id" => ctx.token.id
+             }
+    end
+  end
+
+  describe "record_draft_submitted/2" do
+    test "writes the import_draft_submitted row with the token's row id and task count", ctx do
+      rewrite = rewrite_fixture(ctx.run, ctx.board, %{status: :pending})
+      {:ok, access} = RewriteApi.fetch(ctx.token, rewrite.id, :draft)
+
+      assert :ok = RewriteApi.record_draft_submitted(access, 3)
+
+      assert [event] = AuditLog.list_events([action: "import_draft_submitted"], order: :asc)
+      assert event.organization_id == ctx.workspace.organization_id
+
+      assert event.metadata == %{
+               "user_id" => ctx.admin.id,
+               "organization_id" => ctx.workspace.organization_id,
+               "workspace_id" => ctx.workspace.id,
+               "run_id" => ctx.run.id,
+               "rewrite_id" => rewrite.id,
+               "token_id" => ctx.token.id,
+               "task_count" => 3
              }
     end
   end

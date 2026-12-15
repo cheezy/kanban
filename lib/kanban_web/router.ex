@@ -532,6 +532,7 @@ defmodule KanbanWeb.Router do
     get "/boards", BoardController, :index
     get "/import_rewrites/:id", ImportRewriteController, :show
     get "/import_rewrites/:id/bundle", ImportRewriteController, :bundle
+    post "/import_rewrites/:id/draft", ImportRewriteController, :draft
   end
 
   pipeline :mcp_event_stream_accept do

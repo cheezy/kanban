@@ -383,6 +383,58 @@ defmodule KanbanWeb.API.OpenApiContractTest do
       assert without_2xx == []
     end
 
+    # W3087: the Jira import rewrite operations document every status their
+    # refusals use, since the plugin acts on each refusal by its status and
+    # reason; the draft adds the size cap and the invalid draft.
+    test "OpenAPI spec test covers the three operations", %{spec: spec} do
+      read = ~w(200 401 403 404 406 409 429)
+
+      for {method, path, codes} <- [
+            {"get", "/api/import_rewrites/{id}", read},
+            {"get", "/api/import_rewrites/{id}/bundle", read},
+            {"post", "/api/import_rewrites/{id}/draft", read ++ ~w(413 422)}
+          ] do
+        responses = get_in(spec, ["paths", path, method, "responses"])
+        assert is_map(responses), "#{method} #{path} is not documented"
+        assert codes -- Map.keys(responses) == [], "#{method} #{path} misses a status"
+      end
+
+      draft = get_in(spec, ["paths", "/api/import_rewrites/{id}/draft", "post"])
+
+      assert draft["requestBody"]["content"]["application/json"]["schema"]["$ref"] ==
+               "#/components/schemas/ImportRewriteDraftRequest"
+
+      for reason <- ~w(rewrite_closed not_ready run_not_imported stale_bundle) do
+        assert draft["responses"]["409"]["description"] =~ reason
+      end
+    end
+
+    # The draft response schema lists exactly the keys the controller renders.
+    test "ImportRewriteDraft carries exactly the keys ImportRewriteJSON.draft/1 renders", %{
+      spec: spec
+    } do
+      rewrite = %Kanban.Imports.Rewrite{
+        id: 1,
+        status: :drafted,
+        board: %Kanban.Boards.Board{id: 2, name: "B"},
+        goal: nil
+      }
+
+      %{data: data} =
+        KanbanWeb.API.ImportRewriteJSON.draft(%{
+          result: %{rewrite: rewrite, report: %{}, complete: false, task_count: 0}
+        })
+
+      assert rendered_keys(data) == schema_keys(spec, "ImportRewriteDraft")
+
+      required =
+        spec
+        |> get_in(["components", "schemas", "ImportRewriteDraft", "required"])
+        |> MapSet.new()
+
+      assert rendered_keys(data) == required
+    end
+
     # W2231: GET and DELETE /api/mcp are routed only to answer 405 (no SSE
     # stream, no session), so they are the one documented exception to the
     # 2xx rule above — and must document exactly that.

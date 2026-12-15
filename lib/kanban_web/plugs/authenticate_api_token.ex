@@ -64,7 +64,8 @@ defmodule KanbanWeb.Plugs.AuthenticateApiToken do
   These are not authentication failures: the token is valid, so they are not
   counted by the failed-authentication rate limit. Routes marked with
   `KanbanWeb.Plugs.BoardSelectorOptional` (`GET /api/boards` and the Jira
-  import rewrite routes, `GET /api/import_rewrites/:id` and its `/bundle`)
+  import rewrite routes, `GET /api/import_rewrites/:id`, its `/bundle` and
+  `POST /api/import_rewrites/:id/draft`)
   take a workspace token without a selector and get no `:current_board`. A
   request marked by
   `KanbanWeb.Plugs.McpDiscoverySelector` (an MCP body of discovery messages

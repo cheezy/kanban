@@ -66,17 +66,42 @@ defmodule KanbanWeb.Plugs.Parsers do
   One exception (W2231): a malformed JSON body on `POST /api/mcp` is not
   raised but flagged, so the MCP endpoint can answer it with a JSON-RPC
   `-32700` after authentication — see `parse_mcp/2`.
+
+  A second (W3087): `POST /api/import_rewrites/:id/draft` is parsed with its
+  own options, `KanbanWeb.Plugs.ImportDraftBody.parser_opts/1`: JSON only,
+  capped at 2 MiB while it is read. A draft over the cap is flagged rather
+  than raised, so the rewrite API answers it with `413 draft_too_large` only
+  after the token's checks, and every other token still gets the uniform
+  `404`. Every other request, a `PUT` to that path included, is parsed with
+  the endpoint's options as before.
   """
   @behaviour Plug
 
+  alias KanbanWeb.Plugs.ImportDraftBody
+
   @impl Plug
-  def init(opts), do: Plug.Parsers.init(opts)
+  def init(opts) do
+    %{
+      default: Plug.Parsers.init(opts),
+      import_draft: opts |> ImportDraftBody.parser_opts() |> Plug.Parsers.init()
+    }
+  end
 
   # The scope is decided on decoded segments, as the router matches routes
   # (KanbanWeb.PathScope), so a percent-encoded prefix such as /%61pi/me is
   # treated exactly as /api/me.
   @impl Plug
-  def call(conn, opts), do: conn |> KanbanWeb.PathScope.of() |> parse(conn, opts)
+  def call(conn, opts) do
+    scope = KanbanWeb.PathScope.of(conn)
+    parse(scope, conn, parser_opts(scope, conn, opts))
+  end
+
+  # W3087: the draft route is read with its own cap (ImportDraftBody).
+  defp parser_opts(:api, conn, %{import_draft: draft_opts} = opts) do
+    if ImportDraftBody.draft_request?(conn), do: draft_opts, else: opts.default
+  end
+
+  defp parser_opts(_scope, _conn, %{default: default}), do: default
 
   # The person API (/api/me/*) is no-store (decided 2026-11-19): the router's
   # :device_api pipeline sets it on every response it sends

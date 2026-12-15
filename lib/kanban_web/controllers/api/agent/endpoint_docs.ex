@@ -144,6 +144,14 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
           documentation_url: "#{@docs_base_url}/docs/api/get_import_rewrites_id_bundle.md"
         },
         %{
+          method: "POST",
+          path: "/api/import_rewrites/:id/draft",
+          description:
+            "Submit an agent's draft of a Jira import rewrite: one goal and its tasks in the POST /api/tasks/batch shape, the coverage map, the download results, the bundle_sha256 it was written from, drafted_by_agent and drafted_with. Validates it, stores it with its coverage report, moves the rewrite to drafted and returns the report. Same token rules and 404 as GET /api/import_rewrites/:id; 409 rewrite_closed, not_ready, run_not_imported or stale_bundle (fetch the bundle again and redraft); 413 draft_too_large over 2 MiB or 200 tasks; 422 invalid_draft with every error; 429 past 60 rewrite requests a minute per token",
+          auth_required: true,
+          documentation_url: "#{@docs_base_url}/docs/api/post_import_rewrites_id_draft.md"
+        },
+        %{
           method: "GET",
           path: "/api/tasks/:id/after_goal_status",
           description:
