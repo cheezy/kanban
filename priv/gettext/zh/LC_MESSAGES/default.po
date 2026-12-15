@@ -20017,3 +20017,9 @@ msgstr "等待代理"
 msgctxt "audit action"
 msgid "Jira epic left in Jira"
 msgstr "Jira 史诗保留在 Jira 中"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite bundle fetched"
+msgstr "已获取 Jira 重写包"

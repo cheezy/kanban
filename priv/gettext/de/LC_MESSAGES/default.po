@@ -20145,3 +20145,9 @@ msgstr "Wartet auf den Agenten"
 msgctxt "audit action"
 msgid "Jira epic left in Jira"
 msgstr "Jira-Epic in Jira belassen"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite bundle fetched"
+msgstr "Jira-Neufassungspaket abgerufen"

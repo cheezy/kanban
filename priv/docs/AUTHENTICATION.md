@@ -348,7 +348,11 @@ use the board. Every request checks their access to the board again:
   read tools `stride_next_task`, `stride_get_task` and `stride_list_tasks`) need any access to the board,
   read-only included. Without it they get `403` with the body
   `{"error": "Not authorized — board membership required", ...}` (`error_code`
-  `not_authorized` over MCP).
+  `not_authorized` over MCP). The Jira import rewrite routes are the
+  exception: [GET /api/import_rewrites/:id](api/get_import_rewrites_id.md)
+  and its `/bundle` check instead that the token is for the destination
+  workspace or board and that its creator is still an enabled org-admin, and
+  answer every other token with one `404`.
 - **Writes** (create, update, claim, complete and the rest) need owner or
   modify access and keep their own `403` bodies, documented on each endpoint.
 
@@ -369,7 +373,9 @@ and that the org-admin can modify, so an agent fleet working across many boards
 needs one token instead of one per board. The token acts as the org-admin who
 created it.
 
-With a workspace token, every request except `GET /api/boards` and the
+With a workspace token, every request except `GET /api/boards`, the Jira
+import rewrite routes (`GET /api/import_rewrites/:id` and its `/bundle`, which
+find the board from the rewrite) and the
 [MCP endpoint's](MCP.md#authentication) discovery calls (`initialize`, `ping`,
 `tools/list`) names the board it acts on, by id, in the `X-Stride-Board` header
 or the `board_id` parameter:

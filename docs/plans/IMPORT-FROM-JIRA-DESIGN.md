@@ -2097,11 +2097,19 @@ which tasks a token is offered, not which endpoints it may call. The plugin
 reads the token from the `**API Token:**` line of `.stride_auth.md`, never the
 `**Local API Token:**` line, as stride-ideation's `lib/read_auth.py` does.
 
-With plans enforced, all four first check the destination board against the
-`:imports` plan feature and return `403 plan_required` when it is not in an
-Organization workspace ([§19](#19-permissions-and-plans)), before any lookup,
-as the attachment download does. All four are rate-limited per token, as the
-task attachment download is.
+With plans enforced, all four check the destination workspace against the
+`:imports` plan feature, answering `403 plan_required` when it is not in an
+Organization workspace ([§19](#19-permissions-and-plans)). Unlike the
+attachment download, the plan is checked only after the token's reach and the
+creator's org-admin role, so a `403` never confirms that a rewrite the token
+may not use exists (the review's M14). That makes the plan check a second
+guard that cannot answer today: a workspace outside an Organization has no
+org-admins, so its rewrites get the uniform `404` first. The order is: the
+`jira_import` flag for the token's creator,
+the per-token rate limit (`:import_rewrite`, keyed on the token alone and
+counting refused requests too), the rewrite, the token's reach, the creator's
+org-admin role, the plan, then the rewrite's status
+(`Kanban.Imports.RewriteApi`). All four share that rate limit.
 
 | Endpoint | What it does |
 |---|---|

@@ -33,6 +33,7 @@ defmodule Kanban.RateLimit do
     * `:account_delete` — 5 min / 5 / —     (identity-only, per attempt)
     * `:api_denied_audit` — 5 min / 1 / —   (identity-only, per audit row)
     * `:attachment_download` — 1 min / 60 / — (identity-only, per download)
+    * `:import_rewrite` — 1 min / 60 / —    (identity-only, per request)
     * `:sso`       — 1 min  / — / 60        (IP-only, per request)
     * `:scim`      — 1 min  / 10 / 100      (failure-counted)
     * `:oauth_token` — 1 min / — / 60       (IP-only, per request)
@@ -122,6 +123,14 @@ defmodule Kanban.RateLimit do
   leaked token cannot pull a board's files in bulk. A task holds at most 20
   files, so the limit leaves room to fetch several whole tasks a minute.
 
+  `:import_rewrite` counts requests to the Jira import rewrite API
+  (`GET /api/import_rewrites/:id` and its `/bundle`, through
+  `Kanban.Imports.RewriteApi`) per API token (`identity: "token:<id>"`, no
+  IP and no rewrite id), with `check/2` after the feature flag and before
+  the rewrite is looked up. A refused request counts too, so a token probing
+  rewrite ids is slowed, and the verdict depends only on how many requests
+  the token made, never on whether a rewrite exists.
+
   `:oauth_token` and `:oauth_revoke` count requests to `POST /oauth/token`
   and `POST /oauth/revoke` (`KanbanWeb.OAuthTokenController`) per IP, with
   `check/2` before anything is parsed or looked up, so one source cannot
@@ -159,7 +168,7 @@ defmodule Kanban.RateLimit do
     * `check/2`  — increment and evaluate; use for per-submission surfaces
       (`:reset`, `:resend`, `:issue`, `:two_factor`, `:org_audit_export`,
       `:audit_stream_test`, `:invite`, `:account_delete`, `:api_denied_audit`, `:sso`,
-      `:attachment_download`, `:oauth_token`, `:oauth_revoke`,
+      `:attachment_download`, `:import_rewrite`, `:oauth_token`, `:oauth_revoke`,
       `:oauth_device`, `:review_approval`, `:release_signup`).
     * `peek/2`   — evaluate WITHOUT incrementing; use to block before doing work
       (`:login`, `:api_token`, `:two_factor_challenge`, `:two_factor_daily`,
@@ -189,6 +198,7 @@ defmodule Kanban.RateLimit do
     account_delete: %{scale_ms: 300_000, id_limit: 5},
     api_denied_audit: %{scale_ms: 300_000, id_limit: 1},
     attachment_download: %{scale_ms: 60_000, id_limit: 60},
+    import_rewrite: %{scale_ms: 60_000, id_limit: 60},
     sso: %{scale_ms: 60_000, ip_limit: 60},
     scim: %{scale_ms: 60_000, id_limit: 10, ip_limit: 100},
     oauth_token: %{scale_ms: 60_000, ip_limit: 60},
@@ -213,6 +223,7 @@ defmodule Kanban.RateLimit do
           | :account_delete
           | :api_denied_audit
           | :attachment_download
+          | :import_rewrite
           | :sso
           | :scim
           | :oauth_token

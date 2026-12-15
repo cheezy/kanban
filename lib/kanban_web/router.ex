@@ -523,10 +523,15 @@ defmodule KanbanWeb.Router do
     plug KanbanWeb.Plugs.BoardSelectorOptional
   end
 
+  # The Jira import rewrite API (W3084) is board-optional too: it finds the
+  # destination board from the rewrite, and Kanban.Imports.RewriteApi checks
+  # the token's reach before anything else can answer (review finding M14).
   scope "/api", KanbanWeb.API, as: :api do
     pipe_through [:api_json, :api_board_optional, :api]
 
     get "/boards", BoardController, :index
+    get "/import_rewrites/:id", ImportRewriteController, :show
+    get "/import_rewrites/:id/bundle", ImportRewriteController, :bundle
   end
 
   pipeline :mcp_event_stream_accept do

@@ -129,6 +129,22 @@ defmodule KanbanWeb.API.Agent.EndpointDocs do
         },
         %{
           method: "GET",
+          path: "/api/import_rewrites/:id",
+          description:
+            "A Jira import rewrite's status, its bundle's SHA-256, its destination board, the goal of a split epic and any Send back note. Needs no X-Stride-Board header: a workspace token for the destination workspace or the destination board's token, whose creator is still an enabled org-admin; any other token gets the same 404. 409 rewrite_closed once signed off or left in Jira; 429 past 60 rewrite requests a minute per token",
+          auth_required: true,
+          documentation_url: "#{@docs_base_url}/docs/api/get_import_rewrites_id.md"
+        },
+        %{
+          method: "GET",
+          path: "/api/import_rewrites/:id/bundle",
+          description:
+            "A Jira import rewrite's frozen bundle: the stored bytes exactly as hashed, as application/json, with the SHA-256 in the x-stride-bundle-sha256 header. Hash the body you received. Same token rules and 404 as GET /api/import_rewrites/:id; 409 not_ready while preparing, 409 rewrite_closed once final, 429 past 60 rewrite requests a minute per token",
+          auth_required: true,
+          documentation_url: "#{@docs_base_url}/docs/api/get_import_rewrites_id_bundle.md"
+        },
+        %{
+          method: "GET",
           path: "/api/tasks/:id/after_goal_status",
           description:
             "Read-only. Whether completing task :id armed its goal's after_goal hook, with the GOAL_* environment variables for running the ## after_goal section locally",

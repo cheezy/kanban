@@ -20014,3 +20014,9 @@ msgstr "エージェント待ち"
 msgctxt "audit action"
 msgid "Jira epic left in Jira"
 msgstr "Jira のエピックを Jira に残した"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite bundle fetched"
+msgstr "Jira の書き直しバンドルを取得"

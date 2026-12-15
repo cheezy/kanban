@@ -42,6 +42,10 @@
     {
       "name": "Mobile",
       "description": "The person API the Stride mobile apps call, authenticated with a device access token (deviceAuth), never an agent API token."
+    },
+    {
+      "name": "Imports",
+      "description": "The rewrite API an agent running a Jira import rewrite calls. See docs/api/get_import_rewrites_id.md."
     }
   ],
   "paths": {

@@ -37,7 +37,9 @@ defmodule KanbanWeb.API.BoardReadAccessTest do
   # GET /api/me/goals/:id, GET /api/me/targets, GET /api/me/targets/:id,
   # GET /api/me/programs and GET /api/me/programs/:id (a device token, never a
   # board token, W2747, W2748, W2751, W2753, W2758, W2767, W2759, W2760, W2761,
-  # W2762, W2763 and W2941) read no board through a board token.
+  # W2762, W2763 and W2941) read no board through a board token. The Jira
+  # import rewrite routes (W3084) find their board from the rewrite and answer
+  # every token that may not use it with one 404, never this 403.
   @not_board_reads [
     "/api/agent/onboarding",
     "/api/openapi.json",
@@ -59,7 +61,9 @@ defmodule KanbanWeb.API.BoardReadAccessTest do
     "/api/me/targets",
     "/api/me/targets/:id",
     "/api/me/programs",
-    "/api/me/programs/:id"
+    "/api/me/programs/:id",
+    "/api/import_rewrites/:id",
+    "/api/import_rewrites/:id/bundle"
   ]
 
   setup do

@@ -124,6 +124,9 @@ defmodule KanbanWeb.AuditLogActions do
   def action_label("import_action_refused"),
     do: pgettext("audit action", "Import action refused")
 
+  def action_label("import_bundle_fetched"),
+    do: pgettext("audit action", "Jira rewrite bundle fetched")
+
   def action_label("import_connection_created"),
     do: pgettext("audit action", "Jira connection saved")
 

@@ -251,6 +251,27 @@ defmodule Kanban.RateLimitTest do
     end
   end
 
+  describe ":import_rewrite surface (identity-only)" do
+    test ":import_rewrite surface limits per token identity" do
+      token = "token:#{System.unique_integer([:positive])}"
+      other = "token:#{System.unique_integer([:positive])}"
+      attach_telemetry([:kanban, :rate_limit, :denied])
+
+      assert RateLimit.__limits__(:import_rewrite) == %{scale_ms: 60_000, id_limit: 60}
+
+      # Called with the token identity and no IP, as Kanban.Imports.RewriteApi does.
+      for _ <- 1..60, do: assert(:ok = RateLimit.check(:import_rewrite, identity: token))
+
+      assert {:error, {:rate_limited, retry}} = RateLimit.check(:import_rewrite, identity: token)
+      assert is_integer(retry) and retry > 0 and retry <= 60_000
+
+      assert_received {:telemetry_event, [:kanban, :rate_limit, :denied], %{count: 1},
+                       %{surface: :import_rewrite}}
+
+      assert :ok = RateLimit.check(:import_rewrite, identity: other)
+    end
+  end
+
   describe ":org_audit_export surface (identity-only)" do
     test "allows 10 exports per user per hour, then refuses; another user is unaffected" do
       user = "user:#{System.unique_integer([:positive])}"
