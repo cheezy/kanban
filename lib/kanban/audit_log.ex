@@ -102,7 +102,8 @@ defmodule Kanban.AuditLog do
   # a deleted custodian's name (legal_hold_custodian_removed); the free text
   # a reviewer gives for leaving a Jira epic in Jira, which can name issues,
   # titles or people (import rewrites); the Jira keys a reviewer marked
-  # dropped when sending a rewrite back (import_rewrite_sent_back).
+  # dropped when sending a rewrite back or signing it off
+  # (import_rewrite_sent_back, import_rewrite_signed_off).
   @telemetry_omitted_keys ~w(email ip filters destination_name url_host removed_user_name
                              left_in_jira_reason dropped_issues)a
 

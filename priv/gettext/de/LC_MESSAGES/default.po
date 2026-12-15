@@ -20654,3 +20654,9 @@ msgstr "Jira-Neufassung zurückgesendet"
 #, elixir-autogen, elixir-format
 msgid "This rewrite is closed. Nothing more can be changed here."
 msgstr "Diese Neufassung ist abgeschlossen. Hier kann nichts mehr geändert werden."
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite signed off"
+msgstr "Jira-Neufassung freigegeben"

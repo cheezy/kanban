@@ -50,7 +50,10 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
 
   With `held: column_ids` the caller's transaction already holds those locks
   (task creation): nothing is locked, and the goal is re-placed only if every
-  column it needs is among them.
+  column it needs is among them. Adding `announce: false` (a Jira import's
+  sign-off, `Kanban.Imports.Rewrite.Writer`) moves the goal without the
+  `:task_moved` broadcast and the goal-completed notification, because that
+  writer announces nothing but one board reload after its commit.
 
   A task with no parent goal, or whose goal has no live children, takes no
   lock. Always returns `:ok`.
@@ -59,12 +62,18 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
 
   def place(%{parent_id: nil}, _opts), do: :ok
 
-  def place(moving_task, held: held) do
-    place_holding(moving_task, held)
-    :ok
+  def place(moving_task, opts) when is_list(opts) do
+    case Keyword.fetch(opts, :held) do
+      {:ok, held} ->
+        place_holding(moving_task, held, Keyword.get(opts, :announce, true) != false)
+        :ok
+
+      :error ->
+        place_unheld(moving_task)
+    end
   end
 
-  def place(moving_task, _opts) do
+  defp place_unheld(moving_task) do
     config = Application.get_env(:kanban, __MODULE__, [])
     # Test seam, unset outside tests: runs where a concurrent writer would land.
     seam = Keyword.get(config, :after_column_read)
@@ -104,13 +113,13 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
 
   # Outside a transaction: wait for the locks, in a transaction of their own.
   defp lock_and_place(moving_task, columns, false),
-    do: Repo.transaction(fn -> place_holding(moving_task, ColumnLocks.lock(columns)) end)
+    do: Repo.transaction(fn -> place_holding(moving_task, ColumnLocks.lock(columns), true) end)
 
   # Inside a caller's transaction: never wait, so the caller's own locks can
   # never be held while this waits out of ascending order (D373).
   defp lock_and_place(moving_task, columns, true) do
     if ColumnLocks.try_lock(columns),
-      do: {:ok, place_holding(moving_task, columns)},
+      do: {:ok, place_holding(moving_task, columns, true)},
       else: {:ok, :busy}
   end
 
@@ -137,14 +146,14 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
 
   # Places the goal only when every column it needs is held. Otherwise it
   # writes nothing, so a caller's transaction never has to roll back.
-  defp place_holding(moving_task, held) do
+  defp place_holding(moving_task, held, announce?) do
     case placement(moving_task) do
       :error ->
         :placed
 
       {:ok, goal, target, columns} ->
         if columns -- held == [] do
-          move_goal_if_needed(goal, target)
+          move_goal_if_needed(goal, target, announce?)
           :placed
         else
           :column_changed
@@ -166,11 +175,16 @@ defmodule Kanban.Tasks.LockedGoalPlacement do
     end
   end
 
-  defp move_goal_if_needed(%{column_id: column_id}, %{id: column_id}), do: :ok
+  defp move_goal_if_needed(%{column_id: column_id}, %{id: column_id}, _announce?), do: :ok
 
-  defp move_goal_if_needed(goal, target) do
+  defp move_goal_if_needed(goal, target, announce?) do
     {:ok, _} =
-      GoalPlacement.move_goal_to_top_with_other_goals(goal, target, DateTime.utc_now(:second))
+      GoalPlacement.move_goal_to_top_with_other_goals(
+        goal,
+        target,
+        DateTime.utc_now(:second),
+        announce: announce?
+      )
 
     :ok
   end

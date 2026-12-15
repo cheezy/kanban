@@ -242,8 +242,13 @@ defmodule Kanban.Tasks.GoalPlacement do
   shifted task (D357). The writes join the caller's transaction when there is
   one and are otherwise a transaction of their own, so a failure part-way
   never leaves the goal or either column half-moved.
+
+  The move is then broadcast as `:task_moved` (no webhook) and, when the goal
+  is completed, its notification is queued after commit. `announce: false`
+  skips both, for a writer that announces nothing but one board reload after
+  its commit (a Jira import's sign-off, `Kanban.Imports.Rewrite.Writer`).
   """
-  def move_goal_to_top_with_other_goals(parent_goal, target_column, now) do
+  def move_goal_to_top_with_other_goals(parent_goal, target_column, now, opts \\ []) do
     min_child_position = min_live_child_position(target_column.id, parent_goal.id)
     last_goal_position = max_other_live_goal_position(target_column.id, parent_goal.id)
 
@@ -263,12 +268,20 @@ defmodule Kanban.Tasks.GoalPlacement do
 
     Logger.info("Goal #{parent_goal.identifier} placed at position #{target_position}")
 
-    updated_goal = Queries.get_task!(parent_goal.id)
-    # This runs inside the caller's transaction, so no webhook is queued here
-    # (the moving task emits its own event after commit) and the notification
-    # is deferred.
-    Broadcaster.broadcast_task_change(updated_goal, :task_moved, webhook: false)
-    Events.goal_completed_after_commit(updated_goal)
+    parent_goal.id
+    |> Queries.get_task!()
+    |> announce_move(Keyword.get(opts, :announce, true))
+
     {:ok, :moved}
   end
+
+  # This runs inside the caller's transaction, so no webhook is queued here
+  # (the moving task emits its own event after commit) and the notification
+  # is deferred.
+  defp announce_move(updated_goal, true) do
+    Broadcaster.broadcast_task_change(updated_goal, :task_moved, webhook: false)
+    Events.goal_completed_after_commit(updated_goal)
+  end
+
+  defp announce_move(_updated_goal, false), do: :ok
 end

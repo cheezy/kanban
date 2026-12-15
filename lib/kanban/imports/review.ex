@@ -182,7 +182,18 @@ defmodule Kanban.Imports.Review do
     end
   end
 
-  defp rights(scope, run, opts) do
+  @doc """
+  The caller's rights to decide on a rewrite of `run`: the role is read again
+  now (`Kanban.Imports.reload/2`) and checked as `:sign_off`, so someone
+  demoted since the page opened is refused with an `import_action_refused`
+  audit row. Returns `{:ok, user, workspace}` or `{:error, run_error}`.
+  Options: `:surface` (default `:context`). Used here and by
+  `Kanban.Imports.Rewrite.Writer`.
+  """
+  @spec rights(Scope.t() | nil, Run.t(), keyword()) ::
+          {:ok, Kanban.Accounts.User.t(), Kanban.Workspaces.Workspace.t()}
+          | {:error, Imports.run_error()}
+  def rights(scope, %Run{} = run, opts) do
     with {:ok, fresh, workspace} <- Imports.reload(scope, run.workspace_id),
          :ok <-
            Imports.authorize(fresh, workspace, :sign_off,
@@ -193,9 +204,15 @@ defmodule Kanban.Imports.Review do
     end
   end
 
-  # The row as it is now, locked: refused unless it is still the draft the
-  # person saw.
-  defp lock(%Run{id: run_id}, %Rewrite{id: id, draft_sha256: seen_sha256}) do
+  @doc """
+  The rewrite `seen` of `run` as it is now, locked `FOR UPDATE`, inside the
+  caller's transaction: `{:ok, locked}` while it is still `drafted` with the
+  `draft_sha256` the person saw, else `{:error, :stale}` (it moved, was
+  redrafted, or is gone with its board). Used here and by
+  `Kanban.Imports.Rewrite.Writer`.
+  """
+  @spec lock(Run.t(), Rewrite.t()) :: {:ok, Rewrite.t()} | {:error, :stale}
+  def lock(%Run{id: run_id}, %Rewrite{id: id, draft_sha256: seen_sha256}) do
     from(r in Rewrite, where: r.id == ^id and r.run_id == ^run_id, lock: "FOR UPDATE")
     |> Repo.one()
     |> case do

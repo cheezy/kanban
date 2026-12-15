@@ -385,18 +385,14 @@ defmodule Kanban.ImportsFixtures do
   (no task cites it); a goal and two tasks carrying the agent-facing fields,
   task 0 citing PAY-1 and its first paragraph, task 1 citing PAY-1 and
   PAY-2; and a reviewer finding of text aimed at an agent in task 0.
-  `params` overrides the draft's top-level keys (string keys).
+  `params` overrides the draft's top-level keys (string keys). Options:
+  `:items`, the bundle's issues in place of PAY-1 to PAY-3, and `:rewrite`,
+  rewrite fields to set (such as `goal_id` for a split epic).
   """
-  def drafted_rewrite_fixture(run, board, params \\ %{}) do
-    bundle = Bundle.build(payment_items(), [])
+  def drafted_rewrite_fixture(run, board, params \\ %{}, opts \\ []) do
+    bundle = opts |> Keyword.get(:items, payment_items()) |> Bundle.build([])
 
-    rewrite =
-      rewrite_fixture(run, board, %{
-        status: :pending,
-        epic_external_key: "PAY-10",
-        bundle_json: bundle.bytes,
-        bundle_sha256: bundle.sha256
-      })
+    rewrite = rewrite_fixture(run, board, pending_fields(bundle, opts))
 
     %{"items" => [%{"description" => [%{"id" => first_id} | _paragraphs]} | _items]} =
       Jason.decode!(bundle.bytes)
@@ -408,7 +404,26 @@ defmodule Kanban.ImportsFixtures do
     Repo.reload!(drafted)
   end
 
-  defp payment_items do
+  # The pending rewrite drafted_rewrite_fixture/4 drafts, with any :rewrite
+  # fields the caller set.
+  defp pending_fields(bundle, opts) do
+    Map.merge(
+      %{
+        status: :pending,
+        epic_external_key: "PAY-10",
+        bundle_json: bundle.bytes,
+        bundle_sha256: bundle.sha256
+      },
+      Map.new(Keyword.get(opts, :rewrite, []))
+    )
+  end
+
+  @doc """
+  The issues of `drafted_rewrite_fixture/4`'s bundle, PAY-1 to PAY-3.
+  `overrides` maps a key to struct fields to set on that issue, such as
+  `%{"PAY-2" => [links: [jira_blocks("PAY-1")]]}`.
+  """
+  def payment_items(overrides \\ %{}) do
     [
       jira_item("PAY-1",
         title: "Charge saved cards",
@@ -419,6 +434,7 @@ defmodule Kanban.ImportsFixtures do
       jira_item("PAY-2", title: "Refund a charge", assignee: jira_person("Ben Ito")),
       jira_item("PAY-3", title: "Export charges")
     ]
+    |> Enum.map(&struct!(&1, Map.get(overrides, &1.external_key, [])))
   end
 
   # What Kanban.Imports.RewriteDrafts stores for an accepted draft.

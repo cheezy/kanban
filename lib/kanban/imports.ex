@@ -191,6 +191,11 @@ defmodule Kanban.Imports do
           {:ok, Rewrite.t()} | {:error, Review.error()}
   defdelegate send_back(scope, rewrite, note, opts \\ []), to: Review
 
+  @doc "See `Kanban.Imports.Rewrite.Writer.sign_off/3`."
+  @spec sign_off(Scope.t() | nil, Rewrite.t(), keyword()) ::
+          {:ok, Rewrite.Writer.summary()} | {:error, Rewrite.Writer.error()}
+  defdelegate sign_off(scope, rewrite, opts \\ []), to: Rewrite.Writer
+
   @doc "See `Kanban.Imports.TaskLink.Display.task_link_for/2`."
   @spec task_link_for(Scope.t() | nil, term()) :: TaskLink.t() | nil
   defdelegate task_link_for(scope, task), to: Display

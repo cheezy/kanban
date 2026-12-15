@@ -849,6 +849,35 @@ defmodule Kanban.Tasks.GoalsTest do
       assert column_of(ctx.locked_goal) == ctx.a.id
     end
 
+    test "with held: and announce: false, in either order, places the goal without a broadcast",
+         ctx do
+      held = [ctx.a.id, ctx.b.id, ctx.c.id]
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+
+      assert Goals.update_parent_goal_position_locked(ctx.child, announce: false, held: held) ==
+               :ok
+
+      assert column_of(ctx.locked_goal) == ctx.a.id
+      refute_received {Kanban.Tasks, :task_moved, _goal}
+
+      ColumnLockHelpers.relocate!(ctx.locked_goal.id, ctx.c.id, 80)
+
+      assert Goals.update_parent_goal_position_locked(ctx.child, held: held, announce: false) ==
+               :ok
+
+      assert column_of(ctx.locked_goal) == ctx.a.id
+      refute_received {Kanban.Tasks, :task_moved, _goal}
+    end
+
+    test "with held: alone still broadcasts the goal's move", ctx do
+      Phoenix.PubSub.subscribe(Kanban.PubSub, "board:#{ctx.board.id}")
+      held = [ctx.a.id, ctx.b.id, ctx.c.id]
+
+      assert Goals.update_parent_goal_position_locked(ctx.child, held: held) == :ok
+      goal_id = ctx.locked_goal.id
+      assert_received {Kanban.Tasks, :task_moved, %Task{id: ^goal_id}}
+    end
+
     test "with held: leaves the goal when the caller's locks do not cover it", ctx do
       {locked, :ok} =
         locks_taken_by(fn ->
