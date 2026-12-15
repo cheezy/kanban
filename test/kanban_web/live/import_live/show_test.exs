@@ -492,6 +492,110 @@ defmodule KanbanWeb.ImportLive.ShowTest do
     end
   end
 
+  describe "undo" do
+    setup ctx do
+      run =
+        update_run(ctx.run,
+          status: :fetched,
+          scope: %{"projects" => ["STRA", "OPS"], "epics" => []}
+        )
+
+      stage_full_items(run, jira_board_items())
+      ctx = %{ctx | run: run}
+      imported = start_import(ctx)
+      for key <- ["STRA", "OPS"], do: :ok = perform_board(imported, key)
+      %{run: Repo.reload!(run)}
+    end
+
+    defp workspace_boards(ctx),
+      do: from(b in Kanban.Boards.Board, where: b.workspace_id == ^ctx.workspace.id) |> Repo.all()
+
+    test "Undo import lists the boards, then deletes them", ctx do
+      view = open_page(ctx)
+      boards = workspace_boards(ctx)
+      refute has_element?(view, "#undo-import-modal")
+
+      view |> element("#undo-import") |> render_click()
+
+      assert has_element?(view, "#undo-import-modal")
+      for board <- boards, do: assert(has_element?(view, "#undo-import-boards li", board.name))
+      refute has_element?(view, "#undo-import-changes")
+      refute has_element?(view, "#undo-import-confirm-name")
+
+      view |> form("#undo-import-form") |> render_submit()
+
+      assert has_element?(view, "#import-run-state[data-status=undone]", "Undone")
+      assert has_element?(view, "#import-run-undone")
+      refute has_element?(view, "#undo-import")
+      refute has_element?(view, "#import-report")
+      assert render(view) =~ "Import undone. The boards it created were deleted."
+      assert workspace_boards(ctx) == []
+    end
+
+    test "Keep the import closes the confirmation and changes nothing", ctx do
+      view = open_page(ctx)
+      view |> element("#undo-import") |> render_click()
+      view |> element("#cancel-undo-import") |> render_click()
+
+      refute has_element?(view, "#undo-import-modal")
+      assert has_element?(view, "#import-run-state[data-status=imported]")
+      assert length(workspace_boards(ctx)) == 2
+    end
+
+    test "changes made in Stride are listed and the board's name is asked for", ctx do
+      [board | _rest] = ctx |> workspace_boards() |> Enum.sort_by(&{&1.name, &1.id})
+      backlog = board |> Kanban.Columns.list_columns() |> Kanban.Columns.first_named("Backlog")
+      Kanban.TasksFixtures.task_fixture(backlog, %{title: "Added in Stride"})
+
+      view = open_page(ctx)
+      view |> element("#undo-import") |> render_click()
+
+      assert has_element?(view, "#undo-import-change-tasks_added", "1 task added")
+      assert has_element?(view, "#undo-import-confirm-name")
+
+      view |> form("#undo-import-form", undo: %{confirm_name: "wrong"}) |> render_submit()
+
+      assert has_element?(view, "#undo-import-error")
+      assert has_element?(view, "#import-run-state[data-status=imported]")
+      assert length(workspace_boards(ctx)) == 2
+
+      view |> form("#undo-import-form", undo: %{confirm_name: board.name}) |> render_submit()
+
+      assert has_element?(view, "#import-run-state[data-status=undone]")
+      assert workspace_boards(ctx) == []
+    end
+
+    test "Change the Rights: a demoted org-admin pressing Undo is refused", ctx do
+      view = open_page(ctx)
+      view |> element("#undo-import") |> render_click()
+
+      ctx.org_admin
+      |> Kanban.Organizations.get_membership()
+      |> Ecto.Changeset.change(role: :member)
+      |> Repo.update!()
+
+      workspace_member_fixture(ctx.workspace, ctx.org_admin, :member)
+
+      view |> form("#undo-import-form") |> render_submit()
+
+      flash = assert_redirect(view, "/imports")
+      assert flash["error"] =~ "Only an org-admin can undo an import."
+      assert Repo.reload!(ctx.run).status == :imported
+      assert length(workspace_boards(ctx)) == 2
+    end
+
+    test "a run undone in another tab closes the confirmation", ctx do
+      view = open_page(ctx)
+      view |> element("#undo-import") |> render_click()
+
+      {:ok, _undone} = ctx.org_admin |> Scope.for_user() |> Imports.undo_run(ctx.run)
+
+      assert has_element?(view, "#import-run-state[data-status=undone]")
+      refute has_element?(view, "#undo-import-modal")
+      refute has_element?(view, "#import-report")
+    end
+  end
+
   describe "who can see it" do
     test "a member is redirected to Imports", ctx do
       assert {:error, {:redirect, %{to: "/imports"}}} =

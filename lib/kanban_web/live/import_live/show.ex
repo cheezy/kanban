@@ -28,6 +28,13 @@ defmodule KanbanWeb.ImportLive.Show do
   every fetched issue counted once by outcome, the boards, the work left in
   Jira with why, who and when, and the people not matched.
 
+  While the run is `imported`, **Undo import** opens a confirmation
+  (`KanbanWeb.ImportLive.UndoDialog`, from `Kanban.Imports.undo_preview/2`)
+  naming the boards it deletes with their task counts and what has changed
+  on them in Stride, asking for the first board's name when anything has;
+  then `Kanban.Imports.undo_run/3` re-reads the user and the role and undoes
+  it. A run that moves on while the dialog is open closes it.
+
   Hidden behind the `:jira_import` flag like the other import pages. Anyone
   but an org-admin who may import into the destination workspace is
   redirected on mount, and the run is loaded through
@@ -79,6 +86,7 @@ defmodule KanbanWeb.ImportLive.Show do
     |> assign(:run, run)
     |> assign(rewrites: [], rewrite_groups: %{}, report: nil)
     |> close_leave()
+    |> close_undo()
     |> load_lists()
   end
 
@@ -97,7 +105,9 @@ defmodule KanbanWeb.ImportLive.Show do
     end
   end
 
-  defp load_rewrites(socket), do: socket
+  # A run undone in another tab has no rewrites left to show.
+  defp load_rewrites(socket),
+    do: socket |> assign(rewrites: [], rewrite_groups: %{}) |> close_leave()
 
   defp load_lists(socket), do: socket |> load_rewrites() |> load_report()
 
@@ -111,7 +121,7 @@ defmodule KanbanWeb.ImportLive.Show do
     end
   end
 
-  defp load_report(socket), do: socket
+  defp load_report(socket), do: assign(socket, :report, nil)
 
   # A rewrite being confirmed that has since moved on closes its dialog.
   defp keep_leaving(%{assigns: %{leaving: %{id: id}}} = socket) do
@@ -154,6 +164,15 @@ defmodule KanbanWeb.ImportLive.Show do
 
   defp leave_form(reason \\ nil), do: to_form(%{"reason" => reason || ""}, as: :leave)
 
+  defp close_undo(socket),
+    do: assign(socket, undoing: nil, undo_error: nil, undo_form: undo_form())
+
+  defp undo_form(typed \\ nil), do: to_form(%{"confirm_name" => typed || ""}, as: :undo)
+
+  # A run that has moved on while its Undo dialog is open closes it.
+  defp keep_undoing(%{assigns: %{undoing: %{}, run: %{status: :imported}}} = socket), do: socket
+  defp keep_undoing(socket), do: close_undo(socket)
+
   defp missing(socket) do
     socket
     |> put_flash(:error, gettext("That import no longer exists."))
@@ -188,6 +207,26 @@ defmodule KanbanWeb.ImportLive.Show do
     |> left(socket, reason)
   end
 
+  def handle_event("confirm_undo", _params, socket) do
+    %{current_scope: scope, run: run} = socket.assigns
+
+    case Imports.undo_preview(scope, run) do
+      {:ok, preview} -> {:noreply, socket |> close_undo() |> assign(:undoing, preview)}
+      {:error, reason} -> undone({:error, reason}, socket, nil)
+    end
+  end
+
+  def handle_event("cancel_undo", _params, socket), do: {:noreply, close_undo(socket)}
+
+  def handle_event("undo", params, %{assigns: %{undoing: %{}}} = socket) do
+    typed = submitted_name(params)
+    %{current_scope: scope, run: run} = socket.assigns
+
+    scope
+    |> Imports.undo_run(run, surface: :live_view, confirm_name: typed)
+    |> undone(socket, typed)
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
@@ -196,7 +235,7 @@ defmodule KanbanWeb.ImportLive.Show do
         %{assigns: %{run: %{id: id}}} = socket
       ) do
     run = Map.merge(socket.assigns.run, Map.take(update, [:status, :progress, :error]))
-    {:noreply, socket |> assign(:run, run) |> load_lists()}
+    {:noreply, socket |> assign(:run, run) |> keep_undoing() |> load_lists()}
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
@@ -278,6 +317,88 @@ defmodule KanbanWeb.ImportLive.Show do
   # of reach.
   defp left({:error, _hidden}, socket, _reason), do: {:noreply, refuse_hidden(socket)}
 
+  # The boards are gone, and with them the rewrites and the report.
+  defp undone({:ok, run}, socket, _typed) do
+    {:noreply,
+     socket
+     |> close_undo()
+     |> assign(:run, run)
+     |> load_lists()
+     |> put_flash(:info, gettext("Import undone. The boards it created were deleted."))}
+  end
+
+  # Something changed in Stride since the dialog opened, or the name typed
+  # is not the board's: show what is there now and ask again.
+  defp undone({:error, :confirmation_required}, socket, typed) do
+    %{current_scope: scope, run: run} = socket.assigns
+
+    case Imports.undo_preview(scope, run) do
+      {:ok, preview} ->
+        {:noreply,
+         assign(socket,
+           undoing: preview,
+           undo_form: undo_form(typed),
+           undo_error: gettext("Type the board's name exactly as shown to confirm.")
+         )}
+
+      {:error, reason} ->
+        undone({:error, reason}, socket, typed)
+    end
+  end
+
+  defp undone({:error, :legal_hold}, socket, _typed) do
+    {:noreply,
+     socket
+     |> close_undo()
+     |> put_flash(
+       :error,
+       gettext("A board of this import is under a legal hold, so the import cannot be undone.")
+     )}
+  end
+
+  defp undone({:error, :workspace_archived}, socket, _typed) do
+    {:noreply,
+     socket |> close_undo() |> put_flash(:error, gettext("This workspace is archived."))}
+  end
+
+  # The run has moved on, or is gone: show it as it is now.
+  defp undone({:error, reason}, socket, _typed) when reason in [:invalid_transition, :stale] do
+    %{current_scope: scope, run: run} = socket.assigns
+
+    case Imports.get_run(scope, run.id) do
+      {:ok, current} ->
+        {:noreply,
+         socket
+         |> close_undo()
+         |> assign(:run, current)
+         |> put_flash(:error, gettext("This import can no longer be undone."))
+         |> load_lists()}
+
+      {:error, :not_found} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("That import no longer exists."))
+         |> push_navigate(to: ~p"/imports")}
+    end
+  end
+
+  defp undone({:error, :forbidden}, socket, _typed) do
+    {:noreply,
+     socket
+     |> put_flash(:error, gettext("Only an org-admin can undo an import."))
+     |> push_navigate(to: ~p"/imports")}
+  end
+
+  defp undone({:error, {:plan_required, :imports}}, socket, _typed),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports")}
+
+  # The flag is off, the user is gone or disabled, the workspace is out of
+  # reach, or (from the preview) the role is gone.
+  defp undone({:error, _hidden}, socket, _typed), do: {:noreply, refuse_hidden(socket)}
+
+  defp submitted_name(%{"undo" => %{"confirm_name" => name}}) when is_binary(name), do: name
+  defp submitted_name(_params), do: nil
+
   # Only a string is a reason; any other shape from a hand-made event is
   # treated as none, so it is refused and never echoed back into the form.
   defp submitted_reason(%{"leave" => %{"reason" => reason}}) when is_binary(reason), do: reason
@@ -290,6 +411,9 @@ defmodule KanbanWeb.ImportLive.Show do
 
   @doc false
   def cancellable?(%{status: status}), do: status in [:draft, :fetching, :fetched]
+
+  @doc false
+  def undoable?(%{status: status}), do: status == :imported
 
   @doc false
   def status_label(:draft), do: gettext("Choosing what to import")

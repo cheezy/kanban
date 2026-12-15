@@ -21,6 +21,11 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
   and are persisted because they are rare. The design's `attempt`
   measurement is not sent: nothing stored counts a rewrite's drafts.
 
+  `[:kanban, :import, :run_undone]` is emitted by `Kanban.Imports.Undo` once
+  an Undo import commits: the boards and tasks it deleted, the source and the
+  run id, never a board name, a Jira key or a title. It is persisted because
+  it is rare.
+
   `Kanban.Telemetry.Catalog` appends these entries to its own list; nothing
   else should call this module.
   """
@@ -64,6 +69,19 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
       metrics: [counter: :count],
       persist: true,
       tags: [:outcome]
+    },
+    %{
+      name: [:kanban, :import, :run_undone],
+      kind: :event,
+      domain: :import,
+      measurements: [:count, :boards, :tasks],
+      metadata: [:source, :run_id],
+      description:
+        "An org-admin undid an imported Jira run (Undo import on its run page): the boards it created were deleted with everything on them, and its import links went with them. boards counts the boards deleted and tasks the tasks on them. No board name, Jira key or title is sent.",
+      legacy: false,
+      metrics: [counter: :count],
+      persist: true,
+      tags: [:source]
     }
   ]
 

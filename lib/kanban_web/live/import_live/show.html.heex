@@ -117,6 +117,16 @@
       </p>
 
       <p
+        :if={@run.status == :undone}
+        id="import-run-undone"
+        style="margin: 10px 0 0; font-size: 13px; color: var(--ink); line-height: 1.55;"
+      >
+        {gettext(
+          "This import was undone. The boards it created were deleted, so importing the same projects again writes them anew."
+        )}
+      </p>
+
+      <p
         :if={@run.status == :failed}
         id="import-run-error"
         role="alert"
@@ -140,11 +150,24 @@
           {gettext("Cancel import")}
         </.button>
       </div>
+
+      <div :if={KanbanWeb.ImportLive.Show.undoable?(@run)} style="margin-top: 14px;">
+        <.button id="undo-import" phx-click="confirm_undo">
+          {gettext("Undo import")}
+        </.button>
+      </div>
     </section>
 
     <KanbanWeb.ImportLive.RewriteList.rewrite_list rewrites={@rewrites} run_id={@run.id} />
 
     <KanbanWeb.ImportLive.ReportSection.report :if={@report} report={@report} />
+
+    <KanbanWeb.ImportLive.UndoDialog.undo_dialog
+      :if={@undoing}
+      preview={@undoing}
+      form={@undo_form}
+      error={@undo_error}
+    />
 
     <.modal
       :if={@leaving}

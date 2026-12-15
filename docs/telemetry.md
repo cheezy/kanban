@@ -1326,10 +1326,12 @@ The Jira import events are declared in
 (`lib/kanban/telemetry/catalog/import_events.ex`), and its audit actions in
 `Kanban.Telemetry.Catalog.Families`
 ([the design](plans/IMPORT-FROM-JIRA-DESIGN.md), §21.1 and §21.2). W3093
-added the two rewrite events, emitted by `Kanban.Imports.RewriteEvents`.
+added the two rewrite events, emitted by `Kanban.Imports.RewriteEvents`, and
+W3095 the undo event, emitted by `Kanban.Imports.Undo`.
 
 | Event | Measurements | Metadata | Emitted by |
 |---|---|---|---|
+| `[:kanban, :import, :run_undone]` | `count`, `boards`, `tasks` | `source`, `run_id` | **Undo import** on the run page (`Kanban.Imports.Undo.undo/3`), once the undo commits: `boards` and `tasks` are the boards it deleted and the tasks on them. Its tag is `source`, and its audit action is `import_run_undone` |
 | `[:kanban, :import, :rewrite_drafted]` | `count`, `tasks`, `issues`, `uncovered`, `warnings` | `source`, `run_id`, `rewrite_id`, `outcome` | `Kanban.Imports.RewriteDrafts.submit/3`, for every draft an agent submits: `:accepted` once the move to drafted commits, `:refused` straight away |
 | `[:kanban, :import, :rewrite_decided]` | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` | Sign off (`Kanban.Imports.Rewrite.Writer`), Send back (`Kanban.Imports.Review`) and Leave in Jira on a rewrite (`Kanban.Imports.Rewrites`), once the decision commits |
 
@@ -1554,7 +1556,9 @@ Stored today:
   [Legal hold events](#legal-hold-events));
 - since W3093, `import.rewrite_drafted.count` and
   `import.rewrite_decided.count`, one row per draft an agent submits and per
-  decision on a Jira import rewrite (see [Import events](#import-events)).
+  decision on a Jira import rewrite (see [Import events](#import-events));
+- since W3095, `import.run_undone.count`, one row per Jira import an
+  org-admin undoes (see [Import events](#import-events)).
 
 The API request and error counts are the exception to the rule for new
 events. `KanbanWeb.Plugs.ApiTelemetry` runs before the API token is checked,
@@ -1836,6 +1840,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :audit, :import_connection_created]` | event, legacy | `count` | `user_id`, `organization_id`, `workspace_id`, `connection_id` | An org-admin saved a Jira connection for a workspace on the Connect page. user_id is the org-admin; connection_id is the saved connection. The site, the account email and the API token are never recorded. |
 | `[:kanban, :audit, :import_connection_deleted]` | event, legacy | `count` | `user_id`, `organization_id`, `workspace_id`, `connection_id`, `reason` | A Jira connection's stored credential was deleted. reason by_user: an org-admin deleted the connection on the Connect page, and user_id is the org-admin. reason expired: the daily import cleanup deleted a credential unused for 30 days, keeping the connection, and there is no user_id. Archiving a workspace deletes its connections without this event. The site, the account email and the API token are never recorded. |
 | `[:kanban, :audit, :import_run_started]` | event, legacy | `count` | `user_id`, `organization_id`, `workspace_id`, `run_id` | An org-admin started the fetch of a draft Jira import run (Save and fetch on its Scope page), which queued the job that reads its issues from Jira. user_id is the org-admin; run_id is the run. The site, the chosen projects and the API token are never recorded. |
+| `[:kanban, :audit, :import_run_undone]` | event, legacy | `count` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `board_count`, `task_count` | An org-admin undid an imported Jira run (Undo import on its run page): its jobs were cancelled and the boards it created were deleted with everything on them, along with its import links, in one transaction. user_id is the org-admin; board_count is the boards deleted and task_count the tasks on them. No board name, Jira key or title is recorded. |
 | `[:kanban, :audit, :import_rewrite_signed_off]` | event, legacy | `count` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `rewrite_id`, `dropped_count` | An org-admin signed off a drafted Jira import rewrite on its Rewrite page, which wrote its goal and tasks to the board's Backlog in the same transaction and moved the rewrite to signed_off. user_id is the org-admin; dropped_count is how many Jira keys and source ids they had marked dropped. The Jira keys marked dropped, dropped_issues, are kept in the audit row and the log line only, never in telemetry; no task text is recorded. |
 | `[:kanban, :audit, :import_rewrite_sent_back]` | event, legacy | `count` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `rewrite_id`, `dropped_count` | An org-admin sent a drafted Jira import rewrite back to the agent with a note on its Rewrite page, moving it to pending; the draft is kept. user_id is the org-admin; dropped_count is how many Jira keys and source ids they had marked dropped. The Jira keys marked dropped, dropped_issues, are kept in the audit row and the log line only, never in telemetry; the note is never recorded. |
 | `[:kanban, :audit, :import_rewrite_left_in_jira]` | event, legacy | `count` | `user_id`, `organization_id`, `workspace_id`, `run_id`, `rewrite_id` | An epic's not-started work, or a project's work with no epic, was left in Jira instead of rewritten. Written when an org-admin leaves a pending or drafted rewrite in Jira on the run page, and when Import creates the rewrite of a group left in Jira on the Rewrite or import page, then with the user who chose it (none when that account was deleted). rewrite_id is the rewrite; it is absent when the group's project had nothing else to import, so Import wrote no board for it and the row is written when Import starts. The reason given, left_in_jira_reason, is kept in the audit row only, never in telemetry or the log line; no Jira key or title is recorded. |
@@ -1976,6 +1981,7 @@ the sections above explain which code emits each family and when.
 | `[:kanban, :import, :fetch]` | span | `duration` on `:stop` and `:exception`; `items`, `comments`, `api_calls`, `rate_limited` on `:stop` | `source`, `run_id`, `outcome` | One attempt of the Jira import fetch job. items and comments count what it staged, api_calls the requests it sent and rate_limited the 429s it met; outcome is :fetched, :failed, :cancelled, :snoozed, :retry or :skipped. |
 | `[:kanban, :import, :rewrite_drafted]` | event | `count`, `tasks`, `issues`, `uncovered`, `warnings` | `source`, `run_id`, `rewrite_id`, `outcome` | An agent submitted a draft of a Jira import rewrite through POST /api/import_rewrites/:id/draft. outcome is :accepted (the rewrite moved to drafted) or :refused (every count but count is 0); tasks, issues, uncovered and warnings count the draft's tasks, the Jira issues its coverage report names, the uncovered keys and source ids, and the computed warnings. No Jira key, title or draft text is sent. |
 | `[:kanban, :import, :rewrite_decided]` | event | `count`, `tasks`, `dropped`, `left_out`, `hours_since_draft` | `source`, `run_id`, `rewrite_id`, `outcome` | An org-admin decided on a Jira import rewrite. outcome is :signed_off (its tasks were written to the board's Backlog), :sent_back (back to the agent with a note) or :left_in_jira; tasks counts the draft's tasks, dropped the keys and source ids marked dropped, left_out the tasks left out, and hours_since_draft the hours since the draft arrived (absent when there was none). No Jira key, title, note or reason is sent. |
+| `[:kanban, :import, :run_undone]` | event | `count`, `boards`, `tasks` | `source`, `run_id` | An org-admin undid an imported Jira run (Undo import on its run page): the boards it created were deleted with everything on them, and its import links went with them. boards counts the boards deleted and tasks the tasks on them. No board name, Jira key or title is sent. |
 
 - `[:kanban, :import, :fetch]` is a span: it emits `[:kanban, :import, :fetch, :start]`, `[:kanban, :import, :fetch, :stop]` and `[:kanban, :import, :fetch, :exception]`.
 

@@ -7819,6 +7819,7 @@ msgstr "値"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
 #: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/undo_dialog.ex
 #: lib/kanban_web/live/my_work_live.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #, elixir-autogen, elixir-format
@@ -20755,3 +20756,128 @@ msgstr "これらのユーザーは課題に登場しますが、ここの Strid
 #, elixir-autogen, elixir-format
 msgid "Waiting for a rewrite"
 msgstr "書き直し待ち"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} API token"
+msgid_plural "%{count} API tokens"
+msgstr[0] "APIトークン %{count} 件"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} comment"
+msgid_plural "%{count} comments"
+msgstr[0] "コメント %{count} 件"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} file uploaded"
+msgid_plural "%{count} files uploaded"
+msgstr[0] "アップロードされたファイル %{count} 件"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} member added"
+msgid_plural "%{count} members added"
+msgstr[0] "追加されたメンバー %{count} 人"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task added"
+msgid_plural "%{count} tasks added"
+msgstr[0] "追加されたタスク %{count} 件"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task completed by an agent"
+msgid_plural "%{count} tasks completed by an agent"
+msgstr[0] "エージェントが完了したタスク %{count} 件"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task edited or moved"
+msgid_plural "%{count} tasks edited or moved"
+msgstr[0] "編集または移動されたタスク %{count} 件"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} webhook endpoint"
+msgid_plural "%{count} webhook endpoints"
+msgstr[0] "Webhookエンドポイント %{count} 件"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "A board of this import is under a legal hold, so the import cannot be undone."
+msgstr "このインポートのボードにはリーガルホールドがかかっているため、インポートを取り消せません。"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Boards that are deleted"
+msgstr "削除されるボード"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Changed in Stride since the import"
+msgstr "インポート後に Stride で変更された内容"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Import undone. The boards it created were deleted."
+msgstr "インポートを取り消しました。作成されたボードは削除されました。"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Keep the import"
+msgstr "インポートを残す"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can undo an import."
+msgstr "インポートを取り消せるのは組織管理者だけです。"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "These boards are deleted with everything on them: their tasks, comments, files, labels, members, API tokens and webhook endpoints. Boards the import did not create are not touched. This cannot be reversed."
+msgstr "これらのボードは、タスク、コメント、ファイル、ラベル、メンバー、APIトークン、Webhookエンドポイントを含むすべての内容とともに削除されます。インポートが作成していないボードには影響しません。この操作は元に戻せません。"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import can no longer be undone."
+msgstr "このインポートはもう取り消せません。"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "This import was undone. The boards it created were deleted, so importing the same projects again writes them anew."
+msgstr "このインポートは取り消されました。作成されたボードは削除されたため、同じプロジェクトを再度インポートすると新たに作成されます。"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Type %{name} to confirm"
+msgstr "確認のため %{name} と入力してください"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Type the board's name exactly as shown to confirm."
+msgstr "確認のため、ボード名を表示どおりに正確に入力してください。"
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Undo import"
+msgstr "インポートを取り消す"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Undo this import?"
+msgstr "このインポートを取り消しますか？"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Undoing…"
+msgstr "取り消し中…"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import undone"
+msgstr "Jira インポートを取り消し"

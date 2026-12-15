@@ -7,7 +7,7 @@ defmodule Kanban.Imports do
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
   `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
   `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
-  `Kanban.Imports.Review`). Each action
+  `Kanban.Imports.Review`, `Kanban.Imports.Undo`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -39,6 +39,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Sources.JiraCloud
   alias Kanban.Imports.TaskLink
   alias Kanban.Imports.TaskLink.Display
+  alias Kanban.Imports.Undo
   alias Kanban.Organizations
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
@@ -201,6 +202,15 @@ defmodule Kanban.Imports do
   @spec sign_off(Scope.t() | nil, Rewrite.t(), keyword()) ::
           {:ok, Rewrite.Writer.summary()} | {:error, Rewrite.Writer.error()}
   defdelegate sign_off(scope, rewrite, opts \\ []), to: Rewrite.Writer
+
+  @doc "See `Kanban.Imports.Undo.preview/2`."
+  @spec undo_preview(Scope.t() | nil, Run.t()) ::
+          {:ok, Undo.preview()} | {:error, :invalid_transition | :not_found}
+  defdelegate undo_preview(scope, run), to: Undo, as: :preview
+
+  @doc "See `Kanban.Imports.Undo.undo/3`."
+  @spec undo_run(Scope.t() | nil, Run.t(), keyword()) :: {:ok, Run.t()} | {:error, Undo.error()}
+  defdelegate undo_run(scope, run, opts \\ []), to: Undo, as: :undo
 
   @doc "See `Kanban.Imports.TaskLink.Display.task_link_for/2`."
   @spec task_link_for(Scope.t() | nil, term()) :: TaskLink.t() | nil

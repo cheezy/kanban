@@ -7854,6 +7854,7 @@ msgstr "Valor"
 
 #: lib/kanban_web/controllers/metrics_pdf_html/throughput.html.heex
 #: lib/kanban_web/live/import_live/preview.html.heex
+#: lib/kanban_web/live/import_live/undo_dialog.ex
 #: lib/kanban_web/live/my_work_live.ex
 #: lib/kanban_web/live/org_live/legal_holds_view.ex
 #, elixir-autogen, elixir-format
@@ -20862,3 +20863,136 @@ msgstr "Estas pessoas são citadas nos itens, mas não correspondem a nenhum usu
 #, elixir-autogen, elixir-format
 msgid "Waiting for a rewrite"
 msgstr "Aguardando uma reescrita"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} API token"
+msgid_plural "%{count} API tokens"
+msgstr[0] "%{count} token de API"
+msgstr[1] "%{count} tokens de API"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} comment"
+msgid_plural "%{count} comments"
+msgstr[0] "%{count} comentário"
+msgstr[1] "%{count} comentários"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} file uploaded"
+msgid_plural "%{count} files uploaded"
+msgstr[0] "%{count} arquivo enviado"
+msgstr[1] "%{count} arquivos enviados"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} member added"
+msgid_plural "%{count} members added"
+msgstr[0] "%{count} membro adicionado"
+msgstr[1] "%{count} membros adicionados"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task added"
+msgid_plural "%{count} tasks added"
+msgstr[0] "%{count} tarefa adicionada"
+msgstr[1] "%{count} tarefas adicionadas"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task completed by an agent"
+msgid_plural "%{count} tasks completed by an agent"
+msgstr[0] "%{count} tarefa concluída por um agente"
+msgstr[1] "%{count} tarefas concluídas por um agente"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} task edited or moved"
+msgid_plural "%{count} tasks edited or moved"
+msgstr[0] "%{count} tarefa editada ou movida"
+msgstr[1] "%{count} tarefas editadas ou movidas"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} webhook endpoint"
+msgid_plural "%{count} webhook endpoints"
+msgstr[0] "%{count} endpoint de webhook"
+msgstr[1] "%{count} endpoints de webhook"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "A board of this import is under a legal hold, so the import cannot be undone."
+msgstr "Um quadro desta importação está sob retenção legal, por isso a importação não pode ser desfeita."
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Boards that are deleted"
+msgstr "Quadros que são excluídos"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Changed in Stride since the import"
+msgstr "Alterado no Stride desde a importação"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Import undone. The boards it created were deleted."
+msgstr "Importação desfeita. Os quadros que ela criou foram excluídos."
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Keep the import"
+msgstr "Manter a importação"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can undo an import."
+msgstr "Somente um administrador da organização pode desfazer uma importação."
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "These boards are deleted with everything on them: their tasks, comments, files, labels, members, API tokens and webhook endpoints. Boards the import did not create are not touched. This cannot be reversed."
+msgstr "Estes quadros são excluídos com tudo o que contêm: tarefas, comentários, arquivos, etiquetas, membros, tokens de API e endpoints de webhook. Os quadros que a importação não criou não são alterados. Isso não pode ser revertido."
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "This import can no longer be undone."
+msgstr "Esta importação não pode mais ser desfeita."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#, elixir-autogen, elixir-format
+msgid "This import was undone. The boards it created were deleted, so importing the same projects again writes them anew."
+msgstr "Esta importação foi desfeita. Os quadros que ela criou foram excluídos, então importar os mesmos projetos novamente os cria de novo."
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Type %{name} to confirm"
+msgstr "Digite %{name} para confirmar"
+
+#: lib/kanban_web/live/import_live/show.ex
+#, elixir-autogen, elixir-format
+msgid "Type the board's name exactly as shown to confirm."
+msgstr "Digite o nome do quadro exatamente como mostrado para confirmar."
+
+#: lib/kanban_web/live/import_live/show.html.heex
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Undo import"
+msgstr "Desfazer importação"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Undo this import?"
+msgstr "Desfazer esta importação?"
+
+#: lib/kanban_web/live/import_live/undo_dialog.ex
+#, elixir-autogen, elixir-format
+msgid "Undoing…"
+msgstr "Desfazendo…"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import undone"
+msgstr "Importação do Jira desfeita"
