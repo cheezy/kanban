@@ -58,9 +58,9 @@ defmodule Kanban.Imports.Rewrite.Draft do
   `is invalid`. So no credential in the draft reaches an error.
 
   The coverage map is checked for shape and range only. Whether it covers the
-  bundle is the coverage check that section 6A.5 plans (`Rewrite.Coverage`,
-  not yet built), and what the agent says it covered is never trusted here:
-  the map is used only to place the Jira links on tasks.
+  bundle is the coverage check of section 6A.6
+  (`Kanban.Imports.Rewrite.Coverage`), and what the agent says it covered is
+  never trusted here: the map is used only to place the Jira links on tasks.
 
   The draft returned is the sanitised one: the keys Stride sets when it
   writes a task (`identifier`, `position`, `column_id`, `parent_id`,

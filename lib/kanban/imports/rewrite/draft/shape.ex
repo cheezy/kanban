@@ -5,9 +5,9 @@ defmodule Kanban.Imports.Rewrite.Draft.Shape do
   `Kanban.Imports.Rewrite.Draft`.
 
   Only the shape is checked, and each task index against the draft's tasks.
-  Whether the map covers the bundle is the coverage check that section 6A.5
-  plans (`Rewrite.Coverage`, not yet built): the agent's claims are not
-  trusted here. Errors name a JSON path and never quote a value.
+  Whether the map covers the bundle is the coverage check of section 6A.6
+  (`Kanban.Imports.Rewrite.Coverage`): the agent's claims are not trusted
+  here. Errors name a JSON path and never quote a value.
   """
 
   @results ~w(downloaded skipped failed not_fetched)
