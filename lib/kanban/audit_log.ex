@@ -7,7 +7,7 @@ defmodule Kanban.AuditLog do
     * a `:telemetry` event `[:kanban, :audit, <action>]`, emitted through
       `Kanban.Telemetry` (measurement `%{count: 1}`, metadata the sanitized
       fields minus `email`, `ip`, `filters`, `destination_name`, `url_host`,
-      `removed_user_name` and `left_in_jira_reason`) — the monitoring/alerting bus,
+      `removed_user_name`, `left_in_jira_reason` and `dropped_issues`) — the monitoring/alerting bus,
       and what tests attach to. Telemetry can leave the app, so it never
       carries personal data; the log line and the stored row below keep those
       fields, because they are the compliance record;
@@ -101,9 +101,10 @@ defmodule Kanban.AuditLog do
   # (exports) can contain an email; a streaming destination's name and host;
   # a deleted custodian's name (legal_hold_custodian_removed); the free text
   # a reviewer gives for leaving a Jira epic in Jira, which can name issues,
-  # titles or people (import rewrites).
+  # titles or people (import rewrites); the Jira keys a reviewer marked
+  # dropped when sending a rewrite back (import_rewrite_sent_back).
   @telemetry_omitted_keys ~w(email ip filters destination_name url_host removed_user_name
-                             left_in_jira_reason)a
+                             left_in_jira_reason dropped_issues)a
 
   # Longest string stored for any one metadata value; longer values are cut.
   @max_value_length 2_000

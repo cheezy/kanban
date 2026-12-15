@@ -203,6 +203,7 @@ msgstr "看板更新成功"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
@@ -220,6 +221,7 @@ msgstr "取消"
 
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
@@ -492,6 +494,7 @@ msgstr "我的看板"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
@@ -506,6 +509,7 @@ msgstr "任务历史"
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/task_live/components/child_tasks_section.ex
@@ -684,6 +688,8 @@ msgstr "选择用户"
 #: lib/kanban_web/components/archive_filter_chips.ex
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/bulk_action_bar.ex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/form/option_builders.ex
 #, elixir-autogen, elixir-format
 msgid "Unassigned"
@@ -1210,6 +1216,7 @@ msgid "Completion Summary"
 msgstr "完成摘要"
 
 #: lib/kanban_web/components/task_metadata_grid.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
@@ -1253,6 +1260,7 @@ msgstr "由 agent 创建"
 msgid "Database/Schema Changes"
 msgstr "数据库/架构变更"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/dependencies_section.ex
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #: lib/kanban_web/live/task_live/view_component.ex
@@ -1389,6 +1397,7 @@ msgstr "待处理"
 #: lib/kanban_web/components/review_stats_strip.ex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #: lib/kanban_web/review_report_helpers.ex
 #, elixir-autogen, elixir-format
@@ -1529,6 +1538,7 @@ msgstr "验证规则"
 msgid "Verification Steps"
 msgstr "验证步骤"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "What"
@@ -1544,6 +1554,7 @@ msgstr "做什么(实现)"
 msgid "Where (Code Location)"
 msgstr "在哪里(代码位置)"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Why"
@@ -1829,6 +1840,7 @@ msgstr "完整的 API 文档"
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/child_tasks_section.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -4340,6 +4352,7 @@ msgid "Auto"
 msgstr "自动"
 
 #: lib/kanban_web/components/task_metadata_grid.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
 msgid "Needs review"
@@ -4359,6 +4372,7 @@ msgstr "已开始"
 
 #: lib/kanban_web/components/acceptance_checklist.ex
 #: lib/kanban_web/components/review_queue_item.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Acceptance criteria"
@@ -4611,6 +4625,7 @@ msgstr "已完成"
 msgid "Contributors"
 msgstr "贡献者"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Database changes"
@@ -4636,6 +4651,7 @@ msgstr "错误处理"
 msgid "In flight"
 msgstr "进行中"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Key files"
@@ -4656,11 +4672,13 @@ msgstr "日志记录"
 msgid "On failure"
 msgstr "失败时"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Out of scope"
 msgstr "范围之外"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Patterns to follow"
@@ -4677,6 +4695,7 @@ msgstr "进度"
 msgid "Review report"
 msgstr "评审报告"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/review_live.html.heex
 #: lib/kanban_web/live/task_live/view_component.ex
 #: lib/kanban_web/review_report_helpers.ex
@@ -4684,6 +4703,7 @@ msgstr "评审报告"
 msgid "Security considerations"
 msgstr "安全注意事项"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Technology requirements"
@@ -4703,11 +4723,13 @@ msgstr "时间"
 msgid "Time spent"
 msgstr "耗时"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Validation rules"
 msgstr "验证规则"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Verification steps"
@@ -4751,11 +4773,13 @@ msgstr "已认领"
 msgid "Claims"
 msgstr "认领"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
 msgid "Estimated files"
 msgstr "预估文件"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
 msgid "Human task"
@@ -4768,6 +4792,7 @@ msgstr "人工任务"
 msgid "Idle"
 msgstr "空闲"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration points"
@@ -4788,6 +4813,7 @@ msgstr "成功"
 
 #: lib/kanban_web/components/review_queue_item.ex
 #: lib/kanban_web/components/review_stats_strip.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #: lib/kanban_web/review_report_helpers.ex
 #, elixir-autogen, elixir-format
@@ -4801,6 +4827,7 @@ msgstr "测试策略"
 msgid "Waiting for review"
 msgstr "等待审核"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Where"
@@ -6754,6 +6781,7 @@ msgstr "与任务不一致：审查报告已检查 %{checked} 个验收标准，
 
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/export/metrics_excel.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewed"
 msgstr "审查完成"
@@ -6765,6 +6793,7 @@ msgstr "审查完成"
 msgid "Technical Details"
 msgstr "技术细节"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Technical details"
@@ -18865,6 +18894,7 @@ msgstr "导入运行"
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -18874,6 +18904,7 @@ msgstr "导入不可用。"
 #: lib/kanban_web/live/import_live/index.html.heex
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -19209,6 +19240,7 @@ msgid "Projects"
 msgstr "项目"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -19437,6 +19469,7 @@ msgid "%{project}: issues with no epic"
 msgstr "%{project}：没有史诗的事项"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Back to the import"
 msgstr "返回此次导入"
@@ -19478,12 +19511,14 @@ msgid "In this release every rewrite is made without files."
 msgstr "在此版本中，每次重写都不含文件。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Issues that stay in Jira"
 msgstr "留在 Jira 中的事项"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Keep rewriting"
@@ -19496,12 +19531,14 @@ msgid "Keep the reason to %{count} characters or fewer."
 msgstr "原因不能超过 %{count} 个字符。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Leave %{name} in Jira?"
 msgstr "将 %{name} 留在 Jira 中？"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -19521,6 +19558,7 @@ msgid "Left in Jira"
 msgstr "已留在 Jira 中"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira. Its not-started work will not be imported."
@@ -19547,6 +19585,7 @@ msgid "Only an org-admin can choose what is rewritten."
 msgstr "只有组织管理员可以选择要重写的内容。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Put back"
 msgstr "撤回"
@@ -19599,6 +19638,7 @@ msgid "This choice can no longer be changed."
 msgstr "此选择已无法更改。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Why does this work stay in Jira?"
@@ -19610,6 +19650,7 @@ msgid "Work that has not started is always rewritten, never imported field by fi
 msgstr "未开始的工作总是会被重写，绝不会逐字段导入：直接复制会使代理所需的字段为空。你也可以改为将其留在 Jira 中。"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
@@ -19977,6 +20018,7 @@ msgstr "草稿待审阅"
 msgid "Every pending rewrite:"
 msgstr "所有待处理的重写："
 
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Its bundle and any draft are deleted. Work already on the board stays."
@@ -20002,6 +20044,7 @@ msgstr "重写"
 msgid "Signed off"
 msgstr "已批准"
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "This rewrite can no longer be left in Jira."
@@ -20029,3 +20072,457 @@ msgstr "已获取 Jira 重写包"
 msgctxt "audit action"
 msgid "Jira rewrite draft submitted"
 msgstr "已提交 Jira 重写草稿"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} is cited only by its key, with none of its paragraphs, by %{tasks}."
+msgstr "%{tasks} 仅通过键引用了 %{key}，没有引用其任何段落。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} is split across %{tasks}"
+msgstr "%{key} 被拆分到 %{tasks}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: source %{id}"
+msgstr "%{key}：来源 %{id}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{task} cites %{count} Jira issues, more than %{limit}."
+msgstr "%{task} 引用了 %{count} 个 Jira 事项，超过了 %{limit} 个。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{task} merges %{keys}"
+msgstr "%{task} 合并了 %{keys}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{task} shares no word with the issues it cites (%{keys})."
+msgstr "%{task} 与其引用的事项（%{keys}）没有任何共同词语。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{ticked} of %{count} Jira issues reviewed"
+msgstr "已审阅 %{ticked} / %{count} 个 Jira 事项"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "A dropped issue stays in Jira and is listed in the report with your reason. It counts as accounted for at sign-off."
+msgstr "被舍弃的事项会保留在 Jira 中，并连同你的原因列入报告。签核时它视为已处理。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Assignee: %{name}"
+msgstr "经办人：%{name}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Behaviour test matrix"
+msgstr "行为测试矩阵"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Citation not covered"
+msgstr "引用内容未覆盖"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Cited but not in the bundle"
+msgstr "已引用但不在包中"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Cited by %{tasks}"
+msgstr "被 %{tasks} 引用"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Cites %{keys}"
+msgstr "引用 %{keys}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Comment"
+msgstr "评论"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Comment by %{name}"
+msgstr "%{name} 的评论"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Coverage"
+msgstr "覆盖情况"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Covered"
+msgstr "已覆盖"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Decide"
+msgstr "做出决定"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Drafted by %{agent} with %{plugin},"
+msgstr "由 %{agent} 使用 %{plugin} 起草，"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped by the agent without a reason (still uncovered)"
+msgstr "代理未给原因而舍弃（仍未覆盖）"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped with a reason"
+msgstr "附原因舍弃"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Each task cites one issue, and each issue is cited by one task."
+msgstr "每个任务引用一个事项，每个事项被一个任务引用。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Error on failure"
+msgstr "失败时的错误"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Error user message"
+msgstr "面向用户的错误消息"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Expected: %{result}"
+msgstr "预期：%{result}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "File %{file}: %{result}"
+msgstr "文件 %{file}：%{result}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Finding"
+msgstr "发现"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Held out of the bundle for credential-shaped text, so the agent never read them: %{keys}"
+msgstr "因含有类似凭据的文本而被排除在包外，代理从未读过：%{keys}"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Jira assignees"
+msgstr "Jira 经办人"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Jira issues"
+msgstr "Jira 事项"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Keep it to %{count} characters or fewer."
+msgstr "不能超过 %{count} 个字符。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Later comment not honoured"
+msgstr "未遵循后来的评论"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave in Jira writes nothing for this epic and closes the rewrite."
+msgstr "“留在 Jira 中”不会为此史诗写入任何内容，并会关闭此重写。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Leave out"
+msgstr "排除"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Left out: sign-off will not write this task."
+msgstr "已排除：签核时不会写入此任务。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Logging requirements"
+msgstr "日志要求"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark %{key} dropped?"
+msgstr "将 %{key} 标记为舍弃？"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark %{key} source %{id} dropped?"
+msgstr "将 %{key} 的来源 %{id} 标记为舍弃？"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Mark dropped"
+msgstr "标记为舍弃"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Merges and splits"
+msgstr "合并与拆分"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics to track"
+msgstr "要跟踪的指标"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "No task cites an issue."
+msgstr "没有任务引用事项。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "No task cites this issue."
+msgstr "没有任务引用此事项。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "No warnings."
+msgstr "没有警告。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Not downloaded"
+msgstr "未下载"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Not supported by any issue"
+msgstr "没有事项支持"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Note for the agent"
+msgstr "给代理的备注"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing can be changed here until the agent sends a new draft."
+msgstr "在代理发送新草稿之前，这里无法做任何更改。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is dropped."
+msgstr "没有舍弃任何内容。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is uncovered."
+msgstr "没有未覆盖的内容。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can review a rewrite."
+msgstr "只有组织管理员才能审阅重写。"
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Open the rewrite"
+msgstr "打开重写"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Reported by the agent"
+msgstr "代理报告的内容"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Required capabilities"
+msgstr "所需能力"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Review the draft"
+msgstr "审阅草稿"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Review the draft of %{name}"
+msgstr "审阅 %{name} 的草稿"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Say why."
+msgstr "请说明原因。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Send back"
+msgstr "退回"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sent back to the agent with this note:"
+msgstr "已附此备注退回给代理："
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Sent back. The agent gets your note the next time the command runs."
+msgstr "已退回。下次运行该命令时，代理会收到你的备注。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Some of this issue's history did not fit in the bundle the agent read."
+msgstr "此事项的部分历史未能放入代理读取的包中。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{number}"
+msgstr "任务 %{number}"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Tasks written from this draft are unassigned. These are the issues' assignees in Jira."
+msgstr "根据此草稿写入的任务不会分配给任何人。以下是这些事项在 Jira 中的经办人。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Telemetry event"
+msgstr "遥测事件"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Text aimed at an agent"
+msgstr "针对代理的文本"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "That rewrite no longer exists."
+msgstr "该重写已不存在。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent did not say whether its reviewer was independent."
+msgstr "代理未说明其审阅者是否独立。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent says its reviewer was independent of the drafter."
+msgstr "代理称其审阅者独立于起草者。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent says its reviewer was not independent of the drafter."
+msgstr "代理称其审阅者并不独立于起草者。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent sent no reviewer findings."
+msgstr "代理未发送审阅者的发现。"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The agent's reviewer reported text in this task that is aimed at an agent."
+msgstr "代理的审阅者报告此任务中有针对代理的文本。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "The draft"
+msgstr "草稿"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The reviewer reported nothing."
+msgstr "审阅者未报告任何内容。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "There is no draft yet."
+msgstr "还没有草稿。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "These are the agent's own claims. Stride cannot check them: they clear no warning and replace no tick."
+msgstr "这些是代理自己的说法。Stride 无法核实：它们不会消除任何警告，也不能代替任何勾选。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "This draft changed since you opened it. It is shown as it is now."
+msgstr "此草稿在你打开后已更改，现显示其最新状态。"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "This is exactly what agents will read once the draft is signed off. Read every field, and tick each Jira issue once you have read it beside the tasks that cite it."
+msgstr "草稿签核后，代理读到的正是这些内容。请阅读每个字段，并在对照引用它的任务读完每个 Jira 事项后勾选它。"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "This text cannot be saved. Remove any odd characters."
+msgstr "此文本无法保存，请删除异常字符。"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Uncovered"
+msgstr "未覆盖"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Warnings"
+msgstr "警告"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Why is it dropped?"
+msgstr "为什么舍弃？"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "You marked %{id} dropped: %{reason}"
+msgstr "你已将 %{id} 标记为舍弃：%{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "You marked it dropped: %{reason}"
+msgstr "你已将其标记为舍弃：%{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "by the agent: %{reason}"
+msgstr "由代理：%{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "by you: %{reason}"
+msgstr "由你：%{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "held out of the bundle for credential-shaped text"
+msgstr "因含有类似凭据的文本而被排除在包外"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "to board %{board}"
+msgstr "写入看板 %{board}"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite sent back"
+msgstr "已退回 Jira 重写"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "This rewrite is closed. Nothing more can be changed here."
+msgstr "此重写已关闭，这里无法再做任何更改。"

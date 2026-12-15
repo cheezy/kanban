@@ -1,0 +1,356 @@
+<Layouts.app flash={@flash} current_scope={@current_scope} active={:imports}>
+  <div id="import-rewrite-page" class="stride-screen px-4 pb-6 pt-5 md:px-7 md:pb-7">
+    <header style="padding-bottom: 6px;">
+      <.link
+        navigate={~p"/imports/#{@page.rewrite.run_id}"}
+        id="back-to-run"
+        style="font-size: 13px; color: var(--ink-2);"
+      >
+        {gettext("Back to the import")}
+      </.link>
+      <h1
+        id="import-rewrite-title"
+        style="margin: 8px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: var(--ink); overflow-wrap: anywhere;"
+      >
+        {gettext("Review the draft of %{name}",
+          name: KanbanWeb.ImportLive.RewriteList.rewrite_name(@page.name)
+        )}
+      </h1>
+      <p
+        id="import-rewrite-status"
+        data-status={@page.status}
+        style="margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--ink);"
+      >
+        {KanbanWeb.ImportLive.RewriteList.status_label(@page.status)}
+        <span :if={@page.board} style="font-weight: 400; color: var(--ink-2);">
+          {" · " <> gettext("to board %{board}", board: @page.board.name)}
+        </span>
+      </p>
+      <p
+        :if={@page.drafted_at}
+        id="import-rewrite-drafted"
+        style="margin: 4px 0 0; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere;"
+      >
+        {gettext("Drafted by %{agent} with %{plugin},",
+          agent: @page.drafted_by_agent || "?",
+          plugin: @page.drafted_with || "?"
+        )}
+        <.local_time value={@page.drafted_at} />
+      </p>
+      <p style="margin: 8px 0 0; font-size: 13px; color: var(--ink-2); max-width: 760px; text-wrap: pretty; line-height: 1.55;">
+        {gettext(
+          "This is exactly what agents will read once the draft is signed off. Read every field, and tick each Jira issue once you have read it beside the tasks that cite it."
+        )}
+      </p>
+    </header>
+
+    <div
+      :if={@page.status == :pending and @page.send_back_note}
+      id="rewrite-sent-back"
+      role="status"
+      style={KanbanWeb.ImportLive.RewriteParts.section_style() <> " max-width: 760px;"}
+    >
+      <p style="margin: 0; font-size: 13px; font-weight: 600; color: var(--ink);">
+        {gettext("Sent back to the agent with this note:")}
+      </p>
+      <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;">
+        {@page.send_back_note}
+      </p>
+    </div>
+
+    <p
+      :if={@page.status != :drafted}
+      id="rewrite-read-only"
+      role="status"
+      style="margin: 16px 0 0; font-size: 13px; color: var(--ink); max-width: 760px; line-height: 1.55;"
+    >
+      {if KanbanWeb.ImportLive.RewriteList.open?(@page.status) or @page.status == :preparing,
+        do: gettext("Nothing can be changed here until the agent sends a new draft."),
+        else: gettext("This rewrite is closed. Nothing more can be changed here.")}
+    </p>
+
+    <p
+      :if={@page.issues != []}
+      id="rewrite-progress"
+      style="margin: 16px 0 0; font-size: 13px; font-weight: 600; color: var(--ink);"
+    >
+      {gettext("%{ticked} of %{count} Jira issues reviewed",
+        ticked: @page.ticked,
+        count: length(@page.issues)
+      )}
+    </p>
+
+    <div class="grid gap-x-5 xl:grid-cols-2">
+      <section
+        id="rewrite-draft"
+        aria-labelledby="rewrite-draft-title"
+        style={KanbanWeb.ImportLive.RewriteParts.section_style()}
+      >
+        <h2
+          id="rewrite-draft-title"
+          style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+        >
+          {gettext("The draft")}
+        </h2>
+        <p
+          :if={@page.goal == nil and @page.tasks == []}
+          style="margin: 8px 0 0; font-size: 13px; color: var(--ink);"
+        >
+          {gettext("There is no draft yet.")}
+        </p>
+        <.task_block
+          :if={@page.goal}
+          task={@page.goal}
+          task_count={length(@page.tasks)}
+        />
+        <.task_block
+          :for={task <- @page.tasks}
+          :key={task.index}
+          task={task}
+          task_count={length(@page.tasks)}
+          editable={@page.status == :drafted}
+        />
+      </section>
+
+      <div>
+        <section
+          id="rewrite-issues"
+          aria-labelledby="rewrite-issues-title"
+          style={KanbanWeb.ImportLive.RewriteParts.section_style()}
+        >
+          <h2
+            id="rewrite-issues-title"
+            style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+          >
+            {gettext("Jira issues")}
+          </h2>
+          <p
+            :if={@page.held_out != []}
+            id="rewrite-held-out"
+            style="margin: 6px 0 0; font-size: 13px; color: var(--ink); overflow-wrap: anywhere;"
+          >
+            {gettext(
+              "Held out of the bundle for credential-shaped text, so the agent never read them: %{keys}",
+              keys: Enum.join(@page.held_out, ", ")
+            )}
+          </p>
+          <.issue_block
+            :for={issue <- @page.issues}
+            :key={issue.key}
+            issue={issue}
+            editable={@page.status == :drafted}
+          />
+        </section>
+
+        <KanbanWeb.ImportLive.RewriteReport.coverage_report
+          coverage={@page.coverage}
+          held_out={@page.held_out}
+          editable={@page.status == :drafted}
+        />
+
+        <KanbanWeb.ImportLive.RewriteReport.findings_panel findings={@page.findings} />
+
+        <section
+          id="rewrite-assignees"
+          aria-labelledby="rewrite-assignees-title"
+          style={KanbanWeb.ImportLive.RewriteParts.section_style()}
+        >
+          <h2
+            id="rewrite-assignees-title"
+            style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+          >
+            {gettext("Jira assignees")}
+          </h2>
+          <p style="margin: 6px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+            {gettext(
+              "Tasks written from this draft are unassigned. These are the issues' assignees in Jira."
+            )}
+          </p>
+          <ul style="list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px;">
+            <li
+              :for={assignee <- @page.assignees}
+              style="font-size: 13px; color: var(--ink); overflow-wrap: anywhere;"
+            >
+              <span style="font-weight: 600;">{assignee.name || gettext("Unassigned")}</span>
+              {": " <> Enum.join(assignee.keys, ", ")}
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+
+    <section
+      :if={KanbanWeb.ImportLive.RewriteList.open?(@page.status)}
+      id="rewrite-actions"
+      aria-labelledby="rewrite-actions-title"
+      style={KanbanWeb.ImportLive.RewriteParts.section_style() <> " max-width: 760px;"}
+    >
+      <h2
+        id="rewrite-actions-title"
+        style="margin: 0; font-size: 15px; font-weight: 600; color: var(--ink);"
+      >
+        {gettext("Decide")}
+      </h2>
+
+      <.form
+        :if={@page.status == :drafted}
+        for={@send_back_form}
+        id="send-back-form"
+        phx-submit="send_back"
+        style="margin-top: 10px; display: flex; flex-direction: column; gap: 10px;"
+      >
+        <.input
+          field={@send_back_form[:note]}
+          type="textarea"
+          id="send-back-note"
+          label={gettext("Note for the agent")}
+          maxlength={Kanban.Imports.Paths.reason_max()}
+          rows="3"
+          required
+        />
+        <p
+          :if={@send_back_error}
+          id="send-back-error"
+          role="alert"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--st-blocked);"
+        >
+          {@send_back_error}
+        </p>
+        <div>
+          <.button id="send-back" phx-disable-with={gettext("Saving…")}>
+            {gettext("Send back")}
+          </.button>
+        </div>
+      </.form>
+
+      <p style="margin: 14px 0 6px; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+        {gettext("Leave in Jira writes nothing for this epic and closes the rewrite.")}
+      </p>
+      <.button type="button" id="leave-rewrite" phx-click="confirm_leave">
+        {gettext("Leave in Jira")}
+      </.button>
+    </section>
+
+    <.modal
+      :if={@dropping}
+      id="drop-modal"
+      label={gettext("Mark dropped")}
+      show
+      on_cancel={JS.push("cancel_drop")}
+    >
+      <.form
+        for={@drop_form}
+        id="drop-form"
+        phx-submit="drop"
+        style="display: flex; flex-direction: column; gap: 14px;"
+      >
+        <h2 style="margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+          {if @dropping.id,
+            do:
+              gettext("Mark %{key} source %{id} dropped?", key: @dropping.key, id: @dropping.id),
+            else: gettext("Mark %{key} dropped?", key: @dropping.key)}
+        </h2>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+          {gettext(
+            "A dropped issue stays in Jira and is listed in the report with your reason. It counts as accounted for at sign-off."
+          )}
+        </p>
+        <.input
+          field={@drop_form[:reason]}
+          type="textarea"
+          id="drop-reason"
+          label={gettext("Why is it dropped?")}
+          maxlength={Kanban.Imports.Paths.reason_max()}
+          rows="3"
+          required
+        />
+        <p
+          :if={@drop_error}
+          id="drop-error"
+          role="alert"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--st-blocked);"
+        >
+          {@drop_error}
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <.button id="confirm-drop" variant="primary" phx-disable-with={gettext("Saving…")}>
+            {gettext("Mark dropped")}
+          </.button>
+          <.button type="button" id="cancel-drop" phx-click="cancel_drop">
+            {gettext("Cancel")}
+          </.button>
+        </div>
+      </.form>
+    </.modal>
+
+    <.modal
+      :if={@leaving}
+      id="leave-rewrite-modal"
+      label={gettext("Leave in Jira")}
+      show
+      on_cancel={JS.push("cancel_leave")}
+    >
+      <.form
+        for={@leave_form}
+        id="leave-rewrite-form"
+        phx-submit="leave"
+        style="display: flex; flex-direction: column; gap: 14px;"
+      >
+        <h2 style="margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere;">
+          {gettext("Leave %{name} in Jira?",
+            name: KanbanWeb.ImportLive.RewriteList.rewrite_name(@page.name)
+          )}
+        </h2>
+        <p style="margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55;">
+          {gettext(
+            "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Its bundle and any draft are deleted. Work already on the board stays."
+          )}
+        </p>
+        <ul
+          :if={@leave_shown != []}
+          id="leave-rewrite-issues"
+          aria-label={gettext("Issues that stay in Jira")}
+          style="list-style: none; margin: 0; padding: 8px 10px; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums;"
+        >
+          <li :for={key <- @leave_shown} :key={key}>{key}</li>
+        </ul>
+        <p
+          :if={@leave_more > 0}
+          id="leave-rewrite-more"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--ink-2);"
+        >
+          {ngettext("and %{count} more", "and %{count} more", @leave_more)}
+        </p>
+        <.input
+          field={@leave_form[:reason]}
+          type="textarea"
+          id="leave-rewrite-reason"
+          label={gettext("Why does this work stay in Jira?")}
+          maxlength={Kanban.Imports.Paths.reason_max()}
+          rows="3"
+          required
+        />
+        <p
+          :if={@leave_error}
+          id="leave-rewrite-error"
+          role="alert"
+          style="margin: -6px 0 0; font-size: 12.5px; color: var(--st-blocked);"
+        >
+          {@leave_error}
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <.button
+            id="confirm-leave-rewrite"
+            variant="primary"
+            phx-disable-with={gettext("Saving…")}
+          >
+            {gettext("Leave in Jira")}
+          </.button>
+          <.button type="button" id="cancel-leave-rewrite" phx-click="cancel_leave">
+            {gettext("Keep rewriting")}
+          </.button>
+        </div>
+      </.form>
+    </.modal>
+  </div>
+</Layouts.app>

@@ -4,7 +4,9 @@ defmodule KanbanWeb.ImportLive.RewriteList do
   sections 4, 6A.5 and 18): each epic or no-epic group with not-started work,
   with its state, its board, and, while it is `pending` or `drafted`, the
   command that runs it in the team's agent (`Kanban.Imports.AgentCommands`)
-  and **Leave in Jira**. Rendering only: `KanbanWeb.ImportLive.Show` loads
+  and **Leave in Jira**; a `drafted` rewrite links to its Rewrite page
+  (`KanbanWeb.ImportLive.Rewrite`), where the draft is reviewed, and a
+  `pending` one too, so a draft sent back stays readable. Rendering only: `KanbanWeb.ImportLive.Show` loads
   the rewrites (`Kanban.Imports.list_rewrites/2`) and handles the events.
 
   The MVP offers Claude Code only, so there is no runtime picker yet.
@@ -25,6 +27,7 @@ defmodule KanbanWeb.ImportLive.RewriteList do
   `t:Kanban.Imports.Rewrites.view/0`s.
   """
   attr :rewrites, :list, required: true
+  attr :run_id, :integer, required: true
 
   def rewrite_list(assigns) do
     runtime = AgentCommands.default_runtime()
@@ -101,6 +104,16 @@ defmodule KanbanWeb.ImportLive.RewriteList do
             style="margin-left: auto; color: var(--color-primary); overflow-wrap: anywhere;"
           >
             {rewrite.board_name}
+          </.link>
+          <.link
+            :if={rewrite.status in [:drafted, :pending]}
+            navigate={~p"/imports/#{@run_id}/rewrites/#{rewrite.id}"}
+            id={"review-rewrite-#{rewrite.id}"}
+            style="flex-basis: 100%; color: var(--color-primary);"
+          >
+            {if rewrite.status == :drafted,
+              do: gettext("Review the draft"),
+              else: gettext("Open the rewrite")}
           </.link>
 
           <div

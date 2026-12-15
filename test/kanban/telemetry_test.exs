@@ -22,7 +22,8 @@ defmodule Kanban.TelemetryTest do
     :destination_name,
     :url_host,
     :removed_user_name,
-    :left_in_jira_reason
+    :left_in_jira_reason,
+    :dropped_issues
   ]
 
   # Test-only entries, passed with the :catalog option so the real catalog

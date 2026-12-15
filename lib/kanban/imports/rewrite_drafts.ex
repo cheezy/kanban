@@ -50,6 +50,7 @@ defmodule Kanban.Imports.RewriteDrafts do
 
   alias Kanban.ChangesetText
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrite.Coverage
   alias Kanban.Imports.Rewrite.Draft
@@ -193,6 +194,8 @@ defmodule Kanban.Imports.RewriteDrafts do
     with {:ok, locked} <- lock(checked),
          {:ok, moved} <- move(locked, changes) do
       :ok = RewriteApi.record_draft_submitted(access, task_count)
+      # An open Rewrite page shows the new draft once the move commits.
+      :ok = Review.broadcast_updated(moved)
       {:ok, moved}
     end
   end

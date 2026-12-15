@@ -203,6 +203,7 @@ msgstr "Quadro atualizado com sucesso"
 #: lib/kanban_web/live/board_live/settings_form_component.ex
 #: lib/kanban_web/live/board_live/show.html.heex
 #: lib/kanban_web/live/board_live/webhook_form.ex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/org_live/archived_retention_card.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/org_live/console.html.heex
@@ -220,6 +221,7 @@ msgstr "Cancelar"
 
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #: lib/kanban_web/live/program_live/form.html.heex
 #: lib/kanban_web/live/target_live/form.html.heex
@@ -492,6 +494,7 @@ msgstr "Meus Quadros"
 
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/task_metadata_grid.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
@@ -506,6 +509,7 @@ msgstr "Histórico da Tarefa"
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/emails/audit_stream_email.ex
 #: lib/kanban_web/live/admin/user_live/index.html.heex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/issue_live/form_component.ex
 #: lib/kanban_web/live/org_live/audit_stream_form.html.heex
 #: lib/kanban_web/live/task_live/components/child_tasks_section.ex
@@ -684,6 +688,8 @@ msgstr "Selecionar um usuário"
 #: lib/kanban_web/components/archive_filter_chips.ex
 #: lib/kanban_web/components/board_filter_bar.ex
 #: lib/kanban_web/components/bulk_action_bar.ex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/form/option_builders.ex
 #, elixir-autogen, elixir-format
 msgid "Unassigned"
@@ -1210,6 +1216,7 @@ msgid "Completion Summary"
 msgstr "Resumo da conclusão"
 
 #: lib/kanban_web/components/task_metadata_grid.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
 #, elixir-autogen, elixir-format
@@ -1253,6 +1260,7 @@ msgstr "Criado pelo agente"
 msgid "Database/Schema Changes"
 msgstr "Alterações de banco de dados / esquema"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/dependencies_section.ex
 #: lib/kanban_web/live/task_live/form/planning_sections.ex
 #: lib/kanban_web/live/task_live/view_component.ex
@@ -1389,6 +1397,7 @@ msgstr "Pendente"
 #: lib/kanban_web/components/review_stats_strip.ex
 #: lib/kanban_web/live/board_live/form.html.heex
 #: lib/kanban_web/live/board_live/settings_form_component.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #: lib/kanban_web/review_report_helpers.ex
 #, elixir-autogen, elixir-format
@@ -1529,6 +1538,7 @@ msgstr "Regras de validação"
 msgid "Verification Steps"
 msgstr "Passos de Verificação"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "What"
@@ -1544,6 +1554,7 @@ msgstr "O quê (implementação)"
 msgid "Where (Code Location)"
 msgstr "Onde (local no código)"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Why"
@@ -1829,6 +1840,7 @@ msgstr "Documentação abrangente da API"
 #: lib/kanban_web/components/task_metadata_grid.ex
 #: lib/kanban_web/live/archive_live/index.html.heex
 #: lib/kanban_web/live/goal_live/show.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/child_tasks_section.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #: lib/kanban_web/live/task_live/form_component.html.heex
@@ -4347,6 +4359,7 @@ msgid "Auto"
 msgstr "Automático"
 
 #: lib/kanban_web/components/task_metadata_grid.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
 msgid "Needs review"
@@ -4366,6 +4379,7 @@ msgstr "Iniciado"
 
 #: lib/kanban_web/components/acceptance_checklist.ex
 #: lib/kanban_web/components/review_queue_item.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Acceptance criteria"
@@ -4619,6 +4633,7 @@ msgstr "Concluído"
 msgid "Contributors"
 msgstr "Colaboradores"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Database changes"
@@ -4644,6 +4659,7 @@ msgstr "Tratamento de Erros"
 msgid "In flight"
 msgstr "Em andamento"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Key files"
@@ -4664,11 +4680,13 @@ msgstr "Registro"
 msgid "On failure"
 msgstr "Em caso de falha"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Out of scope"
 msgstr "Fora do Escopo"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Patterns to follow"
@@ -4685,6 +4703,7 @@ msgstr "Progresso"
 msgid "Review report"
 msgstr "Relatório de revisão"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/review_live.html.heex
 #: lib/kanban_web/live/task_live/view_component.ex
 #: lib/kanban_web/review_report_helpers.ex
@@ -4692,6 +4711,7 @@ msgstr "Relatório de revisão"
 msgid "Security considerations"
 msgstr "Considerações de Segurança"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Technology requirements"
@@ -4711,11 +4731,13 @@ msgstr "Tempo"
 msgid "Time spent"
 msgstr "Tempo gasto"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Validation rules"
 msgstr "Regras de validação"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Verification steps"
@@ -4759,11 +4781,13 @@ msgstr "Reservado"
 msgid "Claims"
 msgstr "Reservas"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
 msgid "Estimated files"
 msgstr "Arquivos estimados"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/components/task_detail_aside.ex
 #, elixir-autogen, elixir-format
 msgid "Human task"
@@ -4776,6 +4800,7 @@ msgstr "Tarefa humana"
 msgid "Idle"
 msgstr "Ocioso"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Integration points"
@@ -4796,6 +4821,7 @@ msgstr "Sucesso"
 
 #: lib/kanban_web/components/review_queue_item.ex
 #: lib/kanban_web/components/review_stats_strip.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #: lib/kanban_web/review_report_helpers.ex
 #, elixir-autogen, elixir-format
@@ -4809,6 +4835,7 @@ msgstr "Estratégia de testes"
 msgid "Waiting for review"
 msgstr "Aguardando revisão"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Where"
@@ -6779,6 +6806,7 @@ msgstr "é inconsistente com a tarefa: a revisão relata %{checked} critérios d
 
 #: lib/kanban_web/components/agent_activity_feed.ex
 #: lib/kanban_web/export/metrics_excel.ex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Reviewed"
 msgstr "Revisado"
@@ -6790,6 +6818,7 @@ msgstr "Revisado"
 msgid "Technical Details"
 msgstr "Detalhes técnicos"
 
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #: lib/kanban_web/live/task_live/view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Technical details"
@@ -18952,6 +18981,7 @@ msgstr "Execuções de importação"
 #: lib/kanban_web/live/import_live/new.ex
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -18961,6 +18991,7 @@ msgstr "As importações não estão disponíveis."
 #: lib/kanban_web/live/import_live/index.html.heex
 #: lib/kanban_web/live/import_live/paths.ex
 #: lib/kanban_web/live/import_live/preview.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/scope.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
@@ -19300,6 +19331,7 @@ msgid "Projects"
 msgstr "Projetos"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/scope.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -19532,6 +19564,7 @@ msgid "%{project}: issues with no epic"
 msgstr "%{project}: itens sem épico"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #, elixir-autogen, elixir-format
 msgid "Back to the import"
 msgstr "Voltar à importação"
@@ -19573,12 +19606,14 @@ msgid "In this release every rewrite is made without files."
 msgstr "Nesta versão, toda reescrita é feita sem arquivos."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Issues that stay in Jira"
 msgstr "Itens que ficam no Jira"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Keep rewriting"
@@ -19591,12 +19626,14 @@ msgid "Keep the reason to %{count} characters or fewer."
 msgstr "O motivo deve ter no máximo %{count} caracteres."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Leave %{name} in Jira?"
 msgstr "Deixar %{name} no Jira?"
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/rewrite_list.ex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
@@ -19616,6 +19653,7 @@ msgid "Left in Jira"
 msgstr "Deixado no Jira"
 
 #: lib/kanban_web/live/import_live/paths.ex
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "Left in Jira. Its not-started work will not be imported."
@@ -19642,6 +19680,7 @@ msgid "Only an org-admin can choose what is rewritten."
 msgstr "Somente um administrador da organização pode escolher o que é reescrito."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Put back"
 msgstr "Desfazer"
@@ -19694,6 +19733,7 @@ msgid "This choice can no longer be changed."
 msgstr "Esta escolha não pode mais ser alterada."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Why does this work stay in Jira?"
@@ -19705,6 +19745,7 @@ msgid "Work that has not started is always rewritten, never imported field by fi
 msgstr "O trabalho não iniciado é sempre reescrito, nunca importado campo a campo: uma cópia chegaria com vazios os campos de que um agente precisa. Você pode deixá-lo no Jira em vez disso."
 
 #: lib/kanban_web/live/import_live/paths.html.heex
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #: lib/kanban_web/live/task_live/imported_from_component.ex
 #, elixir-autogen, elixir-format
@@ -20078,6 +20119,7 @@ msgstr "Rascunho pronto para revisão"
 msgid "Every pending rewrite:"
 msgstr "Todas as reescritas pendentes:"
 
+#: lib/kanban_web/live/import_live/rewrite.html.heex
 #: lib/kanban_web/live/import_live/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Nothing is written for these issues: they stay in Jira and are listed in the import report with your reason. Its bundle and any draft are deleted. Work already on the board stays."
@@ -20103,6 +20145,7 @@ msgstr "Reescritas"
 msgid "Signed off"
 msgstr "Aprovada"
 
+#: lib/kanban_web/live/import_live/rewrite.ex
 #: lib/kanban_web/live/import_live/show.ex
 #, elixir-autogen, elixir-format
 msgid "This rewrite can no longer be left in Jira."
@@ -20130,3 +20173,457 @@ msgstr "Pacote de reescrita do Jira obtido"
 msgctxt "audit action"
 msgid "Jira rewrite draft submitted"
 msgstr "Rascunho de reescrita do Jira enviado"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} is cited only by its key, with none of its paragraphs, by %{tasks}."
+msgstr "%{tasks} cita %{key} apenas pela chave, sem nenhum dos seus parágrafos."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{key} is split across %{tasks}"
+msgstr "%{key} está dividida entre %{tasks}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{key}: source %{id}"
+msgstr "%{key}: fonte %{id}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{task} cites %{count} Jira issues, more than %{limit}."
+msgstr "%{task} cita %{count} itens do Jira, mais que %{limit}."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{task} merges %{keys}"
+msgstr "%{task} combina %{keys}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "%{task} shares no word with the issues it cites (%{keys})."
+msgstr "%{task} não compartilha nenhuma palavra com os itens que cita (%{keys})."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "%{ticked} of %{count} Jira issues reviewed"
+msgstr "%{ticked} de %{count} itens do Jira revisados"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "A dropped issue stays in Jira and is listed in the report with your reason. It counts as accounted for at sign-off."
+msgstr "Um item descartado fica no Jira e aparece no relatório com o seu motivo. Ele conta como considerado na aprovação."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Assignee: %{name}"
+msgstr "Responsável: %{name}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Behaviour test matrix"
+msgstr "Matriz de testes de comportamento"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Citation not covered"
+msgstr "Citação não coberta"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Cited but not in the bundle"
+msgstr "Citado, mas fora do pacote"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Cited by %{tasks}"
+msgstr "Citado por %{tasks}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Cites %{keys}"
+msgstr "Cita %{keys}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Comment"
+msgstr "Comentário"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Comment by %{name}"
+msgstr "Comentário de %{name}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Coverage"
+msgstr "Cobertura"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Covered"
+msgstr "Cobertos"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Decide"
+msgstr "Decidir"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Drafted by %{agent} with %{plugin},"
+msgstr "Redigido por %{agent} com %{plugin},"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped by the agent without a reason (still uncovered)"
+msgstr "Descartados pelo agente sem motivo (continuam não cobertos)"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Dropped with a reason"
+msgstr "Descartados com um motivo"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Each task cites one issue, and each issue is cited by one task."
+msgstr "Cada tarefa cita um item, e cada item é citado por uma tarefa."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Error on failure"
+msgstr "Erro em caso de falha"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Error user message"
+msgstr "Mensagem de erro para o usuário"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Expected: %{result}"
+msgstr "Esperado: %{result}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "File %{file}: %{result}"
+msgstr "Arquivo %{file}: %{result}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Finding"
+msgstr "Apontamento"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Held out of the bundle for credential-shaped text, so the agent never read them: %{keys}"
+msgstr "Mantidos fora do pacote por texto com formato de credencial, então o agente nunca os leu: %{keys}"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Jira assignees"
+msgstr "Responsáveis no Jira"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Jira issues"
+msgstr "Itens do Jira"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Keep it to %{count} characters or fewer."
+msgstr "Use no máximo %{count} caracteres."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Later comment not honoured"
+msgstr "Comentário posterior não respeitado"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Leave in Jira writes nothing for this epic and closes the rewrite."
+msgstr "Deixar no Jira não grava nada para este épico e encerra a reescrita."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Leave out"
+msgstr "Deixar de fora"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Left out: sign-off will not write this task."
+msgstr "Deixada de fora: a aprovação não vai gravar esta tarefa."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Logging requirements"
+msgstr "Requisitos de log"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark %{key} dropped?"
+msgstr "Marcar %{key} como descartado?"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Mark %{key} source %{id} dropped?"
+msgstr "Marcar a fonte %{id} de %{key} como descartada?"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Mark dropped"
+msgstr "Marcar como descartado"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Merges and splits"
+msgstr "Combinações e divisões"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics to track"
+msgstr "Métricas a acompanhar"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "No task cites an issue."
+msgstr "Nenhuma tarefa cita um item."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "No task cites this issue."
+msgstr "Nenhuma tarefa cita este item."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "No warnings."
+msgstr "Nenhum aviso."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Not downloaded"
+msgstr "Não baixados"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Not supported by any issue"
+msgstr "Não apoiado por nenhum item"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Note for the agent"
+msgstr "Nota para o agente"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Nothing can be changed here until the agent sends a new draft."
+msgstr "Nada pode ser alterado aqui até o agente enviar um novo rascunho."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is dropped."
+msgstr "Nada foi descartado."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is uncovered."
+msgstr "Nada ficou sem cobertura."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Only an org-admin can review a rewrite."
+msgstr "Somente um administrador da organização pode revisar uma reescrita."
+
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Open the rewrite"
+msgstr "Abrir a reescrita"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Reported by the agent"
+msgstr "Relatado pelo agente"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Required capabilities"
+msgstr "Capacidades necessárias"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#: lib/kanban_web/live/import_live/rewrite_list.ex
+#, elixir-autogen, elixir-format
+msgid "Review the draft"
+msgstr "Revisar o rascunho"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Review the draft of %{name}"
+msgstr "Revisar o rascunho de %{name}"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Say why."
+msgstr "Diga o motivo."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Send back"
+msgstr "Devolver"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Sent back to the agent with this note:"
+msgstr "Devolvido ao agente com esta nota:"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "Sent back. The agent gets your note the next time the command runs."
+msgstr "Devolvido. O agente recebe sua nota na próxima vez que o comando for executado."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Some of this issue's history did not fit in the bundle the agent read."
+msgstr "Parte do histórico deste item não coube no pacote que o agente leu."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Task %{number}"
+msgstr "Tarefa %{number}"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Tasks written from this draft are unassigned. These are the issues' assignees in Jira."
+msgstr "As tarefas gravadas a partir deste rascunho ficam sem responsável. Estes são os responsáveis pelos itens no Jira."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Telemetry event"
+msgstr "Evento de telemetria"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Text aimed at an agent"
+msgstr "Texto dirigido a um agente"
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "That rewrite no longer exists."
+msgstr "Essa reescrita não existe mais."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent did not say whether its reviewer was independent."
+msgstr "O agente não informou se o revisor era independente."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent says its reviewer was independent of the drafter."
+msgstr "O agente diz que o revisor era independente do redator."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent says its reviewer was not independent of the drafter."
+msgstr "O agente diz que o revisor não era independente do redator."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The agent sent no reviewer findings."
+msgstr "O agente não enviou apontamentos do revisor."
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "The agent's reviewer reported text in this task that is aimed at an agent."
+msgstr "O revisor do agente relatou texto nesta tarefa dirigido a um agente."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "The draft"
+msgstr "O rascunho"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "The reviewer reported nothing."
+msgstr "O revisor não relatou nada."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "There is no draft yet."
+msgstr "Ainda não há rascunho."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "These are the agent's own claims. Stride cannot check them: they clear no warning and replace no tick."
+msgstr "São afirmações do próprio agente. O Stride não pode verificá-las: elas não eliminam nenhum aviso nem substituem nenhuma marcação."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "This draft changed since you opened it. It is shown as it is now."
+msgstr "Este rascunho mudou desde que você o abriu. Ele é mostrado como está agora."
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "This is exactly what agents will read once the draft is signed off. Read every field, and tick each Jira issue once you have read it beside the tasks that cite it."
+msgstr "Isto é exatamente o que os agentes vão ler quando o rascunho for aprovado. Leia cada campo e marque cada item do Jira depois de lê-lo ao lado das tarefas que o citam."
+
+#: lib/kanban_web/live/import_live/rewrite.ex
+#, elixir-autogen, elixir-format
+msgid "This text cannot be saved. Remove any odd characters."
+msgstr "Este texto não pode ser salvo. Remova os caracteres estranhos."
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Uncovered"
+msgstr "Não cobertos"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "Warnings"
+msgstr "Avisos"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "Why is it dropped?"
+msgstr "Por que é descartado?"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "You marked %{id} dropped: %{reason}"
+msgstr "Você marcou %{id} como descartado: %{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_parts.ex
+#, elixir-autogen, elixir-format
+msgid "You marked it dropped: %{reason}"
+msgstr "Você o marcou como descartado: %{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "by the agent: %{reason}"
+msgstr "pelo agente: %{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "by you: %{reason}"
+msgstr "por você: %{reason}"
+
+#: lib/kanban_web/live/import_live/rewrite_report.ex
+#, elixir-autogen, elixir-format
+msgid "held out of the bundle for credential-shaped text"
+msgstr "mantido fora do pacote por texto com formato de credencial"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "to board %{board}"
+msgstr "para o quadro %{board}"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira rewrite sent back"
+msgstr "Reescrita do Jira devolvida"
+
+#: lib/kanban_web/live/import_live/rewrite.html.heex
+#, elixir-autogen, elixir-format
+msgid "This rewrite is closed. Nothing more can be changed here."
+msgstr "Esta reescrita está encerrada. Nada mais pode ser alterado aqui."

@@ -771,11 +771,15 @@ defmodule KanbanWeb.Router do
       # re-reads the role when it is confirmed. The Preview page (W3072)
       # redirects the same way and builds its plan through
       # Kanban.Imports.preview/2, which loads the run with get_run/2.
+      # The Rewrite page (W3091) redirects the same way, loads the rewrite
+      # through Kanban.Imports.rewrite_page/3 (get_run/2 first), and every
+      # tick, drop, leave-out and Send back re-reads the org-admin role.
       live "/imports", ImportLive.Index, :index
       live "/imports/new", ImportLive.New, :new
       live "/imports/:id/scope", ImportLive.Scope, :scope
       live "/imports/:id/paths", ImportLive.Paths, :paths
       live "/imports/:id/preview", ImportLive.Preview, :preview
+      live "/imports/:id/rewrites/:rewrite_id", ImportLive.Rewrite, :rewrite
       live "/imports/:id", ImportLive.Show, :show
       live "/boards/:id/edit", BoardLive.Form, :edit
 

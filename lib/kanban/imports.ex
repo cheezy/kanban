@@ -6,7 +6,8 @@ defmodule Kanban.Imports do
   import pages, workers and rewrite API call only this module, which
   delegates to the focused modules beside it (`Kanban.Imports.Page`,
   `Kanban.Imports.Fetch`, `Kanban.Imports.Paths`,
-  `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`). Each action
+  `Kanban.Imports.Importing`, `Kanban.Imports.Rewrites`,
+  `Kanban.Imports.Review`). Each action
   that starts or advances an import checks `authorize/4` first: the
   `:jira_import` flag, then the plan gate on the destination workspace, then
   the caller's org-admin role, read at the moment of use
@@ -29,6 +30,7 @@ defmodule Kanban.Imports do
   alias Kanban.Imports.Planner
   alias Kanban.Imports.Policy
   alias Kanban.Imports.Queries
+  alias Kanban.Imports.Review
   alias Kanban.Imports.Rewrite
   alias Kanban.Imports.Rewrites
   alias Kanban.Imports.Run
@@ -156,6 +158,38 @@ defmodule Kanban.Imports do
   @spec leave_rewrite_in_jira(Scope.t() | nil, Run.t(), integer(), String.t() | nil, keyword()) ::
           {:ok, Rewrite.t()} | {:error, Rewrites.error()}
   defdelegate leave_rewrite_in_jira(scope, run, rewrite_id, reason, opts \\ []), to: Rewrites
+
+  @doc "See `Kanban.Imports.Review.rewrite_page/3`."
+  @spec rewrite_page(Scope.t() | nil, integer(), integer()) ::
+          {:ok, Review.View.t()} | {:error, :not_found}
+  defdelegate rewrite_page(scope, run_id, rewrite_id), to: Review
+
+  @doc "See `Kanban.Imports.Review.tick/5`."
+  @spec tick(Scope.t() | nil, Rewrite.t(), String.t(), boolean(), keyword()) ::
+          {:ok, Rewrite.t()} | {:error, Review.error()}
+  defdelegate tick(scope, rewrite, key, reviewed?, opts \\ []), to: Review
+
+  @doc "See `Kanban.Imports.Review.mark_dropped/6`."
+  @spec mark_dropped(
+          Scope.t() | nil,
+          Rewrite.t(),
+          String.t(),
+          String.t() | nil,
+          term(),
+          keyword()
+        ) ::
+          {:ok, Rewrite.t()} | {:error, Review.error()}
+  defdelegate mark_dropped(scope, rewrite, key, id, reason, opts \\ []), to: Review
+
+  @doc "See `Kanban.Imports.Review.leave_out_task/5`."
+  @spec leave_out_task(Scope.t() | nil, Rewrite.t(), integer(), boolean(), keyword()) ::
+          {:ok, Rewrite.t()} | {:error, Review.error()}
+  defdelegate leave_out_task(scope, rewrite, index, left_out?, opts \\ []), to: Review
+
+  @doc "See `Kanban.Imports.Review.send_back/4`."
+  @spec send_back(Scope.t() | nil, Rewrite.t(), term(), keyword()) ::
+          {:ok, Rewrite.t()} | {:error, Review.error()}
+  defdelegate send_back(scope, rewrite, note, opts \\ []), to: Review
 
   @doc "See `Kanban.Imports.TaskLink.Display.task_link_for/2`."
   @spec task_link_for(Scope.t() | nil, term()) :: TaskLink.t() | nil

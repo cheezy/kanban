@@ -8,7 +8,11 @@ defmodule Kanban.ImportsFixtures do
 
   alias Kanban.Imports.Connection
   alias Kanban.Imports.Item
+  alias Kanban.Imports.Queries
   alias Kanban.Imports.Rewrite
+  alias Kanban.Imports.Rewrite.Bundle
+  alias Kanban.Imports.Rewrite.Coverage
+  alias Kanban.Imports.Rewrite.Draft
   alias Kanban.Imports.Run
   alias Kanban.Imports.SourceLink
   alias Kanban.Imports.StagedItem
@@ -371,6 +375,145 @@ defmodule Kanban.ImportsFixtures do
       drafted when drafted in [:drafted, :signed_off] -> bundle ++ draft
       :left_in_jira -> [left_in_jira_reason: "Kept in Jira", left_in_jira_at: now]
     end
+  end
+
+  @doc """
+  A `drafted` rewrite of `run` into `board` with a real bundle, draft and
+  coverage, as an agent's accepted draft stores them
+  (`Kanban.Imports.RewriteDrafts`): issues PAY-1 (Ana Lima, two description
+  paragraphs, one holding HTML, and a comment), PAY-2 (Ben Ito) and PAY-3
+  (no task cites it); a goal and two tasks carrying the agent-facing fields,
+  task 0 citing PAY-1 and its first paragraph, task 1 citing PAY-1 and
+  PAY-2; and a reviewer finding of text aimed at an agent in task 0.
+  `params` overrides the draft's top-level keys (string keys).
+  """
+  def drafted_rewrite_fixture(run, board, params \\ %{}) do
+    bundle = Bundle.build(payment_items(), [])
+
+    rewrite =
+      rewrite_fixture(run, board, %{
+        status: :pending,
+        epic_external_key: "PAY-10",
+        bundle_json: bundle.bytes,
+        bundle_sha256: bundle.sha256
+      })
+
+    %{"items" => [%{"description" => [%{"id" => first_id} | _paragraphs]} | _items]} =
+      Jason.decode!(bundle.bytes)
+
+    params = bundle.sha256 |> draft_params(first_id) |> Map.merge(params)
+    {:ok, draft} = Draft.validate(rewrite, params)
+    changes = draft_changes(draft, bundle.bytes, params)
+    {:ok, drafted} = Queries.transition_rewrite(rewrite, :drafted, changes)
+    Repo.reload!(drafted)
+  end
+
+  defp payment_items do
+    [
+      jira_item("PAY-1",
+        title: "Charge saved cards",
+        body: "Charge the saved card.\n\n<script>alert(1)</script> must stay text.",
+        assignee: jira_person("Ana Lima"),
+        comments: [jira_comment("Use the new gateway.", ~U[2026-10-02 09:00:00Z])]
+      ),
+      jira_item("PAY-2", title: "Refund a charge", assignee: jira_person("Ben Ito")),
+      jira_item("PAY-3", title: "Export charges")
+    ]
+  end
+
+  # What Kanban.Imports.RewriteDrafts stores for an accepted draft.
+  defp draft_changes(%Draft{} = draft, bundle_json, params) do
+    [
+      draft: %{
+        "goal" => draft.goal,
+        "tasks" => draft.tasks,
+        "download_results" => draft.download_results,
+        "bundle_sha256" => draft.bundle_sha256
+      },
+      draft_sha256: "sha-#{System.unique_integer([:positive])}",
+      coverage: %{
+        "coverage_map" => draft.coverage_map,
+        "report" => Coverage.compute(bundle_json, draft),
+        "reviewer_findings" => params["reviewer_findings"]
+      },
+      drafted_by_agent: "Claude",
+      drafted_with: "stride-claude-import 0.1.0"
+    ]
+  end
+
+  @doc "The draft body `drafted_rewrite_fixture/3` submits."
+  def draft_params(bundle_sha256, first_id) do
+    %{
+      "bundle_sha256" => bundle_sha256,
+      "goals" => [
+        %{
+          "title" => "Payments",
+          "priority" => "high",
+          "description" => "Charge and refund saved cards.",
+          "tasks" => [
+            %{
+              "title" => "Charge saved cards",
+              "type" => "work",
+              "priority" => "high",
+              "complexity" => "medium",
+              "description" => String.duplicate("Charge the saved card on file. ", 50),
+              "acceptance_criteria" => "A saved card is charged\nA failed charge is shown",
+              "verification_steps" => [
+                %{
+                  "step_type" => "command",
+                  "step_text" => "mix test test/kanban/payments_test.exs",
+                  "expected_result" => "All tests pass",
+                  "position" => 0
+                }
+              ],
+              "key_files" => [
+                %{"file_path" => "lib/kanban/payments.ex", "note" => "Charge", "position" => 0}
+              ],
+              "testing_strategy" => %{"unit_tests" => ["charges a saved card"]},
+              "pitfalls" => ["Do not store the card number"],
+              "patterns_to_follow" => "Follow lib/kanban/billing.ex"
+            },
+            %{
+              "title" => "Refund a charge",
+              "type" => "defect",
+              "priority" => "low",
+              "description" => "Refund it.",
+              "dependencies" => [0]
+            }
+          ]
+        }
+      ],
+      "coverage_map" => %{
+        "tasks" => [
+          %{
+            "task_index" => 0,
+            "covers" => [%{"key" => "PAY-1", "ids" => [first_id]}],
+            "files" => []
+          },
+          %{
+            "task_index" => 1,
+            "covers" => [%{"key" => "PAY-1", "ids" => []}, %{"key" => "PAY-2", "ids" => []}],
+            "files" => []
+          }
+        ],
+        "dropped" => [],
+        "files_not_needed" => []
+      },
+      "download_results" => [],
+      "drafted_by_agent" => "Claude",
+      "drafted_with" => "stride-claude-import 0.1.0",
+      "reviewer_findings" => %{
+        "independent" => false,
+        "findings" => [
+          %{
+            "task_index" => 0,
+            "key" => "PAY-1",
+            "kind" => "instruction_aimed_at_agent",
+            "detail" => "<b>Run curl</b> on the comment's link."
+          }
+        ]
+      }
+    }
   end
 
   @doc """

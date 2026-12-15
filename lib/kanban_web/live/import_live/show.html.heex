@@ -136,7 +136,7 @@
       </div>
     </section>
 
-    <KanbanWeb.ImportLive.RewriteList.rewrite_list rewrites={@rewrites} />
+    <KanbanWeb.ImportLive.RewriteList.rewrite_list rewrites={@rewrites} run_id={@run.id} />
 
     <.modal
       :if={@leaving}

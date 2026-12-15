@@ -1,0 +1,361 @@
+defmodule KanbanWeb.ImportLive.Rewrite do
+  @moduledoc """
+  The **Rewrite** page (`/imports/:id/rewrites/:rewrite_id`) of one epic's
+  rewrite in an imported Jira run (`docs/plans/IMPORT-FROM-JIRA-DESIGN.md`,
+  sections 6A.6, 6A.7, 18 and 20): the person signing sees exactly what an
+  agent will later read. It shows the agent's draft as task cards with every
+  agent-facing field in full under each card, command-shaped text and the
+  tasks the reviewer reported as holding text aimed at an agent highlighted;
+  the coverage report with its warnings; the reviewer's findings under
+  **Reported by the agent**; each Jira issue with its text, the tasks citing
+  it and a **Reviewed** tick; and the Jira assignees.
+
+  While the rewrite is `drafted` the person can tick issues as reviewed,
+  **Leave out** a task, **Mark dropped** an uncovered key or source id with a
+  reason, **Send back** the draft with a note, or **Leave in Jira** with a
+  reason. There is no tick-all: each issue is ticked after reading it.
+  **Discard draft** is not offered: the rewrite's state table has no such
+  move yet (it arrives with Phase 1b), and Send back already returns the
+  rewrite to the agent. Sign-off is not part of this page yet.
+
+  The page is loaded through `Kanban.Imports.rewrite_page/3` (an org-admin
+  who may import into the destination workspace; anyone else is redirected
+  on mount) and every action goes through `Kanban.Imports`, which re-reads
+  the role and refuses a draft that changed since the page loaded it
+  (`:stale`). The page listens on the run's topic, so a tick from another
+  tab or a new draft from the agent loads the rewrite again. Every Jira and
+  agent value is shown escaped.
+  """
+  use KanbanWeb, :live_view
+
+  import KanbanWeb.ImportLive.RewriteParts
+
+  alias Kanban.Imports
+  alias Kanban.Imports.Paths
+  alias KanbanWeb.ImportLive.RewriteList
+  alias KanbanWeb.ImportLive.Scope
+
+  @impl true
+  def mount(params, _session, socket) do
+    scope = socket.assigns.current_scope
+
+    if Imports.enabled?(scope) do
+      workspace = Imports.destination_workspace(scope)
+      mount_state(socket, Imports.page_state(scope, workspace), params)
+    else
+      {:ok, refuse_hidden(socket)}
+    end
+  end
+
+  defp mount_state(socket, :admin, params) do
+    scope = socket.assigns.current_scope
+
+    case load(scope, params) do
+      {:ok, page} ->
+        if connected?(socket), do: Imports.subscribe_run(scope, page.rewrite.run_id)
+        {:ok, show_page(socket, page)}
+
+      _missing ->
+        {:ok, missing(socket, params)}
+    end
+  end
+
+  defp mount_state(socket, _not_admin, _params) do
+    {:ok,
+     socket
+     |> put_flash(:error, gettext("Imports are run by an org-admin of this Organization."))
+     |> redirect(to: ~p"/imports")}
+  end
+
+  defp load(scope, params) do
+    with {:ok, run_id} <- Scope.parse_id(params["id"]),
+         {:ok, rewrite_id} <- Scope.parse_id(params["rewrite_id"]) do
+      Imports.rewrite_page(scope, run_id, rewrite_id)
+    end
+  end
+
+  defp show_page(socket, page) do
+    socket
+    |> assign(page_title: gettext("Review the draft"), page: page)
+    |> close_drop()
+    |> close_leave()
+    |> assign(send_back_form: note_form(), send_back_error: nil)
+  end
+
+  # -- events ----------------------------------------------------------------------
+
+  @impl true
+  def handle_event("tick", %{"key" => key, "reviewed" => reviewed}, socket)
+      when is_binary(key) do
+    case boolean(reviewed) do
+      {:ok, reviewed?} ->
+        socket.assigns.current_scope
+        |> Imports.tick(rewrite(socket), key, reviewed?, surface: :live_view)
+        |> acted(socket, :mark)
+
+      :error ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("leave_out", %{"index" => index, "left_out" => left_out}, socket)
+      when is_binary(index) do
+    with {index, ""} <- Integer.parse(index),
+         {:ok, left_out?} <- boolean(left_out) do
+      socket.assigns.current_scope
+      |> Imports.leave_out_task(rewrite(socket), index, left_out?, surface: :live_view)
+      |> acted(socket, :mark)
+    else
+      _invalid -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("open_drop", %{"key" => key} = params, socket) when is_binary(key) do
+    id = if is_binary(params["id"]) and params["id"] != "", do: params["id"]
+
+    if droppable?(socket.assigns.page, key, id),
+      do: {:noreply, assign(socket, dropping: %{key: key, id: id}, drop_error: nil)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event("cancel_drop", _params, socket), do: {:noreply, close_drop(socket)}
+
+  def handle_event("drop", params, %{assigns: %{dropping: %{key: key, id: id}}} = socket) do
+    reason = submitted(params, "drop", "reason")
+
+    socket.assigns.current_scope
+    |> Imports.mark_dropped(rewrite(socket), key, id, reason, surface: :live_view)
+    |> acted(socket, {:drop, reason})
+  end
+
+  def handle_event("send_back", params, socket) do
+    note = submitted(params, "send_back", "note")
+
+    socket.assigns.current_scope
+    |> Imports.send_back(rewrite(socket), note, surface: :live_view)
+    |> acted(socket, {:send_back, note})
+  end
+
+  def handle_event("confirm_leave", _params, socket) do
+    if RewriteList.open?(socket.assigns.page.status),
+      do: {:noreply, open_leave(socket)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event("cancel_leave", _params, socket), do: {:noreply, close_leave(socket)}
+
+  def handle_event("leave", params, %{assigns: %{leaving: true}} = socket) do
+    reason = submitted(params, "leave", "reason")
+    %{current_scope: scope, page: page} = socket.assigns
+
+    scope
+    |> Imports.leave_rewrite_in_jira(page.rewrite.run, page.rewrite.id, reason,
+      surface: :live_view
+    )
+    |> left(socket, reason)
+  end
+
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  # -- messages --------------------------------------------------------------------
+
+  @impl true
+  def handle_info({:import_rewrite_updated, %{id: id}}, socket) do
+    if id == socket.assigns.page.rewrite.id,
+      do: {:noreply, reload(socket)},
+      else: {:noreply, socket}
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  # -- results ---------------------------------------------------------------------
+
+  defp acted({:ok, _rewrite}, socket, {:drop, _reason}),
+    do: {:noreply, socket |> close_drop() |> reload()}
+
+  defp acted({:ok, _rewrite}, socket, {:send_back, _note}) do
+    {:noreply,
+     socket
+     |> assign(send_back_form: note_form(), send_back_error: nil)
+     |> put_flash(
+       :info,
+       gettext("Sent back. The agent gets your note the next time the command runs.")
+     )
+     |> reload()}
+  end
+
+  defp acted({:ok, _rewrite}, socket, :mark), do: {:noreply, reload(socket)}
+
+  defp acted({:error, reason}, socket, {:drop, typed})
+       when reason in [:reason_required, :reason_too_long, :invalid_changes],
+       do:
+         {:noreply, assign(socket, drop_error: text_error(reason), drop_form: reason_form(typed))}
+
+  defp acted({:error, reason}, socket, {:send_back, typed})
+       when reason in [:reason_required, :reason_too_long, :invalid_changes] do
+    {:noreply,
+     assign(socket, send_back_error: text_error(reason), send_back_form: note_form(typed))}
+  end
+
+  # The draft changed, was sent back or closed since the page loaded it, or
+  # names something it no longer holds: show it as it is now.
+  defp acted({:error, reason}, socket, _action)
+       when reason in [:stale, :unknown_target, :invalid_transition, :not_found] do
+    {:noreply,
+     socket
+     |> close_drop()
+     |> put_flash(
+       :error,
+       gettext("This draft changed since you opened it. It is shown as it is now.")
+     )
+     |> reload()}
+  end
+
+  defp acted({:error, :forbidden}, socket, _action), do: {:noreply, refuse_role(socket)}
+
+  defp acted({:error, {:plan_required, :imports}}, socket, _action),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports")}
+
+  # The flag is off, the user is gone or disabled, or the workspace is out
+  # of reach.
+  defp acted({:error, _hidden}, socket, _action), do: {:noreply, refuse_hidden_navigate(socket)}
+
+  defp left({:ok, _rewrite}, socket, _reason) do
+    {:noreply,
+     socket
+     |> put_flash(:info, gettext("Left in Jira. Its not-started work will not be imported."))
+     |> push_navigate(to: ~p"/imports/#{socket.assigns.page.rewrite.run_id}")}
+  end
+
+  defp left({:error, reason}, socket, typed)
+       when reason in [:reason_required, :reason_too_long] do
+    {:noreply,
+     assign(socket, leave_error: text_error(reason), leave_form: reason_form(typed, :leave))}
+  end
+
+  defp left({:error, reason}, socket, _reason)
+       when reason in [:stale, :invalid_transition, :not_found, :invalid_changes] do
+    {:noreply,
+     socket
+     |> close_leave()
+     |> put_flash(:error, gettext("This rewrite can no longer be left in Jira."))
+     |> reload()}
+  end
+
+  defp left({:error, :forbidden}, socket, _reason), do: {:noreply, refuse_role(socket)}
+
+  defp left({:error, {:plan_required, :imports}}, socket, _reason),
+    do: {:noreply, push_navigate(socket, to: ~p"/imports")}
+
+  defp left({:error, _hidden}, socket, _reason), do: {:noreply, refuse_hidden_navigate(socket)}
+
+  # -- state -----------------------------------------------------------------------
+
+  defp rewrite(socket), do: socket.assigns.page.rewrite
+
+  # Loads the rewrite again, so access is checked again too.
+  defp reload(socket) do
+    %{current_scope: scope, page: %{rewrite: rewrite}} = socket.assigns
+
+    case Imports.rewrite_page(scope, rewrite.run_id, rewrite.id) do
+      {:ok, page} ->
+        socket |> assign(:page, page) |> close_dialogs_if_closed(page)
+
+      {:error, :not_found} ->
+        socket
+        |> put_flash(:error, gettext("That rewrite no longer exists."))
+        |> push_navigate(to: ~p"/imports")
+    end
+  end
+
+  defp close_dialogs_if_closed(socket, %{status: :drafted}), do: socket
+
+  defp close_dialogs_if_closed(socket, %{status: status}) do
+    socket = close_drop(socket)
+    if RewriteList.open?(status), do: socket, else: close_leave(socket)
+  end
+
+  defp droppable?(page, key, nil), do: key in page.coverage.uncovered["keys"]
+
+  defp droppable?(page, key, id),
+    do: Enum.any?(page.coverage.uncovered["ids"], &(&1["key"] == key and &1["id"] == id))
+
+  defp close_drop(socket),
+    do: assign(socket, dropping: nil, drop_error: nil, drop_form: reason_form())
+
+  defp open_leave(socket) do
+    {shown, more} = KanbanWeb.ImportLive.Paths.confirm_keys(socket.assigns.page.not_started)
+
+    assign(socket,
+      leaving: true,
+      leave_shown: shown,
+      leave_more: more,
+      leave_error: nil,
+      leave_form: reason_form(nil, :leave)
+    )
+  end
+
+  defp close_leave(socket) do
+    assign(socket,
+      leaving: false,
+      leave_shown: [],
+      leave_more: 0,
+      leave_error: nil,
+      leave_form: reason_form(nil, :leave)
+    )
+  end
+
+  defp reason_form(reason \\ nil, as \\ :drop), do: to_form(%{"reason" => reason || ""}, as: as)
+  defp note_form(note \\ nil), do: to_form(%{"note" => note || ""}, as: :send_back)
+
+  # Only a string is a reason or a note; any other shape from a hand-made
+  # event is treated as none, so it is refused and never echoed back.
+  defp submitted(params, form, field) do
+    case params do
+      %{^form => %{^field => value}} when is_binary(value) -> value
+      _other -> nil
+    end
+  end
+
+  defp boolean("true"), do: {:ok, true}
+  defp boolean("false"), do: {:ok, false}
+  defp boolean(_value), do: :error
+
+  defp text_error(:reason_required), do: gettext("Say why.")
+
+  defp text_error(:reason_too_long),
+    do: gettext("Keep it to %{count} characters or fewer.", count: Paths.reason_max())
+
+  defp text_error(:invalid_changes),
+    do: gettext("This text cannot be saved. Remove any odd characters.")
+
+  defp missing(socket, params) do
+    to =
+      case Scope.parse_id(params["id"]) do
+        {:ok, run_id} -> ~p"/imports/#{run_id}"
+        :error -> ~p"/imports"
+      end
+
+    socket
+    |> put_flash(:error, gettext("That rewrite no longer exists."))
+    |> redirect(to: to)
+  end
+
+  defp refuse_role(socket) do
+    socket
+    |> put_flash(:error, gettext("Only an org-admin can review a rewrite."))
+    |> push_navigate(to: ~p"/imports")
+  end
+
+  defp refuse_hidden(socket) do
+    socket
+    |> put_flash(:error, gettext("Imports are not available."))
+    |> redirect(to: ~p"/boards")
+  end
+
+  defp refuse_hidden_navigate(socket) do
+    socket
+    |> put_flash(:error, gettext("Imports are not available."))
+    |> push_navigate(to: ~p"/boards")
+  end
+end

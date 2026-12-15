@@ -326,7 +326,17 @@ defmodule KanbanWeb.ImportLive.ShowTest do
       for rewrite <- [left, preparing] do
         refute has_element?(view, "#rewrite-command-#{rewrite.id}")
         refute has_element?(view, "#leave-rewrite-#{rewrite.id}")
+        refute has_element?(view, "#review-rewrite-#{rewrite.id}")
       end
+
+      # The Rewrite page is linked while there is a draft to read.
+      assert has_element?(
+               view,
+               "#review-rewrite-#{drafted.id}[href='/imports/#{ctx.run.id}/rewrites/#{drafted.id}']",
+               "Review the draft"
+             )
+
+      assert has_element?(view, "#review-rewrite-#{pending.id}", "Open the rewrite")
 
       assert has_element?(
                view,
