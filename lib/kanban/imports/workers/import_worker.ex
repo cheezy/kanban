@@ -15,7 +15,9 @@ defmodule Kanban.Imports.Workers.ImportWorker do
     2. writes the board in one transaction
        (`Kanban.Imports.Writer.write_board/3`), which, after commit, sends
        the board and column telemetry, the access signal and one board
-       reload; this job sends nothing more;
+       reload; this job sends nothing more than its own
+       `[:kanban, :import, :write]` span around the attempt, with the counts
+       it wrote and the outcome, never the key;
     3. builds and freezes the bundles of the board's rewrites, moving each
        from `preparing` to `pending` (`Kanban.Imports.Rewrite.Freeze.after_write/3`;
        a retry whose board is already written freezes what is left);
@@ -58,14 +60,28 @@ defmodule Kanban.Imports.Workers.ImportWorker do
   alias Kanban.Imports.Rewrite.Freeze
   alias Kanban.Imports.Writer
 
+  @source :jira_cloud
+
   @impl Oban.Worker
   def timeout(_job), do: to_timeout(minute: 45)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"run_id" => run_id, "container_key" => key}} = job)
       when is_integer(run_id) and is_binary(key) do
-    run_id |> Importing.check(key) |> write(key)
-    :ok
+    # Written out in full: the emit-site scan finds a span by its
+    # Kanban.Telemetry.span call (test/support/telemetry_source_scan.ex).
+    # Counts and ids only: never the container key, which comes from Jira,
+    # nor a refusal's changeset.
+    Kanban.Telemetry.span(
+      [:kanban, :import, :write],
+      %{source: @source, run_id: run_id},
+      fn ->
+        {outcome, measurements, board_id} = run_id |> Importing.check(key) |> write(key)
+
+        {:ok, measurements,
+         %{source: @source, run_id: run_id, board_id: board_id, outcome: outcome}}
+      end
+    )
   rescue
     exception ->
       settle_after_crash(job, run_id, key)
@@ -74,14 +90,40 @@ defmodule Kanban.Imports.Workers.ImportWorker do
 
   def perform(%Oban.Job{}), do: :ok
 
+  @none %{tasks: 0, comments: 0, warnings: 0}
+
   defp write({:ok, run, actor}, key) do
     result = Writer.write_board(run, key, actor)
     :ok = Freeze.after_write(run, key, result)
     Importing.record(run, key, result)
+    written(result)
   end
 
-  defp write({:fail, run, code}, key), do: Importing.record(run, key, {:fail, code})
-  defp write(:stop, _key), do: :skipped
+  defp write({:fail, run, code}, key) do
+    Importing.record(run, key, {:fail, code})
+    {:failed, @none, nil}
+  end
+
+  defp write(:stop, _key), do: {:skipped, @none, nil}
+
+  # The span's outcome, measurements and board for a result of
+  # Kanban.Imports.Writer.write_board/3. tasks counts every task row written,
+  # goals included, as task_count does on the run's audit row; warnings
+  # counts the comments the write shortened or skipped (restricted or blank
+  # after conversion).
+  defp written({:ok, %{board: %{id: board_id}} = summary}) do
+    %{restricted: restricted, empty: empty} = summary.skipped_comments
+
+    {:written,
+     %{
+       tasks: summary.goals + summary.tasks,
+       comments: summary.comments,
+       warnings: summary.shortened_comments + restricted + empty
+     }, board_id}
+  end
+
+  defp written({:ok, :already_written}), do: {:already_written, @none, nil}
+  defp written({:error, _reason}), do: {:failed, @none, nil}
 
   # A job that raises on its last attempt is discarded; without this its
   # board would stay pending and its run importing.

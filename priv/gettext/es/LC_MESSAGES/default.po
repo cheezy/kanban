@@ -21018,3 +21018,9 @@ msgstr "Deshaciendo…"
 msgctxt "audit action"
 msgid "Jira import undone"
 msgstr "Importación de Jira deshecha"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import written"
+msgstr "Importación de Jira escrita"

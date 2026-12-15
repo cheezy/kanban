@@ -20884,3 +20884,9 @@ msgstr "正在撤销…"
 msgctxt "audit action"
 msgid "Jira import undone"
 msgstr "已撤销 Jira 导入"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import written"
+msgstr "已写入 Jira 导入"

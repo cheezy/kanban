@@ -8,6 +8,7 @@ defmodule Kanban.Imports.Workers.ImportWorkerTest do
   import Kanban.AccountsFixtures
   import Kanban.ImportsFixtures
   import Kanban.OrganizationsFixtures
+  import Kanban.TelemetryHelpers
   import Kanban.WorkspacesFixtures
 
   alias Kanban.Accounts.Scope
@@ -277,6 +278,125 @@ defmodule Kanban.Imports.Workers.ImportWorkerTest do
       capture_log(fn -> assert :importing = Importing.give_up(run.id, "STRA") end)
       assert %{status: :failed, error: "write_failed"} = entry(run, "STRA")
       assert %{status: :importing} = Repo.reload!(run)
+    end
+  end
+
+  describe "the write span and the import_run_imported audit row" do
+    @write_stop [:kanban, :import, :write, :stop]
+    @imported [:kanban, :audit, :import_run_imported]
+
+    defp board_tasks(board_id) do
+      from(t in Task,
+        join: c in Kanban.Columns.Column,
+        on: c.id == t.column_id,
+        where: c.board_id == ^board_id
+      )
+      |> Repo.aggregate(:count)
+    end
+
+    defp imported_rows, do: AuditLog.list_events([action: "import_run_imported"], order: :asc)
+
+    test "a written board's span counts it and the last board writes one audit row", ctx do
+      attach_telemetry([@write_stop, @imported])
+      run = start(ctx)
+
+      assert :ok = perform(run, "STRA")
+      %{board_id: stra} = entry(run, "STRA")
+
+      assert_receive {:telemetry_event, @write_stop, measurements, metadata}
+      assert metadata.outcome == :written
+      assert metadata.board_id == stra
+      assert metadata.source == :jira_cloud
+      assert metadata.run_id == run.id
+      assert measurements.tasks == board_tasks(stra)
+      assert measurements.tasks > 0
+      assert is_integer(measurements.comments) and is_integer(measurements.warnings)
+      assert is_integer(measurements.duration)
+      refute inspect(metadata) =~ "STRA"
+
+      # Only the first of two boards: the run is still importing.
+      assert imported_rows() == []
+      refute_received {:telemetry_event, @imported, _, _}
+
+      assert :ok = perform(run, "OPS")
+      %{board_id: ops} = entry(run, "OPS")
+
+      assert [row] = imported_rows()
+      assert row.actor_user_id == ctx.admin.id
+      assert row.metadata["run_id"] == run.id
+      assert row.metadata["workspace_id"] == ctx.workspace.id
+      assert row.metadata["organization_id"] == ctx.workspace.organization_id
+      assert row.metadata["board_count"] == 2
+      assert row.metadata["task_count"] == board_tasks(stra) + board_tasks(ops)
+
+      assert_receive {:telemetry_event, @imported, _measurements, imported}
+      assert imported.board_count == 2
+      assert imported.run_id == run.id
+    end
+
+    test "a retry after commit is :already_written, and a recorded board :skipped", ctx do
+      run = start(ctx)
+      assert :ok = perform(run, "STRA")
+
+      current = Repo.reload!(run)
+      boards = Enum.map(current.progress["boards"], &reset_entry(&1, "STRA"))
+      {:ok, _run} = Queries.put_progress(current, Map.put(current.progress, "boards", boards))
+
+      attach_telemetry(@write_stop)
+      assert :ok = perform(run, "STRA")
+
+      assert_receive {:telemetry_event, @write_stop, retried, %{outcome: :already_written} = meta}
+      assert retried.tasks == 0 and retried.comments == 0 and retried.warnings == 0
+      assert meta.board_id == nil
+
+      assert :ok = perform(run, "STRA")
+      assert_receive {:telemetry_event, @write_stop, _, %{outcome: :skipped, board_id: nil}}
+    end
+
+    test "a refused board is :failed, and one written board still audits the run", ctx do
+      run = start(ctx)
+      from(s in StagedItem, where: s.run_id == ^run.id and s.key == "OPS-3") |> Repo.delete_all()
+      attach_telemetry(@write_stop)
+
+      capture_log(fn ->
+        assert :ok = perform(run, "STRA")
+        assert :ok = perform(run, "OPS")
+      end)
+
+      assert_receive {:telemetry_event, @write_stop, _, %{outcome: :written}}
+      assert_receive {:telemetry_event, @write_stop, failed, %{outcome: :failed, board_id: nil}}
+      assert failed.tasks == 0
+
+      assert [row] = imported_rows()
+      assert row.metadata["board_count"] == 1
+    end
+
+    test "a board the writer refuses is :failed, and a run with every board failed is not audited",
+         ctx do
+      run = start(ctx)
+      Repo.delete!(%Connection{id: ctx.connection.id})
+      attach_telemetry(@write_stop)
+
+      capture_log(fn ->
+        assert :ok = perform(run, "STRA")
+        assert :ok = perform(run, "OPS")
+      end)
+
+      assert_receive {:telemetry_event, @write_stop, _, %{outcome: :failed}}
+      assert_receive {:telemetry_event, @write_stop, _, %{outcome: :failed}}
+      assert %{status: :failed} = Repo.reload!(run)
+      assert imported_rows() == []
+    end
+
+    test "a creator no longer allowed to import is :failed before any write", ctx do
+      run = start(ctx)
+      :ok = FeatureFlags.disable_for_user(:jira_import, ctx.admin)
+      attach_telemetry(@write_stop)
+
+      capture_log(fn -> assert :ok = perform(run, "STRA") end)
+
+      assert_receive {:telemetry_event, @write_stop, measured, %{outcome: :failed, board_id: nil}}
+      assert measured.tasks == 0
     end
   end
 

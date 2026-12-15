@@ -28,7 +28,9 @@ defmodule Kanban.Imports.Importing do
   must. `record/3` keeps what a board's write did in the run's progress,
   under the run's row lock, so two boards that finish together are recorded
   one after the other, and the last one settles the run: `imported` when at
-  least one board was written, the failed boards listed, or `failed` with
+  least one board was written, the failed boards listed, with its
+  `import_run_imported` audit row (the boards written and the tasks on them,
+  as the run's creator) in the same transaction, or `failed` with
   `import_failed` when every board failed, its staging purged.
 
   Each board's entry in `progress["boards"]` is
@@ -53,10 +55,12 @@ defmodule Kanban.Imports.Importing do
   alias Kanban.Imports.Queries
   alias Kanban.Imports.Run
   alias Kanban.Imports.Staging
+  alias Kanban.Imports.Undo.Changes
   alias Kanban.Imports.Workers.ImportWorker
   alias Kanban.Imports.Writer
   alias Kanban.Repo
   alias Kanban.Telemetry.AfterCommit
+  alias Kanban.Workspaces.Workspace
 
   require Logger
 
@@ -274,7 +278,7 @@ defmodule Kanban.Imports.Importing do
     outcome = outcome(run, key, result)
     log(run, outcome)
 
-    case Repo.transact(fn -> record_locked(run, key, outcome) end) do
+    case in_transaction(fn -> record_locked(run, key, outcome) end) do
       {:ok, %Run{} = recorded} ->
         Fetch.broadcast(recorded)
         recorded.status
@@ -385,11 +389,39 @@ defmodule Kanban.Imports.Importing do
 
   defp imported(run) do
     case Queries.transition_run(run, :imported) do
+      {:ok, moved} ->
+        audit_imported(moved)
+        {:ok, moved}
+
       {:error, :workspace_archived} ->
         Queries.transition_run(run, :failed, error: "workspace_archived")
 
-      moved ->
-        moved
+      error ->
+        error
+    end
+  end
+
+  # The run reached imported: its written boards and the tasks on them, as
+  # the run's creator, as whom the job wrote them. In the record's
+  # transaction, so a rollback takes the row and its telemetry with it.
+  defp audit_imported(%Run{} = run) do
+    boards = Changes.boards(run)
+
+    :ok =
+      AuditLog.event(:import_run_imported,
+        user_id: run.created_by_id,
+        organization_id: organization_id(run.workspace_id),
+        workspace_id: run.workspace_id,
+        run_id: run.id,
+        board_count: length(boards),
+        task_count: boards |> Enum.map(& &1.task_count) |> Enum.sum()
+      )
+  end
+
+  defp organization_id(workspace_id) do
+    case Repo.get(Workspace, workspace_id) do
+      %Workspace{organization_id: organization_id} -> organization_id
+      nil -> nil
     end
   end
 

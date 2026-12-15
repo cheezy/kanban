@@ -12,6 +12,21 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
   issue key, a title, a field name or a value. `source` and `outcome` are its
   tags, never the run id. It is not persisted: it is counted live.
 
+  `[:kanban, :import, :write]` is the span of one attempt of
+  `Kanban.Imports.Workers.ImportWorker` for one destination board. Its stop
+  event measures the tasks and comments written and the comments shortened
+  or skipped (`warnings`), and carries the `source`, the `run_id`, the
+  written `board_id` and the `outcome`: `:written`, `:already_written`,
+  `:failed` or `:skipped`. Like the fetch span it never carries the board's
+  Jira key, a title or a refusal's changeset, has `source` and `outcome` as
+  its tags, and is not persisted.
+
+  The design's `[:kanban, :import, :attachments]` span is not declared: the
+  MVP leaves every attachment as a link to Jira and copies none, so there
+  is nothing for it to measure until copied attachments arrive (Phase 1b).
+  The Phase 3 `resync` and `run_finished` events wait for re-sync and
+  Finish migration.
+
   `[:kanban, :import, :rewrite_drafted]` and
   `[:kanban, :import, :rewrite_decided]` are emitted by
   `Kanban.Imports.RewriteEvents`: one for each draft an agent submits
@@ -39,6 +54,19 @@ defmodule Kanban.Telemetry.Catalog.ImportEvents do
       metadata: [:source, :run_id, :outcome],
       description:
         "One attempt of the Jira import fetch job. items and comments count what it staged, api_calls the requests it sent and rate_limited the 429s it met; outcome is :fetched, :failed, :cancelled, :snoozed, :retry or :skipped.",
+      legacy: false,
+      metrics: [summary: :duration],
+      persist: false,
+      tags: [:source, :outcome]
+    },
+    %{
+      name: [:kanban, :import, :write],
+      kind: :span,
+      domain: :import,
+      measurements: [:tasks, :comments, :warnings],
+      metadata: [:source, :run_id, :board_id, :outcome],
+      description:
+        "One attempt of the Jira import job for one destination board. tasks counts the goals and tasks it wrote and comments the comments, warnings the comments it shortened or skipped (restricted or blank); outcome is :written, :already_written (an earlier attempt committed the board), :failed (the re-check or the writer refused it) or :skipped (the run was no longer importing or the board was already recorded), every count 0 but for :written; board_id is set only when this attempt wrote the board. No board name, Jira key or title is sent.",
       legacy: false,
       metrics: [summary: :duration],
       persist: false,

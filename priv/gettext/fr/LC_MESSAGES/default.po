@@ -20973,3 +20973,9 @@ msgstr "Annulation…"
 msgctxt "audit action"
 msgid "Jira import undone"
 msgstr "Importation Jira annulée"
+
+#: lib/kanban_web/components/audit_log_actions.ex
+#, elixir-autogen, elixir-format
+msgctxt "audit action"
+msgid "Jira import written"
+msgstr "Import Jira écrit"
