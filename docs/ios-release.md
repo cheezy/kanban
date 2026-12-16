@@ -444,8 +444,6 @@ arise.
 
 ## What is not done yet
 
-- Certificate SA8PCMJ593 and the profiles run 47572616721 made are to be
-  revoked and deleted at Apple; that has not been confirmed here.
 - External testers, Apple's beta review and the App Store submission stay
   manual, in App Store Connect.
 - The listing is not in the repository, and there is no fastlane lane that
@@ -470,8 +468,8 @@ Record each run here, with its run id, what failed and what was changed.
   refused with HTTP 400, which it only printed. The repository stayed empty
   and the certificate's private key went with the runner. The cause was a
   line break at the end of `MATCH_GIT_BASIC_AUTHORIZATION`, left by
-  `base64`. The secret was made again without it, the certificate and the
-  profiles were to be revoked and deleted at Apple, and the Fastfile now
+  `base64`. The secret was made again without it, the certificate was
+  revoked at Apple on 2026-12-16, which leaves its profiles unusable, and the Fastfile now
   refuses such a secret and makes the `signing` lane read back what it
   stored.
 - **2026-12-05, run 47575456656, manual (`signing`), at b8a594ea: passed.**
