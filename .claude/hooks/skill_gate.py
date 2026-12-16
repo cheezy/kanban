@@ -1751,11 +1751,21 @@ def claim_call_ids(path):
     return ids
 
 
+# The hook set is today's, not the one the task ran under: ./android_dev.sh runs before
+# the next Android claim, so a Phoenix task (W2913) read as Android. The hook set counts
+# only for a commit that touched mobile work outside ANDROID_PATHS.
+MOBILE_PATHS = ("mobile/", "lib/kanban/mobile/", "lib/mix/tasks/mobile", "test/kanban/mobile/")
+
+
 def android_task(root, sha):
     files = (git(root, "show", "--name-only", "--format=", sha) or "").split()
     if any(f.startswith(ANDROID_PATHS) and f not in ANDROID_COPIES for f in files):
         return True
-    return "android_checks.sh" in read_text(os.path.join(root, ".stride.md"))
+    mobile = any(
+        (f.startswith(MOBILE_PATHS) or f.endswith("/LC_MESSAGES/mobile.po")) and f not in ANDROID_COPIES
+        for f in files
+    )
+    return mobile and android_hook_set(root)
 
 
 # ---------------------------------------------------------------- context

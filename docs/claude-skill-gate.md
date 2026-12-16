@@ -324,8 +324,12 @@ heredoc or a search that only names it) is refused when all three of these hold:
 - **The last task was an Android task.** The newest commit whose subject
   starts `Completed task <id>:`, the commit `after_doing` makes, touched
   `mobile/android/`, `android.yml`, the stride-android skills or agents,
-  `lib/mix/android/` or `test/android_checks.sh`; or `.stride.md` holds the
-  Android hook set (it runs `test/android_checks.sh`). The Android copy of the
+  `lib/mix/android/` or `test/android_checks.sh`; or it touched other mobile
+  work (`mobile/`, `lib/kanban/mobile/`, the `mobile` tasks and tests or a
+  `mobile.po`) and `.stride.md` holds the Android hook set (it runs
+  `test/android_checks.sh`). The hook set alone does not count: it is the one in
+  use now, and `./android_dev.sh` runs before the next Android claim, so a
+  Phoenix task would read as Android. The Android copy of the
   API contract, `mobile/android/core/network/openapi.json`, does not count: a
   Phoenix task that changes the API rewrites it, and that is not Android work.
 - **No commit since it changed what the next task runs on:** the
