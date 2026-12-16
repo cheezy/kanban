@@ -902,7 +902,7 @@ EOF],
       assert reason =~
                "Write .stride/.size-W1.md naming the modules, the file count and the new size"
 
-      assert reason =~ "the growth was put in the handoff record's summary"
+      assert reason =~ "then stop and hand back with it"
     end
 
     test "passes a branch within twice the estimate, screenshot PNGs not counted (W2838)", ctx do
@@ -942,9 +942,84 @@ EOF],
       assert reason =~ ".stride/.size-W1.md"
     end
 
-    test "passes a grown branch once its size note is written (W2839)", ctx do
-      grown_branch(ctx)
+    test "passes a grown branch once its size note has the user's go-on (W2839, W2842)", ctx do
+      grown_branch(ctx, "go on (user, 2026-12-16)\n")
       assert android_review(ctx) == nil
+    end
+
+    test "refuses the review of a grown branch while its size note lacks the go-on (W2842)",
+         ctx do
+      grown_branch(ctx)
+
+      reason = denied!(android_review(ctx))
+
+      assert reason =~
+               ".stride/.size-W1.md says the task outgrew its size, and the user has not said to go on"
+
+      assert reason =~ "Stop and hand back with the size record"
+    end
+
+    test "refuses the review of a branch within its size while a size note lacks the go-on (W2842)",
+         ctx do
+      size_note(ctx, "W1")
+      assert denied!(android_review(ctx)) =~ "the user has not said to go on"
+    end
+
+    test "refuses an Android edit while the size note lacks the go-on (W2842)", ctx do
+      size_note(ctx, "W1")
+
+      for path <- [
+            @review_screen,
+            "lib/kanban/mobile/strings/msgids.ex",
+            "priv/gettext/de/LC_MESSAGES/mobile.po"
+          ] do
+        reason = denied!(write(ctx, path))
+
+        assert reason =~
+                 "Skill gate, before #{path}: .stride/.size-W1.md says the task outgrew its size"
+      end
+    end
+
+    test "refuses an Android write made with Bash while the size note lacks the go-on (W2842)",
+         ctx do
+      size_note(ctx, "W1")
+      command = "cp /dev/null #{@review_screen}"
+
+      assert denied!(run(ctx, "pre-bash", "Bash", %{"command" => command})) =~
+               ~r/the user has not said to go on\..* \(Bash write\)\z/
+    end
+
+    test "lets the edit through once the user said to go on, the words in any case (W2842)",
+         ctx do
+      size_note(ctx, "W1", "grew to 3 modules\nGo on (user, 2026-12-16)\n")
+      refute denied?(write(ctx, @review_screen))
+    end
+
+    test "lets other files, the records and build output through (W2842)", ctx do
+      size_note(ctx, "W1")
+
+      for path <- [
+            "docs/android-review.md",
+            ".stride/.size-W1.md",
+            "mobile/android/app/build/out.txt",
+            "lib/kanban/tasks.ex"
+          ] do
+        refute denied?(write(ctx, path)), path
+      end
+    end
+
+    test "asks no iOS review of the Swift strings mix mobile.strings generates (W2842)", ctx do
+      l10n = Path.join(ctx.root, "mobile/ios/Stride/DesignSystem/L10n.swift")
+      l10n |> Path.dirname() |> File.mkdir_p!()
+      File.write!(l10n, "enum L10n {}\n")
+
+      refute inspect(android_review(ctx)) =~ "stride-ios-reviewer"
+    end
+
+    test "lets an edit through on a branch that names no task (W2842)", ctx do
+      size_note(ctx, "W1")
+      git!(ctx.root, ["checkout", "--quiet", "-b", "spike"])
+      refute denied?(write(ctx, @review_screen))
     end
 
     test "refuses until the table has a row per class the imported board uses and Android restyles (W2839)",
@@ -1859,6 +1934,8 @@ EOF],
     text
   end
 
+  defp denied?(out), do: match?(%{"hookSpecificOutput" => %{"permissionDecision" => "deny"}}, out)
+
   defp denied!(out) do
     assert %{
              "hookSpecificOutput" => %{
@@ -2038,14 +2115,14 @@ EOF],
     ctx |> subagent_transcript("data") |> File.write!(encode(loads(ctx, skills, -150)))
   end
 
-  defp size_note(ctx, task) do
+  defp size_note(ctx, task, text \\ "grew to 3 modules\n") do
     dir = Path.join(ctx.root, ".stride")
     File.mkdir_p!(dir)
-    dir |> Path.join(".size-#{task}.md") |> File.write!("grew to 3 modules\n")
+    dir |> Path.join(".size-#{task}.md") |> File.write!(text)
   end
 
   # A branch of 3 files where the task estimated 1, with its size note written.
-  defp grown_branch(ctx) do
+  defp grown_branch(ctx, go_on \\ "") do
     task_file(ctx, "W1", %{
       "estimated_files" => "1",
       "key_files" => [%{"file_path" => @review_screen}]
@@ -2055,7 +2132,7 @@ EOF],
 
     ctx.root
     |> Path.join(".stride/.size-W1.md")
-    |> File.write!("feature/review, 3 files, now medium; said in the handoff summary\n")
+    |> File.write!("feature/review, 3 files, now medium; handed back\n" <> go_on)
   end
 
   # The Android board, the board it imports and the stylesheet, each read with its text.

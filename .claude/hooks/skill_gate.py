@@ -28,6 +28,8 @@ DOC = "docs/claude-skill-gate.md"
 REVIEWERS = (
     ("mobile/ios/", (".swift",), "Swift", "stride-ios-reviewer"),
 )
+# Swift that `mix mobile.strings` writes; its staleness test proves it, so it needs no Swift review (W2842).
+GENERATED_SWIFT = ("mobile/ios/Stride/DesignSystem/L10n.swift",)
 TASK_REVIEWER = "stride:task-reviewer"
 EVENT_NAMES = {
     "pre-write": "PreToolUse",
@@ -524,6 +526,9 @@ def pre_write(root, data):
     if protected(rel):
         return deny(PROTECTED_REASON)
     cfg = load_map(root)
+    stop = size_stop(root, cfg, rel)
+    if stop:
+        return deny(stop)
     text = read_text(os.path.join(root, rel)) + "\n" + new_text(tool_input)
     reason, note = missing_for(root, data, cfg, [(rel, text)])
     if reason:
@@ -754,6 +759,10 @@ def pre_bash(root, data):
         return None
     written, maybe, edits, copies = bash_targets(command, cwd, root)
     cfg = load_map(root)
+    for path in written:
+        stop = size_stop(root, cfg, rel_path(root, path, cwd))
+        if stop:
+            return deny(stop + " (Bash write)")
     targets = []
     for path in written + maybe:
         rel = rel_path(root, path, cwd)
@@ -1130,7 +1139,11 @@ def boards_in(entry):
 def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer):
     """Why the review must wait for this platform's reviewer agent, or None: the branch
     changes its files and no run of the agent started after the newest change."""
-    changed = [f for f in files if f.startswith(folder) and f.endswith(endings) and os.path.isfile(os.path.join(root, f))]
+    changed = [
+        f
+        for f in files
+        if f.startswith(folder) and f.endswith(endings) and f not in GENERATED_SWIFT and os.path.isfile(os.path.join(root, f))
+    ]
     if not changed:
         return None
     newest = max(os.path.getmtime(os.path.join(root, f)) for f in changed)
@@ -1180,14 +1193,46 @@ def size_unreported(root, files, tool_input):
         )
     record = f".stride/.size-{task}.md"
     if not reasons:
-        return None
+        return size_waiting(root, task)
     if not os.path.isfile(os.path.join(root, record)):
         return (
             "the task outgrew its size: " + " and ".join(reasons) + f". Write {record} naming the modules, the file "
-            "count and the new size, and saying the growth was put in the handoff record's summary for the "
-            "coordinator to tell the user (stride-android)"
+            "count and the new size, then stop and hand back with it, so the user decides whether to go on or "
+            "split the task (stride-android)"
         )
-    return None
+    return size_waiting(root, task)
+
+
+# A size note stops the work until the user says to go on (the user, 2026-12-16): W2842's
+# runner wrote its note 8 minutes in, built on for two and a half hours, and the user
+# heard by asking.
+GO_ON = re.compile(r"go on \(user, \d{4}-\d{2}-\d{2}\)", re.IGNORECASE)
+SIZE_STOPPED = re.compile(r"mobile/android/|lib/kanban/mobile/|priv/gettext/")
+
+
+def size_stop(root, cfg, rel):
+    """Why an edit of rel must wait for the user's word, or None: rel is Android work, the
+    branch is a task's, and that task's size note has no `go on (user, YYYY-MM-DD)` line."""
+    if not rel or not SIZE_STOPPED.match(rel) or any(p.match(rel) for p in cfg["exempt"]):
+        return None
+    branch = (git(root, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
+    if not re.fullmatch(r"[WD]\d+", branch):
+        return None
+    stop = size_waiting(root, branch)
+    return f"Skill gate, before {rel}: {stop}. {DOC} explains the gate." if stop else None
+
+
+def size_waiting(root, task):
+    """Why the work must wait, or None: .stride/.size-<task>.md exists without the user's go-on line."""
+    record = f".stride/.size-{task}.md"
+    path = os.path.join(root, record)
+    if not os.path.isfile(path) or GO_ON.search(read_text(path)):
+        return None
+    return (
+        f"{record} says the task outgrew its size, and the user has not said to go on. Stop and hand back "
+        "with the size record; the coordinator tells the user and adds `go on (user, YYYY-MM-DD)` to the "
+        "record only on their word, or the user splits the task"
+    )
 
 
 def task_fields(root, task):

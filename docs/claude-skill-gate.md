@@ -278,13 +278,26 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   `estimated_files` (`"3-5"` is 5), or they span more Android modules
   (`mobile/android/app/` or `mobile/android/<a>/<b>/`) than the `key_files`
   name. It stays refused until `.stride/.size-<task>.md` exists, naming the
-  modules, the file count and the new size, and saying the growth was put in
-  the handoff record's summary for the coordinator to tell the user: W2839
-  grew to about 83 files and the user heard after three hours (W2839). A
+  modules, the file count and the new size: W2839 grew to about 83 files and
+  the user heard after three hours (W2839). A
   missing or unparsable task file, `estimated_files` or `key_files` refuses
   nothing. W2838 was estimated at 3 to 5 files in `feature/review` and its
   commit changed 53 files, PNGs aside, in four modules (W2838). The size note
   also marks the task as one that went wrong for the improvement gate below.
+- **A size note stops the task until the user says go on.** While
+  `.stride/.size-<task>.md` exists without a line `go on (user, YYYY-MM-DD)`
+  (any case), the gate refuses, on a branch named for the task, every Edit,
+  Write and Bash write of a path under `mobile/android/`, `lib/kanban/mobile/`
+  or `priv/gettext/` (the map's exempt paths, such as build output, pass), and
+  the task review. The runner hands back with the size record; the
+  coordinator tells the user, and adds the go-on line only on their word, or
+  the user splits the task. W2842's runner wrote its note 8 minutes in, built
+  on for two and a half hours, and the user heard by asking (the user,
+  2026-12-16).
+- **Generated Swift needs no iOS review.** `mobile/ios/Stride/DesignSystem/L10n.swift`,
+  which `mix mobile.strings` writes and its staleness test checks, does not
+  count as a Swift change for the `stride-ios-reviewer` rule: W2842 lost 13
+  minutes and two refused dispatches to it.
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the
