@@ -432,6 +432,7 @@ class ReviewScreenshotTest {
                         onDismissPlan = {},
                         onNext = {},
                         onSeePlans = {},
+                        onOpenOnWeb = {},
                         timeZone = UTC
                     )
                 }

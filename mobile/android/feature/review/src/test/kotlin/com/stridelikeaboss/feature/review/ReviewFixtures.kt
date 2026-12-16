@@ -69,6 +69,12 @@ internal object Reviews {
         size = ReviewSize(files = 31, filesUnknown = false, changedLines = 2140)
     )
 
+    /** The large review whose files the server could not count, so the guard shows its lines alone. */
+    val largeFilesUnknown: Review = large.copy(size = ReviewSize(files = 0, filesUnknown = true, changedLines = 2140))
+
+    /** The review sent back for review after the phone's 422, judged again from its new time. */
+    val resubmitted: Review = seatCount.copy(reviewRequestedAt = OffsetDateTime.parse("2026-12-12T08:00:00Z"))
+
     /** The same review where the organization stores no diffs, so no file has an index. */
     val noDiffs: Review = seatCount.copy(
         files = seatCount.files.map { reviewed -> reviewed.copy(index = null, additions = null, deletions = null) }

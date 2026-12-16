@@ -70,7 +70,8 @@ import kotlinx.coroutines.launch
  * The review of [taskId] over [viewModel], kept out of screenshots while it
  * shows, with the Request changes sheet over it from [changes]. A file opens
  * through [onOpenFile], and a toast's Next and the plan notice's link go
- * through [onNext] and [onSeePlans]; both decisions run in the view models.
+ * through [onNext] and [onSeePlans], and Approve on tablet or web hands the
+ * task id to [onOpenOnWeb]; both decisions run in the view models.
  */
 @Composable
 public fun ReviewRoute(
@@ -80,6 +81,7 @@ public fun ReviewRoute(
     onOpenFile: (ReviewFile) -> Unit,
     onNext: () -> Unit,
     onSeePlans: () -> Unit,
+    onOpenOnWeb: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,6 +91,7 @@ public fun ReviewRoute(
     val opens by rememberUpdatedState(onOpenFile)
     val nexts by rememberUpdatedState(onNext)
     val plans by rememberUpdatedState(onSeePlans)
+    val webs by rememberUpdatedState(onOpenOnWeb)
     LaunchedEffect(viewModel, taskId) { viewModel.open(taskId) }
     DisposableEffect(viewModel, changes, activity) {
         onDispose {
@@ -107,6 +110,7 @@ public fun ReviewRoute(
                     ReviewEffect.CloseChanges -> changes.close()
                     ReviewEffect.Next -> nexts()
                     ReviewEffect.SeePlans -> plans()
+                    is ReviewEffect.OpenOnWeb -> webs(request.taskId)
                 }
             }
         }
@@ -134,6 +138,7 @@ public fun ReviewRoute(
         onDismissPlan = viewModel::dismissPlan,
         onNext = viewModel::next,
         onSeePlans = viewModel::seePlans,
+        onOpenOnWeb = viewModel::openOnWeb,
         modifier = modifier
     )
 }
@@ -154,6 +159,7 @@ internal fun ReviewScreen(
     onDismissPlan: () -> Unit,
     onNext: () -> Unit,
     onSeePlans: () -> Unit,
+    onOpenOnWeb: () -> Unit,
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.getDefault()
 ) {
@@ -167,10 +173,7 @@ internal fun ReviewScreen(
                 largest,
                 if (pinned) 0.dp else bottomInset,
                 timeZone,
-                onOpenFile,
-                onReload,
-                onDecide,
-                onDismissProblem
+                ReviewItemActions(onOpenFile, onReload, onDecide, onOpenOnWeb, onDismissProblem)
             )
             val floating = Modifier
                 .widthIn(max = MAX_WIDTH)
@@ -179,7 +182,7 @@ internal fun ReviewScreen(
             state.changesRequested?.let { sent -> ChangesRequestedToast(sent, onNext, floating) }
             if (state.planRequired) PlanNotice(onSeePlans, onDismissPlan, floating)
         }
-        if (pinned) ActionBar(state, onDecide)
+        if (pinned) ActionBar(state, onDecide, onOpenOnWeb)
     }
 }
 
@@ -189,10 +192,7 @@ private fun ReviewList(
     largest: Boolean,
     bottomInset: Dp,
     timeZone: TimeZone,
-    onOpenFile: (ReviewFileRow) -> Unit,
-    onReload: () -> Unit,
-    onDecide: (ReviewDecision) -> Unit,
-    onDismissProblem: () -> Unit
+    actions: ReviewItemActions
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -220,7 +220,7 @@ private fun ReviewList(
                         review,
                         state,
                         largest,
-                        ReviewItemActions(onOpenFile, onReload, onDecide, onDismissProblem)
+                        actions
                     )
                 }
             }
@@ -233,6 +233,7 @@ private class ReviewItemActions(
     val onOpenFile: (ReviewFileRow) -> Unit,
     val onReload: () -> Unit,
     val onDecide: (ReviewDecision) -> Unit,
+    val onOpenOnWeb: () -> Unit,
     val onDismissProblem: () -> Unit
 )
 
@@ -258,7 +259,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reviewItems(
             }
         }
     }
-    if (state.inlinesActions(largest)) item(key = "actions") { InlineActions(state, actions.onDecide) }
+    if (state.inlinesActions(largest)) {
+        item(key = "actions") {
+            InlineActions(state, actions.onDecide, actions.onOpenOnWeb)
+        }
+    }
 }
 
 /** The identifier, priority and pills, then the title and who did the work in how long. */
@@ -395,6 +400,7 @@ internal object ReviewTags {
     const val INLINE_ACTIONS = "review-inline-actions"
     const val REQUEST_CHANGES = "review-request-changes"
     const val APPROVE = "review-approve"
+    const val OPEN_ON_WEB = "review-open-on-web"
     const val LOADING = "review-loading"
     const val NOTHING_SAVED = "review-nothing-saved"
     const val UNAVAILABLE = "review-unavailable"

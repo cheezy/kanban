@@ -65,10 +65,24 @@ inline Approve shows iOS's Face ID glyph.
 Request changes and Approve are enabled only from the `UiState`'s
 `canApprove` and `canRequestChanges`. Both are disabled while a notice
 shows, offline, while an approval is on its way and after the review was
-decided here. Approve is disabled too while the large-change guard shows. A
+decided here. A
 decision names the version of the review on screen: an approval by its
 `review_fingerprint` and `review_requested_at`, a request for changes by its
 `review_requested_at`.
+
+## A change too large for a phone
+
+The large-change guard shows when the server says the review is not
+`approvable_here`, or after a 422 `too_large_for_phone` for the same
+`review_requested_at`: a resubmission is judged again from its own
+`approvable_here`, as the iOS app does. The view model decides it, never the
+phone's own count of files or lines. While the guard shows, Approve on tablet
+or web stands where Approve would, as the AndroidLarge board draws it, and
+Request changes stays. The button opens the web's Review page on the task,
+`/review?task=<id>&web=1` on the server the build signs in to (`StrideWeb` in
+`:app`), in a Custom Tab; `web=1` keeps the link on the web, as the iOS app's
+does. It is off under a notice and once the review is decided here, and stays
+on offline, where the browser may still reach the web.
 
 ## Approving
 
@@ -98,8 +112,8 @@ The answer decides what the screen shows:
   version notice, as for any decision.
 - **A 403 `plan_required`** shows the Organization plan notice with See the
   plans; any other 403 shows the Not allowed notice.
-- **A 422 `too_large_for_phone`** shows the large-change guard and loads the
-  review again.
+- **A 422 `too_large_for_phone`** shows the large-change guard on that
+  review and loads it again.
 - **A 404** shows "This review is no longer waiting for you."
 - **A refused signature** says why: an expired or reused challenge asks to
   approve again, and any other reason asks to sign in again. The phone's own
@@ -215,3 +229,10 @@ window was secure before the first came.
   `ReviewScreenTest` requests changes from a review under the Accessibility
   Test Framework checks.
 - `StrideSheetTest` (core:designsystem): a tall sheet opens whole.
+- `LargeChangeTest`: when the guard shows, a 422 on the review shown, a
+  resubmission judged again, the lines alone when the files are uncounted,
+  and when Approve on tablet or web is on and what it opens. `ReviewScreenTest`
+  checks the button in Approve's place, in the bar and after the files at the
+  largest text, its TalkBack action and its off state, and on an emulator
+  opens the review on the web; `MainActivityTest` and `StrideWebTest` (app)
+  check the Custom Tab and its URL.

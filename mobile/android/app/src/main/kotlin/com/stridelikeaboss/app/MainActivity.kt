@@ -91,7 +91,8 @@ internal class MainActivity : FragmentActivity() {
                             taskId,
                             onOpenFile = shell::openReviewFile,
                             onNext = { shell.openNextReview(taskId) },
-                            onSeePlans = { start(WebFallback.customTab(this, StrideWeb(server).pricing)) }
+                            onSeePlans = { start(WebFallback.customTab(this, StrideWeb(server).pricing)) },
+                            onOpenOnWeb = ::openReviewOnWeb
                         )
                     },
                     reviewFile = { taskId, index -> DiffRoute(diff, taskId, index, onBack = { shell.actions.back() }) }
@@ -132,6 +133,11 @@ internal class MainActivity : FragmentActivity() {
             is SignInEffect.OpenAuthorizePage -> signIn.onAuthorizePage(signIn.browser.open(this, effect.url))
             is SignInEffect.OpenWebPage -> openWebPage(effect.url)
         }
+    }
+
+    /** Approve on tablet or web: the web's Review page on [taskId], in a Custom Tab. */
+    internal fun openReviewOnWeb(taskId: Int) {
+        start(WebFallback.customTab(this, StrideWeb(server).review(taskId)))
     }
 
     /** In a named browser. */

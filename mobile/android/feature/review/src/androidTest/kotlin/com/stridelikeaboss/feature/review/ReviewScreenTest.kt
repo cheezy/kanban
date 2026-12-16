@@ -1,5 +1,6 @@
 package com.stridelikeaboss.feature.review
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
@@ -61,6 +62,7 @@ class ReviewScreenTest {
 
     private val opened = mutableListOf<ReviewFile>()
     private var nexts = 0
+    private val webs = mutableListOf<Int>()
 
     @Before
     fun checks() {
@@ -129,16 +131,28 @@ class ReviewScreenTest {
         assertEquals(1, nexts)
     }
 
-    private fun showReview() {
+    @Test
+    fun aChangeTooLargeForAPhoneOpensItsReviewOnTheWeb() {
+        showReview(REVIEW.copy(approvableHere = false, size = ReviewSize(31, false, 2140)))
+
+        compose.onAllNodesWithTag(ReviewTags.APPROVE).assertCountEquals(0)
+        compose.onNodeWithText("Approve on tablet or web").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(TASK_ID), webs)
+    }
+
+    private fun showReview(review: Review = REVIEW) {
+        val source = OneReview(review)
         val viewModel = ReviewViewModel(
-            { OneReview },
+            { source },
             Clock.fixed(NOW, ZoneOffset.UTC),
             ApproveFlow({ ApprovedSource }, SignedAtOnce) { "key-1" },
             ApprovalPrompts(ApplicationProvider.getApplicationContext())
         )
         val changes = RequestChangesViewModel(
             RequestChangesFlow({ RequestedSource }) { "key-1" },
-            { OneReview },
+            { source },
             SavedStateHandle()
         )
         RequestedSource.notes.clear()
@@ -150,7 +164,8 @@ class ReviewScreenTest {
                     TASK_ID,
                     onOpenFile = { file -> opened += file },
                     onNext = { nexts += 1 },
-                    onSeePlans = {}
+                    onSeePlans = {},
+                    onOpenOnWeb = { taskId -> webs += taskId }
                 )
             }
         }
@@ -206,10 +221,10 @@ class ReviewScreenTest {
         }
     }
 
-    /** Answers every load with the one review below, always online. */
-    private object OneReview : ReviewSource {
+    /** Answers every load with [review], always online. */
+    private class OneReview(private val review: Review) : ReviewSource {
         override suspend fun load(taskId: Int, show: (Review, Instant) -> Boolean): ReviewLoad {
-            show(REVIEW, NOW)
+            show(review, NOW)
             return ReviewLoad.Loaded
         }
 

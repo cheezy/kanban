@@ -619,7 +619,7 @@ class ReviewViewModelTest {
         viewModel.decide(ReviewDecision.APPROVE)
         runCurrent()
 
-        assertTrue(state.tooLarge)
+        assertEquals(RefusedReview(Reviews.seatCount.reviewRequestedAt), state.refused)
         assertEquals(Reviews.seatCount.size.text(), state.largeChangeText)
         assertFalse(state.canApprove)
         assertEquals(2, source.loads)

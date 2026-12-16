@@ -143,6 +143,13 @@ public class ReviewViewModel @Inject internal constructor(
         effects.trySend(ReviewEffect.SeePlans)
     }
 
+    /** Approve on tablet or web: the host opens this review on the web, while that button is enabled. */
+    internal fun openOnWeb() {
+        val shown = state.value
+        val taskId = shown.taskId ?: return
+        if (shown.canOpenOnWeb) effects.trySend(ReviewEffect.OpenOnWeb(taskId))
+    }
+
     private fun approve(request: ApproveRequest, review: Review) {
         val asked = session
         state.update { shown -> shown.copy(approving = true, problem = null, planRequired = false) }
@@ -170,7 +177,7 @@ public class ReviewViewModel @Inject internal constructor(
             }
 
             ApproveResult.TooLarge -> {
-                state.update { shown -> shown.copy(tooLarge = true) }
+                state.update { shown -> shown.copy(refused = RefusedReview(review.reviewRequestedAt)) }
                 load(asked, taskId)
             }
 
@@ -262,6 +269,9 @@ internal sealed interface ReviewEffect {
 
     /** The Organization plan notice's See the plans. */
     data object SeePlans : ReviewEffect
+
+    /** Approve on tablet or web: the host opens the review of [taskId] on the web. */
+    data class OpenOnWeb(val taskId: Int) : ReviewEffect
 }
 
 /** A changed file of a review, by its place in the review's stored diffs. */

@@ -2,6 +2,7 @@ package com.stridelikeaboss.feature.review
 
 import androidx.compose.runtime.Immutable
 import java.time.Instant
+import java.time.OffsetDateTime
 
 /**
  * What the Review screen shows of one task's review. A notice (a 409 from a
@@ -23,8 +24,8 @@ internal data class ReviewUiState(
     val changesRequested: ChangesRequestedNotice? = null,
     val problem: ApproveProblem? = null,
     val planRequired: Boolean = false,
-    /** The server answered too_large_for_phone, so the guard shows over whatever the reload brings. */
-    val tooLarge: Boolean = false
+    /** The review the server refused as too_large_for_phone; the guard stays on it, not on a resubmission. */
+    val refused: RefusedReview? = null
 ) {
     val isOffline: Boolean get() = !online || lastLoadFailed
 
@@ -42,9 +43,18 @@ internal data class ReviewUiState(
 
     /** The large-change guard's size line, or null while a phone may approve the review shown. */
     val largeChangeText: ReviewText?
-        get() = review?.review?.takeIf { shown -> tooLarge || !shown.approvableHere }?.size?.text()
+        get() = review?.review?.takeIf { shown ->
+            !shown.approvableHere || refused == RefusedReview(shown.reviewRequestedAt)
+        }?.size?.text()
 
-    val canApprove: Boolean get() = decidable && largeChangeText == null
+    /** Whether Approve on tablet or web stands where Approve would: the guard shows. */
+    val approvesElsewhere: Boolean get() = largeChangeText != null
+
+    val canApprove: Boolean get() = decidable && !approvesElsewhere
+
+    /** Whether Approve on tablet or web may open the review; offline too, as the browser may reach it. */
+    val canOpenOnWeb: Boolean
+        get() = approvesElsewhere && notice == null && !decided
 
     val canRequestChanges: Boolean get() = decidable
 
@@ -70,6 +80,9 @@ internal data class ReviewUiState(
     /** Whether the buttons follow the files instead, at the [largest] sizes. */
     fun inlinesActions(largest: Boolean): Boolean = showsActions && largest
 }
+
+/** A review the server refused to approve here, by the time it was sent for review. */
+internal data class RefusedReview(val requestedAt: OffsetDateTime?)
 
 /** What fills the screen under the top bar. */
 internal enum class ReviewScreenContent {

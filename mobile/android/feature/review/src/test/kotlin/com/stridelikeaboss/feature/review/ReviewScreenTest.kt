@@ -275,13 +275,55 @@ class ReviewScreenTest {
     }
 
     @Test
-    fun `a change too large for a phone shows the guard and leaves only Request changes`() {
+    fun `a change too large for a phone shows the guard and swaps Approve for the web button`() {
         show(REVIEW.copy(review = ReviewContent(Reviews.large)))
 
         compose.onNodeWithTag(ReviewTags.LARGE).assertIsDisplayed()
         compose.onNodeWithText("31 files and 2140 changed lines", substring = true).assertIsDisplayed()
-        approve().assertIsNotEnabled()
+        compose.onAllNodesWithTag(ReviewTags.APPROVE).assertCountEquals(0)
         requestChanges().assertIsEnabled()
+        compose.onNodeWithTag(ReviewTags.OPEN_ON_WEB).assertIsEnabled().performClick()
+        assertEquals(listOf("openOnWeb"), calls)
+    }
+
+    @Test
+    fun `the web button tells TalkBack it opens the review on the web`() {
+        show(REVIEW.copy(review = ReviewContent(Reviews.large)))
+
+        val action = compose.onNodeWithTag(ReviewTags.OPEN_ON_WEB).fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+        assertEquals("Opens this review on the web", action.label)
+        compose.onNodeWithText("Approve on tablet or web").assertIsDisplayed()
+    }
+
+    @Test
+    fun `under a conflict notice the web button is off`() {
+        show(REVIEW.copy(review = ReviewContent(Reviews.large), notice = ReviewNotice(ReviewConflict.Resubmitted)))
+
+        compose.onNodeWithTag(ReviewTags.OPEN_ON_WEB).assertIsNotEnabled().performClick()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun `with the files uncounted the guard shows the changed lines alone`() {
+        show(REVIEW.copy(review = ReviewContent(Reviews.largeFilesUnknown)))
+
+        compose.onNodeWithText("2140 changed lines", substring = true).assertIsDisplayed()
+        assertEquals(0, compose.onAllNodes(hasText("files and", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w411dp-h2400dp-xxhdpi")
+    fun `at the largest text the web button stands after the files in Approve's place`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(REVIEW.copy(review = ReviewContent(Reviews.large)))
+
+        compose.onNodeWithTag(ReviewTags.LIST).performScrollToNode(hasTestTag(ReviewTags.INLINE_ACTIONS))
+        compose.onAllNodesWithTag(ReviewTags.APPROVE).assertCountEquals(0)
+        compose.onNode(hasTestTag(ReviewTags.OPEN_ON_WEB) and hasAnyAncestor(hasTestTag(ReviewTags.INLINE_ACTIONS)))
+            .assertIsEnabled()
+            .performClick()
+        assertEquals(listOf("openOnWeb"), calls)
     }
 
     @Test
@@ -322,6 +364,7 @@ class ReviewScreenTest {
                     onDismissPlan = { calls += "dismissPlan" },
                     onNext = { calls += "next" },
                     onSeePlans = { calls += "seePlans" },
+                    onOpenOnWeb = { calls += "openOnWeb" },
                     timeZone = TimeZone.getTimeZone("UTC")
                 )
             }

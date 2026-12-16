@@ -21,10 +21,14 @@ internal class SignInServices(
     val device: () -> DeviceDetails
 )
 
-/** The Stride web pages the Sign in screen opens, on the server this build signs in to. */
+/** The Stride web pages the app opens in the browser, on the server this build signs in to. */
 internal class StrideWeb(server: ServerConfig) {
-    val signUp: String = "${server.origin}/users/register"
-    val pricing: String = "${server.origin}/pricing"
+    private val origin = server.origin
+    val signUp: String = "$origin/users/register"
+    val pricing: String = "$origin/pricing"
+
+    /** The web's Review page on [taskId], marked `web=1` as the iOS app's link is, so it stays on the web. */
+    fun review(taskId: Int): String = "$origin/review?task=$taskId&web=1"
 }
 
 /**

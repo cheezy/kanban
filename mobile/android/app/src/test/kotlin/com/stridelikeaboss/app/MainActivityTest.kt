@@ -101,6 +101,32 @@ class MainActivityTest {
     }
 
     @Test
+    fun `Approve on tablet or web opens the task's review on the web in a Custom Tab`() {
+        app.installBrowser("org.example.browser", customTabs = true)
+        val launch = Intent(app, MainActivity::class.java).putExtra(SignInViewModel.STUB_EXTRA, "allow")
+
+        ActivityScenario.launch<MainActivity>(launch).use { scenario ->
+            scenario.onActivity { activity -> activity.openReviewOnWeb(2701) }
+            val started = shadowOf(app).nextStartedActivity
+
+            assertEquals("${BuildConfig.STRIDE_SERVER_URL}/review?task=2701&web=1", started.dataString)
+            assertEquals("org.example.browser", started.`package`)
+            assertTrue(started.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+        }
+    }
+
+    @Test
+    fun `with no browser installed Approve on tablet or web opens nothing`() {
+        val launch = Intent(app, MainActivity::class.java).putExtra(SignInViewModel.STUB_EXTRA, "allow")
+
+        ActivityScenario.launch<MainActivity>(launch).use { scenario ->
+            scenario.onActivity { activity -> activity.openReviewOnWeb(2701) }
+
+            assertNull(shadowOf(app).nextStartedActivity)
+        }
+    }
+
+    @Test
     fun `a window given a new configuration beside the open browser keeps the sign-in waiting`() {
         pressSignInAndWait().use { scenario ->
             scenario.recreate()

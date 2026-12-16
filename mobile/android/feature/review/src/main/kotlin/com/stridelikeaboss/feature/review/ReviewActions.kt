@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stridelikeaboss.core.designsystem.R as DesignR
 import com.stridelikeaboss.core.designsystem.StrideButtonDefaults
+import com.stridelikeaboss.core.designsystem.StrideTextStyles
 import com.stridelikeaboss.core.designsystem.StrideTheme
 import com.stridelikeaboss.core.designsystem.component.dashedBorder
 import com.stridelikeaboss.core.designsystem.component.textScaled
@@ -50,7 +52,7 @@ import com.stridelikeaboss.core.designsystem.component.wrapping
 
 /** The pinned `.actionbar`: its 32 dp below the buttons sits above the system's navigation bar, over surface-2. */
 @Composable
-internal fun ActionBar(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit) {
+internal fun ActionBar(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit, onOpenOnWeb: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -68,7 +70,7 @@ internal fun ActionBar(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit)
         ) {
             BarButtons(modifier = Modifier.fillMaxWidth()) {
                 RequestChangesButton(state, onDecide, BAR_BUTTON, Modifier)
-                ApproveButton(state, onDecide, BAR_BUTTON, Modifier)
+                ApproveHereOrOnWeb(state, onDecide, onOpenOnWeb, BAR_BUTTON, Modifier)
             }
             if (state.needsConnection) NeedsConnection()
         }
@@ -116,13 +118,13 @@ private val BAR_GAP = 8.dp
 
 /** The board's `.inline-actions` at the largest sizes: the buttons follow the files, each across the width. */
 @Composable
-internal fun InlineActions(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit) {
+internal fun InlineActions(state: ReviewUiState, onDecide: (ReviewDecision) -> Unit, onOpenOnWeb: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag(ReviewTags.INLINE_ACTIONS),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         RequestChangesButton(state, onDecide, INLINE_BUTTON, Modifier.fillMaxWidth())
-        ApproveButton(state, onDecide, INLINE_BUTTON, Modifier.fillMaxWidth())
+        ApproveHereOrOnWeb(state, onDecide, onOpenOnWeb, INLINE_BUTTON, Modifier.fillMaxWidth())
         if (state.needsConnection) NeedsConnection()
     }
 }
@@ -192,6 +194,61 @@ private fun ApproveButton(
     }
 }
 
+/** Approve, or AndroidLarge's Approve on tablet or web in its place while the large-change guard shows. */
+@Composable
+private fun ApproveHereOrOnWeb(
+    state: ReviewUiState,
+    onDecide: (ReviewDecision) -> Unit,
+    onOpenOnWeb: () -> Unit,
+    size: ButtonSize,
+    modifier: Modifier
+) {
+    if (state.approvesElsewhere) {
+        WebButton(state.canOpenOnWeb, onOpenOnWeb, size, modifier)
+    } else {
+        ApproveButton(state, onDecide, size, modifier)
+    }
+}
+
+/** The board's outlined `.btn` at 14 sp with its external-link `.ico-sm`; TalkBack reads its hint as the action. */
+@Composable
+private fun WebButton(enabled: Boolean, onOpenOnWeb: () -> Unit, size: ButtonSize, modifier: Modifier) {
+    val hint = stringResource(DesignR.string.review_approve_elsewhere_hint)
+    DisabledLook(enabled) {
+        OutlinedButton(
+            onClick = onOpenOnWeb,
+            enabled = enabled,
+            shape = CircleShape,
+            colors = outlinedColors(),
+            border = if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+            contentPadding = size.padding,
+            modifier = modifier
+                .semantics {
+                    if (enabled) {
+                        onClick(label = hint) {
+                            onOpenOnWeb()
+                            true
+                        }
+                    }
+                }
+                .pill(enabled, size.minHeight)
+                .testTag(ReviewTags.OPEN_ON_WEB)
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_review_external),
+                contentDescription = null,
+                modifier = Modifier.size(textScaled(WEB_ICON))
+            )
+            Spacer(Modifier.size(6.dp))
+            Text(
+                text = stringResource(DesignR.string.review_approve_elsewhere),
+                style = StrideTextStyles.buttonSmall.wrapping(),
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
 /** A button that waits for a connection says so to TalkBack. */
 @Composable
 private fun Modifier.waiting(needsConnection: Boolean): Modifier {
@@ -232,3 +289,6 @@ internal fun outlinedColors() = ButtonDefaults.outlinedButtonColors(
 )
 
 private const val BUTTON_ICON = 20f
+
+/** The board's `.ico-sm`. */
+private const val WEB_ICON = 14f
