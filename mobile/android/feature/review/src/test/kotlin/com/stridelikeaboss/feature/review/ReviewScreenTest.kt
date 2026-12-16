@@ -245,6 +245,26 @@ class ReviewScreenTest {
     }
 
     @Test
+    fun `Changes requested names who picks them up, hides the buttons and Next goes on`() {
+        show(REVIEW.copy(changesRequested = ChangesRequestedNotice("W2701", "Claude")))
+
+        compose.onNodeWithText("Changes requested. W2701 is waiting for Claude to pick up the changes.")
+            .assertIsDisplayed()
+        compose.onAllNodesWithTag(ReviewTags.APPROVE).assertCountEquals(0)
+        compose.onAllNodesWithTag(ReviewTags.REQUEST_CHANGES).assertCountEquals(0)
+        compose.onNodeWithTag(ReviewTags.NEXT).assertIsDisplayed().performClick()
+        assertEquals(listOf("next"), calls)
+    }
+
+    @Test
+    fun `Changes requested with no agent says the agent`() {
+        show(REVIEW.copy(changesRequested = ChangesRequestedNotice("W2701", null)))
+
+        compose.onNodeWithText("Changes requested. W2701 is waiting for the agent to pick up the changes.")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `the plan notice offers the plans and closes`() {
         show(REVIEW.copy(planRequired = true))
 
@@ -313,8 +333,7 @@ class ReviewScreenTest {
             taskId = Reviews.TASK_ID,
             review = ReviewContent(Reviews.seatCount),
             fetchedAt = NOW,
-            now = NOW,
-            changesBuilt = true
+            now = NOW
         )
         const val NEEDS_CONNECTION = "Needs a connection"
     }

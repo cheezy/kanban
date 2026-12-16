@@ -38,7 +38,8 @@ import com.stridelikeaboss.core.designsystem.StrideTheme
  * above and below, [title] alone on its row, then [content], 16 dp from each
  * side and 14 dp apart, over the board's `--scrim`. Below it is only the
  * system's navigation bar inset, which the board's 24 px `.safe-bottom` stands
- * for. While [canDismiss] is false, a drag or a tap on the scrim leaves it open.
+ * for. It opens whole, never half way. While [canDismiss] is false, a drag or a
+ * tap on the scrim leaves it open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,8 +52,11 @@ public fun StrideSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val dismissible by rememberUpdatedState(canDismiss)
+    // No PartiallyExpanded anchor: Material stops a sheet taller than half the
+    // window at half, which left a long sheet's buttons below the fold.
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
+        enabledValues = OPEN_OR_HIDDEN,
         confirmValueChange = { target -> target != SheetValue.Hidden || dismissible }
     )
     ModalBottomSheet(
@@ -111,6 +115,9 @@ private fun Modifier.underHandle(overlap: Dp): Modifier = layout { measurable, c
 }
 
 private val MIN_TARGET = 48.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val OPEN_OR_HIDDEN = setOf(SheetValue.Hidden, SheetValue.Expanded)
 
 /** Material's drag handle: 22 dp above and below its grabber. */
 private val HANDLE_PADDING = 22.dp

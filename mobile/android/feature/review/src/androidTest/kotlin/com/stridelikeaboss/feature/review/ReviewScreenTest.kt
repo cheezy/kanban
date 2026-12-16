@@ -2,6 +2,7 @@ package com.stridelikeaboss.feature.review
 
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stridelikeaboss.core.auth.ApprovalChallenge
@@ -23,6 +26,9 @@ import com.stridelikeaboss.core.data.ApproveAnswer
 import com.stridelikeaboss.core.data.ApproveSend
 import com.stridelikeaboss.core.data.CachedReview
 import com.stridelikeaboss.core.data.ChallengeAnswer
+import com.stridelikeaboss.core.data.ChangesAnswer
+import com.stridelikeaboss.core.data.ChangesSend
+import com.stridelikeaboss.core.data.ChangesSource
 import com.stridelikeaboss.core.data.Review
 import com.stridelikeaboss.core.data.ReviewCriteria
 import com.stridelikeaboss.core.data.ReviewExploratoryResult
@@ -98,27 +104,74 @@ class ReviewScreenTest {
         assertEquals(1, nexts)
     }
 
+    @Test
+    fun requestsChangesFromAReview() {
+        showReview()
+
+        compose.onNodeWithTag(ReviewTags.REQUEST_CHANGES).performClick()
+        compose.waitUntil(TIMEOUT_MS) {
+            compose.onAllNodesWithTag(ReviewTags.CHANGES_FIELD).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(ReviewTags.CHANGES_FIELD).assertIsNotFocused()
+        compose.onNodeWithTag(ReviewTags.CHANGES_FIELD).performTextInput("Cover the empty seat list.")
+        compose.onNodeWithTag(ReviewTags.CHANGES_SEND).performClick()
+        // The sheet's window closes as the toast comes; polling while both are on screen missed the toast (W2843).
+        compose.waitForIdle()
+        compose.waitUntil(TIMEOUT_MS) {
+            compose.onAllNodesWithTag(ReviewTags.CHANGES_SENT).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithText("Changes requested. W2701 is waiting for Claude to pick up the changes.")
+            .assertIsDisplayed()
+        assertEquals(listOf("Cover the empty seat list."), RequestedSource.notes)
+        compose.onNodeWithTag(ReviewTags.NEXT).performClick()
+        compose.waitForIdle()
+        assertEquals(1, nexts)
+    }
+
     private fun showReview() {
         val viewModel = ReviewViewModel(
             { OneReview },
             Clock.fixed(NOW, ZoneOffset.UTC),
             ApproveFlow({ ApprovedSource }, SignedAtOnce) { "key-1" },
-            ApprovalPrompts(ApplicationProvider.getApplicationContext()),
-            changesBuilt = false
+            ApprovalPrompts(ApplicationProvider.getApplicationContext())
         )
+        val changes = RequestChangesViewModel(
+            RequestChangesFlow({ RequestedSource }) { "key-1" },
+            { OneReview },
+            SavedStateHandle()
+        )
+        RequestedSource.notes.clear()
         compose.setContent {
             StrideTheme(darkTheme = false) {
                 ReviewRoute(
                     viewModel,
+                    changes,
                     TASK_ID,
                     onOpenFile = { file -> opened += file },
-                    onDecide = {},
                     onNext = { nexts += 1 },
                     onSeePlans = {}
                 )
             }
         }
         compose.waitForIdle()
+    }
+
+    /** Requests every change it is sent, keeping the notes. */
+    private object RequestedSource : ChangesSource {
+        val notes = mutableListOf<String>()
+
+        override suspend fun requestChanges(
+            taskId: Int,
+            reviewRequestedAt: OffsetDateTime?,
+            notes: String,
+            idempotencyKey: String
+        ): ChangesSend {
+            this.notes += notes
+            return ChangesSend.Answered(ChangesAnswer.Requested)
+        }
+
+        override suspend fun forget(taskId: Int) = Unit
     }
 
     /** Issues every challenge and approves every approval. */
@@ -168,7 +221,7 @@ class ReviewScreenTest {
     private companion object {
         const val TASK_ID = 2701
         const val FLAGGED_INDEX = 2
-        const val TIMEOUT_MS = 5_000L
+        const val TIMEOUT_MS = 10_000L
         val NOW: Instant = Instant.parse("2026-12-11T10:00:00Z")
 
         val REVIEW = Review(

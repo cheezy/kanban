@@ -26,7 +26,7 @@ import com.stridelikeaboss.feature.now.NowRoute
 import com.stridelikeaboss.feature.now.NowViewModel
 import com.stridelikeaboss.feature.review.DiffRoute
 import com.stridelikeaboss.feature.review.DiffViewModel
-import com.stridelikeaboss.feature.review.ReviewDecisionRequest
+import com.stridelikeaboss.feature.review.RequestChangesViewModel
 import com.stridelikeaboss.feature.review.ReviewQueueRoute
 import com.stridelikeaboss.feature.review.ReviewQueueViewModel
 import com.stridelikeaboss.feature.review.ReviewRoute
@@ -55,6 +55,7 @@ internal class MainActivity : FragmentActivity() {
     private val now: NowViewModel by viewModels()
     private val review: ReviewQueueViewModel by viewModels()
     private val reviewDetail: ReviewViewModel by viewModels()
+    private val changes: RequestChangesViewModel by viewModels()
     private val diff: DiffViewModel by viewModels()
     internal val navigator = NowNavigator { destination ->
         when (destination) {
@@ -86,9 +87,9 @@ internal class MainActivity : FragmentActivity() {
                     reviewDetail = { taskId ->
                         ReviewRoute(
                             reviewDetail,
+                            changes,
                             taskId,
                             onOpenFile = shell::openReviewFile,
-                            onDecide = ::decide,
                             onNext = { shell.openNextReview(taskId) },
                             onSeePlans = { start(WebFallback.customTab(this, StrideWeb(server).pricing)) }
                         )
@@ -125,14 +126,6 @@ internal class MainActivity : FragmentActivity() {
         }
         super.onStop()
     }
-
-    /**
-     * Where Request changes goes once its flow is built; until then the
-     * review's view model keeps its button disabled, so none arrives. Approve
-     * runs in the review's own view model.
-     */
-    @Suppress("UnusedParameter")
-    private fun decide(request: ReviewDecisionRequest) = Unit
 
     private fun run(effect: SignInEffect) {
         when (effect) {

@@ -64,40 +64,47 @@ import com.stridelikeaboss.core.designsystem.component.TonePill
 import com.stridelikeaboss.core.designsystem.component.currentLocale
 import com.stridelikeaboss.core.designsystem.component.wrapping
 import java.util.TimeZone
+import kotlinx.coroutines.launch
 
 /**
  * The review of [taskId] over [viewModel], kept out of screenshots while it
- * shows. A file opens through [onOpenFile], Request changes goes through
- * [onDecide], and the Approved toast's Next and the plan notice's link go
- * through [onNext] and [onSeePlans]; Approve runs in the view model.
+ * shows, with the Request changes sheet over it from [changes]. A file opens
+ * through [onOpenFile], and a toast's Next and the plan notice's link go
+ * through [onNext] and [onSeePlans]; both decisions run in the view models.
  */
 @Composable
 public fun ReviewRoute(
     viewModel: ReviewViewModel,
+    changes: RequestChangesViewModel,
     taskId: Int,
     onOpenFile: (ReviewFile) -> Unit,
-    onDecide: (ReviewDecisionRequest) -> Unit,
     onNext: () -> Unit,
     onSeePlans: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val sheet by changes.uiState.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val activity = LocalContext.current.activity()
     val opens by rememberUpdatedState(onOpenFile)
-    val decides by rememberUpdatedState(onDecide)
     val nexts by rememberUpdatedState(onNext)
     val plans by rememberUpdatedState(onSeePlans)
     LaunchedEffect(viewModel, taskId) { viewModel.open(taskId) }
-    DisposableEffect(viewModel, activity) {
-        onDispose { viewModel.leave(activity?.isChangingConfigurations == true) }
+    DisposableEffect(viewModel, changes, activity) {
+        onDispose {
+            val changing = activity?.isChangingConfigurations == true
+            viewModel.leave(changing)
+            changes.leave(changing)
+        }
     }
-    LaunchedEffect(viewModel, lifecycle) {
+    LaunchedEffect(viewModel, changes, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch { changes.settled.collect(viewModel::settleChanges) }
             viewModel.requests.collect { request ->
                 when (request) {
                     is ReviewEffect.OpenFile -> opens(request.file)
-                    is ReviewEffect.Decide -> decides(request.request)
+                    is ReviewEffect.RequestChanges -> changes.open(request.target)
+                    ReviewEffect.CloseChanges -> changes.close()
                     ReviewEffect.Next -> nexts()
                     ReviewEffect.SeePlans -> plans()
                 }
@@ -105,6 +112,19 @@ public fun ReviewRoute(
         }
     }
     SecureWindow()
+    RequestChangesSheet(
+        sheet,
+        remember(changes) {
+            RequestChangesActions(
+                onType = changes::type,
+                onAdd = changes::add,
+                onSend = changes::send,
+                onDismiss = changes::dismiss,
+                onDismissPlan = changes::dismissPlan,
+                onSeePlans = { plans() }
+            )
+        }
+    )
     ReviewScreen(
         state = state,
         onOpenFile = viewModel::openFile,
@@ -156,6 +176,7 @@ internal fun ReviewScreen(
                 .widthIn(max = MAX_WIDTH)
                 .padding(start = 12.dp, end = 12.dp, bottom = 12.dp + if (pinned) 0.dp else bottomInset)
             state.approved?.let { approved -> ApprovedToast(approved, onNext, floating) }
+            state.changesRequested?.let { sent -> ChangesRequestedToast(sent, onNext, floating) }
             if (state.planRequired) PlanNotice(onSeePlans, onDismissPlan, floating)
         }
         if (pinned) ActionBar(state, onDecide)
@@ -384,6 +405,13 @@ internal object ReviewTags {
     const val LARGE = "review-large"
     const val PROBLEM = "review-problem"
     const val NEEDS_CONNECTION = "review-needs-connection"
+    const val CHANGES_SHEET = "review-changes-sheet"
+    const val CHANGES_FIELD = "review-changes-field"
+    const val CHANGES_CHIP = "review-changes-chip"
+    const val CHANGES_MESSAGE = "review-changes-message"
+    const val CHANGES_CANCEL = "review-changes-cancel"
+    const val CHANGES_SEND = "review-changes-send"
+    const val CHANGES_SENT = "review-changes-sent"
 }
 
 /** From this font scale the bar scrolls with the content, as AndroidLargestText draws it. */

@@ -292,6 +292,38 @@ class ReviewScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
+    fun changesRequestedPhoneLight() = capture(darkTheme = false, state = CHANGES)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun changesRequestedPhoneDark() = capture(darkTheme = true, state = CHANGES)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun changesRequestedPhoneLightLargestText() = capture(darkTheme = false, state = CHANGES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_PHONE)
+    fun changesRequestedPhoneDarkLargestText() = capture(darkTheme = true, state = CHANGES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun changesRequestedTabletLight() = capture(darkTheme = false, state = CHANGES)
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun changesRequestedTabletDark() = capture(darkTheme = true, state = CHANGES)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun changesRequestedTabletLightLargestText() = capture(darkTheme = false, state = CHANGES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = GERMAN_TABLET)
+    fun changesRequestedTabletDarkLargestText() = capture(darkTheme = true, state = CHANGES, fontScale = LARGEST)
+
+    @Test
+    @Config(qualifiers = PHONE)
     fun planRequiredPhoneLight() = capture(darkTheme = false, state = PLAN_REQUIRED)
 
     @Test
@@ -423,8 +455,7 @@ class ReviewScreenshotTest {
             taskId = Reviews.TASK_ID,
             review = ReviewContent(Reviews.seatCount),
             fetchedAt = NOW,
-            now = NOW,
-            changesBuilt = true
+            now = NOW
         )
         val DECIDED = REVIEW.copy(
             notice = ReviewNotice(
@@ -439,6 +470,9 @@ class ReviewScreenshotTest {
 
         // The AndroidApprove board's toast after an approval, which hides the decision buttons.
         val APPROVED = REVIEW.copy(approved = ApprovedNotice(listOf("W2702", "W2703")))
+
+        // The AndroidChanges board's toast once the changes went, which hides the decision buttons too.
+        val CHANGES = REVIEW.copy(changesRequested = ChangesRequestedNotice("W2701", "Claude"))
         val PLAN_REQUIRED = REVIEW.copy(planRequired = true)
         val LARGE = REVIEW.copy(review = ReviewContent(Reviews.large))
         val PROBLEM = REVIEW.copy(problem = ApproveProblem.EXPIRED)

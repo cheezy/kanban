@@ -210,27 +210,85 @@ class ReviewViewModelTest {
     }
 
     @Test
-    fun `keeps the fingerprint and files version`() = runTest(main) {
-        val deciding = model(changesBuilt = true)
-        val sent = effects(deciding)
-        deciding.open(Reviews.TASK_ID)
+    fun `Request changes opens the sheet on the review shown`() = runTest(main) {
+        val sent = effects(viewModel)
+        opened()
+
+        assertEquals(Reviews.FINGERPRINT, state.reviewFingerprint)
+        viewModel.decide(ReviewDecision.REQUEST_CHANGES)
         runCurrent()
 
-        assertEquals(Reviews.FINGERPRINT, deciding.uiState.value.reviewFingerprint)
-        assertEquals(Reviews.FILES_VERSION, deciding.uiState.value.filesVersion)
-        deciding.decide(ReviewDecision.REQUEST_CHANGES)
-        runCurrent()
-        assertEquals(
-            ReviewEffect.Decide(
-                ReviewDecisionRequest(
-                    Reviews.TASK_ID,
-                    ReviewDecision.REQUEST_CHANGES,
-                    Reviews.FINGERPRINT,
-                    Reviews.FILES_VERSION
-                )
-            ),
-            sent.tryReceive().getOrNull()
+        val target = ChangesTarget(
+            taskId = Reviews.TASK_ID,
+            identifier = Reviews.seatCount.identifier,
+            title = Reviews.seatCount.title,
+            agent = Reviews.seatCount.agent,
+            reviewRequestedAt = Reviews.seatCount.reviewRequestedAt,
+            findings = review.changesTarget().findings
         )
+        assertEquals(ReviewEffect.RequestChanges(target), sent.tryReceive().getOrNull())
+    }
+
+    @Test
+    fun `changes requested shows its toast and ends the review here`() = runTest(main) {
+        opened()
+        val notice = ChangesRequestedNotice(Reviews.seatCount.identifier, Reviews.seatCount.agent)
+
+        viewModel.settleChanges(ChangesOutcome.Sent(Reviews.TASK_ID, notice))
+        source.answer = { shown(Reviews.seatCount) }
+        viewModel.reload()
+        runCurrent()
+
+        assertEquals(notice, state.changesRequested)
+        assertFalse(state.showsActions)
+        assertFalse(state.canApprove)
+        assertFalse(state.canRequestChanges)
+        assertEquals(1, source.loads)
+    }
+
+    @Test
+    fun `a request for changes that met a 409 shows Already decided`() = runTest(main) {
+        opened()
+
+        val decided = ReviewConflict.AlreadyDecided(by = "Ana", decision = ReviewOutcome.CHANGES_REQUESTED, at = null)
+        viewModel.settleChanges(ChangesOutcome.Conflict(Reviews.TASK_ID, decided))
+
+        assertEquals(decided, state.notice?.conflict)
+        assertFalse(state.canRequestChanges)
+        assertNull(state.changesRequested)
+    }
+
+    @Test
+    fun `a request for changes that met a 404 says the review is gone`() = runTest(main) {
+        opened()
+
+        viewModel.settleChanges(ChangesOutcome.Gone(Reviews.TASK_ID))
+
+        assertTrue(state.unavailable)
+        assertNull(state.review)
+        assertEquals(ReviewScreenContent.UNAVAILABLE, state.content)
+    }
+
+    @Test
+    fun `a request for changes on another review is dropped`() = runTest(main) {
+        opened()
+        val notice = ChangesRequestedNotice("W1", null)
+
+        viewModel.settleChanges(ChangesOutcome.Sent(Reviews.TASK_ID + 1, notice))
+        viewModel.settleChanges(ChangesOutcome.Gone(Reviews.TASK_ID + 1))
+
+        assertNull(state.changesRequested)
+        assertFalse(state.unavailable)
+        assertTrue(state.canRequestChanges)
+    }
+
+    @Test
+    fun `a review gone while shown closes the sheet`() = runTest(main) {
+        val sent = effects(viewModel)
+        source.answer = { FakeReviewSource.Answer.Gone }
+        opened()
+
+        assertEquals(ReviewEffect.CloseChanges, sent.tryReceive().getOrNull())
     }
 
     @Test
@@ -298,41 +356,29 @@ class ReviewViewModelTest {
 
     @Test
     fun `buttons are disabled while a notice shows`() = runTest(main) {
-        val deciding = model(changesBuilt = true)
-        val sent = effects(deciding)
-        deciding.open(Reviews.TASK_ID)
-        runCurrent()
-        assertTrue(deciding.uiState.value.canApprove)
-        assertTrue(deciding.uiState.value.canRequestChanges)
+        val sent = effects(viewModel)
+        opened()
+        assertTrue(state.canApprove)
+        assertTrue(state.canRequestChanges)
 
-        deciding.showConflict(ReviewConflict.Resubmitted)
-        deciding.decide(ReviewDecision.APPROVE)
-        deciding.decide(ReviewDecision.REQUEST_CHANGES)
+        viewModel.showConflict(ReviewConflict.Resubmitted)
+        viewModel.decide(ReviewDecision.APPROVE)
+        viewModel.decide(ReviewDecision.REQUEST_CHANGES)
         runCurrent()
 
-        assertFalse(deciding.uiState.value.canApprove)
-        assertFalse(deciding.uiState.value.canRequestChanges)
+        assertFalse(state.canApprove)
+        assertFalse(state.canRequestChanges)
         assertTrue(sent.isEmpty)
         assertEquals(emptyList<FakeApprovalSource.Challenged>(), approval.challenges)
     }
 
     @Test
-    fun `Approve is enabled while Request changes waits for its flow`() = runTest(main) {
-        opened()
-
-        assertTrue(state.canApprove)
-        assertFalse(state.canRequestChanges)
-    }
-
-    @Test
     fun `a review not approvable here can only take changes`() = runTest(main) {
         source.answer = { shown(Reviews.seatCount.copy(approvableHere = false)) }
-        val deciding = model(changesBuilt = true)
-        deciding.open(Reviews.TASK_ID)
-        runCurrent()
+        opened()
 
-        assertFalse(deciding.uiState.value.canApprove)
-        assertTrue(deciding.uiState.value.canRequestChanges)
+        assertFalse(state.canApprove)
+        assertTrue(state.canRequestChanges)
     }
 
     @Test
@@ -651,12 +697,11 @@ class ReviewViewModelTest {
         assertFalse(state.approving)
     }
 
-    private fun model(changesBuilt: Boolean = false): ReviewViewModel = ReviewViewModel(
+    private fun model(): ReviewViewModel = ReviewViewModel(
         Lazy { source },
         FIXED_CLOCK,
         ApproveFlow(Lazy { approval }, signing, CountingKeys()),
-        ApprovalPrompts(ApplicationProvider.getApplicationContext()),
-        changesBuilt
+        ApprovalPrompts(ApplicationProvider.getApplicationContext())
     )
 
     private fun TestScope.opened() {

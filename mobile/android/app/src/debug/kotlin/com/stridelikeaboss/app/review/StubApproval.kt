@@ -10,14 +10,24 @@ import com.stridelikeaboss.core.data.ApprovalSource
 import com.stridelikeaboss.core.data.ApproveAnswer
 import com.stridelikeaboss.core.data.ApproveSend
 import com.stridelikeaboss.core.data.ChallengeAnswer
+import com.stridelikeaboss.core.data.ChangesAnswer
+import com.stridelikeaboss.core.data.ChangesSend
+import com.stridelikeaboss.core.data.ChangesSource
 import java.time.OffsetDateTime
 
 /**
- * A debug build's approval for a stub sign-in: the challenge is issued, the
- * signature is no signature and the approval is made, so a stub launch shows
- * Approved with no prompt, no key and nothing sent.
+ * A debug build's decisions for a stub sign-in: the challenge is issued, the
+ * signature is no signature and the approval or the request for changes is
+ * made, so a stub launch shows its toast with no prompt, no key and nothing sent.
  */
-internal object StubApproval : ApprovalSource, ApprovalSigning {
+internal object StubApproval : ApprovalSource, ApprovalSigning, ChangesSource {
+    override suspend fun requestChanges(
+        taskId: Int,
+        reviewRequestedAt: OffsetDateTime?,
+        notes: String,
+        idempotencyKey: String
+    ): ChangesSend = ChangesSend.Answered(ChangesAnswer.Requested)
+
     override suspend fun challenge(
         taskId: Int,
         reviewFingerprint: String,

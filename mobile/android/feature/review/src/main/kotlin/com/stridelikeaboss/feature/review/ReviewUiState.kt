@@ -18,10 +18,9 @@ internal data class ReviewUiState(
     val unavailable: Boolean = false,
     val notice: ReviewNotice? = null,
     val now: Instant = Instant.EPOCH,
-    /** False until the Request changes flow is built, which keeps its button disabled. */
-    val changesBuilt: Boolean = false,
     val approving: Boolean = false,
     val approved: ApprovedNotice? = null,
+    val changesRequested: ChangesRequestedNotice? = null,
     val problem: ApproveProblem? = null,
     val planRequired: Boolean = false,
     /** The server answered too_large_for_phone, so the guard shows over whatever the reload brings. */
@@ -32,13 +31,14 @@ internal data class ReviewUiState(
     /** The fetch time the offline banner names, or null while the review shown is current. */
     val offlineSince: Instant? get() = fetchedAt.takeIf { isOffline && review != null }
 
-    /** Kept from the review shown, for the decision the next goal sends with them. */
+    /** Kept from the review shown, which an approval names. */
     val reviewFingerprint: String? get() = review?.review?.reviewFingerprint
 
-    val filesVersion: String? get() = review?.review?.filesVersion
+    /** Approved, or changes requested, here: the review is over for this screen. */
+    val decided: Boolean get() = approved != null || changesRequested != null
 
     val decidable: Boolean
-        get() = review != null && notice == null && !isOffline && !unavailable && !approving && approved == null
+        get() = review != null && notice == null && !isOffline && !unavailable && !approving && !decided
 
     /** The large-change guard's size line, or null while a phone may approve the review shown. */
     val largeChangeText: ReviewText?
@@ -46,7 +46,7 @@ internal data class ReviewUiState(
 
     val canApprove: Boolean get() = decidable && largeChangeText == null
 
-    val canRequestChanges: Boolean get() = changesBuilt && decidable
+    val canRequestChanges: Boolean get() = decidable
 
     val problemText: ReviewText? get() = problem?.text
 
@@ -58,8 +58,8 @@ internal data class ReviewUiState(
             else -> ReviewScreenContent.LOADING
         }
 
-    /** Whether the decision buttons show: once approved here the review is over. */
-    val showsActions: Boolean get() = content == ReviewScreenContent.REVIEW && approved == null
+    /** Whether the decision buttons show: once decided here the review is over. */
+    val showsActions: Boolean get() = content == ReviewScreenContent.REVIEW && !decided
 
     /** Whether the buttons say they wait for a connection: offline, the review shown is a saved copy. */
     val needsConnection: Boolean get() = showsActions && isOffline

@@ -289,7 +289,7 @@ internal data class ReviewFileRow(val file: ReviewedFile) {
 
 private fun number(value: Int, locale: Locale): String = NumberFormat.getIntegerInstance(locale).format(value)
 
-private val ReviewSection.label: Int
+internal val ReviewSection.label: Int
     get() = when (this) {
         ReviewSection.ACCEPTANCE_CRITERIA -> DesignR.string.verdict_section_acceptance_criteria
         ReviewSection.TESTING_STRATEGY -> DesignR.string.verdict_section_testing_strategy

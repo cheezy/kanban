@@ -9,6 +9,7 @@ import com.stridelikeaboss.core.auth.ServerConfig
 import com.stridelikeaboss.core.data.ApprovalRepository
 import com.stridelikeaboss.core.data.ApprovalSource
 import com.stridelikeaboss.core.data.Cache
+import com.stridelikeaboss.core.data.ChangesSource
 import com.stridelikeaboss.core.data.Connectivity
 import com.stridelikeaboss.core.data.ReviewFileRepository
 import com.stridelikeaboss.core.data.ReviewFileSource
@@ -16,6 +17,7 @@ import com.stridelikeaboss.core.data.ReviewQueueRepository
 import com.stridelikeaboss.core.data.ReviewQueueSource
 import com.stridelikeaboss.core.data.ReviewRepository
 import com.stridelikeaboss.core.data.ReviewSource
+import com.stridelikeaboss.core.data.changesSource
 import com.stridelikeaboss.core.network.StrideApi
 import com.stridelikeaboss.core.network.live.LiveChannel
 import dagger.BindsOptionalOf
@@ -56,6 +58,12 @@ internal fun interface StubApprovalSource {
     fun approval(mode: String?): ApprovalSource?
 }
 
+/** A debug build's stub of a request for changes, from no server at all. A release build binds none. */
+internal fun interface StubChangesSource {
+    /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
+    fun changes(mode: String?): ChangesSource?
+}
+
 /** A debug build's stub of the approval's signing, with no prompt and no key. A release build binds none. */
 internal fun interface StubApprovalSigning {
     /** The stub for the sign-in stub named [mode], or null when [mode] names none. */
@@ -63,7 +71,7 @@ internal fun interface StubApprovalSigning {
 }
 
 /**
- * What the Review queue, a review, its files and its approval read: through the one API client, cache and live
+ * What the Review queue, a review, its files and its decisions read: through the one API client, cache and live
  * channel, or a debug build's stub when the launch names one. The clock is
  * NowModule's, which the same component already provides.
  */
@@ -89,6 +97,10 @@ internal abstract class ReviewModule {
     /** Bound only by a debug build, in its own source set. */
     @BindsOptionalOf
     abstract fun stubApprovalSigning(): StubApprovalSigning
+
+    /** Bound only by a debug build, in its own source set. */
+    @BindsOptionalOf
+    abstract fun stubChanges(): StubChangesSource
 
     companion object {
         @Provides
@@ -142,6 +154,15 @@ internal abstract class ReviewModule {
             cache: Provider<Cache>
         ): ApprovalSource = stub.getOrNull()?.approval(launch.get<String>(SignInViewModel.STUB_EXTRA))
             ?: ApprovalRepository.create(api.get(), cache.get())
+
+        @Provides
+        fun changes(
+            stub: Optional<StubChangesSource>,
+            launch: SavedStateHandle,
+            api: Provider<StrideApi>,
+            cache: Provider<Cache>
+        ): ChangesSource = stub.getOrNull()?.changes(launch.get<String>(SignInViewModel.STUB_EXTRA))
+            ?: changesSource(api.get(), cache.get())
 
         /** The Keystore calls run on the client's threads, and the prompt over the activity on screen. */
         @Provides

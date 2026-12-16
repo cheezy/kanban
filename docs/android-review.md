@@ -63,11 +63,12 @@ inline Approve shows iOS's Face ID glyph.
 ## Deciding and a 409
 
 Request changes and Approve are enabled only from the `UiState`'s
-`canApprove` and `canRequestChanges`. Request changes stays disabled until
-its flow is built (`changesBuilt`). Both are disabled while a notice shows,
-offline, while an approval is on its way and after one went through. Approve
-is disabled too while the large-change guard shows. A decision is sent with
-the fingerprint and files version of the review on screen.
+`canApprove` and `canRequestChanges`. Both are disabled while a notice
+shows, offline, while an approval is on its way and after the review was
+decided here. Approve is disabled too while the large-change guard shows. A
+decision names the version of the review on screen: an approval by its
+`review_fingerprint` and `review_requested_at`, a request for changes by its
+`review_requested_at`.
 
 ## Approving
 
@@ -115,6 +116,44 @@ A 409's body becomes a `ReviewConflict` (`ReviewConflict.fromBody`), which
   the server did not say.
 - `Resubmitted`, which an "edited" 409 reads as too, says the agent sent a new
   version and offers Reload, which fetches the review again.
+
+## Requesting changes
+
+Request changes opens the Request changes sheet over the review, following
+the AndroidChanges and AndroidPlanRequired boards and the server's contract
+in [api/me_review_request_changes.md](api/me_review_request_changes.md).
+`RequestChangesViewModel` (feature:review) holds the sheet, and core:data's
+`ChangesSource`, which `ChangesRepository` is in the app, sends the request.
+
+- The sheet names the task and has one field, "What needs to change". Send
+  waits until the notes hold something visible by the server's rule:
+  whitespace, separators, controls, formats and marks alone count as blank,
+  more than 10,000 codepoints is refused, and so is a NUL. The notes are sent
+  without the blank space around them.
+- A chip for each failed verdict with a note, and for the pitfalls, adds
+  that note once, at the end, after a blank line.
+- The notes are kept in the view model's `SavedStateHandle`, so they survive
+  a rotation, and Cancel keeps them for the next open on the same review.
+- Send sends the notes with a new `Idempotency-Key`. When the request does
+  not reach Stride it is sent once more with the same key and body; a send
+  after that takes a new key.
+- While the notes are on their way the sheet cannot be dismissed and its
+  field and buttons wait; a close asked for meanwhile waits for the answer.
+- A request that went through, a 409 Already decided and a 404 close the
+  sheet and forget the cached review and its diffs. The review then shows
+  the Changes requested toast with Next, the 409 notice, or "This review is
+  no longer waiting for you". A 409 for a new version keeps the cache and
+  offers Reload.
+- A 403 `plan_required` shows the Organization plan notice with See the
+  plans inside the sheet and keeps the notes; a 422, another 403, a 429 and
+  any other failure say so in the sheet and keep them too.
+- The sheet closes, and its notes go, when the review is gone on a reload,
+  at sign-out and when the screen leaves for another route, never while
+  sending.
+
+The sheet is core:designsystem's `StrideSheet`, which opens whole: it offers
+no half-open anchor, so a sheet taller than half the window does not stop
+half way with its buttons below the fold.
 
 ## Offline
 
@@ -165,3 +204,14 @@ window was secure before the first came.
 - `ReviewScreenshotTest` also draws the Approved toast, the plan notice, the
   large-change guard and a problem notice, and `ReviewScreenTest` checks the
   review keeps to its width on a tablet.
+- `ChangesRepositoryTest` (core:data): the request, its `Idempotency-Key`,
+  each status the contract names and the cache's forget.
+- `RequestChangesViewModelTest`: the text rule, the chips, the one resend
+  with the same key, each answer, the sheet staying open while sending and
+  the notes kept through a rotation and a Cancel.
+- `RequestChangesSheetTest` and `RequestChangesScreenshotTest`: what the
+  sheet shows and reads to TalkBack, and each of its states in both themes,
+  at 100% and 200%, on the phone and the tablet; and on an emulator,
+  `ReviewScreenTest` requests changes from a review under the Accessibility
+  Test Framework checks.
+- `StrideSheetTest` (core:designsystem): a tall sheet opens whole.

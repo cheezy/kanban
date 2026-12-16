@@ -6,6 +6,7 @@ import com.stridelikeaboss.app.now.StubTaskActionSource
 import com.stridelikeaboss.app.review.StubApproval
 import com.stridelikeaboss.app.review.StubApprovalSigning
 import com.stridelikeaboss.app.review.StubApprovalSource
+import com.stridelikeaboss.app.review.StubChangesSource
 import com.stridelikeaboss.app.review.StubReviewFileSource
 import com.stridelikeaboss.app.review.StubReviewQueueSource
 import com.stridelikeaboss.app.review.StubReviewSource
@@ -45,6 +46,9 @@ internal object DebugSignInModule {
 
     @Provides
     fun stubApproval(): StubApprovalSource = StubApprovalSource { mode -> StubSignIn.named(mode)?.let { StubApproval } }
+
+    @Provides
+    fun stubChanges(): StubChangesSource = StubChangesSource { mode -> StubSignIn.named(mode)?.let { StubApproval } }
 
     @Provides
     fun stubApprovalSigning(): StubApprovalSigning =
