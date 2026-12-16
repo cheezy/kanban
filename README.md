@@ -164,8 +164,8 @@ job emits.
 
 The native iPhone, iPad and Android apps live in `mobile/`, beside the Phoenix
 app at the repository root. `mobile/ios/` holds the iPhone and iPad app, which
-is built and being tested before its first beta; it is not on TestFlight or in
-the App Store yet ([iOS Release](docs/ios-release.md)). `mobile/android/` holds
+is in the App Store as version 1.0.0, released in December 2026
+([iOS Release](docs/ios-release.md)). `mobile/android/` holds
 the Android app's Gradle project, which follows the iOS app
 ([phased delivery](docs/plans/NATIVE-MOBILE-APPS-PHASE-1-DESIGN.md#20-phased-delivery));
 its build and test commands are in

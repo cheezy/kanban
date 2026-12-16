@@ -416,12 +416,43 @@ have no fastlane installed, so it is checked for syntax only, with
 read from fastlane 2.242.0's source. Keep it to Ruby 2.6 syntax so that check
 still works.
 
+## The 1.0.0 App Store release
+
+Version 1.0.0 build 2, the build tagged `ios-v1.0.0-beta.2`, was submitted,
+approved by App Review and released by hand in December 2026. Before that, the
+app was opened to every plan, so it shows no locked screen and no link to the
+pricing page, and App Review's rule on links to buy outside the app does not
+arise.
+
+- **The listing** was written in App Store Connect by hand. English (Canada)
+  is the primary language, with no separate U.S. or U.K. English page, and
+  each other language has its own page. The drafts are kept out of the
+  repository.
+- **The screenshots** were taken in the Simulator from a Release build signed
+  in as the demo account, with the status bar set to 9:41 through
+  `xcrun simctl status_bar`. The version page took the iPhone 6.3-inch size,
+  1206 by 2622 (an iPhone 17 Pro), and the iPad 13-inch size, 2064 by 2752
+  (an iPad Pro 13-inch). They are in English only, and every language uses
+  them. The Header and Search Results artwork is optional and was left empty.
+- **The demo account** for App Review is made and reset on production with
+  `./app_review_demo.sh`. Reset it just before each submission, so its times
+  are fresh. Its sign-in goes only into App Store Connect's App Review
+  Information, never into the repository, a task or a log.
+- **After the release**, `:mobile_app_preview` was turned on for everyone
+  ([The mobile app preview](feature-flags.md#the-mobile-app-preview)).
+
 ## What is not done yet
 
 - Certificate SA8PCMJ593 and the profiles run 47572616721 made are to be
   revoked and deleted at Apple; that has not been confirmed here.
 - External testers, Apple's beta review and the App Store submission stay
   manual, in App Store Connect.
+- The listing is not in the repository, and there is no fastlane lane that
+  uploads it; it is edited in App Store Connect.
+- No UI test or script makes the store screenshots; they were taken by hand.
+- The exploratory charters of the design's section 19.4 have not been run.
+- The web has no `/support` page; the Support URL is
+  `https://www.stridelikeaboss.com/resources`.
 
 ## Release run history
 
