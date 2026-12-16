@@ -1332,6 +1332,36 @@ EOF],
       assert review(ctx) == nil
     end
 
+    test "lets the task review through after a test-only edit the record proves, made after the last Android round",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      File.touch!(Path.join(ctx.root, @review_test), unix(ctx, 100))
+      break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:9")])
+
+      assert review(ctx) == nil
+    end
+
+    test "refuses a test-only edit after the last Android round that the record does not prove",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      File.touch!(Path.join(ctx.root, @review_test), unix(ctx, 100))
+      break_it_record(ctx, "W1", [proven("#{@review_test}:5")])
+
+      reason = denied!(review(ctx))
+      assert reason =~ "no stride-android-reviewer run started after the last Kotlin change"
+    end
+
+    test "refuses when app code changed after the last Android round beside a proven test edit",
+         ctx do
+      add_test_file(ctx, @review_test, @kotlin_test)
+      File.touch!(Path.join(ctx.root, @review_test), unix(ctx, 100))
+      File.touch!(ctx.kotlin, unix(ctx, 100))
+      break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:9")])
+
+      assert denied!(review(ctx)) =~
+               "no stride-android-reviewer run started after the last Kotlin change"
+    end
+
     test "asks only for the tests the branch changes in a file main already has", ctx do
       git!(ctx.root, ["checkout", "--quiet", "main"])
       commit!(ctx.root, %{@review_test => @kotlin_test}, "Add the tests")
@@ -1630,7 +1660,8 @@ EOF],
       assert claim_call(ctx) == nil
     end
 
-    test "leaves a Phoenix task alone unless the Android hook set is on", ctx do
+    test "leaves a Phoenix task alone, and counts mobile work only while the Android hook set is on",
+         ctx do
       assert claim_call(ctx) == nil
 
       commit!(ctx.root, %{"lib/kanban/a.ex" => "defmodule A, do: nil\n"}, "Completed task W7: A")
@@ -1640,7 +1671,15 @@ EOF],
       |> Path.join(".stride.md")
       |> File.write!("## after_doing\nbash test/android_checks.sh\n")
 
-      assert denied!(claim_call(ctx)) =~ "W7 was an Android task"
+      assert claim_call(ctx) == nil
+
+      commit!(
+        ctx.root,
+        %{"lib/kanban/mobile/strings/msgids.ex" => "# strings\n"},
+        "Completed task W8: Strings"
+      )
+
+      assert denied!(claim_call(ctx)) =~ "W8 was an Android task"
     end
 
     test "leaves a task that touched only the Android copy of the API contract alone", ctx do

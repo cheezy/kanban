@@ -838,7 +838,7 @@ def pre_agent(root, data):
     if missing:
         problems.append("these skills were not loaded since the task claim: " + ", ".join(f"{n} ({why})" for n, why in missing))
     for folder, endings, language, reviewer in REVIEWERS:
-        problem = reviewer_missing(root, files, transcripts, folder, endings, language, reviewer)
+        problem = reviewer_missing(root, files, transcripts, folder, endings, language, reviewer, tool_input)
         if problem:
             problems.append(problem)
     problem = break_its_missing(root, files, tool_input)
@@ -1163,7 +1163,7 @@ def boards_in(entry):
     return names
 
 
-def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer):
+def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer, tool_input=None):
     """Why the review must wait for this platform's reviewer agent, or None: the branch
     changes its files and no run of the agent started after the newest change."""
     changed = [f for f in files if f.startswith(folder) and f.endswith(endings) and os.path.isfile(os.path.join(root, f))]
@@ -1172,6 +1172,8 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
     newest = max(os.path.getmtime(os.path.join(root, f)) for f in changed)
     runs = [t for t in (last_agent_run(p, reviewer) for p in transcripts) if t]
     if runs and max(runs) >= newest:
+        return None
+    if runs and reviewer == ANDROID_REVIEWER and proven_test_edits_only(root, changed, max(runs), tool_input):
         return None
     return (
         f"the branch changes {language} files and no {reviewer} run started after the last {language} change "
@@ -1363,6 +1365,28 @@ def small_fix(root, files):
     if not files or not all(SMALL_FIX.match(f) and not f.endswith("AndroidManifest.xml") for f in files):
         return False
     return not any(MAIN_KOTLIN.match(f) for f in added_files(root))
+
+
+def proven_test_edits_only(root, changed, last_run, tool_input):
+    """Whether every Kotlin file changed since the last stride-android-reviewer run is a
+    test whose changed tests the break-it record proves. W2841's third round ended on a
+    one-line assertion deletion, and the cap made a fourth round over the whole branch
+    the only way to the task review; the task reviewer reads that line anyway, and the
+    break-it shows the test still fails when its code breaks (the user, 2026-12-16)."""
+    since = [f for f in changed if os.path.getmtime(os.path.join(root, f)) > last_run]
+    if not since or not all(KOTLIN_TEST.match(f) for f in since):
+        return False
+    task = task_id(root, tool_input or {})
+    if not task:
+        return False
+    entries, trouble = read_break_its(root, f".stride/.break-it-{task}.json")
+    if trouble:
+        return False
+    return all(
+        sum(1 for e in entries if proven_entry(e) and entry_hits(e, rel, line, end, digest)) >= needed
+        for f in since
+        for rel, line, end, _name, needed, digest in changed_tests(root, f)
+    )
 
 
 def break_its_missing(root, files, tool_input):

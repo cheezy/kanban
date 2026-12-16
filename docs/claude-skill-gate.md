@@ -206,7 +206,12 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   stride-android skills and the `android-skills` the change needs, reviews
   every changed Kotlin and Gradle file against them, runs
   `mix android.lessons`, and returns one bounded JSON block of findings. A run
-  of one app's reviewer never counts for the other app.
+  of one app's reviewer never counts for the other app. Edits made after the
+  last Android round need no new round when every one of them is a test file
+  (`src/test` or `src/androidTest`) and the break-it record proves each test
+  they change: the task reviewer reads those lines anyway, and the break-it
+  shows the test still fails when its code breaks. App code, `.kts` files and
+  an unproven test still need a new round (W2841, the user, 2026-12-16).
 - **On an Android branch, a break-it record proves every test it adds or
   changes (W2826).** The check runs on a branch that changes Kotlin or Gradle
   under `mobile/android/`. It also runs when the Android hook set is on
