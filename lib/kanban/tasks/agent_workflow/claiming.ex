@@ -9,9 +9,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   the task, so a refused or failed move records nothing.
 
   Not a public entry point. `Kanban.Tasks.AgentWorkflow` owns the public API,
-  its defaults and its documentation, and delegates `claim_next_task/6` and
-  `unclaim_task/3` here with every argument; callers outside the agent
-  workflow call the facade, never this module.
+  its defaults and its documentation, and delegates `claim_next_task/6`,
+  `unclaim_task/3` and `claim_duration_seconds/0` here with every argument;
+  callers outside the agent workflow call the facade, never this module.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -33,6 +33,13 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
   alias Kanban.Tasks.TaskTelemetry
 
   require Logger
+
+  # How long a claim lasts: from the claim, and from each heartbeat the
+  # holder sends (`Kanban.AgentActivity`).
+  @claim_duration_seconds 60 * 60
+
+  @doc false
+  def claim_duration_seconds, do: @claim_duration_seconds
 
   @doc false
   def claim_next_task(agent_capabilities, user, board_id, task_identifier, agent_name, claimed_by) do
@@ -96,7 +103,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Claiming do
     board = Repo.get!(Kanban.Boards.Board, board_id)
     doing_column = Support.get_column_by_name(board_id, "Doing")
     now = DateTime.utc_now()
-    expires_at = now |> DateTime.add(60 * 60, :second)
+    expires_at = DateTime.add(now, @claim_duration_seconds, :second)
     claim = %{now: now, expires_at: expires_at, claimed_by: agent.claimed_by}
 
     task

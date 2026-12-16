@@ -113,6 +113,25 @@ defmodule Kanban.Tasks.AgentWorkflow.ReviewTest do
       assert doing_task.reviewed_by_id == ctx.user.id
     end
 
+    test "a return to Doing gives an expired claim a fresh hour", ctx do
+      # The review outlasted the claim's hour; the holder's heartbeats would
+      # otherwise be refused as claim_expired.
+      expired =
+        DateTime.utc_now() |> DateTime.add(-30 * 60, :second) |> DateTime.truncate(:second)
+
+      task =
+        ctx.in_review_task
+        |> Ecto.Changeset.change(claim_expires_at: expired)
+        |> Repo.update!()
+        |> set_review_status(:changes_requested, ctx.user)
+
+      assert {:ok, doing_task} = AgentWorkflow.mark_reviewed(task, ctx.user)
+
+      remaining = DateTime.diff(doing_task.claim_expires_at, DateTime.utc_now(), :second)
+      duration = AgentWorkflow.claim_duration_seconds()
+      assert remaining in (duration - 5)..duration
+    end
+
     test "rejected moves the task back to Doing", ctx do
       task = set_review_status(ctx.in_review_task, :rejected, ctx.user)
 

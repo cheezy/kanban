@@ -83,6 +83,20 @@ defmodule Kanban.Tasks.AgentWorkflow.ClaimingTest do
       assert_in_delta diff, 3600, 5
     end
 
+    test "a claim with no heartbeat expires claim_duration_seconds after the claim", ctx do
+      _task = create_open_task(ctx.ready, ctx.user)
+
+      {:ok, claimed, _} =
+        AgentWorkflow.claim_next_task([], ctx.user, ctx.board.id, nil, "Claude")
+
+      stored = Repo.get!(Task, claimed.id)
+
+      assert AgentWorkflow.claim_duration_seconds() == 60 * 60
+
+      assert DateTime.diff(stored.claim_expires_at, stored.claimed_at, :second) ==
+               AgentWorkflow.claim_duration_seconds()
+    end
+
     test "arity 2 fills the capabilities, identifier and agent name defaults", ctx do
       task = create_open_task(ctx.ready, ctx.user)
 

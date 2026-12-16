@@ -858,7 +858,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert monitoring =~ "the task stays in **Doing**"
 
       assert File.read!("lib/kanban/tasks/agent_workflow/claiming.ex") =~
-               "DateTime.add(60 * 60, :second)"
+               "@claim_duration_seconds 60 * 60"
 
       assert File.read!("lib/kanban/notifications/claim_expiry_worker.ex") =~ "never unclaims"
 
@@ -1462,7 +1462,7 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       claiming = File.read!("lib/kanban/tasks/agent_workflow/claiming.ex")
 
       assert workflow =~ "A claim lasts 60 minutes"
-      assert claiming =~ "DateTime.add(60 * 60, :second)"
+      assert claiming =~ "@claim_duration_seconds 60 * 60"
       assert workflow =~ "moves it to **Doing**"
       assert claiming =~ ~s{get_column_by_name(board_id, "Doing")}
       assert File.read!("lib/kanban/notifications/claim_expiry_worker.ex") =~ "never unclaims"

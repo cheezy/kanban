@@ -46,10 +46,11 @@ defmodule Kanban.Tasks.AgentWorkflow do
       `workflow_steps` shape check), with all their private helpers.
 
   What stays here is only the public API — claim, complete, review, unclaim,
-  mark done and `authorized_reviewer?/2`, with the defaults and documentation
-  of each. `claim_next_task` and `unclaim_task` pass every argument through to
-  `Claiming`, `complete_task` to `Completion`, and `mark_reviewed`, `mark_done`
-  and `authorized_reviewer?` to `Review`.
+  mark done, `authorized_reviewer?/2` and `claim_duration_seconds/0`, with
+  the defaults and documentation of each. `claim_next_task`, `unclaim_task`
+  and `claim_duration_seconds` pass every argument through to `Claiming`,
+  `complete_task` to `Completion`, and `mark_reviewed`, `mark_done` and
+  `authorized_reviewer?` to `Review`.
   """
 
   alias Kanban.Tasks.AgentWorkflow.Claiming
@@ -153,4 +154,13 @@ defmodule Kanban.Tasks.AgentWorkflow do
   would otherwise let a read-only member write review fields (D138).
   """
   defdelegate authorized_reviewer?(board_id, user), to: Review
+
+  @doc """
+  Returns how long a claim lasts, in seconds (60 minutes): a claim's
+  `claim_expires_at` is this long after the claim, and each heartbeat the
+  claim holder sends (`Kanban.AgentActivity`) moves it to this long after the
+  heartbeat.
+  """
+  @spec claim_duration_seconds() :: pos_integer()
+  defdelegate claim_duration_seconds(), to: Claiming
 end

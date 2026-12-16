@@ -294,6 +294,201 @@ defmodule Kanban.AgentActivityTest do
     end
   end
 
+  describe "record_events/4 claim extension and expiry" do
+    defp set_expiry(task, expires_at) do
+      {1, _} =
+        from(t in Task, where: t.id == ^task.id)
+        |> Repo.update_all(set: [claim_expires_at: expires_at])
+    end
+
+    defp record_at(user, task, params, now) do
+      user
+      |> Scope.for_user()
+      |> AgentActivity.record_events(fresh(task), params, now: now)
+    end
+
+    defp duration, do: Tasks.AgentWorkflow.claim_duration_seconds()
+
+    test "the claim lasts 60 minutes", _ctx do
+      assert duration() == 60 * 60
+    end
+
+    test "extends claim_expires_at by 60 minutes on a heartbeat", ctx do
+      now = DateTime.utc_now()
+      set_expiry(ctx.task, DateTime.add(now, 5 * 60, :second) |> DateTime.truncate(:second))
+
+      assert {:ok, %{accepted: 1}} = record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), now)
+
+      expected = now |> DateTime.truncate(:second) |> DateTime.add(duration(), :second)
+      assert fresh(ctx.task).claim_expires_at == expected
+      assert fresh(ctx.task).last_signal_at == now
+    end
+
+    test "heartbeat at the exact expiry instant", ctx do
+      expires = DateTime.utc_now() |> DateTime.add(5 * 60, :second) |> DateTime.truncate(:second)
+
+      # At the expiry second the claim query does not yet free the task
+      # (claim_expires_at < now), so the heartbeat is still accepted.
+      for now <- [expires, DateTime.add(expires, 500, :millisecond)] do
+        set_expiry(ctx.task, expires)
+
+        assert {:ok, _} = record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), now)
+        assert fresh(ctx.task).claim_expires_at == DateTime.add(expires, duration(), :second)
+      end
+
+      set_expiry(ctx.task, expires)
+      age_signal(ctx.task)
+      one_second_later = DateTime.add(expires, 1, :second)
+
+      assert {:error, :claim_expired} =
+               record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), one_second_later)
+
+      assert fresh(ctx.task).claim_expires_at == expires
+      assert fresh(ctx.task).last_signal_at == @old_signal
+    end
+
+    test "refuses a heartbeat after expiry as claim_expired and changes nothing", ctx do
+      expired = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
+      set_expiry(ctx.task, expired)
+      before = fresh(ctx.task)
+      attach_telemetry([@event])
+
+      assert {:error, :claim_expired} = record(ctx.owner, ctx.task, heartbeat(ctx.claim_id))
+
+      after_report = fresh(ctx.task)
+      assert after_report.claim_expires_at == expired
+      assert after_report.last_signal_at == @old_signal
+      assert after_report.updated_at == before.updated_at
+      refute_receive {:telemetry_event, @event, _, _}
+    end
+
+    test "refuses as claim_expired when the claim expires between the check and the write",
+         ctx do
+      # The struct read before the expiry still passes the check, so the SQL
+      # guard is what refuses the write.
+      stale = fresh(ctx.task)
+      expired = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
+      set_expiry(ctx.task, expired)
+
+      assert {:error, :claim_expired} = record_stale(ctx.owner, stale, heartbeat(ctx.claim_id))
+      assert fresh(ctx.task).claim_expires_at == expired
+      assert fresh(ctx.task).last_signal_at == @old_signal
+    end
+
+    test "answers not_claim_holder after another agent reclaims", ctx do
+      expire_and_reopen(ctx)
+
+      {:ok, again, _} =
+        Tasks.claim_next_task([], ctx.owner, ctx.board.id, ctx.task.identifier, "Other agent")
+
+      assert {:error, :not_claim_holder} = record(ctx.owner, ctx.task, heartbeat(ctx.claim_id))
+      assert {:ok, _} = record(ctx.owner, ctx.task, heartbeat(again.claim_id))
+
+      # Once the new claim has expired too, the old claim_id is still not
+      # the holder, and only the new one is told its claim expired.
+      set_expiry(ctx.task, :second |> DateTime.utc_now() |> DateTime.add(-60, :second))
+      assert {:error, :not_claim_holder} = record(ctx.owner, ctx.task, heartbeat(ctx.claim_id))
+      assert {:error, :claim_expired} = record(ctx.owner, ctx.task, heartbeat(again.claim_id))
+    end
+
+    test "a heartbeat racing a reclaim leaves one holder", ctx do
+      # The earlier holder read the task after its claim expired, then the
+      # reclaim landed before its report: the stale claim_id is answered
+      # not_claim_holder, not claim_expired.
+      expire_and_reopen(ctx)
+      stale = fresh(ctx.task)
+
+      {:ok, again, _} =
+        Tasks.claim_next_task([], ctx.owner, ctx.board.id, ctx.task.identifier, "Other agent")
+
+      claimed = fresh(ctx.task)
+
+      # The earlier holder's report, from a struct read before the reclaim,
+      # neither moves the new claim's expiry nor its signal.
+      assert {:error, :not_claim_holder} =
+               record_stale(ctx.owner, stale, heartbeat(ctx.claim_id))
+
+      after_race = fresh(ctx.task)
+      assert TaskClaim.latest_id(ctx.task.id) == again.claim_id
+      assert after_race.claimed_by_agent == "Other agent"
+      assert after_race.claim_expires_at == claimed.claim_expires_at
+      assert after_race.last_signal_at == claimed.last_signal_at
+    end
+
+    test "extends the claim on a task in Review", ctx do
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [column_id: ctx.cols["Review"].id])
+
+      # The claim made in setup already ends an hour from now, so start it
+      # nearer for the extension to show.
+      now = DateTime.utc_now()
+      set_expiry(ctx.task, now |> DateTime.add(5 * 60, :second) |> DateTime.truncate(:second))
+
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), now)
+
+      assert fresh(ctx.task).claim_expires_at ==
+               now |> DateTime.truncate(:second) |> DateTime.add(duration(), :second)
+    end
+
+    test "refuses as claim_expired a heartbeat written after the expiry it was received in",
+         ctx do
+      # Received in the expiry second, but the database clock at the write is
+      # past it: the expiry sweep may already have reported the claim.
+      expires = DateTime.utc_now() |> DateTime.add(-2, :second) |> DateTime.truncate(:second)
+      set_expiry(ctx.task, expires)
+      age_signal(ctx.task)
+      received = DateTime.add(expires, 500, :millisecond)
+
+      assert {:error, :claim_expired} =
+               record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), received)
+
+      assert fresh(ctx.task).claim_expires_at == expires
+      assert fresh(ctx.task).last_signal_at == @old_signal
+    end
+
+    test "refuses a report whose claim was replaced while the write waited", ctx do
+      # A claim committed while the write waits on the row lock is invisible
+      # to the latest-claim subquery, but its new claimed_at is not.
+      stale = fresh(ctx.task)
+
+      set_expiry(
+        ctx.task,
+        DateTime.utc_now() |> DateTime.add(5 * 60, :second) |> DateTime.truncate(:second)
+      )
+
+      before = fresh(ctx.task)
+
+      {1, _} =
+        from(t in Task, where: t.id == ^stale.id)
+        |> Repo.update_all(set: [claimed_at: DateTime.add(stale.claimed_at, 1, :second)])
+
+      assert {:error, _} = record_stale(ctx.owner, stale, heartbeat(ctx.claim_id))
+      assert fresh(ctx.task).claim_expires_at == before.claim_expires_at
+      assert fresh(ctx.task).last_signal_at == before.last_signal_at
+    end
+
+    test "two sessions on one claim never move the expiry backwards", ctx do
+      now = DateTime.utc_now()
+      later = DateTime.add(now, 30, :second)
+
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), later)
+      assert {:ok, _} = record_at(ctx.owner, ctx.task, heartbeat(ctx.claim_id), now)
+
+      assert fresh(ctx.task).claim_expires_at ==
+               later |> DateTime.truncate(:second) |> DateTime.add(duration(), :second)
+    end
+
+    # An expired claim left in Ready, as the claim query finds it free.
+    defp expire_and_reopen(ctx) do
+      expired = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
+
+      {1, _} =
+        from(t in Task, where: t.id == ^ctx.task.id)
+        |> Repo.update_all(set: [claim_expires_at: expired, column_id: ctx.cols["Ready"].id])
+    end
+  end
+
   describe "record_events/3 validation" do
     test "refuses a step other than heartbeat as invalid_event", ctx do
       params =

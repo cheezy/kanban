@@ -31,6 +31,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   alias Kanban.Columns
   alias Kanban.Hooks.Metadata
   alias Kanban.Repo
+  alias Kanban.Tasks.AgentWorkflow.Claiming
   alias Kanban.Tasks.AgentWorkflow.Support
   alias Kanban.Tasks.Broadcaster
   alias Kanban.Tasks.ChangedFilesRetention
@@ -206,7 +207,9 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
   # Changes-requested or rejected review transition. The return to Doing is
   # recorded as a move row, as every agent-workflow move is: the task history
   # shows it and the app's in_column_since reads it, not the first claim's
-  # claimed_at, which the task keeps.
+  # claimed_at, which the task keeps. The claim gets a fresh hour from the
+  # return, as from a claim: the review can outlast the claim's hour, and an
+  # expired claim would answer the holder's heartbeats with claim_expired.
   defp run_return_to_doing_transaction(task, user, doing_column) do
     Repo.transaction(fn ->
       next_position = Positioning.get_next_position_locked(doing_column)
@@ -219,6 +222,7 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           column_id: doing_column.id,
           position: next_position
         })
+        |> renew_claim()
         |> Ecto.Changeset.force_change(:changed_files, [])
 
       case Repo.update(changeset) do
@@ -230,6 +234,17 @@ defmodule Kanban.Tasks.AgentWorkflow.Review do
           Repo.rollback(changeset)
       end
     end)
+  end
+
+  defp renew_claim(%Ecto.Changeset{data: %{claimed_at: nil}} = changeset), do: changeset
+
+  defp renew_claim(changeset) do
+    expires_at =
+      DateTime.utc_now()
+      |> DateTime.truncate(:second)
+      |> DateTime.add(Claiming.claim_duration_seconds(), :second)
+
+    Ecto.Changeset.put_change(changeset, :claim_expires_at, expires_at)
   end
 
   defp move_to_doing_in(task, user, board_id, doing_column, opts) do

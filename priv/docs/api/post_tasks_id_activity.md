@@ -2,7 +2,7 @@
 
 Report activity on a task you hold the claim on. In this release a report carries **heartbeats only**: proof that the agent holding the claim is still working, so the apps and the `/agents` page do not show a working agent as Stuck on a long task. Send one about once a minute while you work.
 
-An accepted heartbeat moves the task's last-signal time to the moment the server received it. Nothing else is stored: no event row, no change to the task's `updated_at`, no board update and no history entry. The claim's expiry is not extended.
+An accepted heartbeat moves the task's last-signal time to the moment the server received it, and moves the claim's expiry (`claim_expires_at`) to 60 minutes after that moment, the same duration a claim starts with. A claim therefore expires only after 60 minutes without a heartbeat; a claim whose holder never heartbeats expires 60 minutes after it was made, as before. Nothing else is stored: no event row, no change to the task's `updated_at`, no board update and no history entry.
 
 ## Authentication
 
@@ -94,7 +94,7 @@ The task is not on the token's board:
 
 ### Conflict (409)
 
-The report does not come from the current claim holder. Both codes tell the agent to stop reporting on the task.
+The report does not come from the current claim holder, or the claim has expired. Every code tells the agent to stop reporting on the task. The checks run in the order listed, so once another agent has claimed the task an earlier `claim_id` gets `not_claim_holder`, never `claim_expired`.
 
 `not_claim_holder`: the `claim_id` is missing, names an earlier claim of the task or another task's claim, or the claim is held by another user.
 
@@ -111,6 +111,15 @@ The report does not come from the current claim holder. Both codes tell the agen
 {
   "error": "claim_released",
   "message": "The claim has ended (unclaimed, released or finished). Stop reporting on this task."
+}
+```
+
+`claim_expired`: the claim's `claim_expires_at` has passed: no heartbeat arrived for 60 minutes. The report changes nothing, and the claim is not extended. Stop work on the task; another agent may claim it. A heartbeat received within the expiry second itself is still accepted, since the task is not yet free to claim, unless it is written after that second has passed.
+
+```json
+{
+  "error": "claim_expired",
+  "message": "The claim expired after 60 minutes without a heartbeat. Stop work on this task; another agent may claim it."
 }
 ```
 
@@ -146,7 +155,8 @@ Each API token may send 120 reports a minute. Over the limit the response carrie
 
 - Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim. The agent name is never part of the check.
 - Only `POST` is routed. `GET`, `PUT` and `DELETE` on this path answer `404`.
-- A heartbeat does not extend the claim. A claim past its `claim_expires_at` is still held until it is unclaimed or released, so its heartbeats are still accepted.
+- Each accepted heartbeat extends the claim to 60 minutes after it was received, in Doing and in Review. A heartbeat after the claim has expired gets `409 claim_expired` and extends nothing, and so does one received in the claim's last second but written after it. A task a review sends back to Doing gets a fresh 60 minutes from the return, so a review longer than the claim's hour never leaves the holder's heartbeats refused.
+- Only this endpoint answers `claim_expired`. Other task endpoints, such as completing the task, do not check the claim's expiry.
 - Any token of the claim holder's user is accepted, not only the token that made the claim.
 
 ## See Also

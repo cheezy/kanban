@@ -7,11 +7,14 @@ defmodule Kanban.Notifications.ClaimExpiryWorkerTest do
   import Kanban.TasksFixtures
   import Kanban.TelemetryHelpers
 
+  alias Kanban.Accounts.Scope
+  alias Kanban.AgentActivity
   alias Kanban.Columns
   alias Kanban.Notifications
   alias Kanban.Notifications.ClaimExpiryReport
   alias Kanban.Notifications.ClaimExpiryWorker
   alias Kanban.Notifications.Notification
+  alias Kanban.Tasks
   alias Kanban.Tasks.Task
 
   setup do
@@ -106,6 +109,45 @@ defmodule Kanban.Notifications.ClaimExpiryWorkerTest do
 
       assert :ok = sweep(ctx)
       assert expired_rows() == []
+    end
+
+    test "sends no notice for a heartbeating task", ctx do
+      # Two real claims, 59 minutes old, each a minute from expiry; only one
+      # holder heartbeats before the sweep ten minutes later.
+      [heartbeating, silent] =
+        for title <- ["Heartbeating", "Silent"] do
+          task = task_fixture(ctx.cols["Ready"], %{type: :work, title: title})
+
+          {:ok, claimed, _hook} =
+            Tasks.claim_next_task([], ctx.owner, ctx.board.id, task.identifier)
+
+          Task
+          |> where(id: ^task.id)
+          |> Repo.update_all(
+            set: [
+              claimed_at: DateTime.add(ctx.now, -59 * 60, :second),
+              claim_expires_at: DateTime.add(ctx.now, 60, :second)
+            ]
+          )
+
+          claimed
+        end
+
+      fresh = Task |> where(id: ^heartbeating.id) |> preload(:column) |> Repo.one!()
+      heartbeat = %{"claim_id" => heartbeating.claim_id, "events" => [%{"step" => "heartbeat"}]}
+
+      scope = Scope.for_user(ctx.owner)
+      assert {:ok, _} = AgentActivity.record_events(scope, fresh, heartbeat, now: ctx.now)
+
+      later = ctx.now |> DateTime.add(10 * 60, :second) |> DateTime.to_iso8601()
+      assert :ok = perform_job(ClaimExpiryWorker, %{"now" => later})
+
+      assert [%Notification{task_id: notified}] = expired_rows()
+      assert notified == silent.id
+
+      refute ClaimExpiryReport
+             |> where(task_id: ^heartbeating.id)
+             |> Repo.exists?()
     end
 
     test "ignores unassigned, archived and human tasks", ctx do

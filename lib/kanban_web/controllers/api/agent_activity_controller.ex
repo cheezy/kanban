@@ -7,9 +7,9 @@ defmodule KanbanWeb.API.AgentActivityController do
   rate_limited` with `Retry-After`), the live board write access every task
   write makes first (`KanbanWeb.API.BoardWriteAccess`, `403`), the task on
   the token's board (`404`), then the context's body validation (`422
-  invalid_event`) and claim-holder check (`409 not_claim_holder` or
-  `claim_released`). An accepted report answers `202` with
-  `{accepted: n, directive: null}`.
+  invalid_event`) and claim-holder check (`409 not_claim_holder`,
+  `claim_released` or `claim_expired`). An accepted report answers `202`
+  with `{accepted: n, directive: null}` and extends the claim 60 minutes.
 
   The `409`, `422` and `429` bodies carry the code in `error` with a
   `message`, as the design's error table names them; the `403` and `404`
@@ -84,6 +84,16 @@ defmodule KanbanWeb.API.AgentActivityController do
       error: "claim_released",
       message:
         "The claim has ended (unclaimed, released or finished). Stop reporting on this task."
+    })
+  end
+
+  defp render_error(conn, :claim_expired) do
+    conn
+    |> put_status(:conflict)
+    |> json(%{
+      error: "claim_expired",
+      message:
+        "The claim expired after 60 minutes without a heartbeat. Stop work on this task; another agent may claim it."
     })
   end
 

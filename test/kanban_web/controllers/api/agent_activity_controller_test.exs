@@ -58,6 +58,16 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
 
   defp report(conn, task, body), do: post(conn, ~p"/api/tasks/#{task.id}/activity", body)
 
+  defp seconds_from_now(seconds) do
+    :second
+    |> DateTime.utc_now()
+    |> DateTime.add(seconds, :second)
+  end
+
+  defp set_claim(task, fields) do
+    {1, _} = from(t in Task, where: t.id == ^task.id) |> Repo.update_all(set: fields)
+  end
+
   defp restore_env_on_exit(key) do
     previous = Application.fetch_env(:kanban, key)
 
@@ -121,6 +131,77 @@ defmodule KanbanWeb.API.AgentActivityControllerTest do
 
       assert %{"error" => "claim_released", "message" => _} =
                ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(409)
+    end
+
+    test "after expiry returns 409 claim_expired and changes nothing", ctx do
+      expired = DateTime.utc_now() |> DateTime.add(-60, :second) |> DateTime.truncate(:second)
+      set_claim(ctx.task, claim_expires_at: expired)
+      before = Repo.get!(Task, ctx.task.id)
+
+      assert %{"error" => "claim_expired", "message" => message} =
+               ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(409)
+
+      assert is_binary(message)
+      after_report = Repo.get!(Task, ctx.task.id)
+      assert after_report.claim_expires_at == expired
+      assert after_report.last_signal_at == before.last_signal_at
+    end
+
+    test "an accepted heartbeat extends the claim 60 minutes", ctx do
+      set_claim(ctx.task, claim_expires_at: seconds_from_now(60))
+      sent_at = DateTime.utc_now(:second)
+
+      assert ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(202)
+
+      extended = Repo.get!(Task, ctx.task.id).claim_expires_at
+      diff = DateTime.diff(extended, sent_at, :second)
+      assert diff >= 60 * 60 and diff <= 60 * 60 + 5
+    end
+
+    test "a heartbeating task is not offered by GET /api/tasks/next after its first hour", ctx do
+      # Both claims are 90 minutes old and both tasks are back in Ready, where
+      # the next-task query looks; only the silent one's claim has expired.
+      hour_and_a_half_ago = seconds_from_now(-90 * 60)
+
+      # The heartbeat lands in the claim's last moments; without the extension
+      # the claim would have expired by the time the second agent asks.
+      set_claim(ctx.task,
+        claimed_at: hour_and_a_half_ago,
+        claim_expires_at: seconds_from_now(1)
+      )
+
+      assert ctx.conn |> report(ctx.task, heartbeat(ctx.claim_id)) |> json_response(202)
+      Process.sleep(2_100)
+
+      {:ok, silent} =
+        Tasks.create_task(ctx.ready, %{"title" => "Silent", "created_by_id" => ctx.user.id})
+
+      _silent_claim = claim(ctx.conn, silent)
+
+      set_claim(silent,
+        claimed_at: hour_and_a_half_ago,
+        claim_expires_at: seconds_from_now(-30)
+      )
+
+      for task <- [ctx.task, silent] do
+        {1, _} =
+          from(t in Task, where: t.id == ^task.id)
+          |> Repo.update_all(set: [column_id: ctx.ready.id])
+      end
+
+      assert %{"data" => %{"identifier" => offered}} =
+               ctx.conn |> get(~p"/api/tasks/next") |> json_response(200)
+
+      assert offered == silent.identifier
+
+      refused =
+        post(ctx.conn, ~p"/api/tasks/claim", %{
+          "identifier" => ctx.task.identifier,
+          "before_doing_result" => %{"exit_code" => 0, "output" => "ok", "duration_ms" => 1}
+        })
+
+      assert refused.status != 200
+      assert Repo.get!(Task, ctx.task.id).column_id == ctx.ready.id
     end
 
     test "with a read-only token returns 403", ctx do

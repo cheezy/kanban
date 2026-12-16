@@ -863,7 +863,7 @@
       "post": {
         "operationId": "reportTaskActivity",
         "summary": "Report the claim holder's activity (heartbeats only for now)",
-        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted heartbeat moves the task's last-signal time to the server's receive time and stores nothing else. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
+        "description": "Only the claim holder may report: a token of the user who claimed the task, with write access to the board, on a task in Doing or Review, naming the task's latest claim as claim_id. An accepted heartbeat moves the task's last-signal time to the server's receive time and the claim's expiry (claim_expires_at) to 60 minutes after it, so a claim expires only after 60 minutes without a heartbeat, and stores nothing else. A heartbeat after the claim has expired is answered 409 claim_expired and extends nothing; only this endpoint answers claim_expired. A missing or null claim_id is answered 409 not_claim_holder rather than 422.",
         "tags": [
           "Management"
         ],
@@ -904,7 +904,7 @@
             "$ref": "#/components/responses/NotAcceptable"
           },
           "409": {
-            "description": "not_claim_holder (the claim_id is missing, not the task's latest claim, or the claim is another user's) or claim_released (the claim has ended). Both mean stop reporting.",
+            "description": "not_claim_holder (the claim_id is missing, not the task's latest claim, or the claim is another user's), claim_released (the claim has ended) or claim_expired (the claim's claim_expires_at passed with no heartbeat; nothing changed). Checked in that order, so after another agent claims the task an earlier claim_id gets not_claim_holder. Each means stop reporting.",
             "content": {
               "application/json": {
                 "schema": {
