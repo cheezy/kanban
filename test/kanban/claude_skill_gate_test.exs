@@ -693,60 +693,7 @@ EOF],
     end
   end
 
-  describe "pre-agent, before the task review of an Android branch" do
-    setup ctx do
-      init_repo(ctx.root)
-      kotlin = Path.join(ctx.root, @review_screen)
-      kotlin |> Path.dirname() |> File.mkdir_p!()
-      File.write!(kotlin, "class ReviewScreen\n")
-      File.touch!(kotlin, unix(ctx, -100))
-      %{kotlin: kotlin}
-    end
-
-    test "refuses until the Android reviewer has run, and an iOS reviewer run does not count",
-         ctx do
-      write_transcript(
-        ctx,
-        [claim(ctx, -200) | loads(ctx, @screen_skills, -150)] ++
-          [dispatch(ctx, "stride-ios-reviewer", 0)]
-      )
-
-      reason = denied!(review(ctx))
-      assert reason =~ "no stride-android-reviewer run started after the last Kotlin change"
-      refute reason =~ "stride-ios-reviewer"
-      refute reason =~ "not loaded"
-    end
-
-    test "allows it once the Android reviewer ran after the last Kotlin change", ctx do
-      write_transcript(
-        ctx,
-        [claim(ctx, -200) | loads(ctx, @screen_skills, -150)] ++
-          [dispatch(ctx, "stride-android-reviewer", 0)]
-      )
-
-      assert review(ctx) == nil
-    end
-
-    test "refuses when a Gradle file changed after the reviewer ran", ctx do
-      gradle = Path.join(ctx.root, "mobile/android/feature/review/build.gradle.kts")
-      File.write!(gradle, "plugins {}\n")
-      File.touch!(gradle, unix(ctx, 100))
-
-      skills =
-        @screen_skills ++ ~w(android-skills:android-gradle-logic android-skills:modularization)
-
-      write_transcript(
-        ctx,
-        [claim(ctx, -200) | loads(ctx, skills, -150)] ++
-          [dispatch(ctx, "stride-android-reviewer", 0)]
-      )
-
-      assert denied!(review(ctx)) =~
-               "no stride-android-reviewer run started after the last Kotlin change"
-    end
-  end
-
-  describe "pre-agent, the break-it record before an Android review (W2826)" do
+  describe "pre-agent, the task review of an Android branch (W2826)" do
     @review_test "mobile/android/feature/review/src/test/kotlin/com/stridelikeaboss/feature/review/ReviewScreenTest.kt"
     @kotlin_test """
     package com.stridelikeaboss.feature.review
@@ -818,12 +765,24 @@ EOF],
       write_transcript(
         ctx,
         [claim(ctx, -200) | loads(ctx, @test_skills, -150)] ++
-          [board_read(ctx, -120, %{"paths" => ["project/AndroidReview.dc.html"]})] ++
-          [dispatch(ctx, "stride-android-reviewer", 0)]
+          [board_read(ctx, -120, %{"paths" => ["project/AndroidReview.dc.html"]})]
       )
 
+      # The skills load in a transcript of their own, so a test that writes the
+      # main transcript again keeps them.
+      ctx |> subagent_transcript("loads") |> File.write!(encode(loads(ctx, @test_skills, -150)))
       design_table(ctx, "W1", @design_table)
       %{kotlin: kotlin}
+    end
+
+    test "needs no stride-android-reviewer run before the task review (the user, 2026-12-16)",
+         ctx do
+      write_transcript(ctx, [
+        claim(ctx, -200),
+        board_read(ctx, -120, %{"paths" => ["project/AndroidReview.dc.html"]})
+      ])
+
+      assert review(ctx) == nil
     end
 
     test "refuses the dispatch until the design table exists (W2837)", ctx do
@@ -983,113 +942,9 @@ EOF],
       assert reason =~ ".stride/.size-W1.md"
     end
 
-    test "refuses a grown branch whose size note the user has not been told of (W2839)", ctx do
+    test "passes a grown branch once its size note is written (W2839)", ctx do
       grown_branch(ctx)
-
-      reason = denied!(android_review(ctx))
-      assert reason =~ ".stride/.size-W1.md says so, and the user has not been told"
-      assert reason =~ "hand back to the coordinator with the size record"
-      assert reason =~ "`size ok (told the user, YYYY-MM-DD)` in .stride/.review-cap-W1"
-
-      review_cap(ctx, "size ok, the coordinator thinks so\n")
-      assert denied!(android_review(ctx)) =~ "the user has not been told"
-    end
-
-    test "passes a grown branch once the user was told of the size note (W2839)", ctx do
-      grown_branch(ctx)
-      review_cap(ctx, "size ok (told the user, 2026-12-11)\n")
       assert android_review(ctx) == nil
-    end
-
-    test "refuses a third round once two have returned since the claim (W2839)", ctx do
-      write_transcript(
-        ctx,
-        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
-          returned_dispatch(ctx, "stride-android-reviewer", -60) ++
-          returned_dispatch(ctx, "stride-android-reviewer", -30)
-      )
-
-      reason = denied!(android_review(ctx))
-      assert reason =~ "2 rounds have returned since the claim and the cap is 2"
-      assert reason =~ "hand back to the coordinator with the open findings"
-      assert reason =~ "`cap: N (user, YYYY-MM-DD)` line in .stride/.review-cap-W1"
-
-      review_cap(ctx, "cap: 3, I think it will converge\n")
-      assert denied!(android_review(ctx)) =~ "the cap is 2"
-    end
-
-    test "lets a round through under the cap the user raised (W2839)", ctx do
-      write_transcript(
-        ctx,
-        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
-          returned_dispatch(ctx, "stride-android-reviewer", -60) ++
-          returned_dispatch(ctx, "stride-android-reviewer", -30)
-      )
-
-      review_cap(ctx, "cap: 3 (user, 2026-12-11)\n")
-      assert android_review(ctx) == nil
-    end
-
-    test "counts no round from before the claim toward the cap (W2839)", ctx do
-      write_transcript(
-        ctx,
-        returned_dispatch(ctx, "stride-android-reviewer", -300) ++
-          returned_dispatch(ctx, "stride-android-reviewer", -250) ++
-          [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})]
-      )
-
-      assert android_review(ctx) == nil
-    end
-
-    test "counts no round that names another task toward the cap (W2839)", ctx do
-      write_transcript(
-        ctx,
-        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
-          returned_dispatch(ctx, "stride-android-reviewer", -60, "review W2, round 1 of 6") ++
-          returned_dispatch(ctx, "stride-android-reviewer", -30, "review W2, round 2 of 6")
-      )
-
-      assert android_review(ctx, "review W1, round 1 of 6: board project/AndroidReview.dc.html") ==
-               nil
-    end
-
-    test "counts no round from before the session's latest claim, in any transcript (W2839)",
-         ctx do
-      ctx
-      |> subagent_transcript("runner")
-      |> File.write!(
-        encode(
-          [claim(ctx, -400)] ++
-            returned_dispatch(ctx, "stride-android-reviewer", -350) ++
-            returned_dispatch(ctx, "stride-android-reviewer", -300)
-        )
-      )
-
-      write_transcript(ctx, [
-        claim(ctx, -200),
-        board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})
-      ])
-
-      assert android_review(ctx) == nil
-    end
-
-    test "counts a subagent's rounds after the session's latest claim (W2839)", ctx do
-      ctx
-      |> subagent_transcript("runner")
-      |> File.write!(
-        encode(
-          returned_dispatch(ctx, "stride-android-reviewer", -60) ++
-            returned_dispatch(ctx, "stride-android-reviewer", -30)
-        )
-      )
-
-      write_transcript(ctx, [
-        claim(ctx, -200),
-        board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})
-      ])
-
-      assert denied!(android_review(ctx)) =~
-               "2 rounds have returned since the claim and the cap is 2"
     end
 
     test "refuses until the table has a row per class the imported board uses and Android restyles (W2839)",
@@ -1189,34 +1044,18 @@ EOF],
       assert android_review(ctx) == nil
     end
 
-    test "asks for no size note after a review round has returned (W2838)", ctx do
-      task_file(ctx, "W1", %{
-        "estimated_files" => "1",
-        "key_files" => [%{"file_path" => @review_screen}]
-      })
-
-      add_review_kotlin(ctx, ~w(ReviewRow ReviewViewModel))
-
-      write_transcript(
-        ctx,
-        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
-          returned_dispatch(ctx, "stride-android-reviewer", -50)
-      )
-
-      assert android_review(ctx) == nil
-    end
-
     test "asks for no design table when the branch's Kotlin draws nothing (W2837)", ctx do
       File.rm!(ctx.kotlin)
       ctx.root |> Path.join(".stride/.design-W1.md") |> File.rm!()
       network = Path.join(ctx.root, "mobile/android/core/network/src/main/kotlin/Client.kt")
       network |> Path.dirname() |> File.mkdir_p!()
       File.write!(network, "class Client\n")
+      load_data_skills(ctx)
 
       assert android_review(ctx) == nil
     end
 
-    test "refuses the stride-android-reviewer dispatch until a named board is read since the claim (W2832)",
+    test "refuses the task review until a named board is read since the claim (W2832)",
          ctx do
       write_transcript(ctx, [
         board_read(ctx, -300, %{"path" => "project/AndroidReview.dc.html"}),
@@ -1225,12 +1064,10 @@ EOF],
       ])
 
       reason = denied!(android_review(ctx))
-      assert reason =~ "Skill gate, before stride-android-reviewer:"
+      assert reason =~ "Skill gate, before the task review:"
 
       assert reason =~
                "not read with mcp__claude-artifacts__read_file since the task claim: project/AndroidReview.dc.html."
-
-      assert reason =~ "then dispatch the review."
     end
 
     test "refuses a dispatch that names no Android board (W2833)", ctx do
@@ -1297,6 +1134,7 @@ EOF],
       network = Path.join(ctx.root, "mobile/android/core/network/src/main/kotlin/Client.kt")
       network |> Path.dirname() |> File.mkdir_p!()
       File.write!(network, "class Client\n")
+      load_data_skills(ctx)
       write_transcript(ctx, [claim(ctx, -200)])
 
       assert android_review(ctx) == nil
@@ -1332,7 +1170,7 @@ EOF],
       assert review(ctx) == nil
     end
 
-    test "lets the task review through after a test-only edit the record proves, made after the last Android round",
+    test "lets the task review through after a test-only edit the record proves",
          ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
       ctx.root |> Path.join(@review_test) |> File.touch!(unix(ctx, 100))
@@ -1341,25 +1179,12 @@ EOF],
       assert review(ctx) == nil
     end
 
-    test "refuses a test-only edit after the last Android round that the record does not prove",
-         ctx do
+    test "refuses a test-only edit the record does not prove", ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
       ctx.root |> Path.join(@review_test) |> File.touch!(unix(ctx, 100))
       break_it_record(ctx, "W1", [proven("#{@review_test}:5")])
 
-      reason = denied!(review(ctx))
-      assert reason =~ "no stride-android-reviewer run started after the last Kotlin change"
-    end
-
-    test "refuses when app code changed after the last Android round beside a proven test edit",
-         ctx do
-      add_test_file(ctx, @review_test, @kotlin_test)
-      ctx.root |> Path.join(@review_test) |> File.touch!(unix(ctx, 100))
-      File.touch!(ctx.kotlin, unix(ctx, 100))
-      break_it_record(ctx, "W1", [proven("#{@review_test}:5"), proven("#{@review_test}:9")])
-
-      assert denied!(review(ctx)) =~
-               "no stride-android-reviewer run started after the last Kotlin change"
+      assert denied!(review(ctx)) =~ "has no proven entry for 1 test(s)"
     end
 
     test "asks only for the tests the branch changes in a file main already has", ctx do
@@ -1473,17 +1298,16 @@ EOF],
       refute reason =~ "approvesTheTask"
     end
 
-    test "refuses the stride-android-reviewer dispatch until the record is whole (W2828)", ctx do
+    test "refuses the task review until the record is whole (W2828)", ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
       reason = denied!(android_review(ctx))
 
-      assert reason =~ "Skill gate, before stride-android-reviewer:"
+      assert reason =~ "Skill gate, before the task review:"
 
       assert reason =~
                ".stride/.break-it-W1.json (it does not exist) has no proven entry for 2 test(s)"
 
       assert reason =~ "ReviewScreenTest.kt:4 approvesTheTask"
-      assert reason =~ "rekey any test an edit shifted"
 
       break_it_record(ctx, "W1", [proven("#{@review_test}:4"), proven("#{@review_test}:9")])
       assert android_review(ctx) == nil
@@ -1519,7 +1343,7 @@ EOF],
       assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
     end
 
-    test "refuses the stride-android-reviewer dispatch when an edit above a test moved its line",
+    test "refuses the task review when an edit above a test moved its line",
          ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
       break_it_record(ctx, "W1", [proven("#{@review_test}:4"), proven("#{@review_test}:9")])
@@ -1542,32 +1366,6 @@ EOF],
       assert reason =~ "ReviewScreenTest.kt:14 approvesTheTask"
     end
 
-    test "lets a later stride-android-reviewer round through once a round has returned since the claim (W2836)",
-         ctx do
-      add_test_file(ctx, @review_test, @kotlin_test)
-
-      write_transcript(
-        ctx,
-        [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})] ++
-          returned_dispatch(ctx, "stride-android-reviewer", -50)
-      )
-
-      assert android_review(ctx) == nil
-      assert denied!(review(ctx)) =~ "has no proven entry for 2 test(s)"
-    end
-
-    test "counts no returned stride-android-reviewer round from before the claim", ctx do
-      add_test_file(ctx, @review_test, @kotlin_test)
-
-      write_transcript(
-        ctx,
-        returned_dispatch(ctx, "stride-android-reviewer", -300) ++
-          [claim(ctx, -200), board_read(ctx, -120, %{"path" => "project/AndroidReview.dc.html"})]
-      )
-
-      assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
-    end
-
     test "counts no round that was dispatched and has not returned", ctx do
       add_test_file(ctx, @review_test, @kotlin_test)
       assert denied!(android_review(ctx)) =~ "has no proven entry for 2 test(s)"
@@ -1587,7 +1385,7 @@ EOF],
       assert reason =~ "ReviewScreenTest.kt:4 approvesTheTask"
     end
 
-    test "stays quiet at the stride-android-reviewer dispatch on a branch without tests", ctx do
+    test "stays quiet at the task review on a branch without tests", ctx do
       assert android_review(ctx) == nil
     end
 
@@ -1622,7 +1420,35 @@ EOF],
       init_repo(ctx.root)
       git!(ctx.root, ["checkout", "--quiet", "main"])
       write_transcript(ctx, [])
+      # Each task here outgrew its size, so it owes a retro.
+      for task <- ~w(W5 W6 W7 W8 W9), do: size_note(ctx, task)
       :ok
+    end
+
+    test "leaves the next claim free after an Android task that went cleanly", ctx do
+      ctx.root |> Path.join(".stride/.size-W5.md") |> File.rm!()
+
+      write_transcript(
+        ctx,
+        claimed(ctx, "W5", 0) ++ returned_dispatch(ctx, "stride:task-reviewer", 10, "review W5")
+      )
+
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+      assert claim_call(ctx) == nil
+    end
+
+    test "counts a second task review as a task that went wrong", ctx do
+      ctx.root |> Path.join(".stride/.size-W5.md") |> File.rm!()
+
+      write_transcript(
+        ctx,
+        claimed(ctx, "W5", 0) ++
+          returned_dispatch(ctx, "stride:task-reviewer", 10, "review W5") ++
+          returned_dispatch(ctx, "stride:task-reviewer", 20, "review W5, round 2")
+      )
+
+      commit!(ctx.root, %{@review_screen => "class ReviewScreen\n"}, "Completed task W5: Build")
+      assert denied!(claim_call(ctx)) =~ "W5 was an Android task that went wrong"
     end
 
     test "refuses until a commit after the task changes the Android skills, agents or hooks",
@@ -1956,12 +1782,7 @@ EOF],
   defp claim_call(ctx),
     do: run(ctx, "pre-bash", "Bash", %{"command" => ~S(curl -s -X POST "$URL/api/tasks/claim")})
 
-  defp review(ctx),
-    do:
-      run(ctx, "pre-agent", "Agent", %{
-        "subagent_type" => "stride:task-reviewer",
-        "prompt" => "review"
-      })
+  defp review(ctx), do: android_review(ctx, "review W1: board project/AndroidReview.dc.html")
 
   # tmp_dir is inside this repository: without a ceiling, git in a test root that is
   # not a repository finds the real one, and its last task decides the claim gate (W2827).
@@ -1970,7 +1791,7 @@ EOF],
   defp android_review(ctx, prompt \\ "review, round 1 of 6: board project/AndroidReview.dc.html"),
     do:
       run(ctx, "pre-agent", "Agent", %{
-        "subagent_type" => "stride-android-reviewer",
+        "subagent_type" => "stride:task-reviewer",
         "prompt" => prompt
       })
 
@@ -2168,7 +1989,7 @@ EOF],
     do: tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => "review"})
 
   # An agent dispatch and its result: a run that has returned.
-  defp returned_dispatch(ctx, type, at, prompt \\ "review W1") do
+  defp returned_dispatch(ctx, type, at, prompt) do
     id = "toolu_#{System.unique_integer([:positive])}"
     call = tool_call(ctx, at, "Agent", %{"subagent_type" => type, "prompt" => prompt}, id)
     item = %{"type" => "tool_result", "tool_use_id" => id, "content" => "findings: none"}
@@ -2211,10 +2032,16 @@ EOF],
     File.touch!(full, unix(ctx, -100))
   end
 
-  defp review_cap(ctx, text) do
+  # The task review checks the branch's skills: core:network's file needs the data ones.
+  defp load_data_skills(ctx) do
+    skills = ~w(stride-android-data android-skills:android-data-layer)
+    ctx |> subagent_transcript("data") |> File.write!(encode(loads(ctx, skills, -150)))
+  end
+
+  defp size_note(ctx, task) do
     dir = Path.join(ctx.root, ".stride")
     File.mkdir_p!(dir)
-    dir |> Path.join(".review-cap-W1") |> File.write!(text)
+    dir |> Path.join(".size-#{task}.md") |> File.write!("grew to 3 modules\n")
   end
 
   # A branch of 3 files where the task estimated 1, with its size note written.

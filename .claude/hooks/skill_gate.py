@@ -27,10 +27,8 @@ DOC = "docs/claude-skill-gate.md"
 # (folder, file endings, language, the agent that reviews those files before the task review)
 REVIEWERS = (
     ("mobile/ios/", (".swift",), "Swift", "stride-ios-reviewer"),
-    ("mobile/android/", (".kt", ".kts"), "Kotlin", "stride-android-reviewer"),
 )
 TASK_REVIEWER = "stride:task-reviewer"
-ANDROID_REVIEWER = "stride-android-reviewer"
 EVENT_NAMES = {
     "pre-write": "PreToolUse",
     "pre-bash": "PreToolUse",
@@ -817,8 +815,6 @@ def branch_needs(root, cfg, files=None):
 
 def pre_agent(root, data):
     tool_input = data.get("tool_input") or {}
-    if tool_input.get("subagent_type") == ANDROID_REVIEWER:
-        return before_android_review(root, data, tool_input)
     if tool_input.get("subagent_type") != TASK_REVIEWER:
         return None
     cfg = load_map(root)
@@ -838,48 +834,16 @@ def pre_agent(root, data):
     if missing:
         problems.append("these skills were not loaded since the task claim: " + ", ".join(f"{n} ({why})" for n, why in missing))
     for folder, endings, language, reviewer in REVIEWERS:
-        problem = reviewer_missing(root, files, transcripts, folder, endings, language, reviewer, tool_input)
+        problem = reviewer_missing(root, files, transcripts, folder, endings, language, reviewer)
         if problem:
             problems.append(problem)
     problem = break_its_missing(root, files, tool_input)
     if problem:
         problems.append(problem)
+    problems.extend(p for p in (size_unreported(root, files, tool_input), boards_unread(root, files, data, tool_input)) if p)
     if not problems:
         return None
     return deny("Skill gate, before the task review: " + "; and ".join(problems) + f". {DOC} explains the gate.")
-
-
-def before_android_review(root, data, tool_input):
-    """Refuses stride-android-reviewer until the break-it record covers the branch's
-    tests and, on a branch that draws something, the dispatching agent has read the
-    design boards. A warning here was dispatched past in W2828, and its rounds 2 and 3
-    (about 40 minutes) went on records the warning had already listed (W2827, W2828).
-    W2830 and W2832 mapped components from the stylesheet and the iOS code without
-    opening a board, and half of W2832's 26 round-1 findings were artboard mismatches."""
-    files = changed_files(root)
-    problems = []
-    rounds = reviewer_rounds_since_claim(data, task_id(root, tool_input))
-    first_round = rounds == 0
-    problem = over_review_cap(root, tool_input, rounds)
-    if problem:
-        return deny(f"Skill gate, before {ANDROID_REVIEWER}: {problem}.")
-    # The break-its are owed before round 1 and before the task review, not before
-    # each later round: W2836 broke 93 tests again between its four rounds.
-    problem = break_its_missing(root, files, tool_input) if first_round else None
-    if problem:
-        problems.append(
-            f"{problem}. Prove and key every test the branch adds or changes, including those the last "
-            "round's fixes added or moved (rekey any test an edit shifted)"
-        )
-    problem = size_unreported(root, files, tool_input) if first_round else None
-    if problem:
-        problems.append(problem)
-    problem = boards_unread(root, files, data, tool_input)
-    if problem:
-        problems.append(problem)
-    if not problems:
-        return None
-    return deny(f"Skill gate, before {ANDROID_REVIEWER}: " + "; and ".join(problems) + ", then dispatch the review.")
 
 
 DRAWN_KOTLIN = re.compile(r"mobile/android/(?:core/designsystem|feature/[^/]+|widget)/src/main/.+\.kt\Z")
@@ -900,7 +864,7 @@ def draws(root, rel):
 
 
 def boards_unread(root, files, data, tool_input):
-    """Why the Android review must wait for the design boards, or None: the branch changes
+    """Why the task review of an Android branch must wait for the design boards, or None: the branch changes
     Kotlin that draws (the app shell, a component, a screen or the widget), and the dispatch
     names no Android<Name>.dc.html board, or names one the dispatching agent has not read
     with the artifact tools since its task claim. Only Android boards count: W2833 read the
@@ -943,7 +907,7 @@ FIRST_CLASS = re.compile(r'\[data-platform="android"\][^.,]*\.([A-Za-z][\w-]*)')
 
 
 def design_classes_missing(root, tool_input, named, texts):
-    """Why the Android review must wait for design-table rows, or None: a class used in the
+    """Why the task review of an Android branch must wait for design-table rows, or None: a class used in the
     markup of a named board, or of the board it imports, that stride-mobile.css restyles under
     [data-platform="android"] has no `.class` in the design table, or an imported board was not
     read. W2839's Android boards import Review.dc.html, and its rounds found values of classes
@@ -1020,7 +984,7 @@ DESIGN_TABLE_BOARD = re.compile(r"\b(Android[A-Za-z0-9]+)\b")
 
 
 def design_table_missing(root, tool_input, named):
-    """Why the Android review must wait for the design table, or None. The table is
+    """Why the task review of an Android branch must wait for the design table, or None. The table is
     .stride/.design-<task>.md, written right after the boards are read and before the
     first composable edit: one heading per named board and, under it, a Markdown table
     of the board's rules (rule, value, Compose parameter or departure). W2837 read its
@@ -1163,7 +1127,7 @@ def boards_in(entry):
     return names
 
 
-def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer, tool_input=None):
+def reviewer_missing(root, files, transcripts, folder, endings, language, reviewer):
     """Why the review must wait for this platform's reviewer agent, or None: the branch
     changes its files and no run of the agent started after the newest change."""
     changed = [f for f in files if f.startswith(folder) and f.endswith(endings) and os.path.isfile(os.path.join(root, f))]
@@ -1173,8 +1137,6 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
     runs = [t for t in (last_agent_run(p, reviewer) for p in transcripts) if t]
     if runs and max(runs) >= newest:
         return None
-    if runs and reviewer == ANDROID_REVIEWER and proven_test_edits_only(root, changed, max(runs), tool_input):
-        return None
     return (
         f"the branch changes {language} files and no {reviewer} run started after the last {language} change "
         f"(dispatch the {reviewer} agent, fix what it finds, then dispatch the task reviewer)"
@@ -1183,7 +1145,7 @@ def reviewer_missing(root, files, transcripts, folder, endings, language, review
 
 # ---------------------------------------------------------------- the task's size
 #
-# Before the first Android review, a branch that outgrew its task must say so:
+# Before the task review, an Android branch that outgrew its task must say so:
 # W2838 was estimated at 3-5 files in feature/review, and its commit changed 53
 # files, screenshots aside, in four modules.
 
@@ -1193,7 +1155,7 @@ FILE_COUNT_BOUND = re.compile(r"\d+")
 
 
 def size_unreported(root, files, tool_input):
-    """Why the first Android review must wait for the size note, or None: the branch's
+    """Why the task review of an Android branch must wait for the size note, or None: the branch's
     changed files (screenshot PNGs and .stride/ records not counted) are more than twice
     the upper bound of the task's estimated_files, or span more Android modules than its
     key_files name, and .stride/.size-<task>.md does not exist. A missing or unparsable
@@ -1225,47 +1187,7 @@ def size_unreported(root, files, tool_input):
             "count and the new size, and saying the growth was put in the handoff record's summary for the "
             "coordinator to tell the user (stride-android)"
         )
-    if review_cap(root, task)[1]:
-        return None
-    return (
-        "the task outgrew its size: " + " and ".join(reasons) + f". {record} says so, and the user has not been told: "
-        f"hand back to the coordinator with the size record; the coordinator tells the user and writes "
-        f"`size ok (told the user, YYYY-MM-DD)` in .stride/.review-cap-{task} (stride-android). W2839 grew from "
-        "3-5 files to about 83 and the user heard after 3 hours"
-    )
-
-
-# ---------------------------------------------------------------- the review cap
-#
-# The user expects one or two stride-android-reviewer rounds. W2839's dispatch carried
-# that and rounds 3 to 6 still ran, and the coordinator's "round 3 is the last" reached
-# the runner after round 6 had started.
-
-REVIEW_CAP = 2
-CAP_LINE = re.compile(r"^\s*cap\s*:?\s*(\d+)\b.*\buser,\s*\d{4}-\d{2}-\d{2}\b", re.I | re.M)
-SIZE_OK = re.compile(r"^\s*size ok\b.*\buser,\s*\d{4}-\d{2}-\d{2}\b", re.I | re.M)
-
-
-def review_cap(root, task):
-    """(rounds allowed, size told) from .stride/.review-cap-<task>: a `cap: N` line and a
-    `size ok` line count only with the user's date (user, YYYY-MM-DD); 2 rounds without one."""
-    text = read_text(os.path.join(root, ".stride", f".review-cap-{task}")) if task else ""
-    caps = [int(n) for n in CAP_LINE.findall(text)]
-    return max(caps, default=REVIEW_CAP), bool(SIZE_OK.search(text))
-
-
-def over_review_cap(root, tool_input, rounds):
-    """Why another stride-android-reviewer round must wait for the user, or None."""
-    task = task_id(root, tool_input)
-    cap = review_cap(root, task)[0]
-    if rounds < cap:
-        return None
-    record = f".stride/.review-cap-{task or '<task>'}"
-    return (
-        f"{rounds} rounds have returned since the claim and the cap is {cap}. Do not dispatch another round: hand "
-        "back to the coordinator with the open findings, why the rounds did not converge and the size record. "
-        f"Only the user raises the cap, as a `cap: N (user, YYYY-MM-DD)` line in {record} (stride-android, Review)"
-    )
+    return None
 
 
 def task_fields(root, task):
@@ -1367,28 +1289,6 @@ def small_fix(root, files):
     return not any(MAIN_KOTLIN.match(f) for f in added_files(root))
 
 
-def proven_test_edits_only(root, changed, last_run, tool_input):
-    """Whether every Kotlin file changed since the last stride-android-reviewer run is a
-    test whose changed tests the break-it record proves. W2841's third round ended on a
-    one-line assertion deletion, and the cap made a fourth round over the whole branch
-    the only way to the task review; the task reviewer reads that line anyway, and the
-    break-it shows the test still fails when its code breaks (the user, 2026-12-16)."""
-    since = [f for f in changed if os.path.getmtime(os.path.join(root, f)) > last_run]
-    if not since or not all(KOTLIN_TEST.match(f) for f in since):
-        return False
-    task = task_id(root, tool_input or {})
-    if not task:
-        return False
-    entries, trouble = read_break_its(root, f".stride/.break-it-{task}.json")
-    if trouble:
-        return False
-    return all(
-        sum(1 for e in entries if proven_entry(e) and entry_hits(e, rel, line, end, digest)) >= needed
-        for f in since
-        for rel, line, end, _name, needed, digest in changed_tests(root, f)
-    )
-
-
 def break_its_missing(root, files, tool_input):
     """Why the review must wait for the break-it record, or None."""
     if small_fix(root, files):
@@ -1420,7 +1320,7 @@ def break_its_missing(root, files, tool_input):
         f"Break each in the product code, run it, restore it byte for byte, and write one entry per test, and per value of "
         f"a for that generates tests, to {record} as a JSON list of {BREAK_IT_SHAPE} (a test that cannot be broken "
         f"without a side effect outside the repository gets a not_broken_reason instead); give the same file to "
-        f"stride-android-reviewer and the task reviewer (stride-android-testing, Break-its)"
+        f"the task reviewer (stride-android-testing, Break-its)"
     )
 
 
@@ -1683,11 +1583,14 @@ def improvement_missing(root, data):
         return None
     if not (android_hook_set(root) or claimed_here(data, identifier)):
         return None
+    if not went_wrong(root, data, identifier):
+        return None
     since = (git(root, "log", "--name-only", "--format=", f"{sha}..HEAD") or "").split()
     if any(f.startswith(IMPROVEMENT_PATHS) for f in since):
         return None
     return (
-        f"Skill gate, before the next claim: {identifier} was an Android task and no commit since it changed "
+        f"Skill gate, before the next claim: {identifier} was an Android task that went wrong (it outgrew its "
+        "size or needed a second task review) and no commit since it changed "
         "the Android skills, agents, hooks or lessons rules. Before claiming: dispatch the stride-android-retro "
         f"agent with {identifier} to find what went wrong and what cost time; change the skill, agent, hook or "
         "lessons rule that would have prevented each (an instruction at the point it is needed, a mechanism "
@@ -1696,8 +1599,17 @@ def improvement_missing(root, data):
     )
 
 
-def reviewer_rounds_since_claim(data, task=None):
-    """How many stride-android-reviewer runs dispatched after the session's latest claim,
+def went_wrong(root, data, identifier):
+    """Whether an Android task owes a retro: it outgrew its size (its .stride/.size-<task>.md
+    exists) or needed a second task review. A task that went cleanly owes none: after every
+    task, the retro and its skill commit cost more than they saved (the user, 2026-12-16)."""
+    if os.path.isfile(os.path.join(root, ".stride", f".size-{identifier}.md")):
+        return True
+    return reviewer_rounds_since_claim(data, identifier, TASK_REVIEWER) > 1
+
+
+def reviewer_rounds_since_claim(data, task=None, agent=TASK_REVIEWER):
+    """How many runs of agent dispatched after the session's latest claim,
     in any of its transcripts, have returned, counting with a task only dispatches naming
     it. W2839's runner keeps its claim and six rounds in its own transcript, and they must
     not count against a later task's review, or a fix to an earlier task's work."""
@@ -1710,7 +1622,7 @@ def reviewer_rounds_since_claim(data, task=None):
         dispatched, returned = set(), set()
         with open(path, "rb") as f:
             for raw in f:
-                if ANDROID_REVIEWER.encode() not in raw and b"tool_result" not in raw:
+                if agent.encode() not in raw and b"tool_result" not in raw:
                     continue
                 entry = parse(raw) or {}
                 if (epoch(entry.get("timestamp")) or 0) < claim:
@@ -1720,15 +1632,15 @@ def reviewer_rounds_since_claim(data, task=None):
                         continue
                     if item.get("type") == "tool_result" and item.get("tool_use_id"):
                         returned.add(item["tool_use_id"])
-                    elif reviews_task(item, task):
+                    elif reviews_task(item, task, agent):
                         dispatched.add(item["id"])
         rounds |= dispatched & returned
     return len(rounds)
 
 
-def reviews_task(item, task):
-    """Whether a tool call dispatches stride-android-reviewer, naming task when one is given."""
-    if not (item.get("id") and dispatches({"type": "assistant", "message": {"content": [item]}}, ANDROID_REVIEWER)):
+def reviews_task(item, task, agent=TASK_REVIEWER):
+    """Whether a tool call dispatches agent, naming task when one is given."""
+    if not (item.get("id") and dispatches({"type": "assistant", "message": {"content": [item]}}, agent)):
         return False
     tool_input = item.get("input") or {}
     said = " ".join(str(tool_input.get(k) or "") for k in ("description", "prompt"))

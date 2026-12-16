@@ -256,9 +256,8 @@ booleans. A test that something is dropped is broken by keeping it under a
 value that decodes (a fixture read in the break), never left unbroken because
 keeping the bad value throws: the task reviewer counted that reason as wrong
 (W2835). Write the record before the first review and give its path to the
-task reviewer, the only reviewer that reads the entries; the skill gate
-refuses each `stride-android-reviewer` dispatch and the task review until
-every changed test has a proven entry (`docs/claude-skill-gate.md`).
+task reviewer, which reads the entries; the skill gate refuses the task
+review until every changed test has a proven entry (`docs/claude-skill-gate.md`).
 
 ## CI
 

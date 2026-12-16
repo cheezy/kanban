@@ -83,7 +83,11 @@ defmodule Kanban.AndroidHookScriptsTest do
 
       env = [{"STUB_GRADLE_KSP", "once"}, {"STUB_GRADLE_KSP_TASK", "kspDebugUnitTestKotlin"}]
       assert {output, 0} = run_checks(repo, env)
-      assert output =~ "gradlew[mobile/android] :app:clean :core:network:clean --console=plain\n"
+
+      # The daemon stops before the clean, so the rerun starts a fresh one.
+      assert output =~
+               ~r/gradlew\[mobile\/android\] --stop --console=plain\n.*\ngradlew\[mobile\/android\] :app:clean :core:network:clean --console=plain\n/
+
       assert output =~ "STUB_SUITE_RAN"
     end
 
@@ -229,7 +233,7 @@ defmodule Kanban.AndroidHookScriptsTest do
     echo "sdk[${ANDROID_HOME:-}]"
     echo "gradlew[$(basename "$(dirname "$PWD")")/$(basename "$PWD")] $*"
     cleaned="$PWD/../../bin/stub-cleaned"
-    case "$*" in *:clean*) touch "$cleaned"; exit 0 ;; esac
+    case "$*" in *:clean*) touch "$cleaned"; exit 0 ;; --stop*) exit 0 ;; esac
     if [ "${STUB_GRADLE_KSP:-}" = always ] || { [ "${STUB_GRADLE_KSP:-}" = once ] && [ ! -f "$cleaned" ]; }; then
       for module in :app :core:network :app; do
         echo "* What went wrong:"

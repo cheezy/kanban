@@ -1,9 +1,8 @@
 # Stride Android: skill review
 
-Every finding the `stride-android-reviewer` agent
-(`.claude/agents/stride-android-reviewer.md`) has made, kept for the next
-review. The agent reads this file; read it too while writing Kotlin, so the
-same finding is not made twice.
+The findings earlier Android reviews made, kept for the next one. The task
+reviewer reads this file; read it too while writing Kotlin, so the same
+finding is not made twice.
 
 Add each new finding here in the task that fixed it: one line, with the task
 id, the file and the rule, and the fix. When a finding is a line a pattern can

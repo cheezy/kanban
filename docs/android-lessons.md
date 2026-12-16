@@ -14,8 +14,7 @@ MIX_ENV=test mix android.lessons
 
 The `MIX_ENV=test` keeps the compile away from a running development server's
 build. `test/android_checks.sh`, the Android hook set's `after_doing` check,
-runs it first, and the `stride-android-reviewer` agent runs it on every branch
-it reviews.
+runs it first, and the task's runner runs it again before the task review.
 
 It reads the lines of `.kt` and `.gradle.kts` files under `mobile/android` that
 differ from `main`, the lines of `_test.exs` files under `test/kanban/mobile`,

@@ -93,10 +93,13 @@ if [ -f mobile/android/settings.gradle.kts ]; then
   # KSP's incremental snapshot can go stale ("Number of loaded files in
   # snapshots differs"), and a plain rerun fails the same way: clean each
   # module whose kspDebugKotlin or kspDebugUnitTestKotlin failed, then run the
-  # checks once more (W2826, W2838).
+  # checks once more (W2826, W2838). The daemon is stopped first: a daemon
+  # that kept the stale snapshot failed the rerun in W2838, W2840 and W2841.
   clean_tasks=$(stale_ksp_clean_tasks "$gradle_log")
   if [ "$gradle_status" -ne 0 ] && [ -n "$clean_tasks" ]; then
-    echo "== KSP's snapshot is stale; running$clean_tasks, then the Gradle checks once more"
+    echo "== KSP's snapshot is stale; stopping the Gradle daemon, running$clean_tasks, then the Gradle checks once more"
+    (cd mobile/android && ./gradlew --stop --console=plain) ||
+      echo "== the Gradle daemon did not stop; cleaning anyway"
     # shellcheck disable=SC2086 # one word per clean task
     (cd mobile/android && ./gradlew $clean_tasks --console=plain) ||
       { rm -f "$gradle_log"; echo "== the clean failed, so the Phoenix checks and the task commit do not run"; exit 1; }

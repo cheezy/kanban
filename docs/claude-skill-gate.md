@@ -24,10 +24,9 @@ The parts:
   [.claude/hooks/skill_gate.py](../.claude/hooks/skill_gate.py) with
   `python3 -I`.
 - [.claude/settings.json](../.claude/settings.json) registers the hooks.
-- Five project agents carry the work that kept being skipped:
+- Four project agents carry the work that kept being skipped:
   [stride-ios-reviewer](../.claude/agents/stride-ios-reviewer.md),
   [stride-ios-ci-triage](../.claude/agents/stride-ios-ci-triage.md),
-  [stride-android-reviewer](../.claude/agents/stride-android-reviewer.md),
   [stride-android-ci-triage](../.claude/agents/stride-android-ci-triage.md) and
   [stride-android-retro](../.claude/agents/stride-android-retro.md).
 - [test/kanban/claude_skill_gate_test.exs](../test/kanban/claude_skill_gate_test.exs)
@@ -200,18 +199,13 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   reviews every changed Swift file against them, runs `mix ios.lessons`, and
   returns one bounded JSON block of findings. It replaces the hand skill review
   the stride-ios skill used to ask for.
-- **On a branch that changes Kotlin or Gradle Kotlin script files under
-  `mobile/android/` (`.kt`, `.kts`), a `stride-android-reviewer` dispatch
-  started after the newest of them changed.** The agent loads the
-  stride-android skills and the `android-skills` the change needs, reviews
-  every changed Kotlin and Gradle file against them, runs
-  `mix android.lessons`, and returns one bounded JSON block of findings. A run
-  of one app's reviewer never counts for the other app. Edits made after the
-  last Android round need no new round when every one of them is a test file
-  (`src/test` or `src/androidTest`) and the break-it record proves each test
-  they change: the task reviewer reads those lines anyway, and the break-it
-  shows the test still fails when its code breaks. App code, `.kts` files and
-  an unproven test still need a new round (W2841, the user, 2026-12-16).
+- **On an Android branch, no separate Android review.** The task review is
+  the one review of a branch that changes Kotlin or Gradle under
+  `mobile/android/`: its dispatcher loads the stride-android skills and the
+  `android-skills` the change needs, as the rows of the map say, and the
+  checks below run before it. The `stride-android-reviewer` agent and its
+  round cap were retired: W2841's one-line test edit cost a whole extra round,
+  and the task review reads those lines anyway (the user, 2026-12-16).
 - **On an Android branch, a break-it record proves every test it adds or
   changes (W2826).** The check runs on a branch that changes Kotlin or Gradle
   under `mobile/android/`. It also runs when the Android hook set is on
@@ -234,18 +228,14 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   lines, never by its line alone, which an edit can hand to another test
   (W2836). An entry for a test that cannot be broken
   gives a `not_broken_reason` instead. The refusal names each test without a
-  proven entry, with its file and line, and the record's path. A
-  `stride-android-reviewer` dispatch gets the same check and the same refusal
-  until a reviewer run dispatched since the claim has returned. After that,
-  the later rounds go ahead without it, and the task review checks the record
-  again (W2836: breaking 93 tests again between rounds cost about 25 minutes).
-  It began as a warning (W2827); W2828 dispatched past the warning twice, and
-  those rounds went on the records it had listed (W2828). A branch of iOS or
+  proven entry, with its file and line, and the record's path. It began as a
+  warning (W2827); W2828 dispatched past the warning twice, and those rounds
+  went on the records it had listed (W2828). A branch of iOS or
   Phoenix tests only never gets this check.
-- **The design boards, before the Android review.** When the branch changes
+- **The design boards, before the task review.** When the branch changes
   Kotlin that draws (any under `core/designsystem`, a `feature/` module or
   `widget`, and one under `app` that names `@Composable` or
-  `androidx.compose`, in `src/main`), a `stride-android-reviewer` dispatch is refused
+  `androidx.compose`, in `src/main`), the task review is refused
   until its prompt names each board the branch builds as
   `project/Android<Name>.dc.html`, and until the dispatching agent's own
   transcript has an `mcp__claude-artifacts__read_file` call for each named
@@ -281,34 +271,20 @@ A dispatch of `stride:task-reviewer` is refused until each of these holds:
   artifact tools returned since the claim counts, so with no stylesheet
   read the check passes. The Android boards only place a shared board, and
   W2839's rounds found values of classes its table never named (W2839).
-- **The review cap.** A `stride-android-reviewer` dispatch is refused once
-  as many reviewer runs have returned as the cap allows, counting runs
-  dispatched after the session's latest claim, in the main transcript or
-  a subagent's, whose dispatch names the task under review (a runner's
-  old claim and rounds count for nothing once a later claim is made). The
-  cap is 2, or the highest `cap: N (user, YYYY-MM-DD)` line in
-  `.stride/.review-cap-<task>`. The refusal says to hand back to the
-  coordinator with the open findings and the size record; only the user
-  raises the cap. W2839's dispatch asked for one or two rounds, and rounds
-  3 to 6 ran before the coordinator's "round 3 is the last" reached the
-  runner (W2839).
-- **The task's size, before the first Android review.** A
-  `stride-android-reviewer` dispatch is refused, until a reviewer run
-  dispatched since the claim has returned, when the branch outgrew the
-  task in `.stride/.task-<task>.json`: its changed files, screenshot PNGs
-  and `.stride/` records not counted, are more than twice the upper bound
-  of `estimated_files` (`"3-5"` is 5), or they span more Android modules
-  (`mobile/android/app/` or `mobile/android/<a>/<b>/`) than the
-  `key_files` name. It stays refused until `.stride/.size-<task>.md`
-  exists, naming the modules, the file count and the new size, and saying
-  the growth was put in the handoff record's summary for the coordinator
-  to tell the user, and then until `.stride/.review-cap-<task>` has a
-  `size ok (told the user, YYYY-MM-DD)` line, which the coordinator writes
-  after telling the user: W2839 grew to about 83 files and the user heard
-  after three hours (W2839). A missing or unparsable task file, `estimated_files`
-  or `key_files` refuses nothing. W2838 was estimated at 3 to 5 files in
-  `feature/review` and its commit changed 53 files, PNGs aside, in four
-  modules (W2838).
+- **The task's size, before the task review.** The task review of an
+  Android branch is refused when the branch outgrew the task in
+  `.stride/.task-<task>.json`: its changed files, screenshot PNGs and
+  `.stride/` records not counted, are more than twice the upper bound of
+  `estimated_files` (`"3-5"` is 5), or they span more Android modules
+  (`mobile/android/app/` or `mobile/android/<a>/<b>/`) than the `key_files`
+  name. It stays refused until `.stride/.size-<task>.md` exists, naming the
+  modules, the file count and the new size, and saying the growth was put in
+  the handoff record's summary for the coordinator to tell the user: W2839
+  grew to about 83 files and the user heard after three hours (W2839). A
+  missing or unparsable task file, `estimated_files` or `key_files` refuses
+  nothing. W2838 was estimated at 3 to 5 files in `feature/review` and its
+  commit changed 53 files, PNGs aside, in four modules (W2838). The size note
+  also marks the task as one that went wrong for the improvement gate below.
 
 `stride-ios-ci-triage` and `stride-android-ci-triage` are not gated. Dispatch
 one with a run id when its app's CI run fails. It reads the logs into the
@@ -317,14 +293,14 @@ main context.
 
 ## The improvement gate
 
-The user's loop for Android work: after each task, find what went well, what
-went wrong and how to do better, change the skills, agents and hooks so the
-next task does better, and use the changed ones on it. It is a
+The user's loop for Android work: after a task that went wrong, find what
+went wrong and how to do better, change the skills, agents, hooks or checks
+so the next task does better, and use the changed ones on it. It is a
 self-improvement loop, not a log, so the gate checks for the changes
-themselves.
+themselves. A task that went cleanly owes nothing (the user, 2026-12-16).
 
 A Bash command that runs a task claim (`curl` to `/api/tasks/claim`, not a
-heredoc or a search that only names it) is refused when all three of these hold:
+heredoc or a search that only names it) is refused when all four of these hold:
 
 - **The last task was an Android task.** The newest commit whose subject
   starts `Completed task <id>:`, the commit `after_doing` makes, touched
@@ -337,6 +313,8 @@ heredoc or a search that only names it) is refused when all three of these hold:
   Phoenix task would read as Android. The Android copy of the
   API contract, `mobile/android/core/network/openapi.json`, does not count: a
   Phoenix task that changes the API rewrites it, and that is not Android work.
+- **It went wrong.** It outgrew its size (`.stride/.size-<task>.md`
+  exists), or more than one task review of it returned since the claim.
 - **No commit since it changed what the next task runs on:** the
   stride-android skills or agents, `.claude/hooks/`, `.claude/skill-map.json`,
   `lib/mix/lessons.ex`, `lib/mix/android/lessons.ex`, `test/android_checks.sh`

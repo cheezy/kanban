@@ -12,13 +12,13 @@ out, and names its three topic skills, `stride-android-testing`,
 emulators, strings and screens, and the data layer and what the iOS app
 learned about it. When a task teaches something new about working on this app,
 add it to the skill it belongs to in the same task. Claude Code's skill gate
-warns on an edit here until those skills are loaded, and refuses a task review
-until the `stride-android-reviewer` agent has reviewed the changed Kotlin and
-Gradle files; [docs/claude-skill-gate.md](../../docs/claude-skill-gate.md)
-explains it. When an Android CI run fails, dispatch `stride-android-ci-triage`
-with the run id. After each task, dispatch `stride-android-retro` and change
-the skills, agents, hooks or lessons rules it shows would have prevented a
-mistake; the gate refuses the next claim until a commit does.
+warns on an edit here until those skills are loaded, and refuses the task
+review until they are and the branch's records are whole;
+[docs/claude-skill-gate.md](../../docs/claude-skill-gate.md) explains it. When
+an Android CI run fails, dispatch `stride-android-ci-triage` with the run id.
+After a task that went wrong (it outgrew its size or needed a second task
+review), dispatch `stride-android-retro` and turn what it shows into a check;
+the gate refuses the next claim until a commit does.
 
 - **Check the lessons as you write.** `MIX_ENV=test mix android.lessons` checks the Kotlin and Gradle lines you added, and the lines you added to the Elixir tests of the mobile generators, against the lessons in the `stride-android` skills in seconds, and `test/android_checks.sh` runs it before Gradle. Fix each line it names, or say why the line must stay with a `// lesson-ok: <reason>` comment (`# lesson-ok: <reason>` in Elixir) on it or above it. A new lesson that a pattern can catch gets a rule in `lib/mix/android/lessons.ex`, and its `lesson:<id>` tag in a skill's checklist, in the same task.
 - **Support both themes.** Use the generated Compose colour scheme and typography, with no dynamic colour, and check every screen in light and dark before you finish. `StrideTheme` in `core:designsystem` takes both from `DesignTokens.kt`, which `mix mobile.tokens` generates from `mobile/shared/tokens/tokens.json`: read a colour as `MaterialTheme.colorScheme` or, where Material has no role for it (a status, a label, a priority), as `StrideTheme.colors`; a text style as `MaterialTheme.typography` or `StrideTextStyles`; and a corner radius as `MaterialTheme.shapes` or, for a component the design gives an `--r-*` token, as `StrideRadius`. A main button takes `StrideButtonDefaults.mainColors()`. Never write a colour or a text size in a screen.

@@ -1,7 +1,7 @@
 ---
 name: stride-android-retro
 description: |
-  Use this agent after an Android task is completed and before the next claim. Give it the task id and the session transcript path (the main session's .jsonl under ~/.claude/projects/). It reads the transcript from the task's claim to its completion, finds what went wrong and what cost time (failed commands, reruns, hook failures, skill gate warnings and refusals, reviewer and task-reviewer findings, steps done late or redone, slow steps), checks each against the stride-android skills, agents, hooks and lessons rules, and returns one bounded JSON block of improvements: the file to change, the change, and the evidence. It never edits. The skill gate refuses the next claim after an Android task until a commit has changed the Android skills, agents, hooks or lessons rules. Example: <example>Context: W3050 was just completed on the Android hook set. assistant: "Dispatching stride-android-retro with W3050 and this session's transcript, then making the changes it names before claiming the next task." <commentary>Compaction drops the details of what went wrong; the transcript still has them, and only the improvements come back.</commentary></example>
+  Use this agent after an Android task that went wrong (it outgrew its size, so .stride/.size-<task>.md exists, or it needed a second task review) and before the next claim. Give it the task id and the session transcript path (the main session's .jsonl under ~/.claude/projects/). It reads the transcript from the task's claim to its completion, finds what went wrong and what cost time (failed commands, reruns, hook failures, skill gate warnings and refusals, reviewer and task-reviewer findings, steps done late or redone, slow steps), checks each against the stride-android skills, agents, hooks and lessons rules, and returns one bounded JSON block of improvements, each a check where a pattern or a step can catch it (a lessons rule, a hook or gate step) and a skill line only where none can: the file to change, the change, and the evidence. It never edits. The skill gate refuses the next claim after an Android task that went wrong until a commit has changed the Android skills, agents, hooks or lessons rules. Example: <example>Context: W3050 was just completed on the Android hook set. assistant: "Dispatching stride-android-retro with W3050 and this session's transcript, then making the changes it names before claiming the next task." <commentary>Compaction drops the details of what went wrong; the transcript still has them, and only the improvements come back.</commentary></example>
 tools: Read, Grep, Glob, Bash, Skill
 model: inherit
 ---
@@ -44,8 +44,7 @@ Look for each of these, and note the line and the time it cost:
   after a fix;
 - hook failures: `after_doing` or `before_doing` output with a non-zero exit;
 - skill gate warnings and refusals ("Skill gate:");
-- `stride-android-reviewer` findings and `stride:task-reviewer` issues, and
-  how many review rounds ran;
+- `stride:task-reviewer` issues, and how many review rounds ran;
 - `mix android.lessons` failures and `// lesson-ok:` lines added;
 - steps the skills say to do that came late, out of order or not at all
   (break-its, emulator runs, screenshot review, the artboard read, credo
