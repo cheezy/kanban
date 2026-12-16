@@ -438,7 +438,8 @@ arise.
   `./app_review_demo.sh`. Reset it just before each submission, so its times
   are fresh. Its sign-in goes only into App Store Connect's App Review
   Information, never into the repository, a task or a log.
-- **After the release**, `:mobile_app_preview` was turned on for everyone
+- **After the release**, `:mobile_app_preview` was turned on for everyone,
+  and W2913 then removed the flag
   ([The mobile app preview](feature-flags.md#the-mobile-app-preview)).
 
 ## What is not done yet

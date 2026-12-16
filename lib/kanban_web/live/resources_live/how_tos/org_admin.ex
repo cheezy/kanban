@@ -296,7 +296,7 @@ defmodule KanbanWeb.ResourcesLive.HowTos.OrgAdmin do
           %{
             title: "Hiding Titles in Push Notifications",
             content:
-              "The **Notification privacy** card appears once the Stride app is available to you, and whenever the setting is already on, so it can always be turned off. Under **Notification privacy**, tick **Hide task titles in push notifications** and click **Save security policy**. Push notifications to your members then show the task identifier and what happened, but no task, goal or target title, so none appears on a locked phone. It is off unless you turn it on.",
+              "Under **Notification privacy**, tick **Hide task titles in push notifications** and click **Save security policy**. Push notifications to your members then show the task identifier and what happened, but no task, goal or target title, so none appears on a locked phone. It is off unless you turn it on.",
             image: nil
           }
         ]

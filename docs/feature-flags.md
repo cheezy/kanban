@@ -3,9 +3,9 @@
 Stride hides unreleased work behind feature flags, so it can ship to
 production switched off and be turned on for a few people before everyone.
 This guide covers the flag registry, how to add and check a flag, the admin
-page that switches a flag, what each change records, and, in detail, the
-`:mobile_app_preview` flag: what it hides, what it leaves alone, and how it is
-rolled out and then removed.
+page that switches a flag, what each change records, and how a flag is
+rolled out and then removed, with `:mobile_app_preview` as the worked
+example.
 
 ## The registry
 
@@ -13,12 +13,11 @@ rolled out and then removed.
 calls the fun_with_flags library. Every screen, context or job that hides
 unreleased work asks it, through `Kanban.FeatureFlags.enabled?/2`.
 
-The `@flags` list in that module is the whole registry. Today it holds six
+The `@flags` list in that module is the whole registry. Today it holds five
 flags:
 
 | Flag | What it shows |
 |---|---|
-| `:mobile_app_preview` | The web screens that matter only once the Stride app ships: the push settings on `/users/notifications`, the Devices section of `/users/settings`, and the **Notification privacy** card on `/org/security`. [The mobile app preview](#the-mobile-app-preview) has the exact rules |
 | `:google_ads_conversion` | The Google Ads tag and its sign-up conversion (`KanbanWeb.GoogleAds`), only when `GOOGLE_ADS_TAG_ID` and `GOOGLE_ADS_SIGNUP_CONVERSION_LABEL` are both set. It turns on the consent prompt, the tag and the CSP widening on the five landing pages (`KanbanWeb.Plugs.PutGoogleAds`), the conversion and the Google Ads wording on `/privacy`; turning it off for everyone is the rollback. See [Google Ads Conversion Tracking](google-ads.md) |
 | `:meta_pixel_conversion` | The Meta Pixel and its sign-up conversion, Meta's standard `CompleteRegistration` event (`KanbanWeb.MetaPixel`), only when `META_PIXEL_ID` (10 to 20 digits) is set. It may load only on `/`, `/pricing`, the `/resources` index and the sign-up pages `/users/register` and `/users/confirmation-pending`, and it turns on the CSP widening on those five pages (`KanbanWeb.Plugs.PutGoogleAds`), and the shared ad measurement consent prompt covers the Meta Pixel on those pages (and, hidden until a live navigation reaches one of them, on the other pages of their live_sessions; see [The Meta Pixel tag](analytics.md#the-meta-pixel-tag)), in wording that names no vendor. It renders the pixel tag on those five pages, which loads `fbevents.js` only after the visitor accepts, and the `CompleteRegistration` conversion on `/users/confirmation-pending` right after a registration. It also turns on the Meta wording on `/privacy`, with its own last-updated date. It switches on and rolls back on its own, apart from `:google_ads_conversion`. Before turning it on, check that Automatic Advanced Matching is off in Meta Events Manager, or Meta would hash the register form's email; see [The Meta Pixel tag](analytics.md#the-meta-pixel-tag) and [Meta Pixel Conversion Tracking](meta-pixel.md) |
 | `:comparison_pages` | The comparison pages at `/compare` and `/compare/<competitor>` (`KanbanWeb.Comparisons.enabled?/1`). While it is off they answer 404; a user gate shows them to that user only; on for everyone, they are served to every visitor and listed in the sitemap. See [Comparison Pages](compare-pages.md#the-feature-flag) |
@@ -58,13 +57,10 @@ compiled list; never build one from request input.
 - **Read the flag at mount.** A change then applies the next time the person
   loads a page.
 - **Put the decision in one context function** when it also depends on data,
-  as `Kanban.Devices.show_devices?/1` and `Kanban.Devices.show_push?/1` do,
   so every screen that shows the same thing asks the same question.
 - **Refuse a hidden control's events on the server too.** A hidden control
-  can still be sent by a crafted request: `KanbanWeb.UserLive.NotificationPreferences`
-  refuses its push events while the push settings are hidden, and
-  `KanbanWeb.OrgLive.Security` drops a hide-titles value while its checkbox
-  is hidden.
+  can still be sent by a crafted request, so the event handler checks the
+  same rule as the template and writes nothing while the control is hidden.
 - **With no signed-in user, check for the person the work belongs to.** An
   Oban worker or an API call made with a token has no user scope, and a `nil`
   scope sees only the everyone gate, so a flag turned on for one user would
@@ -144,108 +140,47 @@ does not refresh an open admin page.
 
 ## The mobile app preview
 
-`:mobile_app_preview` hides the web screens that only make sense once the
-Stride app ships (goal G532). It is deliberately not `:mobile_app`, which is
-the paid plan feature in `Kanban.Plans`.
+`:mobile_app_preview` hid the web screens that only made sense once the
+Stride app shipped (goal G532): the push settings on `/users/notifications`,
+the Devices section of `/users/settings`, and the **Notification privacy**
+card on `/org/security`. It was turned on for everyone when the iPhone and
+iPad app was released in December 2026, and W2913 removed it. Those three
+screens now show for everyone, `Kanban.Devices` no longer has
+`show_devices?/1` or `show_push?/1`, and the migration
+`20261216120000_delete_mobile_preview_feature_flag_toggles` schedules
+`Kanban.FeatureFlags.RetiredTogglesWorker` to delete the flag's rows from
+`fun_with_flags_toggles` an hour later.
 
-Each rule is "the flag is on, or something is already in force", so the flag
-never hides a device or a setting that exists. Each screen reads its rule
-when it mounts, and two read it again: Settings after a revoke, and the
-security page after each save. The flag hides exactly three screens:
-
-1. **The push settings on `/users/notifications`**: the **Push** switch on
-   each event that can push, **Notify me** under **Push notifications**, and
-   **Quiet hours**. They show while the flag is on for the person, or while
-   they have a device a push can reach: not revoked, with a push token, the
-   same rule `Kanban.Devices.PushTokens` applies when sending.
-   `Kanban.Devices.show_push?/1` decides it. While they are hidden, the
-   server refuses their events and writes nothing. The **In-app** and
-   **Email** switches are unchanged.
-2. **The Devices section of `/users/settings`**, and its tab. It shows while
-   the flag is on for the person, or while they have any device that is not
-   revoked (`Kanban.Devices.show_devices?/1`). Asked for with
-   `?section=devices` while it is hidden, the page opens Profile instead.
-   Revoking the person's last device without the flag hides the section at
-   once; if it was open, Profile opens and reports "Device revoked.". The
-   settings menu on `/users/notifications` leaves out its Devices link by the
-   same rule.
-3. **The Notification privacy card on `/org/security`**, which holds **Hide
-   task titles in push notifications**. It shows while the flag is on for the
-   org-admin viewing the page, or while the setting is already on, so a policy
-   in force can always be turned off. An org-admin without the flag who turns
-   the setting off and saves sees the card go at once, and cannot turn it back
-   on until the flag is on for them. While it is hidden, the form sends no
-   value for the setting, so a save keeps what is stored, and a value a
-   crafted request sends is dropped.
-
-A member's **Devices** button on the Organization members page in `/org` is
-not one of them: it never reads the flag. It shows for a member, never for an
-org-admin, who has a device that is not revoked, and revoking their last one
-removes it. The flag of the org-admin viewing the page makes no difference.
-
-[Devices](api/me_devices.md#when-the-device-lists-show),
-[GET and PUT /api/me/notification_settings](api/me_notification_settings.md)
-and [Organization Security Policies](organization-security-policies.md)
-describe the same screens from their side.
-
-## What the flag leaves alone
-
-The flag decides only what the web shows. These never check it:
-
-- `/oauth/authorize`, `/oauth/token` and `/oauth/revoke`, which sign the app
-  in and out;
-- `GET /api/me` and the other `/api/me` routes the app calls;
-- the `/api/socket` socket;
-- the push workers, `Kanban.Push.PushWorker` and `Kanban.Push.SummaryWorker`,
-  so pushes keep going to every device a push can reach;
-- `/.well-known/apple-app-site-association` and
-  `/.well-known/assetlinks.json`, which iOS and Android fetch with nobody
-  signed in.
-
-They are what the app itself, or the phone's operating system, calls. Gating
-them would break a signed-in app for anyone without the flag, and turning the
-flag on for everyone would no longer be the only step at launch. Who can use
-the app is decided by signing in, device tokens and plans, not by this flag.
-
-## Turning a user's flag off
-
-Removing a user's gate, or turning the everyone gate off, signs out no
-device. Nothing that signs a device in or out reads the flag: not the OAuth
-routes, not token issuance or refresh, and not revocation. In
-`Kanban.Devices`, only `show_devices?/1` and `show_push?/1` read it, to decide
-what the web shows. So while the device is not revoked, that person's Devices
-section stays visible, and the device can still be revoked there and, for an
-ordinary member of an Organization, by an org-admin on the members page.
-Their push settings stay visible too while
-that device has a push token.
+Migrations run before the new release takes traffic, and a server still on
+the old release reads the flag until the deploy ends. Deleting the rows in
+the migration would make those servers read it as off for the rest of the
+deploy, so the rows stay until the job runs, when every server runs code
+that no longer reads them. A rollback inside that hour finds them still
+there.
 
 ## Rollout and removal
 
 1. **Testers.** Turn the flag on for each tester by email address at
    `/admin/feature-flags`.
-2. **Everyone.** When the app is released, click **Turn on for everyone**.
+2. **Everyone.** When the work is released, click **Turn on for everyone**.
    User gates stay in place and no longer matter.
 3. **Removal.** Once the flag has been on for everyone through a release,
-   remove it in one change:
-   - Make the three screens always shown. Delete `show_push?/1` and
-     `show_devices?/1`, the helpers only they call
-     (`Kanban.Devices.push_device?/1`, and `has_active_device?/1` and
-     `push_device?/1` in `Kanban.Devices.Lookup`), the `:show_push?` and
-     `:show_devices?` assigns and the conditions that read them, the
-     `show_devices` attribute of the settings shell in
-     `KanbanWeb.UserLive.SettingsComponents`, the push-event refusal in
-     `KanbanWeb.UserLive.NotificationPreferences`, and the `:mobile_preview?`
-     and `:show_hide_titles?` assigns and the value-dropping clause in
-     `KanbanWeb.OrgLive.Security`. Keep the members page's device rule, which
-     is not part of the flag.
+   remove it in one change, as W2913 did for `:mobile_app_preview`:
+   - Delete every `Kanban.FeatureFlags.enabled?/2` call for it, and the
+     branches, assigns, attributes and event refusals that exist only for
+     it, so the code reads as if they were never there.
    - Drop the atom from `@flags` and `@type flag`, drop its `flag_label/1`
      and `flag_description/1` clauses, and run
      `MIX_ENV=test mix gettext.extract --merge`.
-   - Delete its stored rows from `fun_with_flags_toggles` in a migration.
-   - Update the tests and docs that name the flag;
-     `grep -rn mobile_app_preview lib test docs` lists them. Also reword the
-     Resources guides that say a control appears once you use the Stride app,
-     and their pins in `test/kanban_web/live/resources_live/how_to_data_test.exs`.
+   - Delete its stored rows from `fun_with_flags_toggles` after the deploy,
+     never in the migration itself: add a migration that calls
+     `Kanban.FeatureFlags.RetiredTogglesWorker.insert_cleanup(repo(), "<flag>")`,
+     which schedules the deletion an hour later, with a test, as
+     `test/kanban/feature_flags/delete_mobile_preview_toggles_migration_test.exs`
+     does. The job refuses a flag that is still registered. A test that
+     used the flag as a sample flag switches to another registered one.
+   - Update the tests, docs and Resources guides that name the flag or
+     describe what it hid; `grep -rn <flag> lib test docs` lists them.
    - If it is the last flag, removing it empties the `@type flag` union, which
      does not compile. Remove it in the same change that adds the next flag,
      or keep the atom registered, with nothing reading it, until then.

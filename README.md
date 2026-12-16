@@ -244,9 +244,8 @@ above, on `http://localhost:4000`. What is already true on the server side:
   `com.stridelikeaboss.app:/oauth/callback`, since a local `http` server has no
   verified App Link; the hosted Stride uses its HTTPS callback
   ([the OAuth flow](docs/api/oauth.md), [Android sign-in](docs/android-sign-in.md)).
-- The web's Devices list and Push settings show while the `:mobile_app_preview`
-  flag is on for you, which a site admin turns on at `/admin/feature-flags`, and
-  also once you have a signed-in device, or for Push one a push can reach
+- The web's Devices list and Push settings show for everyone; the
+  `:mobile_app_preview` flag that hid them before the launch is gone
   ([the mobile app preview](docs/feature-flags.md#the-mobile-app-preview)).
 
 The iOS app talks only to the hosted Stride: StrideKit's

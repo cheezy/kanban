@@ -1933,13 +1933,13 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
                "Delete account"
              ]
 
-      assert account =~ "Settings has six tabs once you use the Stride app, and five until then"
+      assert account =~ "Settings has six tabs:"
 
-      # Devices shows while :mobile_app_preview is on, or while a device exists.
-      assert account =~ "It appears once you sign in to the Stride app"
-
-      assert File.read!("lib/kanban/devices.ex") =~
-               "FeatureFlags.enabled?(scope, :mobile_app_preview) or Lookup.has_active_device?(scope)"
+      # Every account sees all six tabs, Devices included (W2913).
+      refute account =~ "once you use the Stride app"
+      refute account =~ "It appears once you sign in to the Stride app"
+      refute File.read!("lib/kanban_web/live/user_live/settings_components.ex") =~ "show_devices"
+      refute File.read!("lib/kanban_web/live/user_live/settings.ex") =~ "show_devices?"
 
       assert Enum.map(tabs, &"- **#{&1}**") ==
                Regex.scan(~r/^- \*\*[^*]+\*\*/m, account) |> List.flatten() |> Enum.take(6)
@@ -2678,11 +2678,16 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert File.read!("lib/kanban_web/live/org_live/security.html.heex") =~
                "Members who sign in through single sign-on are not affected."
 
+      # Every org-admin sees the Notification privacy card (W2913).
       assert security =~
-               "appears once the Stride app is available to you, and whenever the setting is already on"
+               "Under **Notification privacy**, tick **Hide task titles in push notifications**"
 
-      assert File.read!("lib/kanban_web/live/org_live/security.ex") =~
-               "socket.assigns.mobile_preview? or policy.hide_titles_in_notifications"
+      refute security =~ "appears once the Stride app is available to you"
+
+      assert File.read!("lib/kanban_web/live/org_live/security.html.heex") =~
+               ~s(id="notification-privacy-policy")
+
+      refute File.read!("lib/kanban_web/live/org_live/security.ex") =~ "show_hide_titles?"
     end
 
     test "the single sign-on and SCIM facts match the code" do
@@ -3839,15 +3844,14 @@ defmodule KanbanWeb.ResourcesLive.HowToDataTest do
       assert preferences =~ "@email_off_by_default [:goal_completed, :comment_added]"
       assert content =~ "except the email for **Completed goals** and **Comments**"
 
-      # The push settings show while :mobile_app_preview is on, or while a
-      # device a push can reach exists.
+      # Every user sees the push settings (W2913).
       assert content =~
-               "Once you use the Stride app on a phone or tablet that can receive its pushes"
+               "Events that can reach your phone also have a **Push** switch for the Stride app"
 
-      assert content =~ "Until then the page shows only the In-app and Email switches"
+      refute content =~ "Until then the page shows only the In-app and Email switches"
 
-      assert File.read!("lib/kanban/devices.ex") =~
-               "FeatureFlags.enabled?(scope, :mobile_app_preview) or push_device?(scope)"
+      refute File.read!("lib/kanban_web/live/user_live/notification_preferences.ex") =~
+               "show_push?"
 
       # Two gates: the board must be paid, and the user must be in an Organization.
       assert delivery =~ "A free board's events are dropped while plans are enforced"

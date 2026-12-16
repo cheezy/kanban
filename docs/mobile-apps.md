@@ -157,8 +157,8 @@ only the targets you own.
 
 Each phone or tablet you sign in is a device, named on the confirmation page.
 You see the device you are using in the app's Settings, and all your devices
-on the web in the Devices section of your account settings, which appears once
-you have a device signed in, or while the mobile app preview is on for you.
+on the web in the Devices section of your account settings, which says so
+when you have none.
 Revoke a device there if you lose it or stop using it. Signing out in the app
 revokes that device too.
 
@@ -205,4 +205,5 @@ is unlocked.
 - [Universal Links and App Links](universal-links.md) covers the files that
   let Stride links open the app.
 - [The mobile app preview](feature-flags.md#the-mobile-app-preview) is the
-  feature flag that shows the web's app controls before the apps ship.
+  feature flag that hid the web's app controls until the iOS app shipped, and
+  how it was removed.

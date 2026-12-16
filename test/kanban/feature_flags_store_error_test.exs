@@ -36,10 +36,10 @@ defmodule Kanban.FeatureFlagsStoreErrorTest do
     user = %User{id: 4242}
 
     results = [
-      FeatureFlags.enable_for_user(:mobile_app_preview, user),
-      FeatureFlags.disable_for_user(:mobile_app_preview, user),
-      FeatureFlags.enable_for_everyone(:mobile_app_preview),
-      FeatureFlags.disable_for_everyone(:mobile_app_preview)
+      FeatureFlags.enable_for_user(:comparison_pages, user),
+      FeatureFlags.disable_for_user(:comparison_pages, user),
+      FeatureFlags.enable_for_everyone(:comparison_pages),
+      FeatureFlags.disable_for_everyone(:comparison_pages)
     ]
 
     assert results == List.duplicate({:error, :store_failed}, 4)
@@ -52,9 +52,9 @@ defmodule Kanban.FeatureFlagsStoreErrorTest do
     :ok = FeatureFlags.subscribe()
 
     assert {:error, :store_failed} =
-             FeatureFlags.turn_on_for_email(admin, :mobile_app_preview, user.email)
+             FeatureFlags.turn_on_for_email(admin, :comparison_pages, user.email)
 
-    assert {:error, :store_failed} = FeatureFlags.turn_on_for_everyone(admin, :mobile_app_preview)
+    assert {:error, :store_failed} = FeatureFlags.turn_on_for_everyone(admin, :comparison_pages)
 
     assert AuditLog.list_events(action: "feature_flag_enabled") == []
     refute_receive {:feature_flag_changed, _}
@@ -78,10 +78,10 @@ defmodule Kanban.FeatureFlagsStoreErrorTest do
     :ok = FeatureFlags.subscribe()
 
     for result <- [
-          FeatureFlags.turn_on_for_email(admin, :mobile_app_preview, user.email),
-          FeatureFlags.turn_off_for_user_id(admin, :mobile_app_preview, user.id),
-          FeatureFlags.turn_on_for_everyone(admin, :mobile_app_preview),
-          FeatureFlags.turn_off_for_everyone(admin, :mobile_app_preview)
+          FeatureFlags.turn_on_for_email(admin, :comparison_pages, user.email),
+          FeatureFlags.turn_off_for_user_id(admin, :comparison_pages, user.id),
+          FeatureFlags.turn_on_for_everyone(admin, :comparison_pages),
+          FeatureFlags.turn_off_for_everyone(admin, :comparison_pages)
         ] do
       assert result == {:error, :store_failed}
     end

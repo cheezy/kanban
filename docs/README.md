@@ -150,7 +150,7 @@ read the operator section of Audit Log Streaming, under Organization admins.
 - [Organizations Launch Runbook](organizations-launch-runbook.md) — The launch-day steps for enforcing plans, the verification checklist and rollback.
 - [Forecasting](forecasting.md) — How target and program forecasts are simulated, stored and recomputed after completions and on the hourly sweep, the load that causes, and how to backfill throughput history.
 - [Telemetry Events](telemetry.md) — Every telemetry event, its privacy rule, attaching a handler and metrics retention.
-- [Feature Flags](feature-flags.md) — The flag registry, adding and checking a flag, the `/admin/feature-flags` page that turns a flag on for chosen users or for everyone, its audit events, and what the mobile app preview hides, leaves alone, and how it is rolled out and removed.
+- [Feature Flags](feature-flags.md) — The flag registry, adding and checking a flag, the `/admin/feature-flags` page that turns a flag on for chosen users or for everyone, its audit events, how a flag is rolled out and removed, and how a retired flag's stored settings are deleted after the deploy.
 
 ## Contributors to Stride
 

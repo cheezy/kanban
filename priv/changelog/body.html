@@ -196,6 +196,22 @@
             style="color: var(--ink-2);"
           >
             <li>
+              <strong>The app's controls show for everyone.</strong> Now that
+              the Stride app is in the App Store, the Devices tab in Settings,
+              the Push switches with their push mode and quiet hours on the
+              notification preferences page, and the
+              <strong>Notification privacy</strong> card on the Organization
+              security page show for everyone, with or without a phone or
+              tablet signed in. The <code>:mobile_app_preview</code> feature
+              flag that hid them before the launch is gone, and its stored
+              settings are deleted an hour after the deploy, once no server
+              still reads them. A member's <strong>Devices</strong> button
+              on the Organization members page still shows only while they
+              have a device signed in. The Resources guides no longer say
+              these controls appear later. See
+              <code>docs/feature-flags.md</code>.
+            </li>
+            <li>
               <strong>The Agents page shows who is really working.</strong> A
               task in Doing or Review now counts for the agent that claimed
               it, not the one that created it, so an agent's card, its

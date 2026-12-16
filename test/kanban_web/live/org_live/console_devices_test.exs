@@ -431,6 +431,20 @@ defmodule KanbanWeb.OrgLive.ConsoleDevicesTest do
       assert has_element?(view, "#remove-member-#{without.id}")
     end
 
+    test "every member's Devices button shows", ctx do
+      # No feature flag decides this (W2913): every org-admin sees the
+      # button of every member with an active device.
+      second = user_fixture()
+      organization_member_fixture(ctx.organization, second, :member)
+      device_fixture(ctx.member_scope)
+      device_fixture(user_scope_fixture(second))
+
+      view = open_members(ctx.conn)
+
+      assert has_element?(view, "#member-devices-toggle-#{ctx.member.id}")
+      assert has_element?(view, "#member-devices-toggle-#{second.id}")
+    end
+
     test "revoking a member's last device hides the disclosure", ctx do
       device = device_fixture(ctx.member_scope)
       view = open_members(ctx.conn)

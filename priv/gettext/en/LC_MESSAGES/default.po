@@ -15324,7 +15324,6 @@ msgstr ""
 
 #: lib/kanban_web/live/org_live/console_member_devices.ex
 #: lib/kanban_web/live/user_live/devices_component.ex
-#: lib/kanban_web/live/user_live/settings.ex
 #, elixir-autogen, elixir-format
 msgid "Device revoked."
 msgstr ""
@@ -15692,11 +15691,6 @@ msgstr ""
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
-msgid "Mobile app preview"
-msgstr ""
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
 msgid "No account uses that email address."
 msgstr ""
 
@@ -15720,11 +15714,6 @@ msgstr[1] ""
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
 msgid "On for everyone"
-msgstr ""
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes."
 msgstr ""
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex

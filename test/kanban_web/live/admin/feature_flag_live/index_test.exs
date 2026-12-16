@@ -12,14 +12,13 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
   alias Kanban.FeatureFlags
   alias Kanban.Repo
 
-  @flag :mobile_app_preview
+  @flag :comparison_pages
   @path "/admin/feature-flags"
 
   # Every msgid this page can show, for the every-locale check.
   @page_msgids [
     "Feature flags",
     "Turn unreleased features on for chosen users or for everyone. A change applies the next time a page loads; no restart is needed.",
-    "Mobile app preview",
     "Google Ads conversion tracking",
     "Loads the Google Ads tag, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs GOOGLE_ADS_TAG_ID and GOOGLE_ADS_SIGNUP_CONVERSION_LABEL to be set.",
     "Meta Pixel conversion tracking",
@@ -30,7 +29,6 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
     "Jira import",
     "Shows the Jira import to Organization admins: the Imports page, its sidebar entry, import runs and the rewrite API. Import jobs check the flag for the admin who started the run. Stays off until the import pilot starts.",
     "Loads the Meta Pixel, after consent, on the home, pricing, resources and sign-up pages, and reports sign-ups as conversions. Needs META_PIXEL_ID to be set.",
-    "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes.",
     "Off",
     "On for everyone",
     "Turn on for everyone",
@@ -66,31 +64,31 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
   # own quotation marks. French puts a no-break space inside « ».
   @turn_on_confirmations [
     {"en",
-     "Turn “Mobile app preview” on for everyone? Every user, and every visitor who is not signed in, gets it at once."},
+     "Turn “Comparison pages” on for everyone? Every user, and every visitor who is not signed in, gets it at once."},
     {"de",
-     "„Vorschau der mobilen App“ für alle einschalten? Alle Benutzer und alle nicht angemeldeten Besucher erhalten es sofort."},
+     "„Vergleichsseiten“ für alle einschalten? Alle Benutzer und alle nicht angemeldeten Besucher erhalten es sofort."},
     {"es",
-     "¿Activar «Vista previa de la app móvil» para todos? Todos los usuarios, y todos los visitantes que no hayan iniciado sesión, lo reciben al instante."},
+     "¿Activar «Páginas de comparación» para todos? Todos los usuarios, y todos los visitantes que no hayan iniciado sesión, lo reciben al instante."},
     {"fr",
-     "Activer « Aperçu de l’application mobile » pour tout le monde ? Tous les utilisateurs, et tous les visiteurs non connectés, l’obtiennent immédiatement."},
-    {"ja", "「モバイルアプリのプレビュー」を全員に対してオンにしますか？すべてのユーザーと、サインインしていないすべての訪問者にすぐに適用されます。"},
+     "Activer « Pages de comparaison » pour tout le monde ? Tous les utilisateurs, et tous les visiteurs non connectés, l’obtiennent immédiatement."},
+    {"ja", "「比較ページ」を全員に対してオンにしますか？すべてのユーザーと、サインインしていないすべての訪問者にすぐに適用されます。"},
     {"pt",
-     "Ativar “Prévia do app móvel” para todos? Todos os usuários, e todos os visitantes que não entraram, recebem na hora."},
-    {"zh", "要为所有人开启“移动应用预览”吗？所有用户以及所有未登录的访客都会立即获得。"}
+     "Ativar “Páginas de comparação” para todos? Todos os usuários, e todos os visitantes que não entraram, recebem na hora."},
+    {"zh", "要为所有人开启“对比页面”吗？所有用户以及所有未登录的访客都会立即获得。"}
   ]
 
   @turn_off_confirmations [
-    {"en", "Turn “Mobile app preview” off for everyone? Users with their own gate keep it."},
+    {"en", "Turn “Comparison pages” off for everyone? Users with their own gate keep it."},
     {"de",
-     "„Vorschau der mobilen App“ für alle ausschalten? Benutzer mit eigener Freigabe behalten sie."},
+     "„Vergleichsseiten“ für alle ausschalten? Benutzer mit eigener Freigabe behalten sie."},
     {"es",
-     "¿Desactivar «Vista previa de la app móvil» para todos? Los usuarios con su propia activación la conservan."},
+     "¿Desactivar «Páginas de comparación» para todos? Los usuarios con su propia activación la conservan."},
     {"fr",
-     "Désactiver « Aperçu de l’application mobile » pour tout le monde ? Les utilisateurs qui l’ont reçu individuellement le conservent."},
-    {"ja", "「モバイルアプリのプレビュー」を全員に対してオフにしますか？個別に有効にされたユーザーはそのまま保持します。"},
+     "Désactiver « Pages de comparaison » pour tout le monde ? Les utilisateurs qui l’ont reçu individuellement le conservent."},
+    {"ja", "「比較ページ」を全員に対してオフにしますか？個別に有効にされたユーザーはそのまま保持します。"},
     {"pt",
-     "Desativar “Prévia do app móvel” para todos? Os usuários com ativação própria a mantêm."},
-    {"zh", "要为所有人关闭“移动应用预览”吗？单独开启的用户会保留。"}
+     "Desativar “Páginas de comparação” para todos? Os usuários com ativação própria a mantêm."},
+    {"zh", "要为所有人关闭“对比页面”吗？单独开启的用户会保留。"}
   ]
 
   defp register_and_log_in_admin(%{conn: conn}) do
@@ -336,7 +334,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
 
       assert event.metadata == %{
                "user_id" => admin.id,
-               "flag" => "mobile_app_preview",
+               "flag" => "comparison_pages",
                "target_user_id" => user.id,
                "scope" => "user"
              }
@@ -415,7 +413,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
 
       assert event.metadata == %{
                "user_id" => admin.id,
-               "flag" => "mobile_app_preview",
+               "flag" => "comparison_pages",
                "target_user_id" => user.id,
                "scope" => "user"
              }
@@ -439,7 +437,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
       {:ok, view, _html} = live(conn, @path)
 
       # A pushed event with no confirm before it changes nothing.
-      assert render_hook(view, "set_everyone", %{"flag" => "mobile_app_preview", "to" => "on"}) =~
+      assert render_hook(view, "set_everyone", %{"flag" => "comparison_pages", "to" => "on"}) =~
                "Confirm the change first."
 
       assert FeatureFlags.state(@flag) == :off
@@ -462,7 +460,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
 
       assert event.metadata == %{
                "user_id" => admin.id,
-               "flag" => "mobile_app_preview",
+               "flag" => "comparison_pages",
                "scope" => "everyone"
              }
     end
@@ -502,7 +500,6 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
 
     test "every flag row quotes its own label in the confirmation", %{conn: conn} do
       labels = %{
-        mobile_app_preview: "Mobile app preview",
         google_ads_conversion: "Google Ads conversion tracking",
         meta_pixel_conversion: "Meta Pixel conversion tracking",
         comparison_pages: "Comparison pages",
@@ -538,15 +535,15 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
       assert render_hook(view, "remove_user", %{"flag" => "nope", "id" => "1"}) =~
                "Unknown feature flag."
 
-      assert render_hook(view, "remove_user", %{"flag" => "mobile_app_preview", "id" => "x"}) =~
+      assert render_hook(view, "remove_user", %{"flag" => "comparison_pages", "id" => "x"}) =~
                "That user no longer has this flag."
 
       assert render_hook(view, "remove_user", %{
-               "flag" => "mobile_app_preview",
+               "flag" => "comparison_pages",
                "id" => "99999999999999999999999"
              }) =~ "That user no longer has this flag."
 
-      assert render_hook(view, "confirm_everyone", %{"flag" => "mobile_app_preview", "to" => "x"})
+      assert render_hook(view, "confirm_everyone", %{"flag" => "comparison_pages", "to" => "x"})
       refute has_element?(view, "#confirm-everyone-#{@flag}")
     end
 
@@ -555,10 +552,10 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
 
       assert render_hook(view, "add_user", %{}) =~ "Unknown feature flag."
 
-      assert render_hook(view, "set_everyone", %{"flag" => "mobile_app_preview"}) =~
+      assert render_hook(view, "set_everyone", %{"flag" => "comparison_pages"}) =~
                "Unknown feature flag."
 
-      assert render_hook(view, "add_user", %{"flag" => "mobile_app_preview", "add_user" => "x"}) =~
+      assert render_hook(view, "add_user", %{"flag" => "comparison_pages", "add_user" => "x"}) =~
                "Enter an email address."
 
       assert render(view) =~ "Feature flags"
@@ -659,22 +656,16 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
       user = user_fixture()
       user_conn = log_in_user(Phoenix.ConnTest.build_conn(), user)
 
-      {:ok, settings, _html} = live(user_conn, ~p"/users/settings")
-      refute has_element?(settings, "#settings-tab-devices")
+      assert user_conn |> get(~p"/compare") |> html_response(404)
 
       {:ok, view, _html} = live(conn, @path)
       add_user(view, user.email)
 
-      {:ok, settings, _html} = live(user_conn, ~p"/users/settings")
-      assert has_element?(settings, "#settings-tab-devices")
-
-      {:ok, notifications, _html} = live(user_conn, ~p"/users/notifications")
-      assert has_element?(notifications, "#push-mode")
+      assert user_conn |> get(~p"/compare") |> html_response(200)
 
       view |> element("#remove-#{@flag}-#{user.id}") |> render_click()
 
-      {:ok, settings, _html} = live(user_conn, ~p"/users/settings")
-      refute has_element?(settings, "#settings-tab-devices")
+      assert user_conn |> get(~p"/compare") |> html_response(404)
     end
   end
 
@@ -733,7 +724,7 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.IndexTest do
         locale_conn = Plug.Test.init_test_session(conn, %{"locale" => locale})
         {:ok, _view, html} = live(locale_conn, @path)
 
-        for msgid <- ["Feature flags", "Mobile app preview", "No users have this flag."] do
+        for msgid <- ["Feature flags", "Comparison pages", "No users have this flag."] do
           text =
             Gettext.with_locale(KanbanWeb.Gettext, locale, fn ->
               Gettext.gettext(KanbanWeb.Gettext, msgid)

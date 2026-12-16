@@ -15413,7 +15413,6 @@ msgstr "Gerät nicht gefunden."
 
 #: lib/kanban_web/live/org_live/console_member_devices.ex
 #: lib/kanban_web/live/user_live/devices_component.ex
-#: lib/kanban_web/live/user_live/settings.ex
 #, elixir-autogen, elixir-format
 msgid "Device revoked."
 msgstr "Gerät widerrufen."
@@ -15781,11 +15780,6 @@ msgstr "Feature-Flags"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
-msgid "Mobile app preview"
-msgstr "Vorschau der mobilen App"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
 msgid "No account uses that email address."
 msgstr "Kein Konto verwendet diese E-Mail-Adresse."
 
@@ -15810,11 +15804,6 @@ msgstr[1] "Für %{count} Benutzer an"
 #, elixir-autogen, elixir-format
 msgid "On for everyone"
 msgstr "Für alle an"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes."
-msgstr "Zeigt die Bildschirme, die erst mit den Smartphone-Apps relevant werden: die Geräteliste in den Kontoeinstellungen, die Einstellungen für Push-Benachrichtigungen und die Organisationsrichtlinie, die Aufgabentitel in Push-Nachrichten ausblendet."
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format

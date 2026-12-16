@@ -235,18 +235,11 @@ defmodule KanbanWeb.Admin.FeatureFlagLive.Index do
 
   defp parse_id(_id), do: nil
 
-  defp flag_label(:mobile_app_preview), do: gettext("Mobile app preview")
   defp flag_label(:google_ads_conversion), do: gettext("Google Ads conversion tracking")
   defp flag_label(:meta_pixel_conversion), do: gettext("Meta Pixel conversion tracking")
   defp flag_label(:comparison_pages), do: gettext("Comparison pages")
   defp flag_label(:target_dependencies), do: gettext("Target dependencies")
   defp flag_label(:jira_import), do: gettext("Jira import")
-
-  defp flag_description(:mobile_app_preview),
-    do:
-      gettext(
-        "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes."
-      )
 
   defp flag_description(:google_ads_conversion),
     do:

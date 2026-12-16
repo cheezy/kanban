@@ -25,10 +25,6 @@ defmodule Kanban.FeatureFlags do
   Names come only from this compiled list, never from `String.to_atom/1` on
   request input. A flag with no stored gates is off for everyone.
 
-  `:mobile_app_preview` hides the screens that only make sense once the
-  native apps ship (goal G532). It is deliberately not `:mobile_app`, which
-  is the paid plan feature in `Kanban.Plans`.
-
   `:comparison_pages` serves the `/compare` comparison pages
   (`KanbanWeb.Comparisons.enabled?/1`) and lists them in the sitemap.
 
@@ -102,7 +98,6 @@ defmodule Kanban.FeatureFlags do
   alias Kanban.AuditLog
 
   @flags [
-    :mobile_app_preview,
     :google_ads_conversion,
     :meta_pixel_conversion,
     :comparison_pages,
@@ -121,8 +116,7 @@ defmodule Kanban.FeatureFlags do
   @max_bigint 9_223_372_036_854_775_807
 
   @type flag ::
-          :mobile_app_preview
-          | :google_ads_conversion
+          :google_ads_conversion
           | :meta_pixel_conversion
           | :comparison_pages
           | :target_dependencies

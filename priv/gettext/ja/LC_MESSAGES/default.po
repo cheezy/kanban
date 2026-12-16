@@ -15324,7 +15324,6 @@ msgstr "デバイスが見つかりません。"
 
 #: lib/kanban_web/live/org_live/console_member_devices.ex
 #: lib/kanban_web/live/user_live/devices_component.ex
-#: lib/kanban_web/live/user_live/settings.ex
 #, elixir-autogen, elixir-format
 msgid "Device revoked."
 msgstr "デバイスを取り消しました。"
@@ -15686,11 +15685,6 @@ msgstr "機能フラグ"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
-msgid "Mobile app preview"
-msgstr "モバイルアプリのプレビュー"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
 msgid "No account uses that email address."
 msgstr "そのメールアドレスを使用しているアカウントはありません。"
 
@@ -15714,11 +15708,6 @@ msgstr[0] "%{count} 人のユーザーに対してオン"
 #, elixir-autogen, elixir-format
 msgid "On for everyone"
 msgstr "全員に対してオン"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes."
-msgstr "スマートフォンアプリの公開後にのみ意味を持つ画面を表示します。アカウント設定のデバイス一覧、プッシュ通知の設定、プッシュ通知でタスクのタイトルを非表示にする組織のポリシーです。"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format

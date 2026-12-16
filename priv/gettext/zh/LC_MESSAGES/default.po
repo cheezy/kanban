@@ -15327,7 +15327,6 @@ msgstr "未找到设备。"
 
 #: lib/kanban_web/live/org_live/console_member_devices.ex
 #: lib/kanban_web/live/user_live/devices_component.ex
-#: lib/kanban_web/live/user_live/settings.ex
 #, elixir-autogen, elixir-format
 msgid "Device revoked."
 msgstr "设备已撤销。"
@@ -15689,11 +15688,6 @@ msgstr "功能开关"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format
-msgid "Mobile app preview"
-msgstr "移动应用预览"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
 msgid "No account uses that email address."
 msgstr "没有账户使用该电子邮件地址。"
 
@@ -15717,11 +15711,6 @@ msgstr[0] "已为 %{count} 位用户开启"
 #, elixir-autogen, elixir-format
 msgid "On for everyone"
 msgstr "已为所有人开启"
-
-#: lib/kanban_web/live/admin/feature_flag_live/index.ex
-#, elixir-autogen, elixir-format
-msgid "Shows the screens that matter only once the phone apps ship: the device list in account settings, the push notification settings, and the Organization policy that hides task titles in pushes."
-msgstr "显示只有在手机应用发布后才有意义的页面：账户设置中的设备列表、推送通知设置，以及在推送中隐藏任务标题的组织策略。"
 
 #: lib/kanban_web/live/admin/feature_flag_live/index.ex
 #, elixir-autogen, elixir-format

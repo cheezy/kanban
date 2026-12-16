@@ -39,22 +39,22 @@ defmodule Kanban.FeatureFlags.DeleteBlogTogglesMigrationTest do
 
   test "keeps the gates of every other flag", %{cleanup: cleanup} do
     insert_gate("blog", "boolean", "_fwf_none", true)
-    insert_gate("mobile_app_preview", "actor", "user:7", true)
+    insert_gate("jira_import", "actor", "user:7", true)
     insert_gate("google_ads_conversion", "boolean", "_fwf_none", false)
 
     run(cleanup)
 
-    assert gates("mobile_app_preview") == [{"actor", "user:7"}]
+    assert gates("jira_import") == [{"actor", "user:7"}]
     assert gates("google_ads_conversion") == [{"boolean", "_fwf_none"}]
   end
 
   test "running it twice, or with no blog gates, changes nothing", %{cleanup: cleanup} do
-    insert_gate("mobile_app_preview", "boolean", "_fwf_none", true)
+    insert_gate("jira_import", "boolean", "_fwf_none", true)
 
     run(cleanup)
     run(cleanup)
 
     assert gates("blog") == []
-    assert gates("mobile_app_preview") == [{"boolean", "_fwf_none"}]
+    assert gates("jira_import") == [{"boolean", "_fwf_none"}]
   end
 end

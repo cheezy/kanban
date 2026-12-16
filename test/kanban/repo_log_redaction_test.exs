@@ -267,13 +267,13 @@ defmodule Kanban.RepoLogRedactionTest do
 
       log =
         debug_log(fn ->
-          :ok = Kanban.FeatureFlags.enable_for_user(:mobile_app_preview, user)
-          :ok = Kanban.FeatureFlags.disable_for_user(:mobile_app_preview, user)
+          :ok = Kanban.FeatureFlags.enable_for_user(:comparison_pages, user)
+          :ok = Kanban.FeatureFlags.disable_for_user(:comparison_pages, user)
         end)
 
       assert log =~ ~s(source="fun_with_flags_toggles")
-      assert log =~ ~s([true, "#{@mark}", "mobile_app_preview", "actor", true])
-      assert log =~ ~s(["mobile_app_preview", "actor", "#{@mark}"])
+      assert log =~ ~s([true, "#{@mark}", "comparison_pages", "actor", true])
+      assert log =~ ~s(["comparison_pages", "actor", "#{@mark}"])
       refute log =~ target
 
       # Only that table: the same text in any other query is logged as is.

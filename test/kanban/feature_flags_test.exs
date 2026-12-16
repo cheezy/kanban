@@ -9,12 +9,12 @@ defmodule Kanban.FeatureFlagsTest do
   alias Kanban.Accounts.Scope
   alias Kanban.FeatureFlags
 
-  @flag :mobile_app_preview
+  @flag :comparison_pages
 
   defp stored_gates do
     query =
       from t in "fun_with_flags_toggles",
-        where: t.flag_name == "mobile_app_preview",
+        where: t.flag_name == "comparison_pages",
         order_by: [t.gate_type, t.target],
         select: {t.gate_type, t.target, t.enabled}
 
@@ -23,9 +23,8 @@ defmodule Kanban.FeatureFlagsTest do
 
   defp on_for?(user), do: user |> Scope.for_user() |> FeatureFlags.enabled?(@flag)
 
-  test "flags/0 registers :mobile_app_preview, :google_ads_conversion, :meta_pixel_conversion, :comparison_pages, :target_dependencies and :jira_import, all off by default" do
+  test "flags/0 registers :google_ads_conversion, :meta_pixel_conversion, :comparison_pages, :target_dependencies and :jira_import, all off by default" do
     assert FeatureFlags.flags() == [
-             :mobile_app_preview,
              :google_ads_conversion,
              :meta_pixel_conversion,
              :comparison_pages,
@@ -182,6 +181,18 @@ defmodule Kanban.FeatureFlagsTest do
     end
   end
 
+  # W2913 removed the mobile app preview flag once the app was live for everyone.
+  test "flags/0 no longer lists :mobile_app_preview" do
+    refute :mobile_app_preview in FeatureFlags.flags()
+
+    for scope <- [nil, user_scope_fixture()] do
+      error =
+        assert_raise ArgumentError, fn -> FeatureFlags.enabled?(scope, :mobile_app_preview) end
+
+      assert error.message =~ "unknown feature flag :mobile_app_preview"
+    end
+  end
+
   test "an unknown flag name raises ArgumentError" do
     user = user_fixture()
     scope = Scope.for_user(user)
@@ -202,15 +213,15 @@ defmodule Kanban.FeatureFlagsTest do
       for call <- calls do
         error = assert_raise ArgumentError, call
         assert error.message =~ "unknown feature flag #{inspect(flag)}"
-        assert error.message =~ ":mobile_app_preview"
+        assert error.message =~ ":comparison_pages"
       end
     end
 
     # A value that may have come from a request is described, never echoed.
-    for {flag, description} <- [{"mobile_app_preview", "(a string)"}, {42, "(a non-atom value)"}] do
+    for {flag, description} <- [{"comparison_pages", "(a string)"}, {42, "(a non-atom value)"}] do
       error = assert_raise ArgumentError, fn -> FeatureFlags.state(flag) end
       assert error.message =~ description
-      refute error.message =~ "\"mobile_app_preview\""
+      refute error.message =~ "\"comparison_pages\""
     end
 
     # Nothing was written for an unknown flag.
@@ -266,13 +277,13 @@ defmodule Kanban.FeatureFlagsTest do
 
     Repo.insert_all("fun_with_flags_toggles", [
       %{
-        flag_name: "mobile_app_preview",
+        flag_name: "comparison_pages",
         gate_type: "actor",
         target: "user:#{user.id}",
         enabled: false
       },
-      %{flag_name: "mobile_app_preview", gate_type: "actor", target: "user:abc", enabled: true},
-      %{flag_name: "mobile_app_preview", gate_type: "actor", target: "team:7", enabled: true}
+      %{flag_name: "comparison_pages", gate_type: "actor", target: "user:abc", enabled: true},
+      %{flag_name: "comparison_pages", gate_type: "actor", target: "team:7", enabled: true}
     ])
 
     assert FeatureFlags.state(@flag) == :off
@@ -325,7 +336,7 @@ defmodule Kanban.FeatureFlagsTest do
 
     # Another node changes the stored toggles; this one reads the new state.
     Repo.insert_all("fun_with_flags_toggles", [
-      %{flag_name: "mobile_app_preview", gate_type: "boolean", target: "_fwf_none", enabled: true}
+      %{flag_name: "comparison_pages", gate_type: "boolean", target: "_fwf_none", enabled: true}
     ])
 
     assert FeatureFlags.enabled?(nil, @flag)
@@ -353,14 +364,14 @@ defmodule Kanban.FeatureFlagsTest do
 
       assert :ok = FeatureFlags.turn_on_for_email(admin, @flag, " #{String.upcase(user.email)} ")
       assert FeatureFlags.state(@flag) == {:users, [user.id]}
-      assert_receive {:feature_flag_changed, :mobile_app_preview}
+      assert_receive {:feature_flag_changed, :comparison_pages}
 
       assert [event] = events("feature_flag_enabled")
       assert event.actor_user_id == admin.user.id
 
       assert event.metadata == %{
                "user_id" => admin.user.id,
-               "flag" => "mobile_app_preview",
+               "flag" => "comparison_pages",
                "target_user_id" => user.id,
                "scope" => "user"
              }
@@ -447,7 +458,7 @@ defmodule Kanban.FeatureFlagsTest do
 
       assert :ok = FeatureFlags.turn_off_for_user_id(admin, @flag, user.id)
       assert FeatureFlags.state(@flag) == :off
-      assert_receive {:feature_flag_changed, :mobile_app_preview}
+      assert_receive {:feature_flag_changed, :comparison_pages}
 
       assert [%{metadata: %{"target_user_id" => target, "scope" => "user"}}] =
                events("feature_flag_disabled")
@@ -467,11 +478,11 @@ defmodule Kanban.FeatureFlagsTest do
       assert :ok = FeatureFlags.turn_on_for_everyone(admin, @flag)
       assert {:error, :already_enabled} = FeatureFlags.turn_on_for_everyone(admin, @flag)
       assert FeatureFlags.state(@flag) == :everyone
-      assert_receive {:feature_flag_changed, :mobile_app_preview}
+      assert_receive {:feature_flag_changed, :comparison_pages}
 
       assert :ok = FeatureFlags.turn_off_for_everyone(admin, @flag)
       assert FeatureFlags.state(@flag) == {:users, [user.id]}
-      assert_receive {:feature_flag_changed, :mobile_app_preview}
+      assert_receive {:feature_flag_changed, :comparison_pages}
 
       assert [%{metadata: on}] = events("feature_flag_enabled")
       assert [%{metadata: off}] = events("feature_flag_disabled")
@@ -479,7 +490,7 @@ defmodule Kanban.FeatureFlagsTest do
       for metadata <- [on, off] do
         assert metadata == %{
                  "user_id" => admin.user.id,
-                 "flag" => "mobile_app_preview",
+                 "flag" => "comparison_pages",
                  "scope" => "everyone"
                }
       end
@@ -515,7 +526,7 @@ defmodule Kanban.FeatureFlagsTest do
     test "a gate whose id overflows a bigint is ignored" do
       Repo.insert_all("fun_with_flags_toggles", [
         %{
-          flag_name: "mobile_app_preview",
+          flag_name: "comparison_pages",
           gate_type: "actor",
           target: "user:99999999999999999999",
           enabled: true
