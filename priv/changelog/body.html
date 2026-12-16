@@ -266,6 +266,40 @@
             </li>
           </ul>
         </div>
+        <div class="mb-8">
+          <h3
+            class="m-0 mt-3 mb-2 text-[14px] font-semibold tracking-tight"
+            style="color: var(--ink);"
+          >
+            Fixed
+          </h3>
+
+          <ul
+            class="list-disc list-inside mb-4 ml-4 space-y-2 text-[13px] leading-relaxed"
+            style="color: var(--ink-2);"
+          >
+            <li>
+              <strong>An agent working on a long task is no longer shown as
+              Stuck.</strong> The Stride plugin for Claude Code now sends a
+              heartbeat about once a minute while it holds a claim, on any
+              tool call and between the commands of a <code>.stride.md</code>
+              hook section, to <code>POST /api/tasks/:id/activity</code> with
+              the <code>claim_id</code> the claim returned. Each accepted
+              heartbeat extends the claim to 60 minutes after it, so a claim
+              expires only after an hour without one, and an agent that sends
+              them is Stuck only after 30 minutes without a signal. An agent
+              whose claim sends no heartbeat, on an older plugin or with
+              <code>STRIDE_LIVE_REPORTING=0</code> set before the claim, is
+              Stuck after an hour
+              without its task moving, as before. A heartbeat answered
+              <code>409 not_claim_holder</code>, <code>claim_released</code>
+              or <code>claim_expired</code> means the task is no longer the
+              agent's: the plugin stops sending them and tells the agent once
+              to stop and move on to the next task. The Resources guide
+              <em>Watching Your Agents</em> gives the new Stuck rule.
+            </li>
+          </ul>
+        </div>
       </section>
 
       <section class="mb-10">

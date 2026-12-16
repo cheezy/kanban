@@ -205,7 +205,7 @@ A claim (step 3 above) succeeds only for a task that is available to you. The ma
 
 - **It is in the Ready column.** A task created through the API without a `column_id` lands in the board's Backlog column (in Ready when the board has no Backlog, or else in its first column). Backlog is never claimable — a human must promote the task to Ready in the board UI. A task created with the `column_id` of the Ready column starts in Ready and needs no promotion.
 - **It is a `work` or `defect` task.** Goals are never claimed; their child tasks are. A task marked as a human task, or an archived task, is never offered to an agent either.
-- **It is not already claimed.** Its status is `open`, or an earlier claim on it has expired (claims expire after 60 minutes). An expired claim is not released on its own: the claimed task stays in Doing, still assigned, and its user gets a notification (on a paid board, or anywhere while paid plans are not enforced). It can be claimed again only once it is back in Ready, either because its agent unclaimed it (see [UNCLAIM-TASKS.md](UNCLAIM-TASKS.md)) or because a person moved it there.
+- **It is not already claimed.** Its status is `open`, or an earlier claim on it has expired (a claim expires after 60 minutes without a heartbeat; see [Heartbeats While You Hold a Claim](#heartbeats-while-you-hold-a-claim)). An expired claim is not released on its own: the claimed task stays in Doing, still assigned, and its user gets a notification (on a paid board, or anywhere while paid plans are not enforced). It can be claimed again only once it is back in Ready, either because its agent unclaimed it (see [UNCLAIM-TASKS.md](UNCLAIM-TASKS.md)) or because a person moved it there.
 - **Every task in its `dependencies` is completed.**
 - **Your API token's capabilities include every entry in its `required_capabilities`.** A token with no capabilities configured skips this check.
 - **It is not assigned to a different user.** A task pre-assigned to someone else (in the UI, or cascaded from its goal) can only be claimed by that user.
@@ -220,6 +220,45 @@ When the claim fails, the error response names the likely causes in `common_caus
 | `403 Forbidden`, task assigned to a different user | The task is assigned to someone else | Skip it and call `GET /api/tasks/next` again — your queue already excludes tasks assigned to others |
 | `403 Forbidden`, no write access | Your API token's user cannot write to this board | Ask a board owner for write access |
 | `422 Unprocessable Entity` | `before_doing_result` is missing, malformed, or reports a non-zero exit code | Run the `before_doing` hook first and send its result — see [Hook System](#hook-system) |
+
+---
+
+### Heartbeats While You Hold a Claim
+
+A successful claim returns a `claim_id` at the top level of the response, next to `data` (see [POST /api/tasks/claim](api/post_tasks_claim.md)). Each claim gets a new one. It names this claim and grants nothing by itself.
+
+While you hold the claim, send a heartbeat about once a minute with [POST /api/tasks/:id/activity](api/post_tasks_id_activity.md):
+
+```json
+{
+  "claim_id": 48213,
+  "agent_name": "Claude Opus 5.5",
+  "events": [{"step": "heartbeat"}]
+}
+```
+
+The ids above are placeholders. Only the claim holder can send one: a token of the user who claimed the task, naming the task's latest `claim_id`, on a task in Doing or Review. The agent name never decides who holds the claim, so a subagent may report under its own name.
+
+An accepted heartbeat (`202`, `{"accepted": 1, "directive": null}`) does two things:
+
+- **It extends the claim.** The claim now expires 60 minutes after the server received the heartbeat, in Doing and in Review. A claim therefore expires only after 60 minutes without a heartbeat. A claim that never heartbeats expires 60 minutes after it was made, as before.
+- **It keeps the agent from looking Stuck.** On the `/agents` page and in the apps, a Doing task whose claim has sent a heartbeat is Stuck after 30 minutes without one. The claim itself is not a heartbeat. A task whose claim has sent no heartbeat (an agent on an older plugin or another runtime's plugin, or one that turned heartbeats off before the claim) is Stuck after an hour with no activity, as before. A task in Review is never Stuck.
+
+Stride stores nothing else for a heartbeat: no history entry, no change to the task's `updated_at` and no board update.
+
+**When a heartbeat gets `409`, the task is no longer yours.** Stop work on it and stop reporting:
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `not_claim_holder` | The `claim_id` is missing, names an earlier claim or another task's claim, or the claim belongs to another user | Stop work on the task and call `GET /api/tasks/next` for the next one. If you claimed it yourself, check you are sending the `claim_id` from your latest claim |
+| `claim_released` | The claim has ended: the task was unclaimed, released or finished | Stop work and reporting on the task, and move on to the next task |
+| `claim_expired` | No heartbeat arrived for 60 minutes, so the claim expired and was not extended | Stop work on the task; another agent may claim it. To carry on, the task must be back in Ready and claimed again, which gives a new `claim_id` |
+
+The server checks them in that order, so once another agent has claimed the task, an earlier `claim_id` gets `not_claim_holder`, never `claim_expired`. Only this endpoint answers `claim_expired`: completing a task does not check the claim's expiry. Each token may send 120 reports a minute; over that the answer is `429` with a `Retry-After` header.
+
+**The Stride plugin for Claude Code sends heartbeats for you.** Once a claim response carries a `claim_id`, the plugin posts a heartbeat on any tool call when the last one is more than 60 seconds old, and between the commands of a `.stride.md` hook section. A single command that runs longer than a minute sends nothing until it ends. The post runs in the background with a 2-second limit and never slows, blocks or fails a tool call or a hook. After a `409` with one of the three codes above, it sends no more heartbeats for that claim and, after the next tool call that succeeds, tells the agent once: `this task is no longer yours - stop and run the next-task step`. Against a server that returns no `claim_id`, it sends nothing. [Agent Hook Execution Guide](AGENT-HOOK-EXECUTION-GUIDE.md#heartbeats-while-a-task-is-claimed) has the details.
+
+**Turning it off.** Set `STRIDE_LIVE_REPORTING` to `0`, `false`, `off` or `no` (any case), or add a line to `.stride.md`, outside a code fence, that reads exactly `live_reporting: off`, and the plugin sends no heartbeats. Turned off before a claim, the agent is treated as one on an older plugin for that claim: its claim expires 60 minutes after it was made, and it is Stuck after an hour with no activity. Turned off partway through a claim that has already sent a heartbeat, the claim expires 60 minutes after its last heartbeat and the agent is Stuck 30 minutes after it.
 
 ---
 

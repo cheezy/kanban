@@ -72,6 +72,7 @@ doc_guards=(
   test/kanban/docs_index_test.exs
   test/kanban/forbidden_task_fields_docs_test.exs
   test/kanban/forecasts/forecasting_docs_test.exs
+  test/kanban/heartbeat_docs_test.exs
   test/kanban/legal_holds/export_readme_test.exs
   test/kanban/mcp_docs_test.exs
   test/kanban/programs_docs_test.exs
